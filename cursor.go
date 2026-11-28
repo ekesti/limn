@@ -421,36 +421,3 @@ func HasCallParen(src string, pos int) bool {
 	}
 	return pos < len(src) && src[pos] == '('
 }
-
-// ClassifyUpper classifies an uppercase-starting identifier as Type (mixed case like MyStruct)
-// or Constant (all-caps like MAX_SIZE, len >= 2). Returns Plain otherwise.
-func ClassifyUpper(w string) TokenKind {
-	if len(w) == 0 || w[0] < 'A' || w[0] > 'Z' {
-		return Plain
-	}
-	for i := 1; i < len(w); i++ {
-		if w[i] >= 'a' && w[i] <= 'z' {
-			return Type
-		}
-	}
-	if len(w) >= 2 && isAllCapsIdent(w) {
-		return Constant
-	}
-	return Plain
-}
-
-func isAllCapsIdent(w string) bool {
-	hasUpper := false
-	for i := 0; i < len(w); i++ {
-		b := w[i]
-		if b >= 'A' && b <= 'Z' {
-			hasUpper = true
-			continue
-		}
-		if (b >= '0' && b <= '9') || b == '_' {
-			continue
-		}
-		return false
-	}
-	return hasUpper
-}

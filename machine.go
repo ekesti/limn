@@ -57,11 +57,10 @@ type StateRule struct {
 	lit        string
 	close      string
 	tokenKind  TokenKind
-	action     Transition
-	target     StateID
-	retState   StateID
-	useSwapRet bool
-	multiline  bool
+	action    Transition
+	target    StateID
+	retState  StateID
+	multiline bool
 	raw        bool
 	escapes    bool
 	nested     bool
@@ -92,7 +91,6 @@ func LiteralSwapPush(lit string, kind TokenKind, returnState, target StateID) St
 		action:     SwapPush,
 		target:     target,
 		retState:   returnState,
-		useSwapRet: true,
 	}
 }
 
@@ -207,7 +205,6 @@ type State struct {
 	Words           *WordTable
 	ExtraIdentBytes string
 	IdentCalls      bool
-	IdentUpperTypes bool
 	IdentAction     Transition
 	IdentTarget     StateID
 	IdentHook       IdentFunc
@@ -246,10 +243,9 @@ type compiledState struct {
 	defaultKind     TokenKind
 	popOnMiss       bool
 	identCont       [256]bool
-	words           *WordTable
-	identCalls      bool
-	identUpperTypes bool
-	identAction     Transition
+	words       *WordTable
+	identCalls  bool
+	identAction Transition
 	identTarget     StateID
 	identHook       IdentFunc
 	numAction       Transition
@@ -291,10 +287,9 @@ func compileState(id StateID, s State) compiledState {
 		id:              id,
 		defaultKind:     s.Default,
 		popOnMiss:       s.PopOnMiss,
-		words:           s.Words,
-		identCalls:      s.IdentCalls,
-		identUpperTypes: s.IdentUpperTypes,
-		identAction:     s.IdentAction,
+		words:       s.Words,
+		identCalls:  s.IdentCalls,
+		identAction: s.IdentAction,
 		identTarget:     s.IdentTarget,
 		identHook:       s.IdentHook,
 		numAction:       s.NumAction,
@@ -422,7 +417,7 @@ func (m *compiledMachine) scan(src string, e *Emitter) {
 				}
 				i = next
 				lineStart = src[i-1] == '\n'
-				m.applyTransition(&stack, &sp, &st, act, tgt, ret, cr.rule.useSwapRet)
+				m.applyTransition(&stack, &sp, &st, act, tgt, ret)
 				matched = true
 				break
 			}
@@ -488,7 +483,7 @@ func (m *compiledMachine) scan(src string, e *Emitter) {
 					i = newEnd
 				}
 				lineStart = false
-				m.applyTransition(&stack, &sp, &st, act, tgt, st.id, false)
+				m.applyTransition(&stack, &sp, &st, act, tgt, st.id)
 				continue
 			}
 			w := src[start:i]
@@ -499,21 +494,18 @@ func (m *compiledMachine) scan(src string, e *Emitter) {
 			if kind == Plain && st.identCalls && HasCallParen(src, i) {
 				kind = Func
 			}
-			if kind == Plain && st.identUpperTypes && w[0] >= 'A' && w[0] <= 'Z' {
-				kind = ClassifyUpper(w)
-			}
 			if kind != Plain {
 				e.Emit(start, i, kind)
 			}
 			lineStart = false
-			m.applyTransition(&stack, &sp, &st, st.identAction, st.identTarget, st.id, false)
+			m.applyTransition(&stack, &sp, &st, st.identAction, st.identTarget, st.id)
 
 		case opNumber:
 			end := ScanNumber(src, i)
 			e.Emit(i, end, Number)
 			i = end
 			lineStart = false
-			m.applyTransition(&stack, &sp, &st, st.numAction, st.numTarget, st.id, false)
+			m.applyTransition(&stack, &sp, &st, st.numAction, st.numTarget, st.id)
 
 		case opPunct:
 			start := i
@@ -523,7 +515,7 @@ func (m *compiledMachine) scan(src string, e *Emitter) {
 			}
 			e.Emit(start, i, Punctuation)
 			lineStart = false
-			m.applyTransition(&stack, &sp, &st, st.punctAction, st.punctTarget, st.id, false)
+			m.applyTransition(&stack, &sp, &st, st.punctAction, st.punctTarget, st.id)
 
 		case opOper:
 			start := i
@@ -533,7 +525,7 @@ func (m *compiledMachine) scan(src string, e *Emitter) {
 			}
 			e.Emit(start, i, Operator)
 			lineStart = false
-			m.applyTransition(&stack, &sp, &st, st.operAction, st.operTarget, st.id, false)
+			m.applyTransition(&stack, &sp, &st, st.operAction, st.operTarget, st.id)
 		}
 
 		if i <= prev {
@@ -549,7 +541,6 @@ func (m *compiledMachine) applyTransition(
 	action Transition,
 	target StateID,
 	retState StateID,
-	useExplicitRet bool,
 ) {
 	switch action {
 	case Stay:
@@ -571,7 +562,7 @@ func (m *compiledMachine) applyTransition(
 			*st = &m.states[target]
 		}
 	case SwapPush:
-		if useExplicitRet && int(retState) < len(m.states) {
+		if int(retState) < len(m.states) {
 			stack[*sp] = retState
 		}
 		if int(target) < len(m.states) {
