@@ -1,0 +1,143 @@
+use limn::machine::{CommentFlags, State, StateFlags, StateRule, new_state_grammar};
+use limn::{
+    Grammar, Registry, Token, TokenKind, WordGroup, WordTable, each_token, each_token_while,
+    split_lines, tokenize, tokenize_into,
+};
+
+fn assert_valid_partition(label: &str, src: &str, toks: &[Token]) {
+    if src.is_empty() {
+        assert!(
+            toks.is_empty(),
+            "{label}: expected 0 tokens for empty input"
+        );
+        return;
+    }
+    let mut prev_end = 0u32;
+    for (i, tok) in toks.iter().enumerate() {
+        assert!(
+            tok.start < tok.end,
+            "{label}: invalid span token[{i}]={tok:?}"
+        );
+        assert_eq!(
+            tok.start, prev_end,
+            "{label}: gap/overlap at token[{i}]: prev={prev_end}, start={}",
+            tok.start
+        );
+        assert!(
+            tok.end as usize <= src.len(),
+            "{label}: out of bounds token[{i}]={tok:?}, len={}",
+            src.len()
+        );
+        if i > 0 {
+            assert_ne!(
+                toks[i - 1].kind,
+                tok.kind,
+                "{label}: uncoalesced adjacent same-kind tokens at {i}: {:?}",
+                (&toks[i - 1], tok)
+            );
+        }
+        prev_end = tok.end;
+    }
+    assert_eq!(prev_end as usize, src.len(), "{label}: incomplete coverage");
+}
+
+#[test]
+fn custom_state_machine_and_registry_ops() {
+    let words = WordTable::new(
+        false,
+        &[WordGroup {
+            kind: TokenKind::Keyword,
+            words: "let return",
+        }],
+    );
+    let mini = new_state_grammar(
+        "mini",
+        vec![State {
+            flags: StateFlags::WHITESPACE
+                .with(StateFlags::NUMBERS)
+                .with(StateFlags::PUNCT)
+                .with(StateFlags::OPERATORS)
+                .with(StateFlags::IDENT_ENABLED)
+                .with(StateFlags::IDENT_CALLS),
+            words: Some(std::sync::Arc::new(words)),
+            rules: vec![StateRule::block_comment("/*", "*/", CommentFlags::TODO)],
+            ..State::new()
+        }],
+        &["mn"],
+    );
+
+    let reg = Registry::new([mini]);
+    assert!(reg.lookup("MN").is_some());
+    assert_eq!(reg.names(), vec!["mini"]);
+
+    let src = "/* TODO */ let x = add(1, 2);";
+    let toks = reg.tokenize(src, "mini");
+    assert_valid_partition("mini", src, &toks);
+    assert!(
+        toks.iter()
+            .any(|t| t.kind == TokenKind::Error && t.text(src) == "TODO")
+    );
+    assert!(
+        toks.iter()
+            .any(|t| t.kind == TokenKind::Func && t.text(src) == "add")
+    );
+
+    let custom2 = Grammar::new("plain2", &[], |_, _| {});
+    let extended = reg.with([custom2]);
+    assert_eq!(extended.names(), vec!["mini", "plain2"]);
+
+    // Reusable destination buffer + streaming + early termination.
+    let mut reused = Vec::new();
+    tokenize_into(&mut reused, src, reg.lookup("mini"), Some(&reg));
+    assert_eq!(reused, toks);
+
+    let mut streamed = Vec::new();
+    each_token(src, reg.lookup("mini"), Some(&reg), |t| streamed.push(t));
+    assert_eq!(streamed, toks);
+
+    let mut limited = Vec::new();
+    each_token_while(src, reg.lookup("mini"), Some(&reg), |t| {
+        limited.push(t);
+        limited.len() < 3
+    });
+    assert_eq!(limited.len(), 3);
+}
+
+#[test]
+fn split_lines_preserves_offsets() {
+    let src = "a\nb\nc";
+    let toks = vec![Token::new(0, src.len() as u32, TokenKind::Comment)];
+    let lines = split_lines(src, &toks);
+    assert_eq!(lines.len(), 3);
+    assert_eq!(lines[0][0].text(src), "a");
+    assert_eq!(lines[1][0].text(src), "b");
+    assert_eq!(lines[2][0].text(src), "c");
+    assert!(split_lines("", &[]).is_empty());
+    assert_eq!(tokenize("", None, None).len(), 0);
+}
+
+#[cfg(feature = "all-langs")]
+#[test]
+fn adversarial_inputs_all_languages() {
+    let reg = limn::lang::all();
+    let long_nest = format!("{}{}{}", "${".repeat(40), "1", "}".repeat(40));
+    let adversarial = [
+        "",
+        "x",
+        "\"unclosed string",
+        "'unclosed",
+        "`unclosed ${nested",
+        "/* unclosed /* nested",
+        "'''unclosed",
+        "r#\"unclosed",
+        "// 中文注释\nconst x = \"你好世界\" + 1\n",
+        &long_nest,
+    ];
+
+    for name in reg.names() {
+        for &src in &adversarial {
+            let toks = reg.tokenize(src, name);
+            assert_valid_partition(name, src, &toks);
+        }
+    }
+}

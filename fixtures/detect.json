@@ -1,0 +1,157 @@
+[
+  {
+    "name": "go",
+    "src": "package main\nimport \"fmt\"\nfunc main() { fmt.Println(\"hi\") }\n",
+    "want": "go"
+  },
+  {
+    "name": "ts",
+    "src": "export interface User { id: string; active: boolean }\nconst x: number = 1;",
+    "want": "ts"
+  },
+  {
+    "name": "tsx",
+    "src": "export interface Props { label: string }\nexport const Btn = (p: Props) => <button className=\"b\">{p.label}</button>;",
+    "want": "tsx"
+  },
+  {
+    "name": "py",
+    "src": "def __init__(self, x):\n    self.x = x\n    if x is None:\n        return False\n",
+    "want": "py"
+  },
+  {
+    "name": "rs",
+    "src": "pub fn main() {\n    let mut v = vec![1, 2];\n    println!(\"{:?}\", v);\n}\n",
+    "want": "rs"
+  },
+  {
+    "name": "cpp",
+    "src": "#include <iostream>\n#include <vector>\nint main() { std::cout << 1; }\n",
+    "want": "cpp"
+  },
+  {
+    "name": "cs",
+    "src": "using System;\nnamespace App { class Program { static void Main() { Console.WriteLine(1); } } }",
+    "want": "cs"
+  },
+  {
+    "name": "java",
+    "src": "import java.util.List;\npublic class Main { public static void main(String[] args) { System.out.println(1); } }",
+    "want": "java"
+  },
+  {
+    "name": "kt",
+    "src": "class Foo {\n    companion object { val x = 1 }\n    fun run() {}\n}",
+    "want": "kt"
+  },
+  {
+    "name": "swift",
+    "src": "import Foundation\nfunc greet(x: Int?) { guard let y = x else { return } }\n",
+    "want": "swift"
+  },
+  {
+    "name": "zig",
+    "src": "const std = @import(\"std\");\npub fn main() void { comptime var x = 1 orelse 2; }\n",
+    "want": "zig"
+  },
+  {
+    "name": "dart",
+    "src": "import 'package:flutter/material.dart';\nclass App extends StatelessWidget { Widget build(BuildContext ctx) => Container(); }",
+    "want": "dart"
+  },
+  {
+    "name": "php",
+    "src": "<?php\n$x = 1;\necho $x;\n",
+    "want": "php"
+  },
+  {
+    "name": "sql",
+    "src": "SELECT id, name FROM users WHERE active = true;",
+    "want": "sql"
+  },
+  {
+    "name": "nix",
+    "src": "{ pkgs, ... }: pkgs.stdenv.mkDerivation { pname = \"limn\"; }",
+    "want": "nix"
+  },
+  {
+    "name": "json",
+    "src": "{\n  \"name\": \"limn\",\n  \"version\": 1,\n  \"ok\": true\n}",
+    "want": "json"
+  },
+  {
+    "name": "yaml",
+    "src": "name: limn\nversion: 1\nitems:\n  - one\n  - two\n",
+    "want": "yaml"
+  },
+  {
+    "name": "toml",
+    "src": "[package]\nname = \"limn\"\nversion = \"0.1.0\"\n",
+    "want": "toml"
+  },
+  {
+    "name": "html",
+    "src": "<!DOCTYPE html>\n<html><body><div class=\"a\">hi</div></body></html>",
+    "want": "html"
+  },
+  {
+    "name": "xml",
+    "src": "<?xml version=\"1.0\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>",
+    "want": "xml"
+  },
+  {
+    "name": "vue",
+    "src": "<template><div>{{ count }}</div></template>\n<script setup lang=\"ts\">const count = 1</script>",
+    "want": "vue"
+  },
+  {
+    "name": "svelte",
+    "src": "{#if ok}<button on:click={fn}>hi</button>{/if}",
+    "want": "svelte"
+  },
+  {
+    "name": "astro",
+    "src": "---\nconst title = 'hi'\n---\n<div client:load>{title}</div>",
+    "want": "astro"
+  },
+  {
+    "name": "md",
+    "src": "# Heading\n\n```go\npackage main\n```\n",
+    "want": "md"
+  },
+  {
+    "name": "bash",
+    "src": "#!/usr/bin/env bash\nif [ -f foo ]; then\n  echo \"ok\"\nfi\n",
+    "want": "bash"
+  },
+  {
+    "name": "docker",
+    "src": "FROM golang:1.24\nWORKDIR /app\nRUN go build ./...\n",
+    "want": "docker"
+  },
+  {
+    "name": "make",
+    "src": ".PHONY: test\ntest:\n\tgo test ./...\n",
+    "want": "make"
+  },
+  {
+    "name": "diff",
+    "src": "diff --git a/a.go b/a.go\n@@ -1,2 +1,2 @@\n-old\n+new\n",
+    "want": "diff"
+  },
+  {
+    "name": "http",
+    "src": "GET /api/v1/items HTTP/1.1\nHost: example.com\n\n{\"ok\":true}",
+    "want": "http"
+  },
+  {
+    "name": "plain",
+    "src": "just a plain sentence without code markers.",
+    "want": "plain"
+  },
+  {
+    "name": "large-go",
+    "src": "package main\nfunc f() {}\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n// filler comment\n",
+    "want": "go"
+  }
+]

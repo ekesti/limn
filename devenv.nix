@@ -8,9 +8,16 @@
     GOTOOLCHAIN = "auto";
   };
 
-  languages.nix = {
-    enable = true;
-    lsp.enable = true;
+  languages = {
+    nix = {
+      enable = true;
+      lsp.enable = true;
+    };
+
+    rust = {
+      enable = true;
+      toolchainFile = ./rust-toolchain.toml;
+    };
   };
 
   packages = with pkgs; [
@@ -20,6 +27,8 @@
     golangci-lint
     gopls
     gotools
+    just
     nixfmt-tree
+    tombi
   ];
 }

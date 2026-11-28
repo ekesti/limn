@@ -1,0 +1,178 @@
+use crate::TokenKind;
+
+/// Associates a whitespace-separated list of words with a [`TokenKind`].
+#[derive(Copy, Clone, Debug)]
+pub struct WordGroup<'a> {
+    pub kind: TokenKind,
+    pub words: &'a str,
+}
+
+#[derive(Copy, Clone, Debug, Default)]
+struct WordSlot {
+    off: u16,
+    len: u8,
+    kind: TokenKind,
+}
+
+/// Compact open-addressed lookup table for keywords, types, and constants.
+#[derive(Clone, Debug)]
+pub struct WordTable {
+    blob: Box<str>,
+    slots: Box<[WordSlot]>,
+    mask: u32,
+    len_mask: [u32; 256],
+    max_len: usize,
+    fold_case: bool,
+}
+
+impl WordTable {
+    /// Compiles `groups` into an open-addressed lookup table.
+    /// Later groups override earlier ones if the same word appears multiple
+    /// times.
+    #[must_use]
+    pub fn new(fold_case: bool, groups: &[WordGroup<'_>]) -> Self {
+        let mut entries: Vec<(String, TokenKind)> = Vec::new();
+        for g in groups {
+            if g.kind == TokenKind::Plain || g.words.is_empty() {
+                continue;
+            }
+            for raw in g.words.split_ascii_whitespace() {
+                let word = if fold_case {
+                    raw.to_ascii_lowercase()
+                } else {
+                    raw.to_owned()
+                };
+                if let Some((_, kind)) = entries.iter_mut().find(|(w, _)| *w == word) {
+                    *kind = g.kind;
+                } else {
+                    entries.push((word, g.kind));
+                }
+            }
+        }
+
+        if entries.is_empty() {
+            return Self {
+                blob: Box::from(""),
+                slots: Box::default(),
+                mask: 0,
+                len_mask: [0; 256],
+                max_len: 0,
+                fold_case,
+            };
+        }
+
+        let mut size = 16usize;
+        while size < entries.len() * 5 / 2 {
+            size <<= 1;
+        }
+
+        let mut sb = String::new();
+        let mut slots = vec![WordSlot::default(); size];
+        let mask = (size - 1) as u32;
+        let mut len_mask = [0u32; 256];
+        let mut max_len = 0usize;
+
+        for (word, kind) in &entries {
+            let bytes = word.as_bytes();
+            if bytes.len() > 255 || sb.len() + bytes.len() > 65535 {
+                continue;
+            }
+            let off = sb.len() as u16;
+            sb.push_str(word);
+            let n = bytes.len();
+            if n > max_len {
+                max_len = n;
+            }
+            if n < 32 {
+                len_mask[bytes[0] as usize] |= 1u32 << n;
+                if fold_case && bytes[0].is_ascii_lowercase() {
+                    len_mask[bytes[0].to_ascii_uppercase() as usize] |= 1u32 << n;
+                }
+            }
+
+            let mut idx = hash_word3(bytes, false) & mask;
+            while slots[idx as usize].len != 0 {
+                idx = (idx + 1) & mask;
+            }
+            slots[idx as usize] = WordSlot {
+                off,
+                len: n as u8,
+                kind: *kind,
+            };
+        }
+
+        Self {
+            blob: sb.into_boxed_str(),
+            slots: slots.into_boxed_slice(),
+            mask,
+            len_mask,
+            max_len,
+            fold_case,
+        }
+    }
+
+    /// Returns `true` if the table contains no words.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.slots.is_empty()
+    }
+
+    /// Returns the [`TokenKind`] for `w`, or [`TokenKind::Plain`] if not found.
+    #[inline]
+    #[must_use]
+    pub fn lookup(&self, w: &str) -> TokenKind {
+        let bytes = w.as_bytes();
+        let n = bytes.len();
+        if n == 0
+            || n > self.max_len
+            || (n < 32 && (self.len_mask[bytes[0] as usize] & (1u32 << n)) == 0)
+        {
+            return TokenKind::Plain;
+        }
+        self.lookup_slow(bytes)
+    }
+
+    fn lookup_slow(&self, bytes: &[u8]) -> TokenKind {
+        let n = bytes.len();
+        let h = hash_word3(bytes, self.fold_case);
+        let blob = self.blob.as_bytes();
+        let mut idx = h & self.mask;
+        loop {
+            let s = self.slots[idx as usize];
+            if s.len == 0 {
+                return TokenKind::Plain;
+            }
+            if s.len as usize == n {
+                let off = s.off as usize;
+                let cand = &blob[off..off + n];
+                let eq = if self.fold_case {
+                    cand.eq_ignore_ascii_case(bytes)
+                } else {
+                    cand == bytes
+                };
+                if eq {
+                    return s.kind;
+                }
+            }
+            idx = (idx + 1) & self.mask;
+        }
+    }
+}
+
+#[inline]
+const fn hash_word3(bytes: &[u8], fold: bool) -> u32 {
+    let n = bytes.len();
+    let mut c0 = bytes[0];
+    let mut cm = bytes[n >> 1];
+    let mut cl = bytes[n - 1];
+    if fold {
+        c0 = c0.to_ascii_lowercase();
+        cm = cm.to_ascii_lowercase();
+        cl = cl.to_ascii_lowercase();
+    }
+    let mut h = (c0 as u32) | ((cm as u32) << 8) | ((cl as u32) << 16) | ((n as u32) << 24);
+    h ^= h >> 16;
+    h = h.wrapping_mul(0x7feb_352d);
+    h ^= h >> 15;
+    h
+}

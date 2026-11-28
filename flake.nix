@@ -1,5 +1,5 @@
 {
-  description = "Tiny, fast, zero-dependency, synchronous syntax highlighter for Go";
+  description = "Tiny, fast, zero-dependency, synchronous syntax highlighter for Go and Rust";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -22,13 +22,19 @@
         {
           default = pkgs.mkShellNoCC {
             packages = with pkgs; [
+              cargo
+              clippy
               delve
               go
               gofumpt
               golangci-lint
               gopls
               gotools
+              just
               nixfmt-tree
+              rustc
+              rustfmt
+              tombi
             ];
 
             CGO_ENABLED = "0";

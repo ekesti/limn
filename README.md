@@ -1,25 +1,35 @@
 # limn
 
-Tiny, fast, zero-dependency, synchronous syntax highlighter for Go - inspired by [pi0/rangi](https://github.com/pi0/rangi).
+Tiny, fast, zero-dependency, synchronous syntax highlighter for **Go** and **Rust**.
 
 ## Highlights
 
-- **Zero dependencies:** pure standard-library Go (`CGO_ENABLED=0`).
+- **Zero dependencies:** pure standard-library Go (`CGO_ENABLED=0`) and zero-dependency Rust (`limn-hl`, `[lib] name = "limn"`, `#[forbid(unsafe_code)]`).
 - **Built for speed & low memory:**
-  - `Token` is a 12-byte pointer-free struct (`uint32` UTF-8 byte offsets + `uint8` kind), keeping slices dense and invisible to GC scanning.
-  - Byte-dispatched lightweight state machine (`NewStateGrammar`), pointer-free open-addressed `WordTable`, SIMD `strings.IndexByte`/`Index` skipping, and pooled streaming frames (`0 allocs/op` on `EachToken` & `TokenizeAppend`).
+  - `Token` is a 12-byte pointer-free struct (`uint32` / `u32` UTF-8 byte offsets + `uint8` / `TokenKind`), keeping slices dense and cache-friendly.
+  - Byte-dispatched lightweight state machine (`NewStateGrammar` / `new_state_grammar`), pointer-free open-addressed `WordTable`, SIMD byte scanning, and zero-allocation streaming (`each_token` / `TokenizeAppend`).
   - Adjacent same-kind tokens are coalesced automatically, and unmatched gaps are filled monotonically so tokens always form a complete, contiguous partition of `src`.
-- **Linker-friendly & modular:**
-  - `limn` - pure tokenizer engine, `NewStateGrammar` / `Cursor` / `RuleSet`, and `Detect` (zero theme or HTML/ANSI code).
-  - `limn/lang` - 40 languages (+ aliases) with zero `init()` functions; importing `lang.Go()` lets `go build` dead-code-eliminate the rest.
-  - `limn/theme` - 25 built-in hex color themes as pure static structs with zero `init()`.
-  - `limn/render` - optional HTML (inline styles or CSS classes with `render.CSS` / `render.CSSVars`) and 24-bit ANSI post-processors.
+- **Linker-friendly, modular & verified:**
+  - Shared single-source theme palette (`spec/themes.json` -> Go & Rust) and cross-language golden fixture suite (`fixtures/`).
+  - Go: `limn`, `limn/lang` (40 languages, zero `init()`), `limn/theme` (25 pure hex themes), `limn/render` (HTML, `render.CSS` / `render.CSSVars`, 24-bit ANSI).
+  - Rust: `limn-hl` (imported as `limn`) with Cargo feature gates (`lang-clike`, `lang-js`, `lang-scripting`, `lang-data`, `lang-markup`, `lang-shell`, `themes`, `render`, `detect`).
 
 ## Install
+
+### Go
 
 ```sh
 go get github.com/ekesti/limn
 ```
+
+### Rust
+
+```toml
+[dependencies]
+limn-hl = "0.1" # use limn::{detect, lang, render, theme};
+```
+
+Run `just check` in `devenv shell` to verify theme generation, formatting, linters, Go tests, and Rust fixture/feature tests together.
 
 ## Quick Start
 

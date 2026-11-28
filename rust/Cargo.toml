@@ -1,0 +1,72 @@
+[package]
+name = "limn-hl"
+version = "0.1.0"
+edition = "2024"
+description = "Tiny, fast, zero-dependency, synchronous syntax highlighter"
+readme = "../README.md"
+repository = "https://github.com/ekesti/limn"
+license = "MIT"
+keywords = ["ansi", "highlighter", "html", "lexer", "syntax-highlighting"]
+categories = ["command-line-interface", "text-processing"]
+
+[lib]
+name = "limn"
+
+[[example]]
+name = "bench"
+required-features = ["all-langs", "detect", "render", "themes"]
+
+[dependencies]
+
+[features]
+default = ["all-langs", "detect", "render", "themes"]
+all-langs = [
+  "lang-clike",
+  "lang-data",
+  "lang-js",
+  "lang-markup",
+  "lang-scripting",
+  "lang-shell",
+]
+detect = []
+lang-clike = []
+lang-data = []
+lang-js = []
+lang-markup = []
+lang-scripting = []
+lang-shell = []
+render = ["themes"]
+themes = []
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+clone_on_ref_ptr = "warn"
+default_trait_access = "warn"
+disallowed_methods = "warn"
+enum_glob_use = "warn"
+fn_params_excessive_bools = "warn"
+format_collect = "warn"
+format_push_string = "warn"
+implicit_clone = "warn"
+items_after_statements = "warn"
+manual_let_else = "warn"
+manual_string_new = "warn"
+match_same_arms = "warn"
+match_wildcard_for_single_variants = "warn"
+missing_const_for_fn = "warn"
+must_use_candidate = "warn"
+needless_pass_by_value = "warn"
+new_without_default = "allow"
+redundant_pub_crate = "warn"
+semicolon_if_nothing_returned = "warn"
+single_match_else = "warn"
+struct_excessive_bools = "warn"
+undocumented_unsafe_blocks = "warn"
+uninlined_format_args = "warn"
+unnecessary_literal_bound = "warn"
+use_self = "warn"
+verbose_file_reads = "warn"
+wildcard_imports = "warn"
+
+[lints.rust]
+unsafe_code = "forbid"
