@@ -15,50 +15,235 @@ var (
 // Python returns the Python grammar.
 func Python() *limn.Grammar {
 	pyOnce.Do(func() {
-		pyGram = limn.NewCodeGrammar("py", limn.CodeSpec{
-			LineComments:   []string{"#"},
-			TodoInComments: true,
-			PyPrefixes:     true,
-			Quotes:         "\"'",
-			TripleQuotes:   true,
-			StringEscapes:  true,
-			AtDecorator:    true,
-			Keywords:       "and as assert async await break case class continue def del elif else except finally for from global if import in is lambda match nonlocal not or pass raise return try while with yield",
-			Types:          "bool bytearray bytes complex dict float frozenset int list memoryview object range set slice str tuple type",
-			Constants:      "True False None Ellipsis NotImplemented",
-		}, "python", "python3")
+		pyGram = buildPythonGrammar()
 	})
 	return pyGram
+}
+
+func buildPythonGrammar() *limn.Grammar {
+	words := buildWordTable(
+		"and as assert async await break case class continue def del elif else except finally for from global if import in is lambda match nonlocal not or pass raise return try while with yield",
+		"bool bytearray bytes complex dict float frozenset int list memoryview object range set slice str tuple type",
+		"True False None Ellipsis NotImplemented",
+		nil,
+		false,
+	)
+
+	const (
+		stPyRoot           limn.StateID = iota // 0
+		stPyAfterDot                           // 1
+		stPyExpr                               // 2: inside f-string { ... }
+		stPyFStrDouble                         // 3: f"..."
+		stPyFStrSingle                         // 4: f'...'
+		stPyFStrTriDouble                      // 5: f"""..."""
+		stPyFStrTriSingle                      // 6: f'''...'''
+		stPyRFStrDouble                        // 7: rf"..."
+		stPyRFStrSingle                        // 8: rf'...'
+		stPyRFStrTriDouble                     // 9: rf"""..."""
+		stPyRFStrTriSingle                     // 10: rf'''...'''
+	)
+
+	fStrRule := limn.CustomRule("fFrRbBuU", func(src string, pos int, _ bool, e *limn.Emitter) limn.StepResult {
+		n := len(src)
+		p := pos
+		isF, isR := false, false
+		for p < n && p < pos+2 && isPyPrefixByte(src[p]) {
+			switch src[p] {
+			case 'f', 'F':
+				isF = true
+			case 'r', 'R':
+				isR = true
+			}
+			p++
+		}
+		if p >= n || (src[p] != '"' && src[p] != '\'') {
+			return limn.StepResult{}
+		}
+		q := src[p]
+		triple := p+2 < n && src[p+1] == q && src[p+2] == q
+		bodyStart := p + 1
+		closeDelim := src[p : p+1]
+		if triple {
+			bodyStart = p + 3
+			closeDelim = src[p : p+3]
+		}
+		if !isF {
+			if isR {
+				end := scanPyRawDelim(src, bodyStart, closeDelim, triple)
+				e.Emit(pos, end, limn.String)
+				return limn.StepResult{End: end, OK: true}
+			}
+			end := scanEscapedDelimString(src, pos, bodyStart, closeDelim, triple, true, e)
+			return limn.StepResult{End: end, OK: true}
+		}
+		e.Emit(pos, bodyStart, limn.String)
+		var target limn.StateID
+		switch {
+		case isR && triple && q == '"':
+			target = stPyRFStrTriDouble
+		case isR && triple:
+			target = stPyRFStrTriSingle
+		case isR && q == '"':
+			target = stPyRFStrDouble
+		case isR:
+			target = stPyRFStrSingle
+		case triple && q == '"':
+			target = stPyFStrTriDouble
+		case triple:
+			target = stPyFStrTriSingle
+		case q == '"':
+			target = stPyFStrDouble
+		default:
+			target = stPyFStrSingle
+		}
+		return limn.StepResult{End: bodyStart, Action: limn.Push, Target: target, OK: true}
+	})
+
+	baseRules := []limn.StateRule{
+		limn.LineComment("#", true),
+		fStrRule,
+		limn.TripleQuotedString('"', false, true),
+		limn.TripleQuotedString('\'', false, true),
+		limn.QuotedString('"', false, false, true),
+		limn.QuotedString('\'', false, false, true),
+		limn.PrefixIdent('@', "", limn.Variable),
+		limn.Literal("...", limn.Punctuation, limn.Stay, 0),
+		limn.Literal("..", limn.Punctuation, limn.Stay, 0),
+		limn.Literal(".", limn.Punctuation, limn.Push, stPyAfterDot),
+	}
+
+	exprRules := make([]limn.StateRule, 0, len(baseRules)+2)
+	exprRules = append(exprRules,
+		limn.Literal("{", limn.Punctuation, limn.Push, stPyExpr),
+		limn.Literal("}", limn.Punctuation, limn.Pop, 0),
+	)
+	exprRules = append(exprRules, baseRules...)
+
+	makeFStrState := func(delim string, multiline, escapes bool) limn.State {
+		var rules []limn.StateRule
+		rules = append(rules, limn.Literal(delim, limn.String, limn.Pop, 0))
+		if !multiline {
+			rules = append(rules, limn.Literal("\n", limn.Plain, limn.Pop, 0))
+		}
+		rules = append(rules,
+			limn.Literal("{{", limn.Escape, limn.Stay, 0),
+			limn.Literal("}}", limn.Escape, limn.Stay, 0),
+			limn.Literal("{", limn.Punctuation, limn.Push, stPyExpr),
+		)
+		if escapes {
+			rules = append(rules, limn.EscapeRule(limn.Escape))
+		}
+		return limn.State{
+			Default: limn.String,
+			Rules:   rules,
+		}
+	}
+
+	states := []limn.State{
+		stPyRoot: {
+			Whitespace:      true,
+			Numbers:         true,
+			LeadingDotNum:   true,
+			Punct:           true,
+			Operators:       true,
+			IdentEnabled:    true,
+			Words:           &words,
+			IdentCalls:      true,
+			IdentUpperTypes: true,
+			Rules:           baseRules,
+		},
+		stPyAfterDot: {
+			PopOnMiss:    true,
+			Whitespace:   true,
+			IdentEnabled: true,
+			IdentHook: func(src string, start, end int, _ *limn.WordTable, e *limn.Emitter) (int, limn.Transition, limn.StateID) {
+				if limn.HasCallParen(src, end) {
+					e.Emit(start, end, limn.Func)
+				} else {
+					e.Emit(start, end, limn.Property)
+				}
+				return end, limn.Pop, 0
+			},
+		},
+		stPyExpr: {
+			Whitespace:      true,
+			Numbers:         true,
+			LeadingDotNum:   true,
+			Punct:           true,
+			Operators:       true,
+			IdentEnabled:    true,
+			Words:           &words,
+			IdentCalls:      true,
+			IdentUpperTypes: true,
+			Rules:           exprRules,
+		},
+		stPyFStrDouble:     makeFStrState(`"`, false, true),
+		stPyFStrSingle:     makeFStrState(`'`, false, true),
+		stPyFStrTriDouble:  makeFStrState(`"""`, true, true),
+		stPyFStrTriSingle:  makeFStrState(`'''`, true, true),
+		stPyRFStrDouble:    makeFStrState(`"`, false, false),
+		stPyRFStrSingle:    makeFStrState(`'`, false, false),
+		stPyRFStrTriDouble: makeFStrState(`"""`, true, false),
+		stPyRFStrTriSingle: makeFStrState(`'''`, true, false),
+	}
+
+	return limn.NewStateGrammar("py", states, "python", "python3")
+}
+
+func isPyPrefixByte(ch byte) bool {
+	switch ch {
+	case 'f', 'F', 'r', 'R', 'b', 'B', 'u', 'U':
+		return true
+	}
+	return false
+}
+
+func scanPyRawDelim(src string, bodyPos int, closeDelim string, multiline bool) int {
+	if idx := strings.Index(src[bodyPos:], closeDelim); idx >= 0 {
+		end := bodyPos + idx + len(closeDelim)
+		if !multiline {
+			if nl := strings.IndexByte(src[bodyPos:bodyPos+idx], '\n'); nl >= 0 {
+				return bodyPos + nl
+			}
+		}
+		return end
+	}
+	if !multiline {
+		if nl := strings.IndexByte(src[bodyPos:], '\n'); nl >= 0 {
+			return bodyPos + nl
+		}
+	}
+	return len(src)
 }
 
 // Ruby returns the Ruby grammar.
 func Ruby() *limn.Grammar {
 	rbOnce.Do(func() {
-		rbGram = limn.NewCodeGrammar("rb", limn.CodeSpec{
-			LineComments:    []string{"#"},
-			TodoInComments:  true,
-			Quotes:          "\"'",
-			MultiLineQuotes: "\"'",
-			RawQuotes:       "'",
-			StringEscapes:   true,
-			Interp:          limn.InterpHashBrace,
-			InterpQuotes:    "\"",
-			DollarVar:       true,
-			AtDecorator:     true,
-			ExtraIdentBytes: "?!",
-			Keywords:        "BEGIN END alias and begin break case class def defined? do else elsif end ensure false for if in module next nil not or redo rescue retry return self super then true undef unless until when while yield require require_relative attr_reader attr_writer attr_accessor include extend prepend raise",
-			Constants:       "true false nil self __FILE__ __LINE__ __ENCODING__",
-			CustomChars:     "=:",
-			Custom:          tryRubyCustom,
+		rbGram = buildCodeGrammar("rb", codeConfig{
+			lineComments:    []string{"#"},
+			todo:            true,
+			quotes:          "\"'",
+			multiLineQuotes: "\"'",
+			rawQuotes:       "'",
+			escapes:         true,
+			interp:          interpHashBrace,
+			interpQuotes:    "\"",
+			extraIdent:      "?!",
+			keywords:        "BEGIN END alias and begin break case class def defined? do else elsif end ensure false for if in module next nil not or redo rescue retry return self super then true undef unless until when while yield require require_relative attr_reader attr_writer attr_accessor include extend prepend raise",
+			constants:       "true false nil self __FILE__ __LINE__ __ENCODING__",
+			extraRules: []limn.StateRule{
+				limn.CustomRule("=:", tryRubyCustom),
+				limn.PrefixIdent('$', "?!", limn.Variable),
+				limn.PrefixIdent('@', "?!", limn.Variable),
+			},
 		}, "ruby")
 	})
 	return rbGram
 }
 
-func tryRubyCustom(src string, pos int, _ bool, e *limn.Emitter) int {
+func tryRubyCustom(src string, pos int, lineStart bool, e *limn.Emitter) limn.StepResult {
 	n := len(src)
-	// =begin ... =end block comment at start of line.
-	if (pos == 0 || src[pos-1] == '\n') && strings.HasPrefix(src[pos:], "=begin") {
+	if lineStart && strings.HasPrefix(src[pos:], "=begin") {
 		end := pos + 6
 		if idx := strings.Index(src[end:], "\n=end"); idx >= 0 {
 			end += idx + 5
@@ -71,45 +256,44 @@ func tryRubyCustom(src string, pos int, _ bool, e *limn.Emitter) int {
 			end = n
 		}
 		e.Emit(pos, end, limn.Comment)
-		return end
+		return limn.StepResult{End: end, OK: true}
 	}
-	// Ruby symbol :foo or :foo?
 	if src[pos] == ':' && pos+1 < n && isIdentStartByte(src[pos+1]) {
 		if pos > 0 && isIdentByte(src[pos-1]) {
-			return pos
+			return limn.StepResult{}
 		}
-		if pos+1 < n && src[pos+1] == ':' {
-			return pos
+		if src[pos+1] == ':' {
+			return limn.StepResult{}
 		}
 		end := pos + 2
 		for end < n && (isIdentByte(src[end]) || src[end] == '?' || src[end] == '!') {
 			end++
 		}
 		e.Emit(pos, end, limn.Constant)
-		return end
+		return limn.StepResult{End: end, OK: true}
 	}
-	return pos
+	return limn.StepResult{}
 }
 
 // Lua returns the Lua grammar.
 func Lua() *limn.Grammar {
 	luaOnce.Do(func() {
-		luaGram = limn.NewCodeGrammar("lua", limn.CodeSpec{
-			LineComments:   []string{"--"},
-			TodoInComments: true,
-			Quotes:         "\"'",
-			StringEscapes:  true,
-			Keywords:       "and break do else elseif end for function goto if in local not or repeat return then until while",
-			Constants:      "true false nil",
-			CustomChars:    "-[",
-			Custom:         tryLuaCustom,
+		luaGram = buildCodeGrammar("lua", codeConfig{
+			lineComments: []string{"--"},
+			todo:         true,
+			quotes:       "\"'",
+			escapes:      true,
+			keywords:     "and break do else elseif end for function goto if in local not or repeat return then until while",
+			constants:    "true false nil",
+			extraRules: []limn.StateRule{
+				limn.CustomRule("-[", tryLuaCustom),
+			},
 		})
 	})
 	return luaGram
 }
 
-func tryLuaCustom(src string, pos int, _ bool, e *limn.Emitter) int {
-	// Long block comment --[[ ... ]] or --[=[ ... ]=]
+func tryLuaCustom(src string, pos int, _ bool, e *limn.Emitter) limn.StepResult {
 	if strings.HasPrefix(src[pos:], "--[") {
 		eq := 0
 		p := pos + 3
@@ -120,10 +304,9 @@ func tryLuaCustom(src string, pos int, _ bool, e *limn.Emitter) int {
 		if p < len(src) && src[p] == '[' {
 			end := scanLuaLongBracket(src, p+1, eq)
 			limn.EmitCommentWithTodo(src, pos, end, e)
-			return end
+			return limn.StepResult{End: end, OK: true}
 		}
 	}
-	// Long string [[ ... ]] or [=[ ... ]=]
 	if src[pos] == '[' {
 		eq := 0
 		p := pos + 1
@@ -134,10 +317,10 @@ func tryLuaCustom(src string, pos int, _ bool, e *limn.Emitter) int {
 		if p < len(src) && src[p] == '[' {
 			end := scanLuaLongBracket(src, p+1, eq)
 			e.Emit(pos, end, limn.String)
-			return end
+			return limn.StepResult{End: end, OK: true}
 		}
 	}
-	return pos
+	return limn.StepResult{}
 }
 
 func scanLuaLongBracket(src string, bodyStart, eq int) int {
@@ -151,27 +334,28 @@ func scanLuaLongBracket(src string, bodyStart, eq int) int {
 // Nix returns the Nix expression grammar.
 func Nix() *limn.Grammar {
 	nixOnce.Do(func() {
-		nixGram = limn.NewCodeGrammar("nix", limn.CodeSpec{
-			LineComments:    []string{"#"},
-			BlockComments:   []limn.BlockComment{{Open: "/*", Close: "*/"}},
-			TodoInComments:  true,
-			Quotes:          "\"",
-			MultiLineQuotes: "\"",
-			StringEscapes:   true,
-			Interp:          limn.InterpDollarBrace,
-			ExtraIdentBytes: "-'",
-			Keywords:        "assert else if import in inherit let or rec then with",
-			Constants:       "true false null",
-			CustomChars:     "'<./",
-			Custom:          tryNixCustom,
+		nixGram = buildCodeGrammar("nix", codeConfig{
+			lineComments:    []string{"#"},
+			blockOpen:       "/*",
+			blockClose:      "*/",
+			todo:            true,
+			quotes:          "\"",
+			multiLineQuotes: "\"",
+			escapes:         true,
+			interp:          interpDollarBrace,
+			extraIdent:      "-'",
+			keywords:        "assert else if import in inherit let or rec then with",
+			constants:       "true false null",
+			extraRules: []limn.StateRule{
+				limn.CustomRule("'<./", tryNixCustom),
+			},
 		})
 	})
 	return nixGram
 }
 
-func tryNixCustom(src string, pos int, _ bool, e *limn.Emitter) int {
+func tryNixCustom(src string, pos int, _ bool, e *limn.Emitter) limn.StepResult {
 	n := len(src)
-	// Indented multi-line string '' ... '' with '' escapes and ${...} interpolation.
 	if src[pos] == '\'' && pos+1 < n && src[pos+1] == '\'' {
 		i := pos + 2
 		segStart := pos
@@ -201,7 +385,7 @@ func tryNixCustom(src string, pos int, _ bool, e *limn.Emitter) int {
 				}
 				i += 2
 				e.Emit(segStart, i, limn.String)
-				return i
+				return limn.StepResult{End: i, OK: true}
 			}
 			if src[i] == '$' && i+1 < n && src[i+1] == '{' {
 				if i > segStart {
@@ -225,10 +409,9 @@ func tryNixCustom(src string, pos int, _ bool, e *limn.Emitter) int {
 			i++
 		}
 		e.Emit(segStart, n, limn.String)
-		return n
+		return limn.StepResult{End: n, OK: true}
 	}
 
-	// Search path <nixpkgs> or <nixpkgs/lib>
 	if src[pos] == '<' && pos+1 < n && isIdentStartByte(src[pos+1]) {
 		end := pos + 1
 		for end < n && (isIdentByte(src[end]) || src[end] == '-' || src[end] == '.' || src[end] == '/') {
@@ -236,11 +419,10 @@ func tryNixCustom(src string, pos int, _ bool, e *limn.Emitter) int {
 		}
 		if end < n && src[end] == '>' {
 			e.Emit(pos, end+1, limn.String)
-			return end + 1
+			return limn.StepResult{End: end + 1, OK: true}
 		}
 	}
 
-	// Relative or absolute Nix path literal: ./foo, ../bar, /nix/store
 	if ((src[pos] == '.' && pos+1 < n && (src[pos+1] == '/' || (src[pos+1] == '.' && pos+2 < n && src[pos+2] == '/'))) ||
 		(src[pos] == '/' && (pos == 0 || src[pos-1] == ' ' || src[pos-1] == '\t' || src[pos-1] == '\n' || src[pos-1] == '=' || src[pos-1] == '[' || src[pos-1] == '('))) &&
 		pos+1 < n && src[pos+1] != '*' && src[pos+1] != '/' {
@@ -250,11 +432,11 @@ func tryNixCustom(src string, pos int, _ bool, e *limn.Emitter) int {
 		}
 		if end > pos+1 && strings.IndexByte(src[pos:end], '/') >= 0 {
 			e.Emit(pos, end, limn.String)
-			return end
+			return limn.StepResult{End: end, OK: true}
 		}
 	}
 
-	return pos
+	return limn.StepResult{}
 }
 
 func isNixPathByte(c byte) bool {

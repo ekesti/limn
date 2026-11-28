@@ -7,10 +7,10 @@ Tiny, fast, zero-dependency, synchronous syntax highlighter for Go - inspired by
 - **Zero dependencies:** pure standard-library Go (`CGO_ENABLED=0`).
 - **Built for speed & low memory:**
   - `Token` is a 12-byte pointer-free struct (`uint32` UTF-8 byte offsets + `uint8` kind), keeping slices dense and invisible to GC scanning.
-  - `[256]uint8` jump-table scanner (`CodeSpec`), pointer-free open-addressed `WordTable`, SIMD `strings.IndexByte`/`Index` skipping, and pooled streaming frames (`0 allocs/op` on `EachToken` & `TokenizeAppend`).
+  - Byte-dispatched lightweight state machine (`NewStateGrammar`), pointer-free open-addressed `WordTable`, SIMD `strings.IndexByte`/`Index` skipping, and pooled streaming frames (`0 allocs/op` on `EachToken` & `TokenizeAppend`).
   - Adjacent same-kind tokens are coalesced automatically, and unmatched gaps are filled monotonically so tokens always form a complete, contiguous partition of `src`.
 - **Linker-friendly & modular:**
-  - `limn` - pure tokenizer engine, `CodeSpec` / `Cursor` / `RuleSet`, and `Detect` (zero theme or HTML/ANSI code).
+  - `limn` - pure tokenizer engine, `NewStateGrammar` / `Cursor` / `RuleSet`, and `Detect` (zero theme or HTML/ANSI code).
   - `limn/lang` - 40 languages (+ aliases) with zero `init()` functions; importing `lang.Go()` lets `go build` dead-code-eliminate the rest.
   - `limn/theme` - 25 built-in hex color themes as pure static structs with zero `init()`.
   - `limn/render` - optional HTML (inline styles or CSS classes with `render.CSS` / `render.CSSVars`) and 24-bit ANSI post-processors.

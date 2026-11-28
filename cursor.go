@@ -295,3 +295,162 @@ func isDigit(c byte) bool {
 func isHexDigit(c byte) bool {
 	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
 }
+
+// ScanNumber scans a numeric literal (decimal, 0x/0b/0o, leading-dot float,
+// exponent, numeric suffix) starting at pos, stopping before a ".." range operator.
+func ScanNumber(src string, pos int) int {
+	n := len(src)
+	i := pos
+	if i+1 < n && src[i] == '0' {
+		switch src[i+1] {
+		case 'x', 'X':
+			i += 2
+			for i < n && (isHexDigit(src[i]) || src[i] == '_') {
+				i++
+			}
+			return scanNumSuffix(src, i)
+		case 'b', 'B':
+			i += 2
+			for i < n && (src[i] == '0' || src[i] == '1' || src[i] == '_') {
+				i++
+			}
+			return scanNumSuffix(src, i)
+		case 'o', 'O':
+			i += 2
+			for i < n && ((src[i] >= '0' && src[i] <= '7') || src[i] == '_') {
+				i++
+			}
+			return scanNumSuffix(src, i)
+		}
+	}
+
+	if i < n && src[i] == '.' {
+		i++
+		for i < n && (isDigit(src[i]) || src[i] == '_') {
+			i++
+		}
+	} else {
+		for i < n && (isDigit(src[i]) || src[i] == '_') {
+			i++
+		}
+		if i+1 < n && src[i] == '.' && src[i+1] != '.' && isDigit(src[i+1]) {
+			i++
+			for i < n && (isDigit(src[i]) || src[i] == '_') {
+				i++
+			}
+		}
+	}
+
+	if i < n && (src[i] == 'e' || src[i] == 'E') {
+		j := i + 1
+		if j < n && (src[j] == '+' || src[j] == '-') {
+			j++
+		}
+		if j < n && isDigit(src[j]) {
+			i = j
+			for i < n && (isDigit(src[i]) || src[i] == '_') {
+				i++
+			}
+		}
+	}
+
+	return scanNumSuffix(src, i)
+}
+
+func scanNumSuffix(src string, pos int) int {
+	n := len(src)
+	if pos < n && (src[pos] == 'n' || src[pos] == 'i' || src[pos] == 'u' || src[pos] == 'f' || src[pos] == 'l' || src[pos] == 'L') {
+		pos++
+		for pos < n && isDigit(src[pos]) {
+			pos++
+		}
+	}
+	return pos
+}
+
+// ScanEscape scans a backslash escape sequence starting at '\\' in src[pos:].
+func ScanEscape(src string, pos int) int {
+	n := len(src)
+	if pos+1 >= n {
+		return n
+	}
+	switch src[pos+1] {
+	case 'x':
+		end := pos + 2
+		for end < n && end < pos+4 && isHexDigit(src[end]) {
+			end++
+		}
+		return end
+	case 'u':
+		end := pos + 2
+		if end < n && src[end] == '{' {
+			end++
+			for end < n && src[end] != '}' && src[end] != '\n' {
+				end++
+			}
+			if end < n && src[end] == '}' {
+				end++
+			}
+			return end
+		}
+		for end < n && end < pos+6 && isHexDigit(src[end]) {
+			end++
+		}
+		return end
+	case 'U':
+		end := pos + 2
+		for end < n && end < pos+10 && isHexDigit(src[end]) {
+			end++
+		}
+		return end
+	case '0', '1', '2', '3', '4', '5', '6', '7':
+		end := pos + 2
+		for end < n && end < pos+4 && src[end] >= '0' && src[end] <= '7' {
+			end++
+		}
+		return end
+	default:
+		return pos + 2
+	}
+}
+
+// HasCallParen reports whether the next non-horizontal-whitespace byte at pos is '('.
+func HasCallParen(src string, pos int) bool {
+	for pos < len(src) && (src[pos] == ' ' || src[pos] == '\t') {
+		pos++
+	}
+	return pos < len(src) && src[pos] == '('
+}
+
+// ClassifyUpper classifies an uppercase-starting identifier as Type (mixed case like MyStruct)
+// or Constant (all-caps like MAX_SIZE, len >= 2). Returns Plain otherwise.
+func ClassifyUpper(w string) TokenKind {
+	if len(w) == 0 || w[0] < 'A' || w[0] > 'Z' {
+		return Plain
+	}
+	for i := 1; i < len(w); i++ {
+		if w[i] >= 'a' && w[i] <= 'z' {
+			return Type
+		}
+	}
+	if len(w) >= 2 && isAllCapsIdent(w) {
+		return Constant
+	}
+	return Plain
+}
+
+func isAllCapsIdent(w string) bool {
+	hasUpper := false
+	for i := 0; i < len(w); i++ {
+		b := w[i]
+		if b >= 'A' && b <= 'Z' {
+			hasUpper = true
+			continue
+		}
+		if (b >= '0' && b <= '9') || b == '_' {
+			continue
+		}
+		return false
+	}
+	return hasUpper
+}

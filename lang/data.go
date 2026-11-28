@@ -517,17 +517,19 @@ func scanINI(src string, e *limn.Emitter) {
 // GraphQL returns the GraphQL grammar.
 func GraphQL() *limn.Grammar {
 	gqlOnce.Do(func() {
-		gqlGram = limn.NewCodeGrammar("graphql", limn.CodeSpec{
-			LineComments:   []string{"#"},
-			TodoInComments: true,
-			Quotes:         `"`,
-			TripleQuotes:   true,
-			StringEscapes:  true,
-			DollarVar:      true,
-			AtDecorator:    true,
-			Keywords:       "directive enum extend fragment implements input interface mutation on query repeatable schema subscription type union",
-			Types:          "Boolean Float ID Int String",
-			Constants:      "true false null",
+		gqlGram = buildCodeGrammar("graphql", codeConfig{
+			lineComments: []string{"#"},
+			todo:         true,
+			quotes:       `"`,
+			tripleQuotes: true,
+			escapes:      true,
+			keywords:     "directive enum extend fragment implements input interface mutation on query repeatable schema subscription type union",
+			types:        "Boolean Float ID Int String",
+			constants:    "true false null",
+			extraRules: []limn.StateRule{
+				limn.PrefixIdent('$', "", limn.Variable),
+				limn.PrefixIdent('@', "", limn.Variable),
+			},
 		}, "gql")
 	})
 	return gqlGram

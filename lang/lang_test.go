@@ -217,6 +217,77 @@ func TestCodeEdgeCases(t *testing.T) {
 	if !sawTodo {
 		t.Errorf("expected TODO inside comment to be highlighted as Error")
 	}
+
+	// 6. JS/TS arrow functions, optional chaining calls, and object/interface property keys.
+	assertToken := func(langName, src, text string, want limn.TokenKind) {
+		t.Helper()
+		for _, tok := range reg.Tokenize(src, langName) {
+			if tok.Text(src) == text {
+				if tok.Kind != want {
+					t.Errorf("%s %q -> %q got %v, want %v", langName, src, text, tok.Kind, want)
+				}
+				return
+			}
+		}
+		t.Errorf("%s %q: token %q not found", langName, src, text)
+	}
+
+	arrowSrc := `const format = (x) => obj.return + obj.default;`
+	assertToken("js", arrowSrc, "format", limn.Func)
+	assertToken("js", arrowSrc, "=>", limn.Keyword)
+	assertToken("js", arrowSrc, "return", limn.Property)
+	assertToken("js", arrowSrc, "default", limn.Property)
+
+	objToks := reg.Tokenize(`const cfg = { a: 1, default: 2, method() {}, default() {} };`, "js")
+	var gotCfg []string
+	for _, tok := range objToks {
+		t2 := tok.Text(`const cfg = { a: 1, default: 2, method() {}, default() {} };`)
+		if t2 == "a" || t2 == "default" || t2 == "method" {
+			gotCfg = append(gotCfg, t2+":"+tok.Kind.String())
+		}
+	}
+	wantCfg := "a:prop default:prop method:func default:func"
+	if strings.Join(gotCfg, " ") != wantCfg {
+		t.Errorf("JS object keys/methods = %q, want %q", strings.Join(gotCfg, " "), wantCfg)
+	}
+
+	fnForms := `const f1 = async (a, b) => a; const f2 = x => x; const f3 = function() {}; const n = (a + b) * 2; fn?.();`
+	assertToken("js", fnForms, "f1", limn.Func)
+	assertToken("js", fnForms, "f2", limn.Func)
+	assertToken("js", fnForms, "f3", limn.Func)
+	assertToken("js", fnForms, " n ", limn.Plain)
+	assertToken("js", fnForms, "fn", limn.Func)
+
+	tsSrc := `const id = <T>(x: T): T => x; interface C { default?: boolean; }`
+	assertToken("ts", tsSrc, "id", limn.Func)
+	assertToken("ts", tsSrc, "default", limn.Property)
+
+	assertToken("js", `switch (x) { case 1: break; default: break; }`, "default", limn.Keyword)
+
+	ternarySrc := `function f(a: number, b: string) { return cond ? a : b; }`
+	assertToken("ts", ternarySrc, "a", limn.Plain)
+	assertToken("ts", ternarySrc, " b", limn.Plain)
+
+	// Nested template literals and false-positive arrow guards.
+	nestedTpl := "const s = `a ${`b ${1 + 2}`} c`;"
+	assertToken("js", nestedTpl, "1", limn.Number)
+	assertToken("js", nestedTpl, "2", limn.Number)
+
+	guardSrc := `const s = (a = "=>"); const u = (a /* => */);`
+	assertToken("js", guardSrc, " s ", limn.Plain)
+	assertToken("js", guardSrc, " u ", limn.Plain)
+
+	// Object literal inside switch case keeps object keys as Property while switch default stays Keyword.
+	swSrc := `switch (x) { case 1: return { a: 1, default: 2 }; default: break; }`
+	var swDefaults []limn.TokenKind
+	for _, tok := range reg.Tokenize(swSrc, "js") {
+		if tok.Text(swSrc) == "default" {
+			swDefaults = append(swDefaults, tok.Kind)
+		}
+	}
+	if len(swDefaults) != 2 || swDefaults[0] != limn.Property || swDefaults[1] != limn.Keyword {
+		t.Errorf("switch + object defaults = %v, want [Property Keyword]", swDefaults)
+	}
 }
 
 func FuzzAllLanguages(f *testing.F) {

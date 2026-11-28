@@ -214,6 +214,115 @@ func TestRuleSetMatchers(t *testing.T) {
 	}
 }
 
+func TestStateMachine(t *testing.T) {
+	const (
+		stExpr uint8 = iota
+		stVal
+		stDot
+		stStr
+		stTplExpr
+	)
+	words := limn.NewWordTable(false, limn.WordGroup{Kind: limn.Keyword, Words: "return"})
+	g := limn.NewStateGrammar("mini-sm", []limn.State{
+		stExpr: {
+			Whitespace:   true,
+			Numbers:      true,
+			Punct:        true,
+			Operators:    true,
+			IdentEnabled: true,
+			Words:        &words,
+			IdentCalls:   true,
+			IdentAction:  limn.Swap,
+			IdentTarget:  limn.StateID(stVal),
+			NumAction:    limn.Swap,
+			NumTarget:    limn.StateID(stVal),
+			Rules: []limn.StateRule{
+				limn.LiteralSwapPush("`", limn.String, limn.StateID(stVal), limn.StateID(stStr)),
+				limn.LiteralSwapPush(".", limn.Punctuation, limn.StateID(stVal), limn.StateID(stDot)),
+			},
+		},
+		stVal: {
+			Whitespace:   true,
+			Numbers:      true,
+			Punct:        true,
+			PunctAction:  limn.Swap,
+			PunctTarget:  limn.StateID(stExpr),
+			Operators:    true,
+			OperAction:   limn.Swap,
+			OperTarget:   limn.StateID(stExpr),
+			IdentEnabled: true,
+			Words:        &words,
+			IdentCalls:   true,
+			Rules: []limn.StateRule{
+				limn.LiteralSwapPush(".", limn.Punctuation, limn.StateID(stVal), limn.StateID(stDot)),
+			},
+		},
+		stDot: {
+			PopOnMiss:    true,
+			Whitespace:   true,
+			IdentEnabled: true,
+			IdentHook: func(src string, start, end int, _ *limn.WordTable, e *limn.Emitter) (int, limn.Transition, limn.StateID) {
+				e.Emit(start, end, limn.Property)
+				return end, limn.Pop, 0
+			},
+		},
+		stStr: {
+			Default: limn.String,
+			Rules: []limn.StateRule{
+				limn.Literal("`", limn.String, limn.Pop, 0),
+				limn.Literal("${", limn.Punctuation, limn.Push, limn.StateID(stTplExpr)),
+				limn.EscapeRule(limn.Escape),
+			},
+		},
+		stTplExpr: {
+			Whitespace:   true,
+			Numbers:      true,
+			Punct:        true,
+			Operators:    true,
+			IdentEnabled: true,
+			Words:        &words,
+			Rules: []limn.StateRule{
+				limn.Literal("{", limn.Punctuation, limn.Push, limn.StateID(stTplExpr)),
+				limn.Literal("}", limn.Punctuation, limn.Pop, 0),
+			},
+		},
+	})
+
+	src := "return obj.return + `hi ${1 + 2}!`;"
+	toks := limn.Tokenize(src, g, nil)
+	got := map[string]limn.TokenKind{}
+	for _, tok := range toks {
+		if tok.Kind != limn.Plain {
+			got[tok.Text(src)] = tok.Kind
+		}
+	}
+	if got["return"] != limn.Property {
+		// Last "return" in map is obj.return; check first and dot-member explicitly.
+		t.Errorf("obj.return = %v, want Property", got["return"])
+	}
+	if toks[0].Text(src) != "return" || toks[0].Kind != limn.Keyword {
+		t.Errorf("first token = %q (%v), want return (Keyword)", toks[0].Text(src), toks[0].Kind)
+	}
+	if got["${"] != limn.Punctuation || got["}"] != limn.Punctuation || got["`hi "] != limn.String {
+		t.Errorf("template tokens unexpected: %+v", got)
+	}
+
+	buf := make([]limn.Token, 0, 32)
+	if a := testing.AllocsPerRun(100, func() {
+		buf = limn.TokenizeAppend(buf[:0], src, g, nil)
+	}); a != 0 {
+		t.Fatalf("StateMachine TokenizeAppend allocs = %v, want 0", a)
+	}
+	var bytes int
+	fn := func(tok limn.Token) { bytes += tok.Len() }
+	if a := testing.AllocsPerRun(100, func() {
+		bytes = 0
+		limn.EachToken(src, g, nil, fn)
+	}); a != 0 || bytes != len(src) {
+		t.Fatalf("StateMachine EachToken allocs=%v bytes=%d, want allocs=0 bytes=%d", a, bytes, len(src))
+	}
+}
+
 func BenchmarkWordTableLookup(b *testing.B) {
 	wt := limn.NewWordTable(false,
 		limn.WordGroup{Kind: limn.Keyword, Words: "break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var"},
