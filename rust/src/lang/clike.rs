@@ -13,9 +13,7 @@ impl CustomScanner for C {
     const LEAD_BYTES: &'static [u8] = b"#";
 
     fn scan(src: &str, pos: usize, line_start: bool, e: &mut Emitter<'_>) -> Option<usize> {
-        line_start
-            .then(|| scan_c_preprocessor(src, pos, specs_gen::c(), e))
-            .flatten()
+        line_start.then(|| scan_c_preprocessor(src, pos, specs_gen::c(), e))
     }
 }
 
@@ -24,7 +22,7 @@ impl CustomScanner for Cpp {
 
     fn scan(src: &str, pos: usize, line_start: bool, e: &mut Emitter<'_>) -> Option<usize> {
         match src.as_bytes()[pos] {
-            b'#' if line_start => scan_c_preprocessor(src, pos, specs_gen::cpp(), e),
+            b'#' if line_start => Some(scan_c_preprocessor(src, pos, specs_gen::cpp(), e)),
             b'R' => try_cpp_raw_string(src, pos, e),
             _ => None,
         }
@@ -35,9 +33,7 @@ impl CustomScanner for Cs {
     const LEAD_BYTES: &'static [u8] = b"#";
 
     fn scan(src: &str, pos: usize, line_start: bool, e: &mut Emitter<'_>) -> Option<usize> {
-        line_start
-            .then(|| scan_c_preprocessor(src, pos, specs_gen::cs(), e))
-            .flatten()
+        line_start.then(|| scan_c_preprocessor(src, pos, specs_gen::cs(), e))
     }
 }
 
@@ -45,9 +41,7 @@ impl CustomScanner for Glsl {
     const LEAD_BYTES: &'static [u8] = b"#";
 
     fn scan(src: &str, pos: usize, line_start: bool, e: &mut Emitter<'_>) -> Option<usize> {
-        line_start
-            .then(|| scan_c_preprocessor(src, pos, specs_gen::glsl(), e))
-            .flatten()
+        line_start.then(|| scan_c_preprocessor(src, pos, specs_gen::glsl(), e))
     }
 }
 
@@ -58,7 +52,7 @@ impl CustomScanner for Rs {
         match src.as_bytes()[pos] {
             b'#' => try_rust_custom(src, pos, e),
             b'r' | b'b' | b'c' => try_rust_string(src, pos, e),
-            b'\'' => scan_rust_lifetime_or_char(src, pos, e),
+            b'\'' => Some(scan_rust_lifetime_or_char(src, pos, e)),
             _ => None,
         }
     }

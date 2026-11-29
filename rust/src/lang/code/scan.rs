@@ -264,12 +264,8 @@ pub fn scan_code<S: CodeSpec>(
                     }
                     line_start = false;
                 }
-                if sp > 0 {
-                    sp -= 1;
-                    mode = stack[sp];
-                } else {
-                    mode = CodeMode::Root;
-                }
+                sp = sp.saturating_sub(1);
+                mode = stack[sp];
             }
             CodeMode::TypeExpect => {
                 if !(SpecTables::<S>::HAS_TYPE_AFTER_KEYWORDS || S::TYPE_AFTER_ARROW) {
@@ -298,12 +294,8 @@ pub fn scan_code<S: CodeSpec>(
                     e.emit(start, i, out);
                     line_start = false;
                 }
-                if sp > 0 {
-                    sp -= 1;
-                    mode = stack[sp];
-                } else {
-                    mode = CodeMode::Root;
-                }
+                sp = sp.saturating_sub(1);
+                mode = stack[sp];
             }
             CodeMode::InterpStr {
                 quote,
@@ -324,29 +316,23 @@ pub fn scan_code<S: CodeSpec>(
                     e.emit(i, i + 3, TokenKind::String);
                     i += 3;
                     line_start = false;
-                    if sp > 0 {
-                        sp -= 1;
-                        mode = stack[sp];
-                    }
+                    sp = sp.saturating_sub(1);
+                    mode = stack[sp];
                     continue;
                 }
                 if !triple && ch == quote {
                     e.emit(i, i + 1, TokenKind::String);
                     i += 1;
                     line_start = false;
-                    if sp > 0 {
-                        sp -= 1;
-                        mode = stack[sp];
-                    }
+                    sp = sp.saturating_sub(1);
+                    mode = stack[sp];
                     continue;
                 }
                 if !multiline && ch == b'\n' {
                     i += 1;
                     line_start = true;
-                    if sp > 0 {
-                        sp -= 1;
-                        mode = stack[sp];
-                    }
+                    sp = sp.saturating_sub(1);
+                    mode = stack[sp];
                     continue;
                 }
                 let matched_interp = match interp_kind {
@@ -428,10 +414,8 @@ pub fn scan_code<S: CodeSpec>(
                         e.emit(i, i + 1, kind);
                         i += 1;
                         line_start = false;
-                        if sp > 0 {
-                            sp -= 1;
-                            mode = stack[sp];
-                        }
+                        sp = sp.saturating_sub(1);
+                        mode = stack[sp];
                         continue;
                     }
                 }

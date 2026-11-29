@@ -31,9 +31,6 @@ fn try_ruby_custom(src: &str, pos: usize, line_start: bool, e: &mut Emitter<'_>)
         if pos > 0 && is_ident_cont(bytes[pos - 1]) {
             return None;
         }
-        if bytes[pos + 1] == b':' {
-            return None;
-        }
         let mut end = pos + 2;
         while end < n && (is_ident_cont(bytes[end]) || matches!(bytes[end], b'?' | b'!')) {
             end += 1;
@@ -45,16 +42,19 @@ fn try_ruby_custom(src: &str, pos: usize, line_start: bool, e: &mut Emitter<'_>)
 }
 
 fn scan_lua_long_bracket(bytes: &[u8], body_start: usize, eq: usize) -> usize {
-    let mut close_seq = String::with_capacity(eq + 2);
-    close_seq.push(']');
-    for _ in 0..eq {
-        close_seq.push('=');
+    let n = bytes.len();
+    let mut i = body_start;
+    while i < n {
+        let Some(rel) = find_byte(&bytes[i..], b']') else {
+            return n;
+        };
+        let p = i + rel + 1;
+        if p + eq < n && bytes[p + eq] == b']' && bytes[p..p + eq].iter().all(|&b| b == b'=') {
+            return p + eq + 1;
+        }
+        i = p;
     }
-    close_seq.push(']');
-    match find_bytes(&bytes[body_start..], close_seq.as_bytes()) {
-        Some(idx) => body_start + idx + close_seq.len(),
-        None => bytes.len(),
-    }
+    n
 }
 
 fn try_lua_custom(src: &str, pos: usize, e: &mut Emitter<'_>) -> Option<usize> {

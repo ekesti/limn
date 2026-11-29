@@ -294,25 +294,23 @@ pub fn try_jsx_tag(
         return Some(pos + 3);
     }
     let is_close = next == b'/';
-    if is_close {
-        cur.pos += 2;
-        e.emit(pos, pos + 2, TokenKind::Punctuation);
-    } else {
-        cur.pos += 1;
-        e.emit(pos, pos + 1, TokenKind::Punctuation);
+    let open_end = if is_close { pos + 2 } else { pos + 1 };
+    let name_start = open_end;
+    let mut name_end = name_start;
+    while name_end < n && (is_ident_cont(bytes[name_end]) || matches!(bytes[name_end], b'.' | b'-'))
+    {
+        name_end += 1;
     }
-    let name_start = cur.pos;
-    while cur.pos < n && (is_ident_cont(bytes[cur.pos]) || matches!(bytes[cur.pos], b'.' | b'-')) {
-        cur.pos += 1;
-    }
-    if cur.pos == name_start {
+    if name_end == name_start {
         return None;
     }
+    e.emit(pos, open_end, TokenKind::Punctuation);
     if bytes[name_start].is_ascii_uppercase() {
-        e.emit(name_start, cur.pos, TokenKind::Type);
+        e.emit(name_start, name_end, TokenKind::Type);
     } else {
-        e.emit(name_start, cur.pos, TokenKind::Variable);
+        e.emit(name_start, name_end, TokenKind::Variable);
     }
+    cur.pos = name_end;
     if is_close {
         cur.skip_whitespace();
         if cur.peek() == b'>' {

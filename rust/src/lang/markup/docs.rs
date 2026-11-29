@@ -71,11 +71,7 @@ fn scan_quoted_escaped(
             if i > seg {
                 e.emit(seg, i, TokenKind::String);
             }
-            let esc_end = if i + 1 < n && bytes[i + 1] < 0x80 {
-                scan_escape(src, i)
-            } else {
-                next_rune_end(src, i + 1)
-            };
+            let esc_end = scan_escape(src, i);
             e.emit(i, esc_end, TokenKind::Escape);
             i = esc_end;
             seg = i;

@@ -28,25 +28,32 @@ impl MarkupConfig {
     }
 }
 
+#[derive(Copy, Clone, Default)]
+enum CachedGrammar<'a> {
+    #[default]
+    Unloaded,
+    Loaded(Option<&'a Grammar>),
+}
+
 #[derive(Default)]
 struct MarkupCache<'a> {
-    js: Option<Option<&'a Grammar>>,
-    ts: Option<Option<&'a Grammar>>,
-    css: Option<Option<&'a Grammar>>,
-    scss: Option<Option<&'a Grammar>>,
+    js: CachedGrammar<'a>,
+    ts: CachedGrammar<'a>,
+    css: CachedGrammar<'a>,
+    scss: CachedGrammar<'a>,
 }
 
 impl<'a> MarkupCache<'a> {
     fn get_or_lookup(
-        slot: &mut Option<Option<&'a Grammar>>,
+        slot: &mut CachedGrammar<'a>,
         e: &Emitter<'a>,
         name: &str,
     ) -> Option<&'a Grammar> {
-        if let Some(cached) = *slot {
+        if let CachedGrammar::Loaded(cached) = *slot {
             return cached;
         }
         let g = e.lookup(name);
-        *slot = Some(g);
+        *slot = CachedGrammar::Loaded(g);
         g
     }
 

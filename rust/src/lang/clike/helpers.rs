@@ -7,7 +7,7 @@ pub fn scan_c_preprocessor(
     pos: usize,
     self_grammar: &'static Grammar,
     e: &mut Emitter<'_>,
-) -> Option<usize> {
+) -> usize {
     let bytes = src.as_bytes();
     let n = bytes.len();
     let mut end = match find_byte(&bytes[pos + 1..], b'\n') {
@@ -43,7 +43,7 @@ pub fn scan_c_preprocessor(
                 && let Some(close_idx) = find_byte(&bytes[rest..end], b'>')
             {
                 e.emit(rest, rest + close_idx + 1, TokenKind::String);
-                return Some(end);
+                return end;
             }
         }
     } else {
@@ -52,7 +52,7 @@ pub fn scan_c_preprocessor(
     if cur < end {
         e.embed(src, cur, end, Some(self_grammar), TokenKind::Plain);
     }
-    Some(end)
+    end
 }
 
 pub fn try_cpp_raw_string(src: &str, pos: usize, e: &mut Emitter<'_>) -> Option<usize> {
@@ -71,12 +71,13 @@ pub fn try_cpp_raw_string(src: &str, pos: usize, e: &mut Emitter<'_>) -> Option<
     {
         return None;
     }
-    let mut close_seq = String::with_capacity(paren + 2);
-    close_seq.push(')');
-    close_seq.push_str(&src[pos + 2..pos + 2 + paren]);
-    close_seq.push('"');
+    let mut close_buf = [0u8; 18];
+    close_buf[0] = b')';
+    close_buf[1..=paren].copy_from_slice(delim);
+    close_buf[1 + paren] = b'"';
+    let close_seq = &close_buf[..paren + 2];
     let body_start = pos + 2 + paren + 1;
-    let end = match find_bytes(&bytes[body_start..], close_seq.as_bytes()) {
+    let end = match find_bytes(&bytes[body_start..], close_seq) {
         Some(idx) => body_start + idx + close_seq.len(),
         None => bytes.len(),
     };
@@ -146,12 +147,12 @@ pub fn try_rust_string(src: &str, pos: usize, e: &mut Emitter<'_>) -> Option<usi
     None
 }
 
-pub fn scan_rust_lifetime_or_char(src: &str, pos: usize, e: &mut Emitter<'_>) -> Option<usize> {
+pub fn scan_rust_lifetime_or_char(src: &str, pos: usize, e: &mut Emitter<'_>) -> usize {
     let bytes = src.as_bytes();
     let n = bytes.len();
     if pos + 1 >= n {
         e.emit(pos, n, TokenKind::Punctuation);
-        return Some(n);
+        return n;
     }
     let next = bytes[pos + 1];
     if next == b'\\' {
@@ -161,9 +162,9 @@ pub fn scan_rust_lifetime_or_char(src: &str, pos: usize, e: &mut Emitter<'_>) ->
             e.emit(pos, pos + 1, TokenKind::String);
             e.emit(pos + 1, esc_end, TokenKind::Escape);
             e.emit(esc_end, end, TokenKind::String);
-            return Some(end);
+            return end;
         }
-        return Some(scan_string_delim(src, pos, pos + 1, b"'", STR_ESCAPES, e));
+        return scan_string_delim(src, pos, pos + 1, b"'", STR_ESCAPES, e);
     }
     for k in 1..=4 {
         if pos + 1 + k >= n || bytes[pos + 1 + k] == b'\n' {
@@ -172,7 +173,7 @@ pub fn scan_rust_lifetime_or_char(src: &str, pos: usize, e: &mut Emitter<'_>) ->
         if bytes[pos + 1 + k] == b'\'' {
             let end = pos + 2 + k;
             e.emit(pos, end, TokenKind::String);
-            return Some(end);
+            return end;
         }
     }
     if is_ident_start(next) {
@@ -185,10 +186,10 @@ pub fn scan_rust_lifetime_or_char(src: &str, pos: usize, e: &mut Emitter<'_>) ->
         } else {
             e.emit(pos, end, TokenKind::Type);
         }
-        return Some(end);
+        return end;
     }
     e.emit(pos, pos + 1, TokenKind::Punctuation);
-    Some(pos + 1)
+    pos + 1
 }
 
 pub fn try_rust_custom(src: &str, pos: usize, e: &mut Emitter<'_>) -> Option<usize> {
