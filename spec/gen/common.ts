@@ -6,15 +6,24 @@ export function pascalCase(name: string): string {
   return name.replace(/(^|-)([a-z])/g, (_, __, c: string) => c.toUpperCase());
 }
 
+export function camelCase(name: string): string {
+  return name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+}
+
 export function screamingSnake(name: string): string {
   return name.replaceAll("-", "_").toUpperCase();
 }
 
-export function assertUnique(items: ReadonlyArray<{ readonly name: string }>, kind: string): void {
+export function assertUnique(
+  items: ReadonlyArray<{ readonly name: string }>,
+  kind: string,
+): void {
   const seen = new Set<string>();
   for (const item of items) {
     if (!item.name || seen.has(item.name)) {
-      throw new Error(`duplicate or empty ${kind} name: ${JSON.stringify(item.name)}`);
+      throw new Error(
+        `duplicate or empty ${kind} name: ${JSON.stringify(item.name)}`,
+      );
     }
     seen.add(item.name);
   }
@@ -33,7 +42,9 @@ export function runFormatter(cmd: string[], input: string): string {
     stderr: "pipe",
   });
   if (proc.exitCode !== 0) {
-    throw new Error(`${cmd.join(" ")} failed (exit ${proc.exitCode}):\n${proc.stderr.toString()}`);
+    throw new Error(
+      `${cmd.join(" ")} failed (exit ${proc.exitCode}):\n${proc.stderr.toString()}`,
+    );
   }
   return proc.stdout.toString();
 }

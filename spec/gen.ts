@@ -2,6 +2,7 @@ import { parseArgs } from "node:util";
 import { assertHex, assertUnique, type GeneratedFile } from "./gen/common.ts";
 import { generateGo } from "./gen/go.ts";
 import { generateRust } from "./gen/rust.ts";
+import { generateTS } from "./gen/ts.ts";
 import { ALL_LANGS } from "./langs.ts";
 import { THEMES, TOKEN_KEYS } from "./themes.ts";
 
@@ -26,7 +27,11 @@ async function main(): Promise<void> {
 
   checkSpecs();
 
-  const outputs: GeneratedFile[] = [...generateGo(), ...generateRust()];
+  const outputs: GeneratedFile[] = [
+    ...generateGo(),
+    ...generateRust(),
+    ...generateTS(),
+  ];
 
   if (values.check) {
     const stale: string[] = [];
@@ -38,7 +43,9 @@ async function main(): Promise<void> {
       }
     }
     if (stale.length > 0) {
-      console.error(`generated files out of date (${stale.join(", ")}); run \`just gen\``);
+      console.error(
+        `generated files out of date (${stale.join(", ")}); run \`just gen\``,
+      );
       process.exit(1);
     }
     return;
