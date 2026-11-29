@@ -299,4 +299,4 @@ Kebab-case theme names map mechanically to each target's naming convention (`tok
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Made by [Ray](https://github.com/so1ve) & [Ekesti Labs](https://github.com/ekesti) with ♥️
