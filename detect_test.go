@@ -1,10 +1,10 @@
-package detect_test
+package limn_test
 
 import (
 	"strings"
 	"testing"
 
-	"github.com/ekesti/limn/internal/detect"
+	"github.com/ekesti/limn"
 )
 
 func TestDetect(t *testing.T) {
@@ -47,7 +47,7 @@ func TestDetect(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := detect.Detect(tc.src); got != tc.want {
+			if got := limn.Detect(tc.src); got != tc.want {
 				t.Errorf("Detect() = %q, want %q", got, tc.want)
 			}
 		})
@@ -55,7 +55,7 @@ func TestDetect(t *testing.T) {
 
 	// Large input (> 4KB) must still be fast and accurate.
 	large := "package main\nfunc f() {}\n" + strings.Repeat("// filler comment\n", 1000)
-	if got := detect.Detect(large); got != "go" {
+	if got := limn.Detect(large); got != "go" {
 		t.Errorf("Detect(large) = %q, want go", got)
 	}
 }
