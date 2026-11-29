@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  spec:
+    name: Spec & Codegen
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly
+          components: rustfmt
+
+      - name: Install gofumpt
+        run: go install mvdan.cc/gofumpt@v0.12.0
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck spec
+        run: bunx -p typescript tsc --noEmit
+
+      - name: Check generated files
+        run: bun spec/gen.ts --check
+
+  go:
+    name: Go
+    uses: so1ve/workflows/.github/workflows/go-ci.yml@v2
+    with:
+      cache: false
+      cgo-enabled: "0"
+      gofumpt-version: v0.12.0
+
+  rust:
+    name: Rust
+    uses: so1ve/workflows/.github/workflows/rust-ci.yml@v2
+    with:
+      toolchain: nightly
+      working-directory: rust
+      clippy-command: |
+        cargo clippy --all-targets --all-features -- -D warnings
+        cargo clippy --no-default-features -- -D warnings
+      test-command: |
+        cargo test --all-features
+        cargo test --no-default-features
