@@ -2,66 +2,26 @@
 
 Tiny, fast, zero-dependency, synchronous syntax highlighter.
 
-## Highlights
+- **Zero runtime dependencies:** self-contained native libraries with no external parser toolchains or regex engines
+- **Built for throughput and low memory:** byte-dispatched state machines, 12-byte offset+kind `Token` values, open-addressed `WordTable` lookups, and zero-allocation token streaming into caller buffers or callbacks
+- **Complete, contiguous output:** adjacent same-kind tokens coalesce automatically and unmatched spans fill monotonically across the input
 
-- **Zero dependencies:** self-contained native implementations with zero third-party runtime dependencies (Go with `CGO_ENABLED=0`, safe Rust with `#[forbid(unsafe_code)]`).
-- **Built for speed & low memory:**
-  - `Token` is a 12-byte pointer-free struct (`uint32` / `u32` UTF-8 byte offsets + `uint8` / `TokenKind`), keeping slices dense and cache-friendly.
-  - Byte-dispatched lightweight state machine (`NewStateGrammar` / `new_state_grammar`), pointer-free open-addressed `WordTable`, SIMD byte scanning, and zero-allocation streaming (`each_token` / `TokenizeAppend`).
-  - Adjacent same-kind tokens are coalesced automatically, and unmatched gaps are filled monotonically so tokens always form a complete, contiguous partition of `src`.
-- **Linker-friendly, modular & verified:**
-  - Shared single-source theme palette (`spec/themes.json`) and cross-language golden fixture suite (`fixtures/`).
-  - Go: `limn`, `limn/lang` (40 languages, zero `init()`), `limn/theme` (25 pure hex themes), `limn/render` (HTML, `render.CSS` / `render.CSSVars`, 24-bit ANSI).
-  - Rust: `limn-hl` (imported as `limn`) with Cargo feature gates (`lang-clike`, `lang-js`, `lang-scripting`, `lang-data`, `lang-markup`, `lang-shell`, `themes`, `render`, `detect`).
+## Design & Scope
 
-## Install
+`limn` targets fast lexical highlighting for editors, terminals, CLIs, and static rendering.
+
+- **Guaranteed:** strict lexical boundaries (strings, escapes, raw and multiline quotes, nested comments, regex literals, string/template interpolations, markup tags and attributes), non-keyword member/key disambiguation, and single-token type-intro highlighting (`type`, `struct`, `class`, `interface`, `enum`, `trait`, `->`).
+- **Out of scope:** `limn` is not a parser, AST builder, or semantic highlighter. Arbitrary generic angle-bracket expressions and full type-annotation grammars are intentionally excluded so state machines stay small and predictable. Use Tree-sitter or Shiki when full syntactic or semantic accuracy is needed.
+
+## Implementations
 
 ### Go
+
+Pure standard-library Go (`CGO_ENABLED=0`) split into `limn`, `limn/lang`, `limn/theme`, and `limn/render`, with zero `init()` functions for dead-code elimination.
 
 ```sh
 go get github.com/ekesti/limn
 ```
-
-### Rust
-
-```toml
-[dependencies]
-limn-hl = "0.1" # use limn::{detect, lang, render, theme};
-```
-
-Run `just check` in `devenv shell` to verify theme generation, formatting, linters, and test suites across all implementations.
-
-## Quick Start
-
-### Raw Tokens (zero-allocation streaming / editor integration)
-
-```go
-package main
-
-import (
-	"fmt"
-
-	"github.com/ekesti/limn"
-	"github.com/ekesti/limn/lang"
-)
-
-func main() {
-	src := "package main\nfunc main() { println(\"hi\") }\n"
-	g := lang.Go()
-
-	// Stream tokens directly with 0 heap allocations:
-	limn.EachToken(src, g, nil, func(tok limn.Token) {
-		fmt.Printf("[%d:%d] %-6s %q\n", tok.Start, tok.End, tok.Kind, tok.Text(src))
-	})
-
-	// Or reuse a slice buffer across frames (0 allocs/op):
-	var buf []limn.Token
-	buf = limn.TokenizeAppend(buf[:0], src, g, nil)
-	_ = buf
-}
-```
-
-### HTML & Terminal Output
 
 ```go
 package main
@@ -76,40 +36,68 @@ import (
 )
 
 func main() {
-	reg := lang.All()
-	code := `const msg = "hello"`
+	src := "package main\nfunc main() { println(\"hi\") }\n"
 
-	// Self-contained HTML with inline theme styles
-	html := render.HTML(reg, code, render.HTMLOptions{
-		Lang:  limn.Detect(code),
+	// Stream tokens with zero heap allocations, or reuse a slice via TokenizeAppend.
+	limn.EachToken(src, lang.Go(), nil, func(tok limn.Token) {
+		fmt.Printf("[%d:%d] %-6s %q\n", tok.Start, tok.End, tok.Kind, tok.Text(src))
+	})
+
+	reg := lang.All()
+	html := render.HTML(reg, src, render.HTMLOptions{
+		Lang:  limn.Detect(src),
 		Theme: &theme.TokyoNight,
 	})
-
-	// Or class-based HTML + generated CSS stylesheet
-	classHTML := render.HTML(reg, code, render.HTMLOptions{
-		Lang:    "js",
-		Classes: true,
-	})
 	css := render.CSS(theme.GithubDark, "")
-
-	// 24-bit ANSI output for terminals
-	ansi := render.ANSI(reg, code, "js", theme.TokyoNight)
-	fmt.Println(html)
-	fmt.Println(classHTML, css)
-	fmt.Println(ansi)
+	ansi := render.ANSI(reg, src, "go", theme.TokyoNight)
+	_, _, _ = html, css, ansi
 }
 ```
 
-### Custom Language via `RuleSet`
+CLI:
 
-```go
-mini := limn.NewRuleGrammar("mini", []limn.Rule{
-	{Match: limn.Delimited("/*", "*/", true), Kind: limn.Comment},
-	{Match: limn.Quoted('"', false, false), Kind: limn.String},
-	{Match: limn.NotAfter('.', limn.Regex(`\b(let|return)\b`)), Kind: limn.Keyword},
-	{Match: limn.RegexGroup(`([a-zA-Z_]\w*)\s*\(`, 1), Kind: limn.Func},
-})
-reg := lang.All().With(mini)
+```sh
+go run ./cmd/limn -theme tokyo-night path/to/file.go
+go run ./cmd/limn -html -lang ts < snippet.ts
+```
+
+### Rust
+
+Zero-dependency crate `limn-hl` (imported as `limn`) with `#![forbid(unsafe_code)]` and modular Cargo feature gates (`lang-clike`, `lang-js`, `lang-scripting`, `lang-data`, `lang-markup`, `lang-shell`, `themes`, `render`, `detect`).
+
+```toml
+[dependencies]
+limn-hl = "0.1" # use limn::{detect, lang, render, theme};
+```
+
+```rust
+use limn::render::{self, HtmlOptions};
+use limn::{Token, detect, each_token, lang, theme, tokenize_into};
+
+fn main() {
+    let src = "fn main() { println!(\"hi\"); }\n";
+
+    each_token(src, Some(lang::rs()), None, |tok| {
+        println!("[{}:{}] {:?}", tok.start, tok.end, tok.kind);
+    });
+
+    let mut buf: Vec<Token> = Vec::new();
+    tokenize_into(&mut buf, src, Some(lang::rs()), None);
+
+    let reg = lang::all();
+    let html = render::html(
+        reg,
+        src,
+        HtmlOptions {
+            lang: detect(src),
+            theme: Some(&theme::TOKYO_NIGHT),
+            ..HtmlOptions::default()
+        },
+    );
+    let css = render::css(&theme::GITHUB_DARK, "");
+    let ansi = render::ansi(reg, src, "rs", &theme::TOKYO_NIGHT);
+    let _ = (buf, html, css, ansi);
+}
 ```
 
 ## Supported Languages (40)
@@ -120,37 +108,20 @@ reg := lang.All().With(mini)
 
 `default`, `dark`, `atom-dark`, `catppuccin-latte`, `catppuccin-mocha`, `dracula`, `everforest-dark`, `everforest-light`, `geist-dark`, `geist-light`, `github-dark`, `github-dim`, `github-light`, `gruvbox-dark`, `gruvbox-light`, `monokai`, `night-owl`, `nord`, `one-light`, `solarized-dark`, `solarized-light`, `tokyo-night`, `vesper`, `vscode-dark-modern`, `vscode-light-modern`.
 
-## CLI
+Target-language identifier names are derived mechanically from the kebab-case theme name (for example, `tokyo-night` becomes `TokyoNight` in Go and `TOKYO_NIGHT` in Rust).
+
+## Development
+
+- `spec/` - theme specification (`themes.json`) and generator (`spec/gen`)
+- `fixtures/` - shared token, detection, and render golden suites
+- `*.go`, `lang/`, `theme/`, `render/` - Go implementation and CLI
+- `rust/` - Rust implementation (`limn-hl`)
 
 ```sh
-go run ./cmd/limn -theme tokyo-night path/to/file.go
-go run ./cmd/limn -html -lang ts < snippet.ts
+just gen    # regenerate theme files from spec/themes.json
+just check  # verify generated files, formatting, linters, and test suites
+just bench  # run throughput benchmarks across implementations
 ```
-
-## Design & Scope
-
-`limn` is a fast, zero-dependency, synchronous lexical highlighter designed for native, standalone implementations. It targets 200-500 MB/s throughput with zero heap allocations (`0 allocs/op`) on token streams.
-
-- **What it guarantees:** strict lexical boundaries (strings, escapes, raw and multiline quotes, nested comments, regex literals, template/string interpolations, markup tags and attributes), non-keyword member and object-key disambiguation, and lightweight single-token type-intro highlighting (`type`, `struct`, `class`, `interface`, `enum`, `trait`, `->`).
-- **Explicit non-goals:** `limn` is intentionally **not** a parser, AST builder, or semantic highlighter. Deep syntactic disambiguation (such as arbitrary TypeScript/Rust generic angle-bracket expressions or full type-annotation grammars) is deliberately out of scope to keep state machines small, predictable, and fast. Use Tree-sitter or Shiki when full syntactic or semantic accuracy is required.
-
-## Benchmarks
-
-Measured on AMD Ryzen 7 PRO 8840HS (`go test -bench=. -benchmem -benchtime=500ms ./...`):
-
-| Benchmark | Throughput / Latency | Allocations |
-| --- | --- | --- |
-| `Detect` | 1569.60 MB/s | 0 B/op, 0 allocs/op |
-| `TokenizeAppend_md` | 521.86 MB/s | 0 B/op, 0 allocs/op |
-| `TokenizeAppend_json` | 509.93 MB/s | 0 B/op, 0 allocs/op |
-| `TokenizeAppend_sql` | 324.89 MB/s | 0 B/op, 0 allocs/op |
-| `TokenizeAppend_html` | 315.63 MB/s | 0 B/op, 0 allocs/op |
-| `TokenizeAppend_go` | 295.93 MB/s | 0 B/op, 0 allocs/op |
-| `TokenizeAppend_ts` | 292.22 MB/s | 0 B/op, 0 allocs/op |
-| `TokenizeAppend_py` | 291.95 MB/s | 0 B/op, 0 allocs/op |
-| `TokenizeAppend_rs` | 275.04 MB/s | 0 allocs/op |
-| `render.ANSI` (Go) | 165.95 MB/s | 1 alloc/op |
-| `render.HTML` (Go) | 141.12 MB/s | 1 alloc/op |
 
 ## License
 
