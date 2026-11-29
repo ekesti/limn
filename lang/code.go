@@ -175,6 +175,8 @@ const (
 	ccDigit
 	ccPunct
 	ccOper
+	ccQuote
+	ccDot
 	ccRule
 )
 
@@ -185,7 +187,8 @@ const (
 	cfPrefixIdent
 	cfPunct
 	cfOper
-	cfRule
+	cfLineComment
+	cfBlockComment
 )
 
 const (
@@ -297,11 +300,11 @@ func buildCodeGrammar(cfg codeConfig, hooks ...customHook) *limn.Grammar {
 	for i := 0; i < len(cfg.rawQuotes); i++ {
 		c.quoteFlags[cfg.rawQuotes[i]] |= qfRaw
 	}
+	var isRule [256]bool
 	for i := 0; i < len(cfg.quotes); i++ {
 		q := cfg.quotes[i]
 		c.quoteFlags[q] |= qfQuote
-		c.charFlags[q] |= cfRule
-		c.dispatch[q] = ccRule
+		isRule[q] = true
 	}
 	if cfg.interpolation.kind != interpNone {
 		for i := 0; i < len(cfg.interpolation.quotes); i++ {
@@ -319,34 +322,47 @@ func buildCodeGrammar(cfg codeConfig, hooks ...customHook) *limn.Grammar {
 			for i := 0; i < len(h.leadBytes); i++ {
 				b := h.leadBytes[i]
 				c.hooks[hi].leadMask[b] = true
-				c.charFlags[b] |= cfCustom | cfRule
-				c.dispatch[b] = ccRule
+				c.charFlags[b] |= cfCustom
+				isRule[b] = true
 			}
 		}
 	}
 	for i := 0; i < len(cfg.prefixIdent.prefixes); i++ {
 		b := cfg.prefixIdent.prefixes[i]
-		c.charFlags[b] |= cfPrefixIdent | cfRule
-		c.dispatch[b] = ccRule
+		c.charFlags[b] |= cfPrefixIdent
+		isRule[b] = true
 	}
 	for _, lc := range cfg.lineComments {
 		if lc != "" {
 			b := lc[0]
-			c.charFlags[b] |= cfRule
-			c.dispatch[b] = ccRule
+			c.charFlags[b] |= cfLineComment
+			isRule[b] = true
 		}
 	}
 	if cfg.blockComment[0] != "" {
 		b := cfg.blockComment[0][0]
-		c.charFlags[b] |= cfRule
-		c.dispatch[b] = ccRule
+		c.charFlags[b] |= cfBlockComment
+		isRule[b] = true
 	}
 	if cfg.typeAfterArrow {
-		c.charFlags['-'] |= cfRule
-		c.dispatch['-'] = ccRule
+		isRule['-'] = true
 	}
-	c.charFlags['.'] |= cfRule
-	c.dispatch['.'] = ccRule
+	isRule['.'] = true
+
+	const conflictFlags = cfCustom | cfPrefixIdent | cfLineComment | cfBlockComment
+	for b := 0; b < 256; b++ {
+		if !isRule[b] {
+			continue
+		}
+		switch {
+		case c.quoteFlags[b]&qfQuote != 0 && c.charFlags[b]&conflictFlags == 0 && b != '.' && (!cfg.typeAfterArrow || b != '-'):
+			c.dispatch[b] = ccQuote
+		case b == '.' && c.charFlags[b]&conflictFlags == 0 && c.quoteFlags[b]&qfQuote == 0:
+			c.dispatch[b] = ccDot
+		default:
+			c.dispatch[b] = ccRule
+		}
+	}
 
 	return limn.NewGrammar(cfg.name, func(src string, e *limn.Emitter) {
 		scanCode(src, c, e)
@@ -513,7 +529,7 @@ func scanCode(src string, c *compiledCode, e *limn.Emitter) {
 
 		default: // cmRoot, cmInterpExpr, cmInterpNested
 			ch := src[i]
-			if cfg.interpolation.kind != interpNone && mode.kind != cmRoot {
+			if mode.kind != cmRoot && cfg.interpolation.kind != interpNone {
 				var openB, closeB byte = '{', '}'
 				if cfg.interpolation.kind == interpBackslashParen {
 					openB, closeB = '(', ')'
@@ -547,6 +563,7 @@ func scanCode(src string, c *compiledCode, e *limn.Emitter) {
 
 			switch c.dispatch[ch] {
 			case ccRule:
+				cf := c.charFlags[ch]
 				if ch == '.' && i+1 < n && cursor.IsDigit(src[i+1]) {
 					end := cursor.ScanNumber(src, i)
 					e.Emit(i, end, limn.Number)
@@ -554,7 +571,7 @@ func scanCode(src string, c *compiledCode, e *limn.Emitter) {
 					lineStart = false
 					continue
 				}
-				if c.hasCustom && c.charFlags[ch]&cfCustom != 0 {
+				if c.hasCustom && cf&cfCustom != 0 {
 					matched := false
 					for hIdx := range c.hooks {
 						if !c.hooks[hIdx].leadMask[ch] {
@@ -571,76 +588,51 @@ func scanCode(src string, c *compiledCode, e *limn.Emitter) {
 						continue
 					}
 				}
-				if c.hasPrefixIdent && c.charFlags[ch]&cfPrefixIdent != 0 {
+				if c.hasPrefixIdent && cf&cfPrefixIdent != 0 {
 					if next := tryPrefixIdent(src, i, prefixCont, limn.Variable, e); next > i {
 						i = next
 						lineStart = false
 						continue
 					}
 				}
-				matchedLC := false
-				for _, lc := range cfg.lineComments {
-					if strings.HasPrefix(src[i:], lc) {
-						body := i + len(lc)
-						end := n
-						if nl := strings.IndexByte(src[body:], '\n'); nl >= 0 {
-							end = body + nl
-						}
-						cursor.EmitCommentWithTodo(src, i, end, e)
-						i = end
-						lineStart = false
-						matchedLC = true
-						break
-					}
-				}
-				if matchedLC {
-					continue
-				}
-				if openS := cfg.blockComment[0]; openS != "" && strings.HasPrefix(src[i:], openS) {
-					cur := cursor.Cursor{Src: src, Pos: i + len(openS)}
-					if cfg.nestedBlockComments {
-						cur.ScanNestedComment(openS, cfg.blockComment[1])
-					} else {
-						cur.ScanUntil(cfg.blockComment[1])
-					}
-					cursor.EmitCommentWithTodo(src, i, cur.Pos, e)
-					i = cur.Pos
-					lineStart = i > 0 && src[i-1] == '\n'
-					continue
-				}
-				if qf := c.quoteFlags[ch]; qf&qfQuote != 0 {
-					if cfg.tripleQuotes && i+2 < n && src[i+1] == ch && src[i+2] == ch {
-						if qf&qfInterp != 0 {
-							e.Emit(i, i+3, limn.String)
-							i += 3
-							lineStart = false
-							if sp+1 < len(stack) {
-								sp++
-								mode = codeMode{kind: cmInterpStr, quote: ch, triple: true, multiline: true}
-								stack[sp] = mode
+				if cf&cfLineComment != 0 {
+					matchedLC := false
+					for _, lc := range cfg.lineComments {
+						if strings.HasPrefix(src[i:], lc) {
+							body := i + len(lc)
+							end := n
+							if nl := strings.IndexByte(src[body:], '\n'); nl >= 0 {
+								end = body + nl
 							}
-						} else {
-							i = scanStringDelim(src, i, i+3, src[i:i+3], true, qf&qfRaw != 0, cfg.stringEscapes, e)
-							lineStart = i > 0 && src[i-1] == '\n'
+							cursor.EmitCommentWithTodo(src, i, end, e)
+							i = end
+							lineStart = false
+							matchedLC = true
+							break
 						}
+					}
+					if matchedLC {
 						continue
 					}
-					if qf&qfInterp != 0 {
-						e.Emit(i, i+1, limn.String)
-						i++
-						lineStart = false
-						if sp+1 < len(stack) {
-							sp++
-							mode = codeMode{kind: cmInterpStr, quote: ch, triple: false, multiline: qf&qfMulti != 0}
-							stack[sp] = mode
-						}
-					} else {
-						i = scanStringDelim(src, i, i+1, src[i:i+1], qf&qfMulti != 0, qf&qfRaw != 0, cfg.stringEscapes, e)
-						lineStart = i > 0 && src[i-1] == '\n'
-					}
-					continue
 				}
-				if cfg.typeAfterArrow && ch == '-' && i+1 < n && src[i+1] == '>' {
+				if cf&cfBlockComment != 0 {
+					if openS := cfg.blockComment[0]; openS != "" && strings.HasPrefix(src[i:], openS) {
+						cur := cursor.Cursor{Src: src, Pos: i + len(openS)}
+						if cfg.nestedBlockComments {
+							cur.ScanNestedComment(openS, cfg.blockComment[1])
+						} else {
+							cur.ScanUntil(cfg.blockComment[1])
+						}
+						cursor.EmitCommentWithTodo(src, i, cur.Pos, e)
+						i = cur.Pos
+						lineStart = i > 0 && src[i-1] == '\n'
+						continue
+					}
+				}
+				if c.quoteFlags[ch]&qfQuote != 0 {
+					goto emitQuote
+				}
+				if ch == '-' && cfg.typeAfterArrow && i+1 < n && src[i+1] == '>' {
 					e.Emit(i, i+2, limn.Operator)
 					i += 2
 					lineStart = false
@@ -652,25 +644,9 @@ func scanCode(src string, c *compiledCode, e *limn.Emitter) {
 					continue
 				}
 				if ch == '.' {
-					if i+2 < n && src[i+1] == '.' && src[i+2] == '.' {
-						e.Emit(i, i+3, limn.Punctuation)
-						i += 3
-					} else if i+1 < n && src[i+1] == '.' {
-						e.Emit(i, i+2, limn.Punctuation)
-						i += 2
-					} else {
-						e.Emit(i, i+1, limn.Punctuation)
-						i++
-						if sp+1 < len(stack) {
-							sp++
-							mode = codeMode{kind: cmAfterDot}
-							stack[sp] = mode
-						}
-					}
-					lineStart = false
-					continue
+					goto emitDot
 				}
-				switch cf := c.charFlags[ch]; {
+				switch {
 				case cf&cfIdentStart != 0:
 					goto emitIdent
 				case cf&cfPunct != 0:
@@ -682,6 +658,12 @@ func scanCode(src string, c *compiledCode, e *limn.Emitter) {
 					i++
 					continue
 				}
+
+			case ccQuote:
+				goto emitQuote
+
+			case ccDot:
+				goto emitDot
 
 			case ccSpace:
 				if ch == '\n' {
@@ -727,6 +709,66 @@ func scanCode(src string, c *compiledCode, e *limn.Emitter) {
 				continue
 			}
 
+		emitQuote:
+			{
+				qf := c.quoteFlags[ch]
+				if cfg.tripleQuotes && i+2 < n && src[i+1] == ch && src[i+2] == ch {
+					if qf&qfInterp != 0 {
+						e.Emit(i, i+3, limn.String)
+						i += 3
+						lineStart = false
+						if sp+1 < len(stack) {
+							sp++
+							mode = codeMode{kind: cmInterpStr, quote: ch, triple: true, multiline: true}
+							stack[sp] = mode
+						}
+					} else {
+						i = scanStringDelim(src, i, i+3, src[i:i+3], true, qf&qfRaw != 0, cfg.stringEscapes, e)
+						lineStart = i > 0 && src[i-1] == '\n'
+					}
+					continue
+				}
+				if qf&qfInterp != 0 {
+					e.Emit(i, i+1, limn.String)
+					i++
+					lineStart = false
+					if sp+1 < len(stack) {
+						sp++
+						mode = codeMode{kind: cmInterpStr, quote: ch, triple: false, multiline: qf&qfMulti != 0}
+						stack[sp] = mode
+					}
+				} else {
+					i = scanStringDelim(src, i, i+1, src[i:i+1], qf&qfMulti != 0, qf&qfRaw != 0, cfg.stringEscapes, e)
+					lineStart = i > 0 && src[i-1] == '\n'
+				}
+				continue
+			}
+
+		emitDot:
+			{
+				if i+1 < n && cursor.IsDigit(src[i+1]) {
+					end := cursor.ScanNumber(src, i)
+					e.Emit(i, end, limn.Number)
+					i = end
+				} else if i+2 < n && src[i+1] == '.' && src[i+2] == '.' {
+					e.Emit(i, i+3, limn.Punctuation)
+					i += 3
+				} else if i+1 < n && src[i+1] == '.' {
+					e.Emit(i, i+2, limn.Punctuation)
+					i += 2
+				} else {
+					e.Emit(i, i+1, limn.Punctuation)
+					i++
+					if sp+1 < len(stack) {
+						sp++
+						mode = codeMode{kind: cmAfterDot}
+						stack[sp] = mode
+					}
+				}
+				lineStart = false
+				continue
+			}
+
 		emitIdent:
 			{
 				start := i
@@ -765,20 +807,20 @@ func scanCode(src string, c *compiledCode, e *limn.Emitter) {
 			{
 				start := i
 				i++
-				if cfg.interpolation.kind != interpNone && mode.kind != cmRoot {
+				if mode.kind != cmRoot && cfg.interpolation.kind != interpNone {
 					var openB, closeB byte = '{', '}'
 					if cfg.interpolation.kind == interpBackslashParen {
 						openB, closeB = '(', ')'
 					}
 					for i < n {
 						b := src[i]
-						if c.charFlags[b]&(cfPunct|cfRule) != cfPunct || b == openB || b == closeB {
+						if c.dispatch[b] != ccPunct || b == openB || b == closeB {
 							break
 						}
 						i++
 					}
 				} else {
-					for i < n && c.charFlags[src[i]]&(cfPunct|cfRule) == cfPunct {
+					for i < n && c.dispatch[src[i]] == ccPunct {
 						i++
 					}
 				}
@@ -791,7 +833,7 @@ func scanCode(src string, c *compiledCode, e *limn.Emitter) {
 			{
 				start := i
 				i++
-				for i < n && c.charFlags[src[i]]&(cfOper|cfRule) == cfOper {
+				for i < n && c.dispatch[src[i]] == ccOper {
 					i++
 				}
 				e.Emit(start, i, limn.Operator)

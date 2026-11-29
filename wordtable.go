@@ -122,24 +122,36 @@ func (t *WordTable) Lookup(w string) TokenKind {
 
 func (t *WordTable) lookupSlow(w string) TokenKind {
 	n := len(w)
-	var h uint32
-	if !t.foldCase {
-		h = uint32(w[0]) | uint32(w[n>>1])<<8 | uint32(w[n-1])<<16 | uint32(n)<<24
-		h ^= h >> 16
-		h *= 0x7feb352d
-		h ^= h >> 15
-	} else {
-		h = hashWord3(w, true)
+	fold := t.foldCase
+	c0, cm, cl := w[0], w[n>>1], w[n-1]
+	if fold {
+		if c0 >= 'A' && c0 <= 'Z' {
+			c0 += 'a' - 'A'
+		}
+		if cm >= 'A' && cm <= 'Z' {
+			cm += 'a' - 'A'
+		}
+		if cl >= 'A' && cl <= 'Z' {
+			cl += 'a' - 'A'
+		}
 	}
-	idx := h & t.mask
+	h := uint32(c0) | uint32(cm)<<8 | uint32(cl)<<16 | uint32(n)<<24
+	h ^= h >> 16
+	h *= 0x7feb352d
+	h ^= h >> 15
+
+	slots := t.slots
+	mask := t.mask
+	blob := t.blob
+	idx := h & mask
 	for {
-		s := t.slots[idx]
+		s := slots[idx]
 		if s.len == 0 {
 			return Plain
 		}
 		if int(s.len) == n {
-			cand := t.blob[s.off : int(s.off)+n]
-			if !t.foldCase {
+			cand := blob[s.off : int(s.off)+n]
+			if !fold {
 				if cand == w {
 					return s.kind
 				}
@@ -147,7 +159,7 @@ func (t *WordTable) lookupSlow(w string) TokenKind {
 				return s.kind
 			}
 		}
-		idx = (idx + 1) & t.mask
+		idx = (idx + 1) & mask
 	}
 }
 

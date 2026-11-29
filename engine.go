@@ -210,10 +210,8 @@ type sink struct {
 	lastEnd     uint32
 	depth       int
 	defaultKind TokenKind
-	hasPending  bool
-	pending     Token
 	buf         [sinkBufSize]Token
-	n           int
+	n           uint
 	hasDst      bool
 	dst         []Token
 	fnEach      func(Token)
@@ -250,14 +248,31 @@ func (s *sink) emitBound(base, limit uint32, start, end int, kind TokenKind) {
 		return
 	}
 
-	if absStart > s.lastEnd {
-		s.pushToken(Token{Start: s.lastEnd, End: absStart, Kind: s.defaultKind})
+	if s.n >= sinkBufSize-1 {
+		s.flushKeepLast()
 		if s.stop {
 			return
 		}
 	}
 
-	s.pushToken(Token{Start: absStart, End: absEnd, Kind: kind})
+	n := s.n
+	if absStart > s.lastEnd {
+		def := s.defaultKind
+		if n > 0 && s.buf[n-1].Kind == def && s.buf[n-1].End == s.lastEnd {
+			s.buf[n-1].End = absStart
+		} else {
+			s.buf[n] = Token{Start: s.lastEnd, End: absStart, Kind: def}
+			n++
+		}
+	}
+
+	if n > 0 && s.buf[n-1].Kind == kind && s.buf[n-1].End == absStart {
+		s.buf[n-1].End = absEnd
+	} else {
+		s.buf[n] = Token{Start: absStart, End: absEnd, Kind: kind}
+		n++
+	}
+	s.n = n
 	s.lastEnd = absEnd
 }
 
@@ -282,42 +297,53 @@ func (s *sink) fillGap(upTo uint32) {
 }
 
 func (s *sink) pushToken(tok Token) {
-	if s.hasPending {
-		if s.pending.Kind == tok.Kind && s.pending.End == tok.Start {
-			s.pending.End = tok.End
+	if s.n > 0 && s.buf[s.n-1].Kind == tok.Kind && s.buf[s.n-1].End == tok.Start {
+		s.buf[s.n-1].End = tok.End
+		return
+	}
+	if s.n >= sinkBufSize {
+		s.flushKeepLast()
+		if s.stop {
 			return
 		}
-		s.buf[s.n] = s.pending
-		s.n++
-		if s.n == sinkBufSize {
-			s.flushBuf()
-		}
 	}
-	s.pending = tok
-	s.hasPending = true
+	s.buf[s.n] = tok
+	s.n++
 }
 
-func (s *sink) flushBuf() {
-	if s.n == 0 || s.stop {
-		s.n = 0
+func (s *sink) flushSlice(toks []Token) {
+	if len(toks) == 0 || s.stop {
 		return
 	}
 	switch {
 	case s.hasDst:
-		s.dst = append(s.dst, s.buf[:s.n]...)
+		s.dst = append(s.dst, toks...)
 	case s.fnEach != nil:
-		for i := 0; i < s.n; i++ {
-			s.fnEach(s.buf[i])
+		for _, tok := range toks {
+			s.fnEach(tok)
 		}
 	case s.fnSeq != nil:
-		for i := 0; i < s.n; i++ {
-			if !s.fnSeq(s.buf[i]) {
+		for _, tok := range toks {
+			if !s.fnSeq(tok) {
 				s.stop = true
 				break
 			}
 		}
 	}
-	s.n = 0
+}
+
+func (s *sink) flushKeepLast() {
+	if s.n <= 1 {
+		return
+	}
+	last := s.buf[s.n-1]
+	s.flushSlice(s.buf[:s.n-1])
+	if s.stop {
+		s.n = 0
+		return
+	}
+	s.buf[0] = last
+	s.n = 1
 }
 
 func (s *sink) finish() {
@@ -325,12 +351,10 @@ func (s *sink) finish() {
 		s.pushToken(Token{Start: s.lastEnd, End: s.srcLen, Kind: s.defaultKind})
 		s.lastEnd = s.srcLen
 	}
-	if !s.stop && s.hasPending {
-		s.buf[s.n] = s.pending
-		s.n++
-		s.hasPending = false
+	if !s.stop && s.n > 0 {
+		s.flushSlice(s.buf[:s.n])
 	}
-	s.flushBuf()
+	s.n = 0
 }
 
 func runScan(src string, g *Grammar, reg *Registry, hasDst bool, dst []Token, fnEach func(Token), fnSeq func(Token) bool) []Token {
@@ -345,7 +369,6 @@ func runScan(src string, g *Grammar, reg *Registry, hasDst bool, dst []Token, fn
 	s.lastEnd = 0
 	s.depth = 0
 	s.defaultKind = Plain
-	s.hasPending = false
 	s.n = 0
 	s.hasDst = hasDst
 	s.dst = dst

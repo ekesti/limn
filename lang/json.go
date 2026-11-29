@@ -87,6 +87,13 @@ func scanJSON(src string, e *limn.Emitter) {
 		switch {
 		case ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r':
 			i++
+			for i < n {
+				b := src[i]
+				if b != ' ' && b != '\t' && b != '\n' && b != '\r' {
+					break
+				}
+				i++
+			}
 		case ch == '/' && i+1 < n && src[i+1] == '/':
 			end := i + 2
 			if nl := strings.IndexByte(src[end:], '\n'); nl >= 0 {

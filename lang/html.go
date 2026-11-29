@@ -39,14 +39,58 @@ func hasFoldPrefix(s, p string) bool {
 	return true
 }
 
+type markupCache struct {
+	js   *limn.Grammar
+	ts   *limn.Grammar
+	css  *limn.Grammar
+	scss *limn.Grammar
+	done uint8
+}
+
+func (c *markupCache) get(e *limn.Emitter, bit uint8, name string, slot **limn.Grammar) *limn.Grammar {
+	if c.done&bit == 0 {
+		*slot = e.Lookup(name)
+		c.done |= bit
+	}
+	return *slot
+}
+
+func (c *markupCache) lookup(e *limn.Emitter, name string) *limn.Grammar {
+	switch name {
+	case "js":
+		return c.get(e, 1<<0, "js", &c.js)
+	case "ts":
+		return c.get(e, 1<<1, "ts", &c.ts)
+	case "css":
+		return c.get(e, 1<<2, "css", &c.css)
+	case "scss":
+		return c.get(e, 1<<3, "scss", &c.scss)
+	default:
+		return e.Lookup(name)
+	}
+}
+
 func findClosingTagFold(src string, start int, closePrefix string) int {
-	for i := start; i+len(closePrefix) < len(src); i++ {
-		if src[i] == '<' && src[i+1] == '/' && hasFoldPrefix(src[i:], closePrefix) {
-			after := i + len(closePrefix)
-			if after < len(src) && (src[after] == '>' || src[after] == ' ' || src[after] == '\t' || src[after] == '\n') {
+	n := len(src)
+	pLen := len(closePrefix)
+	if n <= pLen {
+		return -1
+	}
+	limit := n - pLen
+	i := start
+	for i < limit {
+		rel := strings.IndexByte(src[i:limit], '<')
+		if rel < 0 {
+			return -1
+		}
+		i += rel
+		if src[i+1] == '/' && hasFoldPrefix(src[i:], closePrefix) {
+			c := src[i+pLen]
+			if c == '>' || c == ' ' || c == '\t' || c == '\n' {
 				return i
 			}
 		}
+		i++
 	}
 	return -1
 }
@@ -76,7 +120,7 @@ func isDirectiveAttr(name string) bool {
 	return false
 }
 
-func scanHTMLTag(src string, pos int, cfg markupConfig, e *limn.Emitter) int {
+func scanHTMLTag(src string, pos int, cfg markupConfig, cache *markupCache, e *limn.Emitter) int {
 	n := len(src)
 	if pos+1 >= n {
 		return pos + 1
@@ -136,7 +180,7 @@ func scanHTMLTag(src string, pos int, cfg markupConfig, e *limn.Emitter) int {
 			if closed {
 				exprEnd--
 			}
-			e.Embed(src, openPos+1, exprEnd, e.Lookup("js"), limn.Plain)
+			e.Embed(src, openPos+1, exprEnd, cache.lookup(e, "js"), limn.Plain)
 			if closed {
 				e.Emit(exprEnd, cur.Pos, limn.Punctuation)
 			}
@@ -185,7 +229,7 @@ func scanHTMLTag(src string, pos int, cfg markupConfig, e *limn.Emitter) int {
 				if closed {
 					exprEnd--
 				}
-				e.Embed(src, openPos+1, exprEnd, e.Lookup("js"), limn.Plain)
+				e.Embed(src, openPos+1, exprEnd, cache.lookup(e, "js"), limn.Plain)
 				if closed {
 					e.Emit(exprEnd, cur.Pos, limn.Punctuation)
 				}
@@ -220,7 +264,7 @@ func scanHTMLTag(src string, pos int, cfg markupConfig, e *limn.Emitter) int {
 			}
 		}
 		if closeTag != "" {
-			sub := e.Lookup(subLang)
+			sub := cache.lookup(e, subLang)
 			bodyStart := cur.Pos
 			closeStart := findClosingTagFold(src, bodyStart, closeTag)
 			if closeStart >= bodyStart {
@@ -238,6 +282,7 @@ func scanHTMLTag(src string, pos int, cfg markupConfig, e *limn.Emitter) int {
 func scanMarkup(src string, cfg markupConfig, e *limn.Emitter) {
 	n := len(src)
 	i := 0
+	var cache markupCache
 
 	if cfg.frontmatter && strings.HasPrefix(src, "---") && (n == 3 || src[3] == '\n' || src[3] == '\r') {
 		e.Emit(0, 3, limn.Section)
@@ -248,13 +293,14 @@ func scanMarkup(src string, cfg markupConfig, e *limn.Emitter) {
 		if bodyStart < n && src[bodyStart] == '\n' {
 			bodyStart++
 		}
+		ts := cache.lookup(e, "ts")
 		if closeIdx := strings.Index(src[bodyStart:], "\n---"); closeIdx >= 0 {
 			bodyEnd := bodyStart + closeIdx + 1
-			e.Embed(src, bodyStart, bodyEnd, e.Lookup("ts"), limn.Plain)
+			e.Embed(src, bodyStart, bodyEnd, ts, limn.Plain)
 			e.Emit(bodyEnd, bodyEnd+3, limn.Section)
 			i = bodyEnd + 3
 		} else {
-			e.Embed(src, bodyStart, n, e.Lookup("ts"), limn.Plain)
+			e.Embed(src, bodyStart, n, ts, limn.Plain)
 			return
 		}
 	}
@@ -267,7 +313,7 @@ func scanMarkup(src string, cfg markupConfig, e *limn.Emitter) {
 				e.Emit(i, i+2, limn.Punctuation)
 				exprStart := i + 2
 				exprEnd := exprStart + closeIdx
-				e.Embed(src, exprStart, exprEnd, e.Lookup("js"), limn.Plain)
+				e.Embed(src, exprStart, exprEnd, cache.lookup(e, "js"), limn.Plain)
 				e.Emit(exprEnd, exprEnd+2, limn.Punctuation)
 				i = exprEnd + 2
 				continue
@@ -281,6 +327,7 @@ func scanMarkup(src string, cfg markupConfig, e *limn.Emitter) {
 			if closed {
 				exprEnd--
 			}
+			js := cache.lookup(e, "js")
 			if cfg.svelteBlocks && i+1 < exprEnd && (src[i+1] == '#' || src[i+1] == ':' || src[i+1] == '/' || src[i+1] == '@') {
 				e.Emit(i, i+1, limn.Punctuation)
 				kwStart := i + 1
@@ -289,13 +336,13 @@ func scanMarkup(src string, cfg markupConfig, e *limn.Emitter) {
 					kwEnd++
 				}
 				e.Emit(kwStart, kwEnd, limn.Keyword)
-				e.Embed(src, kwEnd, exprEnd, e.Lookup("js"), limn.Plain)
+				e.Embed(src, kwEnd, exprEnd, js, limn.Plain)
 				if closed {
 					e.Emit(exprEnd, cur.Pos, limn.Punctuation)
 				}
 			} else {
 				e.Emit(i, i+1, limn.Punctuation)
-				e.Embed(src, i+1, exprEnd, e.Lookup("js"), limn.Plain)
+				e.Embed(src, i+1, exprEnd, js, limn.Plain)
 				if closed {
 					e.Emit(exprEnd, cur.Pos, limn.Punctuation)
 				}
@@ -346,10 +393,19 @@ func scanMarkup(src string, cfg markupConfig, e *limn.Emitter) {
 				i = end
 				continue
 			}
-			i = scanHTMLTag(src, i, cfg, e)
+			i = scanHTMLTag(src, i, cfg, &cache, e)
 
 		default:
 			i++
+			if !cfg.mustacheJS && !cfg.braceExprJS {
+				for i < n && src[i] != '<' && src[i] != '&' {
+					i++
+				}
+			} else {
+				for i < n && src[i] != '<' && src[i] != '&' && src[i] != '{' {
+					i++
+				}
+			}
 		}
 	}
 }
