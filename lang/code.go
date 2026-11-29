@@ -20,7 +20,14 @@ type stringInterpolation struct {
 	quotes string
 }
 
+type prefixIdentSpec struct {
+	prefixes  string
+	contExtra string
+}
+
 type codeConfig struct {
+	name                string
+	aliases             []string
 	keywords            string
 	types               string
 	constants           string
@@ -39,7 +46,7 @@ type codeConfig struct {
 	bangMacros          bool
 	identStartExtra     string
 	identContExtra      string
-	customRules         []machine.StateRule
+	prefixIdent         prefixIdentSpec
 }
 
 func isIdentStartByte(c byte) bool {
@@ -68,7 +75,7 @@ func buildWordTable(keywords, types, constants string, caseInsensitive bool) lim
 	return limn.NewWordTable(caseInsensitive, groups...)
 }
 
-func buildCodeGrammar(name string, cfg codeConfig, aliases ...string) *limn.Grammar {
+func buildCodeGrammar(cfg codeConfig, customRules ...machine.StateRule) *limn.Grammar {
 	words := buildWordTable(cfg.keywords, cfg.types, cfg.constants, cfg.caseInsensitive)
 	extraIdent := cfg.identStartExtra + cfg.identContExtra
 
@@ -161,12 +168,13 @@ func buildCodeGrammar(name string, cfg codeConfig, aliases ...string) *limn.Gram
 	buildBaseRules := func(extraLeading []machine.StateRule) []machine.StateRule {
 		var rules []machine.StateRule
 		rules = append(rules, extraLeading...)
-		rules = append(rules, cfg.customRules...)
+		rules = append(rules, customRules...)
+		for i := 0; i < len(cfg.prefixIdent.prefixes); i++ {
+			rules = append(rules, machine.PrefixIdent(cfg.prefixIdent.prefixes[i], cfg.prefixIdent.contExtra, limn.Variable))
+		}
 
 		for _, lc := range cfg.lineComments {
-			if lc != "" {
-				rules = append(rules, machine.LineComment(lc, true))
-			}
+			rules = append(rules, machine.LineComment(lc, true))
 		}
 		if cfg.blockComment[0] != "" {
 			rules = append(rules, machine.BlockComment(cfg.blockComment[0], cfg.blockComment[1], cfg.nestedBlockComments, true))
@@ -363,5 +371,5 @@ func buildCodeGrammar(name string, cfg codeConfig, aliases ...string) *limn.Gram
 		}
 	}
 
-	return machine.NewStateGrammar(name, states, aliases...)
+	return machine.NewStateGrammar(cfg.name, states, cfg.aliases...)
 }

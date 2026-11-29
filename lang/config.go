@@ -6,7 +6,6 @@ import (
 
 	"github.com/ekesti/limn"
 	"github.com/ekesti/limn/cursor"
-	"github.com/ekesti/limn/internal/machine"
 )
 
 var (
@@ -196,20 +195,7 @@ func INI() *limn.Grammar {
 // GraphQL returns the GraphQL grammar.
 func GraphQL() *limn.Grammar {
 	gqlOnce.Do(func() {
-		gqlGram = buildCodeGrammar("graphql", codeConfig{
-			keywords:          "directive enum extend fragment implements input interface mutation on query repeatable schema subscription type union",
-			types:             "Boolean Float ID Int String",
-			constants:         "true false null",
-			typeAfterKeywords: "type interface input enum union implements",
-			lineComments:      []string{"#"},
-			quotes:            `"`,
-			tripleQuotes:      true,
-			stringEscapes:     true,
-			customRules: []machine.StateRule{
-				machine.PrefixIdent('$', "", limn.Variable),
-				machine.PrefixIdent('@', "", limn.Variable),
-			},
-		}, "gql")
+		gqlGram = buildCodeGrammar(specGraphql)
 	})
 	return gqlGram
 }

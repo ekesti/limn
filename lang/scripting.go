@@ -178,23 +178,7 @@ func tryNixCustom(src string, pos int, _ bool, e *limn.Emitter) machine.StepResu
 // Ruby returns the Ruby grammar.
 func Ruby() *limn.Grammar {
 	rbOnce.Do(func() {
-		rbGram = buildCodeGrammar("rb", codeConfig{
-			keywords:          "BEGIN END alias and begin break case class def defined? do else elsif end ensure false for if in module next nil not or redo rescue retry return self super then true undef unless until when while yield require require_relative attr_reader attr_writer attr_accessor include extend prepend raise",
-			constants:         "true false nil self __FILE__ __LINE__ __ENCODING__",
-			typeAfterKeywords: "class module",
-			lineComments:      []string{"#"},
-			quotes:            "\"'",
-			multilineQuotes:   "\"'",
-			rawQuotes:         "'",
-			stringEscapes:     true,
-			interpolation:     stringInterpolation{kind: interpHashBrace, quotes: "\""},
-			identContExtra:    "?!",
-			customRules: []machine.StateRule{
-				machine.CustomRule("=:", tryRubyCustom),
-				machine.PrefixIdent('$', "?!", limn.Variable),
-				machine.PrefixIdent('@', "?!", limn.Variable),
-			},
-		}, "ruby")
+		rbGram = buildCodeGrammar(specRb, machine.CustomRule("=:", tryRubyCustom))
 	})
 	return rbGram
 }
@@ -202,16 +186,7 @@ func Ruby() *limn.Grammar {
 // Lua returns the Lua grammar.
 func Lua() *limn.Grammar {
 	luaOnce.Do(func() {
-		luaGram = buildCodeGrammar("lua", codeConfig{
-			keywords:      "and break do else elseif end for function goto if in local not or repeat return then until while",
-			constants:     "true false nil",
-			lineComments:  []string{"--"},
-			quotes:        "\"'",
-			stringEscapes: true,
-			customRules: []machine.StateRule{
-				machine.CustomRule("-[", tryLuaCustom),
-			},
-		})
+		luaGram = buildCodeGrammar(specLua, machine.CustomRule("-[", tryLuaCustom))
 	})
 	return luaGram
 }
@@ -219,20 +194,7 @@ func Lua() *limn.Grammar {
 // Nix returns the Nix expression grammar.
 func Nix() *limn.Grammar {
 	nixOnce.Do(func() {
-		nixGram = buildCodeGrammar("nix", codeConfig{
-			keywords:        "assert else if import in inherit let or rec then with",
-			constants:       "true false null",
-			lineComments:    []string{"#"},
-			blockComment:    [2]string{"/*", "*/"},
-			quotes:          "\"",
-			multilineQuotes: "\"",
-			stringEscapes:   true,
-			interpolation:   stringInterpolation{kind: interpDollarBrace, quotes: "\""},
-			identContExtra:  "-'",
-			customRules: []machine.StateRule{
-				machine.CustomRule("'<./", tryNixCustom),
-			},
-		})
+		nixGram = buildCodeGrammar(specNix, machine.CustomRule("'<./", tryNixCustom))
 	})
 	return nixGram
 }
