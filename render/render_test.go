@@ -119,7 +119,7 @@ func TestCSS(t *testing.T) {
 		}
 	}
 
-	custom := render.CSS(theme.GitHubLight, "sh")
+	custom := render.CSS(theme.GithubLight, "sh")
 	for _, want := range []string{
 		".sh { color-scheme: light; background: #ffffff; color: #1f2328; }",
 		".sh-kwd { color: #cf222e; }",
@@ -147,7 +147,7 @@ func TestCSSVars(t *testing.T) {
 		t.Errorf("CSSVars should only emit custom property declarations, got:\n%s", vars)
 	}
 
-	custom := render.CSSVars(theme.GitHubLight, "sh")
+	custom := render.CSSVars(theme.GithubLight, "sh")
 	for _, want := range []string{
 		"--sh-bg: #ffffff;",
 		"--sh-kwd: #cf222e;",

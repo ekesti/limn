@@ -6,7 +6,7 @@ const fn rgb_color(hex: &'static str, r: u8, g: u8, b: u8) -> Color {
     Color::from_rgb(hex, r, g, b)
 }
 
-/// Default is the built-in light theme.
+/// Built-in light theme.
 pub const DEFAULT: Theme = Theme {
     name: "default",
     scheme: ColorScheme::Light,
@@ -34,7 +34,7 @@ pub const DEFAULT: Theme = Theme {
     ],
 };
 
-/// Dark is the built-in dark theme.
+/// Built-in dark theme.
 pub const DARK: Theme = Theme {
     name: "dark",
     scheme: ColorScheme::Dark,
@@ -62,7 +62,7 @@ pub const DARK: Theme = Theme {
     ],
 };
 
-/// GitHubLight is GitHub's light default theme.
+/// GitHub's light default theme.
 pub const GITHUB_LIGHT: Theme = Theme {
     name: "github-light",
     scheme: ColorScheme::Light,
@@ -90,7 +90,7 @@ pub const GITHUB_LIGHT: Theme = Theme {
     ],
 };
 
-/// GitHubDark is GitHub's dark default theme.
+/// GitHub's dark default theme.
 pub const GITHUB_DARK: Theme = Theme {
     name: "github-dark",
     scheme: ColorScheme::Dark,
@@ -118,7 +118,7 @@ pub const GITHUB_DARK: Theme = Theme {
     ],
 };
 
-/// GitHubDim is GitHub's dark dimmed theme.
+/// GitHub's dark dimmed theme.
 pub const GITHUB_DIM: Theme = Theme {
     name: "github-dim",
     scheme: ColorScheme::Dark,
@@ -146,7 +146,7 @@ pub const GITHUB_DIM: Theme = Theme {
     ],
 };
 
-/// CatppuccinLatte is the Catppuccin Latte light theme.
+/// Catppuccin Latte light theme.
 pub const CATPPUCCIN_LATTE: Theme = Theme {
     name: "catppuccin-latte",
     scheme: ColorScheme::Light,
@@ -174,7 +174,7 @@ pub const CATPPUCCIN_LATTE: Theme = Theme {
     ],
 };
 
-/// CatppuccinMocha is the Catppuccin Mocha dark theme.
+/// Catppuccin Mocha dark theme.
 pub const CATPPUCCIN_MOCHA: Theme = Theme {
     name: "catppuccin-mocha",
     scheme: ColorScheme::Dark,
@@ -202,7 +202,7 @@ pub const CATPPUCCIN_MOCHA: Theme = Theme {
     ],
 };
 
-/// EverforestLight is the Everforest Light Medium theme.
+/// Everforest Light Medium theme.
 pub const EVERFOREST_LIGHT: Theme = Theme {
     name: "everforest-light",
     scheme: ColorScheme::Light,
@@ -230,7 +230,7 @@ pub const EVERFOREST_LIGHT: Theme = Theme {
     ],
 };
 
-/// EverforestDark is the Everforest Dark Medium theme.
+/// Everforest Dark Medium theme.
 pub const EVERFOREST_DARK: Theme = Theme {
     name: "everforest-dark",
     scheme: ColorScheme::Dark,
@@ -258,7 +258,7 @@ pub const EVERFOREST_DARK: Theme = Theme {
     ],
 };
 
-/// GruvboxLight is the Gruvbox Light theme.
+/// Gruvbox Light theme.
 pub const GRUVBOX_LIGHT: Theme = Theme {
     name: "gruvbox-light",
     scheme: ColorScheme::Light,
@@ -286,7 +286,7 @@ pub const GRUVBOX_LIGHT: Theme = Theme {
     ],
 };
 
-/// GruvboxDark is the Gruvbox Dark theme.
+/// Gruvbox Dark theme.
 pub const GRUVBOX_DARK: Theme = Theme {
     name: "gruvbox-dark",
     scheme: ColorScheme::Dark,
@@ -314,7 +314,7 @@ pub const GRUVBOX_DARK: Theme = Theme {
     ],
 };
 
-/// SolarizedLight is the Solarized Light theme.
+/// Solarized Light theme.
 pub const SOLARIZED_LIGHT: Theme = Theme {
     name: "solarized-light",
     scheme: ColorScheme::Light,
@@ -342,7 +342,7 @@ pub const SOLARIZED_LIGHT: Theme = Theme {
     ],
 };
 
-/// SolarizedDark is the Solarized Dark theme.
+/// Solarized Dark theme.
 pub const SOLARIZED_DARK: Theme = Theme {
     name: "solarized-dark",
     scheme: ColorScheme::Dark,
@@ -370,7 +370,7 @@ pub const SOLARIZED_DARK: Theme = Theme {
     ],
 };
 
-/// GeistLight is the Geist Light theme.
+/// Geist Light theme.
 pub const GEIST_LIGHT: Theme = Theme {
     name: "geist-light",
     scheme: ColorScheme::Light,
@@ -398,7 +398,7 @@ pub const GEIST_LIGHT: Theme = Theme {
     ],
 };
 
-/// GeistDark is the Geist Dark theme.
+/// Geist Dark theme.
 pub const GEIST_DARK: Theme = Theme {
     name: "geist-dark",
     scheme: ColorScheme::Dark,
@@ -426,8 +426,8 @@ pub const GEIST_DARK: Theme = Theme {
     ],
 };
 
-/// VSCodeLight is the VS Code Light Modern theme.
-pub const VSCODE_LIGHT: Theme = Theme {
+/// VS Code Light Modern theme.
+pub const VSCODE_LIGHT_MODERN: Theme = Theme {
     name: "vscode-light-modern",
     scheme: ColorScheme::Light,
     bg: rgb_color("#ffffff", 255, 255, 255),
@@ -454,8 +454,8 @@ pub const VSCODE_LIGHT: Theme = Theme {
     ],
 };
 
-/// VSCodeDark is the VS Code Dark Modern theme.
-pub const VSCODE_DARK: Theme = Theme {
+/// VS Code Dark Modern theme.
+pub const VSCODE_DARK_MODERN: Theme = Theme {
     name: "vscode-dark-modern",
     scheme: ColorScheme::Dark,
     bg: rgb_color("#1f1f1f", 31, 31, 31),
@@ -482,7 +482,7 @@ pub const VSCODE_DARK: Theme = Theme {
     ],
 };
 
-/// TokyoNight is the Tokyo Night theme.
+/// Tokyo Night theme.
 pub const TOKYO_NIGHT: Theme = Theme {
     name: "tokyo-night",
     scheme: ColorScheme::Dark,
@@ -510,7 +510,7 @@ pub const TOKYO_NIGHT: Theme = Theme {
     ],
 };
 
-/// Nord is the Nord theme.
+/// Nord theme.
 pub const NORD: Theme = Theme {
     name: "nord",
     scheme: ColorScheme::Dark,
@@ -538,7 +538,7 @@ pub const NORD: Theme = Theme {
     ],
 };
 
-/// Dracula is the Dracula theme.
+/// Dracula theme.
 pub const DRACULA: Theme = Theme {
     name: "dracula",
     scheme: ColorScheme::Dark,
@@ -566,7 +566,7 @@ pub const DRACULA: Theme = Theme {
     ],
 };
 
-/// Monokai is the Monokai theme.
+/// Monokai theme.
 pub const MONOKAI: Theme = Theme {
     name: "monokai",
     scheme: ColorScheme::Dark,
@@ -594,7 +594,7 @@ pub const MONOKAI: Theme = Theme {
     ],
 };
 
-/// OneLight is the Atom One Light theme.
+/// Atom One Light theme.
 pub const ONE_LIGHT: Theme = Theme {
     name: "one-light",
     scheme: ColorScheme::Light,
@@ -622,7 +622,7 @@ pub const ONE_LIGHT: Theme = Theme {
     ],
 };
 
-/// AtomDark is the Atom One Dark theme.
+/// Atom One Dark theme.
 pub const ATOM_DARK: Theme = Theme {
     name: "atom-dark",
     scheme: ColorScheme::Dark,
@@ -650,7 +650,7 @@ pub const ATOM_DARK: Theme = Theme {
     ],
 };
 
-/// NightOwl is the Night Owl theme.
+/// Night Owl theme.
 pub const NIGHT_OWL: Theme = Theme {
     name: "night-owl",
     scheme: ColorScheme::Dark,
@@ -678,7 +678,7 @@ pub const NIGHT_OWL: Theme = Theme {
     ],
 };
 
-/// Vesper is the Vesper theme.
+/// Vesper theme.
 pub const VESPER: Theme = Theme {
     name: "vesper",
     scheme: ColorScheme::Dark,
@@ -764,8 +764,8 @@ pub fn by_name(name: &str) -> Option<&'static Theme> {
         "solarized-dark" => Some(&SOLARIZED_DARK),
         "geist-light" => Some(&GEIST_LIGHT),
         "geist-dark" => Some(&GEIST_DARK),
-        "vscode-light-modern" => Some(&VSCODE_LIGHT),
-        "vscode-dark-modern" => Some(&VSCODE_DARK),
+        "vscode-light-modern" => Some(&VSCODE_LIGHT_MODERN),
+        "vscode-dark-modern" => Some(&VSCODE_DARK_MODERN),
         "tokyo-night" => Some(&TOKYO_NIGHT),
         "nord" => Some(&NORD),
         "dracula" => Some(&DRACULA),

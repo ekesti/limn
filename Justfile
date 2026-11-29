@@ -1,6 +1,6 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
-# Regenerate Go and Rust theme files from spec/themes.json
+# Regenerate theme files from spec/themes.json
 gen:
     go run ./spec/gen
 
@@ -8,14 +8,14 @@ gen:
 gen-check:
     go run ./spec/gen -check
 
-# Format Nix, Go, TOML, and Rust sources
+# Format sources across all implementations
 fmt:
     gofumpt -w .
     cargo fmt --manifest-path rust/Cargo.toml
     tombi format --offline rust/Cargo.toml rust-toolchain.toml
     treefmt --no-cache
 
-# Run linters and format checks for Go and Rust
+# Run linters and format checks across all implementations
 lint:
     go vet ./...
     golangci-lint run ./...
@@ -31,10 +31,10 @@ test-rust:
     cargo test --manifest-path rust/Cargo.toml --all-features
     cargo test --manifest-path rust/Cargo.toml --no-default-features
 
-# Run all Go and Rust tests
+# Run tests across all implementations
 test: test-go test-rust
 
-# Run throughput benchmarks for both Go and Rust
+# Run throughput benchmarks across all implementations
 bench:
     go test -bench=. -benchmem -benchtime=300ms ./lang ./render .
     cargo run --release --manifest-path rust/Cargo.toml --example bench

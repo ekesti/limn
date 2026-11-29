@@ -1,4 +1,4 @@
-// Command gen generates Go and Rust theme definitions from spec/themes.json.
+// Command gen generates theme definitions from spec/themes.json.
 package main
 
 import (
@@ -11,18 +11,31 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 )
 
 type themeSpec struct {
-	Name      string            `json:"name"`
-	GoIdent   string            `json:"goIdent"`
-	RustIdent string            `json:"rustIdent"`
-	Doc       string            `json:"doc"`
-	Scheme    string            `json:"scheme"`
-	Bg        string            `json:"bg"`
-	Fg        string            `json:"fg"`
-	Numbers   string            `json:"numbers"`
-	Tokens    map[string]string `json:"tokens"`
+	Name    string            `json:"name"`
+	Doc     string            `json:"doc"`
+	Scheme  string            `json:"scheme"`
+	Bg      string            `json:"bg"`
+	Fg      string            `json:"fg"`
+	Numbers string            `json:"numbers"`
+	Tokens  map[string]string `json:"tokens"`
+}
+
+func goIdent(name string) string {
+	parts := strings.Split(name, "-")
+	for i, p := range parts {
+		if len(p) > 0 && p[0] >= 'a' && p[0] <= 'z' {
+			parts[i] = string(p[0]-'a'+'A') + p[1:]
+		}
+	}
+	return strings.Join(parts, "")
+}
+
+func rustIdent(name string) string {
+	return strings.ToUpper(strings.ReplaceAll(name, "-", "_"))
 }
 
 var tokenOrder = []struct {
@@ -140,11 +153,12 @@ type Theme struct {
 `)
 
 	for _, th := range themes {
+		id := goIdent(th.Name)
 		schemeIdent := "SchemeLight"
 		if th.Scheme == "dark" {
 			schemeIdent = "SchemeDark"
 		}
-		fmt.Fprintf(&b, "\n// %s\nvar %s = Theme{\n", th.Doc, th.GoIdent)
+		fmt.Fprintf(&b, "\n// %s: %s\nvar %s = Theme{\n", id, th.Doc, id)
 		fmt.Fprintf(&b, "\tName: %q,\n", th.Name)
 		fmt.Fprintf(&b, "\tScheme: %s,\n", schemeIdent)
 		fmt.Fprintf(&b, "\tBg: %q,\n", th.Bg)
@@ -163,7 +177,7 @@ type Theme struct {
 
 	b.WriteString("\n// ByName looks up a built-in theme by name (case-insensitive).\nfunc ByName(name string) (Theme, bool) {\n\tswitch strings.ToLower(strings.TrimSpace(name)) {\n")
 	for _, th := range themes {
-		fmt.Fprintf(&b, "\tcase %q:\n\t\treturn %s, true\n", th.Name, th.GoIdent)
+		fmt.Fprintf(&b, "\tcase %q:\n\t\treturn %s, true\n", th.Name, goIdent(th.Name))
 	}
 	b.WriteString("\tdefault:\n\t\treturn Theme{}, false\n\t}\n}\n")
 
@@ -194,11 +208,12 @@ const fn rgb_color(hex: &'static str, r: u8, g: u8, b: u8) -> Color {
 `)
 
 	for _, th := range themes {
+		id := rustIdent(th.Name)
 		schemeVariant := "ColorScheme::Light"
 		if th.Scheme == "dark" {
 			schemeVariant = "ColorScheme::Dark"
 		}
-		fmt.Fprintf(&b, "\n/// %s\npub const %s: Theme = Theme {\n", th.Doc, th.RustIdent)
+		fmt.Fprintf(&b, "\n/// %s\npub const %s: Theme = Theme {\n", th.Doc, id)
 		fmt.Fprintf(&b, "    name: %q,\n", th.Name)
 		fmt.Fprintf(&b, "    scheme: %s,\n", schemeVariant)
 		writeRustColorField(&b, "bg", th.Bg)
@@ -233,7 +248,7 @@ const fn rgb_color(hex: &'static str, r: u8, g: u8, b: u8) -> Color {
 
 	b.WriteString("/// Looks up a built-in theme by name (ASCII case-insensitive, trimmed).\n#[must_use]\npub fn by_name(name: &str) -> Option<&'static Theme> {\n    let trimmed = name.trim();\n    let mut buf = [0u8; 32];\n    let len = trimmed.len();\n    if len == 0 || len > buf.len() {\n        return None;\n    }\n    for (i, b) in trimmed.bytes().enumerate() {\n        buf[i] = b.to_ascii_lowercase();\n    }\n    let lower = core::str::from_utf8(&buf[..len]).ok()?;\n    match lower {\n")
 	for _, th := range themes {
-		fmt.Fprintf(&b, "        %q => Some(&%s),\n", th.Name, th.RustIdent)
+		fmt.Fprintf(&b, "        %q => Some(&%s),\n", th.Name, rustIdent(th.Name))
 	}
 	b.WriteString("        _ => None,\n    }\n}\n")
 

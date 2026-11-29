@@ -1,16 +1,16 @@
 # limn
 
-Tiny, fast, zero-dependency, synchronous syntax highlighter for **Go** and **Rust**.
+Tiny, fast, zero-dependency, synchronous syntax highlighter.
 
 ## Highlights
 
-- **Zero dependencies:** pure standard-library Go (`CGO_ENABLED=0`) and zero-dependency Rust (`limn-hl`, `[lib] name = "limn"`, `#[forbid(unsafe_code)]`).
+- **Zero dependencies:** self-contained native implementations with zero third-party runtime dependencies (Go with `CGO_ENABLED=0`, safe Rust with `#[forbid(unsafe_code)]`).
 - **Built for speed & low memory:**
   - `Token` is a 12-byte pointer-free struct (`uint32` / `u32` UTF-8 byte offsets + `uint8` / `TokenKind`), keeping slices dense and cache-friendly.
   - Byte-dispatched lightweight state machine (`NewStateGrammar` / `new_state_grammar`), pointer-free open-addressed `WordTable`, SIMD byte scanning, and zero-allocation streaming (`each_token` / `TokenizeAppend`).
   - Adjacent same-kind tokens are coalesced automatically, and unmatched gaps are filled monotonically so tokens always form a complete, contiguous partition of `src`.
 - **Linker-friendly, modular & verified:**
-  - Shared single-source theme palette (`spec/themes.json` -> Go & Rust) and cross-language golden fixture suite (`fixtures/`).
+  - Shared single-source theme palette (`spec/themes.json`) and cross-language golden fixture suite (`fixtures/`).
   - Go: `limn`, `limn/lang` (40 languages, zero `init()`), `limn/theme` (25 pure hex themes), `limn/render` (HTML, `render.CSS` / `render.CSSVars`, 24-bit ANSI).
   - Rust: `limn-hl` (imported as `limn`) with Cargo feature gates (`lang-clike`, `lang-js`, `lang-scripting`, `lang-data`, `lang-markup`, `lang-shell`, `themes`, `render`, `detect`).
 
@@ -29,7 +29,7 @@ go get github.com/ekesti/limn
 limn-hl = "0.1" # use limn::{detect, lang, render, theme};
 ```
 
-Run `just check` in `devenv shell` to verify theme generation, formatting, linters, Go tests, and Rust fixture/feature tests together.
+Run `just check` in `devenv shell` to verify theme generation, formatting, linters, and test suites across all implementations.
 
 ## Quick Start
 
@@ -90,7 +90,7 @@ func main() {
 		Lang:    "js",
 		Classes: true,
 	})
-	css := render.CSS(theme.GitHubDark, "")
+	css := render.CSS(theme.GithubDark, "")
 
 	// 24-bit ANSI output for terminals
 	ansi := render.ANSI(reg, code, "js", theme.TokyoNight)
@@ -126,6 +126,13 @@ reg := lang.All().With(mini)
 go run ./cmd/limn -theme tokyo-night path/to/file.go
 go run ./cmd/limn -html -lang ts < snippet.ts
 ```
+
+## Design & Scope
+
+`limn` is a fast, zero-dependency, synchronous lexical highlighter designed for native, standalone implementations. It targets 200-500 MB/s throughput with zero heap allocations (`0 allocs/op`) on token streams.
+
+- **What it guarantees:** strict lexical boundaries (strings, escapes, raw and multiline quotes, nested comments, regex literals, template/string interpolations, markup tags and attributes), non-keyword member and object-key disambiguation, and lightweight single-token type-intro highlighting (`type`, `struct`, `class`, `interface`, `enum`, `trait`, `->`).
+- **Explicit non-goals:** `limn` is intentionally **not** a parser, AST builder, or semantic highlighter. Deep syntactic disambiguation (such as arbitrary TypeScript/Rust generic angle-bracket expressions or full type-annotation grammars) is deliberately out of scope to keep state machines small, predictable, and fast. Use Tree-sitter or Shiki when full syntactic or semantic accuracy is required.
 
 ## Benchmarks
 

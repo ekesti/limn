@@ -1,5 +1,5 @@
 {
-  description = "Tiny, fast, zero-dependency, synchronous syntax highlighter for Go and Rust";
+  description = "Tiny, fast, zero-dependency, synchronous syntax highlighter";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 

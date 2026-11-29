@@ -35,7 +35,7 @@ type Theme struct {
 	Tokens  Palette
 }
 
-// Default is the built-in light theme.
+// Default: Built-in light theme.
 var Default = Theme{
 	Name:    "default",
 	Scheme:  SchemeLight,
@@ -62,7 +62,7 @@ var Default = Theme{
 	},
 }
 
-// Dark is the built-in dark theme.
+// Dark: Built-in dark theme.
 var Dark = Theme{
 	Name:    "dark",
 	Scheme:  SchemeDark,
@@ -89,8 +89,8 @@ var Dark = Theme{
 	},
 }
 
-// GitHubLight is GitHub's light default theme.
-var GitHubLight = Theme{
+// GithubLight: GitHub's light default theme.
+var GithubLight = Theme{
 	Name:    "github-light",
 	Scheme:  SchemeLight,
 	Bg:      "#ffffff",
@@ -116,8 +116,8 @@ var GitHubLight = Theme{
 	},
 }
 
-// GitHubDark is GitHub's dark default theme.
-var GitHubDark = Theme{
+// GithubDark: GitHub's dark default theme.
+var GithubDark = Theme{
 	Name:    "github-dark",
 	Scheme:  SchemeDark,
 	Bg:      "#0d1117",
@@ -143,8 +143,8 @@ var GitHubDark = Theme{
 	},
 }
 
-// GitHubDim is GitHub's dark dimmed theme.
-var GitHubDim = Theme{
+// GithubDim: GitHub's dark dimmed theme.
+var GithubDim = Theme{
 	Name:    "github-dim",
 	Scheme:  SchemeDark,
 	Bg:      "#22272e",
@@ -170,7 +170,7 @@ var GitHubDim = Theme{
 	},
 }
 
-// CatppuccinLatte is the Catppuccin Latte light theme.
+// CatppuccinLatte: Catppuccin Latte light theme.
 var CatppuccinLatte = Theme{
 	Name:    "catppuccin-latte",
 	Scheme:  SchemeLight,
@@ -197,7 +197,7 @@ var CatppuccinLatte = Theme{
 	},
 }
 
-// CatppuccinMocha is the Catppuccin Mocha dark theme.
+// CatppuccinMocha: Catppuccin Mocha dark theme.
 var CatppuccinMocha = Theme{
 	Name:    "catppuccin-mocha",
 	Scheme:  SchemeDark,
@@ -224,7 +224,7 @@ var CatppuccinMocha = Theme{
 	},
 }
 
-// EverforestLight is the Everforest Light Medium theme.
+// EverforestLight: Everforest Light Medium theme.
 var EverforestLight = Theme{
 	Name:    "everforest-light",
 	Scheme:  SchemeLight,
@@ -251,7 +251,7 @@ var EverforestLight = Theme{
 	},
 }
 
-// EverforestDark is the Everforest Dark Medium theme.
+// EverforestDark: Everforest Dark Medium theme.
 var EverforestDark = Theme{
 	Name:    "everforest-dark",
 	Scheme:  SchemeDark,
@@ -278,7 +278,7 @@ var EverforestDark = Theme{
 	},
 }
 
-// GruvboxLight is the Gruvbox Light theme.
+// GruvboxLight: Gruvbox Light theme.
 var GruvboxLight = Theme{
 	Name:    "gruvbox-light",
 	Scheme:  SchemeLight,
@@ -305,7 +305,7 @@ var GruvboxLight = Theme{
 	},
 }
 
-// GruvboxDark is the Gruvbox Dark theme.
+// GruvboxDark: Gruvbox Dark theme.
 var GruvboxDark = Theme{
 	Name:    "gruvbox-dark",
 	Scheme:  SchemeDark,
@@ -332,7 +332,7 @@ var GruvboxDark = Theme{
 	},
 }
 
-// SolarizedLight is the Solarized Light theme.
+// SolarizedLight: Solarized Light theme.
 var SolarizedLight = Theme{
 	Name:    "solarized-light",
 	Scheme:  SchemeLight,
@@ -359,7 +359,7 @@ var SolarizedLight = Theme{
 	},
 }
 
-// SolarizedDark is the Solarized Dark theme.
+// SolarizedDark: Solarized Dark theme.
 var SolarizedDark = Theme{
 	Name:    "solarized-dark",
 	Scheme:  SchemeDark,
@@ -386,7 +386,7 @@ var SolarizedDark = Theme{
 	},
 }
 
-// GeistLight is the Geist Light theme.
+// GeistLight: Geist Light theme.
 var GeistLight = Theme{
 	Name:    "geist-light",
 	Scheme:  SchemeLight,
@@ -413,7 +413,7 @@ var GeistLight = Theme{
 	},
 }
 
-// GeistDark is the Geist Dark theme.
+// GeistDark: Geist Dark theme.
 var GeistDark = Theme{
 	Name:    "geist-dark",
 	Scheme:  SchemeDark,
@@ -440,8 +440,8 @@ var GeistDark = Theme{
 	},
 }
 
-// VSCodeLight is the VS Code Light Modern theme.
-var VSCodeLight = Theme{
+// VscodeLightModern: VS Code Light Modern theme.
+var VscodeLightModern = Theme{
 	Name:    "vscode-light-modern",
 	Scheme:  SchemeLight,
 	Bg:      "#ffffff",
@@ -467,8 +467,8 @@ var VSCodeLight = Theme{
 	},
 }
 
-// VSCodeDark is the VS Code Dark Modern theme.
-var VSCodeDark = Theme{
+// VscodeDarkModern: VS Code Dark Modern theme.
+var VscodeDarkModern = Theme{
 	Name:    "vscode-dark-modern",
 	Scheme:  SchemeDark,
 	Bg:      "#1f1f1f",
@@ -494,7 +494,7 @@ var VSCodeDark = Theme{
 	},
 }
 
-// TokyoNight is the Tokyo Night theme.
+// TokyoNight: Tokyo Night theme.
 var TokyoNight = Theme{
 	Name:    "tokyo-night",
 	Scheme:  SchemeDark,
@@ -521,7 +521,7 @@ var TokyoNight = Theme{
 	},
 }
 
-// Nord is the Nord theme.
+// Nord: Nord theme.
 var Nord = Theme{
 	Name:    "nord",
 	Scheme:  SchemeDark,
@@ -548,7 +548,7 @@ var Nord = Theme{
 	},
 }
 
-// Dracula is the Dracula theme.
+// Dracula: Dracula theme.
 var Dracula = Theme{
 	Name:    "dracula",
 	Scheme:  SchemeDark,
@@ -575,7 +575,7 @@ var Dracula = Theme{
 	},
 }
 
-// Monokai is the Monokai theme.
+// Monokai: Monokai theme.
 var Monokai = Theme{
 	Name:    "monokai",
 	Scheme:  SchemeDark,
@@ -602,7 +602,7 @@ var Monokai = Theme{
 	},
 }
 
-// OneLight is the Atom One Light theme.
+// OneLight: Atom One Light theme.
 var OneLight = Theme{
 	Name:    "one-light",
 	Scheme:  SchemeLight,
@@ -629,7 +629,7 @@ var OneLight = Theme{
 	},
 }
 
-// AtomDark is the Atom One Dark theme.
+// AtomDark: Atom One Dark theme.
 var AtomDark = Theme{
 	Name:    "atom-dark",
 	Scheme:  SchemeDark,
@@ -656,7 +656,7 @@ var AtomDark = Theme{
 	},
 }
 
-// NightOwl is the Night Owl theme.
+// NightOwl: Night Owl theme.
 var NightOwl = Theme{
 	Name:    "night-owl",
 	Scheme:  SchemeDark,
@@ -683,7 +683,7 @@ var NightOwl = Theme{
 	},
 }
 
-// Vesper is the Vesper theme.
+// Vesper: Vesper theme.
 var Vesper = Theme{
 	Name:    "vesper",
 	Scheme:  SchemeDark,
@@ -718,11 +718,11 @@ func ByName(name string) (Theme, bool) {
 	case "dark":
 		return Dark, true
 	case "github-light":
-		return GitHubLight, true
+		return GithubLight, true
 	case "github-dark":
-		return GitHubDark, true
+		return GithubDark, true
 	case "github-dim":
-		return GitHubDim, true
+		return GithubDim, true
 	case "catppuccin-latte":
 		return CatppuccinLatte, true
 	case "catppuccin-mocha":
@@ -744,9 +744,9 @@ func ByName(name string) (Theme, bool) {
 	case "geist-dark":
 		return GeistDark, true
 	case "vscode-light-modern":
-		return VSCodeLight, true
+		return VscodeLightModern, true
 	case "vscode-dark-modern":
-		return VSCodeDark, true
+		return VscodeDarkModern, true
 	case "tokyo-night":
 		return TokyoNight, true
 	case "nord":
