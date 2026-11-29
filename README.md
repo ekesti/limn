@@ -48,8 +48,8 @@ func main() {
 		Lang:  limn.Detect(src),
 		Theme: &theme.TokyoNight,
 	})
-	css := render.CSS(theme.GithubDark, "")
-	ansi := render.ANSI(reg, src, "go", theme.TokyoNight)
+	css := render.CSS(&theme.GithubDark, "")
+	ansi := render.ANSI(reg, src, "go", &theme.TokyoNight)
 	_, _, _ = html, css, ansi
 }
 ```

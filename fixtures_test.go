@@ -143,19 +143,19 @@ func TestFixtureRender(t *testing.T) {
 			switch rc.Op {
 			case "html":
 				got = render.HTML(reg, rc.Src, render.HTMLOptions{
-					Lang:        rc.Lang,
-					Theme:       thPtr,
-					Classes:     rc.Classes,
-					ClassPrefix: rc.ClassPrefix,
-					Inline:      rc.Inline,
-					LineNumbers: rc.LineNumbers,
+					Lang:            rc.Lang,
+					Theme:           thPtr,
+					Classes:         rc.Classes,
+					ClassPrefix:     rc.ClassPrefix,
+					Inline:          rc.Inline,
+					HideLineNumbers: rc.LineNumbers != nil && !*rc.LineNumbers,
 				})
 			case "ansi":
-				got = render.ANSI(reg, rc.Src, rc.Lang, th)
+				got = render.ANSI(reg, rc.Src, rc.Lang, thPtr)
 			case "css":
-				got = render.CSS(th, rc.ClassPrefix)
+				got = render.CSS(thPtr, rc.ClassPrefix)
 			case "css_vars":
-				got = render.CSSVars(th, rc.ClassPrefix)
+				got = render.CSSVars(thPtr, rc.ClassPrefix)
 			default:
 				t.Fatalf("unknown render op %q", rc.Op)
 			}

@@ -15,12 +15,12 @@ const defaultFont = "normal 15px ui-monospace,SFMono-Regular,Menlo,Monaco,Consol
 
 // HTMLOptions configures HTML rendering in HTML, WriteHTML, HTMLTokens, and WriteHTMLTokens.
 type HTMLOptions struct {
-	Lang        string
-	Theme       *theme.Theme
-	Classes     bool
-	ClassPrefix string // defaults to "limn"
-	Inline      bool
-	LineNumbers *bool // defaults to true for multiline blocks
+	Lang            string
+	Theme           *theme.Theme
+	Classes         bool
+	ClassPrefix     string // defaults to "limn"
+	Inline          bool
+	HideLineNumbers bool // omits line numbers in multiline blocks when true
 }
 
 type renderBuf struct {
@@ -116,10 +116,7 @@ func appendHTMLTokens(b []byte, src string, toks []limn.Token, opts HTMLOptions)
 		prefix = "limn"
 	}
 	multiline := !opts.Inline && strings.IndexByte(src, '\n') >= 0
-	lineNumbers := true
-	if opts.LineNumbers != nil {
-		lineNumbers = *opts.LineNumbers
-	}
+	lineNumbers := !opts.HideLineNumbers
 
 	mode := "oneline"
 	tag := "div"
@@ -312,7 +309,10 @@ func appendGutter(b []byte, lines int, prefix string, opts HTMLOptions) []byte {
 
 // CSS generates stylesheet rules for th matching HTML rendered with Classes: true.
 // If prefix is empty, it defaults to "limn".
-func CSS(th theme.Theme, prefix string) string {
+func CSS(th *theme.Theme, prefix string) string {
+	if th == nil {
+		return ""
+	}
 	if prefix == "" {
 		prefix = "limn"
 	}
@@ -341,7 +341,7 @@ func CSS(th theme.Theme, prefix string) string {
 		b.WriteString(" }\n")
 	}
 
-	if num := themeNumColor(&th); num != "" {
+	if num := themeNumColor(th); num != "" {
 		b.WriteByte('.')
 		b.WriteString(prefix)
 		b.WriteString("-numbers { color: ")
@@ -376,7 +376,10 @@ func CSS(th theme.Theme, prefix string) string {
 // CSSVars generates --<prefix>-* CSS custom property declarations for th,
 // suitable for embedding inside :root { ... } or a theme scope selector such as .dark { ... }.
 // If prefix is empty, it defaults to "limn".
-func CSSVars(th theme.Theme, prefix string) string {
+func CSSVars(th *theme.Theme, prefix string) string {
+	if th == nil {
+		return ""
+	}
 	if prefix == "" {
 		prefix = "limn"
 	}
@@ -397,7 +400,7 @@ func CSSVars(th theme.Theme, prefix string) string {
 		b.WriteString(th.Fg)
 		b.WriteString(";\n")
 	}
-	if num := themeNumColor(&th); num != "" {
+	if num := themeNumColor(th); num != "" {
 		b.WriteString("--")
 		b.WriteString(prefix)
 		b.WriteString("-numbers: ")

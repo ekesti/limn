@@ -15,7 +15,7 @@ pub struct HtmlOptions<'a> {
     pub classes: bool,
     pub class_prefix: &'a str,
     pub inline: bool,
-    pub line_numbers: Option<bool>,
+    pub hide_line_numbers: bool,
 }
 
 /// Tokenizes `src` using `reg` and returns self-contained HTML markup.
@@ -70,7 +70,7 @@ fn append_html_tokens(out: &mut String, src: &str, toks: &[Token], opts: HtmlOpt
         opts.class_prefix
     };
     let multiline = !opts.inline && src.as_bytes().contains(&b'\n');
-    let line_numbers = opts.line_numbers.unwrap_or(true);
+    let line_numbers = !opts.hide_line_numbers;
 
     let (mode, tag) = if opts.inline {
         ("inline", "code")
@@ -247,13 +247,14 @@ pub fn css(th: &Theme, mut prefix: &str) -> String {
         prefix = "limn";
     }
     let mut out = String::with_capacity(768);
-    let _ = writeln!(
-        out,
-        ".{prefix} {{ color-scheme: {}; background: {}; color: {}; }}",
-        th.scheme.as_str(),
-        th.bg.hex,
-        th.fg.hex
-    );
+    let _ = write!(out, ".{prefix} {{ color-scheme: {};", th.scheme.as_str());
+    if !th.bg.is_empty() {
+        let _ = write!(out, " background: {};", th.bg.hex);
+    }
+    if !th.fg.is_empty() {
+        let _ = write!(out, " color: {};", th.fg.hex);
+    }
+    out.push_str(" }\n");
 
     let num = theme_num_color(th);
     if !num.is_empty() {

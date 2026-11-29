@@ -70,14 +70,14 @@ func main() {
 
 	if *htmlFlag {
 		err = render.WriteHTML(os.Stdout, reg, src, render.HTMLOptions{
-			Lang:        language,
-			Theme:       &th,
-			Classes:     *classesFlag,
-			Inline:      *inlineFlag,
-			LineNumbers: lineNums,
+			Lang:            language,
+			Theme:           &th,
+			Classes:         *classesFlag,
+			Inline:          *inlineFlag,
+			HideLineNumbers: !*lineNums,
 		})
 	} else {
-		err = render.WriteANSI(os.Stdout, reg, src, language, th)
+		err = render.WriteANSI(os.Stdout, reg, src, language, &th)
 	}
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "limn: %v\n", err)

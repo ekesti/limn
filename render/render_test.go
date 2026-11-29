@@ -54,12 +54,11 @@ func TestHTMLRendering(t *testing.T) {
 	}
 
 	// Inline mode without line numbers.
-	noLN := false
 	inlineHTML := render.HTML(reg, "x := 1", render.HTMLOptions{
-		Lang:        "go",
-		Theme:       &theme.Dark,
-		Inline:      true,
-		LineNumbers: &noLN,
+		Lang:            "go",
+		Theme:           &theme.Dark,
+		Inline:          true,
+		HideLineNumbers: true,
 	})
 	if !strings.HasPrefix(inlineHTML, "<code ") || !strings.Contains(inlineHTML, "background:#1a1a1c") {
 		t.Errorf("unexpected inline HTML: %s", inlineHTML)
@@ -78,24 +77,24 @@ func TestANSIRendering(t *testing.T) {
 	reg := lang.All()
 	src := `const x = 42`
 
-	ansi := render.ANSI(reg, src, "js", theme.TokyoNight)
+	ansi := render.ANSI(reg, src, "js", &theme.TokyoNight)
 	if !strings.Contains(ansi, "\x1b[38;2;") || !strings.Contains(ansi, "\x1b[0m") {
 		t.Fatalf("expected 24-bit ANSI escape sequences, got %q", ansi)
 	}
 
 	toks := reg.Tokenize(src, "js")
-	if got := render.ANSITokens(src, toks, theme.TokyoNight); got != ansi {
+	if got := render.ANSITokens(src, toks, &theme.TokyoNight); got != ansi {
 		t.Fatalf("ANSITokens mismatch")
 	}
 
 	// Short hex #rgb works too.
-	shortAnsi := render.ANSI(reg, src, "js", theme.Default)
+	shortAnsi := render.ANSI(reg, src, "js", &theme.Default)
 	if !strings.Contains(shortAnsi, "\x1b[38;2;238;17;102mconst\x1b[0m") {
 		t.Fatalf("unexpected short hex ANSI: %q", shortAnsi)
 	}
 
 	// Non-hex theme leaves tokens uncolored without broken escapes.
-	plainAnsi := render.ANSI(reg, src, "js", theme.Theme{
+	plainAnsi := render.ANSI(reg, src, "js", &theme.Theme{
 		Tokens: theme.Palette{limn.Keyword: "invalid"},
 	})
 	if plainAnsi != src {
@@ -107,7 +106,7 @@ func TestANSIRendering(t *testing.T) {
 }
 
 func TestCSS(t *testing.T) {
-	css := render.CSS(theme.TokyoNight, "")
+	css := render.CSS(&theme.TokyoNight, "")
 	for _, want := range []string{
 		".limn { color-scheme: dark; background: #1a1b26; color: #a9b1d6; }",
 		".limn-numbers { color: #51597d; }",
@@ -119,7 +118,7 @@ func TestCSS(t *testing.T) {
 		}
 	}
 
-	custom := render.CSS(theme.GithubLight, "sh")
+	custom := render.CSS(&theme.GithubLight, "sh")
 	for _, want := range []string{
 		".sh { color-scheme: light; background: #ffffff; color: #1f2328; }",
 		".sh-kwd { color: #cf222e; }",
@@ -131,7 +130,7 @@ func TestCSS(t *testing.T) {
 }
 
 func TestCSSVars(t *testing.T) {
-	vars := render.CSSVars(theme.TokyoNight, "")
+	vars := render.CSSVars(&theme.TokyoNight, "")
 	for _, want := range []string{
 		"--limn-bg: #1a1b26;",
 		"--limn-fg: #a9b1d6;",
@@ -147,7 +146,7 @@ func TestCSSVars(t *testing.T) {
 		t.Errorf("CSSVars should only emit custom property declarations, got:\n%s", vars)
 	}
 
-	custom := render.CSSVars(theme.GithubLight, "sh")
+	custom := render.CSSVars(&theme.GithubLight, "sh")
 	for _, want := range []string{
 		"--sh-bg: #ffffff;",
 		"--sh-kwd: #cf222e;",
@@ -177,6 +176,6 @@ func BenchmarkANSI(b *testing.B) {
 	b.SetBytes(int64(len(src)))
 	b.ReportAllocs()
 	for b.Loop() {
-		_ = render.ANSI(reg, src, "go", theme.TokyoNight)
+		_ = render.ANSI(reg, src, "go", &theme.TokyoNight)
 	}
 }

@@ -330,10 +330,7 @@ fn fixtures_render() {
         let classes = opt_bool(obj, "classes");
         let class_prefix = opt_str(obj, "classPrefix");
         let inline = opt_bool(obj, "inline");
-        let line_numbers = match obj.get("lineNumbers") {
-            Some(Json::Null) | None => None,
-            Some(v) => Some(v.as_bool()),
-        };
+        let hide_line_numbers = matches!(obj.get("lineNumbers"), Some(Json::Bool(false)));
         let want = obj["want"].as_str();
 
         let th = if theme_name.is_empty() {
@@ -352,7 +349,7 @@ fn fixtures_render() {
                     classes,
                     class_prefix,
                     inline,
-                    line_numbers,
+                    hide_line_numbers,
                 },
             ),
             "ansi" => render::ansi(reg, src, lang_name, th.unwrap()),
