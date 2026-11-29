@@ -14,7 +14,7 @@ func isHexOrNumByte(c byte) bool {
 		c == '.' || c == 'x' || c == 'X' || c == '+' || c == '-' || c == '_'
 }
 
-func scanJSONString(src string, start int, quote byte, e *limn.Emitter) int {
+func scanJSONString(src string, start int, quote byte, expectKey bool, e *limn.Emitter) int {
 	n := len(src)
 	i := start + 1
 	// First locate end to check if followed by ':'.
@@ -45,7 +45,7 @@ func scanJSONString(src string, start int, quote byte, e *limn.Emitter) int {
 		k++
 	}
 	kind := limn.String
-	if k < n && src[k] == ':' {
+	if expectKey || (k < n && src[k] == ':') {
 		kind = limn.Property
 	}
 
@@ -82,6 +82,9 @@ func scanJSONString(src string, start int, quote byte, e *limn.Emitter) int {
 func scanJSON(src string, e *limn.Emitter) {
 	n := len(src)
 	i := 0
+	var objStack [64]bool
+	depth := 0
+	expectKey := false
 	for i < n && !e.Stopped() {
 		ch := src[i]
 		switch {
@@ -109,7 +112,8 @@ func scanJSON(src string, e *limn.Emitter) {
 			e.Emit(i, cur.Pos, limn.Comment)
 			i = cur.Pos
 		case ch == '"' || ch == '\'':
-			i = scanJSONString(src, i, ch, e)
+			i = scanJSONString(src, i, ch, expectKey, e)
+			expectKey = false
 		case ch == '-' || (ch >= '0' && ch <= '9'):
 			start := i
 			if ch == '-' {
@@ -123,8 +127,32 @@ func scanJSON(src string, e *limn.Emitter) {
 			} else {
 				e.Emit(start, i, limn.Operator)
 			}
+			expectKey = false
 		case ch == '{' || ch == '}' || ch == '[' || ch == ']' || ch == ':' || ch == ',':
 			e.Emit(i, i+1, limn.Punctuation)
+			switch ch {
+			case '{':
+				if depth < len(objStack) {
+					objStack[depth] = true
+				}
+				depth++
+				expectKey = true
+			case '[':
+				if depth < len(objStack) {
+					objStack[depth] = false
+				}
+				depth++
+				expectKey = false
+			case '}', ']':
+				if depth > 0 {
+					depth--
+				}
+				expectKey = false
+			case ':':
+				expectKey = false
+			case ',':
+				expectKey = depth > 0 && depth <= len(objStack) && objStack[depth-1]
+			}
 			i++
 		case cursor.IsIdentStart(ch):
 			start := i
@@ -141,7 +169,10 @@ func scanJSON(src string, e *limn.Emitter) {
 				e.Emit(start, i, limn.Property)
 			} else if w == "true" || w == "false" || w == "null" || w == "Infinity" || w == "NaN" {
 				e.Emit(start, i, limn.Constant)
+			} else if expectKey {
+				e.Emit(start, i, limn.Property)
 			}
+			expectKey = false
 		default:
 			i++
 		}

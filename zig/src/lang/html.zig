@@ -237,14 +237,19 @@ fn scanMarkup(comptime cfg: MarkupConfig, src: []const u8, e: *Emitter) void {
     while (i < n and !e.stopped()) {
         const ch = src[i];
         if (cfg.mustache_js and ch == '{' and i + 1 < n and src[i + 1] == '{') {
-            if (std.mem.indexOfPos(u8, src, i + 2, "}}")) |expr_end| {
-                e.emit(i, i + 2, .punctuation);
-                e.embed(src, i + 2, expr_end, cache.lookup(e, "js"), .plain);
+            e.emit(i, i + 2, .punctuation);
+            const expr_start = i + 2;
+            const js_g = cache.lookup(e, "js");
+            if (std.mem.indexOfPos(u8, src, expr_start, "}}")) |expr_end| {
+                e.embed(src, expr_start, expr_end, js_g, .plain);
                 e.emit(expr_end, expr_end + 2, .punctuation);
                 i = expr_end + 2;
                 continue;
             }
-            i += 2;
+            const expr_end = std.mem.indexOfPos(u8, src, expr_start, "</") orelse n;
+            e.embed(src, expr_start, expr_end, js_g, .plain);
+            i = expr_end;
+            continue;
         } else if (cfg.brace_expr_js and ch == '{') {
             var cur = cursor.Cursor.init(src, i + 1);
             const closed = cur.scanBalanced('{', '}', true);

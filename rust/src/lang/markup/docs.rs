@@ -431,6 +431,9 @@ fn scan_mermaid(src: &str, headers: &WordTable, keywords: &WordTable, e: &mut Em
                 let end = i + 1 + close_idx + 1;
                 e.emit(i, end, TokenKind::String);
                 i = end;
+            } else if i + 1 < line_end {
+                e.emit(i, line_end, TokenKind::String);
+                i = line_end;
             } else {
                 i += 1;
             }

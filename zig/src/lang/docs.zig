@@ -326,6 +326,9 @@ fn scanMermaid(src: []const u8, e: *Emitter) void {
                 const end = close_idx + 1;
                 e.emit(i, end, .string);
                 i = end;
+            } else if (i + 1 < line_end) {
+                e.emit(i, line_end, .string);
+                i = line_end;
             } else {
                 i += 1;
             }

@@ -725,5 +725,70 @@
       { "start": 43, "end": 45, "kind": "str" },
       { "start": 45, "end": 46, "kind": "punct" }
     ]
+  },
+  {
+    "name": "streaming-vue-mustache",
+    "lang": "vue",
+    "src": "<div>{{ items.filter(x => x > 0",
+    "tokens": [
+      { "start": 0, "end": 1, "kind": "punct" },
+      { "start": 1, "end": 4, "kind": "kwd" },
+      { "start": 4, "end": 7, "kind": "punct" },
+      { "start": 7, "end": 13, "kind": "plain" },
+      { "start": 13, "end": 14, "kind": "punct" },
+      { "start": 14, "end": 20, "kind": "func" },
+      { "start": 20, "end": 21, "kind": "punct" },
+      { "start": 21, "end": 23, "kind": "plain" },
+      { "start": 23, "end": 25, "kind": "kwd" },
+      { "start": 25, "end": 28, "kind": "plain" },
+      { "start": 28, "end": 29, "kind": "oper" },
+      { "start": 29, "end": 30, "kind": "plain" },
+      { "start": 30, "end": 31, "kind": "num" }
+    ]
+  },
+  {
+    "name": "streaming-md-inline",
+    "lang": "md",
+    "src": "Check **bold text\nRun `limn.tok\nStrike ~~old\nSee [docs](https://ex",
+    "tokens": [
+      { "start": 0, "end": 6, "kind": "plain" },
+      { "start": 6, "end": 17, "kind": "kwd" },
+      { "start": 17, "end": 22, "kind": "plain" },
+      { "start": 22, "end": 31, "kind": "str" },
+      { "start": 31, "end": 39, "kind": "plain" },
+      { "start": 39, "end": 44, "kind": "del" },
+      { "start": 44, "end": 49, "kind": "plain" },
+      { "start": 49, "end": 55, "kind": "func" },
+      { "start": 55, "end": 56, "kind": "punct" },
+      { "start": 56, "end": 66, "kind": "str" }
+    ]
+  },
+  {
+    "name": "streaming-json-key",
+    "lang": "json",
+    "src": "{\"model\": \"limn\", \"stream",
+    "tokens": [
+      { "start": 0, "end": 1, "kind": "punct" },
+      { "start": 1, "end": 8, "kind": "prop" },
+      { "start": 8, "end": 9, "kind": "punct" },
+      { "start": 9, "end": 10, "kind": "plain" },
+      { "start": 10, "end": 16, "kind": "str" },
+      { "start": 16, "end": 17, "kind": "punct" },
+      { "start": 17, "end": 18, "kind": "plain" },
+      { "start": 18, "end": 25, "kind": "prop" }
+    ]
+  },
+  {
+    "name": "streaming-mermaid-label",
+    "lang": "mermaid",
+    "src": "flowchart LR\n  A -->|stream chunks",
+    "tokens": [
+      { "start": 0, "end": 9, "kind": "section" },
+      { "start": 9, "end": 10, "kind": "plain" },
+      { "start": 10, "end": 12, "kind": "kwd" },
+      { "start": 12, "end": 17, "kind": "plain" },
+      { "start": 17, "end": 20, "kind": "oper" },
+      { "start": 20, "end": 34, "kind": "str" }
+    ]
   }
 ]

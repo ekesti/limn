@@ -320,17 +320,24 @@ fn scan_markup(src: &str, cfg: MarkupConfig, e: &mut Emitter<'_>) {
     while i < n && !e.stopped() {
         let ch = bytes[i];
         if cfg.has(MarkupConfig::MUSTACHE_JS) && ch == b'{' && i + 1 < n && bytes[i + 1] == b'{' {
-            if let Some(close_idx) = find_bytes(&bytes[i + 2..], b"}}") {
-                e.emit(i, i + 2, TokenKind::Punctuation);
-                let expr_start = i + 2;
+            e.emit(i, i + 2, TokenKind::Punctuation);
+            let expr_start = i + 2;
+            let sub = cache.lookup(e, "js");
+            if let Some(close_idx) = find_bytes(&bytes[expr_start..], b"}}") {
                 let expr_end = expr_start + close_idx;
-                let sub = cache.lookup(e, "js");
                 e.embed(src, expr_start, expr_end, sub, TokenKind::Plain);
                 e.emit(expr_end, expr_end + 2, TokenKind::Punctuation);
                 i = expr_end + 2;
                 continue;
             }
-            i += 2;
+            let expr_end = if let Some(tag_idx) = find_bytes(&bytes[expr_start..], b"</") {
+                expr_start + tag_idx
+            } else {
+                n
+            };
+            e.embed(src, expr_start, expr_end, sub, TokenKind::Plain);
+            i = expr_end;
+            continue;
         } else if cfg.has(MarkupConfig::BRACE_EXPR_JS) && ch == b'{' {
             let mut cur = Cursor { src, pos: i + 1 };
             let closed = cur.scan_balanced(b'{', b'}', true);

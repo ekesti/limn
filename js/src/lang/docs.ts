@@ -506,6 +506,9 @@ function scanMermaid(
         const end = closeIdx + 1;
         e.emit(i, end, TokenKind.String);
         i = end;
+      } else if (i + 1 < lineEnd) {
+        e.emit(i, lineEnd, TokenKind.String);
+        i = lineEnd;
       } else {
         i++;
       }

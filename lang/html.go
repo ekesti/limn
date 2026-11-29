@@ -309,16 +309,22 @@ func scanMarkup(src string, cfg markupConfig, e *limn.Emitter) {
 		ch := src[i]
 		switch {
 		case cfg.mustacheJS && ch == '{' && i+1 < n && src[i+1] == '{':
-			if closeIdx := strings.Index(src[i+2:], "}}"); closeIdx >= 0 {
-				e.Emit(i, i+2, limn.Punctuation)
-				exprStart := i + 2
+			e.Emit(i, i+2, limn.Punctuation)
+			exprStart := i + 2
+			if closeIdx := strings.Index(src[exprStart:], "}}"); closeIdx >= 0 {
 				exprEnd := exprStart + closeIdx
 				e.Embed(src, exprStart, exprEnd, cache.lookup(e, "js"), limn.Plain)
 				e.Emit(exprEnd, exprEnd+2, limn.Punctuation)
 				i = exprEnd + 2
 				continue
 			}
-			i += 2
+			exprEnd := n
+			if tagIdx := strings.Index(src[exprStart:], "</"); tagIdx >= 0 {
+				exprEnd = exprStart + tagIdx
+			}
+			e.Embed(src, exprStart, exprEnd, cache.lookup(e, "js"), limn.Plain)
+			i = exprEnd
+			continue
 
 		case cfg.braceExprJS && ch == '{':
 			cur := cursor.Cursor{Src: src, Pos: i + 1}

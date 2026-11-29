@@ -148,6 +148,9 @@ function scanMarkdownLine(
         const ce = idx + ticks;
         e.emit(i, ce, TokenKind.String);
         i = ce;
+      } else if (i + ticks < end) {
+        e.emit(i, end, TokenKind.String);
+        i = end;
       } else {
         i += ticks;
       }
@@ -158,6 +161,14 @@ function scanMarkdownLine(
           e.emit(i, idx + 2, TokenKind.Keyword);
           i = idx + 2;
           continue;
+        }
+        if (i + 2 < end) {
+          const next = src.charCodeAt(i + 2);
+          if (next !== 32 && next !== 9 && next !== 42) {
+            e.emit(i, end, TokenKind.Keyword);
+            i = end;
+            continue;
+          }
         }
       }
       const idx = src.indexOf("*", i + 1);
@@ -174,6 +185,14 @@ function scanMarkdownLine(
           e.emit(i, idx + 2, TokenKind.Deleted);
           i = idx + 2;
           continue;
+        }
+        if (i + 2 < end) {
+          const next = src.charCodeAt(i + 2);
+          if (next !== 32 && next !== 9 && next !== 126) {
+            e.emit(i, end, TokenKind.Deleted);
+            i = end;
+            continue;
+          }
         }
       }
       i++;
@@ -194,6 +213,11 @@ function scanMarkdownLine(
           i = rp + 1;
           continue;
         }
+        e.emit(i, rb + 1, TokenKind.Func);
+        e.emit(rb + 1, rb + 2, TokenKind.Punctuation);
+        if (rb + 2 < end) e.emit(rb + 2, end, TokenKind.String);
+        i = end;
+        continue;
       }
       i++;
     } else {

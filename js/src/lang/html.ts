@@ -264,16 +264,20 @@ function scanMarkup(src: string, cfg: MarkupConfig, e: Emitter): void {
       i + 1 < n &&
       src.charCodeAt(i + 1) === 123
     ) {
-      const closeIdx = src.indexOf("}}", i + 2);
+      e.emit(i, i + 2, TokenKind.Punctuation);
+      const exprStart = i + 2;
+      const closeIdx = src.indexOf("}}", exprStart);
       if (closeIdx >= 0) {
-        e.emit(i, i + 2, TokenKind.Punctuation);
-        const exprStart = i + 2;
         e.embed(src, exprStart, closeIdx, e.lookup("js"), TokenKind.Plain);
         e.emit(closeIdx, closeIdx + 2, TokenKind.Punctuation);
         i = closeIdx + 2;
         continue;
       }
-      i += 2;
+      const tagIdx = src.indexOf("</", exprStart);
+      const exprEnd = tagIdx >= 0 ? tagIdx : n;
+      e.embed(src, exprStart, exprEnd, e.lookup("js"), TokenKind.Plain);
+      i = exprEnd;
+      continue;
     } else if (cfg.braceExprJS && ch === 123) {
       const cur = new Cursor(src, i + 1);
       const closed = cur.scanBalanced(123, 125, true);

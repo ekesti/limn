@@ -164,6 +164,9 @@ func scanMarkdownLine(src string, start, end int, e *limn.Emitter) {
 				ce := i + ticks + idx + ticks
 				e.Emit(i, ce, limn.String)
 				i = ce
+			} else if i+ticks < end {
+				e.Emit(i, end, limn.String)
+				i = end
 			} else {
 				i += ticks
 			}
@@ -172,6 +175,11 @@ func scanMarkdownLine(src string, start, end int, e *limn.Emitter) {
 				if idx := strings.Index(src[i+2:end], "**"); idx > 0 {
 					e.Emit(i, i+2+idx+2, limn.Keyword)
 					i += 2 + idx + 2
+					continue
+				}
+				if i+2 < end && src[i+2] != ' ' && src[i+2] != '\t' && src[i+2] != '*' {
+					e.Emit(i, end, limn.Keyword)
+					i = end
 					continue
 				}
 			}
@@ -188,6 +196,11 @@ func scanMarkdownLine(src string, start, end int, e *limn.Emitter) {
 					i += 2 + idx + 2
 					continue
 				}
+				if i+2 < end && src[i+2] != ' ' && src[i+2] != '\t' && src[i+2] != '~' {
+					e.Emit(i, end, limn.Deleted)
+					i = end
+					continue
+				}
 			}
 			i++
 		case '[':
@@ -202,6 +215,13 @@ func scanMarkdownLine(src string, start, end int, e *limn.Emitter) {
 						i = closeBracket + 2 + rp + 1
 						continue
 					}
+					e.Emit(i, closeBracket+1, limn.Func)
+					e.Emit(closeBracket+1, closeBracket+2, limn.Punctuation)
+					if closeBracket+2 < end {
+						e.Emit(closeBracket+2, end, limn.String)
+					}
+					i = end
+					continue
 				}
 			}
 			i++

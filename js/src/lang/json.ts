@@ -21,6 +21,7 @@ function scanJSONString(
   src: string,
   start: number,
   quote: number,
+  expectKey: boolean,
   e: Emitter,
 ): number {
   const n = src.length;
@@ -47,7 +48,9 @@ function scanJSONString(
   let k = end;
   while (k < n && (src.charCodeAt(k) === 32 || src.charCodeAt(k) === 9)) k++;
   const kind =
-    k < n && src.charCodeAt(k) === 58 ? TokenKind.Property : TokenKind.String;
+    expectKey || (k < n && src.charCodeAt(k) === 58)
+      ? TokenKind.Property
+      : TokenKind.String;
 
   if (!hasEscape) {
     e.emit(start, end, kind);
@@ -79,6 +82,8 @@ function scanJSONString(
 function scanJSON(src: string, e: Emitter): void {
   const n = src.length;
   let i = 0;
+  const objStack: boolean[] = [];
+  let expectKey = false;
   while (i < n && !e.stopped()) {
     const ch = src.charCodeAt(i);
     if (ch === 32 || ch === 9 || ch === 10 || ch === 13) {
@@ -94,7 +99,8 @@ function scanJSON(src: string, e: Emitter): void {
       e.emit(i, cur.pos, TokenKind.Comment);
       i = cur.pos;
     } else if (ch === 34 || ch === 39) {
-      i = scanJSONString(src, i, ch, e);
+      i = scanJSONString(src, i, ch, expectKey, e);
+      expectKey = false;
     } else if (ch === 45 || (ch >= 48 && ch <= 57)) {
       const start = i;
       if (ch === 45) i++;
@@ -104,6 +110,7 @@ function scanJSON(src: string, e: Emitter): void {
       } else {
         e.emit(start, i, TokenKind.Operator);
       }
+      expectKey = false;
     } else if (
       ch === 123 ||
       ch === 125 ||
@@ -113,6 +120,20 @@ function scanJSON(src: string, e: Emitter): void {
       ch === 44
     ) {
       e.emit(i, i + 1, TokenKind.Punctuation);
+      if (ch === 123) {
+        objStack.push(true);
+        expectKey = true;
+      } else if (ch === 91) {
+        objStack.push(false);
+        expectKey = false;
+      } else if (ch === 125 || ch === 93) {
+        objStack.pop();
+        expectKey = false;
+      } else if (ch === 58) {
+        expectKey = false;
+      } else {
+        expectKey = objStack.length > 0 && objStack[objStack.length - 1]!;
+      }
       i++;
     } else if (isIdentStart(ch)) {
       const start = i;
@@ -137,7 +158,10 @@ function scanJSON(src: string, e: Emitter): void {
         w === "NaN"
       ) {
         e.emit(start, i, TokenKind.Constant);
+      } else if (expectKey) {
+        e.emit(start, i, TokenKind.Property);
       }
+      expectKey = false;
     } else {
       i++;
     }

@@ -10,7 +10,7 @@ fn isHexOrNumByte(c: u8) bool {
         c == '.' or c == 'x' or c == 'X' or c == '+' or c == '-' or c == '_';
 }
 
-fn scanJsonString(src: []const u8, start: usize, quote: u8, e: *Emitter) usize {
+fn scanJsonString(src: []const u8, start: usize, quote: u8, expect_key: bool, e: *Emitter) usize {
     const n = src.len;
     var end = start + 1;
     var has_escape = false;
@@ -32,7 +32,7 @@ fn scanJsonString(src: []const u8, start: usize, quote: u8, e: *Emitter) usize {
 
     var k = end;
     while (k < n and (src[k] == ' ' or src[k] == '\t')) k += 1;
-    const kind: engine.TokenKind = if (k < n and src[k] == ':') .property else .string;
+    const kind: engine.TokenKind = if (expect_key or (k < n and src[k] == ':')) .property else .string;
 
     if (!has_escape) {
         e.emit(start, end, kind);
@@ -64,6 +64,9 @@ fn scanJsonString(src: []const u8, start: usize, quote: u8, e: *Emitter) usize {
 fn scanJson(src: []const u8, e: *Emitter) void {
     const n = src.len;
     var i: usize = 0;
+    var obj_stack: [64]bool = @splat(false);
+    var depth: usize = 0;
+    var expect_key = false;
     while (i < n and !e.stopped()) {
         const ch = src[i];
         if (ch == ' ' or ch == '\t' or ch == '\n' or ch == '\r') {
@@ -79,7 +82,8 @@ fn scanJson(src: []const u8, e: *Emitter) void {
             e.emit(i, cur.pos, .comment);
             i = cur.pos;
         } else if (ch == '"' or ch == '\'') {
-            i = scanJsonString(src, i, ch, e);
+            i = scanJsonString(src, i, ch, expect_key, e);
+            expect_key = false;
         } else if (ch == '-' or (ch >= '0' and ch <= '9')) {
             const start = i;
             if (ch == '-') i += 1;
@@ -89,8 +93,28 @@ fn scanJson(src: []const u8, e: *Emitter) void {
             } else {
                 e.emit(start, i, .operator);
             }
+            expect_key = false;
         } else if (ch == '{' or ch == '}' or ch == '[' or ch == ']' or ch == ':' or ch == ',') {
             e.emit(i, i + 1, .punctuation);
+            switch (ch) {
+                '{' => {
+                    if (depth < obj_stack.len) obj_stack[depth] = true;
+                    depth += 1;
+                    expect_key = true;
+                },
+                '[' => {
+                    if (depth < obj_stack.len) obj_stack[depth] = false;
+                    depth += 1;
+                    expect_key = false;
+                },
+                '}', ']' => {
+                    depth -|= 1;
+                    expect_key = false;
+                },
+                ':' => expect_key = false,
+                ',' => expect_key = depth > 0 and depth <= obj_stack.len and obj_stack[depth - 1],
+                else => {},
+            }
             i += 1;
         } else if (cursor.isIdentStart(ch)) {
             const start = i;
@@ -105,7 +129,10 @@ fn scanJson(src: []const u8, e: *Emitter) void {
                 std.mem.eql(u8, w, "null") or std.mem.eql(u8, w, "Infinity") or std.mem.eql(u8, w, "NaN"))
             {
                 e.emit(start, i, .constant);
+            } else if (expect_key) {
+                e.emit(start, i, .property);
             }
+            expect_key = false;
         } else {
             i += 1;
         }

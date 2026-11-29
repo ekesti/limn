@@ -163,19 +163,27 @@ fn scan_markdown_line(src: &str, start: usize, end: usize, e: &mut Emitter<'_>) 
                     let ce = i + ticks + idx + ticks;
                     e.emit(i, ce, TokenKind::String);
                     i = ce;
+                } else if i + ticks < end {
+                    e.emit(i, end, TokenKind::String);
+                    i = end;
                 } else {
                     i += ticks;
                 }
             }
             b'*' => {
-                if i + 1 < end
-                    && bytes[i + 1] == b'*'
-                    && let Some(idx) = find_bytes(&bytes[i + 2..end], b"**")
-                    && idx > 0
-                {
-                    e.emit(i, i + 2 + idx + 2, TokenKind::Keyword);
-                    i += 2 + idx + 2;
-                    continue;
+                if i + 1 < end && bytes[i + 1] == b'*' {
+                    if let Some(idx) = find_bytes(&bytes[i + 2..end], b"**")
+                        && idx > 0
+                    {
+                        e.emit(i, i + 2 + idx + 2, TokenKind::Keyword);
+                        i += 2 + idx + 2;
+                        continue;
+                    }
+                    if i + 2 < end && !matches!(bytes[i + 2], b' ' | b'\t' | b'*') {
+                        e.emit(i, end, TokenKind::Keyword);
+                        i = end;
+                        continue;
+                    }
                 }
                 if let Some(idx) = find_byte(&bytes[i + 1..end], b'*')
                     && idx > 0
@@ -187,33 +195,44 @@ fn scan_markdown_line(src: &str, start: usize, end: usize, e: &mut Emitter<'_>) 
                 i += 1;
             }
             b'~' => {
-                if i + 1 < end
-                    && bytes[i + 1] == b'~'
-                    && let Some(idx) = find_bytes(&bytes[i + 2..end], b"~~")
-                    && idx > 0
-                {
-                    e.emit(i, i + 2 + idx + 2, TokenKind::Deleted);
-                    i += 2 + idx + 2;
-                    continue;
+                if i + 1 < end && bytes[i + 1] == b'~' {
+                    if let Some(idx) = find_bytes(&bytes[i + 2..end], b"~~")
+                        && idx > 0
+                    {
+                        e.emit(i, i + 2 + idx + 2, TokenKind::Deleted);
+                        i += 2 + idx + 2;
+                        continue;
+                    }
+                    if i + 2 < end && !matches!(bytes[i + 2], b' ' | b'\t' | b'~') {
+                        e.emit(i, end, TokenKind::Deleted);
+                        i = end;
+                        continue;
+                    }
                 }
                 i += 1;
             }
             b'[' => {
                 if let Some(rb) = find_byte(&bytes[i + 1..end], b']') {
                     let close_bracket = i + 1 + rb;
-                    if close_bracket + 1 < end
-                        && bytes[close_bracket + 1] == b'('
-                        && let Some(rp) = find_byte(&bytes[close_bracket + 2..end], b')')
-                    {
+                    if close_bracket + 1 < end && bytes[close_bracket + 1] == b'(' {
+                        if let Some(rp) = find_byte(&bytes[close_bracket + 2..end], b')') {
+                            e.emit(i, close_bracket + 1, TokenKind::Func);
+                            e.emit(close_bracket + 1, close_bracket + 2, TokenKind::Punctuation);
+                            e.emit(close_bracket + 2, close_bracket + 2 + rp, TokenKind::String);
+                            e.emit(
+                                close_bracket + 2 + rp,
+                                close_bracket + 2 + rp + 1,
+                                TokenKind::Punctuation,
+                            );
+                            i = close_bracket + 2 + rp + 1;
+                            continue;
+                        }
                         e.emit(i, close_bracket + 1, TokenKind::Func);
                         e.emit(close_bracket + 1, close_bracket + 2, TokenKind::Punctuation);
-                        e.emit(close_bracket + 2, close_bracket + 2 + rp, TokenKind::String);
-                        e.emit(
-                            close_bracket + 2 + rp,
-                            close_bracket + 2 + rp + 1,
-                            TokenKind::Punctuation,
-                        );
-                        i = close_bracket + 2 + rp + 1;
+                        if close_bracket + 2 < end {
+                            e.emit(close_bracket + 2, end, TokenKind::String);
+                        }
+                        i = end;
                         continue;
                     }
                 }

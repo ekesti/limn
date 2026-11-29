@@ -142,6 +142,9 @@ fn scanMarkdownLine(src: []const u8, start: usize, end: usize, e: *Emitter) void
                     const ce = close_start + ticks;
                     e.emit(i, ce, .string);
                     i = ce;
+                } else if (i + ticks < end) {
+                    e.emit(i, end, .string);
+                    i = end;
                 } else {
                     i += ticks;
                 }
@@ -154,6 +157,11 @@ fn scanMarkdownLine(src: []const u8, start: usize, end: usize, e: *Emitter) void
                             i = close_start + 2;
                             continue;
                         }
+                    }
+                    if (i + 2 < end and src[i + 2] != ' ' and src[i + 2] != '\t' and src[i + 2] != '*') {
+                        e.emit(i, end, .keyword);
+                        i = end;
+                        continue;
                     }
                 }
                 if (std.mem.indexOfScalarPos(u8, src[0..end], i + 1, '*')) |close_start| {
@@ -174,6 +182,11 @@ fn scanMarkdownLine(src: []const u8, start: usize, end: usize, e: *Emitter) void
                             continue;
                         }
                     }
+                    if (i + 2 < end and src[i + 2] != ' ' and src[i + 2] != '\t' and src[i + 2] != '~') {
+                        e.emit(i, end, .deleted);
+                        i = end;
+                        continue;
+                    }
                 }
                 i += 1;
             },
@@ -188,6 +201,11 @@ fn scanMarkdownLine(src: []const u8, start: usize, end: usize, e: *Emitter) void
                             i = close_paren + 1;
                             continue;
                         }
+                        e.emit(i, close_bracket + 1, .func);
+                        e.emit(close_bracket + 1, close_bracket + 2, .punctuation);
+                        if (close_bracket + 2 < end) e.emit(close_bracket + 2, end, .string);
+                        i = end;
+                        continue;
                     }
                 }
                 i += 1;

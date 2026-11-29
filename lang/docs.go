@@ -417,6 +417,9 @@ func scanMermaid(src string, headerWords, keywords *limn.WordTable, e *limn.Emit
 				end := i + 1 + closeIdx + 1
 				e.Emit(i, end, limn.String)
 				i = end
+			} else if i+1 < lineEnd {
+				e.Emit(i, lineEnd, limn.String)
+				i = lineEnd
 			} else {
 				i++
 			}

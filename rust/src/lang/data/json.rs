@@ -6,7 +6,13 @@ use crate::{Emitter, Grammar, TokenKind};
 
 static JSON_GRAM: OnceLock<Grammar> = OnceLock::new();
 
-fn scan_json_string(src: &str, start: usize, quote: u8, e: &mut Emitter<'_>) -> usize {
+fn scan_json_string(
+    src: &str,
+    start: usize,
+    quote: u8,
+    expect_key: bool,
+    e: &mut Emitter<'_>,
+) -> usize {
     let bytes = src.as_bytes();
     let n = bytes.len();
     let mut end = start + 1;
@@ -35,7 +41,7 @@ fn scan_json_string(src: &str, start: usize, quote: u8, e: &mut Emitter<'_>) -> 
     while k < n && matches!(bytes[k], b' ' | b'\t') {
         k += 1;
     }
-    let kind = if k < n && bytes[k] == b':' {
+    let kind = if expect_key || (k < n && bytes[k] == b':') {
         TokenKind::Property
     } else {
         TokenKind::String
@@ -75,6 +81,9 @@ fn scan_json(src: &str, e: &mut Emitter<'_>) {
     let bytes = src.as_bytes();
     let n = bytes.len();
     let mut i = 0;
+    let mut obj_stack = [false; 64];
+    let mut depth: usize = 0;
+    let mut expect_key = false;
     while i < n && !e.stopped() {
         let ch = bytes[i];
         if matches!(ch, b' ' | b'\t' | b'\n' | b'\r') {
@@ -95,7 +104,8 @@ fn scan_json(src: &str, e: &mut Emitter<'_>) {
             e.emit(i, cur.pos, TokenKind::Comment);
             i = cur.pos;
         } else if ch == b'"' || ch == b'\'' {
-            i = scan_json_string(src, i, ch, e);
+            i = scan_json_string(src, i, ch, expect_key, e);
+            expect_key = false;
         } else if ch == b'-' || is_digit(ch) {
             let start = i;
             if ch == b'-' {
@@ -109,8 +119,36 @@ fn scan_json(src: &str, e: &mut Emitter<'_>) {
             } else {
                 e.emit(start, i, TokenKind::Operator);
             }
+            expect_key = false;
         } else if matches!(ch, b'{' | b'}' | b'[' | b']' | b':' | b',') {
             e.emit(i, i + 1, TokenKind::Punctuation);
+            match ch {
+                b'{' => {
+                    if depth < obj_stack.len() {
+                        obj_stack[depth] = true;
+                    }
+                    depth += 1;
+                    expect_key = true;
+                }
+                b'[' => {
+                    if depth < obj_stack.len() {
+                        obj_stack[depth] = false;
+                    }
+                    depth += 1;
+                    expect_key = false;
+                }
+                b'}' | b']' => {
+                    depth = depth.saturating_sub(1);
+                    expect_key = false;
+                }
+                b':' => {
+                    expect_key = false;
+                }
+                b',' => {
+                    expect_key = depth > 0 && depth <= obj_stack.len() && obj_stack[depth - 1];
+                }
+                _ => {}
+            }
             i += 1;
         } else if is_ident_start(ch) {
             let start = i;
@@ -127,7 +165,10 @@ fn scan_json(src: &str, e: &mut Emitter<'_>) {
                 e.emit(start, i, TokenKind::Property);
             } else if matches!(w, b"true" | b"false" | b"null" | b"Infinity" | b"NaN") {
                 e.emit(start, i, TokenKind::Constant);
+            } else if expect_key {
+                e.emit(start, i, TokenKind::Property);
             }
+            expect_key = false;
         } else {
             i += 1;
         }
