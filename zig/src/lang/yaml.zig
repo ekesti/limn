@@ -23,8 +23,20 @@ fn isYamlConstant(w: []const u8) bool {
     return false;
 }
 
+fn emitYamlScalar(src: []const u8, s: usize, val_end: usize, e: *Emitter) void {
+    const w = src[s..val_end];
+    if (isYamlConstant(w)) {
+        e.emit(s, val_end, .constant);
+    } else if (shared.looksLikeNumber(w)) {
+        e.emit(s, val_end, .number);
+    } else {
+        e.emit(s, val_end, .string);
+    }
+}
+
 fn scanYamlValue(src: []const u8, start: usize, end: usize, e: *Emitter) void {
     var i = start;
+    var flow: usize = 0;
     while (i < end and !e.stopped()) {
         const ch = src[i];
         if (ch == ' ' or ch == '\t') {
@@ -37,7 +49,7 @@ fn scanYamlValue(src: []const u8, start: usize, end: usize, e: *Emitter) void {
             cur.scanQuoted(ch, false, ch == '\'');
             var k = cur.pos;
             while (k < end and (src[k] == ' ' or src[k] == '\t')) k += 1;
-            if (k < end and src[k] == ':' and (k + 1 == end or src[k + 1] == ' ')) {
+            if (k < end and src[k] == ':' and (k + 1 == end or src[k + 1] == ' ' or (flow > 0 and (src[k + 1] == '\t' or src[k + 1] == ',' or src[k + 1] == ']' or src[k + 1] == '}')))) {
                 e.emit(i, cur.pos, .property);
             } else {
                 e.emit(i, cur.pos, .string);
@@ -51,31 +63,52 @@ fn scanYamlValue(src: []const u8, start: usize, end: usize, e: *Emitter) void {
         } else if (ch == '!' and i + 1 < end) {
             const s = i;
             i += 1;
-            while (i < end and src[i] != ' ' and src[i] != '\t') i += 1;
+            while (i < end and src[i] != ' ' and src[i] != '\t' and (flow == 0 or (src[i] != ',' and src[i] != ']' and src[i] != '}'))) i += 1;
             e.emit(s, i, .type);
-        } else if (ch == '[' or ch == ']' or ch == '{' or ch == '}' or ch == ',' or ch == ':') {
+        } else if (ch == '[' or ch == '{') {
+            e.emit(i, i + 1, .punctuation);
+            flow += 1;
+            i += 1;
+        } else if (ch == ']' or ch == '}') {
+            e.emit(i, i + 1, .punctuation);
+            if (flow > 0) flow -= 1;
+            i += 1;
+        } else if (ch == ',' or ch == ':') {
             e.emit(i, i + 1, .punctuation);
             i += 1;
-        } else if (ch == '|' or ch == '>') {
-            if (i == start or src[i - 1] == ' ') {
+        } else if (flow == 0 and (ch == '|' or ch == '>')) {
+            if (i == start or src[i - 1] == ' ' or src[i - 1] == '\t') {
                 e.emit(i, i + 1, .operator);
-                i += 1;
-                continue;
             }
             i += 1;
         } else {
             const s = i;
-            while (i < end and src[i] != ' ' and src[i] != '\t' and src[i] != ',' and src[i] != ']' and src[i] != '}') {
-                if (src[i] == '#' and src[i - 1] == ' ') break;
-                i += 1;
-            }
-            const w = src[s..i];
-            if (isYamlConstant(w)) {
-                e.emit(s, i, .constant);
-            } else if (shared.looksLikeNumber(w)) {
-                e.emit(s, i, .number);
+            var is_key = false;
+            if (flow == 0) {
+                while (i < end) {
+                    if (src[i] == '#' and (src[i - 1] == ' ' or src[i - 1] == '\t')) break;
+                    i += 1;
+                }
             } else {
-                e.emit(s, i, .string);
+                while (i < end) {
+                    const b = src[i];
+                    if (b == ',' or b == ']' or b == '}') break;
+                    if (b == '#' and (src[i - 1] == ' ' or src[i - 1] == '\t')) break;
+                    if (b == ':' and (i + 1 == end or src[i + 1] == ' ' or src[i + 1] == '\t' or src[i + 1] == ',' or src[i + 1] == ']' or src[i + 1] == '}')) {
+                        is_key = true;
+                        break;
+                    }
+                    i += 1;
+                }
+            }
+            var val_end = i;
+            while (val_end > s and (src[val_end - 1] == ' ' or src[val_end - 1] == '\t')) val_end -= 1;
+            if (val_end > s) {
+                if (is_key) {
+                    e.emit(s, val_end, .property);
+                } else {
+                    emitYamlScalar(src, s, val_end, e);
+                }
             }
         }
     }

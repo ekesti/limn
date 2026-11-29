@@ -10,7 +10,7 @@ import {
   rs,
   zig,
 } from "./clike.js";
-import { ini, toml } from "./config.js";
+import { cmake, ini, nginx, toml } from "./config.js";
 import { css, scss } from "./css.js";
 import { mermaid, tex, typst } from "./docs.js";
 import { diff, http, plain, regex } from "./formats.js";
@@ -28,7 +28,6 @@ import { py } from "./python.js";
 import { lua, nix, rb } from "./scripting.js";
 import { bash, docker, make } from "./shell.js";
 import {
-  cmake,
   dart,
   gleam,
   go,
@@ -37,7 +36,6 @@ import {
   hcl,
   java,
   kt,
-  nginx,
   prisma,
   proto,
   r,
@@ -59,7 +57,7 @@ export {
   rs,
   zig,
 } from "./clike.js";
-export { ini, toml } from "./config.js";
+export { cmake, ini, nginx, toml } from "./config.js";
 export { css, scss } from "./css.js";
 export { mermaid, tex, typst } from "./docs.js";
 export { diff, http, plain, regex } from "./formats.js";
@@ -77,7 +75,6 @@ export { py } from "./python.js";
 export { lua, nix, rb } from "./scripting.js";
 export { bash, docker, make } from "./shell.js";
 export {
-  cmake,
   dart,
   gleam,
   go,
@@ -86,7 +83,6 @@ export {
   hcl,
   java,
   kt,
-  nginx,
   prisma,
   proto,
   r,

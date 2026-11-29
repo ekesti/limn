@@ -49,7 +49,7 @@ mod shell;
 mod specs_gen;
 
 #[cfg(feature = "lang-data")]
-pub use data::{ini, json, toml, yaml};
+pub use data::{cmake, ini, json, nginx, toml, yaml};
 #[cfg(feature = "lang-js")]
 pub use js::{js, jsx, ts, tsx};
 #[cfg(feature = "lang-markup")]
@@ -64,7 +64,7 @@ pub use specs_gen::{
     wgsl, zig,
 };
 #[cfg(feature = "lang-data")]
-pub use specs_gen::{cmake, graphql, hcl, nginx, prisma, proto};
+pub use specs_gen::{graphql, hcl, prisma, proto};
 #[cfg(feature = "lang-scripting")]
 pub use specs_gen::{lua, nix, r, rb};
 

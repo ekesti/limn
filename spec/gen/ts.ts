@@ -28,6 +28,8 @@ const TS_LANG_MODULES: Readonly<Record<string, string>> = {
   yaml: "./yaml.js",
   toml: "./config.js",
   ini: "./config.js",
+  cmake: "./config.js",
+  nginx: "./config.js",
   html: "./html.js",
   xml: "./html.js",
   vue: "./html.js",

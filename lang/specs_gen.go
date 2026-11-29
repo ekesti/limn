@@ -360,29 +360,6 @@ var specPrisma = codeConfig{
 	prefixIdent:       prefixIdentSpec{prefixes: "@"},
 }
 
-var specCmake = codeConfig{
-	name:            "cmake",
-	keywords:        "add_compile_definitions add_compile_options add_custom_command add_custom_target add_definitions add_dependencies add_executable add_library add_link_options add_subdirectory add_test block break cmake_minimum_required cmake_policy configure_file continue else elseif endblock endforeach endfunction endif endmacro endwhile execute_process fetchcontent_declare fetchcontent_makeavailable file find_library find_package find_path find_program foreach function get_property if include include_directories install list macro mark_as_advanced math message option project return set set_property set_target_properties string target_compile_definitions target_compile_features target_compile_options target_include_directories target_link_directories target_link_libraries target_link_options target_sources unset while",
-	constants:       "ON OFF TRUE FALSE YES NO NOTFOUND PUBLIC PRIVATE INTERFACE STATIC SHARED MODULE OBJECT IMPORTED REQUIRED QUIET CONFIG",
-	caseInsensitive: true,
-	lineComments:    []string{"#"},
-	quotes:          "\"",
-	multilineQuotes: "\"",
-	stringEscapes:   true,
-	prefixIdent:     prefixIdentSpec{prefixes: "$"},
-}
-
-var specNginx = codeConfig{
-	name:          "nginx",
-	aliases:       []string{"nginxconf"},
-	keywords:      "access_log add_header alias auth_basic autoindex client_max_body_size default_type deny error_log error_page events expires fastcgi_pass fastcgi_param gzip gzip_types http if include index keepalive_timeout limit_req limit_req_zone listen location log_format map pid proxy_buffering proxy_cache proxy_http_version proxy_pass proxy_read_timeout proxy_redirect proxy_set_header return rewrite root sendfile server server_name set ssl_certificate ssl_certificate_key ssl_ciphers ssl_protocols tcp_nodelay tcp_nopush try_files types upstream user worker_connections worker_processes",
-	constants:     "on off permanent redirect last break",
-	lineComments:  []string{"#"},
-	quotes:        "\"'",
-	stringEscapes: true,
-	prefixIdent:   prefixIdentSpec{prefixes: "$"},
-}
-
 var specR = codeConfig{
 	name:            "r",
 	keywords:        "break else for function if in next repeat return while library require source stop warning message",
@@ -526,24 +503,6 @@ var specPrismaGram onceGrammar
 func Prisma() *limn.Grammar {
 	return specPrismaGram.get(func() *limn.Grammar {
 		return buildCodeGrammar(specPrisma)
-	})
-}
-
-var specCmakeGram onceGrammar
-
-// CMake returns the cmake grammar.
-func CMake() *limn.Grammar {
-	return specCmakeGram.get(func() *limn.Grammar {
-		return buildCodeGrammar(specCmake)
-	})
-}
-
-var specNginxGram onceGrammar
-
-// Nginx returns the nginx grammar.
-func Nginx() *limn.Grammar {
-	return specNginxGram.get(func() *limn.Grammar {
-		return buildCodeGrammar(specNginx)
 	})
 }
 

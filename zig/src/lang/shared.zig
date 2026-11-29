@@ -18,6 +18,28 @@ pub fn nextRuneEnd(src: []const u8, pos: usize) usize {
     return @min(src.len, pos + len);
 }
 
+inline fn isRadixDigit(c: u8, comptime hex: bool) bool {
+    return if (hex) std.ascii.isHex(c) else cursor.isDigit(c);
+}
+
+fn scanDigitRun(w: []const u8, start: usize, comptime hex: bool) ?usize {
+    var i = start;
+    if (i >= w.len or !isRadixDigit(w[i], hex)) return null;
+    i += 1;
+    while (i < w.len) {
+        const c = w[i];
+        if (isRadixDigit(c, hex)) {
+            i += 1;
+        } else if (c == '_') {
+            if (i + 1 >= w.len or !isRadixDigit(w[i + 1], hex)) return null;
+            i += 1;
+        } else {
+            break;
+        }
+    }
+    return i;
+}
+
 pub fn looksLikeNumber(w: []const u8) bool {
     if (w.len == 0) return false;
     var i: usize = 0;
@@ -25,17 +47,22 @@ pub fn looksLikeNumber(w: []const u8) bool {
         i += 1;
         if (i >= w.len) return false;
     }
-    if (!cursor.isDigit(w[i])) return false;
-    while (i < w.len) : (i += 1) {
-        const c = w[i];
-        if (cursor.isDigit(c) or c == '.' or c == '_' or c == 'x' or c == 'X' or c == 'e' or c == 'E' or
-            c == '+' or c == '-' or (c >= 'a' and c <= 'f') or (c >= 'A' and c <= 'F'))
-        {
-            continue;
-        }
-        return false;
+    if (i + 1 < w.len and w[i] == '0' and (w[i + 1] == 'x' or w[i + 1] == 'X')) {
+        const end = scanDigitRun(w, i + 2, true) orelse return false;
+        return end == w.len;
     }
-    return true;
+    i = scanDigitRun(w, i, false) orelse return false;
+    if (i < w.len and w[i] == '.') {
+        i = scanDigitRun(w, i + 1, false) orelse return false;
+    }
+    if (i < w.len and (w[i] == 'e' or w[i] == 'E')) {
+        i += 1;
+        if (i < w.len and (w[i] == '+' or w[i] == '-')) {
+            i += 1;
+        }
+        i = scanDigitRun(w, i, false) orelse return false;
+    }
+    return i == w.len;
 }
 
 pub fn emitCommentEol(src: []const u8, pos: usize, e: *Emitter) usize {

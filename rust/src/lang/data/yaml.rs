@@ -18,9 +18,37 @@ fn find_yaml_key_colon(bytes: &[u8], start: usize, end: usize) -> Option<usize> 
     None
 }
 
+fn emit_yaml_scalar(bytes: &[u8], s: usize, val_end: usize, e: &mut Emitter<'_>) {
+    let w = &bytes[s..val_end];
+    if matches!(
+        w,
+        b"true"
+            | b"false"
+            | b"yes"
+            | b"no"
+            | b"on"
+            | b"off"
+            | b"null"
+            | b"~"
+            | b"True"
+            | b"False"
+            | b"Null"
+            | b"TRUE"
+            | b"FALSE"
+            | b"NULL"
+    ) {
+        e.emit(s, val_end, TokenKind::Constant);
+    } else if looks_like_number(w) {
+        e.emit(s, val_end, TokenKind::Number);
+    } else {
+        e.emit(s, val_end, TokenKind::String);
+    }
+}
+
 fn scan_yaml_value(src: &str, start: usize, end: usize, e: &mut Emitter<'_>) {
     let bytes = src.as_bytes();
     let mut i = start;
+    let mut flow: usize = 0;
     while i < end && !e.stopped() {
         let ch = bytes[i];
         if matches!(ch, b' ' | b'\t') {
@@ -38,7 +66,12 @@ fn scan_yaml_value(src: &str, start: usize, end: usize, e: &mut Emitter<'_>) {
             while k < end && matches!(bytes[k], b' ' | b'\t') {
                 k += 1;
             }
-            if k < end && bytes[k] == b':' && (k + 1 == end || bytes[k + 1] == b' ') {
+            if k < end
+                && bytes[k] == b':'
+                && (k + 1 == end
+                    || bytes[k + 1] == b' '
+                    || (flow > 0 && matches!(bytes[k + 1], b'\t' | b',' | b']' | b'}')))
+            {
                 e.emit(i, cur.pos, TokenKind::Property);
             } else {
                 e.emit(i, cur.pos, TokenKind::String);
@@ -54,49 +87,68 @@ fn scan_yaml_value(src: &str, start: usize, end: usize, e: &mut Emitter<'_>) {
         } else if ch == b'!' && i + 1 < end {
             let s = i;
             i += 1;
-            while i < end && !matches!(bytes[i], b' ' | b'\t') {
+            while i < end
+                && !matches!(bytes[i], b' ' | b'\t')
+                && (flow == 0 || !matches!(bytes[i], b',' | b']' | b'}'))
+            {
                 i += 1;
             }
             e.emit(s, i, TokenKind::Type);
-        } else if matches!(ch, b'[' | b']' | b'{' | b'}' | b',' | b':') {
+        } else if matches!(ch, b'[' | b'{') {
+            e.emit(i, i + 1, TokenKind::Punctuation);
+            flow += 1;
+            i += 1;
+        } else if matches!(ch, b']' | b'}') {
+            e.emit(i, i + 1, TokenKind::Punctuation);
+            flow = flow.saturating_sub(1);
+            i += 1;
+        } else if matches!(ch, b',' | b':') {
             e.emit(i, i + 1, TokenKind::Punctuation);
             i += 1;
-        } else if ch == b'|' || ch == b'>' {
-            if i == start || bytes[i - 1] == b' ' {
+        } else if flow == 0 && (ch == b'|' || ch == b'>') {
+            if i == start || matches!(bytes[i - 1], b' ' | b'\t') {
                 e.emit(i, i + 1, TokenKind::Operator);
             }
             i += 1;
         } else {
             let s = i;
-            while i < end && !matches!(bytes[i], b' ' | b'\t' | b',' | b']' | b'}') {
-                if bytes[i] == b'#' && bytes[i - 1] == b' ' {
-                    break;
+            let mut is_key = false;
+            if flow == 0 {
+                while i < end {
+                    if bytes[i] == b'#' && matches!(bytes[i - 1], b' ' | b'\t') {
+                        break;
+                    }
+                    i += 1;
                 }
-                i += 1;
-            }
-            let w = &bytes[s..i];
-            if matches!(
-                w,
-                b"true"
-                    | b"false"
-                    | b"yes"
-                    | b"no"
-                    | b"on"
-                    | b"off"
-                    | b"null"
-                    | b"~"
-                    | b"True"
-                    | b"False"
-                    | b"Null"
-                    | b"TRUE"
-                    | b"FALSE"
-                    | b"NULL"
-            ) {
-                e.emit(s, i, TokenKind::Constant);
-            } else if looks_like_number(w) {
-                e.emit(s, i, TokenKind::Number);
             } else {
-                e.emit(s, i, TokenKind::String);
+                while i < end {
+                    let b = bytes[i];
+                    if matches!(b, b',' | b']' | b'}') {
+                        break;
+                    }
+                    if b == b'#' && matches!(bytes[i - 1], b' ' | b'\t') {
+                        break;
+                    }
+                    if b == b':'
+                        && (i + 1 == end
+                            || matches!(bytes[i + 1], b' ' | b'\t' | b',' | b']' | b'}'))
+                    {
+                        is_key = true;
+                        break;
+                    }
+                    i += 1;
+                }
+            }
+            let mut val_end = i;
+            while val_end > s && matches!(bytes[val_end - 1], b' ' | b'\t') {
+                val_end -= 1;
+            }
+            if val_end > s {
+                if is_key {
+                    e.emit(s, val_end, TokenKind::Property);
+                } else {
+                    emit_yaml_scalar(bytes, s, val_end, e);
+                }
             }
         }
     }

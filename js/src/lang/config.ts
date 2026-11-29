@@ -7,7 +7,7 @@ import {
 } from "../cursor.js";
 import { type Emitter, Grammar } from "../engine.js";
 import { TokenKind } from "../token.js";
-import { onceGrammar } from "./code.js";
+import { onceGrammar, scanStringDelim } from "./code.js";
 import { looksLikeNumber } from "./yaml.js";
 
 function isTOMLNumCont(c: number): boolean {
@@ -33,12 +33,13 @@ function scanTOML(src: string, e: Emitter): void {
   let i = 0;
   let lineStart = true;
   let expectVal = false;
+  const stack: number[] = [];
 
   while (i < n && !e.stopped()) {
     const ch = src.charCodeAt(i);
     if (ch === 10) {
       lineStart = true;
-      expectVal = false;
+      if (stack.length === 0) expectVal = false;
       i++;
     } else if (ch === 32 || ch === 9 || ch === 13) {
       i++;
@@ -47,7 +48,7 @@ function scanTOML(src: string, e: Emitter): void {
       const end = nl >= 0 ? nl : n;
       emitCommentWithTodo(src, i, end, e);
       i = end;
-    } else if (lineStart && !expectVal && ch === 91) {
+    } else if (stack.length === 0 && lineStart && !expectVal && ch === 91) {
       let end = i + 1;
       while (
         end < n &&
@@ -63,6 +64,29 @@ function scanTOML(src: string, e: Emitter): void {
       e.emit(i, end, TokenKind.Section);
       i = end;
       lineStart = false;
+    } else if (ch === 91) {
+      e.emit(i, i + 1, TokenKind.Punctuation);
+      stack.push(91);
+      expectVal = true;
+      lineStart = false;
+      i++;
+    } else if (ch === 123) {
+      e.emit(i, i + 1, TokenKind.Punctuation);
+      stack.push(123);
+      expectVal = false;
+      lineStart = false;
+      i++;
+    } else if (ch === 93 || ch === 125) {
+      e.emit(i, i + 1, TokenKind.Punctuation);
+      stack.pop();
+      expectVal = stack.length > 0 && stack[stack.length - 1] === 91;
+      lineStart = false;
+      i++;
+    } else if (ch === 44) {
+      e.emit(i, i + 1, TokenKind.Punctuation);
+      expectVal = stack.length > 0 && stack[stack.length - 1] === 91;
+      lineStart = false;
+      i++;
     } else if (ch === 34 || ch === 39) {
       const raw = ch === 39;
       const triple =
@@ -86,14 +110,7 @@ function scanTOML(src: string, e: Emitter): void {
       i++;
       expectVal = true;
       lineStart = false;
-    } else if (
-      ch === 123 ||
-      ch === 125 ||
-      ch === 91 ||
-      ch === 93 ||
-      ch === 44 ||
-      ch === 46
-    ) {
+    } else if (ch === 46) {
       e.emit(i, i + 1, TokenKind.Punctuation);
       i++;
       lineStart = false;
@@ -221,4 +238,238 @@ export const toml: () => Grammar = /*@__PURE__*/ onceGrammar(
 export const ini: () => Grammar = /*@__PURE__*/ onceGrammar(
   () =>
     new Grammar("ini", scanINI, "conf", "cfg", "properties", "dotenv", "env"),
+);
+
+const CMAKE_KEYWORDS = new Set(
+  "add_compile_definitions add_compile_options add_custom_command add_custom_target add_definitions add_dependencies add_executable add_library add_link_options add_subdirectory add_test block break cmake_minimum_required cmake_policy configure_file continue else elseif endblock endforeach endfunction endif endmacro endwhile execute_process fetchcontent_declare fetchcontent_makeavailable file find_library find_package find_path find_program foreach function get_property if include include_directories install list macro mark_as_advanced math message option project return set set_property set_target_properties string target_compile_definitions target_compile_features target_compile_options target_include_directories target_link_directories target_link_libraries target_link_options target_sources unset while".split(
+    " ",
+  ),
+);
+
+const CMAKE_CONSTANTS = new Set(
+  "ON OFF TRUE FALSE YES NO NOTFOUND PUBLIC PRIVATE INTERFACE STATIC SHARED MODULE OBJECT IMPORTED REQUIRED QUIET CONFIG".split(
+    " ",
+  ),
+);
+
+const NGINX_KEYWORDS = new Set(
+  "access_log add_header alias auth_basic autoindex client_max_body_size default_type deny error_log error_page events expires fastcgi_pass fastcgi_param gzip gzip_types http if include index keepalive_timeout limit_req limit_req_zone listen location log_format map pid proxy_buffering proxy_cache proxy_http_version proxy_pass proxy_read_timeout proxy_redirect proxy_set_header return rewrite root sendfile server server_name set ssl_certificate ssl_certificate_key ssl_ciphers ssl_protocols tcp_nodelay tcp_nopush try_files types upstream user worker_connections worker_processes".split(
+    " ",
+  ),
+);
+
+const NGINX_CONSTANTS = new Set(
+  "on off permanent redirect last break".split(" "),
+);
+
+function scanDollarBraceVar(src: string, i: number, e: Emitter): number {
+  const n = src.length;
+  if (i + 1 < n && src.charCodeAt(i + 1) === 123) {
+    const cur = new Cursor(src, i + 2);
+    cur.scanBalanced(123, 125, false);
+    e.emit(i, cur.pos, TokenKind.Variable);
+    return cur.pos;
+  }
+  if (i + 1 < n && isIdentStart(src.charCodeAt(i + 1))) {
+    const s = i;
+    i += 2;
+    while (i < n && isIdentCont(src.charCodeAt(i))) i++;
+    e.emit(s, i, TokenKind.Variable);
+    return i;
+  }
+  return i + 1;
+}
+
+function isCMakeDelim(c: number): boolean {
+  return (
+    c === 32 ||
+    c === 9 ||
+    c === 13 ||
+    c === 10 ||
+    c === 40 ||
+    c === 41 ||
+    c === 123 ||
+    c === 125 ||
+    c === 91 ||
+    c === 93 ||
+    c === 59 ||
+    c === 35 ||
+    c === 34 ||
+    c === 36
+  );
+}
+
+function scanCMake(src: string, e: Emitter): void {
+  const n = src.length;
+  let i = 0;
+  let parenDepth = 0;
+
+  while (i < n && !e.stopped()) {
+    const ch = src.charCodeAt(i);
+    if (ch === 32 || ch === 9 || ch === 13 || ch === 10) {
+      i++;
+    } else if (ch === 35) {
+      const nl = src.indexOf("\n", i + 1);
+      const end = nl >= 0 ? nl : n;
+      emitCommentWithTodo(src, i, end, e);
+      i = end;
+    } else if (ch === 34) {
+      i = scanStringDelim(src, i, i + 1, '"', true, false, true, e);
+    } else if (ch === 40) {
+      e.emit(i, i + 1, TokenKind.Punctuation);
+      parenDepth++;
+      i++;
+    } else if (ch === 41) {
+      e.emit(i, i + 1, TokenKind.Punctuation);
+      if (parenDepth > 0) parenDepth--;
+      i++;
+    } else if (
+      ch === 123 ||
+      ch === 125 ||
+      ch === 91 ||
+      ch === 93 ||
+      ch === 59
+    ) {
+      e.emit(i, i + 1, TokenKind.Punctuation);
+      i++;
+    } else if (ch === 36) {
+      if (src.startsWith("$ENV{", i)) {
+        const cur = new Cursor(src, i + 5);
+        cur.scanBalanced(123, 125, false);
+        e.emit(i, cur.pos, TokenKind.Variable);
+        i = cur.pos;
+      } else if (src.startsWith("$CACHE{", i)) {
+        const cur = new Cursor(src, i + 7);
+        cur.scanBalanced(123, 125, false);
+        e.emit(i, cur.pos, TokenKind.Variable);
+        i = cur.pos;
+      } else {
+        i = scanDollarBraceVar(src, i, e);
+      }
+    } else {
+      const s = i;
+      while (i < n && !isCMakeDelim(src.charCodeAt(i))) i++;
+      const w = src.slice(s, i);
+      if (parenDepth === 0) {
+        if (CMAKE_KEYWORDS.has(w.toLowerCase())) {
+          e.emit(s, i, TokenKind.Keyword);
+        } else {
+          let k = i;
+          while (
+            k < n &&
+            (src.charCodeAt(k) === 32 || src.charCodeAt(k) === 9)
+          )
+            k++;
+          if (k < n && src.charCodeAt(k) === 40) {
+            e.emit(s, i, TokenKind.Func);
+          }
+        }
+      } else if (CMAKE_CONSTANTS.has(w)) {
+        e.emit(s, i, TokenKind.Constant);
+      } else if (looksLikeNumber(w)) {
+        e.emit(s, i, TokenKind.Number);
+      }
+    }
+  }
+}
+
+function isNginxDelim(c: number): boolean {
+  return (
+    c === 32 ||
+    c === 9 ||
+    c === 13 ||
+    c === 10 ||
+    c === 59 ||
+    c === 123 ||
+    c === 125 ||
+    c === 40 ||
+    c === 41 ||
+    c === 34 ||
+    c === 39 ||
+    c === 36 ||
+    c === 35
+  );
+}
+
+function scanNginx(src: string, e: Emitter): void {
+  const n = src.length;
+  let i = 0;
+  let dirPos = true;
+
+  while (i < n && !e.stopped()) {
+    const ch = src.charCodeAt(i);
+    if (ch === 32 || ch === 9 || ch === 13 || ch === 10) {
+      i++;
+    } else if (ch === 35) {
+      const nl = src.indexOf("\n", i + 1);
+      const end = nl >= 0 ? nl : n;
+      emitCommentWithTodo(src, i, end, e);
+      i = end;
+    } else if (ch === 59 || ch === 123 || ch === 125) {
+      e.emit(i, i + 1, TokenKind.Punctuation);
+      dirPos = true;
+      i++;
+    } else if (ch === 40 || ch === 41) {
+      e.emit(i, i + 1, TokenKind.Punctuation);
+      dirPos = false;
+      i++;
+    } else if (ch === 34 || ch === 39) {
+      i = scanStringDelim(
+        src,
+        i,
+        i + 1,
+        ch === 34 ? '"' : "'",
+        false,
+        false,
+        true,
+        e,
+      );
+      dirPos = false;
+    } else if (ch === 36) {
+      i = scanDollarBraceVar(src, i, e);
+      dirPos = false;
+    } else if (ch === 126) {
+      const end = i + 1 < n && src.charCodeAt(i + 1) === 42 ? i + 2 : i + 1;
+      e.emit(i, end, TokenKind.Operator);
+      dirPos = false;
+      i = end;
+    } else if (ch === 94) {
+      if (i + 1 < n && src.charCodeAt(i + 1) === 126) {
+        e.emit(i, i + 2, TokenKind.Operator);
+        dirPos = false;
+        i += 2;
+      } else {
+        while (i < n && !isNginxDelim(src.charCodeAt(i))) i++;
+        dirPos = false;
+      }
+    } else if (ch === 61) {
+      e.emit(i, i + 1, TokenKind.Operator);
+      dirPos = false;
+      i++;
+    } else {
+      const s = i;
+      while (i < n && !isNginxDelim(src.charCodeAt(i))) i++;
+      const w = src.slice(s, i);
+      if (dirPos) {
+        if (NGINX_KEYWORDS.has(w)) {
+          e.emit(s, i, TokenKind.Keyword);
+        }
+        dirPos = false;
+      } else if (NGINX_CONSTANTS.has(w)) {
+        e.emit(s, i, TokenKind.Constant);
+      } else if (looksLikeNumber(w)) {
+        e.emit(s, i, TokenKind.Number);
+      }
+    }
+  }
+}
+
+/** Returns the CMake grammar. */
+export const cmake: () => Grammar = /*@__PURE__*/ onceGrammar(
+  () => new Grammar("cmake", scanCMake),
+);
+
+/** Returns the Nginx configuration grammar. */
+export const nginx: () => Grammar = /*@__PURE__*/ onceGrammar(
+  () => new Grammar("nginx", scanNginx, "nginxconf"),
 );

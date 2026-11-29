@@ -33,6 +33,8 @@ const ZIG_LANG_MODULES: Readonly<Record<string, string>> = {
   yaml: "yaml",
   toml: "config",
   ini: "config",
+  cmake: "config",
+  nginx: "config",
   html: "html",
   xml: "html",
   vue: "html",

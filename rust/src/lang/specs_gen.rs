@@ -728,59 +728,6 @@ pub fn prisma() -> &'static Grammar {
     GRAM.get_or_init(build_code_grammar::<Prisma>)
 }
 
-#[cfg(feature = "lang-data")]
-struct Cmake;
-
-#[cfg(feature = "lang-data")]
-impl CodeSpec for Cmake {
-    const NAME: &'static str = "cmake";
-    const KEYWORDS: &'static str = "add_compile_definitions add_compile_options add_custom_command add_custom_target add_definitions add_dependencies add_executable add_library add_link_options add_subdirectory add_test block break cmake_minimum_required cmake_policy configure_file continue else elseif endblock endforeach endfunction endif endmacro endwhile execute_process fetchcontent_declare fetchcontent_makeavailable file find_library find_package find_path find_program foreach function get_property if include include_directories install list macro mark_as_advanced math message option project return set set_property set_target_properties string target_compile_definitions target_compile_features target_compile_options target_include_directories target_link_directories target_link_libraries target_link_options target_sources unset while";
-    const CONSTANTS: &'static str = "ON OFF TRUE FALSE YES NO NOTFOUND PUBLIC PRIVATE INTERFACE STATIC SHARED MODULE OBJECT IMPORTED REQUIRED QUIET CONFIG";
-    const CASE_INSENSITIVE: bool = true;
-    const LINE_COMMENTS: &'static [&'static str] = &["#"];
-    const QUOTES: &'static str = "\"";
-    const MULTILINE_QUOTES: &'static str = "\"";
-    const STRING_ESCAPES: bool = true;
-    const PREFIX_IDENT_BYTES: &'static [u8] = b"$";
-}
-
-#[cfg(feature = "lang-data")]
-impl CustomScanner for Cmake {}
-
-#[cfg(feature = "lang-data")]
-/// Returns the cmake grammar.
-#[must_use]
-pub fn cmake() -> &'static Grammar {
-    static GRAM: OnceLock<Grammar> = OnceLock::new();
-    GRAM.get_or_init(build_code_grammar::<Cmake>)
-}
-
-#[cfg(feature = "lang-data")]
-struct Nginx;
-
-#[cfg(feature = "lang-data")]
-impl CodeSpec for Nginx {
-    const NAME: &'static str = "nginx";
-    const ALIASES: &'static [&'static str] = &["nginxconf"];
-    const KEYWORDS: &'static str = "access_log add_header alias auth_basic autoindex client_max_body_size default_type deny error_log error_page events expires fastcgi_pass fastcgi_param gzip gzip_types http if include index keepalive_timeout limit_req limit_req_zone listen location log_format map pid proxy_buffering proxy_cache proxy_http_version proxy_pass proxy_read_timeout proxy_redirect proxy_set_header return rewrite root sendfile server server_name set ssl_certificate ssl_certificate_key ssl_ciphers ssl_protocols tcp_nodelay tcp_nopush try_files types upstream user worker_connections worker_processes";
-    const CONSTANTS: &'static str = "on off permanent redirect last break";
-    const LINE_COMMENTS: &'static [&'static str] = &["#"];
-    const QUOTES: &'static str = "\"'";
-    const STRING_ESCAPES: bool = true;
-    const PREFIX_IDENT_BYTES: &'static [u8] = b"$";
-}
-
-#[cfg(feature = "lang-data")]
-impl CustomScanner for Nginx {}
-
-#[cfg(feature = "lang-data")]
-/// Returns the nginx grammar.
-#[must_use]
-pub fn nginx() -> &'static Grammar {
-    static GRAM: OnceLock<Grammar> = OnceLock::new();
-    GRAM.get_or_init(build_code_grammar::<Nginx>)
-}
-
 #[cfg(feature = "lang-scripting")]
 struct R;
 
