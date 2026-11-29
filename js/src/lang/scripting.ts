@@ -10,18 +10,29 @@ import { buildCodeGrammar, onceGrammar } from "./code.js";
 import { trySlashRegex } from "./formats.js";
 import { specLua, specNix, specRb } from "./specs_gen.js";
 
-function isRubyRegexFlagByte(c: number): boolean {
-  return (
-    c === 105 ||
-    c === 109 ||
-    c === 120 ||
-    c === 111 ||
-    c === 117 ||
-    c === 101 ||
-    c === 115 ||
-    c === 110
-  );
-}
+const RUBY_REGEX_PREV = "\n\r([{,;:=~!&|?+-*%<>^";
+const RUBY_REGEX_KEYWORDS = new Set([
+  "return",
+  "when",
+  "if",
+  "unless",
+  "while",
+  "until",
+  "and",
+  "or",
+  "not",
+  "in",
+  "then",
+  "else",
+  "elsif",
+  "case",
+  "do",
+  "begin",
+  "rescue",
+  "ensure",
+  "yield",
+  "raise",
+]);
 
 function canRubyPrecedeRegex(src: string, pos: number): boolean {
   let p = pos;
@@ -30,29 +41,7 @@ function canRubyPrecedeRegex(src: string, pos: number): boolean {
   }
   if (p === 0) return true;
   const prev = src.charCodeAt(p - 1);
-  if (
-    prev === 10 ||
-    prev === 13 ||
-    prev === 40 ||
-    prev === 91 ||
-    prev === 123 ||
-    prev === 44 ||
-    prev === 59 ||
-    prev === 58 ||
-    prev === 61 ||
-    prev === 126 ||
-    prev === 33 ||
-    prev === 38 ||
-    prev === 124 ||
-    prev === 63 ||
-    prev === 43 ||
-    prev === 45 ||
-    prev === 42 ||
-    prev === 37 ||
-    prev === 60 ||
-    prev === 62 ||
-    prev === 94
-  ) {
+  if (RUBY_REGEX_PREV.includes(src[p - 1])) {
     return true;
   }
   if (!isIdentCont(prev)) return false;
@@ -60,31 +49,7 @@ function canRubyPrecedeRegex(src: string, pos: number): boolean {
   while (start > 0 && isIdentCont(src.charCodeAt(start - 1))) {
     start--;
   }
-  switch (src.slice(start, p)) {
-    case "return":
-    case "when":
-    case "if":
-    case "unless":
-    case "while":
-    case "until":
-    case "and":
-    case "or":
-    case "not":
-    case "in":
-    case "then":
-    case "else":
-    case "elsif":
-    case "case":
-    case "do":
-    case "begin":
-    case "rescue":
-    case "ensure":
-    case "yield":
-    case "raise":
-      return true;
-    default:
-      return false;
-  }
+  return RUBY_REGEX_KEYWORDS.has(src.slice(start, p));
 }
 
 function tryRubyCustom(
@@ -96,7 +61,7 @@ function tryRubyCustom(
   const n = src.length;
   if (src.charCodeAt(pos) === 47) {
     if (canRubyPrecedeRegex(src, pos)) {
-      return trySlashRegex(src, pos, true, isRubyRegexFlagByte, e);
+      return trySlashRegex(src, pos, true, "imxouesn", e);
     }
     return 0;
   }

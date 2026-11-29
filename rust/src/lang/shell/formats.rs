@@ -1,7 +1,7 @@
 use std::sync::OnceLock;
 
 use crate::cursor::{find_byte, find_bytes};
-use crate::lang::shared::regex_grammar;
+pub use crate::lang::regex::regex;
 use crate::{Emitter, Grammar, TokenKind};
 
 static DIFF_GRAM: OnceLock<Grammar> = OnceLock::new();
@@ -123,12 +123,6 @@ pub fn diff() -> &'static Grammar {
 #[must_use]
 pub fn http() -> &'static Grammar {
     HTTP_GRAM.get_or_init(|| Grammar::new("http", &[], scan_http))
-}
-
-/// Returns the regular expression grammar.
-#[must_use]
-pub fn regex() -> &'static Grammar {
-    regex_grammar()
 }
 
 /// Returns the plain-text fallback grammar.

@@ -9,14 +9,6 @@ import (
 
 var rbGram, luaGram, nixGram onceGrammar
 
-func isRubyRegexFlagByte(c byte) bool {
-	switch c {
-	case 'i', 'm', 'x', 'o', 'u', 'e', 's', 'n':
-		return true
-	}
-	return false
-}
-
 func canRubyPrecedeRegex(src string, pos int) bool {
 	p := pos
 	for p > 0 && (src[p-1] == ' ' || src[p-1] == '\t') {
@@ -26,8 +18,7 @@ func canRubyPrecedeRegex(src string, pos int) bool {
 		return true
 	}
 	prev := src[p-1]
-	switch prev {
-	case '\n', '\r', '(', '[', '{', ',', ';', ':', '=', '~', '!', '&', '|', '?', '+', '-', '*', '%', '<', '>', '^':
+	if strings.IndexByte("\n\r([{,;:=~!&|?+-*%<>^", prev) >= 0 {
 		return true
 	}
 	if !cursor.IsIdentCont(prev) {
@@ -49,7 +40,7 @@ func tryRubyCustom(src string, pos int, lineStart bool, e *limn.Emitter) int {
 	n := len(src)
 	if src[pos] == '/' {
 		if canRubyPrecedeRegex(src, pos) {
-			return trySlashRegex(src, pos, true, isRubyRegexFlagByte, e)
+			return trySlashRegex(src, pos, true, "imxouesn", e)
 		}
 		return 0
 	}

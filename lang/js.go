@@ -409,7 +409,7 @@ func scanJS(src string, words *limn.WordTable, typed, jsx bool, self *limn.Gramm
 					continue
 				}
 				if isExpr {
-					if end := tryJSSlashRegex(src, i, e); end > i {
+					if end := trySlashRegex(src, i, false, "dgimsuvy", e); end > i {
 						i = end
 						mode = jsSwapMode(&stack, sp, valState)
 						continue

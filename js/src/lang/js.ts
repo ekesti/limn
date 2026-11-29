@@ -10,13 +10,13 @@ import {
 import { type Emitter, Grammar } from "../engine.js";
 import { TokenKind, type WordTable } from "../index.js";
 import { buildWordTable, onceGrammar, scanStringDelim } from "./code.js";
+import { trySlashRegex } from "./formats.js";
 import {
   canJSKeywordPrecedeRegex,
   hasJSCallParen,
   hasJSPropColon,
   isJSControlFlowWithParen,
   isJSFuncRHS,
-  tryJSSlashRegex,
   tryJSXTag,
 } from "./js_helpers.js";
 
@@ -431,7 +431,7 @@ function scanJS(
         continue;
       }
       if (isExpr) {
-        const end = tryJSSlashRegex(src, i, e);
+        const end = trySlashRegex(src, i, false, "dgimsuvy", e);
         if (end > i) {
           i = end;
           mode = swap(valState);

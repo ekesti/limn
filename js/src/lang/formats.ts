@@ -109,40 +109,36 @@ function skipUTF16Char(src: string, pos: number): number {
   return pos + 1;
 }
 
-function scanRegexEscape(src: string, i: number, e: Emitter): number {
+function scanDelimitedEnd(
+  src: string,
+  start: number,
+  open: number,
+  close: number,
+): number {
   const n = src.length;
-  if (i + 1 >= n) return i + 1;
+  let j = start + 1;
+  while (j < n) {
+    const c = src.charCodeAt(j);
+    if (c === close || c === 10 || c === open) break;
+    j++;
+  }
+  return j > start + 1 && j < n && src.charCodeAt(j) === close ? j + 1 : 0;
+}
+
+function regexEscapeEnd(src: string, i: number): number {
+  const n = src.length;
   const next = src.charCodeAt(i + 1);
   if ((next === 112 || next === 80) && i + 2 < n && src.charCodeAt(i + 2) === 123) {
-    let j = i + 3;
-    while (j < n) {
-      const c = src.charCodeAt(j);
-      if (c === 125 || c === 10 || c === 123) break;
-      j++;
-    }
-    if (j > i + 3 && j < n && src.charCodeAt(j) === 125) {
-      e.emit(i, j + 1, TokenKind.Escape);
-      return j + 1;
-    }
+    const end = scanDelimitedEnd(src, i + 2, 123, 125);
+    if (end > 0) return end;
   } else if (next === 107 && i + 2 < n && src.charCodeAt(i + 2) === 60) {
-    let j = i + 3;
-    while (j < n) {
-      const c = src.charCodeAt(j);
-      if (c === 62 || c === 10 || c === 60) break;
-      j++;
-    }
-    if (j > i + 3 && j < n && src.charCodeAt(j) === 62) {
-      e.emit(i, j + 1, TokenKind.Escape);
-      return j + 1;
-    }
+    const end = scanDelimitedEnd(src, i + 2, 60, 62);
+    if (end > 0) return end;
   } else if (next === 117) {
     if (i + 2 < n && src.charCodeAt(i + 2) === 123) {
       let j = i + 3;
       while (j < n && isHexDigit(src.charCodeAt(j))) j++;
-      if (j > i + 3 && j < n && src.charCodeAt(j) === 125) {
-        e.emit(i, j + 1, TokenKind.Escape);
-        return j + 1;
-      }
+      if (j > i + 3 && j < n && src.charCodeAt(j) === 125) return j + 1;
     }
     if (
       i + 5 < n &&
@@ -151,7 +147,6 @@ function scanRegexEscape(src: string, i: number, e: Emitter): number {
       isHexDigit(src.charCodeAt(i + 4)) &&
       isHexDigit(src.charCodeAt(i + 5))
     ) {
-      e.emit(i, i + 6, TokenKind.Escape);
       return i + 6;
     }
   } else if (
@@ -160,15 +155,11 @@ function scanRegexEscape(src: string, i: number, e: Emitter): number {
     isHexDigit(src.charCodeAt(i + 2)) &&
     isHexDigit(src.charCodeAt(i + 3))
   ) {
-    e.emit(i, i + 4, TokenKind.Escape);
     return i + 4;
   } else if (next === 99 && i + 2 < n && isASCIIAlpha(src.charCodeAt(i + 2))) {
-    e.emit(i, i + 3, TokenKind.Escape);
     return i + 3;
   }
-  const end = skipUTF16Char(src, i + 1);
-  e.emit(i, end, TokenKind.Escape);
-  return end;
+  return skipUTF16Char(src, i + 1);
 }
 
 function scanRegexGroupIntro(src: string, i: number, e: Emitter): number {
@@ -235,7 +226,13 @@ function scanRegex(src: string, e: Emitter): void {
   while (i < n && !e.stopped()) {
     const ch = src.charCodeAt(i);
     if (ch === 92) {
-      i = scanRegexEscape(src, i, e);
+      if (i + 1 < n) {
+        const end = regexEscapeEnd(src, i);
+        e.emit(i, end, TokenKind.Escape);
+        i = end;
+      } else {
+        i++;
+      }
     } else if (ch === 91) {
       const s = i;
       i++;
@@ -281,7 +278,7 @@ export function trySlashRegex(
   src: string,
   pos: number,
   allowDoubleSlash: boolean,
-  isFlag: (ch: number) => boolean,
+  flags: string,
   e: Emitter,
 ): number {
   const n = src.length;
@@ -312,7 +309,7 @@ export function trySlashRegex(
     if (ch === 47 && !inClass) {
       const closeSlash = i;
       let end = closeSlash + 1;
-      while (end < n && isFlag(src.charCodeAt(end))) end++;
+      while (end < n && flags.includes(src[end])) end++;
       e.emit(pos, pos + 1, TokenKind.Punctuation);
       if (closeSlash > pos + 1) {
         e.embed(

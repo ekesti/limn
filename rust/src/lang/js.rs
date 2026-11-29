@@ -4,13 +4,14 @@ use std::sync::OnceLock;
 
 use helpers::{
     can_js_keyword_precede_regex, has_js_call_paren, has_js_prop_colon,
-    is_js_control_flow_with_paren, is_js_func_rhs, try_js_slash_regex, try_jsx_tag,
+    is_js_control_flow_with_paren, is_js_func_rhs, try_jsx_tag,
 };
 
 use crate::cursor::{
     Cursor, emit_comment_with_todo, find_byte, is_digit, is_ident_cont, is_ident_start,
     scan_escape, scan_number,
 };
+use crate::lang::regex::try_slash_regex;
 use crate::lang::shared::{STR_ESCAPES, build_word_table, scan_string_delim};
 use crate::{Emitter, Grammar, TokenKind, WordTable};
 
@@ -357,7 +358,7 @@ fn scan_js<const TYPED: bool, const JSX: bool>(src: &str, words: &WordTable, e: 
                         i = cur.pos;
                         continue;
                     }
-                    if is_expr && let Some(end) = try_js_slash_regex(src, i, e) {
+                    if is_expr && let Some(end) = try_slash_regex(src, i, false, b"dgimsuvy", e) {
                         i = end;
                         mode = swap_mode(&mut stack, sp, val_state);
                         continue;

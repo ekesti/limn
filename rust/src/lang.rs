@@ -24,14 +24,19 @@ mod data;
 mod js;
 #[cfg(feature = "lang-markup")]
 mod markup;
+#[cfg(any(
+    feature = "lang-js",
+    feature = "lang-scripting",
+    feature = "lang-shell"
+))]
+mod regex;
 #[cfg(feature = "lang-scripting")]
 mod scripting;
 #[cfg(any(
     feature = "lang-clike",
     feature = "lang-data",
     feature = "lang-js",
-    feature = "lang-scripting",
-    feature = "lang-shell"
+    feature = "lang-scripting"
 ))]
 mod shared;
 #[cfg(feature = "lang-shell")]

@@ -226,18 +226,6 @@ func isJSFuncRHS(src string, pos int) bool {
 	return false
 }
 
-func isRegexFlagByte(ch byte) bool {
-	switch ch {
-	case 'd', 'g', 'i', 'm', 's', 'u', 'v', 'y':
-		return true
-	}
-	return false
-}
-
-func tryJSSlashRegex(src string, pos int, e *limn.Emitter) int {
-	return trySlashRegex(src, pos, false, isRegexFlagByte, e)
-}
-
 func tryJSXTag(src string, pos int, exprLang *limn.Grammar, e *limn.Emitter) int {
 	n := len(src)
 	if pos+1 >= n {

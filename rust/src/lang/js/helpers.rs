@@ -1,5 +1,4 @@
 use crate::cursor::{Cursor, is_ident_cont, is_ident_start};
-use crate::lang::shared::try_slash_regex;
 use crate::{Emitter, Grammar, TokenKind};
 
 pub fn is_js_control_flow_with_paren(w: &str) -> bool {
@@ -223,14 +222,6 @@ pub fn is_js_func_rhs(src: &str, mut pos: usize) -> bool {
         return pos + 1 < limit && bytes[pos] == b'=' && bytes[pos + 1] == b'>';
     }
     false
-}
-
-const fn is_regex_flag_byte(ch: u8) -> bool {
-    matches!(ch, b'd' | b'g' | b'i' | b'm' | b's' | b'u' | b'v' | b'y')
-}
-
-pub fn try_js_slash_regex(src: &str, pos: usize, e: &mut Emitter<'_>) -> Option<usize> {
-    try_slash_regex(src, pos, false, is_regex_flag_byte, e)
 }
 
 pub fn try_jsx_tag(

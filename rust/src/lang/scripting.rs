@@ -6,13 +6,9 @@ use crate::cursor::{
     Cursor, emit_comment_with_todo, find_byte, find_bytes, is_ident_cont, is_ident_start,
 };
 use crate::lang::code::CustomScanner;
-use crate::lang::shared::try_slash_regex;
+use crate::lang::regex::try_slash_regex;
 use crate::lang::specs_gen;
 use crate::{Emitter, TokenKind};
-
-const fn is_ruby_regex_flag_byte(ch: u8) -> bool {
-    matches!(ch, b'i' | b'm' | b'x' | b'o' | b'u' | b'e' | b's' | b'n')
-}
 
 fn can_ruby_precede_regex(src: &str, pos: usize) -> bool {
     let bytes = src.as_bytes();
@@ -87,7 +83,7 @@ fn try_ruby_custom(src: &str, pos: usize, line_start: bool, e: &mut Emitter<'_>)
     let n = bytes.len();
     if bytes[pos] == b'/' {
         if can_ruby_precede_regex(src, pos) {
-            return try_slash_regex(src, pos, true, is_ruby_regex_flag_byte, e);
+            return try_slash_regex(src, pos, true, b"imxouesn", e);
         }
         return None;
     }

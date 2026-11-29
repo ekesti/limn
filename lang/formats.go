@@ -109,33 +109,31 @@ func skipUTF8Char(src string, pos int) int {
 	return end
 }
 
-func scanRegexEscape(src string, i int, e *limn.Emitter) int {
+func scanDelimitedEnd(src string, start int, open, close byte) int {
 	n := len(src)
-	if i+1 >= n {
-		return i + 1
+	j := start + 1
+	for j < n && src[j] != close && src[j] != '\n' && src[j] != open {
+		j++
 	}
-	next := src[i+1]
-	switch next {
+	if j > start+1 && j < n && src[j] == close {
+		return j + 1
+	}
+	return 0
+}
+
+func regexEscapeEnd(src string, i int) int {
+	n := len(src)
+	switch src[i+1] {
 	case 'p', 'P':
 		if i+2 < n && src[i+2] == '{' {
-			j := i + 3
-			for j < n && src[j] != '}' && src[j] != '\n' && src[j] != '{' {
-				j++
-			}
-			if j > i+3 && j < n && src[j] == '}' {
-				e.Emit(i, j+1, limn.Escape)
-				return j + 1
+			if end := scanDelimitedEnd(src, i+2, '{', '}'); end > 0 {
+				return end
 			}
 		}
 	case 'k':
 		if i+2 < n && src[i+2] == '<' {
-			j := i + 3
-			for j < n && src[j] != '>' && src[j] != '\n' && src[j] != '<' {
-				j++
-			}
-			if j > i+3 && j < n && src[j] == '>' {
-				e.Emit(i, j+1, limn.Escape)
-				return j + 1
+			if end := scanDelimitedEnd(src, i+2, '<', '>'); end > 0 {
+				return end
 			}
 		}
 	case 'u':
@@ -145,29 +143,23 @@ func scanRegexEscape(src string, i int, e *limn.Emitter) int {
 				j++
 			}
 			if j > i+3 && j < n && src[j] == '}' {
-				e.Emit(i, j+1, limn.Escape)
 				return j + 1
 			}
 		}
 		if i+5 < n && cursor.IsHexDigit(src[i+2]) && cursor.IsHexDigit(src[i+3]) &&
 			cursor.IsHexDigit(src[i+4]) && cursor.IsHexDigit(src[i+5]) {
-			e.Emit(i, i+6, limn.Escape)
 			return i + 6
 		}
 	case 'x':
 		if i+3 < n && cursor.IsHexDigit(src[i+2]) && cursor.IsHexDigit(src[i+3]) {
-			e.Emit(i, i+4, limn.Escape)
 			return i + 4
 		}
 	case 'c':
 		if i+2 < n && isASCIIAlpha(src[i+2]) {
-			e.Emit(i, i+3, limn.Escape)
 			return i + 3
 		}
 	}
-	end := skipUTF8Char(src, i+1)
-	e.Emit(i, end, limn.Escape)
-	return end
+	return skipUTF8Char(src, i+1)
 }
 
 func scanRegexGroupIntro(src string, i int, e *limn.Emitter) int {
@@ -223,7 +215,13 @@ func scanRegex(src string, e *limn.Emitter) {
 	for i < n && !e.Stopped() {
 		switch src[i] {
 		case '\\':
-			i = scanRegexEscape(src, i, e)
+			if i+1 < n {
+				end := regexEscapeEnd(src, i)
+				e.Emit(i, end, limn.Escape)
+				i = end
+			} else {
+				i++
+			}
 		case '[':
 			s := i
 			i++
@@ -273,7 +271,7 @@ func scanRegex(src string, e *limn.Emitter) {
 	}
 }
 
-func trySlashRegex(src string, pos int, allowDoubleSlash bool, isFlag func(byte) bool, e *limn.Emitter) int {
+func trySlashRegex(src string, pos int, allowDoubleSlash bool, flags string, e *limn.Emitter) int {
 	n := len(src)
 	i := pos + 1
 	if i >= n || src[i] == '\n' {
@@ -308,7 +306,7 @@ func trySlashRegex(src string, pos int, allowDoubleSlash bool, isFlag func(byte)
 		if ch == '/' && !inClass {
 			closeSlash := i
 			end := closeSlash + 1
-			for end < n && isFlag(src[end]) {
+			for end < n && strings.IndexByte(flags, src[end]) >= 0 {
 				end++
 			}
 			e.Emit(pos, pos+1, limn.Punctuation)
