@@ -710,6 +710,34 @@ pub const vesper: Theme = .{
     },
 };
 
+/// Undefined dark theme.
+pub const undefined_theme: Theme = .{
+    .name = "undefined-theme",
+    .scheme = .dark,
+    .bg = Color.init("#262626"),
+    .fg = Color.init("#dbd7ca"),
+    .numbers = Color.init("#6a737d"),
+    .tokens = .{
+        Color.empty,
+        Color.init("#4d9375"),
+        Color.init("#5da994"),
+        Color.init("#c99076"),
+        Color.init("#4c9a91"),
+        Color.init("#c98a7d"),
+        Color.init("#e6cc77"),
+        Color.init("#758575"),
+        Color.init("#80a665"),
+        Color.init("#bd976a"),
+        Color.init("#b8a965"),
+        Color.init("#cb7676"),
+        Color.init("#929292"),
+        Color.init("#4d9375"),
+        Color.init("#85e89d"),
+        Color.init("#fdaeb7"),
+        Color.init("#fdaeb7"),
+    },
+};
+
 /// Sorted list of all built-in theme names.
 pub const names: []const [:0]const u8 = &.{
     "atom-dark",
@@ -734,6 +762,7 @@ pub const names: []const [:0]const u8 = &.{
     "solarized-dark",
     "solarized-light",
     "tokyo-night",
+    "undefined-theme",
     "vesper",
     "vscode-dark-modern",
     "vscode-light-modern",
@@ -765,6 +794,7 @@ const all_themes: []const *const Theme = &.{
     &atom_dark,
     &night_owl,
     &vesper,
+    &undefined_theme,
 };
 
 /// Looks up a built-in theme by name (ASCII case-insensitive, trimmed).

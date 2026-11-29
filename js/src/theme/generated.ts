@@ -702,6 +702,34 @@ export const vesper: Theme = {
   ],
 };
 
+/** Undefined dark theme. */
+export const undefinedTheme: Theme = {
+  name: "undefined-theme",
+  scheme: "dark",
+  bg: "#262626",
+  fg: "#dbd7ca",
+  numbers: "#6a737d",
+  tokens: [
+    "",
+    "#4d9375",
+    "#5da994",
+    "#c99076",
+    "#4c9a91",
+    "#c98a7d",
+    "#e6cc77",
+    "#758575",
+    "#80a665",
+    "#bd976a",
+    "#b8a965",
+    "#cb7676",
+    "#929292",
+    "#4d9375",
+    "#85e89d",
+    "#fdaeb7",
+    "#fdaeb7",
+  ],
+};
+
 /** Sorted list of all built-in theme names. */
 export const NAMES: readonly string[] = [
   "atom-dark",
@@ -726,6 +754,7 @@ export const NAMES: readonly string[] = [
   "solarized-dark",
   "solarized-light",
   "tokyo-night",
+  "undefined-theme",
   "vesper",
   "vscode-dark-modern",
   "vscode-light-modern",
@@ -789,6 +818,8 @@ export function byName(name: string): Theme | undefined {
       return nightOwl;
     case "vesper":
       return vesper;
+    case "undefined-theme":
+      return undefinedTheme;
     default:
       return undefined;
   }

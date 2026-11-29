@@ -11,8 +11,8 @@ import (
 
 func TestAllThemes(t *testing.T) {
 	names := theme.Names()
-	if len(names) != 25 {
-		t.Fatalf("len(theme.Names()) = %d, want 25", len(names))
+	if len(names) != 26 {
+		t.Fatalf("len(theme.Names()) = %d, want 26", len(names))
 	}
 	if !slices.IsSorted(names) {
 		t.Fatalf("theme.Names() is not sorted: %v", names)
@@ -46,5 +46,8 @@ func TestAllThemes(t *testing.T) {
 
 	if _, ok := theme.ByName("TOKYO-NIGHT"); !ok {
 		t.Errorf("expected case-insensitive ByName lookup to succeed")
+	}
+	if th, ok := theme.ByName("undefined-theme"); !ok || th.Name != theme.UndefinedTheme.Name {
+		t.Errorf("ByName(\"undefined-theme\") = (%q, %v), want %q", th.Name, ok, theme.UndefinedTheme.Name)
 	}
 }

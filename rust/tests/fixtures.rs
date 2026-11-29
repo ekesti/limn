@@ -364,7 +364,7 @@ fn fixtures_render() {
 #[test]
 fn fixtures_themes_spec() {
     let names = theme::names();
-    assert_eq!(names.len(), 25);
+    assert_eq!(names.len(), 26);
 
     for &name in names {
         let th = theme::by_name(name).unwrap_or_else(|| panic!("missing theme {name}"));
@@ -385,4 +385,8 @@ fn fixtures_themes_spec() {
     }
 
     assert!(theme::by_name("TOKYO-NIGHT").is_some());
+    assert_eq!(
+        theme::by_name("undefined-theme").map(|t| t.name),
+        Some(theme::UNDEFINED_THEME.name)
+    );
 }

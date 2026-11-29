@@ -31,11 +31,12 @@ int main(void) {
   assert(limn_has_lang("GOLANG", 6));
   assert(!limn_has_lang("no-such-lang", 12));
 
-  assert(limn_theme_count() == 25);
+  assert(limn_theme_count() == 26);
   assert(limn_theme_name(0) != NULL);
-  assert(limn_theme_name(25) == NULL);
+  assert(limn_theme_name(26) == NULL);
   assert(limn_has_theme("tokyo-night", 11));
   assert(limn_has_theme("  TOKYO-NIGHT ", 14));
+  assert(limn_has_theme("undefined-theme", 15));
   assert(!limn_has_theme("missing", 7));
 
   const char *go_src = "package main\nfunc main() { println(\"hi\") }\n";

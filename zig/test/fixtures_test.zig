@@ -151,8 +151,8 @@ test "fixtures render match 1:1" {
     }
 }
 
-test "fixtures all 25 themes and semantic slots" {
-    try std.testing.expectEqual(@as(usize, 25), limn.theme.names.len);
+test "fixtures all 26 themes and semantic slots" {
+    try std.testing.expectEqual(@as(usize, 26), limn.theme.names.len);
     for (limn.theme.names) |name| {
         const th = limn.theme.byName(name) orelse return error.MissingTheme;
         try std.testing.expectEqualStrings(name, th.name);
@@ -165,4 +165,5 @@ test "fixtures all 25 themes and semantic slots" {
         }
     }
     try std.testing.expect(limn.theme.byName("TOKYO-NIGHT") != null);
+    try std.testing.expectEqual(&limn.theme.undefined_theme, limn.theme.byName("undefined-theme").?);
 }

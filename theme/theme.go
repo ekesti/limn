@@ -710,6 +710,33 @@ var Vesper = Theme{
 	},
 }
 
+// UndefinedTheme: Undefined dark theme.
+var UndefinedTheme = Theme{
+	Name:    "undefined-theme",
+	Scheme:  SchemeDark,
+	Bg:      "#262626",
+	Fg:      "#dbd7ca",
+	Numbers: "#6a737d",
+	Tokens: Palette{
+		limn.Keyword:     "#4d9375",
+		limn.Type:        "#5da994",
+		limn.Constant:    "#c99076",
+		limn.Number:      "#4c9a91",
+		limn.String:      "#c98a7d",
+		limn.Escape:      "#e6cc77",
+		limn.Comment:     "#758575",
+		limn.Func:        "#80a665",
+		limn.Variable:    "#bd976a",
+		limn.Property:    "#b8a965",
+		limn.Operator:    "#cb7676",
+		limn.Punctuation: "#929292",
+		limn.Section:     "#4d9375",
+		limn.Inserted:    "#85e89d",
+		limn.Deleted:     "#fdaeb7",
+		limn.Error:       "#fdaeb7",
+	},
+}
+
 // ByName looks up a built-in theme by name (case-insensitive).
 func ByName(name string) (Theme, bool) {
 	switch strings.ToLower(strings.TrimSpace(name)) {
@@ -763,6 +790,8 @@ func ByName(name string) (Theme, bool) {
 		return NightOwl, true
 	case "vesper":
 		return Vesper, true
+	case "undefined-theme":
+		return UndefinedTheme, true
 	default:
 		return Theme{}, false
 	}
@@ -793,6 +822,7 @@ func Names() []string {
 		"solarized-dark",
 		"solarized-light",
 		"tokyo-night",
+		"undefined-theme",
 		"vesper",
 		"vscode-dark-modern",
 		"vscode-light-modern",

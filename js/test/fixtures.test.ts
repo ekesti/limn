@@ -12,6 +12,7 @@ import {
   NAMES,
   names,
   tokyoNight,
+  undefinedTheme,
 } from "../src/theme/index.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -149,8 +150,8 @@ describe("golden fixtures", () => {
   });
 
   test("themes metadata and palettes", () => {
-    expect(NAMES.length).toBe(25);
-    expect(names().length).toBe(25);
+    expect(NAMES.length).toBe(26);
+    expect(names().length).toBe(26);
     expect(names()).toEqual([...NAMES]);
 
     const hexRe = /^#[0-9a-f]{6}$/;
@@ -173,6 +174,7 @@ describe("golden fixtures", () => {
 
     expect(byName("TOKYO-NIGHT")).toBe(tokyoNight);
     expect(byName("  default  ")).toBe(defaultTheme);
+    expect(byName("undefined-theme")).toBe(undefinedTheme);
     expect(byName("")).toBeUndefined();
     expect(byName("nonexistent")).toBeUndefined();
   });

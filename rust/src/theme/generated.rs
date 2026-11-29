@@ -702,6 +702,34 @@ pub const VESPER: Theme = Theme {
     ],
 };
 
+/// Undefined dark theme.
+pub const UNDEFINED_THEME: Theme = Theme {
+    name: "undefined-theme",
+    scheme: ColorScheme::Dark,
+    bg: Color::new("#262626"),
+    fg: Color::new("#dbd7ca"),
+    numbers: Color::new("#6a737d"),
+    tokens: [
+        Color::EMPTY,
+        Color::new("#4d9375"),
+        Color::new("#5da994"),
+        Color::new("#c99076"),
+        Color::new("#4c9a91"),
+        Color::new("#c98a7d"),
+        Color::new("#e6cc77"),
+        Color::new("#758575"),
+        Color::new("#80a665"),
+        Color::new("#bd976a"),
+        Color::new("#b8a965"),
+        Color::new("#cb7676"),
+        Color::new("#929292"),
+        Color::new("#4d9375"),
+        Color::new("#85e89d"),
+        Color::new("#fdaeb7"),
+        Color::new("#fdaeb7"),
+    ],
+};
+
 /// Sorted list of all built-in theme names.
 pub const NAMES: &[&str] = &[
     "atom-dark",
@@ -726,6 +754,7 @@ pub const NAMES: &[&str] = &[
     "solarized-dark",
     "solarized-light",
     "tokyo-night",
+    "undefined-theme",
     "vesper",
     "vscode-dark-modern",
     "vscode-light-modern",
@@ -770,6 +799,7 @@ pub fn by_name(name: &str) -> Option<&'static Theme> {
         "atom-dark" => Some(&ATOM_DARK),
         "night-owl" => Some(&NIGHT_OWL),
         "vesper" => Some(&VESPER),
+        "undefined-theme" => Some(&UNDEFINED_THEME),
         _ => None,
     }
 }

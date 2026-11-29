@@ -5,7 +5,7 @@
 [![crates.io](https://img.shields.io/crates/v/limn-hl.svg)](https://crates.io/crates/limn-hl)
 [![npm](https://img.shields.io/npm/v/limn-hl.svg)](https://www.npmjs.com/package/limn-hl)
 
-An extremely fast, zero-dependency, synchronous syntax highlighter for multiple languages. Includes 59 languages, 25 built-in themes, language auto-detection, and HTML or 24-bit ANSI output.
+An extremely fast, zero-dependency, synchronous syntax highlighter for multiple languages. Includes 59 languages, 26 built-in themes, language auto-detection, and HTML or 24-bit ANSI output.
 
 | Target | Package | Highlights |
 | --- | --- | --- |
@@ -280,7 +280,7 @@ Token CSS class suffixes (`--limn-*` / `.limn-*`):
 
 </details>
 
-## Built-in Themes (25)
+## Built-in Themes (26)
 
 | Family | Light | Dark |
 | --- | --- | --- |
@@ -293,9 +293,39 @@ Token CSS class suffixes (`--limn-*` / `.limn-*`):
 | Gruvbox | gruvbox-light | gruvbox-dark |
 | Solarized | solarized-light | solarized-dark |
 | VS Code Modern | vscode-light-modern | vscode-dark-modern |
-| Dark-only | - | dracula, monokai, night-owl, nord, tokyo-night, vesper |
+| Dark-only | - | dracula, monokai, night-owl, nord, tokyo-night, [undefined-theme](https://github.com/so1ve/nix-config/blob/main/dotfiles/nvim/colors/undefined.lua), vesper |
 
 Kebab-case theme names map mechanically to each target's naming convention (`tokyo-night` becomes `theme.TokyoNight` in Go, `theme::TOKYO_NIGHT` in Rust, `tokyoNight` in JS/TS, and `theme.tokyo_night` in Zig; `default` becomes `defaultTheme` in JS/TS and `theme.default_theme` in Zig; C uses kebab-case theme names directly).
+
+## Benchmarks
+
+Measured on AMD Ryzen 7 PRO 8840HS (Linux `7.3.6` x86_64) across four ~3-4 KB source files in [`bench/corpus`](bench/corpus) (`sample.go` 3,343 B, `sample.js` 3,637 B, `sample.rs` 3,788 B, `sample.json` 2,965 B). Higher is better.
+
+### `limn` Tokenization Throughput
+
+| Target | `sample.go` | `sample.js` | `sample.rs` | `sample.json` |
+| --- | ---: | ---: | ---: | ---: |
+| Zig (`0.17.1`, `ReleaseFast`) | 689.04 MB/s | 409.41 MB/s | 595.00 MB/s | 915.29 MB/s |
+| Rust (`1.102.0-nightly`, `--release`) | 581.56 MB/s | 369.93 MB/s | 571.53 MB/s | 955.30 MB/s |
+| Go (`go1.27.3`) | 501.12 MB/s | 350.58 MB/s | 451.02 MB/s | 769.45 MB/s |
+| JS / TS (`Node.js v24.22.2`) | 112.90 MB/s | 53.18 MB/s | 87.56 MB/s | 168.45 MB/s |
+
+### End-to-End HTML Highlighting vs. Ecosystem Libraries
+
+| Ecosystem | Library | `sample.go` | `sample.js` | `sample.rs` | `sample.json` | Speedup |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| Go | **limn** | **192.70 MB/s** | **154.47 MB/s** | **171.46 MB/s** | **222.62 MB/s** | baseline |
+| Go | Chroma (`v2.27.0`) | 0.91 MB/s | 1.03 MB/s | 0.82 MB/s | 2.59 MB/s | 86x to 212x slower |
+| Rust | **limn** | **258.65 MB/s** | **186.03 MB/s** | **236.60 MB/s** | **330.63 MB/s** | baseline |
+| Rust | syntect (`5.3.0`, `onig`) | 2.39 MB/s | 0.94 MB/s | 1.86 MB/s | 4.50 MB/s | 73x to 198x slower |
+| Node.js | **limn** | **70.08 MB/s** | **28.76 MB/s** | **61.48 MB/s** | **90.32 MB/s** | baseline |
+| Node.js | Prism (`1.30.0`) | 14.75 MB/s | 5.47 MB/s | 9.85 MB/s | 14.70 MB/s | 4.8x to 6.2x slower |
+| Node.js | highlight.js (`11.12.0`) | 13.50 MB/s | 3.26 MB/s | 9.42 MB/s | 3.54 MB/s | 5.2x to 25.5x slower |
+| Node.js | Shiki (`4.6.0`) | 0.58 MB/s | 0.43 MB/s | 0.63 MB/s | 1.40 MB/s | 65x to 121x slower |
+
+- **Methodology:** All grammars, themes, and highlighters are initialized once before warmup (`8` iterations) and timed over at least `500 ms` per case (`bench/go`, `bench/rust`, `bench/js`, `bench/zig`). `limn`, Chroma, syntect, and Shiki emit inline styles (no line numbers); Prism and highlight.js emit CSS class spans.
+- **Fairness note:** `limn` uses hand-written lexical scanners for speed and zero dependencies, whereas TextMate engines such as `syntect` and `Shiki` evaluate full TextMate scopes at higher startup and runtime cost.
+- **Reproduce:** Install the JS comparison dependencies (`cd bench/js && npm install`, or `bun install`) and run `just bench-compare`. Run `just bench` for per-target microbenchmarks.
 
 ## Scope
 
