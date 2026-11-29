@@ -27,6 +27,12 @@ mod markup;
 mod scripting;
 #[cfg(feature = "lang-shell")]
 mod shell;
+#[cfg(any(
+    feature = "lang-clike",
+    feature = "lang-data",
+    feature = "lang-scripting"
+))]
+mod specs_gen;
 
 #[cfg(feature = "lang-clike")]
 pub use clike::{c, cpp, cs, dart, go, java, kt, php, rs, sql, swift, zig};

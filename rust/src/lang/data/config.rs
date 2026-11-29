@@ -4,7 +4,8 @@ use super::looks_like_number;
 use crate::cursor::{
     Cursor, emit_comment_with_todo, find_byte, find_bytes, is_digit, is_ident_cont, is_ident_start,
 };
-use crate::lang::code::{define_code_lang, try_prefix_ident};
+use crate::lang::code::define_code_lang;
+use crate::lang::specs_gen;
 use crate::{Emitter, Grammar, TokenKind};
 
 static TOML_GRAM: OnceLock<Grammar> = OnceLock::new();
@@ -197,20 +198,5 @@ pub fn ini() -> &'static Grammar {
 
 define_code_lang! {
     /// Returns the GraphQL grammar.
-    graphql(aliases: &["gql"]) {
-        keywords: "directive enum extend fragment implements input interface mutation on query repeatable schema subscription type union",
-        types: "Boolean Float ID Int String",
-        constants: "true false null",
-        type_after_keywords: "type interface input enum union implements",
-
-        line_comments: &["#"],
-        quotes: "\"",
-        triple_quotes: true,
-        string_escapes: true,
-        custom_lead_bytes: b"$@",
-
-        fn scan_custom(src: &str, pos: usize, _line_start: bool, e: &mut Emitter<'_>) -> Option<usize> {
-            try_prefix_ident(src, pos, b"", TokenKind::Variable, e)
-        }
-    }
+    graphql(specs_gen::Graphql)
 }

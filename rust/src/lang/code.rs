@@ -47,6 +47,8 @@ pub enum Interpolation {
     feature = "lang-data"
 ))]
 pub trait CodeSpec: 'static {
+    const NAME: &'static str;
+    const ALIASES: &'static [&'static str] = &[];
     const KEYWORDS: &'static str = "";
     const TYPES: &'static str = "";
     const CONSTANTS: &'static str = "";
@@ -66,17 +68,43 @@ pub trait CodeSpec: 'static {
     const BANG_MACROS: bool = false;
     const IDENT_START_EXTRA: &'static str = "";
     const IDENT_CONT_EXTRA: &'static str = "";
-    const CUSTOM_LEAD_BYTES: &'static [u8] = b"";
+    const PREFIX_IDENT_BYTES: &'static [u8] = b"";
+    const PREFIX_IDENT_CONT: &'static [u8] = b"";
+}
+
+#[cfg(any(
+    feature = "lang-clike",
+    feature = "lang-scripting",
+    feature = "lang-data"
+))]
+pub trait CustomScanner: 'static {
+    const LEAD_BYTES: &'static [u8] = b"";
 
     #[inline]
-    fn scan_custom(
-        _src: &str,
-        _pos: usize,
-        _line_start: bool,
-        _e: &mut Emitter<'_>,
-    ) -> Option<usize> {
+    fn scan(_src: &str, _pos: usize, _line_start: bool, _e: &mut Emitter<'_>) -> Option<usize> {
         None
     }
+}
+
+#[cfg(any(feature = "lang-clike", feature = "lang-data"))]
+pub enum NoCustom {}
+
+#[cfg(any(feature = "lang-clike", feature = "lang-data"))]
+impl CustomScanner for NoCustom {}
+
+#[cfg(any(feature = "lang-clike", feature = "lang-scripting"))]
+#[inline]
+pub fn call_custom<F>(
+    f: F,
+    src: &str,
+    pos: usize,
+    line_start: bool,
+    e: &mut Emitter<'_>,
+) -> Option<usize>
+where
+    F: FnOnce(&str, usize, bool, &mut Emitter<'_>) -> Option<usize>,
+{
+    f(src, pos, line_start, e)
 }
 
 #[cfg(any(
@@ -100,14 +128,14 @@ const fn contains_byte(slice: &[u8], b: u8) -> bool {
     feature = "lang-scripting",
     feature = "lang-data"
 ))]
-struct SpecTables<S: CodeSpec>(core::marker::PhantomData<S>);
+struct SpecTables<S: CodeSpec, H: CustomScanner>(core::marker::PhantomData<(S, H)>);
 
 #[cfg(any(
     feature = "lang-clike",
     feature = "lang-scripting",
     feature = "lang-data"
 ))]
-impl<S: CodeSpec> SpecTables<S> {
+impl<S: CodeSpec, H: CustomScanner> SpecTables<S, H> {
     const HAS_TYPE_AFTER_KEYWORDS: bool = !S::TYPE_AFTER_KEYWORDS.is_empty();
 
     const IDENT_START: [bool; 256] = {
@@ -192,9 +220,14 @@ impl<S: CodeSpec> SpecTables<S> {
     const RULE_BYTE: [bool; 256] = {
         let mut t = [false; 256];
         let mut i = 0;
-        while i < S::CUSTOM_LEAD_BYTES.len() {
-            t[S::CUSTOM_LEAD_BYTES[i] as usize] = true;
+        while i < H::LEAD_BYTES.len() {
+            t[H::LEAD_BYTES[i] as usize] = true;
             i += 1;
+        }
+        let mut p = 0;
+        while p < S::PREFIX_IDENT_BYTES.len() {
+            t[S::PREFIX_IDENT_BYTES[p] as usize] = true;
+            p += 1;
         }
         let mut lc = 0;
         while lc < S::LINE_COMMENTS.len() {
@@ -223,13 +256,25 @@ impl<S: CodeSpec> SpecTables<S> {
         t
     };
 
-    const HAS_CUSTOM: bool = !S::CUSTOM_LEAD_BYTES.is_empty();
+    const HAS_CUSTOM: bool = !H::LEAD_BYTES.is_empty();
 
     const IS_CUSTOM_BYTE: [bool; 256] = {
         let mut t = [false; 256];
         let mut i = 0;
-        while i < S::CUSTOM_LEAD_BYTES.len() {
-            t[S::CUSTOM_LEAD_BYTES[i] as usize] = true;
+        while i < H::LEAD_BYTES.len() {
+            t[H::LEAD_BYTES[i] as usize] = true;
+            i += 1;
+        }
+        t
+    };
+
+    const HAS_PREFIX_IDENT: bool = !S::PREFIX_IDENT_BYTES.is_empty();
+
+    const IS_PREFIX_IDENT_BYTE: [bool; 256] = {
+        let mut t = [false; 256];
+        let mut i = 0;
+        while i < S::PREFIX_IDENT_BYTES.len() {
+            t[S::PREFIX_IDENT_BYTES[i] as usize] = true;
             i += 1;
         }
         t
@@ -321,7 +366,7 @@ pub fn build_word_table(
     feature = "lang-scripting",
     feature = "lang-data"
 ))]
-pub fn build_code_grammar<S: CodeSpec>(name: &str, aliases: &[&str]) -> crate::Grammar {
+pub fn build_code_grammar<S: CodeSpec, H: CustomScanner>() -> crate::Grammar {
     let words = build_word_table(S::KEYWORDS, S::TYPES, S::CONSTANTS, S::CASE_INSENSITIVE);
     let type_after = (!S::TYPE_AFTER_KEYWORDS.is_empty()).then(|| {
         WordTable::new(
@@ -332,8 +377,8 @@ pub fn build_code_grammar<S: CodeSpec>(name: &str, aliases: &[&str]) -> crate::G
             }],
         )
     });
-    crate::Grammar::new(name, aliases, move |src, e| {
-        scan_code::<S>(src, &words, type_after.as_ref(), e);
+    crate::Grammar::new(S::NAME, S::ALIASES, move |src, e| {
+        scan_code::<S, H>(src, &words, type_after.as_ref(), e);
     })
 }
 
@@ -503,124 +548,45 @@ pub fn scan_escaped_delim_string(
     feature = "lang-data"
 ))]
 macro_rules! define_code_lang {
-    (@items) => {};
-    (@items , $($rest:tt)*) => {
-        crate::lang::code::define_code_lang!(@items $($rest)*);
-    };
-    (@items keywords: $v:expr $(, $($rest:tt)*)?) => {
-        const KEYWORDS: &'static str = $v;
-        $(crate::lang::code::define_code_lang!(@items $($rest)*);)?
-    };
-    (@items types: $v:expr $(, $($rest:tt)*)?) => {
-        const TYPES: &'static str = $v;
-        $(crate::lang::code::define_code_lang!(@items $($rest)*);)?
-    };
-    (@items constants: $v:expr $(, $($rest:tt)*)?) => {
-        const CONSTANTS: &'static str = $v;
-        $(crate::lang::code::define_code_lang!(@items $($rest)*);)?
-    };
-    (@items type_after_keywords: $v:expr $(, $($rest:tt)*)?) => {
-        const TYPE_AFTER_KEYWORDS: &'static str = $v;
-        $(crate::lang::code::define_code_lang!(@items $($rest)*);)?
-    };
-    (@items case_insensitive: $v:expr $(, $($rest:tt)*)?) => {
-        const CASE_INSENSITIVE: bool = $v;
-        $(crate::lang::code::define_code_lang!(@items $($rest)*);)?
-    };
-    (@items line_comments: $v:expr $(, $($rest:tt)*)?) => {
-        const LINE_COMMENTS: &'static [&'static str] = $v;
-        $(crate::lang::code::define_code_lang!(@items $($rest)*);)?
-    };
-    (@items block_comment: $v:expr $(, $($rest:tt)*)?) => {
-        const BLOCK_COMMENT: Option<(&'static str, &'static str)> = $v;
-        $(crate::lang::code::define_code_lang!(@items $($rest)*);)?
-    };
-    (@items nested_block_comments: $v:expr $(, $($rest:tt)*)?) => {
-        const NESTED_BLOCK_COMMENTS: bool = $v;
-        $(crate::lang::code::define_code_lang!(@items $($rest)*);)?
-    };
-    (@items quotes: $v:expr $(, $($rest:tt)*)?) => {
-        const QUOTES: &'static str = $v;
-        $(crate::lang::code::define_code_lang!(@items $($rest)*);)?
-    };
-    (@items multiline_quotes: $v:expr $(, $($rest:tt)*)?) => {
-        const MULTILINE_QUOTES: &'static str = $v;
-        $(crate::lang::code::define_code_lang!(@items $($rest)*);)?
-    };
-    (@items raw_quotes: $v:expr $(, $($rest:tt)*)?) => {
-        const RAW_QUOTES: &'static str = $v;
-        $(crate::lang::code::define_code_lang!(@items $($rest)*);)?
-    };
-    (@items triple_quotes: $v:expr $(, $($rest:tt)*)?) => {
-        const TRIPLE_QUOTES: bool = $v;
-        $(crate::lang::code::define_code_lang!(@items $($rest)*);)?
-    };
-    (@items string_escapes: $v:expr $(, $($rest:tt)*)?) => {
-        const STRING_ESCAPES: bool = $v;
-        $(crate::lang::code::define_code_lang!(@items $($rest)*);)?
-    };
-    (@items interpolation: $v:expr $(, $($rest:tt)*)?) => {
-        const INTERPOLATION: Option<(crate::lang::code::Interpolation, &'static str)> = $v;
-        $(crate::lang::code::define_code_lang!(@items $($rest)*);)?
-    };
-    (@items type_after_arrow: $v:expr $(, $($rest:tt)*)?) => {
-        const TYPE_AFTER_ARROW: bool = $v;
-        $(crate::lang::code::define_code_lang!(@items $($rest)*);)?
-    };
-    (@items bang_macros: $v:expr $(, $($rest:tt)*)?) => {
-        const BANG_MACROS: bool = $v;
-        $(crate::lang::code::define_code_lang!(@items $($rest)*);)?
-    };
-    (@items ident_start_extra: $v:expr $(, $($rest:tt)*)?) => {
-        const IDENT_START_EXTRA: &'static str = $v;
-        $(crate::lang::code::define_code_lang!(@items $($rest)*);)?
-    };
-    (@items ident_cont_extra: $v:expr $(, $($rest:tt)*)?) => {
-        const IDENT_CONT_EXTRA: &'static str = $v;
-        $(crate::lang::code::define_code_lang!(@items $($rest)*);)?
-    };
-    (@items custom_lead_bytes: $v:expr $(, $($rest:tt)*)?) => {
-        const CUSTOM_LEAD_BYTES: &'static [u8] = $v;
-        $(crate::lang::code::define_code_lang!(@items $($rest)*);)?
-    };
-    (@items fn scan_custom($src:ident : &str, $pos:ident : usize, $ls:ident : bool, $e:ident : &mut Emitter<'_>) -> Option<usize> $body:block $($rest:tt)*) => {
-        #[inline]
-        fn scan_custom($src: &str, $pos: usize, $ls: bool, $e: &mut crate::Emitter<'_>) -> Option<usize> $body
-        crate::lang::code::define_code_lang!(@items $($rest)*);
-    };
     (
         $(#[$meta:meta])*
-        $fn_name:ident { $($body:tt)* }
-    ) => {
-        crate::lang::code::define_code_lang! {
-            $(#[$meta])*
-            $fn_name(name: stringify!($fn_name), aliases: &[]) { $($body)* }
-        }
-    };
-    (
-        $(#[$meta:meta])*
-        $fn_name:ident(aliases: $aliases:expr) { $($body:tt)* }
-    ) => {
-        crate::lang::code::define_code_lang! {
-            $(#[$meta])*
-            $fn_name(name: stringify!($fn_name), aliases: $aliases) { $($body)* }
-        }
-    };
-    (
-        $(#[$meta:meta])*
-        $fn_name:ident(name: $name:expr, aliases: $aliases:expr) { $($body:tt)* }
+        $fn_name:ident($spec:path)
     ) => {
         $(#[$meta])*
         #[must_use]
         pub fn $fn_name() -> &'static crate::Grammar {
             static GRAM: std::sync::OnceLock<crate::Grammar> = std::sync::OnceLock::new();
 
-            struct Spec;
-            impl crate::lang::code::CodeSpec for Spec {
-                crate::lang::code::define_code_lang!(@items $($body)*);
+            GRAM.get_or_init(
+                crate::lang::code::build_code_grammar::<$spec, crate::lang::code::NoCustom>,
+            )
+        }
+    };
+    (
+        $(#[$meta:meta])*
+        $fn_name:ident($spec:path, $lead:expr, $scan:expr)
+    ) => {
+        $(#[$meta])*
+        #[must_use]
+        pub fn $fn_name() -> &'static crate::Grammar {
+            static GRAM: std::sync::OnceLock<crate::Grammar> = std::sync::OnceLock::new();
+
+            struct Custom;
+            impl crate::lang::code::CustomScanner for Custom {
+                const LEAD_BYTES: &'static [u8] = $lead;
+
+                #[inline]
+                fn scan(
+                    src: &str,
+                    pos: usize,
+                    line_start: bool,
+                    e: &mut crate::Emitter<'_>,
+                ) -> Option<usize> {
+                    crate::lang::code::call_custom($scan, src, pos, line_start, e)
+                }
             }
 
-            GRAM.get_or_init(|| crate::lang::code::build_code_grammar::<Spec>($name, $aliases))
+            GRAM.get_or_init(crate::lang::code::build_code_grammar::<$spec, Custom>)
         }
     };
 }

@@ -1,4 +1,6 @@
-use super::{CodeSpec, Interpolation, SpecTables, scan_string_delim_flags};
+use super::{
+    CodeSpec, CustomScanner, Interpolation, SpecTables, scan_string_delim_flags, try_prefix_ident,
+};
 use crate::cursor::{
     Cursor, emit_comment_with_todo, find_byte, has_call_paren, is_digit, scan_escape, scan_number,
 };
@@ -18,7 +20,7 @@ enum CodeMode {
     },
 }
 
-pub fn scan_code<S: CodeSpec>(
+pub fn scan_code<S: CodeSpec, H: CustomScanner>(
     src: &str,
     words: &WordTable,
     type_after: Option<&WordTable>,
@@ -48,10 +50,10 @@ pub fn scan_code<S: CodeSpec>(
                 }
                 i = j;
                 line_start = ls;
-                if i < n && SpecTables::<S>::IDENT_START[bytes[i] as usize] {
+                if i < n && SpecTables::<S, H>::IDENT_START[bytes[i] as usize] {
                     let start = i;
                     i += 1;
-                    while i < n && SpecTables::<S>::IDENT_CONT[bytes[i] as usize] {
+                    while i < n && SpecTables::<S, H>::IDENT_CONT[bytes[i] as usize] {
                         i += 1;
                     }
                     if has_call_paren(src, i) {
@@ -67,7 +69,7 @@ pub fn scan_code<S: CodeSpec>(
                 }
             }
             CodeMode::TypeExpect => {
-                if !(SpecTables::<S>::HAS_TYPE_AFTER_KEYWORDS || S::TYPE_AFTER_ARROW) {
+                if !(SpecTables::<S, H>::HAS_TYPE_AFTER_KEYWORDS || S::TYPE_AFTER_ARROW) {
                     mode = CodeMode::Root;
                     continue;
                 }
@@ -79,10 +81,10 @@ pub fn scan_code<S: CodeSpec>(
                 }
                 i = j;
                 line_start = ls;
-                if i < n && SpecTables::<S>::IDENT_START[bytes[i] as usize] {
+                if i < n && SpecTables::<S, H>::IDENT_START[bytes[i] as usize] {
                     let start = i;
                     i += 1;
-                    while i < n && SpecTables::<S>::IDENT_CONT[bytes[i] as usize] {
+                    while i < n && SpecTables::<S, H>::IDENT_CONT[bytes[i] as usize] {
                         i += 1;
                     }
                     let out = match words.lookup(&src[start..i]) {
@@ -231,7 +233,7 @@ pub fn scan_code<S: CodeSpec>(
                     }
                 }
 
-                if SpecTables::<S>::RULE_BYTE[ch as usize] {
+                if SpecTables::<S, H>::RULE_BYTE[ch as usize] {
                     if ch == b'.' && i + 1 < n && is_digit(bytes[i + 1]) {
                         let end = scan_number(src, i);
                         e.emit(i, end, TokenKind::Number);
@@ -239,18 +241,27 @@ pub fn scan_code<S: CodeSpec>(
                         line_start = false;
                         continue;
                     }
-                    if SpecTables::<S>::HAS_CUSTOM
-                        && SpecTables::<S>::IS_CUSTOM_BYTE[ch as usize]
-                        && let Some(next) = S::scan_custom(src, i, line_start, e)
+                    if SpecTables::<S, H>::HAS_CUSTOM
+                        && SpecTables::<S, H>::IS_CUSTOM_BYTE[ch as usize]
+                        && let Some(next) = H::scan(src, i, line_start, e)
                         && next > i
                     {
                         i = next;
                         line_start = bytes[i - 1] == b'\n';
                         continue;
                     }
+                    if SpecTables::<S, H>::HAS_PREFIX_IDENT
+                        && SpecTables::<S, H>::IS_PREFIX_IDENT_BYTE[ch as usize]
+                        && let Some(next) =
+                            try_prefix_ident(src, i, S::PREFIX_IDENT_CONT, TokenKind::Variable, e)
+                    {
+                        i = next;
+                        line_start = false;
+                        continue;
+                    }
                     let mut matched_lc = false;
                     for &lc in S::LINE_COMMENTS {
-                        if !lc.is_empty() && bytes[i..].starts_with(lc.as_bytes()) {
+                        if bytes[i..].starts_with(lc.as_bytes()) {
                             let start_body = i + lc.len();
                             let end = match find_byte(&bytes[start_body..], b'\n') {
                                 Some(nl) => start_body + nl,
@@ -283,10 +294,10 @@ pub fn scan_code<S: CodeSpec>(
                         line_start = i > 0 && bytes[i - 1] == b'\n';
                         continue;
                     }
-                    if SpecTables::<S>::IS_QUOTE[ch as usize] {
+                    if SpecTables::<S, H>::IS_QUOTE[ch as usize] {
                         if S::TRIPLE_QUOTES && i + 2 < n && bytes[i + 1] == ch && bytes[i + 2] == ch
                         {
-                            if SpecTables::<S>::IS_INTERP[ch as usize] {
+                            if SpecTables::<S, H>::IS_INTERP[ch as usize] {
                                 e.emit(i, i + 3, TokenKind::String);
                                 i += 3;
                                 line_start = false;
@@ -306,7 +317,7 @@ pub fn scan_code<S: CodeSpec>(
                                     i,
                                     &[ch, ch, ch],
                                     true,
-                                    SpecTables::<S>::IS_RAW[ch as usize],
+                                    SpecTables::<S, H>::IS_RAW[ch as usize],
                                     S::STRING_ESCAPES,
                                     e,
                                 );
@@ -314,14 +325,14 @@ pub fn scan_code<S: CodeSpec>(
                             }
                             continue;
                         }
-                        if SpecTables::<S>::IS_INTERP[ch as usize] {
+                        if SpecTables::<S, H>::IS_INTERP[ch as usize] {
                             e.emit(i, i + 1, TokenKind::String);
                             i += 1;
                             line_start = false;
                             let next_mode = CodeMode::InterpStr {
                                 quote: ch,
                                 triple: false,
-                                multiline: SpecTables::<S>::IS_MULTI[ch as usize],
+                                multiline: SpecTables::<S, H>::IS_MULTI[ch as usize],
                             };
                             if sp + 1 < stack.len() {
                                 sp += 1;
@@ -333,8 +344,8 @@ pub fn scan_code<S: CodeSpec>(
                                 src,
                                 i,
                                 &[ch],
-                                SpecTables::<S>::IS_MULTI[ch as usize],
-                                SpecTables::<S>::IS_RAW[ch as usize],
+                                SpecTables::<S, H>::IS_MULTI[ch as usize],
+                                SpecTables::<S, H>::IS_RAW[ch as usize],
                                 S::STRING_ESCAPES,
                                 e,
                             );
@@ -393,10 +404,10 @@ pub fn scan_code<S: CodeSpec>(
                     continue;
                 }
 
-                if SpecTables::<S>::IDENT_START[ch as usize] {
+                if SpecTables::<S, H>::IDENT_START[ch as usize] {
                     let start = i;
                     i += 1;
-                    while i < n && SpecTables::<S>::IDENT_CONT[bytes[i] as usize] {
+                    while i < n && SpecTables::<S, H>::IDENT_CONT[bytes[i] as usize] {
                         i += 1;
                     }
                     if S::BANG_MACROS
@@ -414,7 +425,7 @@ pub fn scan_code<S: CodeSpec>(
                     match kind {
                         TokenKind::Keyword => {
                             e.emit(start, i, TokenKind::Keyword);
-                            if SpecTables::<S>::HAS_TYPE_AFTER_KEYWORDS
+                            if SpecTables::<S, H>::HAS_TYPE_AFTER_KEYWORDS
                                 && let Some(ta) = type_after
                                 && ta.lookup(w) == TokenKind::Keyword
                                 && sp + 1 < stack.len()
@@ -444,7 +455,7 @@ pub fn scan_code<S: CodeSpec>(
                     continue;
                 }
 
-                if SpecTables::<S>::IS_PUNCT[ch as usize] {
+                if SpecTables::<S, H>::IS_PUNCT[ch as usize] {
                     let start = i;
                     i += 1;
                     if let Some((interp_kind, _)) = S::INTERPOLATION
@@ -456,7 +467,7 @@ pub fn scan_code<S: CodeSpec>(
                         };
                         while i < n {
                             let b = bytes[i];
-                            if !SpecTables::<S>::PLAIN_PUNCT[b as usize]
+                            if !SpecTables::<S, H>::PLAIN_PUNCT[b as usize]
                                 || b == open_b
                                 || b == close_b
                             {
@@ -465,7 +476,7 @@ pub fn scan_code<S: CodeSpec>(
                             i += 1;
                         }
                     } else {
-                        while i < n && SpecTables::<S>::PLAIN_PUNCT[bytes[i] as usize] {
+                        while i < n && SpecTables::<S, H>::PLAIN_PUNCT[bytes[i] as usize] {
                             i += 1;
                         }
                     }
@@ -474,10 +485,10 @@ pub fn scan_code<S: CodeSpec>(
                     continue;
                 }
 
-                if SpecTables::<S>::IS_OPER[ch as usize] {
+                if SpecTables::<S, H>::IS_OPER[ch as usize] {
                     let start = i;
                     i += 1;
-                    while i < n && SpecTables::<S>::PLAIN_OPER[bytes[i] as usize] {
+                    while i < n && SpecTables::<S, H>::PLAIN_OPER[bytes[i] as usize] {
                         i += 1;
                     }
                     e.emit(start, i, TokenKind::Operator);

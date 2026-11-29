@@ -5,7 +5,8 @@ pub use python::python;
 use crate::cursor::{
     Cursor, emit_comment_with_todo, find_byte, find_bytes, is_ident_cont, is_ident_start,
 };
-use crate::lang::code::{Interpolation, define_code_lang, try_prefix_ident};
+use crate::lang::code::define_code_lang;
+use crate::lang::specs_gen;
 use crate::{Emitter, TokenKind};
 
 fn try_ruby_custom(src: &str, pos: usize, line_start: bool, e: &mut Emitter<'_>) -> Option<usize> {
@@ -178,63 +179,15 @@ fn try_nix_custom(src: &str, pos: usize, e: &mut Emitter<'_>) -> Option<usize> {
 
 define_code_lang! {
     /// Returns the Ruby grammar.
-    ruby(name: "rb", aliases: &["ruby"]) {
-        keywords: "BEGIN END alias and begin break case class def defined? do else elsif end ensure false for if in module next nil not or redo rescue retry return self super then true undef unless until when while yield require require_relative attr_reader attr_writer attr_accessor include extend prepend raise",
-        constants: "true false nil self __FILE__ __LINE__ __ENCODING__",
-        type_after_keywords: "class module",
-
-        line_comments: &["#"],
-        quotes: "\"'",
-        multiline_quotes: "\"'",
-        raw_quotes: "'",
-        string_escapes: true,
-        interpolation: Some((Interpolation::HashBrace, "\"")),
-        ident_cont_extra: "?!",
-        custom_lead_bytes: b"=:$@",
-
-        fn scan_custom(src: &str, pos: usize, line_start: bool, e: &mut Emitter<'_>) -> Option<usize> {
-            match src.as_bytes()[pos] {
-                b'$' | b'@' => try_prefix_ident(src, pos, b"?!", TokenKind::Variable, e),
-                _ => try_ruby_custom(src, pos, line_start, e),
-            }
-        }
-    }
+    ruby(specs_gen::Rb, b"=:", try_ruby_custom)
 }
 
 define_code_lang! {
     /// Returns the Lua grammar.
-    lua {
-        keywords: "and break do else elseif end for function goto if in local not or repeat return then until while",
-        constants: "true false nil",
-
-        line_comments: &["--"],
-        quotes: "\"'",
-        string_escapes: true,
-        custom_lead_bytes: b"-[",
-
-        fn scan_custom(src: &str, pos: usize, _line_start: bool, e: &mut Emitter<'_>) -> Option<usize> {
-            try_lua_custom(src, pos, e)
-        }
-    }
+    lua(specs_gen::Lua, b"-[", |src, pos, _, e| try_lua_custom(src, pos, e))
 }
 
 define_code_lang! {
     /// Returns the Nix expression grammar.
-    nix {
-        keywords: "assert else if import in inherit let or rec then with",
-        constants: "true false null",
-
-        line_comments: &["#"],
-        block_comment: Some(("/*", "*/")),
-        quotes: "\"",
-        multiline_quotes: "\"",
-        string_escapes: true,
-        interpolation: Some((Interpolation::DollarBrace, "\"")),
-        ident_cont_extra: "-'",
-        custom_lead_bytes: b"'<./",
-
-        fn scan_custom(src: &str, pos: usize, _line_start: bool, e: &mut Emitter<'_>) -> Option<usize> {
-            try_nix_custom(src, pos, e)
-        }
-    }
+    nix(specs_gen::Nix, b"'<./", |src, pos, _, e| try_nix_custom(src, pos, e))
 }
