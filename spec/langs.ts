@@ -1,4 +1,5 @@
-export type LangGroup = "clike" | "data" | "js" | "markup" | "scripting" | "shell";
+export type LangGroup =
+  "clike" | "data" | "js" | "markup" | "scripting" | "shell";
 
 export interface LangMeta {
   readonly name: string;
@@ -122,7 +123,8 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     types:
       "boolean byte char double float int long short void Boolean Byte Character Double Float Integer Long Short String Object List Map Set Optional",
     constants: "true false null",
-    typeAfterKeywords: "class interface enum record extends implements new instanceof",
+    typeAfterKeywords:
+      "class interface enum record extends implements new instanceof",
     lineComments: ["//"],
     blockComment: ["/*", "*/"],
     quotes: "\"'",
@@ -148,7 +150,7 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     quotes: "\"'",
     tripleQuotes: true,
     stringEscapes: true,
-    interpolation: { kind: "dollarBrace", quotes: "\"" },
+    interpolation: { kind: "dollarBrace", quotes: '"' },
     prefixIdent: { prefixes: "@" },
   },
   {
@@ -186,8 +188,8 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     lineComments: ["//"],
     blockComment: ["/*", "*/"],
     nestedBlockComments: true,
-    quotes: "\"",
-    multilineQuotes: "\"",
+    quotes: '"',
+    multilineQuotes: '"',
     stringEscapes: true,
     typeAfterArrow: true,
     bangMacros: true,
@@ -215,7 +217,8 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     types:
       "bool double int num String Object List Map Set Future Stream Iterable dynamic Never",
     constants: "true false null",
-    typeAfterKeywords: "class mixin enum interface extension typedef extends implements new as is",
+    typeAfterKeywords:
+      "class mixin enum interface extension typedef extends implements new as is",
     lineComments: ["//"],
     blockComment: ["/*", "*/"],
     nestedBlockComments: true,
@@ -235,14 +238,15 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
       "abstract and array as break callable case catch class clone const continue declare default die do echo else elseif empty enddeclare endfor endforeach endif endswitch endwhile enum eval exit extends final finally fn for foreach function global goto if implements include include_once instanceof insteadof interface isset list match namespace new or print private protected public readonly require require_once return static switch throw trait try unset use var while xor yield",
     types: "bool float int iterable mixed never object string void self parent",
     constants: "true false null TRUE FALSE NULL",
-    typeAfterKeywords: "class interface trait enum extends implements new instanceof",
+    typeAfterKeywords:
+      "class interface trait enum extends implements new instanceof",
     lineComments: ["//", "#"],
     blockComment: ["/*", "*/"],
     quotes: "\"'",
     multilineQuotes: "\"'",
     rawQuotes: "'",
     stringEscapes: true,
-    interpolation: { kind: "dollarBrace", quotes: "\"" },
+    interpolation: { kind: "dollarBrace", quotes: '"' },
     prefixIdent: { prefixes: "$" },
   },
   {
@@ -277,7 +281,7 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     multilineQuotes: "\"'",
     rawQuotes: "'",
     stringEscapes: true,
-    interpolation: { kind: "hashBrace", quotes: "\"" },
+    interpolation: { kind: "hashBrace", quotes: '"' },
     identContExtra: "?!",
     prefixIdent: { prefixes: "$@", contExtra: "?!" },
   },
@@ -302,10 +306,10 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     constants: "true false null",
     lineComments: ["#"],
     blockComment: ["/*", "*/"],
-    quotes: "\"",
-    multilineQuotes: "\"",
+    quotes: '"',
+    multilineQuotes: '"',
     stringEscapes: true,
-    interpolation: { kind: "dollarBrace", quotes: "\"" },
+    interpolation: { kind: "dollarBrace", quotes: '"' },
     identContExtra: "-'",
   },
   {
@@ -319,7 +323,7 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     constants: "true false null",
     typeAfterKeywords: "type interface input enum union implements",
     lineComments: ["#"],
-    quotes: "\"",
+    quotes: '"',
     tripleQuotes: true,
     stringEscapes: true,
     prefixIdent: { prefixes: "$@" },
@@ -341,7 +345,7 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     quotes: "\"'",
     tripleQuotes: true,
     stringEscapes: true,
-    interpolation: { kind: "dollarBrace", quotes: "\"" },
+    interpolation: { kind: "dollarBrace", quotes: '"' },
     prefixIdent: { prefixes: "@" },
   },
   {
@@ -354,13 +358,14 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     types:
       "boolean byte char double float int long short void Boolean Byte Character Double Float Integer Long Short String Object List Map Set Closure Range",
     constants: "true false null",
-    typeAfterKeywords: "class interface trait enum record extends implements new instanceof",
+    typeAfterKeywords:
+      "class interface trait enum record extends implements new instanceof",
     lineComments: ["//"],
     blockComment: ["/*", "*/"],
     quotes: "\"'",
     tripleQuotes: true,
     stringEscapes: true,
-    interpolation: { kind: "dollarBrace", quotes: "\"" },
+    interpolation: { kind: "dollarBrace", quotes: '"' },
     prefixIdent: { prefixes: "@" },
   },
   {
@@ -377,7 +382,7 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     typeAfterKeywords: "struct",
     lineComments: ["//"],
     blockComment: ["/*", "*/"],
-    quotes: "\"",
+    quotes: '"',
     stringEscapes: true,
   },
   {
@@ -393,7 +398,7 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     lineComments: ["//"],
     blockComment: ["/*", "*/"],
     nestedBlockComments: true,
-    quotes: "\"",
+    quotes: '"',
     typeAfterArrow: true,
     prefixIdent: { prefixes: "@" },
   },
@@ -407,7 +412,8 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     types:
       "address bool byte bytes bytes1 bytes2 bytes4 bytes8 bytes16 bytes20 bytes32 int int8 int16 int32 int64 int128 int256 string uint uint8 uint16 uint32 uint64 uint128 uint256 fixed ufixed",
     constants: "true false wei gwei ether seconds minutes hours days weeks",
-    typeAfterKeywords: "contract interface library struct enum error event is new",
+    typeAfterKeywords:
+      "contract interface library struct enum error event is new",
     lineComments: ["//"],
     blockComment: ["/*", "*/"],
     quotes: "\"'",
@@ -417,13 +423,14 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     name: "gleam",
     group: "clike",
     extensions: ["gleam"],
-    keywords: "as assert case const echo else fn if import let opaque panic pub todo type use",
+    keywords:
+      "as assert case const echo else fn if import let opaque panic pub todo type use",
     types: "BitArray Bool Float Int List Nil Option Result String UtfCodepoint",
     constants: "True False Ok Error Some None Nil",
     typeAfterKeywords: "type",
     lineComments: ["//"],
-    quotes: "\"",
-    multilineQuotes: "\"",
+    quotes: '"',
+    multilineQuotes: '"',
     stringEscapes: true,
     typeAfterArrow: true,
     prefixIdent: { prefixes: "@" },
@@ -455,9 +462,9 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     constants: "true false null",
     lineComments: ["#", "//"],
     blockComment: ["/*", "*/"],
-    quotes: "\"",
+    quotes: '"',
     stringEscapes: true,
-    interpolation: { kind: "dollarBrace", quotes: "\"" },
+    interpolation: { kind: "dollarBrace", quotes: '"' },
     identContExtra: "-",
   },
   {
@@ -465,12 +472,13 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     group: "data",
     extensions: ["prisma"],
     keywords: "datasource enum generator model type view",
-    types: "BigInt Boolean Bytes DateTime Decimal Float Int Json String Unsupported",
+    types:
+      "BigInt Boolean Bytes DateTime Decimal Float Int Json String Unsupported",
     constants: "true false null",
     typeAfterKeywords: "model enum type view datasource generator",
     lineComments: ["//"],
     blockComment: ["/*", "*/"],
-    quotes: "\"",
+    quotes: '"',
     stringEscapes: true,
     prefixIdent: { prefixes: "@" },
   },
@@ -485,8 +493,8 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
       "ON OFF TRUE FALSE YES NO NOTFOUND PUBLIC PRIVATE INTERFACE STATIC SHARED MODULE OBJECT IMPORTED REQUIRED QUIET CONFIG",
     caseInsensitive: true,
     lineComments: ["#"],
-    quotes: "\"",
-    multilineQuotes: "\"",
+    quotes: '"',
+    multilineQuotes: '"',
     stringEscapes: true,
     prefixIdent: { prefixes: "$" },
   },
@@ -509,8 +517,10 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     extensions: ["r"],
     keywords:
       "break else for function if in next repeat return while library require source stop warning message",
-    types: "character complex data.frame factor integer list logical matrix numeric vector",
-    constants: "TRUE FALSE NULL NA NaN Inf NA_integer_ NA_real_ NA_complex_ NA_character_",
+    types:
+      "character complex data.frame factor integer list logical matrix numeric vector",
+    constants:
+      "TRUE FALSE NULL NA NaN Inf NA_integer_ NA_real_ NA_complex_ NA_character_",
     lineComments: ["#"],
     quotes: "\"'",
     multilineQuotes: "\"'",
@@ -553,6 +563,7 @@ export const CUSTOM_LANGS: readonly LangMeta[] = [
   { name: "yaml", group: "data", extensions: ["yaml", "yml"] },
 ];
 
-export const ALL_LANGS: readonly LangMeta[] = [...CODE_LANGS, ...CUSTOM_LANGS].sort((a, b) =>
-  a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
-);
+export const ALL_LANGS: readonly LangMeta[] = [
+  ...CODE_LANGS,
+  ...CUSTOM_LANGS,
+].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));

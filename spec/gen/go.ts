@@ -1,6 +1,11 @@
 import { ALL_LANGS, CODE_LANGS, type InterpolationKind } from "../langs.ts";
 import { THEMES, TOKEN_KEYS, type TokenKey } from "../themes.ts";
-import { type GeneratedFile, HEADER, pascalCase, runFormatter } from "./common.ts";
+import {
+  type GeneratedFile,
+  HEADER,
+  pascalCase,
+  runFormatter,
+} from "./common.ts";
 
 const GO_FN_OVERRIDES: Readonly<Record<string, string>> = {
   cmake: "CMake",
@@ -129,7 +134,10 @@ function renderGoThemes(): string {
     "	switch strings.ToLower(strings.TrimSpace(name)) {",
   );
   for (const th of THEMES) {
-    lines.push(`	case ${JSON.stringify(th.name)}:`, `		return ${pascalCase(th.name)}, true`);
+    lines.push(
+      `	case ${JSON.stringify(th.name)}:`,
+      `		return ${pascalCase(th.name)}, true`,
+    );
   }
   lines.push("	default:", "		return Theme{}, false", "	}", "}");
 
@@ -162,13 +170,19 @@ function renderGoLangs(): string {
       `	name: ${JSON.stringify(lang.name)},`,
     );
     if (lang.aliases?.length) {
-      lines.push(`	aliases: []string{${lang.aliases.map((a) => JSON.stringify(a)).join(", ")}},`);
+      lines.push(
+        `	aliases: []string{${lang.aliases.map((a) => JSON.stringify(a)).join(", ")}},`,
+      );
     }
-    if (lang.keywords) lines.push(`	keywords: ${JSON.stringify(lang.keywords)},`);
+    if (lang.keywords)
+      lines.push(`	keywords: ${JSON.stringify(lang.keywords)},`);
     if (lang.types) lines.push(`	types: ${JSON.stringify(lang.types)},`);
-    if (lang.constants) lines.push(`	constants: ${JSON.stringify(lang.constants)},`);
+    if (lang.constants)
+      lines.push(`	constants: ${JSON.stringify(lang.constants)},`);
     if (lang.typeAfterKeywords) {
-      lines.push(`	typeAfterKeywords: ${JSON.stringify(lang.typeAfterKeywords)},`);
+      lines.push(
+        `	typeAfterKeywords: ${JSON.stringify(lang.typeAfterKeywords)},`,
+      );
     }
     if (lang.caseInsensitive) lines.push("	caseInsensitive: true,");
     if (lang.lineComments?.length) {
@@ -183,8 +197,10 @@ function renderGoLangs(): string {
     }
     if (lang.nestedBlockComments) lines.push("	nestedBlockComments: true,");
     if (lang.quotes) lines.push(`	quotes: ${JSON.stringify(lang.quotes)},`);
-    if (lang.multilineQuotes) lines.push(`	multilineQuotes: ${JSON.stringify(lang.multilineQuotes)},`);
-    if (lang.rawQuotes) lines.push(`	rawQuotes: ${JSON.stringify(lang.rawQuotes)},`);
+    if (lang.multilineQuotes)
+      lines.push(`	multilineQuotes: ${JSON.stringify(lang.multilineQuotes)},`);
+    if (lang.rawQuotes)
+      lines.push(`	rawQuotes: ${JSON.stringify(lang.rawQuotes)},`);
     if (lang.tripleQuotes) lines.push("	tripleQuotes: true,");
     if (lang.stringEscapes) lines.push("	stringEscapes: true,");
     if (lang.interpolation) {
@@ -194,8 +210,10 @@ function renderGoLangs(): string {
     }
     if (lang.typeAfterArrow) lines.push("	typeAfterArrow: true,");
     if (lang.bangMacros) lines.push("	bangMacros: true,");
-    if (lang.identStartExtra) lines.push(`	identStartExtra: ${JSON.stringify(lang.identStartExtra)},`);
-    if (lang.identContExtra) lines.push(`	identContExtra: ${JSON.stringify(lang.identContExtra)},`);
+    if (lang.identStartExtra)
+      lines.push(`	identStartExtra: ${JSON.stringify(lang.identStartExtra)},`);
+    if (lang.identContExtra)
+      lines.push(`	identContExtra: ${JSON.stringify(lang.identContExtra)},`);
     if (lang.prefixIdent) {
       const cont = lang.prefixIdent.contExtra
         ? `, contExtra: ${JSON.stringify(lang.prefixIdent.contExtra)}`
@@ -287,7 +305,9 @@ function renderGoCLIExtensions(): string {
   ];
   for (const lang of ALL_LANGS) {
     if (!lang.filenames?.length) continue;
-    lines.push(`	case ${lang.filenames.map((f) => JSON.stringify(f)).join(", ")}:`);
+    lines.push(
+      `	case ${lang.filenames.map((f) => JSON.stringify(f)).join(", ")}:`,
+    );
     lines.push(`		return ${JSON.stringify(lang.name)}`);
   }
   lines.push(
