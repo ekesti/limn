@@ -9,6 +9,50 @@ import { type Emitter, Grammar } from "../engine.js";
 import { TokenKind, WordTable } from "../index.js";
 import { onceGrammar } from "./code.js";
 
+const BASH_CMD = 0;
+const BASH_ASSIGN = 1;
+const BASH_ARG = 2;
+
+function isBashMetaOrSpace(b: number): boolean {
+  return (
+    b === 32 ||
+    b === 9 ||
+    b === 10 ||
+    b === 13 ||
+    b === 59 ||
+    b === 124 ||
+    b === 38 ||
+    b === 60 ||
+    b === 62 ||
+    b === 40 ||
+    b === 41 ||
+    b === 123 ||
+    b === 125 ||
+    b === 34 ||
+    b === 39 ||
+    b === 35 ||
+    b === 61
+  );
+}
+
+function isBashCmdIntroKeyword(w: string): boolean {
+  return (
+    w === "if" ||
+    w === "elif" ||
+    w === "else" ||
+    w === "then" ||
+    w === "while" ||
+    w === "until" ||
+    w === "do" ||
+    w === "time" ||
+    w === "coproc"
+  );
+}
+
+function isBashExpectInKeyword(w: string): boolean {
+  return w === "for" || w === "case" || w === "select";
+}
+
 function scanBashDollar(src: string, pos: number, e: Emitter): number {
   const n = src.length;
   if (pos + 1 >= n) return pos + 1;
@@ -80,13 +124,37 @@ function scanBashDoubleString(src: string, start: number, e: Emitter): number {
   return n;
 }
 
-function scanBash(src: string, words: WordTable, e: Emitter): void {
+function scanBash(
+  src: string,
+  words: WordTable,
+  startCmd: boolean,
+  e: Emitter,
+): void {
   const n = src.length;
+  let state = startCmd ? BASH_CMD : BASH_ARG;
+  let expectIn = false;
+  let inTest = false;
   let i = 0;
   while (i < n && !e.stopped()) {
     const ch = src.charCodeAt(i);
-    if (ch === 32 || ch === 9 || ch === 10 || ch === 13) {
+    if (ch === 32 || ch === 9 || ch === 13) {
+      if (state === BASH_ASSIGN) state = BASH_CMD;
       i++;
+    } else if (ch === 10) {
+      state = BASH_CMD;
+      expectIn = false;
+      inTest = false;
+      i++;
+    } else if (
+      ch === 92 &&
+      i + 1 < n &&
+      (src.charCodeAt(i + 1) === 10 ||
+        (src.charCodeAt(i + 1) === 13 &&
+          i + 2 < n &&
+          src.charCodeAt(i + 2) === 10))
+    ) {
+      if (state === BASH_ASSIGN) state = BASH_CMD;
+      i += src.charCodeAt(i + 1) === 13 ? 3 : 2;
     } else if (
       ch === 35 &&
       (i === 0 ||
@@ -103,16 +171,20 @@ function scanBash(src: string, words: WordTable, e: Emitter): void {
       const cur = new Cursor(src, i);
       cur.scanQuoted(39, true, true);
       e.emit(i, cur.pos, TokenKind.String);
+      if (state === BASH_CMD) state = BASH_ARG;
       i = cur.pos;
     } else if (ch === 34) {
       i = scanBashDoubleString(src, i, e);
+      if (state === BASH_CMD) state = BASH_ARG;
     } else if (ch === 36 && i + 1 < n && src.charCodeAt(i + 1) === 39) {
       const cur = new Cursor(src, i + 1);
       cur.scanQuoted(39, true, false);
       e.emit(i, cur.pos, TokenKind.String);
+      if (state === BASH_CMD) state = BASH_ARG;
       i = cur.pos;
     } else if (ch === 36) {
       i = scanBashDollar(src, i, e);
+      if (state === BASH_CMD) state = BASH_ARG;
     } else if (
       ch === 45 &&
       i + 1 < n &&
@@ -131,6 +203,7 @@ function scanBash(src: string, words: WordTable, e: Emitter): void {
         )
           i++;
         e.emit(s, i, TokenKind.Property);
+        if (state === BASH_CMD) state = BASH_ARG;
         continue;
       }
       e.emit(i, i + 1, TokenKind.Operator);
@@ -145,12 +218,24 @@ function scanBash(src: string, words: WordTable, e: Emitter): void {
     ) {
       const s = i;
       i++;
-      while (i < n) {
-        const b = src.charCodeAt(i);
-        if (b === 124 || b === 38 || b === 62 || b === 60 || b === 61) i++;
-        else break;
+      if (ch === 61) {
+        while (i < n && src.charCodeAt(i) === 61) i++;
+      } else {
+        while (i < n) {
+          const b = src.charCodeAt(i);
+          if (b === 124 || b === 38 || b === 62 || b === 60 || b === 61) i++;
+          else break;
+        }
       }
       e.emit(s, i, TokenKind.Operator);
+      if ((ch === 124 || ch === 38) && !inTest) {
+        state = BASH_CMD;
+        expectIn = false;
+      } else if (ch === 33 && i === s + 1 && state === BASH_CMD) {
+        // Pipeline negation `! cmd` preserves command position.
+      } else if (ch === 62 || ch === 60) {
+        state = BASH_ARG;
+      }
     } else if (
       ch === 40 ||
       ch === 41 ||
@@ -162,6 +247,24 @@ function scanBash(src: string, words: WordTable, e: Emitter): void {
     ) {
       e.emit(i, i + 1, TokenKind.Punctuation);
       i++;
+      if (ch === 59) {
+        state = BASH_CMD;
+        expectIn = false;
+        inTest = false;
+      } else if (ch === 123) {
+        state = BASH_CMD;
+        expectIn = false;
+      } else if (ch === 91) {
+        if (state === BASH_CMD) inTest = true;
+        state = BASH_ARG;
+      } else if (ch === 93) {
+        inTest = false;
+        state = BASH_ARG;
+      } else if (ch === 40) {
+        if (state !== BASH_CMD) state = BASH_ARG;
+      } else {
+        state = BASH_ARG;
+      }
     } else if (
       isDigit(ch) &&
       (i === 0 ||
@@ -173,22 +276,77 @@ function scanBash(src: string, words: WordTable, e: Emitter): void {
       while (i < n && isDigit(src.charCodeAt(i))) i++;
       if (i === n || !isIdentCont(src.charCodeAt(i))) {
         e.emit(s, i, TokenKind.Number);
+        if (state === BASH_CMD) state = BASH_ARG;
       }
+    } else if (state === BASH_CMD && (ch === 46 || ch === 47)) {
+      const s = i;
+      i++;
+      while (i < n && !isBashMetaOrSpace(src.charCodeAt(i))) i++;
+      e.emit(s, i, TokenKind.Func);
+      state = BASH_ARG;
     } else if (isIdentStart(ch)) {
       const s = i;
+      let hasHyphen = false;
       i++;
       while (
         i < n &&
         (isIdentCont(src.charCodeAt(i)) || src.charCodeAt(i) === 45)
-      )
+      ) {
+        if (src.charCodeAt(i) === 45) hasHyphen = true;
         i++;
-      if (i < n && src.charCodeAt(i) === 61) {
+      }
+      if (!hasHyphen && i < n && src.charCodeAt(i) === 61) {
         e.emit(s, i, TokenKind.Variable);
+        if (state === BASH_CMD) state = BASH_ASSIGN;
+      } else if (state === BASH_CMD) {
+        if (
+          i < n &&
+          (src.charCodeAt(i) === 47 || src.charCodeAt(i) === 46)
+        ) {
+          while (i < n && !isBashMetaOrSpace(src.charCodeAt(i))) i++;
+          e.emit(s, i, TokenKind.Func);
+          state = BASH_ARG;
+        } else {
+          const w = src.slice(s, i);
+          const kind = words.lookup(w);
+          if (kind === TokenKind.Keyword) {
+            e.emit(s, i, TokenKind.Keyword);
+            if (isBashCmdIntroKeyword(w)) {
+              state = BASH_CMD;
+            } else if (isBashExpectInKeyword(w)) {
+              state = BASH_ARG;
+              expectIn = true;
+            } else {
+              state = BASH_ARG;
+            }
+          } else if (kind === TokenKind.Constant) {
+            e.emit(s, i, TokenKind.Constant);
+            state = BASH_ARG;
+          } else if (kind === TokenKind.Func) {
+            e.emit(s, i, TokenKind.Func);
+          } else {
+            e.emit(s, i, TokenKind.Func);
+            state = BASH_ARG;
+          }
+        }
       } else {
-        const kind = words.lookupSpan(src, s, i);
-        if (kind !== TokenKind.Plain) e.emit(s, i, kind);
+        const w = src.slice(s, i);
+        if (expectIn && w === "in") {
+          e.emit(s, i, TokenKind.Keyword);
+          expectIn = false;
+        } else if (
+          (w === "true" || w === "false") &&
+          (s === 0 ||
+            src.charCodeAt(s - 1) === 32 ||
+            src.charCodeAt(s - 1) === 9 ||
+            src.charCodeAt(s - 1) === 61) &&
+          (i === n || isBashMetaOrSpace(src.charCodeAt(i)))
+        ) {
+          e.emit(s, i, TokenKind.Constant);
+        }
       }
     } else {
+      if (state === BASH_CMD && ch !== 64 && ch !== 92) state = BASH_ARG;
       i++;
     }
   }
@@ -219,6 +377,7 @@ function scanDocker(src: string, instrs: WordTable, e: Emitter): void {
         const ws = i;
         while (i < end && isIdentCont(src.charCodeAt(i))) i++;
         if (instrs.lookupSpan(src, ws, i) === TokenKind.Keyword) {
+          const instr = src.slice(ws, i).toLowerCase();
           e.emit(ws, i, TokenKind.Keyword);
           while (
             i < end &&
@@ -226,7 +385,11 @@ function scanDocker(src: string, instrs: WordTable, e: Emitter): void {
           )
             i++;
           if (i < end) {
-            e.embed(src, i, end, bash(), TokenKind.Plain);
+            const sub =
+              instr === "run" || instr === "cmd" || instr === "entrypoint"
+                ? bash()
+                : bashArgs();
+            e.embed(src, i, end, sub, TokenKind.Plain);
           }
         }
       }
@@ -302,25 +465,33 @@ function scanMake(src: string, dirs: WordTable, e: Emitter): void {
   }
 }
 
-/** Returns the Bash / Shell grammar. */
-export const bash: () => Grammar = /*@__PURE__*/ onceGrammar(() => {
-  const words = new WordTable(
+function makeBashWordTable(): WordTable {
+  return new WordTable(
     false,
     {
       kind: TokenKind.Keyword,
       words:
-        "case coproc do done elif else esac exit export fi for function if in local readonly return select set then time until while",
+        "break case continue coproc declare do done elif else esac exit export fi for function if in local readonly return select set then time typeset unset until while",
     },
     {
       kind: TokenKind.Func,
-      words:
-        "alias awk basename cat cd chmod chown cp curl cut dirname echo env eval exec find grep head jq kill ls mkdir mv printf ps pwd rm sed sleep sort source tail tar tee test touch tr xargs",
+      words: "builtin command doas env exec nohup sudo",
     },
     { kind: TokenKind.Constant, words: "true false" },
   );
+}
+
+const bashArgs: () => Grammar = /*@__PURE__*/ onceGrammar(() => {
+  const words = makeBashWordTable();
+  return new Grammar("bash", (src, e) => scanBash(src, words, false, e));
+});
+
+/** Returns the Bash / Shell grammar. */
+export const bash: () => Grammar = /*@__PURE__*/ onceGrammar(() => {
+  const words = makeBashWordTable();
   return new Grammar(
     "bash",
-    (src, e) => scanBash(src, words, e),
+    (src, e) => scanBash(src, words, true, e),
     "sh",
     "shell",
     "zsh",

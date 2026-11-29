@@ -7,7 +7,33 @@ import (
 	"github.com/ekesti/limn/cursor"
 )
 
-var bashGram, dockerGram, makeGram onceGrammar
+var bashGram, bashArgsGram, dockerGram, makeGram onceGrammar
+
+const (
+	bashCmd    = 0
+	bashAssign = 1
+	bashArg    = 2
+)
+
+func isBashMetaOrSpace(b byte) bool {
+	switch b {
+	case ' ', '\t', '\n', '\r', ';', '|', '&', '<', '>', '(', ')', '{', '}', '"', '\'', '#', '=':
+		return true
+	}
+	return false
+}
+
+func isBashCmdIntroKeyword(w string) bool {
+	switch w {
+	case "if", "elif", "else", "then", "while", "until", "do", "time", "coproc":
+		return true
+	}
+	return false
+}
+
+func isBashExpectInKeyword(w string) bool {
+	return w == "for" || w == "case" || w == "select"
+}
 
 func scanBashDollar(src string, pos int, e *limn.Emitter) int {
 	n := len(src)
@@ -84,14 +110,37 @@ func scanBashDoubleString(src string, start int, e *limn.Emitter) int {
 	return n
 }
 
-func scanBash(src string, words *limn.WordTable, e *limn.Emitter) {
+func scanBash(src string, words *limn.WordTable, startCmd bool, e *limn.Emitter) {
 	n := len(src)
+	state := bashArg
+	if startCmd {
+		state = bashCmd
+	}
+	expectIn := false
+	inTest := false
 	i := 0
 	for i < n && !e.Stopped() {
 		ch := src[i]
 		switch {
-		case ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r':
+		case ch == ' ' || ch == '\t' || ch == '\r':
+			if state == bashAssign {
+				state = bashCmd
+			}
 			i++
+		case ch == '\n':
+			state = bashCmd
+			expectIn = false
+			inTest = false
+			i++
+		case ch == '\\' && i+1 < n && (src[i+1] == '\n' || (src[i+1] == '\r' && i+2 < n && src[i+2] == '\n')):
+			if state == bashAssign {
+				state = bashCmd
+			}
+			if src[i+1] == '\r' {
+				i += 3
+			} else {
+				i += 2
+			}
 		case ch == '#' && (i == 0 || src[i-1] == ' ' || src[i-1] == '\t' || src[i-1] == '\n' || src[i-1] == ';'):
 			end := i + 1
 			if nl := strings.IndexByte(src[end:], '\n'); nl >= 0 {
@@ -105,16 +154,28 @@ func scanBash(src string, words *limn.WordTable, e *limn.Emitter) {
 			cur := cursor.Cursor{Src: src, Pos: i}
 			cur.ScanQuoted('\'', true, true)
 			e.Emit(i, cur.Pos, limn.String)
+			if state == bashCmd {
+				state = bashArg
+			}
 			i = cur.Pos
 		case ch == '"':
 			i = scanBashDoubleString(src, i, e)
+			if state == bashCmd {
+				state = bashArg
+			}
 		case ch == '$' && i+1 < n && src[i+1] == '\'':
 			cur := cursor.Cursor{Src: src, Pos: i + 1}
 			cur.ScanQuoted('\'', true, false)
 			e.Emit(i, cur.Pos, limn.String)
+			if state == bashCmd {
+				state = bashArg
+			}
 			i = cur.Pos
 		case ch == '$':
 			i = scanBashDollar(src, i, e)
+			if state == bashCmd {
+				state = bashArg
+			}
 		case ch == '-' && i+1 < n && (cursor.IsIdentStart(src[i+1]) || src[i+1] == '-'):
 			if i == 0 || src[i-1] == ' ' || src[i-1] == '\t' {
 				s := i
@@ -123,6 +184,9 @@ func scanBash(src string, words *limn.WordTable, e *limn.Emitter) {
 					i++
 				}
 				e.Emit(s, i, limn.Property)
+				if state == bashCmd {
+					state = bashArg
+				}
 				continue
 			}
 			e.Emit(i, i+1, limn.Operator)
@@ -130,13 +194,50 @@ func scanBash(src string, words *limn.WordTable, e *limn.Emitter) {
 		case ch == '|' || ch == '&' || ch == '>' || ch == '<' || ch == '=' || ch == '!':
 			s := i
 			i++
-			for i < n && (src[i] == '|' || src[i] == '&' || src[i] == '>' || src[i] == '<' || src[i] == '=') {
-				i++
+			if ch == '=' {
+				for i < n && src[i] == '=' {
+					i++
+				}
+			} else {
+				for i < n && (src[i] == '|' || src[i] == '&' || src[i] == '>' || src[i] == '<' || src[i] == '=') {
+					i++
+				}
 			}
 			e.Emit(s, i, limn.Operator)
+			if (ch == '|' || ch == '&') && !inTest {
+				state = bashCmd
+				expectIn = false
+			} else if ch == '!' && i == s+1 && state == bashCmd {
+				// Pipeline negation `! cmd` preserves command position.
+			} else if ch == '>' || ch == '<' {
+				state = bashArg
+			}
 		case ch == '(' || ch == ')' || ch == '{' || ch == '}' || ch == '[' || ch == ']' || ch == ';':
 			e.Emit(i, i+1, limn.Punctuation)
 			i++
+			switch ch {
+			case ';':
+				state = bashCmd
+				expectIn = false
+				inTest = false
+			case '{':
+				state = bashCmd
+				expectIn = false
+			case '[':
+				if state == bashCmd {
+					inTest = true
+				}
+				state = bashArg
+			case ']':
+				inTest = false
+				state = bashArg
+			case '(':
+				if state != bashCmd {
+					state = bashArg
+				}
+			case ')', '}':
+				state = bashArg
+			}
 		case cursor.IsDigit(ch) && (i == 0 || src[i-1] == ' ' || src[i-1] == '\t' || src[i-1] == '='):
 			s := i
 			for i < n && cursor.IsDigit(src[i]) {
@@ -144,19 +245,76 @@ func scanBash(src string, words *limn.WordTable, e *limn.Emitter) {
 			}
 			if i == n || !cursor.IsIdentCont(src[i]) {
 				e.Emit(s, i, limn.Number)
+				if state == bashCmd {
+					state = bashArg
+				}
 			}
-		case cursor.IsIdentStart(ch):
+		case state == bashCmd && (ch == '.' || ch == '/'):
 			s := i
 			i++
-			for i < n && (cursor.IsIdentCont(src[i]) || src[i] == '-') {
+			for i < n && !isBashMetaOrSpace(src[i]) {
 				i++
 			}
-			if i < n && src[i] == '=' {
+			e.Emit(s, i, limn.Func)
+			state = bashArg
+		case cursor.IsIdentStart(ch):
+			s := i
+			hasHyphen := false
+			i++
+			for i < n && (cursor.IsIdentCont(src[i]) || src[i] == '-') {
+				if src[i] == '-' {
+					hasHyphen = true
+				}
+				i++
+			}
+			if !hasHyphen && i < n && src[i] == '=' {
 				e.Emit(s, i, limn.Variable)
-			} else if kind := words.Lookup(src[s:i]); kind != limn.Plain {
-				e.Emit(s, i, kind)
+				if state == bashCmd {
+					state = bashAssign
+				}
+			} else if state == bashCmd {
+				if i < n && (src[i] == '/' || src[i] == '.') {
+					for i < n && !isBashMetaOrSpace(src[i]) {
+						i++
+					}
+					e.Emit(s, i, limn.Func)
+					state = bashArg
+				} else {
+					w := src[s:i]
+					switch words.Lookup(w) {
+					case limn.Keyword:
+						e.Emit(s, i, limn.Keyword)
+						if isBashCmdIntroKeyword(w) {
+							state = bashCmd
+						} else if isBashExpectInKeyword(w) {
+							state = bashArg
+							expectIn = true
+						} else {
+							state = bashArg
+						}
+					case limn.Constant:
+						e.Emit(s, i, limn.Constant)
+						state = bashArg
+					case limn.Func:
+						e.Emit(s, i, limn.Func)
+					default:
+						e.Emit(s, i, limn.Func)
+						state = bashArg
+					}
+				}
+			} else {
+				w := src[s:i]
+				if expectIn && w == "in" {
+					e.Emit(s, i, limn.Keyword)
+					expectIn = false
+				} else if (w == "true" || w == "false") && (s == 0 || src[s-1] == ' ' || src[s-1] == '\t' || src[s-1] == '=') && (i == n || isBashMetaOrSpace(src[i])) {
+					e.Emit(s, i, limn.Constant)
+				}
 			}
 		default:
+			if state == bashCmd && ch != '@' && ch != '\\' {
+				state = bashArg
+			}
 			i++
 		}
 	}
@@ -194,12 +352,17 @@ func scanDocker(src string, instrs *limn.WordTable, e *limn.Emitter) {
 					i++
 				}
 				if instrs.Lookup(src[ws:i]) == limn.Keyword {
+					instr := src[ws:i]
 					e.Emit(ws, i, limn.Keyword)
 					for i < end && (src[i] == ' ' || src[i] == '\t') {
 						i++
 					}
 					if i < end {
-						e.Embed(src, i, end, Bash(), limn.Plain)
+						sub := bashArgs()
+						if strings.EqualFold(instr, "run") || strings.EqualFold(instr, "cmd") || strings.EqualFold(instr, "entrypoint") {
+							sub = Bash()
+						}
+						e.Embed(src, i, end, sub, limn.Plain)
 					}
 				}
 			}
@@ -274,16 +437,29 @@ func scanMake(src string, dirs *limn.WordTable, e *limn.Emitter) {
 	}
 }
 
+func bashWordTable() limn.WordTable {
+	return limn.NewWordTable(false,
+		limn.WordGroup{Kind: limn.Keyword, Words: "break case continue coproc declare do done elif else esac exit export fi for function if in local readonly return select set then time typeset unset until while"},
+		limn.WordGroup{Kind: limn.Func, Words: "builtin command doas env exec nohup sudo"},
+		limn.WordGroup{Kind: limn.Constant, Words: "true false"},
+	)
+}
+
+func bashArgs() *limn.Grammar {
+	return bashArgsGram.get(func() *limn.Grammar {
+		words := bashWordTable()
+		return limn.NewGrammar("bash", func(src string, e *limn.Emitter) {
+			scanBash(src, &words, false, e)
+		})
+	})
+}
+
 // Bash returns the Bash / Shell grammar.
 func Bash() *limn.Grammar {
 	return bashGram.get(func() *limn.Grammar {
-		words := limn.NewWordTable(false,
-			limn.WordGroup{Kind: limn.Keyword, Words: "case coproc do done elif else esac exit export fi for function if in local readonly return select set then time until while"},
-			limn.WordGroup{Kind: limn.Func, Words: "alias awk basename cat cd chmod chown cp curl cut dirname echo env eval exec find grep head jq kill ls mkdir mv printf ps pwd rm sed sleep sort source tail tar tee test touch tr xargs"},
-			limn.WordGroup{Kind: limn.Constant, Words: "true false"},
-		)
+		words := bashWordTable()
 		return limn.NewGrammar("bash", func(src string, e *limn.Emitter) {
-			scanBash(src, &words, e)
+			scanBash(src, &words, true, e)
 		}, "sh", "shell", "zsh", "fish", "console")
 	})
 }

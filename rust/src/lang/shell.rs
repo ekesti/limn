@@ -12,8 +12,49 @@ use crate::cursor::{
 use crate::{Emitter, Grammar, TokenKind, WordGroup, WordTable};
 
 static BASH_GRAM: OnceLock<Grammar> = OnceLock::new();
+static BASH_ARGS_GRAM: OnceLock<Grammar> = OnceLock::new();
 static DOCKER_GRAM: OnceLock<Grammar> = OnceLock::new();
 static MAKE_GRAM: OnceLock<Grammar> = OnceLock::new();
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BashState {
+    Cmd,
+    Assign,
+    Arg,
+}
+
+const fn is_bash_meta_or_space(b: u8) -> bool {
+    matches!(
+        b,
+        b' ' | b'\t'
+            | b'\n'
+            | b'\r'
+            | b';'
+            | b'|'
+            | b'&'
+            | b'<'
+            | b'>'
+            | b'('
+            | b')'
+            | b'{'
+            | b'}'
+            | b'"'
+            | b'\''
+            | b'#'
+            | b'='
+    )
+}
+
+fn is_bash_cmd_intro_keyword(w: &str) -> bool {
+    matches!(
+        w,
+        "if" | "elif" | "else" | "then" | "while" | "until" | "do" | "time" | "coproc"
+    )
+}
+
+fn is_bash_expect_in_keyword(w: &str) -> bool {
+    matches!(w, "for" | "case" | "select")
+}
 
 fn scan_bash_dollar(src: &str, pos: usize, e: &mut Emitter<'_>) -> usize {
     let bytes = src.as_bytes();
@@ -94,14 +135,38 @@ fn scan_bash_double_string(src: &str, start: usize, e: &mut Emitter<'_>) -> usiz
     n
 }
 
-fn scan_bash(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
+fn scan_bash(src: &str, words: &WordTable, start_cmd: bool, e: &mut Emitter<'_>) {
     let bytes = src.as_bytes();
     let n = bytes.len();
+    let mut state = if start_cmd {
+        BashState::Cmd
+    } else {
+        BashState::Arg
+    };
+    let mut expect_in = false;
+    let mut in_test = false;
     let mut i = 0;
     while i < n && !e.stopped() {
         let ch = bytes[i];
-        if matches!(ch, b' ' | b'\t' | b'\n' | b'\r') {
+        if matches!(ch, b' ' | b'\t' | b'\r') {
+            if state == BashState::Assign {
+                state = BashState::Cmd;
+            }
             i += 1;
+        } else if ch == b'\n' {
+            state = BashState::Cmd;
+            expect_in = false;
+            in_test = false;
+            i += 1;
+        } else if ch == b'\\'
+            && i + 1 < n
+            && (bytes[i + 1] == b'\n'
+                || (bytes[i + 1] == b'\r' && i + 2 < n && bytes[i + 2] == b'\n'))
+        {
+            if state == BashState::Assign {
+                state = BashState::Cmd;
+            }
+            i += if bytes[i + 1] == b'\r' { 3 } else { 2 };
         } else if ch == b'#' && (i == 0 || matches!(bytes[i - 1], b' ' | b'\t' | b'\n' | b';')) {
             let end = match find_byte(&bytes[i + 1..], b'\n') {
                 Some(nl) => i + 1 + nl,
@@ -113,16 +178,28 @@ fn scan_bash(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
             let mut cur = Cursor { src, pos: i };
             cur.scan_quoted(b'\'', true, true);
             e.emit(i, cur.pos, TokenKind::String);
+            if state == BashState::Cmd {
+                state = BashState::Arg;
+            }
             i = cur.pos;
         } else if ch == b'"' {
             i = scan_bash_double_string(src, i, e);
+            if state == BashState::Cmd {
+                state = BashState::Arg;
+            }
         } else if ch == b'$' && i + 1 < n && bytes[i + 1] == b'\'' {
             let mut cur = Cursor { src, pos: i + 1 };
             cur.scan_quoted(b'\'', true, false);
             e.emit(i, cur.pos, TokenKind::String);
+            if state == BashState::Cmd {
+                state = BashState::Arg;
+            }
             i = cur.pos;
         } else if ch == b'$' {
             i = scan_bash_dollar(src, i, e);
+            if state == BashState::Cmd {
+                state = BashState::Arg;
+            }
         } else if ch == b'-' && i + 1 < n && (is_ident_start(bytes[i + 1]) || bytes[i + 1] == b'-')
         {
             if i == 0 || matches!(bytes[i - 1], b' ' | b'\t') {
@@ -132,6 +209,9 @@ fn scan_bash(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
                     i += 1;
                 }
                 e.emit(s, i, TokenKind::Property);
+                if state == BashState::Cmd {
+                    state = BashState::Arg;
+                }
                 continue;
             }
             e.emit(i, i + 1, TokenKind::Operator);
@@ -139,13 +219,57 @@ fn scan_bash(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
         } else if matches!(ch, b'|' | b'&' | b'>' | b'<' | b'=' | b'!') {
             let s = i;
             i += 1;
-            while i < n && matches!(bytes[i], b'|' | b'&' | b'>' | b'<' | b'=') {
-                i += 1;
+            if ch == b'=' {
+                while i < n && bytes[i] == b'=' {
+                    i += 1;
+                }
+            } else {
+                while i < n && matches!(bytes[i], b'|' | b'&' | b'>' | b'<' | b'=') {
+                    i += 1;
+                }
             }
             e.emit(s, i, TokenKind::Operator);
+            if matches!(ch, b'|' | b'&') && !in_test {
+                state = BashState::Cmd;
+                expect_in = false;
+            } else if ch == b'!' && i == s + 1 && state == BashState::Cmd {
+                // Pipeline negation `! cmd` preserves command position.
+            } else if matches!(ch, b'>' | b'<') {
+                state = BashState::Arg;
+            }
         } else if matches!(ch, b'(' | b')' | b'{' | b'}' | b'[' | b']' | b';') {
             e.emit(i, i + 1, TokenKind::Punctuation);
             i += 1;
+            match ch {
+                b';' => {
+                    state = BashState::Cmd;
+                    expect_in = false;
+                    in_test = false;
+                }
+                b'{' => {
+                    state = BashState::Cmd;
+                    expect_in = false;
+                }
+                b'[' => {
+                    if state == BashState::Cmd {
+                        in_test = true;
+                    }
+                    state = BashState::Arg;
+                }
+                b']' => {
+                    in_test = false;
+                    state = BashState::Arg;
+                }
+                b'(' => {
+                    if state != BashState::Cmd {
+                        state = BashState::Arg;
+                    }
+                }
+                b')' | b'}' => {
+                    state = BashState::Arg;
+                }
+                _ => {}
+            }
         } else if is_digit(ch) && (i == 0 || matches!(bytes[i - 1], b' ' | b'\t' | b'=')) {
             let s = i;
             while i < n && is_digit(bytes[i]) {
@@ -153,22 +277,83 @@ fn scan_bash(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
             }
             if i == n || !is_ident_cont(bytes[i]) {
                 e.emit(s, i, TokenKind::Number);
+                if state == BashState::Cmd {
+                    state = BashState::Arg;
+                }
             }
-        } else if is_ident_start(ch) {
+        } else if state == BashState::Cmd && matches!(ch, b'.' | b'/') {
             let s = i;
             i += 1;
-            while i < n && (is_ident_cont(bytes[i]) || bytes[i] == b'-') {
+            while i < n && !is_bash_meta_or_space(bytes[i]) {
                 i += 1;
             }
-            if i < n && bytes[i] == b'=' {
+            e.emit(s, i, TokenKind::Func);
+            state = BashState::Arg;
+        } else if is_ident_start(ch) {
+            let s = i;
+            let mut has_hyphen = false;
+            i += 1;
+            while i < n && (is_ident_cont(bytes[i]) || bytes[i] == b'-') {
+                if bytes[i] == b'-' {
+                    has_hyphen = true;
+                }
+                i += 1;
+            }
+            if !has_hyphen && i < n && bytes[i] == b'=' {
                 e.emit(s, i, TokenKind::Variable);
+                if state == BashState::Cmd {
+                    state = BashState::Assign;
+                }
+            } else if state == BashState::Cmd {
+                if i < n && matches!(bytes[i], b'/' | b'.') {
+                    while i < n && !is_bash_meta_or_space(bytes[i]) {
+                        i += 1;
+                    }
+                    e.emit(s, i, TokenKind::Func);
+                    state = BashState::Arg;
+                } else {
+                    let w = &src[s..i];
+                    match words.lookup(w) {
+                        TokenKind::Keyword => {
+                            e.emit(s, i, TokenKind::Keyword);
+                            if is_bash_cmd_intro_keyword(w) {
+                                state = BashState::Cmd;
+                            } else if is_bash_expect_in_keyword(w) {
+                                state = BashState::Arg;
+                                expect_in = true;
+                            } else {
+                                state = BashState::Arg;
+                            }
+                        }
+                        TokenKind::Constant => {
+                            e.emit(s, i, TokenKind::Constant);
+                            state = BashState::Arg;
+                        }
+                        TokenKind::Func => {
+                            e.emit(s, i, TokenKind::Func);
+                        }
+                        _ => {
+                            e.emit(s, i, TokenKind::Func);
+                            state = BashState::Arg;
+                        }
+                    }
+                }
             } else {
-                let kind = words.lookup(&src[s..i]);
-                if kind != TokenKind::Plain {
-                    e.emit(s, i, kind);
+                let w = &src[s..i];
+                if expect_in && w == "in" {
+                    e.emit(s, i, TokenKind::Keyword);
+                    expect_in = false;
+                } else if matches!(w, "true" | "false")
+                    && (s == 0 || matches!(bytes[s - 1], b' ' | b'\t' | b'='))
+                    && (i == n || is_bash_meta_or_space(bytes[i]))
+                {
+                    e.emit(s, i, TokenKind::Constant);
                 }
             }
         } else {
+            if state == BashState::Cmd && !matches!(ch, b'@' | b'\\') {
+                state = BashState::Arg;
+            }
             i += 1;
         }
     }
@@ -206,12 +391,21 @@ fn scan_docker(src: &str, instrs: &WordTable, e: &mut Emitter<'_>) {
                     i += 1;
                 }
                 if instrs.lookup(&src[ws..i]) == TokenKind::Keyword {
+                    let instr = &src[ws..i];
                     e.emit(ws, i, TokenKind::Keyword);
                     while i < end && matches!(bytes[i], b' ' | b'\t') {
                         i += 1;
                     }
                     if i < end {
-                        e.embed(src, i, end, Some(bash()), TokenKind::Plain);
+                        let sub = if instr.eq_ignore_ascii_case("run")
+                            || instr.eq_ignore_ascii_case("cmd")
+                            || instr.eq_ignore_ascii_case("entrypoint")
+                        {
+                            bash()
+                        } else {
+                            bash_args()
+                        };
+                        e.embed(src, i, end, Some(sub), TokenKind::Plain);
                     }
                 }
             }
@@ -293,30 +487,47 @@ fn scan_make(src: &str, dirs: &WordTable, e: &mut Emitter<'_>) {
     }
 }
 
+fn bash_word_table() -> WordTable {
+    WordTable::new(
+        false,
+        &[
+            WordGroup {
+                kind: TokenKind::Keyword,
+                words: "break case continue coproc declare do done elif else esac exit export fi for function if in local readonly return select set then time typeset unset until while",
+            },
+            WordGroup {
+                kind: TokenKind::Func,
+                words: "builtin command doas env exec nohup sudo",
+            },
+            WordGroup {
+                kind: TokenKind::Constant,
+                words: "true false",
+            },
+        ],
+    )
+}
+
+fn bash_args() -> &'static Grammar {
+    BASH_ARGS_GRAM.get_or_init(|| {
+        let words = bash_word_table();
+        Grammar::new("bash", &[], move |src, e| {
+            scan_bash(src, &words, false, e);
+        })
+    })
+}
+
 /// Returns the Bash / Shell grammar.
 #[must_use]
 pub fn bash() -> &'static Grammar {
     BASH_GRAM.get_or_init(|| {
-        let words = WordTable::new(
-            false,
-            &[
-                WordGroup {
-                    kind: TokenKind::Keyword,
-                    words: "case coproc do done elif else esac exit export fi for function if in local readonly return select set then time until while",
-                },
-                WordGroup {
-                    kind: TokenKind::Func,
-                    words: "alias awk basename cat cd chmod chown cp curl cut dirname echo env eval exec find grep head jq kill ls mkdir mv printf ps pwd rm sed sleep sort source tail tar tee test touch tr xargs",
-                },
-                WordGroup {
-                    kind: TokenKind::Constant,
-                    words: "true false",
-                },
-            ],
-        );
-        Grammar::new("bash", &["sh", "shell", "zsh", "fish", "console"], move |src, e| {
-            scan_bash(src, &words, e);
-        })
+        let words = bash_word_table();
+        Grammar::new(
+            "bash",
+            &["sh", "shell", "zsh", "fish", "console"],
+            move |src, e| {
+                scan_bash(src, &words, true, e);
+            },
+        )
     })
 }
 
