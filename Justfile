@@ -17,6 +17,7 @@ fmt:
 
 # Run linters and format checks across all implementations
 lint:
+    tsc --noEmit
     go vet ./...
     golangci-lint run ./...
     cargo fmt --manifest-path rust/Cargo.toml --check
