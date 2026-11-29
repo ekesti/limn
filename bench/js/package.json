@@ -1,0 +1,10 @@
+{
+  "name": "limn-bench-js-compare",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "highlight.js": "latest",
+    "prismjs": "latest",
+    "shiki": "latest"
+  }
+}

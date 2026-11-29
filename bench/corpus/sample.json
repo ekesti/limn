@@ -1,0 +1,126 @@
+{
+  "schemaVersion": "2026-01",
+  "service": {
+    "name": "edge-gateway",
+    "region": "ap-northeast-1",
+    "environment": "production",
+    "replicas": 12,
+    "tlsEnabled": true,
+    "maintenanceWindow": null
+  },
+  "timeoutsMs": {
+    "connect": 1500,
+    "read": 15000,
+    "idle": 60000,
+    "gracefulShutdown": 30000
+  },
+  "rateLimiting": {
+    "enabled": true,
+    "requestsPerSecond": 2500.5,
+    "burstMultiplier": 1.75,
+    "trustedCidrs": [
+      "10.0.0.0/8",
+      "172.16.0.0/12",
+      "192.168.0.0/16"
+    ],
+    "excludedPaths": [
+      "/healthz",
+      "/readyz",
+      "/metrics"
+    ]
+  },
+  "upstreams": [
+    {
+      "id": "auth-core",
+      "endpoint": "https://auth.internal.example.com:8443",
+      "weight": 80,
+      "keepAlive": true,
+      "headers": {
+        "x-forwarded-proto": "https",
+        "x-client-name": "edge\"gateway\\v2"
+      },
+      "circuitBreaker": {
+        "failureThreshold": 5,
+        "resetTimeoutSec": 45,
+        "halfOpenProbes": 3
+      }
+    },
+    {
+      "id": "billing-api",
+      "endpoint": "https://billing.internal.example.com:8443",
+      "weight": 20,
+      "keepAlive": true,
+      "headers": {
+        "x-forwarded-proto": "https",
+        "x-idempotency-header": "Idempotency-Key"
+      },
+      "circuitBreaker": {
+        "failureThreshold": 3,
+        "resetTimeoutSec": 60,
+        "halfOpenProbes": 2
+      }
+    }
+  ],
+  "routes": [
+    {
+      "name": "token-exchange",
+      "methods": ["POST"],
+      "pathPrefix": "/api/v2/oauth/token",
+      "upstreamId": "auth-core",
+      "stripPrefix": false,
+      "cacheTtlSec": 0,
+      "tags": ["auth", "critical", "strict-audit"]
+    },
+    {
+      "name": "invoice-lookup",
+      "methods": ["GET", "HEAD"],
+      "pathPrefix": "/api/v2/invoices",
+      "upstreamId": "billing-api",
+      "stripPrefix": false,
+      "cacheTtlSec": 120,
+      "tags": ["billing", "read-only", "cacheable"]
+    },
+    {
+      "name": "catalog-search",
+      "methods": ["GET"],
+      "pathPrefix": "/api/v2/catalog",
+      "upstreamId": "billing-api",
+      "stripPrefix": true,
+      "cacheTtlSec": 300,
+      "tags": ["public", "edge-cached"]
+    }
+  ],
+  "observability": {
+    "tracing": {
+      "enabled": true,
+      "sampleRate": 0.125,
+      "exporter": "otlp-grpc",
+      "endpoint": "collector.monitoring.svc.cluster.local:4317"
+    },
+    "logging": {
+      "level": "info",
+      "format": "json",
+      "redactFields": [
+        "authorization",
+        "cookie",
+        "set-cookie",
+        "x-api-key"
+      ]
+    },
+    "metrics": {
+      "histogramBucketsMs": [1, 2.5, 5, 10, 25, 50, 100, 250, 500, 1000, 2500],
+      "includeRouteLabel": true,
+      "includeStatusClass": true
+    }
+  },
+  "featureFlags": {
+    "http3": true,
+    "zeroCopyResponse": true,
+    "experimentalCompressor": false,
+    "fallbackTheme": "tokyo-night",
+    "allowedOrigins": [
+      "https://app.example.com",
+      "https://docs.example.com"
+    ]
+  }
+}

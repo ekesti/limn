@@ -55,6 +55,14 @@ bench:
     bun run --cwd js bench
     zig build -Doptimize=ReleaseFast bench
 
+# Run cross-target and ecosystem comparison benchmarks on bench/corpus/
+bench-compare:
+    cd bench/go && go run .
+    cargo run --release --manifest-path bench/rust/Cargo.toml
+    bun run --cwd js build
+    node bench/js/bench.mjs
+    zig run -O ReleaseFast --dep limn -Mroot=bench/zig/main.zig -Mlimn=zig/src/root.zig
+
 # Run full repository verification
 check: gen-check lint test
 
