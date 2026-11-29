@@ -18,6 +18,8 @@ fmt:
 # Run linters and format checks across all implementations
 lint:
     tsc --noEmit
+    bun run --cwd js typecheck
+    bun run --cwd js build
     go vet ./...
     golangci-lint run ./...
     cargo fmt --manifest-path rust/Cargo.toml --check
@@ -32,13 +34,18 @@ test-rust:
     cargo test --manifest-path rust/Cargo.toml --all-features
     cargo test --manifest-path rust/Cargo.toml --no-default-features
 
+# Run JavaScript / TypeScript tests
+test-js:
+    bun run --cwd js test
+
 # Run tests across all implementations
-test: test-go test-rust
+test: test-go test-rust test-js
 
 # Run throughput benchmarks across all implementations
 bench:
     go test -bench=. -benchmem -benchtime=300ms ./lang ./render .
     cargo run --release --manifest-path rust/Cargo.toml --example bench
+    bun run --cwd js bench
 
 # Run full repository verification
 check: gen-check lint test

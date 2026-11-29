@@ -65,3 +65,26 @@ jobs:
       test-command: |
         cargo test --all-features
         cargo test --no-default-features
+
+  js:
+    name: JS / TypeScript
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck JS package
+        run: bunx -p typescript tsc -p js/tsconfig.json --noEmit
+
+      - name: Build standalone ESM
+        run: |
+          rm -rf js/dist
+          bun run --cwd js build:js
+          bunx -p typescript tsc -p js/tsconfig.build.json
+
+      - name: Run JS tests
+        run: bun run --cwd js test

@@ -100,6 +100,37 @@ fn main() {
 }
 ```
 
+### JavaScript / TypeScript
+
+Zero-dependency standalone ESM (`limn-hl`) with ES2022 standard JavaScript and `.d.ts` declarations, split cleanly by subpath (`limn-hl`, `limn-hl/cursor`, `limn-hl/detect`, `limn-hl/lang`, `limn-hl/render`, `limn-hl/theme`) for bundler tree-shaking. Token `start` / `end` offsets use native UTF-16 code units matching `String.prototype.slice`.
+
+```sh
+npm install limn-hl
+```
+
+```ts
+import { eachToken, kindName } from "limn-hl";
+import { detect } from "limn-hl/detect";
+import { all, ts } from "limn-hl/lang";
+import { ansi, css, html } from "limn-hl/render";
+import { githubDark, tokyoNight } from "limn-hl/theme";
+
+const src = "export function hello(name: string) { return `hi ${name}` }\n";
+
+// Stream tokens directly into a callback, or reuse an array via tokenizeInto.
+eachToken(src, ts(), undefined, (tok) => {
+  console.log(
+    `[${tok.start}:${tok.end}] ${kindName(tok.kind)} ${src.slice(tok.start, tok.end)}`,
+  );
+});
+
+const reg = all();
+const lang = detect(src);
+const outHtml = html(reg, src, { lang, theme: githubDark });
+const outCss = css(githubDark, "");
+const outAnsi = ansi(reg, src, lang, tokyoNight);
+```
+
 ## Supported Languages (59)
 
 `asm` (`s`, `nasm`, `assembly`), `astro`, `bash` (`sh`, `shell`, `zsh`, `fish`, `console`), `bat` (`cmd`, `batch`), `c` (`h`), `cmake`, `cpp` (`c++`, `cc`, `cxx`, `hpp`), `cs` (`csharp`, `c#`), `css`, `dart`, `diff` (`patch`), `docker` (`dockerfile`), `gleam`, `glsl` (`vert`, `frag`), `go` (`golang`), `graphql` (`gql`), `groovy` (`gradle`), `hcl` (`terraform`, `tf`), `html` (`htm`), `http`, `ini` (`conf`, `cfg`, `properties`, `dotenv`, `env`), `java`, `js` (`javascript`, `mjs`, `cjs`), `json` (`jsonc`, `json5`, `jsonl`, `ndjson`), `jsx`, `kt` (`kotlin`, `kts`), `log` (`logs`), `lua`, `make` (`makefile`, `mk`), `md` (`markdown`), `mermaid` (`mmd`), `nginx` (`nginxconf`), `nix`, `php`, `plain` (`text`, `txt`), `powershell` (`ps1`, `pwsh`), `prisma`, `proto` (`protobuf`), `py` (`python`, `python3`), `r`, `rb` (`ruby`), `regex` (`regexp`), `rs` (`rust`), `scala` (`sc`), `scss` (`sass`, `less`), `solidity` (`sol`), `sql` (`postgres`, `postgresql`, `sqlite`, `mysql`), `svelte`, `swift`, `tex` (`latex`), `toml`, `ts` (`typescript`, `mts`, `cts`), `tsx`, `typst` (`typ`), `vue`, `wgsl`, `xml` (`svg`, `plist`), `yaml` (`yml`), `zig`.
@@ -108,7 +139,7 @@ fn main() {
 
 `default`, `dark`, `atom-dark`, `catppuccin-latte`, `catppuccin-mocha`, `dracula`, `everforest-dark`, `everforest-light`, `geist-dark`, `geist-light`, `github-dark`, `github-dim`, `github-light`, `gruvbox-dark`, `gruvbox-light`, `monokai`, `night-owl`, `nord`, `one-light`, `solarized-dark`, `solarized-light`, `tokyo-night`, `vesper`, `vscode-dark-modern`, `vscode-light-modern`.
 
-Target-language identifier names are derived mechanically from the kebab-case theme name (for example, `tokyo-night` becomes `TokyoNight` in Go and `TOKYO_NIGHT` in Rust).
+Target-language identifier names are derived mechanically from the kebab-case theme name (for example, `tokyo-night` becomes `TokyoNight` in Go, `TOKYO_NIGHT` in Rust, and `tokyoNight` in JavaScript / TypeScript; `default` becomes `defaultTheme` in JS/TS).
 
 ## Development
 
@@ -116,6 +147,7 @@ Target-language identifier names are derived mechanically from the kebab-case th
 - `fixtures/` - shared token, detection, and render golden suites
 - `*.go`, `cursor/`, `lang/`, `theme/`, `render/` - Go implementation and CLI
 - `rust/` - Rust implementation (`limn-hl`)
+- `js/` - JavaScript / TypeScript implementation (`limn-hl`)
 
 ```sh
 just gen    # regenerate theme and language files from spec/
