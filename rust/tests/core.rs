@@ -1,4 +1,7 @@
-use limn::machine::{CommentFlags, State, StateFlags, StateRule, new_state_grammar};
+use limn::cursor::{
+    Cursor, emit_comment_with_todo, has_call_paren, is_digit, is_ident_cont, is_ident_start,
+    scan_number,
+};
 use limn::{
     Grammar, Registry, Token, TokenKind, WordGroup, WordTable, each_token, each_token_while,
     split_lines, tokenize, tokenize_into,
@@ -42,7 +45,7 @@ fn assert_valid_partition(label: &str, src: &str, toks: &[Token]) {
 }
 
 #[test]
-fn custom_state_machine_and_registry_ops() {
+fn custom_grammar_and_registry_ops() {
     let words = WordTable::new(
         false,
         &[WordGroup {
@@ -50,21 +53,35 @@ fn custom_state_machine_and_registry_ops() {
             words: "let return",
         }],
     );
-    let mini = new_state_grammar(
-        "mini",
-        vec![State {
-            flags: StateFlags::WHITESPACE
-                .with(StateFlags::NUMBERS)
-                .with(StateFlags::PUNCT)
-                .with(StateFlags::OPERATORS)
-                .with(StateFlags::IDENT_ENABLED)
-                .with(StateFlags::IDENT_CALLS),
-            words: Some(std::sync::Arc::new(words)),
-            rules: vec![StateRule::block_comment("/*", "*/", CommentFlags::TODO)],
-            ..State::new()
-        }],
-        &["mn"],
-    );
+    let mini = Grammar::new("mini", &["mn"], move |src, e| {
+        let bytes = src.as_bytes();
+        let mut cur = Cursor::new(src);
+        while !cur.eof() {
+            let start = cur.pos;
+            let b = bytes[start];
+            if b == b'/' && cur.peek_at(1) == b'*' {
+                cur.advance(2);
+                cur.scan_until("*/");
+                emit_comment_with_todo(src, start, cur.pos, e);
+            } else if is_ident_start(b) {
+                cur.advance(1);
+                while cur.pos < bytes.len() && is_ident_cont(bytes[cur.pos]) {
+                    cur.advance(1);
+                }
+                let kind = words.lookup(&src[start..cur.pos]);
+                if kind != TokenKind::Plain {
+                    e.emit(start, cur.pos, kind);
+                } else if has_call_paren(src, cur.pos) {
+                    e.emit(start, cur.pos, TokenKind::Func);
+                }
+            } else if is_digit(b) {
+                cur.pos = scan_number(src, start);
+                e.emit(start, cur.pos, TokenKind::Number);
+            } else {
+                cur.advance(1);
+            }
+        }
+    });
 
     let reg = Registry::new([mini]);
     assert!(reg.lookup("MN").is_some());

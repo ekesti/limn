@@ -13,7 +13,6 @@ mod engine;
     feature = "lang-shell",
 ))]
 pub mod lang;
-pub mod machine;
 #[cfg(feature = "render")]
 pub mod render;
 #[cfg(feature = "themes")]
