@@ -380,7 +380,7 @@ impl CodeSpec for Rb {
 #[cfg(feature = "lang-scripting")]
 /// Returns the rb grammar.
 #[must_use]
-pub fn ruby() -> &'static Grammar {
+pub fn rb() -> &'static Grammar {
     static GRAM: OnceLock<Grammar> = OnceLock::new();
     GRAM.get_or_init(build_code_grammar::<Rb>)
 }

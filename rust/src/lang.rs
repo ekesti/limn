@@ -15,7 +15,6 @@ mod clike;
 #[cfg(any(
     feature = "lang-clike",
     feature = "lang-data",
-    feature = "lang-js",
     feature = "lang-scripting"
 ))]
 mod code;
@@ -27,6 +26,13 @@ mod js;
 mod markup;
 #[cfg(feature = "lang-scripting")]
 mod scripting;
+#[cfg(any(
+    feature = "lang-clike",
+    feature = "lang-data",
+    feature = "lang-js",
+    feature = "lang-scripting"
+))]
+mod shared;
 #[cfg(feature = "lang-shell")]
 mod shell;
 #[cfg(any(
@@ -41,9 +47,9 @@ pub use data::{ini, json, toml, yaml};
 #[cfg(feature = "lang-js")]
 pub use js::{js, jsx, ts, tsx};
 #[cfg(feature = "lang-markup")]
-pub use markup::{astro, css, html, markdown, mermaid, scss, svelte, tex, typst, vue, xml};
+pub use markup::{astro, css, html, md, mermaid, scss, svelte, tex, typst, vue, xml};
 #[cfg(feature = "lang-scripting")]
-pub use scripting::python;
+pub use scripting::py;
 #[cfg(feature = "lang-shell")]
 pub use shell::{asm, bash, bat, diff, docker, http, log, make, plain, powershell, regex};
 #[cfg(feature = "lang-clike")]
@@ -54,7 +60,7 @@ pub use specs_gen::{
 #[cfg(feature = "lang-data")]
 pub use specs_gen::{cmake, graphql, hcl, nginx, prisma, proto};
 #[cfg(feature = "lang-scripting")]
-pub use specs_gen::{lua, nix, r, ruby};
+pub use specs_gen::{lua, nix, r, rb};
 
 static ALL_REG: OnceLock<Registry> = OnceLock::new();
 
@@ -112,7 +118,7 @@ pub fn all() -> &'static Registry {
             grammars.push(astro().clone());
             grammars.push(css().clone());
             grammars.push(html().clone());
-            grammars.push(markdown().clone());
+            grammars.push(md().clone());
             grammars.push(mermaid().clone());
             grammars.push(scss().clone());
             grammars.push(svelte().clone());
@@ -125,9 +131,9 @@ pub fn all() -> &'static Registry {
         {
             grammars.push(lua().clone());
             grammars.push(nix().clone());
-            grammars.push(python().clone());
+            grammars.push(py().clone());
             grammars.push(r().clone());
-            grammars.push(ruby().clone());
+            grammars.push(rb().clone());
         }
         #[cfg(feature = "lang-shell")]
         {

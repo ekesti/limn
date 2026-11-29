@@ -1,6 +1,6 @@
 mod python;
 
-pub use python::python;
+pub use python::py;
 
 use crate::cursor::{
     Cursor, emit_comment_with_todo, find_byte, find_bytes, is_ident_cont, is_ident_start,

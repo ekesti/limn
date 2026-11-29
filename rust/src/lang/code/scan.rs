@@ -1,7 +1,8 @@
-use super::{CodeSpec, Interpolation, SpecTables, scan_string_delim_flags, try_prefix_ident};
+use super::{CodeSpec, Interpolation, SpecTables, try_prefix_ident};
 use crate::cursor::{
     Cursor, emit_comment_with_todo, find_byte, has_call_paren, is_digit, scan_escape, scan_number,
 };
+use crate::lang::shared::{STR_ESCAPES, STR_MULTILINE, STR_RAW, scan_string_delim};
 use crate::{Emitter, TokenKind, WordTable};
 
 #[derive(Copy, Clone, PartialEq, Eq)]
@@ -35,9 +36,8 @@ pub fn scan_code<S: CodeSpec>(
     let mut mode = CodeMode::Root;
     let mut i = 0usize;
     let mut line_start = true;
-    let check_stop = e.can_stop_early();
 
-    while i < n && (!check_stop || !e.stopped()) {
+    while i < n && !e.stopped() {
         match mode {
             CodeMode::AfterDot => {
                 let mut j = i;
@@ -310,15 +310,14 @@ pub fn scan_code<S: CodeSpec>(
                                     mode = next_mode;
                                 }
                             } else {
-                                i = scan_string_delim_flags(
-                                    src,
-                                    i,
-                                    &[ch, ch, ch],
-                                    true,
-                                    SpecTables::<S>::IS_RAW[ch as usize],
-                                    S::STRING_ESCAPES,
-                                    e,
-                                );
+                                let flags = STR_MULTILINE
+                                    | if SpecTables::<S>::IS_RAW[ch as usize] {
+                                        STR_RAW
+                                    } else {
+                                        0
+                                    }
+                                    | if S::STRING_ESCAPES { STR_ESCAPES } else { 0 };
+                                i = scan_string_delim(src, i, i + 3, &[ch, ch, ch], flags, e);
                                 line_start = i > 0 && bytes[i - 1] == b'\n';
                             }
                             continue;
@@ -338,15 +337,16 @@ pub fn scan_code<S: CodeSpec>(
                                 mode = next_mode;
                             }
                         } else {
-                            i = scan_string_delim_flags(
-                                src,
-                                i,
-                                &[ch],
-                                SpecTables::<S>::IS_MULTI[ch as usize],
-                                SpecTables::<S>::IS_RAW[ch as usize],
-                                S::STRING_ESCAPES,
-                                e,
-                            );
+                            let flags = if SpecTables::<S>::IS_MULTI[ch as usize] {
+                                STR_MULTILINE
+                            } else {
+                                0
+                            } | if SpecTables::<S>::IS_RAW[ch as usize] {
+                                STR_RAW
+                            } else {
+                                0
+                            } | if S::STRING_ESCAPES { STR_ESCAPES } else { 0 };
+                            i = scan_string_delim(src, i, i + 1, &[ch], flags, e);
                             line_start = i > 0 && bytes[i - 1] == b'\n';
                         }
                         continue;

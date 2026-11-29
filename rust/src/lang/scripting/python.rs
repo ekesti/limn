@@ -4,7 +4,8 @@ use crate::cursor::{
     emit_comment_with_todo, find_byte, find_bytes, has_call_paren, is_digit, is_ident_cont,
     is_ident_start, scan_escape, scan_number,
 };
-use crate::lang::code::{build_word_table, scan_escaped_delim_string, try_prefix_ident};
+use crate::lang::code::try_prefix_ident;
+use crate::lang::shared::{STR_ESCAPES, STR_MULTILINE, build_word_table, scan_string_delim};
 use crate::{Emitter, Grammar, TokenKind, WordTable};
 
 static PY_GRAM: OnceLock<Grammar> = OnceLock::new();
@@ -118,7 +119,8 @@ fn try_py_prefixed_str(
             e.emit(pos, end, TokenKind::String);
             return Some((end, None));
         }
-        let end = scan_escaped_delim_string(src, pos, body_start, close_delim, triple, true, e);
+        let flags = STR_ESCAPES | if triple { STR_MULTILINE } else { 0 };
+        let end = scan_string_delim(src, pos, body_start, close_delim.as_bytes(), flags, e);
         return Some((end, None));
     }
     e.emit(pos, body_start, TokenKind::String);
@@ -143,9 +145,8 @@ fn scan_python(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
     let mut sp = 0usize;
     let mut mode = PyMode::Root;
     let mut i = 0usize;
-    let check_stop = e.can_stop_early();
 
-    while i < n && (!check_stop || !e.stopped()) {
+    while i < n && !e.stopped() {
         match mode {
             PyMode::AfterDot => {
                 while i < n && matches!(bytes[i], b' ' | b'\t' | b'\n' | b'\r') {
@@ -326,11 +327,16 @@ fn scan_python(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
                     }
                     b'"' | b'\'' => {
                         if i + 2 < n && bytes[i + 1] == ch && bytes[i + 2] == ch {
-                            let delim = &src[i..i + 3];
-                            i = scan_escaped_delim_string(src, i, i + 3, delim, true, true, e);
+                            i = scan_string_delim(
+                                src,
+                                i,
+                                i + 3,
+                                &[ch, ch, ch],
+                                STR_MULTILINE | STR_ESCAPES,
+                                e,
+                            );
                         } else {
-                            let delim = &src[i..i + 1];
-                            i = scan_escaped_delim_string(src, i, i + 1, delim, false, true, e);
+                            i = scan_string_delim(src, i, i + 1, &[ch], STR_ESCAPES, e);
                         }
                     }
                     b'@' => {
@@ -421,7 +427,7 @@ fn scan_python(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
 
 /// Returns the Python grammar.
 #[must_use]
-pub fn python() -> &'static Grammar {
+pub fn py() -> &'static Grammar {
     static WORDS: OnceLock<WordTable> = OnceLock::new();
     PY_GRAM.get_or_init(|| {
         let words = WORDS.get_or_init(|| {

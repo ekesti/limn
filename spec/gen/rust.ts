@@ -2,16 +2,6 @@ import { ALL_LANGS, CODE_LANGS, type InterpolationKind, type LangGroup } from ".
 import { THEMES, TOKEN_KEYS } from "../themes.ts";
 import { type GeneratedFile, HEADER, pascalCase, runFormatter, screamingSnake } from "./common.ts";
 
-const RUST_FN_OVERRIDES: Readonly<Record<string, string>> = {
-  md: "markdown",
-  py: "python",
-  rb: "ruby",
-};
-
-function rustFuncName(name: string): string {
-  return RUST_FN_OVERRIDES[name] ?? name;
-}
-
 const RUST_INTERP_NAMES: Readonly<Record<InterpolationKind, string>> = {
   dollarBrace: "Interpolation::DollarBrace",
   hashBrace: "Interpolation::HashBrace",
@@ -163,7 +153,7 @@ function renderRustLangs(): string {
       cfg,
       `/// Returns the ${lang.name} grammar.`,
       "#[must_use]",
-      `pub fn ${rustFuncName(lang.name)}() -> &'static Grammar {`,
+      `pub fn ${lang.name}() -> &'static Grammar {`,
       "    static GRAM: OnceLock<Grammar> = OnceLock::new();",
       `    GRAM.get_or_init(build_code_grammar::<${typeName}>)`,
       "}",
@@ -197,7 +187,6 @@ function renderRustRegistry(): string {
     '#[cfg(any(',
     '    feature = "lang-clike",',
     '    feature = "lang-data",',
-    '    feature = "lang-js",',
     '    feature = "lang-scripting"',
     "))]",
     "mod code;",
@@ -209,6 +198,13 @@ function renderRustRegistry(): string {
     "mod markup;",
     '#[cfg(feature = "lang-scripting")]',
     "mod scripting;",
+    '#[cfg(any(',
+    '    feature = "lang-clike",',
+    '    feature = "lang-data",',
+    '    feature = "lang-js",',
+    '    feature = "lang-scripting"',
+    "))]",
+    "mod shared;",
     '#[cfg(feature = "lang-shell")]',
     "mod shell;",
     "#[cfg(any(",
@@ -225,7 +221,7 @@ function renderRustRegistry(): string {
     const fns = ALL_LANGS
       .filter((l) => l.group === group)
       .map((l) => {
-        const fn = rustFuncName(l.name);
+        const fn = l.name;
         const mod = codeSet.has(l.name) ? "specs_gen" : group;
         return { fn, mod };
       });
@@ -256,7 +252,7 @@ function renderRustRegistry(): string {
   for (const group of groups) {
     const fns = ALL_LANGS
       .filter((l) => l.group === group)
-      .map((l) => rustFuncName(l.name))
+      .map((l) => l.name)
       .sort();
     lines.push(`        #[cfg(feature = "lang-${group}")]`, "        {");
     for (const fn of fns) {

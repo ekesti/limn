@@ -1,6 +1,5 @@
 use std::sync::OnceLock;
 
-use super::css::{css, scss};
 use crate::cursor::{Cursor, emit_comment_with_todo, find_bytes, is_ident_cont};
 use crate::{Emitter, Grammar, TokenKind};
 
@@ -26,28 +25,6 @@ impl MarkupConfig {
 
     const fn has(self, flag: u8) -> bool {
         (self.flags & flag) != 0
-    }
-}
-
-fn js_grammar_opt() -> Option<&'static Grammar> {
-    #[cfg(feature = "lang-js")]
-    {
-        Some(crate::lang::js::js())
-    }
-    #[cfg(not(feature = "lang-js"))]
-    {
-        None
-    }
-}
-
-fn ts_grammar_opt() -> Option<&'static Grammar> {
-    #[cfg(feature = "lang-js")]
-    {
-        Some(crate::lang::js::ts())
-    }
-    #[cfg(not(feature = "lang-js"))]
-    {
-        None
     }
 }
 
@@ -155,13 +132,8 @@ fn scan_html_tag(src: &str, pos: usize, cfg: MarkupConfig, e: &mut Emitter<'_>) 
             cur.pos += 1;
             let closed = cur.scan_balanced(b'{', b'}', true);
             let expr_end = if closed { cur.pos - 1 } else { cur.pos };
-            e.embed(
-                src,
-                open_pos + 1,
-                expr_end,
-                js_grammar_opt(),
-                TokenKind::Plain,
-            );
+            let sub = e.lookup("js");
+            e.embed(src, open_pos + 1, expr_end, sub, TokenKind::Plain);
             if closed {
                 e.emit(expr_end, cur.pos, TokenKind::Punctuation);
             }
@@ -208,13 +180,8 @@ fn scan_html_tag(src: &str, pos: usize, cfg: MarkupConfig, e: &mut Emitter<'_>) 
                     cur.pos += 1;
                     let closed = cur.scan_balanced(b'{', b'}', true);
                     let expr_end = if closed { cur.pos - 1 } else { cur.pos };
-                    e.embed(
-                        src,
-                        open_pos + 1,
-                        expr_end,
-                        js_grammar_opt(),
-                        TokenKind::Plain,
-                    );
+                    let sub = e.lookup("js");
+                    e.embed(src, open_pos + 1, expr_end, sub, TokenKind::Plain);
                     if closed {
                         e.emit(expr_end, cur.pos, TokenKind::Punctuation);
                     }
@@ -234,29 +201,30 @@ fn scan_html_tag(src: &str, pos: usize, cfg: MarkupConfig, e: &mut Emitter<'_>) 
 
     if cfg.has(MarkupConfig::HTML_MODE) && !is_close && !self_closing {
         let embedded = if tag_name.eq_ignore_ascii_case("script") {
-            let sub = if lang_attr.eq_ignore_ascii_case("ts")
+            let sub_lang = if lang_attr.eq_ignore_ascii_case("ts")
                 || lang_attr.eq_ignore_ascii_case("typescript")
             {
-                ts_grammar_opt()
+                "ts"
             } else {
-                js_grammar_opt()
+                "js"
             };
-            Some((b"</script".as_slice(), sub))
+            Some((b"</script".as_slice(), sub_lang))
         } else if tag_name.eq_ignore_ascii_case("style") {
-            let sub = if lang_attr.eq_ignore_ascii_case("scss")
+            let sub_lang = if lang_attr.eq_ignore_ascii_case("scss")
                 || lang_attr.eq_ignore_ascii_case("sass")
                 || lang_attr.eq_ignore_ascii_case("less")
             {
-                scss()
+                "scss"
             } else {
-                css()
+                "css"
             };
-            Some((b"</style".as_slice(), Some(sub)))
+            Some((b"</style".as_slice(), sub_lang))
         } else {
             None
         };
 
-        if let Some((close_tag, sub)) = embedded {
+        if let Some((close_tag, sub_lang)) = embedded {
+            let sub = e.lookup(sub_lang);
             let body_start = cur.pos;
             if let Some(close_start) = find_closing_tag_fold(bytes, body_start, close_tag) {
                 e.embed(src, body_start, close_start, sub, TokenKind::Plain);
@@ -287,19 +255,14 @@ fn scan_markup(src: &str, cfg: MarkupConfig, e: &mut Emitter<'_>) {
         if body_start < n && bytes[body_start] == b'\n' {
             body_start += 1;
         }
+        let ts = e.lookup("ts");
         if let Some(close_idx) = find_bytes(&bytes[body_start..], b"\n---") {
             let body_end = body_start + close_idx + 1;
-            e.embed(
-                src,
-                body_start,
-                body_end,
-                ts_grammar_opt(),
-                TokenKind::Plain,
-            );
+            e.embed(src, body_start, body_end, ts, TokenKind::Plain);
             e.emit(body_end, body_end + 3, TokenKind::Section);
             i = body_end + 3;
         } else {
-            e.embed(src, body_start, n, ts_grammar_opt(), TokenKind::Plain);
+            e.embed(src, body_start, n, ts, TokenKind::Plain);
             return;
         }
     }
@@ -311,13 +274,8 @@ fn scan_markup(src: &str, cfg: MarkupConfig, e: &mut Emitter<'_>) {
                 e.emit(i, i + 2, TokenKind::Punctuation);
                 let expr_start = i + 2;
                 let expr_end = expr_start + close_idx;
-                e.embed(
-                    src,
-                    expr_start,
-                    expr_end,
-                    js_grammar_opt(),
-                    TokenKind::Plain,
-                );
+                let sub = e.lookup("js");
+                e.embed(src, expr_start, expr_end, sub, TokenKind::Plain);
                 e.emit(expr_end, expr_end + 2, TokenKind::Punctuation);
                 i = expr_end + 2;
                 continue;
@@ -338,13 +296,15 @@ fn scan_markup(src: &str, cfg: MarkupConfig, e: &mut Emitter<'_>) {
                     kw_end += 1;
                 }
                 e.emit(kw_start, kw_end, TokenKind::Keyword);
-                e.embed(src, kw_end, expr_end, js_grammar_opt(), TokenKind::Plain);
+                let sub = e.lookup("js");
+                e.embed(src, kw_end, expr_end, sub, TokenKind::Plain);
                 if closed {
                     e.emit(expr_end, cur.pos, TokenKind::Punctuation);
                 }
             } else {
                 e.emit(i, i + 1, TokenKind::Punctuation);
-                e.embed(src, i + 1, expr_end, js_grammar_opt(), TokenKind::Plain);
+                let sub = e.lookup("js");
+                e.embed(src, i + 1, expr_end, sub, TokenKind::Plain);
                 if closed {
                     e.emit(expr_end, cur.pos, TokenKind::Punctuation);
                 }

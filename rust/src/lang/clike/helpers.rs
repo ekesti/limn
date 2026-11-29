@@ -1,5 +1,5 @@
 use crate::cursor::{Cursor, find_byte, find_bytes, is_ident_cont, is_ident_start, scan_escape};
-use crate::lang::code::scan_escaped_delim_string;
+use crate::lang::shared::{STR_ESCAPES, STR_MULTILINE, scan_string_delim};
 use crate::{Emitter, Grammar, TokenKind};
 
 pub fn scan_c_preprocessor(
@@ -102,13 +102,12 @@ pub fn try_rust_string(src: &str, pos: usize, e: &mut Emitter<'_>) -> Option<usi
         return None;
     }
     if bytes[pos] != b'r' && p == pos + 1 && bytes[p] == b'"' {
-        return Some(scan_escaped_delim_string(
+        return Some(scan_string_delim(
             src,
             pos,
             p + 1,
-            "\"",
-            true,
-            true,
+            b"\"",
+            STR_MULTILINE | STR_ESCAPES,
             e,
         ));
     }
@@ -164,15 +163,7 @@ pub fn scan_rust_lifetime_or_char(src: &str, pos: usize, e: &mut Emitter<'_>) ->
             e.emit(esc_end, end, TokenKind::String);
             return Some(end);
         }
-        return Some(scan_escaped_delim_string(
-            src,
-            pos,
-            pos + 1,
-            "'",
-            false,
-            true,
-            e,
-        ));
+        return Some(scan_string_delim(src, pos, pos + 1, b"'", STR_ESCAPES, e));
     }
     for k in 1..=4 {
         if pos + 1 + k >= n || bytes[pos + 1 + k] == b'\n' {

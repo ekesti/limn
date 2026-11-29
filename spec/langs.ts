@@ -518,6 +518,7 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
   },
 ];
 
+/** Handwritten in every implementation */
 export const CUSTOM_LANGS: readonly LangMeta[] = [
   { name: "asm", group: "shell", extensions: ["asm", "s", "nasm"] },
   { name: "astro", group: "markup", extensions: ["astro"] },

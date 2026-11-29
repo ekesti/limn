@@ -279,6 +279,6 @@ fn scan_markdown(src: &str, e: &mut Emitter<'_>) {
 
 /// Returns the Markdown grammar (including fenced code block embedding).
 #[must_use]
-pub fn markdown() -> &'static Grammar {
+pub fn md() -> &'static Grammar {
     MD_GRAM.get_or_init(|| Grammar::new("md", &["markdown"], scan_markdown))
 }

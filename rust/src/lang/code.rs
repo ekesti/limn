@@ -1,36 +1,9 @@
-#[cfg(any(
-    feature = "lang-clike",
-    feature = "lang-scripting",
-    feature = "lang-data"
-))]
 mod scan;
 
-#[cfg(any(
-    feature = "lang-clike",
-    feature = "lang-scripting",
-    feature = "lang-data"
-))]
 pub use scan::scan_code;
 
-#[cfg(any(
-    feature = "lang-js",
-    feature = "lang-clike",
-    feature = "lang-scripting",
-    feature = "lang-data"
-))]
-use crate::cursor::{find_byte, find_bytes, scan_escape};
-#[cfg(any(
-    feature = "lang-clike",
-    feature = "lang-scripting",
-    feature = "lang-data"
-))]
+use super::shared::build_word_table;
 use crate::cursor::{is_ident_cont, is_ident_start};
-#[cfg(any(
-    feature = "lang-js",
-    feature = "lang-clike",
-    feature = "lang-scripting",
-    feature = "lang-data"
-))]
 use crate::{Emitter, TokenKind, WordGroup, WordTable};
 
 #[allow(dead_code)]
@@ -41,11 +14,6 @@ pub enum Interpolation {
     BackslashParen,
 }
 
-#[cfg(any(
-    feature = "lang-clike",
-    feature = "lang-scripting",
-    feature = "lang-data"
-))]
 pub trait CodeSpec: CustomScanner + 'static {
     const NAME: &'static str;
     const ALIASES: &'static [&'static str] = &[];
@@ -72,11 +40,6 @@ pub trait CodeSpec: CustomScanner + 'static {
     const PREFIX_IDENT_CONT: &'static [u8] = b"";
 }
 
-#[cfg(any(
-    feature = "lang-clike",
-    feature = "lang-scripting",
-    feature = "lang-data"
-))]
 pub trait CustomScanner: 'static {
     const LEAD_BYTES: &'static [u8] = b"";
 
@@ -86,11 +49,6 @@ pub trait CustomScanner: 'static {
     }
 }
 
-#[cfg(any(
-    feature = "lang-clike",
-    feature = "lang-scripting",
-    feature = "lang-data"
-))]
 const fn contains_byte(slice: &[u8], b: u8) -> bool {
     let mut i = 0;
     while i < slice.len() {
@@ -102,18 +60,8 @@ const fn contains_byte(slice: &[u8], b: u8) -> bool {
     false
 }
 
-#[cfg(any(
-    feature = "lang-clike",
-    feature = "lang-scripting",
-    feature = "lang-data"
-))]
 struct SpecTables<S: CodeSpec>(core::marker::PhantomData<S>);
 
-#[cfg(any(
-    feature = "lang-clike",
-    feature = "lang-scripting",
-    feature = "lang-data"
-))]
 impl<S: CodeSpec> SpecTables<S> {
     const HAS_TYPE_AFTER_KEYWORDS: bool = !S::TYPE_AFTER_KEYWORDS.is_empty();
 
@@ -306,45 +254,6 @@ impl<S: CodeSpec> SpecTables<S> {
     };
 }
 
-#[cfg(any(
-    feature = "lang-js",
-    feature = "lang-clike",
-    feature = "lang-scripting",
-    feature = "lang-data"
-))]
-pub fn build_word_table(
-    keywords: &str,
-    types: &str,
-    constants: &str,
-    case_insensitive: bool,
-) -> WordTable {
-    let mut groups = Vec::with_capacity(3);
-    if !keywords.is_empty() {
-        groups.push(WordGroup {
-            kind: TokenKind::Keyword,
-            words: keywords,
-        });
-    }
-    if !types.is_empty() {
-        groups.push(WordGroup {
-            kind: TokenKind::Type,
-            words: types,
-        });
-    }
-    if !constants.is_empty() {
-        groups.push(WordGroup {
-            kind: TokenKind::Constant,
-            words: constants,
-        });
-    }
-    WordTable::new(case_insensitive, &groups)
-}
-
-#[cfg(any(
-    feature = "lang-clike",
-    feature = "lang-scripting",
-    feature = "lang-data"
-))]
 pub fn build_code_grammar<S: CodeSpec>() -> crate::Grammar {
     let words = build_word_table(S::KEYWORDS, S::TYPES, S::CONSTANTS, S::CASE_INSENSITIVE);
     let type_after = (!S::TYPE_AFTER_KEYWORDS.is_empty()).then(|| {
@@ -361,11 +270,6 @@ pub fn build_code_grammar<S: CodeSpec>() -> crate::Grammar {
     })
 }
 
-#[cfg(any(
-    feature = "lang-clike",
-    feature = "lang-data",
-    feature = "lang-scripting"
-))]
 #[inline]
 pub fn try_prefix_ident(
     src: &str,
@@ -391,132 +295,4 @@ pub fn try_prefix_ident(
     }
     e.emit(pos, end, kind);
     Some(end)
-}
-
-#[cfg(any(
-    feature = "lang-js",
-    feature = "lang-clike",
-    feature = "lang-scripting",
-    feature = "lang-data"
-))]
-fn scan_string_delim_body(
-    src: &str,
-    start: usize,
-    body_pos: usize,
-    close_b: &[u8],
-    flags: u8,
-    e: &mut Emitter<'_>,
-) -> usize {
-    let multiline = (flags & 1) != 0;
-    let raw = (flags & 2) != 0;
-    let escapes = (flags & 4) != 0;
-    let bytes = src.as_bytes();
-    let n = bytes.len();
-
-    if raw {
-        if close_b.len() == 1 {
-            if let Some(idx) = find_byte(&bytes[body_pos..], close_b[0]) {
-                let mut end = body_pos + idx + 1;
-                if !multiline && let Some(nl) = find_byte(&bytes[body_pos..body_pos + idx], b'\n') {
-                    end = body_pos + nl;
-                }
-                e.emit(start, end, TokenKind::String);
-                return end;
-            }
-        } else if let Some(idx) = find_bytes(&bytes[body_pos..], close_b) {
-            let end = body_pos + idx + close_b.len();
-            e.emit(start, end, TokenKind::String);
-            return end;
-        }
-        let mut end = n;
-        if !multiline && let Some(nl) = find_byte(&bytes[body_pos..], b'\n') {
-            end = body_pos + nl;
-        }
-        e.emit(start, end, TokenKind::String);
-        return end;
-    }
-
-    let mut i = body_pos;
-    let mut seg_start = start;
-    while i < n {
-        let ch = bytes[i];
-        if ch == b'\n' && !multiline {
-            e.emit(seg_start, i, TokenKind::String);
-            return i;
-        }
-        if close_b.len() == 1 {
-            if ch == close_b[0] {
-                i += 1;
-                e.emit(seg_start, i, TokenKind::String);
-                return i;
-            }
-        } else if bytes[i..].starts_with(close_b) {
-            i += close_b.len();
-            e.emit(seg_start, i, TokenKind::String);
-            return i;
-        }
-        if ch == b'\\' {
-            let esc_end = scan_escape(src, i);
-            if escapes {
-                if i > seg_start {
-                    e.emit(seg_start, i, TokenKind::String);
-                }
-                e.emit(i, esc_end, TokenKind::Escape);
-                seg_start = esc_end;
-            }
-            i = esc_end;
-            continue;
-        }
-        i += 1;
-    }
-    e.emit(seg_start, n, TokenKind::String);
-    n
-}
-
-#[cfg(any(
-    feature = "lang-clike",
-    feature = "lang-scripting",
-    feature = "lang-data"
-))]
-fn scan_string_delim_flags(
-    src: &str,
-    start: usize,
-    close_b: &[u8],
-    multiline: bool,
-    raw: bool,
-    escapes: bool,
-    e: &mut Emitter<'_>,
-) -> usize {
-    scan_string_delim_body(
-        src,
-        start,
-        start + close_b.len(),
-        close_b,
-        u8::from(multiline) | (u8::from(raw) << 1) | (u8::from(escapes) << 2),
-        e,
-    )
-}
-
-#[cfg(any(
-    feature = "lang-js",
-    feature = "lang-clike",
-    feature = "lang-scripting"
-))]
-pub fn scan_escaped_delim_string(
-    src: &str,
-    start: usize,
-    body_pos: usize,
-    close_delim: &str,
-    multiline: bool,
-    escapes: bool,
-    e: &mut Emitter<'_>,
-) -> usize {
-    scan_string_delim_body(
-        src,
-        start,
-        body_pos,
-        close_delim.as_bytes(),
-        u8::from(multiline) | (u8::from(escapes) << 2),
-        e,
-    )
 }

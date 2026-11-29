@@ -11,7 +11,7 @@ use crate::cursor::{
     Cursor, emit_comment_with_todo, find_byte, is_digit, is_ident_cont, is_ident_start,
     scan_escape, scan_number,
 };
-use crate::lang::code::{build_word_table, scan_escaped_delim_string};
+use crate::lang::shared::{STR_ESCAPES, build_word_table, scan_string_delim};
 use crate::{Emitter, Grammar, TokenKind, WordTable};
 
 const JS_KEYWORDS: &str = "as async await break case catch class const continue debugger default delete do else enum export extends finally for from function get if import in instanceof let new of return set static super switch this throw try typeof var void while with yield";
@@ -190,9 +190,8 @@ fn scan_js<const TYPED: bool, const JSX: bool>(src: &str, words: &WordTable, e: 
     let mut sp = 0usize;
     let mut mode = JsMode::Expr;
     let mut i = 0usize;
-    let check_stop = e.can_stop_early();
 
-    while i < n && (!check_stop || !e.stopped()) {
+    while i < n && !e.stopped() {
         match mode {
             JsMode::AfterDot => {
                 while i < n && matches!(bytes[i], b' ' | b'\t' | b'\n' | b'\r') {
@@ -367,8 +366,7 @@ fn scan_js<const TYPED: bool, const JSX: bool>(src: &str, words: &WordTable, e: 
 
                 // Strings & templates
                 if ch == b'"' || ch == b'\'' {
-                    let delim = &src[i..i + 1];
-                    i = scan_escaped_delim_string(src, i, i + 1, delim, false, true, e);
+                    i = scan_string_delim(src, i, i + 1, &[ch], STR_ESCAPES, e);
                     mode = swap_mode(&mut stack, sp, val_state);
                     continue;
                 }

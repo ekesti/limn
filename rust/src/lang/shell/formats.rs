@@ -8,39 +8,6 @@ static HTTP_GRAM: OnceLock<Grammar> = OnceLock::new();
 static REGEX_GRAM: OnceLock<Grammar> = OnceLock::new();
 static PLAIN_GRAM: OnceLock<Grammar> = OnceLock::new();
 
-fn json_opt() -> Option<&'static Grammar> {
-    #[cfg(feature = "lang-data")]
-    {
-        Some(crate::lang::data::json())
-    }
-    #[cfg(not(feature = "lang-data"))]
-    {
-        None
-    }
-}
-
-fn html_opt() -> Option<&'static Grammar> {
-    #[cfg(feature = "lang-markup")]
-    {
-        Some(crate::lang::markup::html())
-    }
-    #[cfg(not(feature = "lang-markup"))]
-    {
-        None
-    }
-}
-
-fn xml_opt() -> Option<&'static Grammar> {
-    #[cfg(feature = "lang-markup")]
-    {
-        Some(crate::lang::markup::xml())
-    }
-    #[cfg(not(feature = "lang-markup"))]
-    {
-        None
-    }
-}
-
 fn scan_diff(src: &str, e: &mut Emitter<'_>) {
     let bytes = src.as_bytes();
     let n = bytes.len();
@@ -97,11 +64,14 @@ fn scan_http(src: &str, e: &mut Emitter<'_>) {
                 let body_start = end + 1;
                 let trimmed = src[body_start..].trim();
                 if trimmed.starts_with('{') || trimmed.starts_with('[') {
-                    e.embed(src, body_start, n, json_opt(), TokenKind::Plain);
+                    let g = e.lookup("json");
+                    e.embed(src, body_start, n, g, TokenKind::Plain);
                 } else if trimmed.starts_with("<!DOCTYPE") || trimmed.starts_with("<html") {
-                    e.embed(src, body_start, n, html_opt(), TokenKind::Plain);
+                    let g = e.lookup("html");
+                    e.embed(src, body_start, n, g, TokenKind::Plain);
                 } else if trimmed.starts_with('<') {
-                    e.embed(src, body_start, n, xml_opt(), TokenKind::Plain);
+                    let g = e.lookup("xml");
+                    e.embed(src, body_start, n, g, TokenKind::Plain);
                 }
             }
             return;

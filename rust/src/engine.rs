@@ -173,7 +173,6 @@ impl Registry {
 }
 
 trait SinkOps {
-    fn can_stop_early(&self) -> bool;
     fn flush(&mut self, tokens: &[Token]) -> bool;
 }
 
@@ -182,10 +181,6 @@ struct VecHost<'v> {
 }
 
 impl SinkOps for VecHost<'_> {
-    fn can_stop_early(&self) -> bool {
-        false
-    }
-
     fn flush(&mut self, tokens: &[Token]) -> bool {
         self.dst.extend_from_slice(tokens);
         false
@@ -197,10 +192,6 @@ struct EachHost<F> {
 }
 
 impl<F: FnMut(Token)> SinkOps for EachHost<F> {
-    fn can_stop_early(&self) -> bool {
-        false
-    }
-
     fn flush(&mut self, tokens: &[Token]) -> bool {
         for &tok in tokens {
             (self.f)(tok);
@@ -214,10 +205,6 @@ struct WhileHost<F> {
 }
 
 impl<F: FnMut(Token) -> bool> SinkOps for WhileHost<F> {
-    fn can_stop_early(&self) -> bool {
-        true
-    }
-
     fn flush(&mut self, tokens: &[Token]) -> bool {
         for &tok in tokens {
             if !(self.f)(tok) {
@@ -238,11 +225,10 @@ struct SinkCore {
     buf: [Token; SINK_BUF_SIZE],
     n: usize,
     stop: bool,
-    can_stop_early: bool,
 }
 
 impl SinkCore {
-    const fn new(src_len: u32, can_stop_early: bool) -> Self {
+    const fn new(src_len: u32) -> Self {
         Self {
             src_len,
             last_end: 0,
@@ -253,7 +239,6 @@ impl SinkCore {
             buf: [Token::new(0, 0, TokenKind::Plain); SINK_BUF_SIZE],
             n: 0,
             stop: false,
-            can_stop_early,
         }
     }
 
@@ -371,13 +356,6 @@ impl<'a> Emitter<'a> {
         self.core.stop
     }
 
-    /// Returns `true` when scanning for a yield-based consumer that can stop
-    /// early.
-    #[must_use]
-    pub const fn can_stop_early(&self) -> bool {
-        self.core.can_stop_early
-    }
-
     /// Emits a token for byte range `[start, end)` relative to the current
     /// scanner slice.
     #[inline]
@@ -450,7 +428,7 @@ fn run_scan<O: SinkOps>(src: &str, grammar: Option<&Grammar>, reg: Option<&Regis
     if src.is_empty() || src.len() > u32::MAX as usize {
         return;
     }
-    let mut core = SinkCore::new(src.len() as u32, host.can_stop_early());
+    let mut core = SinkCore::new(src.len() as u32);
     {
         let mut root = Emitter {
             core: &mut core,
