@@ -13,6 +13,7 @@ use crate::{Emitter, Grammar, TokenKind, WordGroup, WordTable};
 
 static BASH_GRAM: OnceLock<Grammar> = OnceLock::new();
 static BASH_ARGS_GRAM: OnceLock<Grammar> = OnceLock::new();
+static BASH_MAKE_GRAM: OnceLock<Grammar> = OnceLock::new();
 static DOCKER_GRAM: OnceLock<Grammar> = OnceLock::new();
 static MAKE_GRAM: OnceLock<Grammar> = OnceLock::new();
 
@@ -56,13 +57,46 @@ fn is_bash_expect_in_keyword(w: &str) -> bool {
     matches!(w, "for" | "case" | "select")
 }
 
-fn scan_bash_dollar(src: &str, pos: usize, e: &mut Emitter<'_>) -> usize {
+fn scan_bash_dollar(src: &str, pos: usize, make_mode: bool, e: &mut Emitter<'_>) -> usize {
     let bytes = src.as_bytes();
     let n = bytes.len();
     if pos + 1 >= n {
         return pos + 1;
     }
-    match bytes[pos + 1] {
+    let next = bytes[pos + 1];
+    if make_mode {
+        match next {
+            b'$' => {
+                if pos + 2 < n {
+                    let c = bytes[pos + 2];
+                    if matches!(c, b'(' | b'{' | b'?' | b'#' | b'@' | b'*' | b'$' | b'!')
+                        || is_ident_start(c)
+                        || is_digit(c)
+                    {
+                        return scan_bash_dollar(src, pos + 1, false, e);
+                    }
+                    if c == b'-' {
+                        e.emit(pos + 1, pos + 3, TokenKind::Variable);
+                        return pos + 3;
+                    }
+                }
+                return pos + 2;
+            }
+            b'(' | b'{' => {
+                let close = if next == b'{' { b'}' } else { b')' };
+                let mut cur = Cursor { src, pos: pos + 2 };
+                cur.scan_balanced(next, close, false);
+                e.emit(pos, cur.pos, TokenKind::Variable);
+                return cur.pos;
+            }
+            b'<' | b'^' | b'+' | b'|' => {
+                e.emit(pos, pos + 2, TokenKind::Variable);
+                return pos + 2;
+            }
+            _ => {}
+        }
+    }
+    match next {
         b'{' => {
             let mut cur = Cursor { src, pos: pos + 2 };
             cur.scan_balanced(b'{', b'}', false);
@@ -100,7 +134,7 @@ fn scan_bash_dollar(src: &str, pos: usize, e: &mut Emitter<'_>) -> usize {
     }
 }
 
-fn scan_bash_double_string(src: &str, start: usize, e: &mut Emitter<'_>) -> usize {
+fn scan_bash_double_string(src: &str, start: usize, make_mode: bool, e: &mut Emitter<'_>) -> usize {
     let bytes = src.as_bytes();
     let n = bytes.len();
     let mut i = start + 1;
@@ -125,7 +159,7 @@ fn scan_bash_double_string(src: &str, start: usize, e: &mut Emitter<'_>) -> usiz
             if i > seg {
                 e.emit(seg, i, TokenKind::String);
             }
-            i = scan_bash_dollar(src, i, e);
+            i = scan_bash_dollar(src, i, make_mode, e);
             seg = i;
             continue;
         }
@@ -135,7 +169,7 @@ fn scan_bash_double_string(src: &str, start: usize, e: &mut Emitter<'_>) -> usiz
     n
 }
 
-fn scan_bash(src: &str, words: &WordTable, start_cmd: bool, e: &mut Emitter<'_>) {
+fn scan_bash(src: &str, words: &WordTable, start_cmd: bool, make_mode: bool, e: &mut Emitter<'_>) {
     let bytes = src.as_bytes();
     let n = bytes.len();
     let mut state = if start_cmd {
@@ -183,7 +217,7 @@ fn scan_bash(src: &str, words: &WordTable, start_cmd: bool, e: &mut Emitter<'_>)
             }
             i = cur.pos;
         } else if ch == b'"' {
-            i = scan_bash_double_string(src, i, e);
+            i = scan_bash_double_string(src, i, make_mode, e);
             if state == BashState::Cmd {
                 state = BashState::Arg;
             }
@@ -196,7 +230,7 @@ fn scan_bash(src: &str, words: &WordTable, start_cmd: bool, e: &mut Emitter<'_>)
             }
             i = cur.pos;
         } else if ch == b'$' {
-            i = scan_bash_dollar(src, i, e);
+            i = scan_bash_dollar(src, i, make_mode, e);
             if state == BashState::Cmd {
                 state = BashState::Arg;
             }
@@ -430,7 +464,7 @@ fn scan_make(src: &str, dirs: &WordTable, e: &mut Emitter<'_>) {
         };
         if pos < end {
             if bytes[pos] == b'\t' {
-                e.embed(src, pos + 1, end, Some(bash()), TokenKind::Plain);
+                e.embed(src, pos + 1, end, Some(bash_make()), TokenKind::Plain);
             } else {
                 let mut i = pos;
                 while i < end && bytes[i] == b' ' {
@@ -511,7 +545,16 @@ fn bash_args() -> &'static Grammar {
     BASH_ARGS_GRAM.get_or_init(|| {
         let words = bash_word_table();
         Grammar::new("bash", &[], move |src, e| {
-            scan_bash(src, &words, false, e);
+            scan_bash(src, &words, false, false, e);
+        })
+    })
+}
+
+fn bash_make() -> &'static Grammar {
+    BASH_MAKE_GRAM.get_or_init(|| {
+        let words = bash_word_table();
+        Grammar::new("bash", &[], move |src, e| {
+            scan_bash(src, &words, true, true, e);
         })
     })
 }
@@ -525,7 +568,7 @@ pub fn bash() -> &'static Grammar {
             "bash",
             &["sh", "shell", "zsh", "fish", "console"],
             move |src, e| {
-                scan_bash(src, &words, true, e);
+                scan_bash(src, &words, true, false, e);
             },
         )
     })

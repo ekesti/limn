@@ -7,7 +7,7 @@ import (
 	"github.com/ekesti/limn/cursor"
 )
 
-var bashGram, bashArgsGram, dockerGram, makeGram onceGrammar
+var bashGram, bashArgsGram, bashMakeGram, dockerGram, makeGram onceGrammar
 
 const (
 	bashCmd    = 0
@@ -35,12 +35,41 @@ func isBashExpectInKeyword(w string) bool {
 	return w == "for" || w == "case" || w == "select"
 }
 
-func scanBashDollar(src string, pos int, e *limn.Emitter) int {
+func scanBashDollar(src string, pos int, makeMode bool, e *limn.Emitter) int {
 	n := len(src)
 	if pos+1 >= n {
 		return pos + 1
 	}
-	switch src[pos+1] {
+	next := src[pos+1]
+	if makeMode {
+		switch next {
+		case '$':
+			if pos+2 < n {
+				c := src[pos+2]
+				if c == '(' || c == '{' || cursor.IsIdentStart(c) || cursor.IsDigit(c) || c == '?' || c == '#' || c == '@' || c == '*' || c == '$' || c == '!' {
+					return scanBashDollar(src, pos+1, false, e)
+				}
+				if c == '-' {
+					e.Emit(pos+1, pos+3, limn.Variable)
+					return pos + 3
+				}
+			}
+			return pos + 2
+		case '(', '{':
+			closeCh := byte(')')
+			if next == '{' {
+				closeCh = '}'
+			}
+			cur := cursor.Cursor{Src: src, Pos: pos + 2}
+			cur.ScanBalanced(next, closeCh, false)
+			e.Emit(pos, cur.Pos, limn.Variable)
+			return cur.Pos
+		case '<', '^', '+', '|':
+			e.Emit(pos, pos+2, limn.Variable)
+			return pos + 2
+		}
+	}
+	switch next {
 	case '{':
 		cur := cursor.Cursor{Src: src, Pos: pos + 2}
 		cur.ScanBalanced('{', '}', false)
@@ -76,7 +105,7 @@ func scanBashDollar(src string, pos int, e *limn.Emitter) int {
 	}
 }
 
-func scanBashDoubleString(src string, start int, e *limn.Emitter) int {
+func scanBashDoubleString(src string, start int, makeMode bool, e *limn.Emitter) int {
 	n := len(src)
 	i := start + 1
 	seg := start
@@ -100,7 +129,7 @@ func scanBashDoubleString(src string, start int, e *limn.Emitter) int {
 			if i > seg {
 				e.Emit(seg, i, limn.String)
 			}
-			i = scanBashDollar(src, i, e)
+			i = scanBashDollar(src, i, makeMode, e)
 			seg = i
 			continue
 		}
@@ -110,7 +139,7 @@ func scanBashDoubleString(src string, start int, e *limn.Emitter) int {
 	return n
 }
 
-func scanBash(src string, words *limn.WordTable, startCmd bool, e *limn.Emitter) {
+func scanBash(src string, words *limn.WordTable, startCmd, makeMode bool, e *limn.Emitter) {
 	n := len(src)
 	state := bashArg
 	if startCmd {
@@ -159,7 +188,7 @@ func scanBash(src string, words *limn.WordTable, startCmd bool, e *limn.Emitter)
 			}
 			i = cur.Pos
 		case ch == '"':
-			i = scanBashDoubleString(src, i, e)
+			i = scanBashDoubleString(src, i, makeMode, e)
 			if state == bashCmd {
 				state = bashArg
 			}
@@ -172,7 +201,7 @@ func scanBash(src string, words *limn.WordTable, startCmd bool, e *limn.Emitter)
 			}
 			i = cur.Pos
 		case ch == '$':
-			i = scanBashDollar(src, i, e)
+			i = scanBashDollar(src, i, makeMode, e)
 			if state == bashCmd {
 				state = bashArg
 			}
@@ -386,7 +415,7 @@ func scanMake(src string, dirs *limn.WordTable, e *limn.Emitter) {
 		}
 		if pos < end {
 			if src[pos] == '\t' {
-				e.Embed(src, pos+1, end, Bash(), limn.Plain)
+				e.Embed(src, pos+1, end, bashMake(), limn.Plain)
 			} else {
 				i := pos
 				for i < end && src[i] == ' ' {
@@ -449,7 +478,16 @@ func bashArgs() *limn.Grammar {
 	return bashArgsGram.get(func() *limn.Grammar {
 		words := bashWordTable()
 		return limn.NewGrammar("bash", func(src string, e *limn.Emitter) {
-			scanBash(src, &words, false, e)
+			scanBash(src, &words, false, false, e)
+		})
+	})
+}
+
+func bashMake() *limn.Grammar {
+	return bashMakeGram.get(func() *limn.Grammar {
+		words := bashWordTable()
+		return limn.NewGrammar("bash", func(src string, e *limn.Emitter) {
+			scanBash(src, &words, true, true, e)
 		})
 	})
 }
@@ -459,7 +497,7 @@ func Bash() *limn.Grammar {
 	return bashGram.get(func() *limn.Grammar {
 		words := bashWordTable()
 		return limn.NewGrammar("bash", func(src string, e *limn.Emitter) {
-			scanBash(src, &words, true, e)
+			scanBash(src, &words, true, false, e)
 		}, "sh", "shell", "zsh", "fish", "console")
 	})
 }

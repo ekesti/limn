@@ -53,10 +53,52 @@ function isBashExpectInKeyword(w: string): boolean {
   return w === "for" || w === "case" || w === "select";
 }
 
-function scanBashDollar(src: string, pos: number, e: Emitter): number {
+function scanBashDollar(
+  src: string,
+  pos: number,
+  makeMode: boolean,
+  e: Emitter,
+): number {
   const n = src.length;
   if (pos + 1 >= n) return pos + 1;
   const next = src.charCodeAt(pos + 1);
+  if (makeMode) {
+    if (next === 36) {
+      if (pos + 2 < n) {
+        const c = src.charCodeAt(pos + 2);
+        if (
+          c === 40 ||
+          c === 123 ||
+          isIdentStart(c) ||
+          isDigit(c) ||
+          c === 63 ||
+          c === 35 ||
+          c === 64 ||
+          c === 42 ||
+          c === 36 ||
+          c === 33
+        ) {
+          return scanBashDollar(src, pos + 1, false, e);
+        }
+        if (c === 45) {
+          e.emit(pos + 1, pos + 3, TokenKind.Variable);
+          return pos + 3;
+        }
+      }
+      return pos + 2;
+    }
+    if (next === 40 || next === 123) {
+      const close = next === 123 ? 125 : 41;
+      const cur = new Cursor(src, pos + 2);
+      cur.scanBalanced(next, close, false);
+      e.emit(pos, cur.pos, TokenKind.Variable);
+      return cur.pos;
+    }
+    if (next === 60 || next === 94 || next === 43 || next === 124) {
+      e.emit(pos, pos + 2, TokenKind.Variable);
+      return pos + 2;
+    }
+  }
   if (next === 123) {
     const cur = new Cursor(src, pos + 2);
     cur.scanBalanced(123, 125, false);
@@ -94,7 +136,12 @@ function scanBashDollar(src: string, pos: number, e: Emitter): number {
   return pos + 1;
 }
 
-function scanBashDoubleString(src: string, start: number, e: Emitter): number {
+function scanBashDoubleString(
+  src: string,
+  start: number,
+  makeMode: boolean,
+  e: Emitter,
+): number {
   const n = src.length;
   let i = start + 1;
   let seg = start;
@@ -114,7 +161,7 @@ function scanBashDoubleString(src: string, start: number, e: Emitter): number {
     }
     if (ch === 36 && i + 1 < n) {
       if (i > seg) e.emit(seg, i, TokenKind.String);
-      i = scanBashDollar(src, i, e);
+      i = scanBashDollar(src, i, makeMode, e);
       seg = i;
       continue;
     }
@@ -128,6 +175,7 @@ function scanBash(
   src: string,
   words: WordTable,
   startCmd: boolean,
+  makeMode: boolean,
   e: Emitter,
 ): void {
   const n = src.length;
@@ -174,7 +222,7 @@ function scanBash(
       if (state === BASH_CMD) state = BASH_ARG;
       i = cur.pos;
     } else if (ch === 34) {
-      i = scanBashDoubleString(src, i, e);
+      i = scanBashDoubleString(src, i, makeMode, e);
       if (state === BASH_CMD) state = BASH_ARG;
     } else if (ch === 36 && i + 1 < n && src.charCodeAt(i + 1) === 39) {
       const cur = new Cursor(src, i + 1);
@@ -183,7 +231,7 @@ function scanBash(
       if (state === BASH_CMD) state = BASH_ARG;
       i = cur.pos;
     } else if (ch === 36) {
-      i = scanBashDollar(src, i, e);
+      i = scanBashDollar(src, i, makeMode, e);
       if (state === BASH_CMD) state = BASH_ARG;
     } else if (
       ch === 45 &&
@@ -408,7 +456,7 @@ function scanMake(src: string, dirs: WordTable, e: Emitter): void {
     const end = nl >= 0 ? nl : n;
     if (pos < end) {
       if (src.charCodeAt(pos) === 9) {
-        e.embed(src, pos + 1, end, bash(), TokenKind.Plain);
+        e.embed(src, pos + 1, end, bashMake(), TokenKind.Plain);
       } else {
         let i = pos;
         while (i < end && src.charCodeAt(i) === 32) i++;
@@ -483,7 +531,12 @@ function makeBashWordTable(): WordTable {
 
 const bashArgs: () => Grammar = /*@__PURE__*/ onceGrammar(() => {
   const words = makeBashWordTable();
-  return new Grammar("bash", (src, e) => scanBash(src, words, false, e));
+  return new Grammar("bash", (src, e) => scanBash(src, words, false, false, e));
+});
+
+const bashMake: () => Grammar = /*@__PURE__*/ onceGrammar(() => {
+  const words = makeBashWordTable();
+  return new Grammar("bash", (src, e) => scanBash(src, words, true, true, e));
 });
 
 /** Returns the Bash / Shell grammar. */
@@ -491,7 +544,7 @@ export const bash: () => Grammar = /*@__PURE__*/ onceGrammar(() => {
   const words = makeBashWordTable();
   return new Grammar(
     "bash",
-    (src, e) => scanBash(src, words, true, e),
+    (src, e) => scanBash(src, words, true, false, e),
     "sh",
     "shell",
     "zsh",

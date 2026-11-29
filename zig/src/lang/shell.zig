@@ -43,10 +43,40 @@ const make_dirs: WordTable = WordTable.initComptime(false, &.{
     .{ .kind = .keyword, .words = "define endef else endif export ifdef ifeq ifndef ifneq include override sinclude unexport vpath" },
 });
 
-fn scanBashDollar(src: []const u8, pos: usize, e: *Emitter) usize {
+fn scanBashDollar(src: []const u8, pos: usize, make_mode: bool, e: *Emitter) usize {
     const n = src.len;
     if (pos + 1 >= n) return pos + 1;
-    switch (src[pos + 1]) {
+    const next = src[pos + 1];
+    if (make_mode) {
+        switch (next) {
+            '$' => {
+                if (pos + 2 < n) {
+                    const c = src[pos + 2];
+                    if (c == '(' or c == '{' or c == '?' or c == '#' or c == '@' or c == '*' or c == '$' or c == '!' or cursor.isIdentStart(c) or cursor.isDigit(c)) {
+                        return scanBashDollar(src, pos + 1, false, e);
+                    }
+                    if (c == '-') {
+                        e.emit(pos + 1, pos + 3, .variable);
+                        return pos + 3;
+                    }
+                }
+                return pos + 2;
+            },
+            '(', '{' => {
+                const close: u8 = if (next == '{') '}' else ')';
+                var cur = cursor.Cursor.init(src, pos + 2);
+                _ = cur.scanBalanced(next, close, false);
+                e.emit(pos, cur.pos, .variable);
+                return cur.pos;
+            },
+            '<', '^', '+', '|' => {
+                e.emit(pos, pos + 2, .variable);
+                return pos + 2;
+            },
+            else => {},
+        }
+    }
+    switch (next) {
         '{' => {
             var cur = cursor.Cursor.init(src, pos + 2);
             _ = cur.scanBalanced('{', '}', false);
@@ -79,7 +109,7 @@ fn scanBashDollar(src: []const u8, pos: usize, e: *Emitter) usize {
     }
 }
 
-fn scanBashDoubleString(src: []const u8, start: usize, e: *Emitter) usize {
+fn scanBashDoubleString(src: []const u8, start: usize, make_mode: bool, e: *Emitter) usize {
     const n = src.len;
     var i = start + 1;
     var seg = start;
@@ -99,7 +129,7 @@ fn scanBashDoubleString(src: []const u8, start: usize, e: *Emitter) usize {
         }
         if (ch == '$' and i + 1 < n) {
             if (i > seg) e.emit(seg, i, .string);
-            i = scanBashDollar(src, i, e);
+            i = scanBashDollar(src, i, make_mode, e);
             seg = i;
             continue;
         }
@@ -109,7 +139,7 @@ fn scanBashDoubleString(src: []const u8, start: usize, e: *Emitter) usize {
     return n;
 }
 
-fn scanBashWithStart(src: []const u8, start_cmd: bool, e: *Emitter) void {
+fn scanBashWithStart(src: []const u8, start_cmd: bool, make_mode: bool, e: *Emitter) void {
     const n = src.len;
     var state: BashState = if (start_cmd) .cmd else .arg;
     var expect_in = false;
@@ -137,7 +167,7 @@ fn scanBashWithStart(src: []const u8, start_cmd: bool, e: *Emitter) void {
             if (state == .cmd) state = .arg;
             i = cur.pos;
         } else if (ch == '"') {
-            i = scanBashDoubleString(src, i, e);
+            i = scanBashDoubleString(src, i, make_mode, e);
             if (state == .cmd) state = .arg;
         } else if (ch == '$' and i + 1 < n and src[i + 1] == '\'') {
             var cur = cursor.Cursor.init(src, i + 1);
@@ -146,7 +176,7 @@ fn scanBashWithStart(src: []const u8, start_cmd: bool, e: *Emitter) void {
             if (state == .cmd) state = .arg;
             i = cur.pos;
         } else if (ch == '$') {
-            i = scanBashDollar(src, i, e);
+            i = scanBashDollar(src, i, make_mode, e);
             if (state == .cmd) state = .arg;
         } else if (ch == '-' and i + 1 < n and (cursor.isIdentStart(src[i + 1]) or src[i + 1] == '-')) {
             if (i == 0 or src[i - 1] == ' ' or src[i - 1] == '\t') {
@@ -281,11 +311,15 @@ fn scanBashWithStart(src: []const u8, start_cmd: bool, e: *Emitter) void {
 }
 
 fn scanBash(src: []const u8, e: *Emitter) void {
-    scanBashWithStart(src, true, e);
+    scanBashWithStart(src, true, false, e);
 }
 
 fn scanBashArgs(src: []const u8, e: *Emitter) void {
-    scanBashWithStart(src, false, e);
+    scanBashWithStart(src, false, false, e);
+}
+
+fn scanBashMake(src: []const u8, e: *Emitter) void {
+    scanBashWithStart(src, true, true, e);
 }
 
 fn scanDocker(src: []const u8, e: *Emitter) void {
@@ -337,7 +371,7 @@ fn scanMake(src: []const u8, e: *Emitter) void {
         const end = std.mem.indexOfScalarPos(u8, src, pos, '\n') orelse n;
         if (pos < end) {
             if (src[pos] == '\t') {
-                e.embed(src, pos + 1, end, bash(), .plain);
+                e.embed(src, pos + 1, end, &bash_make_grammar, .plain);
             } else {
                 var i = pos;
                 while (i < end and src[i] == ' ') i += 1;
@@ -389,6 +423,7 @@ fn scanMake(src: []const u8, e: *Emitter) void {
 
 const bash_grammar: Grammar = Grammar.init("bash", &scanBash, &.{ "sh", "shell", "zsh", "fish", "console" });
 const bash_args_grammar: Grammar = Grammar.init("bash", &scanBashArgs, &.{});
+const bash_make_grammar: Grammar = Grammar.init("bash", &scanBashMake, &.{});
 const docker_grammar: Grammar = Grammar.init("docker", &scanDocker, &.{"dockerfile"});
 const make_grammar: Grammar = Grammar.init("make", &scanMake, &.{ "makefile", "mk" });
 
