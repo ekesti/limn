@@ -24,18 +24,27 @@ const (
 type modalTrans struct {
 	op      transOp
 	mode    uint8
-	retMode uint8 // 0xff pushes the current mode
+	retMode uint8
 }
+
+var trPopRe = modalTrans{op: trPopReconsume}
+
+func trSetMode(m uint8) modalTrans      { return modalTrans{op: trSet, mode: m} }
+func trPushMode(m uint8) modalTrans     { return modalTrans{op: trPush, mode: m, retMode: 0xff} }
+func trPushRet(m, ret uint8) modalTrans { return modalTrans{op: trPush, mode: m, retMode: ret} }
+func trPopMode(m uint8) modalTrans      { return modalTrans{op: trPop, mode: m} }
+func trResetMode(m uint8) modalTrans    { return modalTrans{op: trReset, mode: m} }
+func trResetEmpty(m uint8) modalTrans   { return modalTrans{op: trResetIfEmpty, mode: m} }
 
 type wordTrans struct {
 	word  string
 	trans modalTrans
 }
 
-type ruleKind uint8
+type modalRuleKind uint8
 
 const (
-	mrLit ruleKind = iota
+	mrLit modalRuleKind = iota
 	mrCommentEol
 	mrCommentBlock
 	mrQuoted
@@ -46,60 +55,87 @@ const (
 	mrSpanToEol
 )
 
-type modalBodyClass uint8
-
-const (
-	bcIdent modalBodyClass = iota
-	bcHyphenIdent
-	bcCSSDotIdent
-	bcASCIIAlpha
-	bcASCIIAlnum
-	bcPSVar
-	bcPSVarIdent
-	bcDotIdent
-	bcNonSpace
-	bcNextRune
-	bcBatPercent
-)
-
-type modalWordClass uint8
-
-const (
-	wcIdent modalWordClass = iota
-	wcHyphenIdent
-	wcCSSIdent
-	wcBareword
-	wcTOMLKey
-	wcToEol
-)
-
-type modalPrevNot uint8
-
-const (
-	pnNone modalPrevNot = iota
-	pnIdentCont
-	pnHyphenIdentCont
-)
-
 type modalNumStyle uint8
 
 const (
 	nsStandard modalNumStyle = iota
 	nsSimpleFloat
 	nsTOMLNum
-	nsTOMLSignedNum
 	nsJSONNum
 	nsCSSNum
 	nsAsmDollarNum
 )
 
-type modalFallback uint8
+const (
+	mcAlpha      uint8 = 1 << 0
+	mcDigit      uint8 = 1 << 1
+	mcUnder      uint8 = 1 << 2
+	mcNonASCII   uint8 = 1 << 3
+	mcHyphen     uint8 = 1 << 4
+	mcDot        uint8 = 1 << 5
+	mcColon      uint8 = 1 << 6
+	mcNonSpace   uint8 = 1 << 7
+	mcIdentStart uint8 = mcAlpha | mcUnder | mcNonASCII
+	mcIdentCont  uint8 = mcAlpha | mcDigit | mcUnder | mcNonASCII
+)
+
+var modalByteCC = buildModalByteCC()
+
+func buildModalByteCC() [256]uint8 {
+	var t [256]uint8
+	for b := 0; b < 256; b++ {
+		var c uint8
+		if (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') {
+			c |= mcAlpha
+		} else if b >= '0' && b <= '9' {
+			c |= mcDigit
+		} else if b == '_' {
+			c |= mcUnder
+		} else if b >= 0x80 {
+			c |= mcNonASCII
+		} else if b == '-' {
+			c |= mcHyphen
+		} else if b == '.' {
+			c |= mcDot
+		} else if b == ':' {
+			c |= mcColon
+		}
+		if b != ' ' && b != '\t' && b != '\r' && b != '\n' {
+			c |= mcNonSpace
+		}
+		t[b] = c
+	}
+	return t
+}
 
 const (
-	fbNone modalFallback = iota
-	fbEmit
-	fbStrictNumber
-	fbStrictNumberOrString
+	rfAtLineStart uint32 = 1 << iota
+	rfLineStartOrSpace
+	rfRequireSpaceOrEOF
+	rfCaseInsensitive
+	rfEmitTodo
+	rfNested
+	rfMultiline
+	rfRaw
+	rfEscapes
+	rfDoubledQuote
+	rfTriple
+	rfToEol
+	rfReqNonEmptyUnclose
+	rfLookaheadColonProp
+	rfHexColorCheck
+	rfRequireDelim
+	rfRequireTableHit
+	rfTrimRight
+	rfCallParenNoSpace
+	rfCallParenSpaces
+	rfRepeatPrefix
+	rfRequireSpaceAfter
+	rfNextRune
+	rfBatPercent
+	rfBareword
+	rfSigned
+	rfStrictNum
 )
 
 type wordGroupSpec struct {
@@ -113,7 +149,7 @@ type wordTableSpec struct {
 }
 
 type modalRuleSpec struct {
-	kind               ruleKind
+	kind               modalRuleKind
 	lits               []string
 	open               string
 	close              string
@@ -129,39 +165,13 @@ type modalRuleSpec struct {
 	suffixColonTrans   modalTrans
 	wordTrans          []wordTrans
 	tableIdx           int8
-	wordClass          modalWordClass
-	bodyClass          modalBodyClass
-	prevNot            modalPrevNot
 	numStyle           modalNumStyle
-	fallback           modalFallback
 	quoteByte          byte
 	closeByte          byte
-	atLineStart        bool
-	lineStartOrSpace   bool
-	requireSpaceOrEOF  bool
-	prevBoundary       bool
-	caseInsensitive    bool
-	emitTodo           bool
-	nested             bool
-	multiline          bool
-	raw                bool
-	escapes            bool
-	emitEscapes        bool
-	doubledQuote       bool
-	triple             bool
-	toEol              bool
-	reqNonEmptyUnclose bool
-	lookaheadColonProp bool
-	handleQuotes       bool
-	hexColorCheck      bool
-	requireDelim       bool
-	requireTableHit    bool
-	trimRight          bool
-	suffixColonConsume bool
-	callParenNoSpace   bool
-	callParenSpaces    bool
-	repeatPrefix       bool
-	requireSpaceAfter  bool
+	startCC            uint8
+	contCC             uint8
+	prevNot            uint8
+	flags              uint32
 }
 
 type modalModeSpec struct {
@@ -169,13 +179,14 @@ type modalModeSpec struct {
 	skipSpaces   bool
 	newlineTrans modalTrans
 	defaultTrans modalTrans
-	rules        []modalRuleSpec
+	rules        []uint8
 }
 
 type modalConfig struct {
 	name    string
 	aliases []string
 	tables  []wordTableSpec
+	rules   []modalRuleSpec
 	modes   []modalModeSpec
 }
 
@@ -190,12 +201,13 @@ type compiledModalRule struct {
 type compiledModalMode struct {
 	spec     modalModeSpec
 	dispatch [256]uint32
-	rules    []compiledModalRule
+	ruleIdx  [32]uint8
 }
 
 type compiledModal struct {
 	cfg    modalConfig
 	tables []limn.WordTable
+	rules  []compiledModalRule
 	modes  []compiledModalMode
 }
 
@@ -205,12 +217,6 @@ func makeByteMask(s string) [256]bool {
 		m[s[i]] = true
 	}
 	return m
-}
-
-func setAllBytes(m *[256]uint32, bit uint32) {
-	for b := 0; b < 256; b++ {
-		m[b] |= bit
-	}
 }
 
 func setLitLead(m *[256]uint32, bit uint32, first byte, fold bool) {
@@ -232,127 +238,103 @@ func buildModalGrammar(cfg modalConfig) *limn.Grammar {
 		tables[ti] = limn.NewWordTable(ts.foldCase, groups...)
 	}
 
+	rules := make([]compiledModalRule, len(cfg.rules))
+	for ri, rs := range cfg.rules {
+		rules[ri] = compiledModalRule{
+			spec:          rs,
+			boundaryMask:  makeByteMask(rs.boundaryBytes),
+			delimMask:     makeByteMask(rs.delimBytes),
+			stopMask:      makeByteMask(rs.stopBytes),
+			unitSinglePct: len(rs.units) == 1 && rs.units[0] == "%",
+		}
+	}
+
 	modes := make([]compiledModalMode, len(cfg.modes))
 	for mi, ms := range cfg.modes {
-		cm := compiledModalMode{
-			spec:  ms,
-			rules: make([]compiledModalRule, len(ms.rules)),
-		}
-		for ri, rs := range ms.rules {
-			cr := compiledModalRule{
-				spec:         rs,
-				boundaryMask: makeByteMask(rs.boundaryBytes),
-				delimMask:    makeByteMask(rs.delimBytes),
-				stopMask:     makeByteMask(rs.stopBytes),
-			}
-			for _, u := range rs.units {
-				if u == "%" {
-					cr.unitSinglePct = true
-				}
-			}
-			bit := uint32(1) << ri
+		m := &modes[mi]
+		m.spec = ms
+		for ri, poolIdx := range ms.rules {
+			m.ruleIdx[ri] = poolIdx
+			cr := &rules[poolIdx]
+			rs := &cr.spec
+			bit := uint32(1) << uint(ri)
+
 			switch rs.kind {
-			case mrLit:
+			case mrLit, mrCommentEol:
+				fold := (rs.flags & rfCaseInsensitive) != 0
 				for _, lit := range rs.lits {
-					if lit != "" {
-						setLitLead(&cm.dispatch, bit, lit[0], rs.caseInsensitive)
-					}
-				}
-			case mrCommentEol:
-				for _, p := range rs.lits {
-					if p != "" {
-						setLitLead(&cm.dispatch, bit, p[0], rs.caseInsensitive)
+					if len(lit) > 0 {
+						setLitLead(&m.dispatch, bit, lit[0], fold)
 					}
 				}
 			case mrCommentBlock, mrBalanced, mrSpanToEol:
-				if rs.open != "" {
-					setLitLead(&cm.dispatch, bit, rs.open[0], false)
+				if len(rs.open) > 0 {
+					m.dispatch[rs.open[0]] |= bit
 				}
 			case mrQuoted, mrPrefixed:
-				cm.dispatch[rs.quoteByte] |= bit
+				m.dispatch[rs.quoteByte] |= bit
 			case mrWord:
-				switch rs.wordClass {
-				case wcIdent, wcHyphenIdent:
-					for b := 0; b < 256; b++ {
-						if cursor.IsIdentStart(byte(b)) {
-							cm.dispatch[b] |= bit
-						}
-					}
-				case wcCSSIdent:
-					for b := 0; b < 256; b++ {
-						if cursor.IsIdentStart(byte(b)) || b == '-' {
-							cm.dispatch[b] |= bit
-						}
-					}
-				case wcTOMLKey:
-					for b := 0; b < 256; b++ {
-						if cursor.IsIdentStart(byte(b)) || cursor.IsDigit(byte(b)) {
-							cm.dispatch[b] |= bit
-						}
-					}
-				case wcBareword, wcToEol:
+				if (rs.flags & (rfBareword | rfToEol)) != 0 {
 					for b := 0; b < 256; b++ {
 						if !cr.stopMask[b] {
-							cm.dispatch[b] |= bit
+							m.dispatch[b] |= bit
+						}
+					}
+				} else {
+					for b := 0; b < 256; b++ {
+						if (modalByteCC[b] & rs.startCC) != 0 {
+							m.dispatch[b] |= bit
 						}
 					}
 				}
 			case mrNumber:
-				for b := '0'; b <= '9'; b++ {
-					cm.dispatch[b] |= bit
+				for b := byte('0'); b <= '9'; b++ {
+					m.dispatch[b] |= bit
 				}
 				switch rs.numStyle {
-				case nsTOMLSignedNum:
-					cm.dispatch['+'] |= bit
-					cm.dispatch['-'] |= bit
+				case nsTOMLNum:
+					if (rs.flags & rfSigned) != 0 {
+						m.dispatch['+'] |= bit
+						m.dispatch['-'] |= bit
+					}
 				case nsJSONNum:
-					cm.dispatch['-'] |= bit
+					m.dispatch['-'] |= bit
 				case nsCSSNum:
-					cm.dispatch['.'] |= bit
+					m.dispatch['.'] |= bit
 				case nsAsmDollarNum:
-					cm.dispatch['$'] |= bit
+					m.dispatch['$'] |= bit
 				}
 			}
-			if len(rs.lits) == 0 && rs.kind == mrLit {
-				setAllBytes(&cm.dispatch, bit)
-			}
-			cm.rules[ri] = cr
 		}
-		modes[mi] = cm
 	}
 
-	cm := &compiledModal{cfg: cfg, tables: tables, modes: modes}
+	cm := &compiledModal{cfg: cfg, tables: tables, rules: rules, modes: modes}
 	return limn.NewGrammar(cfg.name, func(src string, e *limn.Emitter) {
 		scanModal(src, cm, e)
 	}, cfg.aliases...)
 }
 
-func isPSVarContByte(c byte) bool {
-	return isASCIIAlnum(c) || c == '_' || c == ':'
-}
-
 func isHexColorCode(s string) bool {
-	switch len(s) {
-	case 3, 4, 6, 8:
-		for i := 0; i < len(s); i++ {
-			if !cursor.IsHexDigit(s[i]) {
-				return false
-			}
-		}
-		return true
+	if len(s) != 3 && len(s) != 4 && len(s) != 6 && len(s) != 8 {
+		return false
 	}
-	return false
+	for i := 0; i < len(s); i++ {
+		if !cursor.IsHexDigit(s[i]) {
+			return false
+		}
+	}
+	return true
 }
 
-func scanPrefixedBody(src string, pos int, bc modalBodyClass, closeByte byte) int {
+func scanPrefixedBody(src string, pos int, startCC, contCC uint8, closeByte byte, flags uint32) int {
 	n := len(src)
-	switch bc {
-	case bcNextRune:
+	if (flags & rfNextRune) != 0 {
 		if pos+1 < n {
 			return nextRuneEnd(src, pos+1)
 		}
 		return 0
-	case bcBatPercent:
+	}
+	if (flags & rfBatPercent) != 0 {
 		if pos+2 < n && src[pos+1] == '%' && isASCIIAlpha(src[pos+2]) {
 			return pos + 3
 		}
@@ -366,9 +348,9 @@ func scanPrefixedBody(src string, pos int, bc modalBodyClass, closeByte byte) in
 		if pos+1 < n && (cursor.IsDigit(src[pos+1]) || src[pos+1] == '*') {
 			return pos + 2
 		}
-		if pos+1 < n && cursor.IsIdentStart(src[pos+1]) {
+		if pos+1 < n && (modalByteCC[src[pos+1]]&mcIdentStart) != 0 {
 			end := pos + 2
-			for end < n && cursor.IsIdentCont(src[end]) {
+			for end < n && (modalByteCC[src[end]]&mcIdentCont) != 0 {
 				end++
 			}
 			if end < n && src[end] == '%' {
@@ -376,89 +358,15 @@ func scanPrefixedBody(src string, pos int, bc modalBodyClass, closeByte byte) in
 			}
 		}
 		return 0
-	case bcIdent:
-		if pos+1 >= n || !cursor.IsIdentStart(src[pos+1]) {
-			return 0
-		}
-		end := pos + 2
-		for end < n && cursor.IsIdentCont(src[end]) {
-			end++
-		}
-		return matchCloseByte(src, end, closeByte)
-	case bcHyphenIdent:
-		if pos+1 >= n || !cursor.IsIdentStart(src[pos+1]) {
-			return 0
-		}
-		end := pos + 2
-		for end < n && isHyphenIdentCont(src[end]) {
-			end++
-		}
-		return matchCloseByte(src, end, closeByte)
-	case bcCSSDotIdent:
-		if pos+1 >= n || (!cursor.IsIdentStart(src[pos+1]) && src[pos+1] != '-') {
-			return 0
-		}
-		end := pos + 2
-		for end < n && isHyphenIdentCont(src[end]) {
-			end++
-		}
-		return end
-	case bcASCIIAlpha:
-		if pos+1 >= n || !isASCIIAlpha(src[pos+1]) {
-			return 0
-		}
-		end := pos + 2
-		for end < n && isASCIIAlpha(src[end]) {
-			end++
-		}
-		return end
-	case bcASCIIAlnum:
-		if pos+1 >= n || !isASCIIAlnum(src[pos+1]) {
-			return 0
-		}
-		end := pos + 2
-		for end < n && isASCIIAlnum(src[end]) {
-			end++
-		}
-		return end
-	case bcPSVar:
-		if pos+1 >= n || !isPSVarContByte(src[pos+1]) {
-			return 0
-		}
-		end := pos + 2
-		for end < n && isPSVarContByte(src[end]) {
-			end++
-		}
-		return end
-	case bcPSVarIdent:
-		if pos+1 >= n || !cursor.IsIdentStart(src[pos+1]) {
-			return 0
-		}
-		end := pos + 2
-		for end < n && isPSVarContByte(src[end]) {
-			end++
-		}
-		return end
-	case bcDotIdent:
-		if pos+1 >= n || !cursor.IsIdentStart(src[pos+1]) {
-			return 0
-		}
-		end := pos + 2
-		for end < n && (cursor.IsIdentCont(src[end]) || src[end] == '.') {
-			end++
-		}
-		return end
-	case bcNonSpace:
-		if pos+1 >= n || src[pos+1] == ' ' || src[pos+1] == '\t' || src[pos+1] == '\r' || src[pos+1] == '\n' {
-			return 0
-		}
-		end := pos + 2
-		for end < n && src[end] != ' ' && src[end] != '\t' && src[end] != '\r' && src[end] != '\n' {
-			end++
-		}
-		return end
 	}
-	return 0
+	if pos+1 >= n || (modalByteCC[src[pos+1]]&startCC) == 0 {
+		return 0
+	}
+	end := pos + 2
+	for end < n && (modalByteCC[src[end]]&contCC) != 0 {
+		end++
+	}
+	return matchCloseByte(src, end, closeByte)
 }
 
 func matchCloseByte(src string, end int, closeByte byte) int {
@@ -491,11 +399,11 @@ func applyModalTrans(mode uint8, stack *[32]uint8, sp *int, tr modalTrans) uint8
 		return tr.mode
 	case trPush:
 		if *sp < len(stack) {
-			ret := mode
-			if tr.retMode != 0xff {
-				ret = tr.retMode
+			if tr.retMode == 0xff {
+				stack[*sp] = mode
+			} else {
+				stack[*sp] = tr.retMode
 			}
-			stack[*sp] = ret
 			*sp++
 		}
 		return tr.mode
@@ -520,7 +428,7 @@ func applyModalTrans(mode uint8, stack *[32]uint8, sp *int, tr modalTrans) uint8
 
 func lookupWordTrans(w string, list []wordTrans) (modalTrans, bool) {
 	for _, wt := range list {
-		if strings.EqualFold(w, wt.word) {
+		if wt.word == w {
 			return wt.trans, true
 		}
 	}
@@ -530,16 +438,16 @@ func lookupWordTrans(w string, list []wordTrans) (modalTrans, bool) {
 func scanTOMLNumber(src string, pos int, signed bool) int {
 	n := len(src)
 	i := pos
-	if signed {
+	if signed && i < n && (src[i] == '+' || src[i] == '-') {
 		if i+1 >= n || !cursor.IsDigit(src[i+1]) {
 			return 0
 		}
-		i += 2
-		for i < n && (cursor.IsDigit(src[i]) || src[i] == '.' || src[i] == '_' || src[i] == 'e' || src[i] == 'E') {
-			i++
-		}
-		return i
+		i++
 	}
+	for i < n && (cursor.IsDigit(src[i]) || src[i] == '.' || src[i] == '_' || src[i] == 'e' || src[i] == 'E') {
+		i++
+	}
+	// Matches TOML date/time literals and hex/oct/bin bases as well as exponent signs.
 	for i < n && (cursor.IsDigit(src[i]) || src[i] == '.' || src[i] == '_' || src[i] == '-' || src[i] == ':' || src[i] == 'T' || src[i] == 'Z' || src[i] == '+' || src[i] == 'x' || src[i] == 'o' || src[i] == 'b' || (src[i] >= 'a' && src[i] <= 'f') || (src[i] >= 'A' && src[i] <= 'F')) {
 		i++
 	}
@@ -547,34 +455,31 @@ func scanTOMLNumber(src string, pos int, signed bool) int {
 }
 
 func execModalRule(src string, pos int, lineStart bool, cr *compiledModalRule, tables []limn.WordTable, e *limn.Emitter) (int, modalTrans, bool) {
-	n := len(src)
 	rs := &cr.spec
+	n := len(src)
 
-	if rs.atLineStart && !lineStart {
+	if (rs.flags&rfAtLineStart) != 0 && !lineStart {
 		return 0, modalTrans{}, false
 	}
-	if rs.lineStartOrSpace && !lineStart && pos+1 < n && !isWordSpace(src[pos+1]) {
+	if (rs.flags&rfLineStartOrSpace) != 0 && !lineStart && !isWordSpace(src[pos-1]) {
 		return 0, modalTrans{}, false
 	}
-	if rs.prevBoundary && pos > 0 && !cr.boundaryMask[src[pos-1]] {
+	if rs.prevNot != 0 && pos > 0 && (modalByteCC[src[pos-1]]&rs.prevNot) != 0 {
 		return 0, modalTrans{}, false
 	}
-	switch rs.prevNot {
-	case pnIdentCont:
-		if pos > 0 && cursor.IsIdentCont(src[pos-1]) {
-			return 0, modalTrans{}, false
-		}
-	case pnHyphenIdentCont:
-		if pos > 0 && isHyphenIdentCont(src[pos-1]) {
-			return 0, modalTrans{}, false
-		}
+	if len(rs.boundaryBytes) > 0 && pos > 0 && !cr.boundaryMask[src[pos-1]] {
+		return 0, modalTrans{}, false
 	}
 
 	switch rs.kind {
 	case mrLit:
+		fold := (rs.flags & rfCaseInsensitive) != 0
 		for _, lit := range rs.lits {
-			if matchPrefix(src, pos, lit, rs.caseInsensitive) {
+			if matchPrefix(src, pos, lit, fold) {
 				end := pos + len(lit)
+				if (rs.flags&rfRequireSpaceAfter) != 0 && end < n && !isWordSpace(src[end]) {
+					continue
+				}
 				if rs.emit != limn.Plain {
 					e.Emit(pos, end, rs.emit)
 				}
@@ -584,17 +489,18 @@ func execModalRule(src string, pos int, lineStart bool, cr *compiledModalRule, t
 		return 0, modalTrans{}, false
 
 	case mrCommentEol:
-		for _, p := range rs.lits {
-			if matchPrefix(src, pos, p, rs.caseInsensitive) {
-				after := pos + len(p)
-				if rs.requireSpaceOrEOF && after < n && !isWordSpace(src[after]) {
+		fold := (rs.flags & rfCaseInsensitive) != 0
+		for _, lit := range rs.lits {
+			if matchPrefix(src, pos, lit, fold) {
+				after := pos + len(lit)
+				if (rs.flags&rfRequireSpaceOrEOF) != 0 && after < n && !isWordSpace(src[after]) {
 					continue
 				}
 				end := n
 				if nl := strings.IndexByte(src[after:], '\n'); nl >= 0 {
 					end = after + nl
 				}
-				if rs.emitTodo {
+				if (rs.flags & rfEmitTodo) != 0 {
 					cursor.EmitCommentWithTodo(src, pos, end, e)
 				} else {
 					e.Emit(pos, end, limn.Comment)
@@ -609,12 +515,12 @@ func execModalRule(src string, pos int, lineStart bool, cr *compiledModalRule, t
 			return 0, modalTrans{}, false
 		}
 		cur := cursor.Cursor{Src: src, Pos: pos + len(rs.open)}
-		if rs.nested {
+		if (rs.flags & rfNested) != 0 {
 			cur.ScanNestedComment(rs.open, rs.close)
 		} else {
 			cur.ScanUntil(rs.close)
 		}
-		if rs.emitTodo {
+		if (rs.flags & rfEmitTodo) != 0 {
 			cursor.EmitCommentWithTodo(src, pos, cur.Pos, e)
 		} else {
 			e.Emit(pos, cur.Pos, limn.Comment)
@@ -623,14 +529,14 @@ func execModalRule(src string, pos int, lineStart bool, cr *compiledModalRule, t
 
 	case mrQuoted:
 		q := rs.quoteByte
-		if rs.toEol {
+		if (rs.flags & rfToEol) != 0 {
 			end := n
 			if nl := strings.IndexByte(src[pos+1:], '\n'); nl >= 0 {
 				end = pos + 1 + nl
 			}
-			if rs.reqNonEmptyUnclose {
-				if closeIdx := strings.IndexByte(src[pos+1:end], q); closeIdx >= 0 {
-					end = pos + 1 + closeIdx + 1
+			if (rs.flags & rfReqNonEmptyUnclose) != 0 {
+				if idx := strings.IndexByte(src[pos+1:end], q); idx >= 0 {
+					end = pos + 1 + idx + 1
 				} else if pos+1 >= end {
 					return 0, modalTrans{}, false
 				}
@@ -638,36 +544,38 @@ func execModalRule(src string, pos int, lineStart bool, cr *compiledModalRule, t
 			e.Emit(pos, end, rs.emit)
 			return end, rs.trans, true
 		}
-		if rs.triple {
+		multiline := (rs.flags & rfMultiline) != 0
+		raw := (rs.flags & rfRaw) != 0
+		escapes := (rs.flags & rfEscapes) != 0
+		doubled := (rs.flags & rfDoubledQuote) != 0
+		if (rs.flags & rfTriple) != 0 {
 			if pos+2 >= n || src[pos+1] != q || src[pos+2] != q {
 				return 0, modalTrans{}, false
 			}
 			end := scanStringKind(src, pos, pos+3, src[pos:pos+3], true, true, false, false, rs.emit, e)
 			return end, rs.trans, true
 		}
-		if !rs.emitEscapes && !rs.doubledQuote && !rs.lookaheadColonProp {
+		if (rs.flags & (rfEscapes | rfDoubledQuote | rfLookaheadColonProp)) == 0 {
 			cur := cursor.Cursor{Src: src, Pos: pos}
-			cur.ScanQuoted(q, rs.multiline, rs.raw)
+			cur.ScanQuoted(q, multiline, raw)
 			if rs.emit != limn.Plain {
 				e.Emit(pos, cur.Pos, rs.emit)
 			}
 			return cur.Pos, rs.trans, true
 		}
-		if rs.lookaheadColonProp {
+		kind := rs.emit
+		if (rs.flags & rfLookaheadColonProp) != 0 {
 			cur := cursor.Cursor{Src: src, Pos: pos}
-			cur.ScanQuoted(q, rs.multiline, rs.raw)
+			cur.ScanQuoted(q, multiline, raw)
 			k := cur.Pos
 			for k < n && (src[k] == ' ' || src[k] == '\t') {
 				k++
 			}
-			kind := rs.emit
 			if k < n && src[k] == ':' {
 				kind = limn.Property
 			}
-			end := scanStringKind(src, pos, pos+1, src[pos:pos+1], rs.multiline, rs.raw, rs.escapes, rs.doubledQuote, kind, e)
-			return end, rs.trans, true
 		}
-		end := scanStringKind(src, pos, pos+1, src[pos:pos+1], rs.multiline, rs.raw, rs.escapes, rs.doubledQuote, rs.emit, e)
+		end := scanStringKind(src, pos, pos+1, src[pos:pos+1], multiline, raw, escapes, doubled, kind, e)
 		return end, rs.trans, true
 
 	case mrBalanced:
@@ -675,18 +583,18 @@ func execModalRule(src string, pos int, lineStart bool, cr *compiledModalRule, t
 			return 0, modalTrans{}, false
 		}
 		cur := cursor.Cursor{Src: src, Pos: pos + len(rs.open)}
-		cur.ScanBalanced(rs.open[len(rs.open)-1], rs.closeByte, rs.handleQuotes)
+		cur.ScanBalanced(rs.open[len(rs.open)-1], rs.closeByte, false)
 		if rs.emit != limn.Plain {
 			e.Emit(pos, cur.Pos, rs.emit)
 		}
 		return cur.Pos, rs.trans, true
 
 	case mrPrefixed:
-		end := scanPrefixedBody(src, pos, rs.bodyClass, rs.closeByte)
+		end := scanPrefixedBody(src, pos, rs.startCC, rs.contCC, rs.closeByte, rs.flags)
 		if end == 0 {
 			return 0, modalTrans{}, false
 		}
-		if rs.suffixColonConsume && end < n && src[end] == ':' {
+		if rs.suffixColonKind != limn.Plain && end < n && src[end] == ':' {
 			e.Emit(pos, end+1, rs.suffixColonKind)
 			return end + 1, rs.suffixColonTrans, true
 		}
@@ -700,7 +608,7 @@ func execModalRule(src string, pos int, lineStart bool, cr *compiledModalRule, t
 					tr = wt
 				}
 			}
-		} else if rs.hexColorCheck && isHexColorCode(body) {
+		} else if (rs.flags&rfHexColorCheck) != 0 && isHexColorCode(body) {
 			kind = limn.Number
 		}
 		if kind != limn.Plain {
@@ -710,27 +618,8 @@ func execModalRule(src string, pos int, lineStart bool, cr *compiledModalRule, t
 
 	case mrWord:
 		end := pos
-		valEnd := pos
-		switch rs.wordClass {
-		case wcIdent:
-			end = pos + 1
-			for end < n && cursor.IsIdentCont(src[end]) {
-				end++
-			}
-			valEnd = end
-		case wcHyphenIdent, wcCSSIdent:
-			end = pos + 1
-			for end < n && isHyphenIdentCont(src[end]) {
-				end++
-			}
-			valEnd = end
-		case wcTOMLKey:
-			end = pos + 1
-			for end < n && (cursor.IsIdentCont(src[end]) || src[end] == '-') {
-				end++
-			}
-			valEnd = end
-		case wcBareword:
+		var valEnd int
+		if (rs.flags & rfBareword) != 0 {
 			for end < n && !cr.stopMask[src[end]] {
 				end++
 			}
@@ -738,20 +627,21 @@ func execModalRule(src string, pos int, lineStart bool, cr *compiledModalRule, t
 				return 0, modalTrans{}, false
 			}
 			valEnd = end
-		case wcToEol:
+		} else if (rs.flags & rfToEol) != 0 {
+			reqDelim := (rs.flags & rfRequireDelim) != 0
 			foundDelim := false
 			for end < n && src[end] != '\n' {
-				if rs.requireDelim && cr.delimMask[src[end]] {
+				if reqDelim && cr.delimMask[src[end]] {
 					foundDelim = true
 					break
 				}
 				end++
 			}
-			if rs.requireDelim && (!foundDelim || end == pos) {
+			if reqDelim && (!foundDelim || end == pos) {
 				return 0, modalTrans{}, false
 			}
 			valEnd = end
-			if rs.trimRight {
+			if (rs.flags & rfTrimRight) != 0 {
 				for valEnd > pos && (src[valEnd-1] == ' ' || src[valEnd-1] == '\t' || src[valEnd-1] == '\r') {
 					valEnd--
 				}
@@ -759,9 +649,15 @@ func execModalRule(src string, pos int, lineStart bool, cr *compiledModalRule, t
 					return 0, modalTrans{}, false
 				}
 			}
+		} else {
+			end++
+			for end < n && (modalByteCC[src[end]]&rs.contCC) != 0 {
+				end++
+			}
+			valEnd = end
 		}
 
-		if rs.suffixColonConsume && end < n && src[end] == ':' {
+		if rs.suffixColonKind != limn.Plain && end < n && src[end] == ':' {
 			e.Emit(pos, end+1, rs.suffixColonKind)
 			return end + 1, rs.suffixColonTrans, true
 		}
@@ -781,7 +677,7 @@ func execModalRule(src string, pos int, lineStart bool, cr *compiledModalRule, t
 		if rs.tableIdx >= 0 {
 			if k := tables[rs.tableIdx].Lookup(w); k != limn.Plain {
 				matched := true
-				if rs.delimBytes != "" {
+				if len(rs.delimBytes) > 0 {
 					p := end
 					for p < n && (src[p] == ' ' || src[p] == '\t') {
 						p++
@@ -796,35 +692,28 @@ func execModalRule(src string, pos int, lineStart bool, cr *compiledModalRule, t
 					return end, tr, true
 				}
 			}
-			if rs.requireTableHit {
+			if (rs.flags & rfRequireTableHit) != 0 {
 				return 0, modalTrans{}, false
 			}
 		}
 
-		if rs.callParenNoSpace && end < n && src[end] == '(' {
+		if (rs.flags&rfCallParenNoSpace) != 0 && end < n && src[end] == '(' {
 			e.Emit(pos, valEnd, limn.Func)
 			return end, tr, true
 		}
-		if rs.callParenSpaces && cursor.HasCallParen(src, end) {
+		if (rs.flags&rfCallParenSpaces) != 0 && cursor.HasCallParen(src, end) {
 			e.Emit(pos, valEnd, limn.Func)
 			return end, tr, true
 		}
 
-		switch rs.fallback {
-		case fbEmit:
-			if rs.fallbackKind != limn.Plain {
-				e.Emit(pos, valEnd, rs.fallbackKind)
-			}
-		case fbStrictNumber:
+		if (rs.flags & rfStrictNum) != 0 {
 			if looksLikeNumber(w) {
 				e.Emit(pos, valEnd, limn.Number)
+			} else if rs.fallbackKind != limn.Plain {
+				e.Emit(pos, end, rs.fallbackKind)
 			}
-		case fbStrictNumberOrString:
-			if looksLikeNumber(w) {
-				e.Emit(pos, valEnd, limn.Number)
-			} else {
-				e.Emit(pos, end, limn.String)
-			}
+		} else if rs.fallbackKind != limn.Plain {
+			e.Emit(pos, valEnd, rs.fallbackKind)
 		}
 		return end, tr, true
 
@@ -848,9 +737,7 @@ func execModalRule(src string, pos int, lineStart bool, cr *compiledModalRule, t
 		case nsSimpleFloat:
 			end = scanTexDigits(src, pos)
 		case nsTOMLNum:
-			end = scanTOMLNumber(src, pos, false)
-		case nsTOMLSignedNum:
-			end = scanTOMLNumber(src, pos, true)
+			end = scanTOMLNumber(src, pos, (rs.flags&rfSigned) != 0)
 			if end == 0 {
 				return 0, modalTrans{}, false
 			}
@@ -861,11 +748,11 @@ func execModalRule(src string, pos int, lineStart bool, cr *compiledModalRule, t
 			for end < n && isHexOrNumByte(src[end]) {
 				end++
 			}
+			kind := limn.Operator
 			if end > pos+1 || cursor.IsDigit(src[pos]) {
-				e.Emit(pos, end, limn.Number)
-			} else {
-				e.Emit(pos, end, limn.Operator)
+				kind = limn.Number
 			}
+			e.Emit(pos, end, kind)
 			return end, rs.trans, true
 		case nsCSSNum:
 			if src[end] == '.' {
@@ -900,19 +787,20 @@ func execModalRule(src string, pos int, lineStart bool, cr *compiledModalRule, t
 			return 0, modalTrans{}, false
 		}
 		j := pos + len(rs.open)
-		if rs.repeatPrefix && len(rs.open) == 1 {
-			for j < n && src[j] == rs.open[0] {
+		if (rs.flags&rfRepeatPrefix) != 0 && len(rs.open) == 1 {
+			b := rs.open[0]
+			for j < n && src[j] == b {
 				j++
 			}
 		}
-		if rs.requireSpaceAfter && (j >= n || (src[j] != ' ' && src[j] != '\t')) {
+		if (rs.flags&rfRequireSpaceAfter) != 0 && (j >= n || (src[j] != ' ' && src[j] != '\t')) {
 			return 0, modalTrans{}, false
 		}
 		end := j
 		for end < n && src[end] != '\n' && !cr.stopMask[src[end]] {
 			end++
 		}
-		if rs.trimRight {
+		if (rs.flags & rfTrimRight) != 0 {
 			for end > pos && (src[end-1] == ' ' || src[end-1] == '\t') {
 				end--
 			}
@@ -943,7 +831,7 @@ func scanModal(src string, cm *compiledModal, e *limn.Emitter) {
 		for mask != 0 {
 			rIdx := bits.TrailingZeros32(mask)
 			mask &= mask - 1
-			if next, tr, ok := execModalRule(src, i, lineStart, &m.rules[rIdx], cm.tables, e); ok {
+			if next, tr, ok := execModalRule(src, i, lineStart, &cm.rules[m.ruleIdx[rIdx]], cm.tables, e); ok {
 				lineStart = next > i && src[next-1] == '\n'
 				mode = applyModalTrans(mode, &stack, &sp, tr)
 				i = next
