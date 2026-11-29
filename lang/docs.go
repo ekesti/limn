@@ -238,18 +238,32 @@ func scanTypstMath(src string, pos int, e *limn.Emitter) int {
 	return i
 }
 
+const (
+	typstMarkup uint8 = 0
+	typstCode   uint8 = 1
+)
+
 func scanTypst(src string, words *limn.WordTable, e *limn.Emitter) {
 	n := len(src)
 	i := 0
 	lineStart := true
+	var stack [32]uint8
+	sp := 0
+	stmtCode := false
+	afterHash := false
 	for i < n && !e.Stopped() {
 		ch := src[i]
 		if ch == '\n' {
 			lineStart = true
+			if sp == 0 {
+				stmtCode = false
+			}
+			afterHash = false
 			i++
 			continue
 		}
 		if ch == ' ' || ch == '\t' || ch == '\r' {
+			afterHash = false
 			i++
 			continue
 		}
@@ -266,34 +280,41 @@ func scanTypst(src string, words *limn.WordTable, e *limn.Emitter) {
 				e.Emit(i, end, limn.Section)
 				i = end
 				lineStart = false
+				afterHash = false
 				continue
 			}
 		}
+		inCode := stack[sp] == typstCode || (sp == 0 && stmtCode)
 		switch {
 		case ch == '/' && i+1 < n && src[i+1] == '/':
 			i = emitCommentEOL(src, i, e)
 			lineStart = false
+			afterHash = false
 		case ch == '/' && i+1 < n && src[i+1] == '*':
 			cur := cursor.Cursor{Src: src, Pos: i + 2}
 			cur.ScanNestedComment("/*", "*/")
 			cursor.EmitCommentWithTodo(src, i, cur.Pos, e)
 			i = cur.Pos
 			lineStart = i > 0 && src[i-1] == '\n'
+			afterHash = false
 		case ch == '`' && i+2 < n && src[i+1] == '`' && src[i+2] == '`':
 			cur := cursor.Cursor{Src: src, Pos: i + 3}
 			cur.ScanUntil("```")
 			e.Emit(i, cur.Pos, limn.String)
 			i = cur.Pos
 			lineStart = i > 0 && src[i-1] == '\n'
+			afterHash = false
 		case ch == '`':
 			cur := cursor.Cursor{Src: src, Pos: i + 1}
 			cur.ScanUntilByte('`')
 			e.Emit(i, cur.Pos, limn.String)
 			i = cur.Pos
 			lineStart = i > 0 && src[i-1] == '\n'
+			afterHash = false
 		case ch == '"':
 			i = scanQuotedEscaped(src, i, '"', true, e)
 			lineStart = i > 0 && src[i-1] == '\n'
+			afterHash = false
 		case ch == '$':
 			e.Emit(i, i+1, limn.Keyword)
 			i = scanTypstMath(src, i+1, e)
@@ -302,6 +323,7 @@ func scanTypst(src string, words *limn.WordTable, e *limn.Emitter) {
 				i++
 			}
 			lineStart = i > 0 && src[i-1] == '\n'
+			afterHash = false
 		case ch == '@' && i+1 < n && cursor.IsIdentStart(src[i+1]):
 			end := i + 2
 			for end < n && isHyphenIdentCont(src[end]) {
@@ -310,6 +332,7 @@ func scanTypst(src string, words *limn.WordTable, e *limn.Emitter) {
 			e.Emit(i, end, limn.Variable)
 			i = end
 			lineStart = false
+			afterHash = false
 		case ch == '#':
 			if i+1 < n && cursor.IsIdentStart(src[i+1]) {
 				end := i + 2
@@ -317,28 +340,86 @@ func scanTypst(src string, words *limn.WordTable, e *limn.Emitter) {
 					end++
 				}
 				kind := words.Lookup(src[i+1 : end])
-				if kind == limn.Plain {
+				switch kind {
+				case limn.Plain:
 					kind = limn.Func
+					afterHash = true
+				case limn.Keyword:
+					stmtCode = true
+					afterHash = false
+				default:
+					afterHash = false
 				}
 				e.Emit(i, end, kind)
 				i = end
 			} else {
 				e.Emit(i, i+1, limn.Keyword)
 				i++
+				afterHash = true
 			}
+			lineStart = false
+		case ch == '(' || ch == '{':
+			if inCode || afterHash {
+				e.Emit(i, i+1, limn.Punctuation)
+				if sp+1 < len(stack) {
+					sp++
+					stack[sp] = typstCode
+				}
+			} else if sp+1 < len(stack) {
+				sp++
+				stack[sp] = typstMarkup
+			}
+			afterHash = false
+			i++
+			lineStart = false
+		case ch == '[':
+			if inCode || afterHash {
+				e.Emit(i, i+1, limn.Punctuation)
+			}
+			if sp+1 < len(stack) {
+				sp++
+				stack[sp] = typstMarkup
+			}
+			afterHash = false
+			i++
+			lineStart = false
+		case ch == ')' || ch == '}' || ch == ']':
+			wasCode := false
+			if sp > 0 {
+				wasCode = stack[sp] == typstCode
+				sp--
+			}
+			if wasCode || stack[sp] == typstCode || (sp == 0 && stmtCode) {
+				e.Emit(i, i+1, limn.Punctuation)
+			}
+			afterHash = false
+			i++
+			lineStart = false
+		case ch == ';':
+			if inCode {
+				e.Emit(i, i+1, limn.Punctuation)
+			}
+			if sp == 0 {
+				stmtCode = false
+			}
+			afterHash = false
+			i++
 			lineStart = false
 		case cursor.IsIdentStart(ch) && (i == 0 || !isHyphenIdentCont(src[i-1])):
 			end := i + 1
 			for end < n && isHyphenIdentCont(src[end]) {
 				end++
 			}
-			kind := words.Lookup(src[i:end])
-			if kind == limn.Plain && cursor.HasCallParen(src, end) {
-				kind = limn.Func
+			if inCode {
+				kind := words.Lookup(src[i:end])
+				if kind == limn.Plain && cursor.HasCallParen(src, end) {
+					kind = limn.Func
+				}
+				if kind != limn.Plain {
+					e.Emit(i, end, kind)
+				}
 			}
-			if kind != limn.Plain {
-				e.Emit(i, end, kind)
-			}
+			afterHash = false
 			i = end
 			lineStart = false
 		case cursor.IsDigit(ch) && (i == 0 || !isHyphenIdentCont(src[i-1])):
@@ -353,18 +434,28 @@ func scanTypst(src string, words *limn.WordTable, e *limn.Emitter) {
 					}
 				}
 			}
-			e.Emit(i, end, limn.Number)
+			if inCode {
+				e.Emit(i, end, limn.Number)
+			}
+			afterHash = false
 			i = end
 			lineStart = false
-		case ch == '{' || ch == '}' || ch == '(' || ch == ')' || ch == '[' || ch == ']' || ch == '.' || ch == ',' || ch == ';' || ch == ':':
-			e.Emit(i, i+1, limn.Punctuation)
+		case ch == '.' || ch == ',' || ch == ':':
+			if inCode {
+				e.Emit(i, i+1, limn.Punctuation)
+			}
+			afterHash = false
 			i++
 			lineStart = false
 		case ch == '+' || ch == '-' || ch == '*' || ch == '/' || ch == '=' || ch == '<' || ch == '>' || ch == '!' || ch == '&' || ch == '|':
-			e.Emit(i, i+1, limn.Operator)
+			if inCode {
+				e.Emit(i, i+1, limn.Operator)
+			}
+			afterHash = false
 			i++
 			lineStart = false
 		default:
+			afterHash = false
 			i++
 			lineStart = false
 		}
@@ -384,10 +475,12 @@ func scanMermaid(src string, headerWords, keywords *limn.WordTable, e *limn.Emit
 	n := len(src)
 	i := 0
 	lineStart := true
+	labelDepth := 0
 	for i < n && !e.Stopped() {
 		ch := src[i]
 		if ch == '\n' {
 			lineStart = true
+			labelDepth = 0
 			i++
 			continue
 		}
@@ -429,7 +522,7 @@ func scanMermaid(src string, headerWords, keywords *limn.WordTable, e *limn.Emit
 				end++
 			}
 			w := src[i:end]
-			if lineStart {
+			if lineStart && labelDepth == 0 {
 				if kind := headerWords.Lookup(w); kind != limn.Plain {
 					e.Emit(i, end, kind)
 					i = end
@@ -437,15 +530,27 @@ func scanMermaid(src string, headerWords, keywords *limn.WordTable, e *limn.Emit
 					continue
 				}
 			}
-			if kind := keywords.Lookup(w); kind != limn.Plain {
-				e.Emit(i, end, kind)
+			if labelDepth == 0 {
+				if kind := keywords.Lookup(w); kind != limn.Plain {
+					e.Emit(i, end, kind)
+				}
 			}
 			i = end
 		case cursor.IsDigit(ch):
 			end := cursor.ScanNumber(src, i)
 			e.Emit(i, end, limn.Number)
 			i = end
-		case ch == '{' || ch == '}' || ch == '(' || ch == ')' || ch == '[' || ch == ']' || ch == '.' || ch == ',' || ch == ';' || ch == ':':
+		case ch == '{' || ch == '(' || ch == '[':
+			e.Emit(i, i+1, limn.Punctuation)
+			labelDepth++
+			i++
+		case ch == '}' || ch == ')' || ch == ']':
+			e.Emit(i, i+1, limn.Punctuation)
+			if labelDepth > 0 {
+				labelDepth--
+			}
+			i++
+		case ch == '.' || ch == ',' || ch == ';' || ch == ':':
 			e.Emit(i, i+1, limn.Punctuation)
 			i++
 		case ch == '=' || ch == '+' || ch == '-' || ch == '*' || ch == '/' || ch == '<' || ch == '>':

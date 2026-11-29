@@ -296,18 +296,28 @@ function scanTypstMath(src: string, pos: number, e: Emitter): number {
   return i;
 }
 
+const TYPST_MARKUP = 0;
+const TYPST_CODE = 1;
+
 function scanTypst(src: string, typstWords: WordTable, e: Emitter): void {
   const n = src.length;
   let i = 0;
   let lineStart = true;
+  const stack = new Uint8Array(32);
+  let sp = 0;
+  let stmtCode = false;
+  let afterHash = false;
   while (i < n && !e.stopped()) {
     const ch = src.charCodeAt(i);
     if (ch === 10) {
       lineStart = true;
+      if (sp === 0) stmtCode = false;
+      afterHash = false;
       i++;
       continue;
     }
     if (ch === 32 || ch === 9 || ch === 13) {
+      afterHash = false;
       i++;
       continue;
     }
@@ -320,19 +330,24 @@ function scanTypst(src: string, typstWords: WordTable, e: Emitter): void {
         e.emit(i, end, TokenKind.Section);
         i = end;
         lineStart = false;
+        afterHash = false;
         continue;
       }
     }
 
+    const inCode = stack[sp] === TYPST_CODE || (sp === 0 && stmtCode);
+
     if (ch === 47 && i + 1 < n && src.charCodeAt(i + 1) === 47) {
       i = emitCommentEOL(src, i, e);
       lineStart = false;
+      afterHash = false;
     } else if (ch === 47 && i + 1 < n && src.charCodeAt(i + 1) === 42) {
       const cur = new Cursor(src, i + 2);
       cur.scanNestedComment("/*", "*/");
       emitCommentWithTodo(src, i, cur.pos, e);
       i = cur.pos;
       lineStart = i > 0 && src.charCodeAt(i - 1) === 10;
+      afterHash = false;
     } else if (
       ch === 96 &&
       i + 2 < n &&
@@ -344,15 +359,18 @@ function scanTypst(src: string, typstWords: WordTable, e: Emitter): void {
       e.emit(i, cur.pos, TokenKind.String);
       i = cur.pos;
       lineStart = i > 0 && src.charCodeAt(i - 1) === 10;
+      afterHash = false;
     } else if (ch === 96) {
       const cur = new Cursor(src, i + 1);
       cur.scanUntilByte(96);
       e.emit(i, cur.pos, TokenKind.String);
       i = cur.pos;
       lineStart = i > 0 && src.charCodeAt(i - 1) === 10;
+      afterHash = false;
     } else if (ch === 34) {
       i = scanQuotedEscaped(src, i, 34, true, e);
       lineStart = i > 0 && src.charCodeAt(i - 1) === 10;
+      afterHash = false;
     } else if (ch === 36) {
       e.emit(i, i + 1, TokenKind.Keyword);
       i = scanTypstMath(src, i + 1, e);
@@ -361,24 +379,69 @@ function scanTypst(src: string, typstWords: WordTable, e: Emitter): void {
         i++;
       }
       lineStart = i > 0 && src.charCodeAt(i - 1) === 10;
+      afterHash = false;
     } else if (ch === 64 && i + 1 < n && isIdentStart(src.charCodeAt(i + 1))) {
       let end = i + 2;
       while (end < n && isHyphenIdentCont(src.charCodeAt(end))) end++;
       e.emit(i, end, TokenKind.Variable);
       i = end;
       lineStart = false;
+      afterHash = false;
     } else if (ch === 35) {
       if (i + 1 < n && isIdentStart(src.charCodeAt(i + 1))) {
         let end = i + 2;
         while (end < n && isHyphenIdentCont(src.charCodeAt(end))) end++;
         let kind = typstWords.lookupSpan(src, i + 1, end);
-        if (kind === TokenKind.Plain) kind = TokenKind.Func;
+        if (kind === TokenKind.Plain) {
+          kind = TokenKind.Func;
+          afterHash = true;
+        } else if (kind === TokenKind.Keyword) {
+          stmtCode = true;
+          afterHash = false;
+        } else {
+          afterHash = false;
+        }
         e.emit(i, end, kind);
         i = end;
       } else {
         e.emit(i, i + 1, TokenKind.Keyword);
         i++;
+        afterHash = true;
       }
+      lineStart = false;
+    } else if (ch === 40 || ch === 123) {
+      if (inCode || afterHash) {
+        e.emit(i, i + 1, TokenKind.Punctuation);
+        if (sp + 1 < stack.length) stack[++sp] = TYPST_CODE;
+      } else if (sp + 1 < stack.length) {
+        stack[++sp] = TYPST_MARKUP;
+      }
+      afterHash = false;
+      i++;
+      lineStart = false;
+    } else if (ch === 91) {
+      if (inCode || afterHash) e.emit(i, i + 1, TokenKind.Punctuation);
+      if (sp + 1 < stack.length) stack[++sp] = TYPST_MARKUP;
+      afterHash = false;
+      i++;
+      lineStart = false;
+    } else if (ch === 41 || ch === 125 || ch === 93) {
+      let wasCode = false;
+      if (sp > 0) {
+        wasCode = stack[sp] === TYPST_CODE;
+        sp--;
+      }
+      if (wasCode || stack[sp] === TYPST_CODE || (sp === 0 && stmtCode)) {
+        e.emit(i, i + 1, TokenKind.Punctuation);
+      }
+      afterHash = false;
+      i++;
+      lineStart = false;
+    } else if (ch === 59) {
+      if (inCode) e.emit(i, i + 1, TokenKind.Punctuation);
+      if (sp === 0) stmtCode = false;
+      afterHash = false;
+      i++;
       lineStart = false;
     } else if (
       isIdentStart(ch) &&
@@ -386,10 +449,13 @@ function scanTypst(src: string, typstWords: WordTable, e: Emitter): void {
     ) {
       let end = i + 1;
       while (end < n && isHyphenIdentCont(src.charCodeAt(end))) end++;
-      let kind = typstWords.lookupSpan(src, i, end);
-      if (kind === TokenKind.Plain && hasCallParen(src, end))
-        kind = TokenKind.Func;
-      if (kind !== TokenKind.Plain) e.emit(i, end, kind);
+      if (inCode) {
+        let kind = typstWords.lookupSpan(src, i, end);
+        if (kind === TokenKind.Plain && hasCallParen(src, end))
+          kind = TokenKind.Func;
+        if (kind !== TokenKind.Plain) e.emit(i, end, kind);
+      }
+      afterHash = false;
       i = end;
       lineStart = false;
     } else if (
@@ -411,22 +477,13 @@ function scanTypst(src: string, typstWords: WordTable, e: Emitter): void {
           }
         }
       }
-      e.emit(i, end, TokenKind.Number);
+      if (inCode) e.emit(i, end, TokenKind.Number);
+      afterHash = false;
       i = end;
       lineStart = false;
-    } else if (
-      ch === 123 ||
-      ch === 125 ||
-      ch === 40 ||
-      ch === 41 ||
-      ch === 91 ||
-      ch === 93 ||
-      ch === 46 ||
-      ch === 44 ||
-      ch === 59 ||
-      ch === 58
-    ) {
-      e.emit(i, i + 1, TokenKind.Punctuation);
+    } else if (ch === 46 || ch === 44 || ch === 58) {
+      if (inCode) e.emit(i, i + 1, TokenKind.Punctuation);
+      afterHash = false;
       i++;
       lineStart = false;
     } else if (
@@ -441,10 +498,12 @@ function scanTypst(src: string, typstWords: WordTable, e: Emitter): void {
       ch === 38 ||
       ch === 124
     ) {
-      e.emit(i, i + 1, TokenKind.Operator);
+      if (inCode) e.emit(i, i + 1, TokenKind.Operator);
+      afterHash = false;
       i++;
       lineStart = false;
     } else {
+      afterHash = false;
       i++;
       lineStart = false;
     }
@@ -467,10 +526,12 @@ function scanMermaid(
   const n = src.length;
   let i = 0;
   let lineStart = true;
+  let labelDepth = 0;
   while (i < n && !e.stopped()) {
     const ch = src.charCodeAt(i);
     if (ch === 10) {
       lineStart = true;
+      labelDepth = 0;
       i++;
       continue;
     }
@@ -515,7 +576,7 @@ function scanMermaid(
     } else if (isIdentStart(ch)) {
       let end = i + 1;
       while (end < n && isHyphenIdentCont(src.charCodeAt(end))) end++;
-      if (lineStart) {
+      if (lineStart && labelDepth === 0) {
         const hk = headerWords.lookupSpan(src, i, end);
         if (hk !== TokenKind.Plain) {
           e.emit(i, end, hk);
@@ -524,25 +585,24 @@ function scanMermaid(
           continue;
         }
       }
-      const kk = keywords.lookupSpan(src, i, end);
-      if (kk !== TokenKind.Plain) e.emit(i, end, kk);
+      if (labelDepth === 0) {
+        const kk = keywords.lookupSpan(src, i, end);
+        if (kk !== TokenKind.Plain) e.emit(i, end, kk);
+      }
       i = end;
     } else if (isDigit(ch)) {
       const end = scanNumber(src, i);
       e.emit(i, end, TokenKind.Number);
       i = end;
-    } else if (
-      ch === 123 ||
-      ch === 125 ||
-      ch === 40 ||
-      ch === 41 ||
-      ch === 91 ||
-      ch === 93 ||
-      ch === 46 ||
-      ch === 44 ||
-      ch === 59 ||
-      ch === 58
-    ) {
+    } else if (ch === 123 || ch === 40 || ch === 91) {
+      e.emit(i, i + 1, TokenKind.Punctuation);
+      labelDepth++;
+      i++;
+    } else if (ch === 125 || ch === 41 || ch === 93) {
+      e.emit(i, i + 1, TokenKind.Punctuation);
+      if (labelDepth > 0) labelDepth--;
+      i++;
+    } else if (ch === 46 || ch === 44 || ch === 59 || ch === 58) {
       e.emit(i, i + 1, TokenKind.Punctuation);
       i++;
     } else if (

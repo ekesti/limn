@@ -254,19 +254,31 @@ fn scan_typst_math(src: &str, pos: usize, e: &mut Emitter<'_>) -> usize {
     i
 }
 
+const TYPST_MARKUP: u8 = 0;
+const TYPST_CODE: u8 = 1;
+
 fn scan_typst(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
     let bytes = src.as_bytes();
     let n = bytes.len();
     let mut i = 0;
     let mut line_start = true;
+    let mut stack = [TYPST_MARKUP; 32];
+    let mut sp: usize = 0;
+    let mut stmt_code = false;
+    let mut after_hash = false;
     while i < n && !e.stopped() {
         let ch = bytes[i];
         if ch == b'\n' {
             line_start = true;
+            if sp == 0 {
+                stmt_code = false;
+            }
+            after_hash = false;
             i += 1;
             continue;
         }
         if matches!(ch, b' ' | b'\t' | b'\r') {
+            after_hash = false;
             i += 1;
             continue;
         }
@@ -283,33 +295,40 @@ fn scan_typst(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
                 e.emit(i, end, TokenKind::Section);
                 i = end;
                 line_start = false;
+                after_hash = false;
                 continue;
             }
         }
+        let in_code = stack[sp] == TYPST_CODE || (sp == 0 && stmt_code);
         if ch == b'/' && i + 1 < n && bytes[i + 1] == b'/' {
             i = emit_comment_eol(src, i, e);
             line_start = false;
+            after_hash = false;
         } else if ch == b'/' && i + 1 < n && bytes[i + 1] == b'*' {
             let mut cur = Cursor { src, pos: i + 2 };
             cur.scan_nested_comment("/*", "*/");
             emit_comment_with_todo(src, i, cur.pos, e);
             i = cur.pos;
             line_start = i > 0 && bytes[i - 1] == b'\n';
+            after_hash = false;
         } else if ch == b'`' && i + 2 < n && bytes[i + 1] == b'`' && bytes[i + 2] == b'`' {
             let mut cur = Cursor { src, pos: i + 3 };
             cur.scan_until("```");
             e.emit(i, cur.pos, TokenKind::String);
             i = cur.pos;
             line_start = i > 0 && bytes[i - 1] == b'\n';
+            after_hash = false;
         } else if ch == b'`' {
             let mut cur = Cursor { src, pos: i + 1 };
             cur.scan_until_byte(b'`');
             e.emit(i, cur.pos, TokenKind::String);
             i = cur.pos;
             line_start = i > 0 && bytes[i - 1] == b'\n';
+            after_hash = false;
         } else if ch == b'"' {
             i = scan_quoted_escaped(src, i, b'"', true, e);
             line_start = i > 0 && bytes[i - 1] == b'\n';
+            after_hash = false;
         } else if ch == b'$' {
             e.emit(i, i + 1, TokenKind::Keyword);
             i = scan_typst_math(src, i + 1, e);
@@ -318,6 +337,7 @@ fn scan_typst(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
                 i += 1;
             }
             line_start = i > 0 && bytes[i - 1] == b'\n';
+            after_hash = false;
         } else if ch == b'@' && i + 1 < n && is_ident_start(bytes[i + 1]) {
             let mut end = i + 2;
             while end < n && is_hyphen_ident_cont(bytes[end]) {
@@ -326,6 +346,7 @@ fn scan_typst(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
             e.emit(i, end, TokenKind::Variable);
             i = end;
             line_start = false;
+            after_hash = false;
         } else if ch == b'#' {
             if i + 1 < n && is_ident_start(bytes[i + 1]) {
                 let mut end = i + 2;
@@ -333,28 +354,90 @@ fn scan_typst(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
                     end += 1;
                 }
                 let kind = match words.lookup(&src[i + 1..end]) {
-                    TokenKind::Plain => TokenKind::Func,
-                    k => k,
+                    TokenKind::Plain => {
+                        after_hash = true;
+                        TokenKind::Func
+                    }
+                    TokenKind::Keyword => {
+                        stmt_code = true;
+                        after_hash = false;
+                        TokenKind::Keyword
+                    }
+                    k => {
+                        after_hash = false;
+                        k
+                    }
                 };
                 e.emit(i, end, kind);
                 i = end;
             } else {
                 e.emit(i, i + 1, TokenKind::Keyword);
                 i += 1;
+                after_hash = true;
             }
+            line_start = false;
+        } else if matches!(ch, b'(' | b'{') {
+            if in_code || after_hash {
+                e.emit(i, i + 1, TokenKind::Punctuation);
+                if sp + 1 < stack.len() {
+                    sp += 1;
+                    stack[sp] = TYPST_CODE;
+                }
+            } else if sp + 1 < stack.len() {
+                sp += 1;
+                stack[sp] = TYPST_MARKUP;
+            }
+            after_hash = false;
+            i += 1;
+            line_start = false;
+        } else if ch == b'[' {
+            if in_code || after_hash {
+                e.emit(i, i + 1, TokenKind::Punctuation);
+            }
+            if sp + 1 < stack.len() {
+                sp += 1;
+                stack[sp] = TYPST_MARKUP;
+            }
+            after_hash = false;
+            i += 1;
+            line_start = false;
+        } else if matches!(ch, b')' | b'}' | b']') {
+            let mut was_code = false;
+            if sp > 0 {
+                was_code = stack[sp] == TYPST_CODE;
+                sp -= 1;
+            }
+            if was_code || stack[sp] == TYPST_CODE || (sp == 0 && stmt_code) {
+                e.emit(i, i + 1, TokenKind::Punctuation);
+            }
+            after_hash = false;
+            i += 1;
+            line_start = false;
+        } else if ch == b';' {
+            if in_code {
+                e.emit(i, i + 1, TokenKind::Punctuation);
+            }
+            if sp == 0 {
+                stmt_code = false;
+            }
+            after_hash = false;
+            i += 1;
             line_start = false;
         } else if is_ident_start(ch) && (i == 0 || !is_hyphen_ident_cont(bytes[i - 1])) {
             let mut end = i + 1;
             while end < n && is_hyphen_ident_cont(bytes[end]) {
                 end += 1;
             }
-            let mut kind = words.lookup(&src[i..end]);
-            if kind == TokenKind::Plain && has_call_paren(src, end) {
-                kind = TokenKind::Func;
+            if in_code {
+                let mut kind = words.lookup(&src[i..end]);
+                if kind == TokenKind::Plain && has_call_paren(src, end) {
+                    kind = TokenKind::Func;
+                }
+                if kind != TokenKind::Plain {
+                    e.emit(i, end, kind);
+                }
             }
-            if kind != TokenKind::Plain {
-                e.emit(i, end, kind);
-            }
+            after_hash = false;
             i = end;
             line_start = false;
         } else if is_digit(ch) && (i == 0 || !is_hyphen_ident_cont(bytes[i - 1])) {
@@ -371,24 +454,31 @@ fn scan_typst(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
                     }
                 }
             }
-            e.emit(i, end, TokenKind::Number);
+            if in_code {
+                e.emit(i, end, TokenKind::Number);
+            }
+            after_hash = false;
             i = end;
             line_start = false;
-        } else if matches!(
-            ch,
-            b'{' | b'}' | b'(' | b')' | b'[' | b']' | b'.' | b',' | b';' | b':'
-        ) {
-            e.emit(i, i + 1, TokenKind::Punctuation);
+        } else if matches!(ch, b'.' | b',' | b':') {
+            if in_code {
+                e.emit(i, i + 1, TokenKind::Punctuation);
+            }
+            after_hash = false;
             i += 1;
             line_start = false;
         } else if matches!(
             ch,
             b'+' | b'-' | b'*' | b'/' | b'=' | b'<' | b'>' | b'!' | b'&' | b'|'
         ) {
-            e.emit(i, i + 1, TokenKind::Operator);
+            if in_code {
+                e.emit(i, i + 1, TokenKind::Operator);
+            }
+            after_hash = false;
             i += 1;
             line_start = false;
         } else {
+            after_hash = false;
             i += 1;
             line_start = false;
         }
@@ -407,10 +497,12 @@ fn scan_mermaid(src: &str, headers: &WordTable, keywords: &WordTable, e: &mut Em
     let n = bytes.len();
     let mut i = 0;
     let mut line_start = true;
+    let mut label_depth: usize = 0;
     while i < n && !e.stopped() {
         let ch = bytes[i];
         if ch == b'\n' {
             line_start = true;
+            label_depth = 0;
             i += 1;
             continue;
         }
@@ -448,7 +540,7 @@ fn scan_mermaid(src: &str, headers: &WordTable, keywords: &WordTable, e: &mut Em
                 end += 1;
             }
             let w = &src[i..end];
-            if line_start {
+            if line_start && label_depth == 0 {
                 let kind = headers.lookup(w);
                 if kind != TokenKind::Plain {
                     e.emit(i, end, kind);
@@ -457,19 +549,26 @@ fn scan_mermaid(src: &str, headers: &WordTable, keywords: &WordTable, e: &mut Em
                     continue;
                 }
             }
-            let kind = keywords.lookup(w);
-            if kind != TokenKind::Plain {
-                e.emit(i, end, kind);
+            if label_depth == 0 {
+                let kind = keywords.lookup(w);
+                if kind != TokenKind::Plain {
+                    e.emit(i, end, kind);
+                }
             }
             i = end;
         } else if is_digit(ch) {
             let end = scan_number(src, i);
             e.emit(i, end, TokenKind::Number);
             i = end;
-        } else if matches!(
-            ch,
-            b'{' | b'}' | b'(' | b')' | b'[' | b']' | b'.' | b',' | b';' | b':'
-        ) {
+        } else if matches!(ch, b'{' | b'(' | b'[') {
+            e.emit(i, i + 1, TokenKind::Punctuation);
+            label_depth += 1;
+            i += 1;
+        } else if matches!(ch, b'}' | b')' | b']') {
+            e.emit(i, i + 1, TokenKind::Punctuation);
+            label_depth = label_depth.saturating_sub(1);
+            i += 1;
+        } else if matches!(ch, b'.' | b',' | b';' | b':') {
             e.emit(i, i + 1, TokenKind::Punctuation);
             i += 1;
         } else if matches!(ch, b'=' | b'+' | b'-' | b'*' | b'/' | b'<' | b'>') {

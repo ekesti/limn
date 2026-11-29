@@ -170,18 +170,27 @@ fn scanTypstMath(src: []const u8, pos: usize, e: *Emitter) usize {
     return i;
 }
 
+const TypstMode = enum { markup, code };
+
 fn scanTypst(src: []const u8, e: *Emitter) void {
     const n = src.len;
     var i: usize = 0;
     var line_start = true;
+    var stack: [32]TypstMode = @splat(.markup);
+    var sp: usize = 0;
+    var stmt_code = false;
+    var after_hash = false;
     while (i < n and !e.stopped()) {
         const ch = src[i];
         if (ch == '\n') {
             line_start = true;
+            if (sp == 0) stmt_code = false;
+            after_hash = false;
             i += 1;
             continue;
         }
         if (ch == ' ' or ch == '\t' or ch == '\r') {
+            after_hash = false;
             i += 1;
             continue;
         }
@@ -193,33 +202,40 @@ fn scanTypst(src: []const u8, e: *Emitter) void {
                 e.emit(i, end, .section);
                 i = end;
                 line_start = false;
+                after_hash = false;
                 continue;
             }
         }
+        const in_code = stack[sp] == TypstMode.code or (sp == 0 and stmt_code);
         if (ch == '/' and i + 1 < n and src[i + 1] == '/') {
             i = shared.emitCommentEol(src, i, e);
             line_start = false;
+            after_hash = false;
         } else if (ch == '/' and i + 1 < n and src[i + 1] == '*') {
             var cur = cursor.Cursor.init(src, i + 2);
             cur.scanNestedComment("/*", "*/");
             cursor.emitCommentWithTodo(src, i, cur.pos, e);
             i = cur.pos;
             line_start = i > 0 and src[i - 1] == '\n';
+            after_hash = false;
         } else if (ch == '`' and i + 2 < n and src[i + 1] == '`' and src[i + 2] == '`') {
             var cur = cursor.Cursor.init(src, i + 3);
             _ = cur.scanUntil("```");
             e.emit(i, cur.pos, .string);
             i = cur.pos;
             line_start = i > 0 and src[i - 1] == '\n';
+            after_hash = false;
         } else if (ch == '`') {
             var cur = cursor.Cursor.init(src, i + 1);
             _ = cur.scanUntilByte('`');
             e.emit(i, cur.pos, .string);
             i = cur.pos;
             line_start = i > 0 and src[i - 1] == '\n';
+            after_hash = false;
         } else if (ch == '"') {
             i = shared.scanQuotedEscaped(src, i, '"', true, e);
             line_start = i > 0 and src[i - 1] == '\n';
+            after_hash = false;
         } else if (ch == '$') {
             e.emit(i, i + 1, .keyword);
             i = scanTypstMath(src, i + 1, e);
@@ -228,31 +244,86 @@ fn scanTypst(src: []const u8, e: *Emitter) void {
                 i += 1;
             }
             line_start = i > 0 and src[i - 1] == '\n';
+            after_hash = false;
         } else if (ch == '@' and i + 1 < n and cursor.isIdentStart(src[i + 1])) {
             var end = i + 2;
             while (end < n and shared.isHyphenIdentCont(src[end])) end += 1;
             e.emit(i, end, .variable);
             i = end;
             line_start = false;
+            after_hash = false;
         } else if (ch == '#') {
             if (i + 1 < n and cursor.isIdentStart(src[i + 1])) {
                 var end = i + 2;
                 while (end < n and shared.isHyphenIdentCont(src[end])) end += 1;
                 var kind = typst_words.lookup(src[i + 1 .. end]);
-                if (kind == .plain) kind = .func;
+                if (kind == .plain) {
+                    kind = .func;
+                    after_hash = true;
+                } else if (kind == .keyword) {
+                    stmt_code = true;
+                    after_hash = false;
+                } else {
+                    after_hash = false;
+                }
                 e.emit(i, end, kind);
                 i = end;
             } else {
                 e.emit(i, i + 1, .keyword);
                 i += 1;
+                after_hash = true;
             }
+            line_start = false;
+        } else if (ch == '(' or ch == '{') {
+            if (in_code or after_hash) {
+                e.emit(i, i + 1, .punctuation);
+                if (sp + 1 < stack.len) {
+                    sp += 1;
+                    stack[sp] = TypstMode.code;
+                }
+            } else if (sp + 1 < stack.len) {
+                sp += 1;
+                stack[sp] = TypstMode.markup;
+            }
+            after_hash = false;
+            i += 1;
+            line_start = false;
+        } else if (ch == '[') {
+            if (in_code or after_hash) e.emit(i, i + 1, .punctuation);
+            if (sp + 1 < stack.len) {
+                sp += 1;
+                stack[sp] = TypstMode.markup;
+            }
+            after_hash = false;
+            i += 1;
+            line_start = false;
+        } else if (ch == ')' or ch == '}' or ch == ']') {
+            var was_code = false;
+            if (sp > 0) {
+                was_code = stack[sp] == TypstMode.code;
+                sp -= 1;
+            }
+            if (was_code or stack[sp] == TypstMode.code or (sp == 0 and stmt_code)) {
+                e.emit(i, i + 1, .punctuation);
+            }
+            after_hash = false;
+            i += 1;
+            line_start = false;
+        } else if (ch == ';') {
+            if (in_code) e.emit(i, i + 1, .punctuation);
+            if (sp == 0) stmt_code = false;
+            after_hash = false;
+            i += 1;
             line_start = false;
         } else if (cursor.isIdentStart(ch) and (i == 0 or !shared.isHyphenIdentCont(src[i - 1]))) {
             var end = i + 1;
             while (end < n and shared.isHyphenIdentCont(src[end])) end += 1;
-            var kind = typst_words.lookup(src[i..end]);
-            if (kind == .plain and cursor.hasCallParen(src, end)) kind = .func;
-            if (kind != .plain) e.emit(i, end, kind);
+            if (in_code) {
+                var kind = typst_words.lookup(src[i..end]);
+                if (kind == .plain and cursor.hasCallParen(src, end)) kind = .func;
+                if (kind != .plain) e.emit(i, end, kind);
+            }
+            after_hash = false;
             i = end;
             line_start = false;
         } else if (cursor.isDigit(ch) and (i == 0 or !shared.isHyphenIdentCont(src[i - 1]))) {
@@ -267,18 +338,22 @@ fn scanTypst(src: []const u8, e: *Emitter) void {
                     }
                 }
             }
-            e.emit(i, end, .number);
+            if (in_code) e.emit(i, end, .number);
+            after_hash = false;
             i = end;
             line_start = false;
-        } else if (ch == '{' or ch == '}' or ch == '(' or ch == ')' or ch == '[' or ch == ']' or ch == '.' or ch == ',' or ch == ';' or ch == ':') {
-            e.emit(i, i + 1, .punctuation);
+        } else if (ch == '.' or ch == ',' or ch == ':') {
+            if (in_code) e.emit(i, i + 1, .punctuation);
+            after_hash = false;
             i += 1;
             line_start = false;
         } else if (ch == '+' or ch == '-' or ch == '*' or ch == '/' or ch == '=' or ch == '<' or ch == '>' or ch == '!' or ch == '&' or ch == '|') {
-            e.emit(i, i + 1, .operator);
+            if (in_code) e.emit(i, i + 1, .operator);
+            after_hash = false;
             i += 1;
             line_start = false;
         } else {
+            after_hash = false;
             i += 1;
             line_start = false;
         }
@@ -296,10 +371,12 @@ fn scanMermaid(src: []const u8, e: *Emitter) void {
     const n = src.len;
     var i: usize = 0;
     var line_start = true;
+    var label_depth: usize = 0;
     while (i < n and !e.stopped()) {
         const ch = src[i];
         if (ch == '\n') {
             line_start = true;
+            label_depth = 0;
             i += 1;
             continue;
         }
@@ -336,7 +413,7 @@ fn scanMermaid(src: []const u8, e: *Emitter) void {
             var end = i + 1;
             while (end < n and shared.isHyphenIdentCont(src[end])) end += 1;
             const w = src[i..end];
-            if (line_start) {
+            if (line_start and label_depth == 0) {
                 const h_kind = mermaid_header_words.lookup(w);
                 if (h_kind != .plain) {
                     e.emit(i, end, h_kind);
@@ -345,14 +422,24 @@ fn scanMermaid(src: []const u8, e: *Emitter) void {
                     continue;
                 }
             }
-            const kind = mermaid_keywords.lookup(w);
-            if (kind != .plain) e.emit(i, end, kind);
+            if (label_depth == 0) {
+                const kind = mermaid_keywords.lookup(w);
+                if (kind != .plain) e.emit(i, end, kind);
+            }
             i = end;
         } else if (cursor.isDigit(ch)) {
             const end = cursor.scanNumber(src, i);
             e.emit(i, end, .number);
             i = end;
-        } else if (ch == '{' or ch == '}' or ch == '(' or ch == ')' or ch == '[' or ch == ']' or ch == '.' or ch == ',' or ch == ';' or ch == ':') {
+        } else if (ch == '{' or ch == '(' or ch == '[') {
+            e.emit(i, i + 1, .punctuation);
+            label_depth += 1;
+            i += 1;
+        } else if (ch == '}' or ch == ')' or ch == ']') {
+            e.emit(i, i + 1, .punctuation);
+            if (label_depth > 0) label_depth -= 1;
+            i += 1;
+        } else if (ch == '.' or ch == ',' or ch == ';' or ch == ':') {
             e.emit(i, i + 1, .punctuation);
             i += 1;
         } else if (ch == '=' or ch == '+' or ch == '-' or ch == '*' or ch == '/' or ch == '<' or ch == '>') {

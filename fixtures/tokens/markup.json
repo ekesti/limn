@@ -416,5 +416,65 @@
       { "start": 50, "end": 51, "kind": "punct" },
       { "start": 51, "end": 52, "kind": "plain" }
     ]
+  },
+  {
+    "name": "typst-markup-vs-code",
+    "lang": "typst",
+    "src": "This is a set of rules for true or false and not none in context.\n#let x = true\n#if x [not a keyword]\n#text(fill: red)[for in true]\n#{ let a = 1; a }\n",
+    "tokens": [
+      { "start": 0, "end": 66, "kind": "plain" },
+      { "start": 66, "end": 70, "kind": "kwd" },
+      { "start": 70, "end": 73, "kind": "plain" },
+      { "start": 73, "end": 74, "kind": "oper" },
+      { "start": 74, "end": 75, "kind": "plain" },
+      { "start": 75, "end": 79, "kind": "const" },
+      { "start": 79, "end": 80, "kind": "plain" },
+      { "start": 80, "end": 83, "kind": "kwd" },
+      { "start": 83, "end": 86, "kind": "plain" },
+      { "start": 86, "end": 87, "kind": "punct" },
+      { "start": 87, "end": 100, "kind": "plain" },
+      { "start": 100, "end": 101, "kind": "punct" },
+      { "start": 101, "end": 102, "kind": "plain" },
+      { "start": 102, "end": 107, "kind": "func" },
+      { "start": 107, "end": 108, "kind": "punct" },
+      { "start": 108, "end": 112, "kind": "plain" },
+      { "start": 112, "end": 113, "kind": "punct" },
+      { "start": 113, "end": 117, "kind": "plain" },
+      { "start": 117, "end": 118, "kind": "punct" },
+      { "start": 118, "end": 132, "kind": "plain" },
+      { "start": 132, "end": 133, "kind": "kwd" },
+      { "start": 133, "end": 134, "kind": "punct" },
+      { "start": 134, "end": 135, "kind": "plain" },
+      { "start": 135, "end": 138, "kind": "kwd" },
+      { "start": 138, "end": 141, "kind": "plain" },
+      { "start": 141, "end": 142, "kind": "oper" },
+      { "start": 142, "end": 143, "kind": "plain" },
+      { "start": 143, "end": 144, "kind": "num" },
+      { "start": 144, "end": 145, "kind": "punct" },
+      { "start": 145, "end": 148, "kind": "plain" },
+      { "start": 148, "end": 149, "kind": "punct" },
+      { "start": 149, "end": 150, "kind": "plain" }
+    ]
+  },
+  {
+    "name": "mermaid-node-label",
+    "lang": "mermaid",
+    "src": "flowchart LR\n  A[Click note of left and right end] --\u003e B(state class title)\n",
+    "tokens": [
+      { "start": 0, "end": 9, "kind": "section" },
+      { "start": 9, "end": 10, "kind": "plain" },
+      { "start": 10, "end": 12, "kind": "kwd" },
+      { "start": 12, "end": 16, "kind": "plain" },
+      { "start": 16, "end": 17, "kind": "punct" },
+      { "start": 17, "end": 49, "kind": "plain" },
+      { "start": 49, "end": 50, "kind": "punct" },
+      { "start": 50, "end": 51, "kind": "plain" },
+      { "start": 51, "end": 54, "kind": "oper" },
+      { "start": 54, "end": 56, "kind": "plain" },
+      { "start": 56, "end": 57, "kind": "punct" },
+      { "start": 57, "end": 74, "kind": "plain" },
+      { "start": 74, "end": 75, "kind": "punct" },
+      { "start": 75, "end": 76, "kind": "plain" }
+    ]
   }
 ]
