@@ -10,6 +10,10 @@ export function camelCase(name: string): string {
   return name.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 }
 
+export function snakeCase(name: string): string {
+  return name.replaceAll("-", "_").toLowerCase();
+}
+
 export function screamingSnake(name: string): string {
   return name.replaceAll("-", "_").toUpperCase();
 }

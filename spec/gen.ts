@@ -3,6 +3,7 @@ import { assertHex, assertUnique, type GeneratedFile } from "./gen/common.ts";
 import { generateGo } from "./gen/go.ts";
 import { generateRust } from "./gen/rust.ts";
 import { generateTS } from "./gen/ts.ts";
+import { generateZig } from "./gen/zig.ts";
 import { ALL_LANGS } from "./langs.ts";
 import { THEMES, TOKEN_KEYS } from "./themes.ts";
 
@@ -31,6 +32,7 @@ async function main(): Promise<void> {
     ...generateGo(),
     ...generateRust(),
     ...generateTS(),
+    ...generateZig(),
   ];
 
   if (values.check) {
