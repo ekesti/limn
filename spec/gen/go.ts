@@ -1,5 +1,4 @@
-import { CODE_LANGS, type InterpolationKind } from "../langs.ts";
-import { ALL_LANGS } from "../registry.ts";
+import { ALL_LANGS, CODE_LANGS, type InterpolationKind } from "../langs.ts";
 import { THEMES, TOKEN_KEYS, type TokenKey } from "../themes.ts";
 import { type GeneratedFile, HEADER, pascalCase, runFormatter } from "./common.ts";
 
@@ -153,7 +152,7 @@ function renderGoLangs(): string {
   const hookFree = CODE_LANGS.filter((l) => !l.hasCustomHook);
   const lines: string[] = [HEADER, "", "package lang"];
   if (hookFree.length > 0) {
-    lines.push("", "import (", '	"sync"', "", '	"github.com/ekesti/limn"', ")");
+    lines.push("", 'import "github.com/ekesti/limn"');
   }
 
   for (const lang of CODE_LANGS) {
@@ -213,17 +212,13 @@ function renderGoLangs(): string {
     const fn = goFuncName(lang.name);
     lines.push(
       "",
-      `var (`,
-      `	spec${id}Once sync.Once`,
-      `	spec${id}Gram *limn.Grammar`,
-      `)`,
+      `var spec${id}Gram onceGrammar`,
       "",
       `// ${fn} returns the ${lang.name} grammar.`,
       `func ${fn}() *limn.Grammar {`,
-      `	spec${id}Once.Do(func() {`,
-      `		spec${id}Gram = buildCodeGrammar(spec${id})`,
+      `	return spec${id}Gram.get(func() *limn.Grammar {`,
+      `		return buildCodeGrammar(spec${id})`,
       "	})",
-      `	return spec${id}Gram`,
       "}",
     );
   }

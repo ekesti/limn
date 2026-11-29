@@ -1,5 +1,4 @@
-import { CODE_LANGS, type InterpolationKind } from "../langs.ts";
-import { ALL_LANGS, type LangGroup } from "../registry.ts";
+import { ALL_LANGS, CODE_LANGS, type InterpolationKind, type LangGroup } from "../langs.ts";
 import { THEMES, TOKEN_KEYS } from "../themes.ts";
 import { type GeneratedFile, HEADER, pascalCase, runFormatter, screamingSnake } from "./common.ts";
 
