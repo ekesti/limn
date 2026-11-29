@@ -2,6 +2,7 @@ const std = @import("std");
 const cursor = @import("../cursor.zig");
 const engine = @import("../engine.zig");
 const code = @import("code.zig");
+const shared = @import("shared.zig");
 const specs_gen = @import("specs_gen.zig");
 
 const Emitter = engine.Emitter;
@@ -90,10 +91,10 @@ fn tryRustString(src: []const u8, pos: usize, _: bool, e: *Emitter) usize {
     }
     if (p >= n) return 0;
     if (src[pos] != 'r' and p == pos + 1 and src[p] == '"') {
-        return code.scanStringDelim(src, pos, p + 1, "\"", true, false, true, e);
+        return shared.scanStringDelim(src, pos, p + 1, "\"", true, false, true, e);
     }
     if (src[p] == '"') {
-        return code.scanStringDelim(src, pos, p + 1, "\"", true, true, false, e);
+        return shared.scanStringDelim(src, pos, p + 1, "\"", true, true, false, e);
     }
     if (src[p] == '#') {
         var hashes: usize = 0;
@@ -148,7 +149,7 @@ fn scanRustLifetimeOrChar(src: []const u8, pos: usize, _: bool, e: *Emitter) usi
             e.emit(esc_end, end, .string);
             return end;
         }
-        return code.scanStringDelim(src, pos, pos + 1, "'", false, false, true, e);
+        return shared.scanStringDelim(src, pos, pos + 1, "'", false, false, true, e);
     }
     var k: usize = 1;
     while (k <= 4 and pos + 1 + k < n) : (k += 1) {

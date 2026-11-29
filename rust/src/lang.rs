@@ -18,12 +18,20 @@ mod clike;
     feature = "lang-scripting"
 ))]
 mod code;
-#[cfg(feature = "lang-data")]
-mod data;
+#[cfg(feature = "lang-shell")]
+mod formats;
+#[cfg(feature = "lang-markup")]
+mod html;
 #[cfg(feature = "lang-js")]
 mod js;
 #[cfg(feature = "lang-markup")]
-mod markup;
+mod markdown;
+#[cfg(any(feature = "lang-data", feature = "lang-markup", feature = "lang-shell"))]
+mod modal;
+#[cfg(any(feature = "lang-data", feature = "lang-markup", feature = "lang-shell"))]
+mod modal_gen;
+#[cfg(feature = "lang-scripting")]
+mod python;
 #[cfg(any(
     feature = "lang-js",
     feature = "lang-scripting",
@@ -36,7 +44,9 @@ mod scripting;
     feature = "lang-clike",
     feature = "lang-data",
     feature = "lang-js",
-    feature = "lang-scripting"
+    feature = "lang-markup",
+    feature = "lang-scripting",
+    feature = "lang-shell"
 ))]
 mod shared;
 #[cfg(feature = "lang-shell")]
@@ -44,20 +54,33 @@ mod shell;
 #[cfg(any(
     feature = "lang-clike",
     feature = "lang-data",
-    feature = "lang-scripting"
+    feature = "lang-scripting",
+    feature = "lang-shell"
 ))]
 mod specs_gen;
-
 #[cfg(feature = "lang-data")]
-pub use data::{cmake, ini, json, nginx, toml, yaml};
+mod yaml;
+
+#[cfg(feature = "lang-shell")]
+pub use formats::{diff, http, log, plain};
+#[cfg(feature = "lang-markup")]
+pub use html::{astro, html, svelte, vue, xml};
 #[cfg(feature = "lang-js")]
 pub use js::{js, jsx, ts, tsx};
 #[cfg(feature = "lang-markup")]
-pub use markup::{astro, css, html, md, mermaid, scss, svelte, tex, typst, vue, xml};
-#[cfg(feature = "lang-scripting")]
-pub use scripting::py;
+pub use markdown::md;
 #[cfg(feature = "lang-shell")]
-pub use shell::{asm, bash, bat, diff, docker, http, log, make, plain, powershell, regex};
+pub use modal_gen::{asm, bat, powershell};
+#[cfg(feature = "lang-data")]
+pub use modal_gen::{cmake, ini, json, nginx, toml};
+#[cfg(feature = "lang-markup")]
+pub use modal_gen::{css, mermaid, scss, tex, typst};
+#[cfg(feature = "lang-scripting")]
+pub use python::py;
+#[cfg(feature = "lang-shell")]
+pub use regex::regex;
+#[cfg(feature = "lang-shell")]
+pub use shell::{bash, docker, make};
 #[cfg(feature = "lang-clike")]
 pub use specs_gen::{
     c, cpp, cs, dart, gleam, glsl, go, groovy, java, kt, php, rs, scala, solidity, sql, swift,
@@ -67,6 +90,8 @@ pub use specs_gen::{
 pub use specs_gen::{graphql, hcl, prisma, proto};
 #[cfg(feature = "lang-scripting")]
 pub use specs_gen::{lua, nix, r, rb};
+#[cfg(feature = "lang-data")]
+pub use yaml::yaml;
 
 static ALL_REG: OnceLock<Registry> = OnceLock::new();
 

@@ -1,7 +1,23 @@
-import { isDigit, isHexDigit, isIdentCont, isIdentStart } from "../cursor.js";
+import {
+  isDigit,
+  isHexDigit,
+  isIdentCont,
+  isIdentStart,
+  scanNumber,
+} from "../cursor.js";
 import { type Emitter, Grammar } from "../engine.js";
 import { TokenKind } from "../token.js";
+import { WordTable } from "../wordtable.js";
 import { onceGrammar } from "./code.js";
+import { isASCIIAlpha, scanStringDelim } from "./shared.js";
+import {
+  LOG_COMMENTS,
+  LOG_CONSTS,
+  LOG_ERRORS,
+  LOG_INSERTS,
+} from "./specs_gen.js";
+
+const LOG_UNITS = ["ms", "us", "ns", "kb", "mb", "gb", "s", "m", "h"];
 
 function scanDiff(src: string, e: Emitter): void {
   const n = src.length;
@@ -89,10 +105,6 @@ function scanHTTP(src: string, e: Emitter): void {
     if (nl < 0) break;
     pos = end + 1;
   }
-}
-
-function isASCIIAlpha(c: number): boolean {
-  return (c >= 97 && c <= 122) || (c >= 65 && c <= 90);
 }
 
 function skipUTF16Char(src: string, pos: number): number {
@@ -350,3 +362,211 @@ export const regex: () => Grammar = /*@__PURE__*/ onceGrammar(
 export const plain: () => Grammar = /*@__PURE__*/ onceGrammar(
   () => new Grammar("plain", () => {}, "text", "txt"),
 );
+
+function isTwoDigits(src: string, pos: number): boolean {
+  return (
+    pos + 2 <= src.length &&
+    isDigit(src.charCodeAt(pos)) &&
+    isDigit(src.charCodeAt(pos + 1))
+  );
+}
+
+function matchLogTime(src: string, pos: number): number {
+  const n = src.length;
+  if (
+    pos + 8 > n ||
+    !isTwoDigits(src, pos) ||
+    src.charCodeAt(pos + 2) !== 58 ||
+    !isTwoDigits(src, pos + 3) ||
+    src.charCodeAt(pos + 5) !== 58 ||
+    !isTwoDigits(src, pos + 6)
+  ) {
+    return 0;
+  }
+  let end = pos + 8;
+  if (end < n && (isDigit(src.charCodeAt(end)) || src.charCodeAt(end) === 58)) {
+    return 0;
+  }
+  if (
+    end + 1 < n &&
+    src.charCodeAt(end) === 46 &&
+    isDigit(src.charCodeAt(end + 1))
+  ) {
+    end += 2;
+    while (end < n && isDigit(src.charCodeAt(end))) end++;
+  }
+  return end;
+}
+
+function matchLogTimestamp(src: string, pos: number): number {
+  if (pos > 0 && isDigit(src.charCodeAt(pos - 1))) return 0;
+  const n = src.length;
+  if (
+    pos + 10 <= n &&
+    isTwoDigits(src, pos) &&
+    isTwoDigits(src, pos + 2) &&
+    src.charCodeAt(pos + 4) === 45 &&
+    isTwoDigits(src, pos + 5) &&
+    src.charCodeAt(pos + 7) === 45 &&
+    isTwoDigits(src, pos + 8) &&
+    (pos + 10 === n ||
+      (src.charCodeAt(pos + 10) !== 45 && !isDigit(src.charCodeAt(pos + 10))))
+  ) {
+    let end = pos + 10;
+    if (
+      end + 9 <= n &&
+      (src.charCodeAt(end) === 84 || src.charCodeAt(end) === 32)
+    ) {
+      const tEnd = matchLogTime(src, end + 1);
+      if (tEnd > 0) {
+        end = tEnd;
+        if (end < n && src.charCodeAt(end) === 90) {
+          end++;
+        } else if (
+          end + 6 <= n &&
+          (src.charCodeAt(end) === 43 || src.charCodeAt(end) === 45) &&
+          isTwoDigits(src, end + 1) &&
+          src.charCodeAt(end + 3) === 58 &&
+          isTwoDigits(src, end + 4)
+        ) {
+          end += 6;
+        }
+      }
+    }
+    return end;
+  }
+  return matchLogTime(src, pos);
+}
+
+function isLogIdentCont(c: number): boolean {
+  return isIdentCont(c) || c === 46 || c === 45;
+}
+
+function scanLog(src: string, logWords: WordTable, e: Emitter): void {
+  const n = src.length;
+  let i = 0;
+  while (i < n && !e.stopped()) {
+    const ch = src.charCodeAt(i);
+    if (
+      ch === 104 &&
+      (src.startsWith("http://", i) || src.startsWith("https://", i))
+    ) {
+      let end = i;
+      while (end < n) {
+        const c = src.charCodeAt(end);
+        if (
+          c === 32 ||
+          c === 9 ||
+          c === 10 ||
+          c === 13 ||
+          c === 34 ||
+          c === 39 ||
+          c === 60 ||
+          c === 62 ||
+          c === 41 ||
+          c === 93 ||
+          c === 125 ||
+          c === 44
+        ) {
+          break;
+        }
+        end++;
+      }
+      e.emit(i, end, TokenKind.String);
+      i = end;
+    } else if (ch === 34 || ch === 39) {
+      i = scanStringDelim(src, i, i + 1, src[i]!, false, false, true, e);
+    } else if (isDigit(ch)) {
+      const tsEnd = matchLogTimestamp(src, i);
+      if (tsEnd > 0) {
+        e.emit(i, tsEnd, TokenKind.Comment);
+        i = tsEnd;
+        continue;
+      }
+      if (
+        i + 1 < n &&
+        (src.charCodeAt(i + 1) === 120 || src.charCodeAt(i + 1) === 88)
+      ) {
+        const end = scanNumber(src, i);
+        e.emit(i, end, TokenKind.Number);
+        i = end;
+        continue;
+      }
+      let end = i + 1;
+      while (end < n) {
+        const b = src.charCodeAt(end);
+        if (isDigit(b) || b === 46 || b === 58) end++;
+        else break;
+      }
+      while (
+        end > i &&
+        (src.charCodeAt(end - 1) === 46 || src.charCodeAt(end - 1) === 58)
+      ) {
+        end--;
+      }
+      if (end < n && src.charCodeAt(end) === 37) {
+        end++;
+      } else {
+        for (const u of LOG_UNITS) {
+          if (
+            src.startsWith(u, end) &&
+            (end + u.length >= n || !isIdentCont(src.charCodeAt(end + u.length)))
+          ) {
+            end += u.length;
+            break;
+          }
+        }
+      }
+      e.emit(i, end, TokenKind.Number);
+      i = end;
+    } else if (isIdentStart(ch)) {
+      let end = i + 1;
+      while (end < n && isLogIdentCont(src.charCodeAt(end))) end++;
+      if (end >= n || src.charCodeAt(end) !== 61) {
+        while (
+          end > i + 1 &&
+          (src.charCodeAt(end - 1) === 46 || src.charCodeAt(end - 1) === 45)
+        ) {
+          end--;
+        }
+      }
+      if (end < n && src.charCodeAt(end) === 61) {
+        e.emit(i, end, TokenKind.Property);
+      } else {
+        const kind = logWords.lookupSpan(src, i, end);
+        if (kind !== TokenKind.Plain) e.emit(i, end, kind);
+      }
+      i = end;
+    } else if (
+      ch === 91 ||
+      ch === 93 ||
+      ch === 40 ||
+      ch === 41 ||
+      ch === 123 ||
+      ch === 125 ||
+      ch === 44 ||
+      ch === 59 ||
+      ch === 58
+    ) {
+      e.emit(i, i + 1, TokenKind.Punctuation);
+      i++;
+    } else if (ch === 61 || ch === 45 || ch === 62) {
+      e.emit(i, i + 1, TokenKind.Operator);
+      i++;
+    } else {
+      i++;
+    }
+  }
+}
+
+/** Returns the structured/plain log grammar. */
+export const log: () => Grammar = /*@__PURE__*/ onceGrammar(() => {
+  const logWords = new WordTable(
+    true,
+    { kind: TokenKind.Error, words: LOG_ERRORS },
+    { kind: TokenKind.Constant, words: LOG_CONSTS },
+    { kind: TokenKind.Inserted, words: LOG_INSERTS },
+    { kind: TokenKind.Comment, words: LOG_COMMENTS },
+  );
+  return new Grammar("log", (src, e) => scanLog(src, logWords, e), "logs");
+});

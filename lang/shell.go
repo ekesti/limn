@@ -15,6 +15,14 @@ const (
 	bashArg    = 2
 )
 
+type bashMode uint8
+
+const (
+	bashModeCmd bashMode = iota
+	bashModeArgs
+	bashModeMakeRecipe
+)
+
 func isBashMetaOrSpace(b byte) bool {
 	switch b {
 	case ' ', '\t', '\n', '\r', ';', '|', '&', '<', '>', '(', ')', '{', '}', '"', '\'', '#', '=':
@@ -139,12 +147,13 @@ func scanBashDoubleString(src string, start int, makeMode bool, e *limn.Emitter)
 	return n
 }
 
-func scanBash(src string, words *limn.WordTable, startCmd, makeMode bool, e *limn.Emitter) {
+func scanBash(src string, words *limn.WordTable, mode bashMode, e *limn.Emitter) {
 	n := len(src)
-	state := bashArg
-	if startCmd {
-		state = bashCmd
+	state := bashCmd
+	if mode == bashModeArgs {
+		state = bashArg
 	}
+	makeMode := mode == bashModeMakeRecipe
 	expectIn := false
 	inTest := false
 	i := 0
@@ -468,9 +477,9 @@ func scanMake(src string, dirs *limn.WordTable, e *limn.Emitter) {
 
 func bashWordTable() limn.WordTable {
 	return limn.NewWordTable(false,
-		limn.WordGroup{Kind: limn.Keyword, Words: "break case continue coproc declare do done elif else esac exit export fi for function if in local readonly return select set then time typeset unset until while"},
-		limn.WordGroup{Kind: limn.Func, Words: "builtin command doas env exec nohup sudo"},
-		limn.WordGroup{Kind: limn.Constant, Words: "true false"},
+		limn.WordGroup{Kind: limn.Keyword, Words: bashKeywords},
+		limn.WordGroup{Kind: limn.Func, Words: bashFuncs},
+		limn.WordGroup{Kind: limn.Constant, Words: bashConsts},
 	)
 }
 
@@ -478,7 +487,7 @@ func bashArgs() *limn.Grammar {
 	return bashArgsGram.get(func() *limn.Grammar {
 		words := bashWordTable()
 		return limn.NewGrammar("bash", func(src string, e *limn.Emitter) {
-			scanBash(src, &words, false, false, e)
+			scanBash(src, &words, bashModeArgs, e)
 		})
 	})
 }
@@ -487,7 +496,7 @@ func bashMake() *limn.Grammar {
 	return bashMakeGram.get(func() *limn.Grammar {
 		words := bashWordTable()
 		return limn.NewGrammar("bash", func(src string, e *limn.Emitter) {
-			scanBash(src, &words, true, true, e)
+			scanBash(src, &words, bashModeMakeRecipe, e)
 		})
 	})
 }
@@ -497,7 +506,7 @@ func Bash() *limn.Grammar {
 	return bashGram.get(func() *limn.Grammar {
 		words := bashWordTable()
 		return limn.NewGrammar("bash", func(src string, e *limn.Emitter) {
-			scanBash(src, &words, true, false, e)
+			scanBash(src, &words, bashModeCmd, e)
 		}, "sh", "shell", "zsh", "fish", "console")
 	})
 }
@@ -507,7 +516,7 @@ func Docker() *limn.Grammar {
 	return dockerGram.get(func() *limn.Grammar {
 		instrs := limn.NewWordTable(true, limn.WordGroup{
 			Kind:  limn.Keyword,
-			Words: "add arg cmd copy entrypoint env expose from healthcheck label maintainer onbuild run shell stopsignal user volume workdir as",
+			Words: dockerKeywords,
 		})
 		return limn.NewGrammar("docker", func(src string, e *limn.Emitter) {
 			scanDocker(src, &instrs, e)
@@ -520,7 +529,7 @@ func Make() *limn.Grammar {
 	return makeGram.get(func() *limn.Grammar {
 		dirs := limn.NewWordTable(false, limn.WordGroup{
 			Kind:  limn.Keyword,
-			Words: "define endef else endif export ifdef ifeq ifndef ifneq include override sinclude unexport vpath",
+			Words: makeKeywords,
 		})
 		return limn.NewGrammar("make", func(src string, e *limn.Emitter) {
 			scanMake(src, &dirs, e)

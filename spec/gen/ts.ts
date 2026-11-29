@@ -1,57 +1,24 @@
-import { ALL_LANGS, CODE_LANGS, type InterpolationKind } from "../langs.ts";
+import {
+  ALL_LANGS,
+  CODE_LANGS,
+  CUSTOM_WORDS,
+  type InterpolationKind,
+  langModule,
+} from "../langs.ts";
 import { THEMES, TOKEN_KEYS } from "../themes.ts";
-import { camelCase, type GeneratedFile, HEADER, pascalCase } from "./common.ts";
+import {
+  camelCase,
+  type GeneratedFile,
+  HEADER,
+  pascalCase,
+  screamingSnake,
+} from "./common.ts";
+import { renderTSModal } from "./modal.ts";
 
 const TS_INTERP_NAMES: Readonly<Record<InterpolationKind, string>> = {
   dollarBrace: '"dollarBrace"',
   hashBrace: '"hashBrace"',
   backslashParen: '"backslashParen"',
-};
-
-const TS_LANG_MODULES: Readonly<Record<string, string>> = {
-  c: "./clike.js",
-  cpp: "./clike.js",
-  cs: "./clike.js",
-  glsl: "./clike.js",
-  rs: "./clike.js",
-  zig: "./clike.js",
-  php: "./clike.js",
-  rb: "./scripting.js",
-  lua: "./scripting.js",
-  nix: "./scripting.js",
-  py: "./python.js",
-  js: "./js.js",
-  ts: "./js.js",
-  jsx: "./js.js",
-  tsx: "./js.js",
-  json: "./json.js",
-  yaml: "./yaml.js",
-  toml: "./config.js",
-  ini: "./config.js",
-  cmake: "./config.js",
-  nginx: "./config.js",
-  html: "./html.js",
-  xml: "./html.js",
-  vue: "./html.js",
-  svelte: "./html.js",
-  astro: "./html.js",
-  css: "./css.js",
-  scss: "./css.js",
-  md: "./markdown.js",
-  tex: "./docs.js",
-  typst: "./docs.js",
-  mermaid: "./docs.js",
-  bash: "./shell.js",
-  docker: "./shell.js",
-  make: "./shell.js",
-  diff: "./formats.js",
-  http: "./formats.js",
-  regex: "./formats.js",
-  plain: "./formats.js",
-  powershell: "./terminal.js",
-  bat: "./terminal.js",
-  asm: "./terminal.js",
-  log: "./terminal.js",
 };
 
 function tsThemeIdent(name: string): string {
@@ -125,6 +92,13 @@ function renderTSLangs(): string {
     'import type { Grammar } from "../engine.js";',
     'import { buildCodeGrammar, type CodeConfig, onceGrammar } from "./code.js";',
   ];
+
+  for (const cw of CUSTOM_WORDS) {
+    lines.push(
+      "",
+      `export const ${screamingSnake(cw.key)} = ${JSON.stringify(cw.value)};`,
+    );
+  }
 
   for (const lang of CODE_LANGS) {
     lines.push(
@@ -206,7 +180,7 @@ function renderTSLangs(): string {
 function renderTSRegistry(): string {
   const byMod = new Map<string, string[]>();
   for (const lang of ALL_LANGS) {
-    const mod = TS_LANG_MODULES[lang.name] ?? "./specs_gen.js";
+    const mod = `./${langModule(lang.name, "ts")}.js`;
     const list = byMod.get(mod) ?? [];
     list.push(lang.name);
     byMod.set(mod, list);
@@ -283,6 +257,7 @@ export function generateTS(): GeneratedFile[] {
   return [
     ["js/src/theme/generated.ts", renderTSThemes()],
     ["js/src/lang/specs_gen.ts", renderTSLangs()],
+    ["js/src/lang/modal_gen.ts", renderTSModal()],
     ["js/src/lang/index.ts", renderTSRegistry()],
   ];
 }

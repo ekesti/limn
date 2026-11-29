@@ -4,6 +4,18 @@ package lang
 
 import "github.com/ekesti/limn"
 
+const (
+	bashKeywords   = "break case continue coproc declare do done elif else esac exit export fi for function if in local readonly return select set then time typeset unset until while"
+	bashFuncs      = "builtin command doas env exec nohup sudo"
+	bashConsts     = "true false"
+	dockerKeywords = "add arg cmd copy entrypoint env expose from healthcheck label maintainer onbuild run shell stopsignal user volume workdir as"
+	makeKeywords   = "define endef else endif export ifdef ifeq ifndef ifneq include override sinclude unexport vpath"
+	logErrors      = "error err fatal panic crit critical alert emerg fail failed"
+	logConsts      = "warn warning deprecated true false null nil"
+	logInserts     = "info ok success passed"
+	logComments    = "debug trace verbose"
+)
+
 var specGo = codeConfig{
 	name:              "go",
 	aliases:           []string{"golang"},

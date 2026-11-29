@@ -83,8 +83,12 @@ func buildWordTable(keywords, types, constants string, caseInsensitive bool) lim
 }
 
 func scanStringDelim(src string, start, bodyPos int, closeDelim string, multiline, raw, escapes bool, e *limn.Emitter) int {
+	return scanStringKind(src, start, bodyPos, closeDelim, multiline, raw, escapes, false, limn.String, e)
+}
+
+func scanStringKind(src string, start, bodyPos int, closeDelim string, multiline, raw, escapes, doubledQuote bool, kind limn.TokenKind, e *limn.Emitter) int {
 	n := len(src)
-	if raw {
+	if raw && !doubledQuote {
 		if len(closeDelim) == 1 {
 			q := closeDelim[0]
 			if idx := strings.IndexByte(src[bodyPos:], q); idx >= 0 {
@@ -94,12 +98,12 @@ func scanStringDelim(src string, start, bodyPos int, closeDelim string, multilin
 						end = bodyPos + nl
 					}
 				}
-				e.Emit(start, end, limn.String)
+				e.Emit(start, end, kind)
 				return end
 			}
 		} else if idx := strings.Index(src[bodyPos:], closeDelim); idx >= 0 {
 			end := bodyPos + idx + len(closeDelim)
-			e.Emit(start, end, limn.String)
+			e.Emit(start, end, kind)
 			return end
 		}
 		end := n
@@ -108,7 +112,7 @@ func scanStringDelim(src string, start, bodyPos int, closeDelim string, multilin
 				end = bodyPos + nl
 			}
 		}
-		e.Emit(start, end, limn.String)
+		e.Emit(start, end, kind)
 		return end
 	}
 
@@ -117,25 +121,29 @@ func scanStringDelim(src string, start, bodyPos int, closeDelim string, multilin
 	for i < n {
 		ch := src[i]
 		if ch == '\n' && !multiline {
-			e.Emit(segStart, i, limn.String)
+			e.Emit(segStart, i, kind)
 			return i
 		}
 		if len(closeDelim) == 1 {
 			if ch == closeDelim[0] {
+				if doubledQuote && i+1 < n && src[i+1] == ch {
+					i += 2
+					continue
+				}
 				i++
-				e.Emit(segStart, i, limn.String)
+				e.Emit(segStart, i, kind)
 				return i
 			}
 		} else if len(src)-i >= len(closeDelim) && src[i:i+len(closeDelim)] == closeDelim {
 			i += len(closeDelim)
-			e.Emit(segStart, i, limn.String)
+			e.Emit(segStart, i, kind)
 			return i
 		}
-		if ch == '\\' {
+		if !raw && ch == '\\' {
 			escEnd := cursor.ScanEscape(src, i)
 			if escapes {
 				if i > segStart {
-					e.Emit(segStart, i, limn.String)
+					e.Emit(segStart, i, kind)
 				}
 				e.Emit(i, escEnd, limn.Escape)
 				segStart = escEnd
@@ -145,7 +153,7 @@ func scanStringDelim(src string, start, bodyPos int, closeDelim string, multilin
 		}
 		i++
 	}
-	e.Emit(segStart, n, limn.String)
+	e.Emit(segStart, n, kind)
 	return n
 }
 

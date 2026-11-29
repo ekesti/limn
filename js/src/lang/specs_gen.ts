@@ -3,6 +3,24 @@
 import type { Grammar } from "../engine.js";
 import { buildCodeGrammar, type CodeConfig, onceGrammar } from "./code.js";
 
+export const BASH_KEYWORDS = "break case continue coproc declare do done elif else esac exit export fi for function if in local readonly return select set then time typeset unset until while";
+
+export const BASH_FUNCS = "builtin command doas env exec nohup sudo";
+
+export const BASH_CONSTS = "true false";
+
+export const DOCKER_KEYWORDS = "add arg cmd copy entrypoint env expose from healthcheck label maintainer onbuild run shell stopsignal user volume workdir as";
+
+export const MAKE_KEYWORDS = "define endef else endif export ifdef ifeq ifndef ifneq include override sinclude unexport vpath";
+
+export const LOG_ERRORS = "error err fatal panic crit critical alert emerg fail failed";
+
+export const LOG_CONSTS = "warn warning deprecated true false null nil";
+
+export const LOG_INSERTS = "info ok success passed";
+
+export const LOG_COMMENTS = "debug trace verbose";
+
 export const specGo: CodeConfig = {
   name: "go",
   aliases: ["golang"],

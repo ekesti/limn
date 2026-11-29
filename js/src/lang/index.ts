@@ -10,10 +10,13 @@ import {
   rs,
   zig,
 } from "./clike.js";
-import { cmake, ini, nginx, toml } from "./config.js";
-import { css, scss } from "./css.js";
-import { mermaid, tex, typst } from "./docs.js";
-import { diff, http, plain, regex } from "./formats.js";
+import {
+  diff,
+  http,
+  log,
+  plain,
+  regex,
+} from "./formats.js";
 import {
   astro,
   html,
@@ -22,8 +25,22 @@ import {
   xml,
 } from "./html.js";
 import { js, jsx, ts, tsx } from "./js.js";
-import { json } from "./json.js";
 import { md } from "./markdown.js";
+import {
+  asm,
+  bat,
+  cmake,
+  css,
+  ini,
+  json,
+  mermaid,
+  nginx,
+  powershell,
+  scss,
+  tex,
+  toml,
+  typst,
+} from "./modal_gen.js";
 import { py } from "./python.js";
 import { lua, nix, rb } from "./scripting.js";
 import { bash, docker, make } from "./shell.js";
@@ -45,7 +62,6 @@ import {
   swift,
   wgsl,
 } from "./specs_gen.js";
-import { asm, bat, log, powershell } from "./terminal.js";
 import { yaml } from "./yaml.js";
 
 export {
@@ -57,10 +73,13 @@ export {
   rs,
   zig,
 } from "./clike.js";
-export { cmake, ini, nginx, toml } from "./config.js";
-export { css, scss } from "./css.js";
-export { mermaid, tex, typst } from "./docs.js";
-export { diff, http, plain, regex } from "./formats.js";
+export {
+  diff,
+  http,
+  log,
+  plain,
+  regex,
+} from "./formats.js";
 export {
   astro,
   html,
@@ -69,8 +88,22 @@ export {
   xml,
 } from "./html.js";
 export { js, jsx, ts, tsx } from "./js.js";
-export { json } from "./json.js";
 export { md } from "./markdown.js";
+export {
+  asm,
+  bat,
+  cmake,
+  css,
+  ini,
+  json,
+  mermaid,
+  nginx,
+  powershell,
+  scss,
+  tex,
+  toml,
+  typst,
+} from "./modal_gen.js";
 export { py } from "./python.js";
 export { lua, nix, rb } from "./scripting.js";
 export { bash, docker, make } from "./shell.js";
@@ -92,7 +125,6 @@ export {
   swift,
   wgsl,
 } from "./specs_gen.js";
-export { asm, bat, log, powershell } from "./terminal.js";
 export { yaml } from "./yaml.js";
 
 let allReg: Registry | undefined;

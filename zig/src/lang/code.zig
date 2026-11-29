@@ -1,6 +1,7 @@
 const std = @import("std");
 const cursor = @import("../cursor.zig");
 const engine = @import("../engine.zig");
+const shared = @import("shared.zig");
 const token = @import("../token.zig");
 const wordtable = @import("../wordtable.zig");
 
@@ -57,80 +58,6 @@ pub const CodeConfig = struct {
     ident_cont_extra: []const u8 = "",
     prefix_ident: PrefixIdentSpec = .{},
 };
-
-pub fn scanStringDelim(
-    src: []const u8,
-    start: usize,
-    body_pos: usize,
-    close_delim: []const u8,
-    multiline: bool,
-    raw: bool,
-    escapes: bool,
-    e: *Emitter,
-) usize {
-    const n = src.len;
-    if (raw) {
-        if (close_delim.len == 1) {
-            const q = close_delim[0];
-            if (std.mem.indexOfScalarPos(u8, src, body_pos, q)) |idx| {
-                var end = idx + 1;
-                if (!multiline) {
-                    if (std.mem.indexOfScalar(u8, src[body_pos..idx], '\n')) |nl| {
-                        end = body_pos + nl;
-                    }
-                }
-                e.emit(start, end, .string);
-                return end;
-            }
-        } else if (std.mem.indexOfPos(u8, src, body_pos, close_delim)) |idx| {
-            const end = idx + close_delim.len;
-            e.emit(start, end, .string);
-            return end;
-        }
-        var end = n;
-        if (!multiline) {
-            if (std.mem.indexOfScalarPos(u8, src, body_pos, '\n')) |nl| {
-                end = nl;
-            }
-        }
-        e.emit(start, end, .string);
-        return end;
-    }
-
-    var i = body_pos;
-    var seg_start = start;
-    while (i < n) {
-        const ch = src[i];
-        if (ch == '\n' and !multiline) {
-            e.emit(seg_start, i, .string);
-            return i;
-        }
-        if (close_delim.len == 1) {
-            if (ch == close_delim[0]) {
-                i += 1;
-                e.emit(seg_start, i, .string);
-                return i;
-            }
-        } else if (n - i >= close_delim.len and std.mem.eql(u8, src[i .. i + close_delim.len], close_delim)) {
-            i += close_delim.len;
-            e.emit(seg_start, i, .string);
-            return i;
-        }
-        if (ch == '\\') {
-            const esc_end = cursor.scanEscape(src, i);
-            if (escapes) {
-                if (i > seg_start) e.emit(seg_start, i, .string);
-                e.emit(i, esc_end, .escape);
-                seg_start = esc_end;
-            }
-            i = esc_end;
-            continue;
-        }
-        i += 1;
-    }
-    e.emit(seg_start, n, .string);
-    return n;
-}
 
 fn tryPrefixIdent(src: []const u8, pos: usize, has_extra: bool, extra: *const [256]bool, kind: TokenKind, e: *Emitter) usize {
     const n = src.len;
@@ -357,7 +284,7 @@ inline fn emitQuote(comptime cfg: CodeConfig, comptime tbl: anytype, s: *ScanSta
             s.line_start = false;
             s.pushMode(.{ .kind = .interp_str, .quote = ch, .triple = true, .multiline = true });
         } else {
-            s.i = scanStringDelim(s.src, s.i, s.i + 3, s.src[s.i .. s.i + 3], true, (qf & qf_raw) != 0, cfg.string_escapes, s.e);
+            s.i = shared.scanStringDelim(s.src, s.i, s.i + 3, s.src[s.i .. s.i + 3], true, (qf & qf_raw) != 0, cfg.string_escapes, s.e);
             s.line_start = s.i > 0 and s.src[s.i - 1] == '\n';
         }
         return;
@@ -368,7 +295,7 @@ inline fn emitQuote(comptime cfg: CodeConfig, comptime tbl: anytype, s: *ScanSta
         s.line_start = false;
         s.pushMode(.{ .kind = .interp_str, .quote = ch, .triple = false, .multiline = (qf & qf_multi) != 0 });
     } else {
-        s.i = scanStringDelim(s.src, s.i, s.i + 1, s.src[s.i .. s.i + 1], (qf & qf_multi) != 0, (qf & qf_raw) != 0, cfg.string_escapes, s.e);
+        s.i = shared.scanStringDelim(s.src, s.i, s.i + 1, s.src[s.i .. s.i + 1], (qf & qf_multi) != 0, (qf & qf_raw) != 0, cfg.string_escapes, s.e);
         s.line_start = s.i > 0 and s.src[s.i - 1] == '\n';
     }
 }

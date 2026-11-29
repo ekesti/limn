@@ -1,9 +1,12 @@
 import {
   ALL_LANGS,
   CODE_LANGS,
+  CUSTOM_WORDS,
   type InterpolationKind,
   type LangGroup,
+  langModule,
 } from "../langs.ts";
+import { MODAL_LANGS } from "../modal.ts";
 import { THEMES, TOKEN_KEYS } from "../themes.ts";
 import {
   type GeneratedFile,
@@ -12,6 +15,7 @@ import {
   runFormatter,
   screamingSnake,
 } from "./common.ts";
+import { renderRustModal } from "./modal.ts";
 
 const RUST_INTERP_NAMES: Readonly<Record<InterpolationKind, string>> = {
   dollarBrace: "Interpolation::DollarBrace",
@@ -89,19 +93,32 @@ function renderRustThemes(): string {
 }
 
 function renderRustLangs(): string {
+  const codeCfg =
+    '#[cfg(any(feature = "lang-clike", feature = "lang-data", feature = "lang-scripting"))]';
   const lines: string[] = [
     HEADER,
     "",
+    codeCfg,
     "use std::sync::OnceLock;",
     "",
+    codeCfg,
     "use super::code::{CodeSpec, CustomScanner, build_code_grammar};",
+    codeCfg,
     "use crate::Grammar;",
   ];
+
+  for (const cw of CUSTOM_WORDS) {
+    lines.push(
+      "",
+      `#[cfg(feature = "lang-${cw.group}")]`,
+      `pub const ${screamingSnake(cw.key)}: &str = ${JSON.stringify(cw.value)};`,
+    );
+  }
 
   for (const lang of CODE_LANGS) {
     const typeName = pascalCase(lang.name);
     const cfg = `#[cfg(feature = "lang-${lang.group}")]`;
-    const vis = lang.hasCustomHook ? "pub(super) " : "";
+    const vis = lang.hasCustomHook ? "pub " : "";
     lines.push(
       "",
       cfg,
@@ -217,7 +234,7 @@ function renderRustLangs(): string {
 }
 
 function renderRustRegistry(): string {
-  const codeSet = new Set(CODE_LANGS.map((l) => l.name));
+  const modalGroups = [...new Set(MODAL_LANGS.map((l) => l.group))].sort();
 
   const lines: string[] = [
     HEADER,
@@ -240,12 +257,20 @@ function renderRustRegistry(): string {
     '    feature = "lang-scripting"',
     "))]",
     "mod code;",
-    '#[cfg(feature = "lang-data")]',
-    "mod data;",
+    '#[cfg(feature = "lang-shell")]',
+    "mod formats;",
+    '#[cfg(feature = "lang-markup")]',
+    "mod html;",
     '#[cfg(feature = "lang-js")]',
     "mod js;",
     '#[cfg(feature = "lang-markup")]',
-    "mod markup;",
+    "mod markdown;",
+    `#[cfg(any(${modalGroups.map((g) => `feature = "lang-${g}"`).join(", ")}))]`,
+    "mod modal;",
+    `#[cfg(any(${modalGroups.map((g) => `feature = "lang-${g}"`).join(", ")}))]`,
+    "mod modal_gen;",
+    '#[cfg(feature = "lang-scripting")]',
+    "mod python;",
     "#[cfg(any(",
     '    feature = "lang-js",',
     '    feature = "lang-scripting",',
@@ -258,7 +283,9 @@ function renderRustRegistry(): string {
     '    feature = "lang-clike",',
     '    feature = "lang-data",',
     '    feature = "lang-js",',
-    '    feature = "lang-scripting"',
+    '    feature = "lang-markup",',
+    '    feature = "lang-scripting",',
+    '    feature = "lang-shell"',
     "))]",
     "mod shared;",
     '#[cfg(feature = "lang-shell")]',
@@ -266,9 +293,12 @@ function renderRustRegistry(): string {
     "#[cfg(any(",
     '    feature = "lang-clike",',
     '    feature = "lang-data",',
-    '    feature = "lang-scripting"',
+    '    feature = "lang-scripting",',
+    '    feature = "lang-shell"',
     "))]",
     "mod specs_gen;",
+    '#[cfg(feature = "lang-data")]',
+    "mod yaml;",
     "",
   ];
 
@@ -281,15 +311,12 @@ function renderRustRegistry(): string {
     "shell",
   ];
   for (const group of groups) {
-    const fns = ALL_LANGS.filter((l) => l.group === group).map((l) => {
-      const fn = l.name;
-      const mod = codeSet.has(l.name) ? "specs_gen" : group;
-      return { fn, mod };
-    });
     const byMod = new Map<string, string[]>();
-    for (const { fn, mod } of fns) {
+    for (const l of ALL_LANGS) {
+      if (l.group !== group) continue;
+      const mod = langModule(l.name, "rust");
       const list = byMod.get(mod) ?? [];
-      list.push(fn);
+      list.push(l.name);
       byMod.set(mod, list);
     }
     for (const [mod, list] of [...byMod.entries()].sort((a, b) =>
@@ -348,6 +375,7 @@ export function generateRust(): GeneratedFile[] {
   return [
     ["rust/src/theme/generated.rs", renderRustThemes()],
     ["rust/src/lang/specs_gen.rs", renderRustLangs()],
+    ["rust/src/lang/modal_gen.rs", renderRustModal()],
     ["rust/src/lang.rs", renderRustRegistry()],
   ];
 }

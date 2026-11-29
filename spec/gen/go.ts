@@ -1,11 +1,18 @@
-import { ALL_LANGS, CODE_LANGS, type InterpolationKind } from "../langs.ts";
+import {
+  ALL_LANGS,
+  CODE_LANGS,
+  CUSTOM_WORDS,
+  type InterpolationKind,
+} from "../langs.ts";
 import { THEMES, TOKEN_KEYS, type TokenKey } from "../themes.ts";
 import {
+  camelCase,
   type GeneratedFile,
   HEADER,
   pascalCase,
   runFormatter,
 } from "./common.ts";
+import { renderGoModal } from "./modal.ts";
 
 const GO_FN_OVERRIDES: Readonly<Record<string, string>> = {
   cmake: "CMake",
@@ -42,7 +49,7 @@ function goFuncName(name: string): string {
   return GO_FN_OVERRIDES[name] ?? pascalCase(name);
 }
 
-const GO_TOKEN_NAMES: Readonly<Record<TokenKey, string>> = {
+export const GO_TOKEN_NAMES: Readonly<Record<TokenKey, string>> = {
   kwd: "limn.Keyword",
   type: "limn.Type",
   const: "limn.Constant",
@@ -161,6 +168,10 @@ function renderGoLangs(): string {
   const lines: string[] = [HEADER, "", "package lang"];
   if (hookFree.length > 0) {
     lines.push("", 'import "github.com/ekesti/limn"');
+  }
+
+  for (const cw of CUSTOM_WORDS) {
+    lines.push(`const ${camelCase(cw.key)} = ${JSON.stringify(cw.value)}`);
   }
 
   for (const lang of CODE_LANGS) {
@@ -325,6 +336,7 @@ export function generateGo(): GeneratedFile[] {
   return [
     ["theme/theme.go", renderGoThemes()],
     ["lang/specs_gen.go", renderGoLangs()],
+    ["lang/modal_gen.go", renderGoModal(goFuncName)],
     ["lang/lang_gen.go", renderGoRegistry()],
     ["cmd/limn/ext_gen.go", renderGoCLIExtensions()],
   ];

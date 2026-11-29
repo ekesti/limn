@@ -1,6 +1,6 @@
 use std::sync::OnceLock;
 
-use super::looks_like_number;
+use super::shared::looks_like_number;
 use crate::cursor::{Cursor, emit_comment_with_todo, find_byte};
 use crate::{Emitter, Grammar, TokenKind};
 

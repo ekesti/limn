@@ -1,11 +1,6 @@
-mod formats;
-mod terminal;
-
 use std::sync::OnceLock;
 
-pub use formats::{diff, http, plain, regex};
-pub use terminal::{asm, bat, log, powershell};
-
+use super::specs_gen::{BASH_CONSTS, BASH_FUNCS, BASH_KEYWORDS, DOCKER_KEYWORDS, MAKE_KEYWORDS};
 use crate::cursor::{
     Cursor, emit_comment_with_todo, find_byte, is_digit, is_ident_cont, is_ident_start,
 };
@@ -16,6 +11,13 @@ static BASH_ARGS_GRAM: OnceLock<Grammar> = OnceLock::new();
 static BASH_MAKE_GRAM: OnceLock<Grammar> = OnceLock::new();
 static DOCKER_GRAM: OnceLock<Grammar> = OnceLock::new();
 static MAKE_GRAM: OnceLock<Grammar> = OnceLock::new();
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BashMode {
+    Cmd,
+    Args,
+    MakeRecipe,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum BashState {
@@ -169,14 +171,14 @@ fn scan_bash_double_string(src: &str, start: usize, make_mode: bool, e: &mut Emi
     n
 }
 
-fn scan_bash(src: &str, words: &WordTable, start_cmd: bool, make_mode: bool, e: &mut Emitter<'_>) {
+fn scan_bash(src: &str, words: &WordTable, mode: BashMode, e: &mut Emitter<'_>) {
     let bytes = src.as_bytes();
     let n = bytes.len();
-    let mut state = if start_cmd {
-        BashState::Cmd
-    } else {
-        BashState::Arg
+    let mut state = match mode {
+        BashMode::Args => BashState::Arg,
+        BashMode::Cmd | BashMode::MakeRecipe => BashState::Cmd,
     };
+    let make_mode = mode == BashMode::MakeRecipe;
     let mut expect_in = false;
     let mut in_test = false;
     let mut i = 0;
@@ -527,15 +529,15 @@ fn bash_word_table() -> WordTable {
         &[
             WordGroup {
                 kind: TokenKind::Keyword,
-                words: "break case continue coproc declare do done elif else esac exit export fi for function if in local readonly return select set then time typeset unset until while",
+                words: BASH_KEYWORDS,
             },
             WordGroup {
                 kind: TokenKind::Func,
-                words: "builtin command doas env exec nohup sudo",
+                words: BASH_FUNCS,
             },
             WordGroup {
                 kind: TokenKind::Constant,
-                words: "true false",
+                words: BASH_CONSTS,
             },
         ],
     )
@@ -545,7 +547,7 @@ fn bash_args() -> &'static Grammar {
     BASH_ARGS_GRAM.get_or_init(|| {
         let words = bash_word_table();
         Grammar::new("bash", &[], move |src, e| {
-            scan_bash(src, &words, false, false, e);
+            scan_bash(src, &words, BashMode::Args, e);
         })
     })
 }
@@ -554,7 +556,7 @@ fn bash_make() -> &'static Grammar {
     BASH_MAKE_GRAM.get_or_init(|| {
         let words = bash_word_table();
         Grammar::new("bash", &[], move |src, e| {
-            scan_bash(src, &words, true, true, e);
+            scan_bash(src, &words, BashMode::MakeRecipe, e);
         })
     })
 }
@@ -568,7 +570,7 @@ pub fn bash() -> &'static Grammar {
             "bash",
             &["sh", "shell", "zsh", "fish", "console"],
             move |src, e| {
-                scan_bash(src, &words, true, false, e);
+                scan_bash(src, &words, BashMode::Cmd, e);
             },
         )
     })
@@ -582,7 +584,7 @@ pub fn docker() -> &'static Grammar {
             true,
             &[WordGroup {
                 kind: TokenKind::Keyword,
-                words: "add arg cmd copy entrypoint env expose from healthcheck label maintainer onbuild run shell stopsignal user volume workdir as",
+                words: DOCKER_KEYWORDS,
             }],
         );
         Grammar::new("docker", &["dockerfile"], move |src, e| {
@@ -599,7 +601,7 @@ pub fn make() -> &'static Grammar {
             false,
             &[WordGroup {
                 kind: TokenKind::Keyword,
-                words: "define endef else endif export ifdef ifeq ifndef ifneq include override sinclude unexport vpath",
+                words: MAKE_KEYWORDS,
             }],
         );
         Grammar::new("make", &["makefile", "mk"], move |src, e| {

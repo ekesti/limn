@@ -3,7 +3,7 @@ const cursor = @import("../cursor.zig");
 const engine = @import("../engine.zig");
 const token = @import("../token.zig");
 const wordtable = @import("../wordtable.zig");
-const code = @import("code.zig");
+const shared = @import("shared.zig");
 
 const Emitter = engine.Emitter;
 const Grammar = engine.Grammar;
@@ -87,7 +87,7 @@ fn tryPyPrefixedStr(src: []const u8, pos: usize, e: *Emitter) PrefixedResult {
     const body_start = if (triple) p + 3 else p + 1;
     const close_delim = if (triple) src[p .. p + 3] else src[p .. p + 1];
     if (!is_f) {
-        const end = code.scanStringDelim(src, pos, body_start, close_delim, triple, is_r, !is_r, e);
+        const end = shared.scanStringDelim(src, pos, body_start, close_delim, triple, is_r, !is_r, e);
         return .{ .next = end, .mode = .{}, .push = false };
     }
     e.emit(pos, body_start, .string);
@@ -244,9 +244,9 @@ fn scanPython(src: []const u8, e: *Emitter) void {
                     }
                 } else if (ch == '"' or ch == '\'') {
                     if (i + 2 < n and src[i + 1] == ch and src[i + 2] == ch) {
-                        i = code.scanStringDelim(src, i, i + 3, src[i .. i + 3], true, false, true, e);
+                        i = shared.scanStringDelim(src, i, i + 3, src[i .. i + 3], true, false, true, e);
                     } else {
-                        i = code.scanStringDelim(src, i, i + 1, src[i .. i + 1], false, false, true, e);
+                        i = shared.scanStringDelim(src, i, i + 1, src[i .. i + 1], false, false, true, e);
                     }
                 } else if (ch == '@') {
                     if (i + 1 < n and cursor.isIdentStart(src[i + 1])) {

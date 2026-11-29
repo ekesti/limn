@@ -6,8 +6,22 @@ import {
   isIdentStart,
 } from "../cursor.js";
 import { type Emitter, Grammar } from "../engine.js";
-import { TokenKind, WordTable } from "../index.js";
+import { TokenKind } from "../token.js";
+import { WordTable } from "../wordtable.js";
 import { onceGrammar } from "./code.js";
+import {
+  BASH_CONSTS,
+  BASH_FUNCS,
+  BASH_KEYWORDS,
+  DOCKER_KEYWORDS,
+  MAKE_KEYWORDS,
+} from "./specs_gen.js";
+
+const enum BashMode {
+  Cmd = 0,
+  Args = 1,
+  MakeRecipe = 2,
+}
 
 const BASH_CMD = 0;
 const BASH_ASSIGN = 1;
@@ -174,12 +188,12 @@ function scanBashDoubleString(
 function scanBash(
   src: string,
   words: WordTable,
-  startCmd: boolean,
-  makeMode: boolean,
+  mode: BashMode,
   e: Emitter,
 ): void {
   const n = src.length;
-  let state = startCmd ? BASH_CMD : BASH_ARG;
+  let state = mode === BashMode.Args ? BASH_ARG : BASH_CMD;
+  const makeMode = mode === BashMode.MakeRecipe;
   let expectIn = false;
   let inTest = false;
   let i = 0;
@@ -516,27 +530,20 @@ function scanMake(src: string, dirs: WordTable, e: Emitter): void {
 function makeBashWordTable(): WordTable {
   return new WordTable(
     false,
-    {
-      kind: TokenKind.Keyword,
-      words:
-        "break case continue coproc declare do done elif else esac exit export fi for function if in local readonly return select set then time typeset unset until while",
-    },
-    {
-      kind: TokenKind.Func,
-      words: "builtin command doas env exec nohup sudo",
-    },
-    { kind: TokenKind.Constant, words: "true false" },
+    { kind: TokenKind.Keyword, words: BASH_KEYWORDS },
+    { kind: TokenKind.Func, words: BASH_FUNCS },
+    { kind: TokenKind.Constant, words: BASH_CONSTS },
   );
 }
 
 const bashArgs: () => Grammar = /*@__PURE__*/ onceGrammar(() => {
   const words = makeBashWordTable();
-  return new Grammar("bash", (src, e) => scanBash(src, words, false, false, e));
+  return new Grammar("bash", (src, e) => scanBash(src, words, BashMode.Args, e));
 });
 
 const bashMake: () => Grammar = /*@__PURE__*/ onceGrammar(() => {
   const words = makeBashWordTable();
-  return new Grammar("bash", (src, e) => scanBash(src, words, true, true, e));
+  return new Grammar("bash", (src, e) => scanBash(src, words, BashMode.MakeRecipe, e));
 });
 
 /** Returns the Bash / Shell grammar. */
@@ -544,7 +551,7 @@ export const bash: () => Grammar = /*@__PURE__*/ onceGrammar(() => {
   const words = makeBashWordTable();
   return new Grammar(
     "bash",
-    (src, e) => scanBash(src, words, true, false, e),
+    (src, e) => scanBash(src, words, BashMode.Cmd, e),
     "sh",
     "shell",
     "zsh",
@@ -557,8 +564,7 @@ export const bash: () => Grammar = /*@__PURE__*/ onceGrammar(() => {
 export const docker: () => Grammar = /*@__PURE__*/ onceGrammar(() => {
   const instrs = new WordTable(true, {
     kind: TokenKind.Keyword,
-    words:
-      "add arg cmd copy entrypoint env expose from healthcheck label maintainer onbuild run shell stopsignal user volume workdir as",
+    words: DOCKER_KEYWORDS,
   });
   return new Grammar(
     "docker",
@@ -571,8 +577,7 @@ export const docker: () => Grammar = /*@__PURE__*/ onceGrammar(() => {
 export const make: () => Grammar = /*@__PURE__*/ onceGrammar(() => {
   const dirs = new WordTable(false, {
     kind: TokenKind.Keyword,
-    words:
-      "define endef else endif export ifdef ifeq ifndef ifneq include override sinclude unexport vpath",
+    words: MAKE_KEYWORDS,
   });
   return new Grammar(
     "make",

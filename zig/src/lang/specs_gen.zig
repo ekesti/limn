@@ -3,6 +3,24 @@
 const code = @import("code.zig");
 const engine = @import("../engine.zig");
 
+pub const bash_keywords: []const u8 = "break case continue coproc declare do done elif else esac exit export fi for function if in local readonly return select set then time typeset unset until while";
+
+pub const bash_funcs: []const u8 = "builtin command doas env exec nohup sudo";
+
+pub const bash_consts: []const u8 = "true false";
+
+pub const docker_keywords: []const u8 = "add arg cmd copy entrypoint env expose from healthcheck label maintainer onbuild run shell stopsignal user volume workdir as";
+
+pub const make_keywords: []const u8 = "define endef else endif export ifdef ifeq ifndef ifneq include override sinclude unexport vpath";
+
+pub const log_errors: []const u8 = "error err fatal panic crit critical alert emerg fail failed";
+
+pub const log_consts: []const u8 = "warn warning deprecated true false null nil";
+
+pub const log_inserts: []const u8 = "info ok success passed";
+
+pub const log_comments: []const u8 = "debug trace verbose";
+
 pub const spec_go: code.CodeConfig = .{
     .name = "go",
     .aliases = &.{"golang"},

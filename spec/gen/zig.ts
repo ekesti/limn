@@ -1,4 +1,10 @@
-import { ALL_LANGS, CODE_LANGS, type InterpolationKind } from "../langs.ts";
+import {
+  ALL_LANGS,
+  CODE_LANGS,
+  CUSTOM_WORDS,
+  type InterpolationKind,
+  langModule,
+} from "../langs.ts";
 import { THEMES, TOKEN_KEYS } from "../themes.ts";
 import {
   type GeneratedFile,
@@ -6,57 +12,12 @@ import {
   runFormatter,
   snakeCase,
 } from "./common.ts";
+import { renderZigModal } from "./modal.ts";
 
 const ZIG_INTERP_NAMES: Readonly<Record<InterpolationKind, string>> = {
   dollarBrace: ".dollar_brace",
   hashBrace: ".hash_brace",
   backslashParen: ".backslash_paren",
-};
-
-const ZIG_LANG_MODULES: Readonly<Record<string, string>> = {
-  c: "clike",
-  cpp: "clike",
-  cs: "clike",
-  glsl: "clike",
-  rs: "clike",
-  zig: "clike",
-  php: "clike",
-  rb: "scripting",
-  lua: "scripting",
-  nix: "scripting",
-  py: "python",
-  js: "js",
-  ts: "js",
-  jsx: "js",
-  tsx: "js",
-  json: "json",
-  yaml: "yaml",
-  toml: "config",
-  ini: "config",
-  cmake: "config",
-  nginx: "config",
-  html: "html",
-  xml: "html",
-  vue: "html",
-  svelte: "html",
-  astro: "html",
-  css: "css",
-  scss: "css",
-  md: "markdown",
-  tex: "docs",
-  typst: "docs",
-  mermaid: "docs",
-  bash: "shell",
-  docker: "shell",
-  make: "shell",
-  diff: "formats",
-  http: "formats",
-  regex: "formats",
-  plain: "formats",
-  powershell: "terminal",
-  bat: "terminal",
-  asm: "terminal",
-  log: "terminal",
 };
 
 function zigThemeIdent(name: string): string {
@@ -143,6 +104,13 @@ function renderZigLangs(): string {
     'const engine = @import("../engine.zig");',
   ];
 
+  for (const cw of CUSTOM_WORDS) {
+    lines.push(
+      "",
+      `pub const ${snakeCase(cw.key)}: []const u8 = ${JSON.stringify(cw.value)};`,
+    );
+  }
+
   for (const lang of CODE_LANGS) {
     lines.push(
       "",
@@ -222,7 +190,7 @@ function renderZigRegistry(): string {
   const modsUsed = new Set<string>();
   const langMod = new Map<string, string>();
   for (const lang of ALL_LANGS) {
-    const mod = ZIG_LANG_MODULES[lang.name] ?? "specs_gen";
+    const mod = langModule(lang.name, "zig");
     modsUsed.add(mod);
     langMod.set(lang.name, mod);
   }
@@ -278,6 +246,7 @@ export function generateZig(): GeneratedFile[] {
   return [
     ["zig/src/theme.zig", renderZigThemes()],
     ["zig/src/lang/specs_gen.zig", renderZigLangs()],
+    ["zig/src/lang/modal_gen.zig", renderZigModal(zigIdent)],
     ["zig/src/lang.zig", renderZigRegistry()],
   ];
 }

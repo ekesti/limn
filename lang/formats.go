@@ -7,7 +7,9 @@ import (
 	"github.com/ekesti/limn/cursor"
 )
 
-var diffGram, httpGram, regexGram, plainGram onceGrammar
+var diffGram, httpGram, logGram, regexGram, plainGram onceGrammar
+
+var logUnits = [...]string{"ms", "us", "ns", "kb", "mb", "gb", "s", "m", "h"}
 
 func scanDiff(src string, e *limn.Emitter) {
 	n := len(src)
@@ -353,5 +355,148 @@ func Regex() *limn.Grammar {
 func Plain() *limn.Grammar {
 	return plainGram.get(func() *limn.Grammar {
 		return limn.NewGrammar("plain", func(string, *limn.Emitter) {}, "text", "txt")
+	})
+}
+
+func isTwoDigits(src string, pos int) bool {
+	return pos+2 <= len(src) && cursor.IsDigit(src[pos]) && cursor.IsDigit(src[pos+1])
+}
+
+func matchLogTime(src string, pos int) int {
+	if pos+8 > len(src) || !isTwoDigits(src, pos) || src[pos+2] != ':' || !isTwoDigits(src, pos+3) || src[pos+5] != ':' || !isTwoDigits(src, pos+6) {
+		return 0
+	}
+	end := pos + 8
+	if end < len(src) && (cursor.IsDigit(src[end]) || src[end] == ':') {
+		return 0
+	}
+	if end+1 < len(src) && src[end] == '.' && cursor.IsDigit(src[end+1]) {
+		end += 2
+		for end < len(src) && cursor.IsDigit(src[end]) {
+			end++
+		}
+	}
+	return end
+}
+
+func matchLogTimestamp(src string, pos int) int {
+	if pos > 0 && cursor.IsDigit(src[pos-1]) {
+		return 0
+	}
+	n := len(src)
+	if pos+10 <= n &&
+		isTwoDigits(src, pos) && isTwoDigits(src, pos+2) && src[pos+4] == '-' &&
+		isTwoDigits(src, pos+5) && src[pos+7] == '-' && isTwoDigits(src, pos+8) &&
+		(pos+10 == n || (src[pos+10] != '-' && !cursor.IsDigit(src[pos+10]))) {
+		end := pos + 10
+		if end+9 <= n && (src[end] == 'T' || src[end] == ' ') {
+			if tEnd := matchLogTime(src, end+1); tEnd > 0 {
+				end = tEnd
+				if end < n && src[end] == 'Z' {
+					end++
+				} else if end+6 <= n && (src[end] == '+' || src[end] == '-') && isTwoDigits(src, end+1) && src[end+3] == ':' && isTwoDigits(src, end+4) {
+					end += 6
+				}
+			}
+		}
+		return end
+	}
+	return matchLogTime(src, pos)
+}
+
+func isLogIdentCont(c byte) bool {
+	return cursor.IsIdentCont(c) || c == '.' || c == '-'
+}
+
+func isLogURLStop(c byte) bool {
+	return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '"' || c == '\'' || c == '<' || c == '>' || c == ')' || c == ']' || c == '}' || c == ','
+}
+
+func scanLog(src string, words *limn.WordTable, e *limn.Emitter) {
+	n := len(src)
+	i := 0
+	for i < n && !e.Stopped() {
+		ch := src[i]
+		switch {
+		case ch == 'h' && (strings.HasPrefix(src[i:], "http://") || strings.HasPrefix(src[i:], "https://")):
+			end := i
+			for end < n && !isLogURLStop(src[end]) {
+				end++
+			}
+			e.Emit(i, end, limn.String)
+			i = end
+		case ch == '"' || ch == '\'':
+			i = scanStringDelim(src, i, i+1, src[i:i+1], false, false, true, e)
+		case cursor.IsDigit(ch):
+			if tsEnd := matchLogTimestamp(src, i); tsEnd > 0 {
+				e.Emit(i, tsEnd, limn.Comment)
+				i = tsEnd
+				continue
+			}
+			if i+1 < n && (src[i+1] == 'x' || src[i+1] == 'X') {
+				end := cursor.ScanNumber(src, i)
+				e.Emit(i, end, limn.Number)
+				i = end
+				continue
+			}
+			end := i + 1
+			for end < n && (cursor.IsDigit(src[end]) || src[end] == '.' || src[end] == ':') {
+				end++
+			}
+			for end > i && (src[end-1] == '.' || src[end-1] == ':') {
+				end--
+			}
+			if end < n && src[end] == '%' {
+				end++
+			} else {
+				for _, u := range logUnits {
+					if strings.HasPrefix(src[end:], u) && (end+len(u) >= n || !cursor.IsIdentCont(src[end+len(u)])) {
+						end += len(u)
+						break
+					}
+				}
+			}
+			e.Emit(i, end, limn.Number)
+			i = end
+		case cursor.IsIdentStart(ch):
+			end := i + 1
+			for end < n && isLogIdentCont(src[end]) {
+				end++
+			}
+			if end >= n || src[end] != '=' {
+				for end > i+1 && (src[end-1] == '.' || src[end-1] == '-') {
+					end--
+				}
+			}
+			if end < n && src[end] == '=' {
+				e.Emit(i, end, limn.Property)
+			} else if kind := words.Lookup(src[i:end]); kind != limn.Plain {
+				e.Emit(i, end, kind)
+			}
+			i = end
+		case ch == '[' || ch == ']' || ch == '(' || ch == ')' || ch == '{' || ch == '}' || ch == ',' || ch == ';' || ch == ':':
+			e.Emit(i, i+1, limn.Punctuation)
+			i++
+		case ch == '=' || ch == '-' || ch == '>':
+			e.Emit(i, i+1, limn.Operator)
+			i++
+		default:
+			i++
+		}
+	}
+}
+
+// Log returns the structured/plain log grammar.
+func Log() *limn.Grammar {
+	return logGram.get(func() *limn.Grammar {
+		words := limn.NewWordTable(true,
+			limn.WordGroup{Kind: limn.Error, Words: logErrors},
+			limn.WordGroup{Kind: limn.Constant, Words: logConsts},
+			limn.WordGroup{Kind: limn.Inserted, Words: logInserts},
+			limn.WordGroup{Kind: limn.Comment, Words: logComments},
+		)
+		return limn.NewGrammar("log", func(src string, e *limn.Emitter) {
+			scanLog(src, &words, e)
+		}, "logs")
 	})
 }

@@ -2,10 +2,107 @@ const std = @import("std");
 const cursor = @import("../cursor.zig");
 const engine = @import("../engine.zig");
 
-const Emitter = engine.Emitter;
+const token = @import("../token.zig");
 
-pub const isAsciiAlpha = std.ascii.isAlphabetic;
-pub const isAsciiAlnum = std.ascii.isAlphanumeric;
+const Emitter = engine.Emitter;
+const TokenKind = token.TokenKind;
+
+pub fn scanStringDelim(
+    src: []const u8,
+    start: usize,
+    body_pos: usize,
+    close_delim: []const u8,
+    multiline: bool,
+    raw: bool,
+    escapes: bool,
+    e: *Emitter,
+) usize {
+    return scanStringKind(src, start, body_pos, close_delim, multiline, raw, escapes, false, .string, e);
+}
+
+pub fn scanStringKind(
+    src: []const u8,
+    start: usize,
+    body_pos: usize,
+    close_delim: []const u8,
+    multiline: bool,
+    raw: bool,
+    escapes: bool,
+    doubled_quote: bool,
+    kind: TokenKind,
+    e: *Emitter,
+) usize {
+    const n = src.len;
+    if (raw and !doubled_quote) {
+        if (close_delim.len == 1) {
+            const q = close_delim[0];
+            if (std.mem.indexOfScalarPos(u8, src, body_pos, q)) |idx| {
+                var end = idx + 1;
+                if (!multiline) {
+                    if (std.mem.indexOfScalar(u8, src[body_pos..idx], '\n')) |nl| {
+                        end = body_pos + nl;
+                    }
+                }
+                e.emit(start, end, kind);
+                return end;
+            }
+        } else if (std.mem.indexOfPos(u8, src, body_pos, close_delim)) |idx| {
+            const end = idx + close_delim.len;
+            e.emit(start, end, kind);
+            return end;
+        }
+        var end = n;
+        if (!multiline) {
+            if (std.mem.indexOfScalarPos(u8, src, body_pos, '\n')) |nl| {
+                end = nl;
+            }
+        }
+        e.emit(start, end, kind);
+        return end;
+    }
+
+    var i = body_pos;
+    var seg_start = start;
+    while (i < n) {
+        const ch = src[i];
+        if (ch == '\n' and !multiline) {
+            e.emit(seg_start, i, kind);
+            return i;
+        }
+        if (close_delim.len == 1) {
+            if (ch == close_delim[0]) {
+                if (doubled_quote and i + 1 < n and src[i + 1] == ch) {
+                    i += 2;
+                    continue;
+                }
+                i += 1;
+                e.emit(seg_start, i, kind);
+                return i;
+            }
+        } else if (n - i >= close_delim.len and std.mem.eql(u8, src[i .. i + close_delim.len], close_delim)) {
+            i += close_delim.len;
+            e.emit(seg_start, i, kind);
+            return i;
+        }
+        if (!raw and ch == '\\') {
+            const esc_end = cursor.scanEscape(src, i);
+            if (escapes) {
+                if (i > seg_start) e.emit(seg_start, i, kind);
+                e.emit(i, esc_end, .escape);
+                seg_start = esc_end;
+            }
+            i = esc_end;
+            continue;
+        }
+        i += 1;
+    }
+    e.emit(seg_start, n, kind);
+    return n;
+}
+
+pub inline fn isHexOrNumByte(c: u8) bool {
+    return std.ascii.isHex(c) or c == '.' or c == 'x' or c == 'X' or c == '+' or c == '-' or c == '_';
+}
 
 pub inline fn isHyphenIdentCont(c: u8) bool {
     return cursor.isIdentCont(c) or c == '-';
@@ -69,33 +166,4 @@ pub fn emitCommentEol(src: []const u8, pos: usize, e: *Emitter) usize {
     const end = std.mem.indexOfScalarPos(u8, src, pos, '\n') orelse src.len;
     cursor.emitCommentWithTodo(src, pos, end, e);
     return end;
-}
-
-pub fn scanQuotedEscaped(src: []const u8, pos: usize, quote: u8, multiline: bool, e: *Emitter) usize {
-    const n = src.len;
-    var i = pos + 1;
-    var seg = pos;
-    while (i < n) {
-        const ch = src[i];
-        if (ch == quote) {
-            i += 1;
-            e.emit(seg, i, .string);
-            return i;
-        }
-        if (!multiline and ch == '\n') {
-            if (i > seg) e.emit(seg, i, .string);
-            return i;
-        }
-        if (ch == '\\') {
-            if (i > seg) e.emit(seg, i, .string);
-            const esc_end = cursor.scanEscape(src, i);
-            e.emit(i, esc_end, .escape);
-            i = esc_end;
-            seg = i;
-            continue;
-        }
-        i += 1;
-    }
-    e.emit(seg, n, .string);
-    return n;
 }

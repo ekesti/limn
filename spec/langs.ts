@@ -1,3 +1,5 @@
+import { MODAL_LANGS } from "./modal.ts";
+
 export type LangGroup =
   "clike" | "data" | "js" | "markup" | "scripting" | "shell";
 
@@ -499,49 +501,100 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
   },
 ];
 
+export interface CustomLangSpec extends LangMeta {
+  readonly module: string;
+}
+
 /** Handwritten in every implementation */
-export const CUSTOM_LANGS: readonly LangMeta[] = [
-  { name: "asm", group: "shell", extensions: ["asm", "s", "nasm"] },
-  { name: "astro", group: "markup", extensions: ["astro"] },
-  { name: "bash", group: "shell", extensions: ["sh", "bash", "zsh", "fish"] },
-  { name: "bat", group: "shell", extensions: ["bat", "cmd"] },
+export const CUSTOM_LANGS: readonly CustomLangSpec[] = [
+  { name: "astro", group: "markup", module: "html", extensions: ["astro"] },
+  { name: "bash", group: "shell", module: "shell", extensions: ["sh", "bash", "zsh", "fish"] },
+  { name: "diff", group: "shell", module: "formats", extensions: ["diff", "patch"] },
+  { name: "docker", group: "shell", module: "shell", filenames: ["dockerfile"] },
+  { name: "html", group: "markup", module: "html", extensions: ["html", "htm"] },
+  { name: "http", group: "shell", module: "formats", extensions: ["http"] },
+  { name: "js", group: "js", module: "js", extensions: ["js", "mjs", "cjs"] },
+  { name: "jsx", group: "js", module: "js", extensions: ["jsx"] },
+  { name: "log", group: "shell", module: "formats", extensions: ["log"] },
+  { name: "make", group: "shell", module: "shell", filenames: ["makefile", "gnumakefile"] },
+  { name: "md", group: "markup", module: "markdown", extensions: ["md", "markdown"] },
+  { name: "plain", group: "shell", module: "formats" },
+  { name: "py", group: "scripting", module: "python", extensions: ["py"] },
+  { name: "regex", group: "shell", module: "formats" },
+  { name: "svelte", group: "markup", module: "html", extensions: ["svelte"] },
+  { name: "ts", group: "js", module: "js", extensions: ["ts", "mts", "cts"] },
+  { name: "tsx", group: "js", module: "js", extensions: ["tsx"] },
+  { name: "vue", group: "markup", module: "html", extensions: ["vue"] },
+  { name: "xml", group: "markup", module: "html", extensions: ["xml", "svg"] },
+  { name: "yaml", group: "data", module: "yaml", extensions: ["yaml", "yml"] },
+];
+
+const CODE_BY_NAME: ReadonlyMap<string, CodeLangSpec> = new Map(
+  CODE_LANGS.map((l) => [l.name, l]),
+);
+const MODAL_NAMES: ReadonlySet<string> = new Set(MODAL_LANGS.map((l) => l.name));
+const CUSTOM_BY_NAME: ReadonlyMap<string, CustomLangSpec> = new Map(
+  CUSTOM_LANGS.map((l) => [l.name, l]),
+);
+
+/** Resolves the module stem owning a language across TS/Zig/Rust targets. */
+export function langModule(name: string, target: "ts" | "zig" | "rust"): string {
+  if (MODAL_NAMES.has(name)) return "modal_gen";
+  const code = CODE_BY_NAME.get(name);
+  if (code) {
+    return target !== "rust" && code.hasCustomHook ? code.group : "specs_gen";
+  }
+  const custom = CUSTOM_BY_NAME.get(name)!;
+  return target === "rust" && name === "regex" ? "regex" : custom.module;
+}
+
+export interface CustomWordConst {
+  readonly key: string;
+  readonly group: LangGroup;
+  readonly value: string;
+}
+
+export const CUSTOM_WORDS: readonly CustomWordConst[] = [
   {
-    name: "cmake",
-    group: "data",
-    filenames: ["cmakelists.txt"],
-    extensions: ["cmake"],
+    key: "bash-keywords",
+    group: "shell",
+    value:
+      "break case continue coproc declare do done elif else esac exit export fi for function if in local readonly return select set then time typeset unset until while",
   },
-  { name: "css", group: "markup", extensions: ["css"] },
-  { name: "diff", group: "shell", extensions: ["diff", "patch"] },
-  { name: "docker", group: "shell", filenames: ["dockerfile"] },
-  { name: "html", group: "markup", extensions: ["html", "htm"] },
-  { name: "http", group: "shell", extensions: ["http"] },
-  { name: "ini", group: "data", extensions: ["ini", "conf", "env"] },
-  { name: "js", group: "js", extensions: ["js", "mjs", "cjs"] },
-  { name: "json", group: "data", extensions: ["json", "jsonc", "json5"] },
-  { name: "jsx", group: "js", extensions: ["jsx"] },
-  { name: "log", group: "shell", extensions: ["log"] },
-  { name: "make", group: "shell", filenames: ["makefile", "gnumakefile"] },
-  { name: "md", group: "markup", extensions: ["md", "markdown"] },
-  { name: "mermaid", group: "markup", extensions: ["mermaid", "mmd"] },
-  { name: "nginx", group: "data", extensions: ["nginx"] },
-  { name: "plain", group: "shell" },
-  { name: "powershell", group: "shell", extensions: ["ps1", "pwsh"] },
-  { name: "py", group: "scripting", extensions: ["py"] },
-  { name: "regex", group: "shell" },
-  { name: "scss", group: "markup", extensions: ["scss", "sass", "less"] },
-  { name: "svelte", group: "markup", extensions: ["svelte"] },
-  { name: "tex", group: "markup", extensions: ["tex", "latex"] },
-  { name: "toml", group: "data", extensions: ["toml"] },
-  { name: "ts", group: "js", extensions: ["ts", "mts", "cts"] },
-  { name: "tsx", group: "js", extensions: ["tsx"] },
-  { name: "typst", group: "markup", extensions: ["typ", "typst"] },
-  { name: "vue", group: "markup", extensions: ["vue"] },
-  { name: "xml", group: "markup", extensions: ["xml", "svg"] },
-  { name: "yaml", group: "data", extensions: ["yaml", "yml"] },
+  {
+    key: "bash-funcs",
+    group: "shell",
+    value: "builtin command doas env exec nohup sudo",
+  },
+  { key: "bash-consts", group: "shell", value: "true false" },
+  {
+    key: "docker-keywords",
+    group: "shell",
+    value:
+      "add arg cmd copy entrypoint env expose from healthcheck label maintainer onbuild run shell stopsignal user volume workdir as",
+  },
+  {
+    key: "make-keywords",
+    group: "shell",
+    value:
+      "define endef else endif export ifdef ifeq ifndef ifneq include override sinclude unexport vpath",
+  },
+  {
+    key: "log-errors",
+    group: "shell",
+    value: "error err fatal panic crit critical alert emerg fail failed",
+  },
+  {
+    key: "log-consts",
+    group: "shell",
+    value: "warn warning deprecated true false null nil",
+  },
+  { key: "log-inserts", group: "shell", value: "info ok success passed" },
+  { key: "log-comments", group: "shell", value: "debug trace verbose" },
 ];
 
 export const ALL_LANGS: readonly LangMeta[] = [
   ...CODE_LANGS,
+  ...MODAL_LANGS,
   ...CUSTOM_LANGS,
 ].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));

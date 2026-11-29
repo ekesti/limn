@@ -1,9 +1,22 @@
 const std = @import("std");
 const cursor = @import("../cursor.zig");
 const engine = @import("../engine.zig");
+const shared = @import("shared.zig");
+const specs_gen = @import("specs_gen.zig");
+const wordtable = @import("../wordtable.zig");
 
 const Emitter = engine.Emitter;
 const Grammar = engine.Grammar;
+const WordTable = wordtable.WordTable;
+
+const log_units = [_][]const u8{ "ms", "us", "ns", "kb", "mb", "gb", "s", "m", "h" };
+
+const log_words: WordTable = WordTable.initComptime(true, &.{
+    .{ .kind = .err, .words = specs_gen.log_errors },
+    .{ .kind = .constant, .words = specs_gen.log_consts },
+    .{ .kind = .inserted, .words = specs_gen.log_inserts },
+    .{ .kind = .comment, .words = specs_gen.log_comments },
+});
 
 fn scanDiff(src: []const u8, e: *Emitter) void {
     const n = src.len;
@@ -84,10 +97,6 @@ fn scanHttp(src: []const u8, e: *Emitter) void {
     }
 }
 
-fn isASCIIAlpha(c: u8) bool {
-    return (c >= 'a' and c <= 'z') or (c >= 'A' and c <= 'Z');
-}
-
 fn skipUTF8Char(src: []const u8, pos: usize) usize {
     var end = pos + 1;
     while (end < src.len and (src[end] & 0xc0) == 0x80) end += 1;
@@ -132,7 +141,7 @@ fn regexEscapeEnd(src: []const u8, i: usize) usize {
             }
         },
         'c' => {
-            if (i + 2 < n and isASCIIAlpha(src[i + 2])) return i + 3;
+            if (i + 2 < n and std.ascii.isAlphabetic(src[i + 2])) return i + 3;
         },
         else => {},
     }
@@ -169,7 +178,7 @@ fn scanRegexGroupIntro(src: []const u8, i: usize, e: *Emitter) usize {
         return i + 2;
     }
     var j = i + 1;
-    while (j < n and (isASCIIAlpha(src[j]) or src[j] == '-')) j += 1;
+    while (j < n and (std.ascii.isAlphabetic(src[j]) or src[j] == '-')) j += 1;
     if (j > i + 1 and j < n and (src[j] == ':' or src[j] == ')')) {
         e.emit(i, i + 1, .operator);
         e.emit(i + 1, j, .keyword);
@@ -315,4 +324,130 @@ pub fn regex() *const Grammar {
 /// Returns the plain-text fallback grammar.
 pub fn plain() *const Grammar {
     return &plain_grammar;
+}
+
+inline fn isTwoDigits(src: []const u8, pos: usize) bool {
+    return pos + 2 <= src.len and cursor.isDigit(src[pos]) and cursor.isDigit(src[pos + 1]);
+}
+
+fn matchLogTime(src: []const u8, pos: usize) usize {
+    if (pos + 8 > src.len or !isTwoDigits(src, pos) or src[pos + 2] != ':' or
+        !isTwoDigits(src, pos + 3) or src[pos + 5] != ':' or !isTwoDigits(src, pos + 6))
+    {
+        return 0;
+    }
+    var end = pos + 8;
+    if (end < src.len and (cursor.isDigit(src[end]) or src[end] == ':')) return 0;
+    if (end + 1 < src.len and src[end] == '.' and cursor.isDigit(src[end + 1])) {
+        end += 2;
+        while (end < src.len and cursor.isDigit(src[end])) end += 1;
+    }
+    return end;
+}
+
+fn matchLogTimestamp(src: []const u8, pos: usize) usize {
+    if (pos > 0 and cursor.isDigit(src[pos - 1])) return 0;
+    const n = src.len;
+    if (pos + 10 <= n and
+        isTwoDigits(src, pos) and isTwoDigits(src, pos + 2) and src[pos + 4] == '-' and
+        isTwoDigits(src, pos + 5) and src[pos + 7] == '-' and isTwoDigits(src, pos + 8) and
+        (pos + 10 == n or (src[pos + 10] != '-' and !cursor.isDigit(src[pos + 10]))))
+    {
+        var end = pos + 10;
+        if (end + 9 <= n and (src[end] == 'T' or src[end] == ' ')) {
+            const t_end = matchLogTime(src, end + 1);
+            if (t_end > 0) {
+                end = t_end;
+                if (end < n and src[end] == 'Z') {
+                    end += 1;
+                } else if (end + 6 <= n and (src[end] == '+' or src[end] == '-') and
+                    isTwoDigits(src, end + 1) and src[end + 3] == ':' and isTwoDigits(src, end + 4))
+                {
+                    end += 6;
+                }
+            }
+        }
+        return end;
+    }
+    return matchLogTime(src, pos);
+}
+
+inline fn isLogIdentCont(c: u8) bool {
+    return cursor.isIdentCont(c) or c == '.' or c == '-';
+}
+
+inline fn isLogUrlStop(c: u8) bool {
+    return c == ' ' or c == '\t' or c == '\n' or c == '\r' or c == '"' or c == '\'' or c == '<' or c == '>' or c == ')' or c == ']' or c == '}' or c == ',';
+}
+
+fn scanLog(src: []const u8, e: *Emitter) void {
+    const n = src.len;
+    var i: usize = 0;
+    while (i < n and !e.stopped()) {
+        const ch = src[i];
+        if (ch == 'h' and (std.mem.startsWith(u8, src[i..], "http://") or std.mem.startsWith(u8, src[i..], "https://"))) {
+            var end = i;
+            while (end < n and !isLogUrlStop(src[end])) end += 1;
+            e.emit(i, end, .string);
+            i = end;
+        } else if (ch == '"' or ch == '\'') {
+            i = shared.scanStringDelim(src, i, i + 1, src[i .. i + 1], false, false, true, e);
+        } else if (cursor.isDigit(ch)) {
+            const ts_end = matchLogTimestamp(src, i);
+            if (ts_end > 0) {
+                e.emit(i, ts_end, .comment);
+                i = ts_end;
+                continue;
+            }
+            if (i + 1 < n and (src[i + 1] == 'x' or src[i + 1] == 'X')) {
+                const end = cursor.scanNumber(src, i);
+                e.emit(i, end, .number);
+                i = end;
+                continue;
+            }
+            var end = i + 1;
+            while (end < n and (cursor.isDigit(src[end]) or src[end] == '.' or src[end] == ':')) end += 1;
+            while (end > i and (src[end - 1] == '.' or src[end - 1] == ':')) end -= 1;
+            if (end < n and src[end] == '%') {
+                end += 1;
+            } else {
+                for (log_units) |u| {
+                    if (std.mem.startsWith(u8, src[end..], u) and (end + u.len >= n or !cursor.isIdentCont(src[end + u.len]))) {
+                        end += u.len;
+                        break;
+                    }
+                }
+            }
+            e.emit(i, end, .number);
+            i = end;
+        } else if (cursor.isIdentStart(ch)) {
+            var end = i + 1;
+            while (end < n and isLogIdentCont(src[end])) end += 1;
+            if (end >= n or src[end] != '=') {
+                while (end > i + 1 and (src[end - 1] == '.' or src[end - 1] == '-')) end -= 1;
+            }
+            if (end < n and src[end] == '=') {
+                e.emit(i, end, .property);
+            } else {
+                const kind = log_words.lookup(src[i..end]);
+                if (kind != .plain) e.emit(i, end, kind);
+            }
+            i = end;
+        } else if (ch == '[' or ch == ']' or ch == '(' or ch == ')' or ch == '{' or ch == '}' or ch == ',' or ch == ';' or ch == ':') {
+            e.emit(i, i + 1, .punctuation);
+            i += 1;
+        } else if (ch == '=' or ch == '-' or ch == '>') {
+            e.emit(i, i + 1, .operator);
+            i += 1;
+        } else {
+            i += 1;
+        }
+    }
+}
+
+const log_grammar: Grammar = Grammar.init("log", &scanLog, &.{"logs"});
+
+/// Returns the structured/plain log grammar.
+pub fn log() *const Grammar {
+    return &log_grammar;
 }

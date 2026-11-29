@@ -2,6 +2,7 @@ const std = @import("std");
 const cursor = @import("../cursor.zig");
 const engine = @import("../engine.zig");
 const shared = @import("shared.zig");
+const specs_gen = @import("specs_gen.zig");
 const wordtable = @import("../wordtable.zig");
 
 const Emitter = engine.Emitter;
@@ -9,10 +10,12 @@ const Grammar = engine.Grammar;
 const WordTable = wordtable.WordTable;
 
 const bash_words: WordTable = WordTable.initComptime(false, &.{
-    .{ .kind = .keyword, .words = "break case continue coproc declare do done elif else esac exit export fi for function if in local readonly return select set then time typeset unset until while" },
-    .{ .kind = .func, .words = "builtin command doas env exec nohup sudo" },
-    .{ .kind = .constant, .words = "true false" },
+    .{ .kind = .keyword, .words = specs_gen.bash_keywords },
+    .{ .kind = .func, .words = specs_gen.bash_funcs },
+    .{ .kind = .constant, .words = specs_gen.bash_consts },
 });
+
+const BashMode = enum { cmd, args, make_recipe };
 
 const BashState = enum { cmd, assign, arg };
 
@@ -36,11 +39,11 @@ fn isBashExpectInKeyword(w: []const u8) bool {
 }
 
 const docker_instrs: WordTable = WordTable.initComptime(true, &.{
-    .{ .kind = .keyword, .words = "add arg cmd copy entrypoint env expose from healthcheck label maintainer onbuild run shell stopsignal user volume workdir as" },
+    .{ .kind = .keyword, .words = specs_gen.docker_keywords },
 });
 
 const make_dirs: WordTable = WordTable.initComptime(false, &.{
-    .{ .kind = .keyword, .words = "define endef else endif export ifdef ifeq ifndef ifneq include override sinclude unexport vpath" },
+    .{ .kind = .keyword, .words = specs_gen.make_keywords },
 });
 
 fn scanBashDollar(src: []const u8, pos: usize, make_mode: bool, e: *Emitter) usize {
@@ -139,9 +142,10 @@ fn scanBashDoubleString(src: []const u8, start: usize, make_mode: bool, e: *Emit
     return n;
 }
 
-fn scanBashWithStart(src: []const u8, start_cmd: bool, make_mode: bool, e: *Emitter) void {
+fn scanBashWithMode(src: []const u8, comptime mode: BashMode, e: *Emitter) void {
     const n = src.len;
-    var state: BashState = if (start_cmd) .cmd else .arg;
+    var state: BashState = if (mode == .args) .arg else .cmd;
+    const make_mode = mode == .make_recipe;
     var expect_in = false;
     var in_test = false;
     var i: usize = 0;
@@ -311,15 +315,15 @@ fn scanBashWithStart(src: []const u8, start_cmd: bool, make_mode: bool, e: *Emit
 }
 
 fn scanBash(src: []const u8, e: *Emitter) void {
-    scanBashWithStart(src, true, false, e);
+    scanBashWithMode(src, .cmd, e);
 }
 
 fn scanBashArgs(src: []const u8, e: *Emitter) void {
-    scanBashWithStart(src, false, false, e);
+    scanBashWithMode(src, .args, e);
 }
 
 fn scanBashMake(src: []const u8, e: *Emitter) void {
-    scanBashWithStart(src, true, true, e);
+    scanBashWithMode(src, .make_recipe, e);
 }
 
 fn scanDocker(src: []const u8, e: *Emitter) void {
