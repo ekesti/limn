@@ -1,4 +1,4 @@
-//! Tiny, fast, zero-dependency, synchronous syntax highlighter.
+//! Fast, lightweight, zero-dependency, synchronous syntax highlighter.
 
 pub mod cursor;
 #[cfg(feature = "detect")]

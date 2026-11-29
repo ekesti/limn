@@ -1,7 +1,7 @@
 {
   "name": "limn-hl",
   "version": "0.1.0",
-  "description": "Tiny, fast, zero-dependency, synchronous syntax highlighter",
+  "description": "Fast, lightweight, zero-dependency, synchronous syntax highlighter",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -5,7 +5,7 @@
 [![crates.io](https://img.shields.io/crates/v/limn-hl.svg)](https://crates.io/crates/limn-hl)
 [![npm](https://img.shields.io/npm/v/limn-hl.svg)](https://www.npmjs.com/package/limn-hl)
 
-An extremely fast, zero-dependency, synchronous syntax highlighter for multiple languages. Includes 59 languages, 26 built-in themes, language auto-detection, and HTML or 24-bit ANSI output.
+Fast, lightweight, zero-dependency, synchronous syntax highlighter. Includes 59 languages, 26 built-in themes, language auto-detection, and HTML or 24-bit ANSI output.
 
 | Target | Package | Highlights |
 | --- | --- | --- |

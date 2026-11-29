@@ -2,7 +2,7 @@
 name = "limn-hl"
 version = "0.1.0"
 edition = "2024"
-description = "Tiny, fast, zero-dependency, synchronous syntax highlighter"
+description = "Fast, lightweight, zero-dependency, synchronous syntax highlighter"
 readme = "../README.md"
 repository = "https://github.com/ekesti/limn"
 license = "MIT"
