@@ -127,27 +127,24 @@ pub fn split_lines(src: &str, tokens: &[Token]) -> Vec<Vec<Token>> {
     }
     let bytes = src.as_bytes();
     let mut lines: Vec<Vec<Token>> = Vec::with_capacity(8);
-    lines.push(Vec::new());
+    let mut cur_line: Vec<Token> = Vec::new();
 
     for &tok in tokens {
         let mut cur = (tok.start as usize).min(bytes.len());
         let end = (tok.end as usize).min(bytes.len());
         while cur < end {
             let Some(rel) = crate::cursor::find_byte(&bytes[cur..end], b'\n') else {
-                if let Some(last) = lines.last_mut() {
-                    last.push(Token::new(cur as u32, end as u32, tok.kind));
-                }
+                cur_line.push(Token::new(cur as u32, end as u32, tok.kind));
                 break;
             };
             let nl = cur + rel;
-            if nl > cur
-                && let Some(last) = lines.last_mut()
-            {
-                last.push(Token::new(cur as u32, nl as u32, tok.kind));
+            if nl > cur {
+                cur_line.push(Token::new(cur as u32, nl as u32, tok.kind));
             }
-            lines.push(Vec::new());
+            lines.push(core::mem::take(&mut cur_line));
             cur = nl + 1;
         }
     }
+    lines.push(cur_line);
     lines
 }

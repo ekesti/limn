@@ -62,9 +62,7 @@ fn push_u8_dec(out: &mut String, mut v: u8) {
             break;
         }
     }
-    if let Ok(s) = core::str::from_utf8(&buf[idx..]) {
-        out.push_str(s);
-    }
+    out.push_str(core::str::from_utf8(&buf[idx..]).unwrap());
 }
 
 fn build_ansi_seqs(th: &Theme) -> (String, [(usize, usize); KIND_COUNT]) {
@@ -72,10 +70,7 @@ fn build_ansi_seqs(th: &Theme) -> (String, [(usize, usize); KIND_COUNT]) {
     let mut ranges = [(0usize, 0usize); KIND_COUNT];
     for kind in TokenKind::all_semantic() {
         let col = th.tokens[kind.index()];
-        let rgb = match col.rgb {
-            Some(rgb) => Some(rgb),
-            None => parse_hex_rgb(col.hex),
-        };
+        let rgb = col.rgb.or_else(|| parse_hex_rgb(col.hex));
         if let Some(rgb) = rgb {
             let start = seq_buf.len();
             seq_buf.push_str("\x1b[38;2;");

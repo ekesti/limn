@@ -74,17 +74,17 @@ impl Registry {
             if g.name().is_empty() {
                 continue;
             }
-            let canon = g.name().to_ascii_lowercase();
-            let idx = if let Some(&existing) = seen.get(&canon) {
+            let canon = g.name();
+            let idx = if let Some(&existing) = seen.get(canon) {
                 list[existing] = g.clone();
                 existing
             } else {
                 let idx = list.len();
-                seen.insert(canon.clone(), idx);
+                seen.insert(canon.to_owned(), idx);
                 list.push(g.clone());
                 idx
             };
-            by_name.insert(canon, idx);
+            by_name.insert(canon.to_owned(), idx);
             for alias in g.aliases() {
                 if !alias.is_empty() {
                     by_name.insert(alias.to_ascii_lowercase(), idx);
@@ -133,7 +133,7 @@ impl Registry {
             if !has_upper {
                 return None;
             }
-            let lower = core::str::from_utf8(&buf[..bytes.len()]).ok()?;
+            let lower = core::str::from_utf8(&buf[..bytes.len()]).unwrap();
             return self.by_name.get(lower).map(|&idx| &self.grammars[idx]);
         }
         let lower = name.to_ascii_lowercase();
@@ -248,7 +248,7 @@ impl SinkCore {
         end: usize,
         kind: TokenKind,
     ) {
-        if self.stop || start >= end {
+        if self.stop {
             return;
         }
         let abs_start = (base + start as u32).max(self.last_end);
@@ -285,23 +285,13 @@ impl SinkCore {
         self.last_end = abs_end;
     }
 
-    fn emit_raw(&mut self, ops: &mut dyn SinkOps, start: u32, end: u32, kind: TokenKind) {
-        if start < end {
-            self.push_token(ops, Token::new(start, end, kind));
-        }
-    }
-
-    fn fill_gap(&mut self, ops: &mut dyn SinkOps, mut up_to: u32) {
+    fn fill_gap(&mut self, ops: &mut dyn SinkOps, up_to: u32) {
+        let up_to = up_to.min(self.src_len);
         if self.stop || up_to <= self.last_end {
             return;
         }
-        if up_to > self.src_len {
-            up_to = self.src_len;
-        }
-        if up_to > self.last_end {
-            self.push_token(ops, Token::new(self.last_end, up_to, self.default_kind));
-            self.last_end = up_to;
-        }
+        self.push_token(ops, Token::new(self.last_end, up_to, self.default_kind));
+        self.last_end = up_to;
     }
 
     #[inline(always)]
@@ -386,9 +376,6 @@ impl<'a> Emitter<'a> {
     /// name or alias.
     #[must_use]
     pub fn lookup(&self, name: &str) -> Option<&'a Grammar> {
-        if name.is_empty() {
-            return None;
-        }
         self.reg.and_then(|r| r.lookup(name))
     }
 
@@ -434,7 +421,7 @@ impl<'a> Emitter<'a> {
             self.core.default_kind = prev_kind;
         } else {
             self.core
-                .emit_raw(self.ops, abs_start, abs_end, fallback_kind);
+                .push_token(self.ops, Token::new(abs_start, abs_end, fallback_kind));
             self.core.last_end = abs_end;
         }
     }
@@ -469,9 +456,6 @@ pub fn each_token(
     reg: Option<&Registry>,
     f: impl FnMut(Token),
 ) {
-    if src.is_empty() {
-        return;
-    }
     run_scan(src, grammar, reg, EachHost { f });
 }
 
@@ -482,9 +466,6 @@ pub fn each_token_while(
     reg: Option<&Registry>,
     f: impl FnMut(Token) -> bool,
 ) {
-    if src.is_empty() {
-        return;
-    }
     run_scan(src, grammar, reg, WhileHost { f });
 }
 
@@ -496,9 +477,6 @@ pub fn tokenize_into(
     grammar: Option<&Grammar>,
     reg: Option<&Registry>,
 ) {
-    if src.is_empty() {
-        return;
-    }
     run_scan(src, grammar, reg, VecHost { dst });
 }
 

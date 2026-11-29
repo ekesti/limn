@@ -132,9 +132,6 @@ impl WordTable {
     #[inline]
     fn lookup_slow(&self, bytes: &[u8]) -> TokenKind {
         let slots = &*self.slots;
-        if slots.is_empty() {
-            return TokenKind::Plain;
-        }
         let n = bytes.len();
         let mask = slots.len() - 1;
         let h = hash_word3(bytes, self.fold_case) as usize;

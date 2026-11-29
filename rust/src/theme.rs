@@ -56,15 +56,6 @@ impl Color {
     /// An empty/unset color slot.
     pub const EMPTY: Self = Self { hex: "", rgb: None };
 
-    /// Creates a [`Color`] from a pre-validated `#rrggbb` string and RGB tuple.
-    #[must_use]
-    pub const fn from_rgb(hex: &'static str, r: u8, g: u8, b: u8) -> Self {
-        Self {
-            hex,
-            rgb: Some(Rgb::new(r, g, b)),
-        }
-    }
-
     /// Creates a [`Color`] by parsing a `#rgb` or `#rrggbb` hex literal at
     /// compile time or runtime.
     #[must_use]

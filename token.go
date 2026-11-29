@@ -89,14 +89,8 @@ func SplitLines(src string, tokens []Token) [][]Token {
 	}
 	lines := make([][]Token, 1, 8)
 	for _, tok := range tokens {
-		start := int(tok.Start)
-		end := int(tok.End)
-		if start < 0 {
-			start = 0
-		}
-		if end > len(src) {
-			end = len(src)
-		}
+		start := min(int(tok.Start), len(src))
+		end := min(int(tok.End), len(src))
 		cur := start
 		for cur < end {
 			rel := strings.IndexByte(src[cur:end], '\n')

@@ -102,7 +102,7 @@ impl<'a> Cursor<'a> {
     pub fn scan_balanced(&mut self, open: u8, close: u8, handle_quotes: bool) -> bool {
         let bytes = self.src.as_bytes();
         let mut depth = 1usize;
-        while self.pos < bytes.len() && depth > 0 {
+        while self.pos < bytes.len() {
             let ch = bytes[self.pos];
             if ch == open {
                 depth += 1;
@@ -119,7 +119,7 @@ impl<'a> Cursor<'a> {
                 self.pos += 1;
             }
         }
-        depth == 0
+        false
     }
 
     /// Scans a nested block comment starting after the opening `open`
@@ -320,7 +320,7 @@ pub fn scan_number(src: &str, pos: usize) -> usize {
         while i < n && (is_digit(bytes[i]) || bytes[i] == b'_') {
             i += 1;
         }
-        if i + 1 < n && bytes[i] == b'.' && bytes[i + 1] != b'.' && is_digit(bytes[i + 1]) {
+        if i + 1 < n && bytes[i] == b'.' && is_digit(bytes[i + 1]) {
             i += 1;
             while i < n && (is_digit(bytes[i]) || bytes[i] == b'_') {
                 i += 1;
@@ -401,6 +401,14 @@ pub fn scan_escape(src: &str, pos: usize) -> usize {
                 end += 1;
             }
             end
+        }
+        b if b >= 0x80 => {
+            pos + 1
+                + src[pos + 1..]
+                    .chars()
+                    .next()
+                    .map(char::len_utf8)
+                    .unwrap_or(1)
         }
         _ => pos + 2,
     }

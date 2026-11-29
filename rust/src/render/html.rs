@@ -181,10 +181,10 @@ fn build_open_tags(prefix: &str, opts: HtmlOptions<'_>) -> (String, [(usize, usi
             ranges[kind.index()] = (start, buf.len());
             continue;
         }
-        let col = match opts.theme {
-            Some(th) => th.tokens[kind.index()].hex,
-            None => "",
-        };
+        let col = opts
+            .theme
+            .map(|th| th.tokens[kind.index()].hex)
+            .unwrap_or("");
         if col.is_empty() && kind != TokenKind::Comment {
             continue;
         }
@@ -241,13 +241,13 @@ fn append_gutter(out: &mut String, lines: usize, prefix: &str, opts: HtmlOptions
         out.push_str(
             " style=\"padding-left:5px;padding-right:12px;text-align:right;opacity:0.5;user-select:none;color:",
         );
-        let col = match opts.theme {
-            Some(th) => {
+        let col = opts
+            .theme
+            .map(|th| {
                 let c = theme_num_color(th);
                 if c.is_empty() { "inherit" } else { c }
-            }
-            None => "inherit",
-        };
+            })
+            .unwrap_or("inherit");
         out.push_str(col);
         out.push('"');
     }
@@ -271,9 +271,7 @@ fn push_usize_dec(out: &mut String, mut v: usize) {
             break;
         }
     }
-    if let Ok(s) = core::str::from_utf8(&buf[idx..]) {
-        out.push_str(s);
-    }
+    out.push_str(core::str::from_utf8(&buf[idx..]).unwrap());
 }
 
 const fn theme_num_color(th: &Theme) -> &'static str {

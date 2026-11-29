@@ -56,7 +56,7 @@ func NewRegistry(grammars ...*Grammar) *Registry {
 		if g == nil || g.name == "" {
 			continue
 		}
-		canon := asciiToLowerString(g.name)
+		canon := g.name
 		if idx, ok := seen[canon]; ok {
 			list[idx] = g
 		} else {
@@ -149,42 +149,26 @@ func (e *Emitter) Emit(start, end int, kind TokenKind) {
 
 // Lookup finds a Grammar by canonical name or alias in the active Registry.
 func (e *Emitter) Lookup(name string) *Grammar {
-	if e.s.reg == nil || name == "" {
-		return nil
-	}
 	return e.s.reg.Lookup(name)
 }
 
 // Embed delegates src[start:end] to g with fallbackKind for unmatched gaps or nil/max-depth fallback.
 func (e *Emitter) Embed(src string, start, end int, g *Grammar, fallbackKind TokenKind) {
 	s := e.s
+	start = max(start, 0)
+	end = min(end, len(src))
 	if s.stop || start >= end {
 		return
 	}
-	if start < 0 {
-		start = 0
-	}
-	if end > len(src) {
-		end = len(src)
-	}
-	if start >= end {
-		return
-	}
-	absStart := e.base + uint32(start)
-	absEnd := e.base + uint32(end)
-	if absEnd > e.limit {
-		absEnd = e.limit
-	}
-	if absStart < s.lastEnd {
-		absStart = s.lastEnd
-	}
+	absStart := max(e.base+uint32(start), s.lastEnd)
+	absEnd := min(e.base+uint32(end), e.limit)
 	if absStart >= absEnd {
 		return
 	}
 
 	s.fillGap(absStart)
 	if g == nil || g.scan == nil || s.depth >= maxEmbedDepth {
-		s.emitRaw(absStart, absEnd, fallbackKind)
+		s.pushToken(Token{Start: absStart, End: absEnd, Kind: fallbackKind})
 		s.lastEnd = absEnd
 		return
 	}
@@ -276,24 +260,13 @@ func (s *sink) emitBound(base, limit uint32, start, end int, kind TokenKind) {
 	s.lastEnd = absEnd
 }
 
-func (s *sink) emitRaw(start, end uint32, kind TokenKind) {
-	if start >= end {
-		return
-	}
-	s.pushToken(Token{Start: start, End: end, Kind: kind})
-}
-
 func (s *sink) fillGap(upTo uint32) {
+	upTo = min(upTo, s.srcLen)
 	if s.stop || upTo <= s.lastEnd {
 		return
 	}
-	if upTo > s.srcLen {
-		upTo = s.srcLen
-	}
-	if upTo > s.lastEnd {
-		s.pushToken(Token{Start: s.lastEnd, End: upTo, Kind: s.defaultKind})
-		s.lastEnd = upTo
-	}
+	s.pushToken(Token{Start: s.lastEnd, End: upTo, Kind: s.defaultKind})
+	s.lastEnd = upTo
 }
 
 func (s *sink) pushToken(tok Token) {
@@ -395,7 +368,7 @@ func runScan(src string, g *Grammar, reg *Registry, hasDst bool, dst []Token, fn
 // EachToken streams tokens for src using g (and reg for embedded sub-languages).
 // Plain text is produced for any unmatched gaps, guaranteeing full contiguous coverage.
 func EachToken(src string, g *Grammar, reg *Registry, fn func(Token)) {
-	if fn == nil || len(src) == 0 {
+	if fn == nil {
 		return
 	}
 	runScan(src, g, reg, false, nil, fn, nil)
@@ -404,9 +377,6 @@ func EachToken(src string, g *Grammar, reg *Registry, fn func(Token)) {
 // Tokens returns a Go 1.23+ iterator yielding tokens for src.
 func Tokens(src string, g *Grammar, reg *Registry) iter.Seq[Token] {
 	return func(yield func(Token) bool) {
-		if len(src) == 0 {
-			return
-		}
 		runScan(src, g, reg, false, nil, nil, yield)
 	}
 }
@@ -414,9 +384,6 @@ func Tokens(src string, g *Grammar, reg *Registry) iter.Seq[Token] {
 // TokenizeAppend appends tokens for src onto dst and returns the resulting slice.
 // Reusing dst across calls yields zero heap allocations.
 func TokenizeAppend(dst []Token, src string, g *Grammar, reg *Registry) []Token {
-	if len(src) == 0 {
-		return dst
-	}
 	return runScan(src, g, reg, true, dst, nil, nil)
 }
 

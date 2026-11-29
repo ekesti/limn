@@ -2,6 +2,7 @@ package cursor
 
 import (
 	"strings"
+	"unicode/utf8"
 
 	"github.com/ekesti/limn"
 )
@@ -129,7 +130,7 @@ func (c *Cursor) ScanQuoted(quote byte, multiline, raw bool) {
 // Pos should point right after the initial open byte when called, with initial depth=1.
 func (c *Cursor) ScanBalanced(open, close byte, handleQuotes bool) bool {
 	depth := 1
-	for c.Pos < len(c.Src) && depth > 0 {
+	for c.Pos < len(c.Src) {
 		ch := c.Src[c.Pos]
 		switch ch {
 		case open:
@@ -151,7 +152,7 @@ func (c *Cursor) ScanBalanced(open, close byte, handleQuotes bool) bool {
 			c.Pos++
 		}
 	}
-	return depth == 0
+	return false
 }
 
 // ScanNestedComment scans a nested block comment starting after the opening open delimiter.
@@ -278,7 +279,7 @@ func ScanNumber(src string, pos int) int {
 		for i < n && (IsDigit(src[i]) || src[i] == '_') {
 			i++
 		}
-		if i+1 < n && src[i] == '.' && src[i+1] != '.' && IsDigit(src[i+1]) {
+		if i+1 < n && src[i] == '.' && IsDigit(src[i+1]) {
 			i++
 			for i < n && (IsDigit(src[i]) || src[i] == '_') {
 				i++
@@ -344,7 +345,11 @@ func ScanEscape(src string, pos int) int {
 		}
 		return end
 	default:
-		return pos + 2
+		if src[pos+1] < 0x80 {
+			return pos + 2
+		}
+		_, size := utf8.DecodeRuneInString(src[pos+1:])
+		return pos + 1 + size
 	}
 }
 
