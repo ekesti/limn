@@ -1,0 +1,97 @@
+const std = @import("std");
+
+pub fn build(b: *std.Build) void {
+    const target = b.standardTargetOptions(.{});
+    const optimize = b.standardOptimizeOption(.{});
+
+    const limn_mod = b.addModule("limn", .{
+        .root_source_file = b.path("src/root.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+
+    const c_mod = b.createModule(.{
+        .root_source_file = b.path("src/c_api.zig"),
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+    c_mod.addImport("limn", limn_mod);
+
+    const static_lib = b.addLibrary(.{
+        .linkage = .static,
+        .name = "limn",
+        .root_module = c_mod,
+    });
+    static_lib.installHeader(b.path("include/limn.h"), "limn.h");
+    b.installArtifact(static_lib);
+
+    const shared_lib = b.addLibrary(.{
+        .linkage = .dynamic,
+        .name = "limn",
+        .root_module = c_mod,
+    });
+    b.installArtifact(shared_lib);
+
+    const core_tests = b.addTest(.{
+        .name = "core_test",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("test/core_test.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "limn", .module = limn_mod },
+            },
+        }),
+    });
+    const run_core_tests = b.addRunArtifact(core_tests);
+
+    const fixtures_tests = b.addTest(.{
+        .name = "fixtures_test",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("test/fixtures_test.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "limn", .module = limn_mod },
+            },
+        }),
+    });
+    const run_fixtures_tests = b.addRunArtifact(fixtures_tests);
+
+    const c_test_exe = b.addExecutable(.{
+        .name = "c_api_test",
+        .root_module = b.createModule(.{
+            .target = target,
+            .optimize = optimize,
+            .link_libc = true,
+        }),
+    });
+    c_test_exe.root_module.addCSourceFile(.{
+        .file = b.path("test/c_api_test.c"),
+        .flags = &.{ "-std=c99", "-Wall", "-Wextra", "-Werror" },
+    });
+    c_test_exe.root_module.addIncludePath(b.path("include"));
+    c_test_exe.root_module.linkLibrary(static_lib);
+    const run_c_tests = b.addRunArtifact(c_test_exe);
+
+    const test_step = b.step("test", "Run Zig unit/fixture tests and C ABI tests");
+    test_step.dependOn(&run_core_tests.step);
+    test_step.dependOn(&run_fixtures_tests.step);
+    test_step.dependOn(&run_c_tests.step);
+
+    const bench_exe = b.addExecutable(.{
+        .name = "limn_bench",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("bench/bench.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "limn", .module = limn_mod },
+            },
+        }),
+    });
+    const run_bench = b.addRunArtifact(bench_exe);
+    const bench_step = b.step("bench", "Run Zig throughput benchmarks");
+    bench_step.dependOn(&run_bench.step);
+}
