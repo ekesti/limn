@@ -32,6 +32,9 @@ jobs:
         with:
           version: 0.17.1
 
+      - name: Install gofumpt
+        run: go install mvdan.cc/gofumpt@v0.12.0
+
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
@@ -111,10 +114,9 @@ jobs:
 
       - uses: oven-sh/setup-bun@v2
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
-          node-version: "24"
-          registry-url: https://registry.npmjs.org
+          node-version: "26"
 
       - name: Install dependencies and build package
         run: |
