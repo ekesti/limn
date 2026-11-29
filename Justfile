@@ -57,3 +57,15 @@ bench:
 
 # Run full repository verification
 check: gen-check lint test
+
+# Verify manifest versions match (and optionally match a tag or version)
+release-check version="":
+    bun scripts/release.ts check "{{version}}"
+
+# Update version across Rust, JS/TS, and Zig manifests
+bump version:
+    bun scripts/release.ts bump "{{version}}"
+
+# Bump versions, run full checks, and create a local release commit and tag (does not push)
+release version:
+    bun scripts/release.ts release "{{version}}"

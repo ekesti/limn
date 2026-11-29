@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "types": ["bun"]
   },
-  "include": ["spec/**/*.ts"]
+  "include": ["spec/**/*.ts", "scripts/**/*.ts"]
 }

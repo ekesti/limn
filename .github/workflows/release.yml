@@ -1,0 +1,159 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly
+          components: rustfmt, clippy
+
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Verify manifest versions
+        run: |
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            bun scripts/release.ts check "${GITHUB_REF_NAME}"
+          else
+            bun scripts/release.ts check
+          fi
+
+      - name: Check spec and codegen
+        run: |
+          bunx -p typescript tsc --noEmit
+          bun spec/gen.ts --check
+
+      - name: Verify Go
+        run: |
+          go vet ./...
+          go test -count=1 ./...
+
+      - name: Verify Rust and crate packaging
+        run: |
+          cargo fmt --manifest-path rust/Cargo.toml --check
+          cargo clippy --manifest-path rust/Cargo.toml --all-targets --all-features -- -D warnings
+          cargo test --manifest-path rust/Cargo.toml --all-features
+          cargo test --manifest-path rust/Cargo.toml --no-default-features
+          cargo publish --manifest-path rust/Cargo.toml --dry-run
+
+      - name: Verify JavaScript / TypeScript
+        run: |
+          bunx -p typescript tsc -p js/tsconfig.json --noEmit
+          rm -rf js/dist
+          bun run --cwd js build:js
+          bunx -p typescript tsc -p js/tsconfig.build.json
+          bun run --cwd js test
+
+      - name: Verify Zig and C ABI
+        run: |
+          zig fmt --check zig
+          (cd zig && zig build && zig build test)
+
+  publish-crates:
+    name: Publish crates.io
+    needs: verify
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly
+
+      - name: Authenticate with crates.io
+        id: auth
+        uses: rust-lang/crates-io-auth-action@v1
+
+      - name: Publish crate
+        run: cargo publish --manifest-path rust/Cargo.toml
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+
+  publish-npm:
+    name: Publish npm
+    needs: verify
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: https://registry.npmjs.org
+
+      - name: Install dependencies and build package
+        run: |
+          bun install --frozen-lockfile
+          rm -rf js/dist
+          bun run --cwd js build:js
+          bunx -p typescript tsc -p js/tsconfig.build.json
+          cp README.md LICENSE js/
+
+      - name: Publish package
+        working-directory: js
+        run: npm publish --provenance --access public
+
+  github-release:
+    name: GitHub Release
+    needs: [publish-crates, publish-npm]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Package Zig source archive
+        run: |
+          mkdir -p dist staging
+          cp -r zig/build.zig zig/build.zig.zon zig/include zig/src README.md LICENSE staging/
+          tar -C staging -czf "dist/limn-zig-${GITHUB_REF_NAME}.tar.gz" build.zig build.zig.zon include src README.md LICENSE
+          (cd dist && sha256sum "limn-zig-${GITHUB_REF_NAME}.tar.gz" > SHA256SUMS.txt)
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            "dist/limn-zig-${GITHUB_REF_NAME}.tar.gz" \
+            dist/SHA256SUMS.txt \
+            --title "${GITHUB_REF_NAME}" \
+            --generate-notes
+
+      - name: Notify Go module proxy
+        run: curl -fsSL "https://proxy.golang.org/github.com/ekesti/limn/@v/${GITHUB_REF_NAME}.info" >/dev/null || true

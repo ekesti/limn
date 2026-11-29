@@ -5,7 +5,8 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ekesti/limn"
+    "url": "git+https://github.com/ekesti/limn.git",
+    "directory": "js"
   },
   "type": "module",
   "sideEffects": false,
