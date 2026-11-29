@@ -178,6 +178,11 @@ func Detect(src string) string {
 			}
 			atLineStart = false
 			rest := src[i:]
+			nl := strings.IndexByte(rest, '\n')
+			line := rest
+			if nl >= 0 {
+				line = rest[:nl]
+			}
 			switch src[i] {
 			case '#':
 				switch {
@@ -212,11 +217,6 @@ func Detect(src string) string {
 			case '$':
 				scores[dSCSS] += 35
 			case '[':
-				nl := strings.IndexByte(rest, '\n')
-				line := rest
-				if nl >= 0 {
-					line = rest[:nl]
-				}
 				tl := strings.TrimSpace(line)
 				if len(tl) > 2 && tl[len(tl)-1] == ']' && !strings.ContainsAny(tl, ",\"'") {
 					scores[dTOML] += 25
@@ -253,11 +253,6 @@ func Detect(src string) string {
 			}
 
 			// Single-line key/value heuristics (YAML, TOML, INI, JSON, Nix).
-			nl := strings.IndexByte(rest, '\n')
-			line := rest
-			if nl >= 0 {
-				line = rest[:nl]
-			}
 			if colon := strings.IndexByte(line, ':'); colon > 0 && isSimpleKey(line[:colon]) {
 				if colon+1 == len(line) || line[colon+1] == ' ' {
 					scores[dYAML] += 14
@@ -430,6 +425,14 @@ func Detect(src string) string {
 				if i < n && src[i] == '=' {
 					scores[dXML] += 70
 				}
+			case "v":
+				if strings.HasPrefix(src[i:], "-for=") || strings.HasPrefix(src[i:], "-if=") {
+					scores[dVue] += 90
+				}
+			case "on":
+				if strings.HasPrefix(src[i:], ":click") {
+					scores[dSvelte] += 90
+				}
 			}
 			continue
 		}
@@ -480,14 +483,6 @@ func Detect(src string) string {
 		case '&':
 			if strings.HasPrefix(src[i:], "&mut ") {
 				scores[dRs] += 70
-			}
-		case 'v':
-			if strings.HasPrefix(src[i:], "v-for=") || strings.HasPrefix(src[i:], "v-if=") {
-				scores[dVue] += 90
-			}
-		case 'o':
-			if strings.HasPrefix(src[i:], "on:click") {
-				scores[dSvelte] += 90
 			}
 		}
 		i++

@@ -135,6 +135,10 @@ pub fn detect(mut src: &str) -> &'static str {
             }
             at_line_start = false;
             let rest = &bytes[i..];
+            let line = match find_byte(rest, b'\n') {
+                Some(nl) => &rest[..nl],
+                None => rest,
+            };
             match bytes[i] {
                 b'#' => {
                     if rest.starts_with(b"# ")
@@ -176,10 +180,6 @@ pub fn detect(mut src: &str) -> &'static str {
                     scores[Lang::Scss as usize] += 35;
                 }
                 b'[' => {
-                    let line = match find_byte(rest, b'\n') {
-                        Some(nl) => &rest[..nl],
-                        None => rest,
-                    };
                     let tl = trim_ascii_bytes(line);
                     if tl.len() > 2
                         && tl[tl.len() - 1] == b']'
@@ -223,10 +223,6 @@ pub fn detect(mut src: &str) -> &'static str {
                 _ => {}
             }
 
-            let line = match find_byte(rest, b'\n') {
-                Some(nl) => &rest[..nl],
-                None => rest,
-            };
             if let Some(colon) = find_byte(line, b':')
                 && colon > 0
                 && is_simple_key(&line[..colon])
@@ -423,6 +419,12 @@ pub fn detect(mut src: &str) -> &'static str {
                 b"xmlns" if i < n && bytes[i] == b'=' => {
                     scores[Lang::Xml as usize] += 70;
                 }
+                b"v" if rest.starts_with(b"-for=") || rest.starts_with(b"-if=") => {
+                    scores[Lang::Vue as usize] += 90;
+                }
+                b"on" if rest.starts_with(b":click") => {
+                    scores[Lang::Svelte as usize] += 90;
+                }
                 _ => {}
             }
             continue;
@@ -476,12 +478,6 @@ pub fn detect(mut src: &str) -> &'static str {
             }
             b'&' if rest.starts_with(b"&mut ") => {
                 scores[Lang::Rs as usize] += 70;
-            }
-            b'v' if rest.starts_with(b"v-for=") || rest.starts_with(b"v-if=") => {
-                scores[Lang::Vue as usize] += 90;
-            }
-            b'o' if rest.starts_with(b"on:click") => {
-                scores[Lang::Svelte as usize] += 90;
             }
             _ => {}
         }
