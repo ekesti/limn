@@ -1,812 +1,673 @@
-use std::sync::{Arc, OnceLock};
+mod helpers;
 
-use crate::cursor::{Cursor, is_ident_cont, is_ident_start};
-use crate::lang::state_helpers::build_word_table;
-use crate::machine::{
-    CommentFlags, IdentFn, QuoteFlags, State, StateFlags, StateId, StateRule, StepResult,
-    Transition, new_state_grammar,
+use std::sync::OnceLock;
+
+use helpers::{
+    can_js_keyword_precede_regex, has_js_call_paren, has_js_prop_colon,
+    is_js_control_flow_with_paren, is_js_func_rhs, try_js_slash_regex, try_jsx_tag,
 };
-use crate::{Emitter, Grammar, TokenKind};
+
+use crate::cursor::{
+    Cursor, emit_comment_with_todo, find_byte, is_digit, is_ident_cont, is_ident_start,
+    scan_escape, scan_number,
+};
+use crate::lang::code::{build_word_table, scan_escaped_delim_string};
+use crate::{Emitter, Grammar, TokenKind, WordTable};
 
 const JS_KEYWORDS: &str = "as async await break case catch class const continue debugger default delete do else enum export extends finally for from function get if import in instanceof let new of return set static super switch this throw try typeof var void while with yield";
 const TS_KEYWORDS: &str = "as async await break case catch class const continue debugger default delete do else enum export extends finally for from function get if import in instanceof let new of return set static super switch this throw try typeof var void while with yield abstract asserts declare implements infer interface is keyof module namespace override private protected public readonly satisfies type using";
 const TS_TYPES: &str = "any bigint boolean never number object string symbol unknown void";
 const JS_CONSTS: &str = "true false null undefined NaN Infinity";
 
-const ST_JS_EXPR: StateId = 0;
-const ST_JS_VAL: StateId = 1;
-const ST_JS_AFTER_DOT: StateId = 2;
-const ST_JS_OBJ_KEY: StateId = 3;
-const ST_JS_OBJ_EXPR: StateId = 4;
-const ST_JS_OBJ_VAL: StateId = 5;
-const ST_JS_SWITCH_HEAD: StateId = 6;
-const ST_JS_SWITCH_EXPR: StateId = 7;
-const ST_JS_SWITCH_VAL: StateId = 8;
-const ST_JS_TEMPLATE: StateId = 9;
-const ST_JS_TPL_EXPR: StateId = 10;
-const ST_JS_TPL_VAL: StateId = 11;
-const ST_JS_TYPE_NAME: StateId = 12;
+#[derive(Copy, Clone, PartialEq, Eq)]
+enum JsMode {
+    Expr,
+    Val,
+    AfterDot,
+    ObjKey,
+    ObjExpr,
+    ObjVal,
+    SwitchHead,
+    SwitchExpr,
+    SwitchVal,
+    Template,
+    TplExpr,
+    TplVal,
+    TypeName,
+}
 
-static JS_GRAM: OnceLock<Grammar> = OnceLock::new();
-static TS_GRAM: OnceLock<Grammar> = OnceLock::new();
-static JSX_GRAM: OnceLock<Grammar> = OnceLock::new();
-static TSX_GRAM: OnceLock<Grammar> = OnceLock::new();
-
-/// Returns the JavaScript grammar.
-#[must_use]
-pub fn js() -> &'static Grammar {
-    JS_GRAM.get_or_init(|| {
-        build_js_grammar(
-            "js",
-            JS_KEYWORDS,
-            "",
-            false,
-            false,
-            &["javascript", "mjs", "cjs"],
+impl JsMode {
+    #[inline]
+    const fn is_expr(self) -> bool {
+        matches!(
+            self,
+            Self::Expr | Self::ObjKey | Self::ObjExpr | Self::SwitchExpr | Self::TplExpr
         )
-    })
+    }
+
+    #[inline]
+    const fn expr_pair(self) -> Self {
+        match self {
+            Self::ObjKey | Self::ObjExpr | Self::ObjVal => Self::ObjExpr,
+            Self::SwitchExpr | Self::SwitchVal => Self::SwitchExpr,
+            Self::TplExpr | Self::TplVal => Self::TplExpr,
+            _ => Self::Expr,
+        }
+    }
+
+    #[inline]
+    const fn val_pair(self) -> Self {
+        match self {
+            Self::ObjKey | Self::ObjExpr | Self::ObjVal => Self::ObjVal,
+            Self::SwitchExpr | Self::SwitchVal => Self::SwitchVal,
+            Self::TplExpr | Self::TplVal => Self::TplVal,
+            _ => Self::Val,
+        }
+    }
 }
 
-/// Returns the TypeScript grammar.
-#[must_use]
-pub fn ts() -> &'static Grammar {
-    TS_GRAM.get_or_init(|| {
-        build_js_grammar(
-            "ts",
-            TS_KEYWORDS,
-            TS_TYPES,
-            true,
-            false,
-            &["typescript", "mts", "cts"],
-        )
-    })
+#[inline]
+const fn is_js_ident_start(c: u8) -> bool {
+    is_ident_start(c) || c == b'$'
 }
 
-/// Returns the JSX grammar.
-#[must_use]
-pub fn jsx() -> &'static Grammar {
-    JSX_GRAM.get_or_init(|| build_js_grammar("jsx", JS_KEYWORDS, "", false, true, &[]))
+#[inline]
+const fn is_js_ident_cont(c: u8) -> bool {
+    is_ident_cont(c) || c == b'$'
 }
 
-/// Returns the TSX grammar.
-#[must_use]
-pub fn tsx() -> &'static Grammar {
-    TSX_GRAM.get_or_init(|| build_js_grammar("tsx", TS_KEYWORDS, TS_TYPES, true, true, &[]))
-}
-
-#[allow(clippy::too_many_lines)]
-fn build_js_grammar(
-    name: &str,
-    keywords: &str,
-    types: &str,
-    typed: bool,
-    is_jsx: bool,
-    aliases: &[&str],
-) -> Grammar {
-    let words = build_word_table(keywords, types, JS_CONSTS, &[], false);
-
-    let common_comments_and_strings = |val_state: StateId| -> Vec<StateRule> {
-        let mut rules = vec![
-            StateRule::line_comment("//", true),
-            StateRule::block_comment("/*", "*/", CommentFlags::TODO),
-            StateRule::quoted_string(b'"', QuoteFlags::ESCAPES)
-                .with_transition(Transition::Swap, val_state),
-            StateRule::quoted_string(b'\'', QuoteFlags::ESCAPES)
-                .with_transition(Transition::Swap, val_state),
-            StateRule::literal_swap_push("`", TokenKind::String, val_state, ST_JS_TEMPLATE),
-            StateRule::literal("...", TokenKind::Punctuation, Transition::Stay, 0),
-            StateRule::literal_swap_push(".", TokenKind::Punctuation, val_state, ST_JS_AFTER_DOT),
-        ];
-        if typed {
-            rules.push(StateRule::prefix_ident(b'@', "", TokenKind::Variable));
-        }
-        rules
-    };
-
-    let expr_fn: fn() -> &'static Grammar = match (typed, is_jsx) {
-        (true, true) => tsx,
-        (true, false) => ts,
-        (false, true) => jsx,
-        (false, false) => js,
-    };
-
-    let add_expr_prefix_rules = |mut rules: Vec<StateRule>, val_state: StateId| -> Vec<StateRule> {
-        rules.push(StateRule::custom("/", move |src, pos, _, e| {
-            try_js_slash_regex(src, pos, val_state, e)
-        }));
-        if is_jsx {
-            rules.push(StateRule::custom("<", move |src, pos, _, e| {
-                try_jsx_tag(src, pos, val_state, expr_fn(), e)
-            }));
-        }
-        rules
-    };
-
-    let add_val_prefix_rules = |mut rules: Vec<StateRule>, val_state: StateId| -> Vec<StateRule> {
-        if is_jsx {
-            rules.push(StateRule::custom("<", move |src, pos, _, e| {
-                let bytes = src.as_bytes();
-                if pos + 1 < bytes.len() && bytes[pos + 1] == b'/' {
-                    return try_jsx_tag(src, pos, val_state, expr_fn(), e);
-                }
-                StepResult::MISS
-            }));
-        }
-        rules
-    };
-
-    let group_open_rules = |val_state: StateId| -> Vec<StateRule> {
-        vec![
-            StateRule::literal_swap_push("(", TokenKind::Punctuation, val_state, ST_JS_EXPR),
-            StateRule::literal_swap_push("[", TokenKind::Punctuation, val_state, ST_JS_EXPR),
-            StateRule::literal_swap_push("{", TokenKind::Punctuation, val_state, ST_JS_OBJ_KEY),
-        ]
-    };
-
-    let oper_rules = |expr_state: StateId, val_state: StateId| -> Vec<StateRule> {
-        vec![
-            StateRule::literal("=>", TokenKind::Keyword, Transition::Swap, expr_state),
-            StateRule::literal("++", TokenKind::Operator, Transition::Swap, val_state),
-            StateRule::literal("--", TokenKind::Operator, Transition::Swap, val_state),
-        ]
-    };
-
-    let base_flags = StateFlags::WHITESPACE
-        .with(StateFlags::NUMBERS)
-        .with(StateFlags::LEADING_DOT_NUM)
-        .with(StateFlags::PUNCT)
-        .with(StateFlags::OPERATORS)
-        .with(StateFlags::IDENT_ENABLED);
-
-    let make_pair = |expr_state: StateId,
-                     val_state: StateId,
-                     is_expr: bool,
-                     extra_rules: Vec<StateRule>|
-     -> State {
-        let mut rules = common_comments_and_strings(val_state);
-        if is_expr {
-            rules = add_expr_prefix_rules(rules, val_state);
-        } else {
-            rules = add_val_prefix_rules(rules, val_state);
-        }
-        rules.extend(group_open_rules(val_state));
-        rules.extend(extra_rules);
-        rules.extend(oper_rules(expr_state, val_state));
-
-        State {
-            flags: base_flags,
-            num_action: Transition::Swap,
-            num_target: val_state,
-            punct_action: Transition::Swap,
-            punct_target: expr_state,
-            oper_action: Transition::Swap,
-            oper_target: expr_state,
-            words: Some(Arc::clone(&words)),
-            extra_ident_bytes: String::from("$"),
-            ident_hook: Some(make_js_ident_hook(val_state, expr_state, false, typed)),
-            rules,
-            ..State::new()
-        }
-    };
-
-    let root_close = || -> Vec<StateRule> {
-        vec![
-            StateRule::literal(")", TokenKind::Punctuation, Transition::Pop, 0),
-            StateRule::literal("]", TokenKind::Punctuation, Transition::Pop, 0),
-            StateRule::literal("}", TokenKind::Punctuation, Transition::Pop, 0),
-        ]
-    };
-    let obj_extra = || -> Vec<StateRule> {
-        vec![
-            StateRule::literal(",", TokenKind::Punctuation, Transition::Swap, ST_JS_OBJ_KEY),
-            StateRule::literal(";", TokenKind::Punctuation, Transition::Swap, ST_JS_OBJ_KEY),
-            StateRule::literal("}", TokenKind::Punctuation, Transition::Pop, 0),
-        ]
-    };
-    let close_brace = || -> Vec<StateRule> {
-        vec![StateRule::literal(
-            "}",
-            TokenKind::Punctuation,
-            Transition::Pop,
-            0,
-        )]
-    };
-    let tpl_close = || -> Vec<StateRule> {
-        vec![StateRule::literal(
-            "}",
-            TokenKind::Keyword,
-            Transition::Pop,
-            0,
-        )]
-    };
-
-    let mut obj_key_rules = common_comments_and_strings(ST_JS_OBJ_VAL);
-    obj_key_rules = add_expr_prefix_rules(obj_key_rules, ST_JS_OBJ_VAL);
-    obj_key_rules.extend(group_open_rules(ST_JS_OBJ_VAL));
-    obj_key_rules.extend([
-        StateRule::literal(",", TokenKind::Punctuation, Transition::Stay, 0),
-        StateRule::literal(";", TokenKind::Punctuation, Transition::Stay, 0),
-        StateRule::literal(
-            ":",
-            TokenKind::Punctuation,
-            Transition::Swap,
-            ST_JS_OBJ_EXPR,
-        ),
-        StateRule::literal("}", TokenKind::Punctuation, Transition::Pop, 0),
-    ]);
-    obj_key_rules.extend(oper_rules(ST_JS_OBJ_EXPR, ST_JS_OBJ_VAL));
-
-    let states = vec![
-        // ST_JS_EXPR (0)
-        make_pair(ST_JS_EXPR, ST_JS_VAL, true, root_close()),
-        // ST_JS_VAL (1)
-        make_pair(ST_JS_EXPR, ST_JS_VAL, false, root_close()),
-        // ST_JS_AFTER_DOT (2)
-        State {
-            flags: StateFlags::POP_ON_MISS
-                .with(StateFlags::WHITESPACE)
-                .with(StateFlags::IDENT_ENABLED),
-            extra_ident_bytes: String::from("$"),
-            rules: vec![
-                StateRule::line_comment("//", true),
-                StateRule::block_comment("/*", "*/", CommentFlags::TODO),
-            ],
-            ident_hook: Some(Box::new(|src, start, end, _, e| {
-                if has_js_call_paren(src, end) || is_js_func_rhs(src, end) {
-                    e.emit(start, end, TokenKind::Func);
-                }
-                (end, Transition::Pop, 0)
-            })),
-            ..State::new()
-        },
-        // ST_JS_OBJ_KEY (3)
-        State {
-            flags: base_flags,
-            num_action: Transition::Swap,
-            num_target: ST_JS_OBJ_VAL,
-            punct_action: Transition::Swap,
-            punct_target: ST_JS_OBJ_EXPR,
-            oper_action: Transition::Swap,
-            oper_target: ST_JS_OBJ_EXPR,
-            words: Some(Arc::clone(&words)),
-            extra_ident_bytes: String::from("$"),
-            ident_hook: Some(make_js_ident_hook(
-                ST_JS_OBJ_VAL,
-                ST_JS_OBJ_EXPR,
-                true,
-                typed,
-            )),
-            rules: obj_key_rules,
-            ..State::new()
-        },
-        // ST_JS_OBJ_EXPR (4)
-        make_pair(ST_JS_OBJ_EXPR, ST_JS_OBJ_VAL, true, obj_extra()),
-        // ST_JS_OBJ_VAL (5)
-        make_pair(ST_JS_OBJ_EXPR, ST_JS_OBJ_VAL, false, obj_extra()),
-        // ST_JS_SWITCH_HEAD (6)
-        State {
-            flags: StateFlags::POP_ON_MISS.with(StateFlags::WHITESPACE),
-            rules: vec![
-                StateRule::line_comment("//", true),
-                StateRule::block_comment("/*", "*/", CommentFlags::TODO),
-                StateRule::literal("(", TokenKind::Punctuation, Transition::Push, ST_JS_EXPR),
-                StateRule::literal(
-                    "{",
-                    TokenKind::Punctuation,
-                    Transition::Swap,
-                    ST_JS_SWITCH_EXPR,
-                ),
-            ],
-            ..State::new()
-        },
-        // ST_JS_SWITCH_EXPR (7)
-        make_pair(ST_JS_SWITCH_EXPR, ST_JS_SWITCH_VAL, true, close_brace()),
-        // ST_JS_SWITCH_VAL (8)
-        make_pair(ST_JS_SWITCH_EXPR, ST_JS_SWITCH_VAL, false, close_brace()),
-        // ST_JS_TEMPLATE (9)
-        State {
-            default_kind: TokenKind::String,
-            rules: vec![
-                StateRule::literal("`", TokenKind::String, Transition::Pop, 0),
-                StateRule::literal("${", TokenKind::Keyword, Transition::Push, ST_JS_TPL_EXPR),
-                StateRule::escape_rule(TokenKind::Escape),
-            ],
-            ..State::new()
-        },
-        // ST_JS_TPL_EXPR (10)
-        make_pair(ST_JS_TPL_EXPR, ST_JS_TPL_VAL, true, tpl_close()),
-        // ST_JS_TPL_VAL (11)
-        make_pair(ST_JS_TPL_EXPR, ST_JS_TPL_VAL, false, tpl_close()),
-        // ST_JS_TYPE_NAME (12)
-        State {
-            flags: StateFlags::POP_ON_MISS
-                .with(StateFlags::WHITESPACE)
-                .with(StateFlags::IDENT_ENABLED),
-            words: Some(words),
-            extra_ident_bytes: String::from("$"),
-            ident_hook: Some(Box::new(|src, start, end, wt, e| {
-                let w = &src[start..end];
-                let kind = match wt {
-                    Some(table) => table.lookup(w),
-                    None => TokenKind::Plain,
-                };
-                match kind {
-                    TokenKind::Keyword => e.emit(start, end, TokenKind::Keyword),
-                    TokenKind::Constant => e.emit(start, end, TokenKind::Constant),
-                    _ => e.emit(start, end, TokenKind::Type),
-                }
-                (end, Transition::Pop, 0)
-            })),
-            ..State::new()
-        },
-    ];
-
-    new_state_grammar(name, states, aliases)
-}
-
-fn make_js_ident_hook(
-    val_state: StateId,
-    expr_state: StateId,
-    obj_key: bool,
-    typed: bool,
-) -> IdentFn {
-    Box::new(move |src, start, end, words, e| {
-        let w = &src[start..end];
-        if obj_key {
-            if has_js_prop_colon(src, end) {
-                return (end, Transition::Stay, 0);
-            }
-            let kw_kind = match words {
-                Some(wt) => wt.lookup(w),
-                None => TokenKind::Plain,
-            };
-            if kw_kind == TokenKind::Keyword && w == "switch" {
-                e.emit(start, end, TokenKind::Keyword);
-                return (end, Transition::Push, ST_JS_SWITCH_HEAD);
-            }
-            if (kw_kind == TokenKind::Plain || !is_js_control_flow_with_paren(w))
-                && has_js_call_paren(src, end)
-            {
-                e.emit(start, end, TokenKind::Func);
-                return (end, Transition::Swap, val_state);
-            }
-        }
-
-        let mut kind = match words {
-            Some(wt) => wt.lookup(w),
-            None => TokenKind::Plain,
-        };
-        if kind == TokenKind::Keyword {
-            e.emit(start, end, TokenKind::Keyword);
-            match w {
-                "switch" => return (end, Transition::Push, ST_JS_SWITCH_HEAD),
-                "class" | "enum" | "extends" | "implements" | "new" | "instanceof" => {
-                    return (end, Transition::Push, ST_JS_TYPE_NAME);
-                }
-                "interface" | "type" | "as" | "satisfies" if typed => {
-                    return (end, Transition::Push, ST_JS_TYPE_NAME);
-                }
-                _ => {}
-            }
-            if can_js_keyword_precede_regex(w) {
-                return (end, Transition::Swap, expr_state);
-            }
-            return (end, Transition::Swap, val_state);
-        }
-        if kind == TokenKind::Plain && (has_js_call_paren(src, end) || is_js_func_rhs(src, end)) {
-            kind = TokenKind::Func;
-        }
-        if kind != TokenKind::Plain {
-            e.emit(start, end, kind);
-        }
-        (end, Transition::Swap, val_state)
-    })
-}
-
-fn is_js_control_flow_with_paren(w: &str) -> bool {
+#[inline]
+const fn is_js_punct(c: u8) -> bool {
     matches!(
-        w,
-        "if" | "for"
-            | "while"
-            | "switch"
-            | "catch"
-            | "with"
-            | "return"
-            | "throw"
-            | "typeof"
-            | "await"
-            | "yield"
-            | "new"
-            | "super"
-            | "import"
-            | "case"
+        c,
+        b'{' | b'}' | b'(' | b')' | b'[' | b']' | b'.' | b',' | b';' | b':'
     )
 }
 
-fn can_js_keyword_precede_regex(w: &str) -> bool {
-    !matches!(w, "this" | "super" | "debugger")
+#[inline]
+const fn is_js_oper(c: u8) -> bool {
+    matches!(
+        c,
+        b'+' | b'-'
+            | b'*'
+            | b'/'
+            | b'%'
+            | b'&'
+            | b'|'
+            | b'^'
+            | b'~'
+            | b'!'
+            | b'='
+            | b'<'
+            | b'>'
+            | b'?'
+    )
 }
 
-const fn has_js_call_paren(src: &str, mut pos: usize) -> bool {
-    let bytes = src.as_bytes();
-    while pos < bytes.len() && matches!(bytes[pos], b' ' | b'\t') {
-        pos += 1;
-    }
-    if pos + 1 < bytes.len() && bytes[pos] == b'?' && bytes[pos + 1] == b'.' {
-        pos += 2;
-        while pos < bytes.len() && matches!(bytes[pos], b' ' | b'\t') {
-            pos += 1;
-        }
-    }
-    pos < bytes.len() && bytes[pos] == b'('
-}
-
-const fn has_js_prop_colon(src: &str, mut pos: usize) -> bool {
-    let bytes = src.as_bytes();
-    while pos < bytes.len() && matches!(bytes[pos], b' ' | b'\t') {
-        pos += 1;
-    }
-    if pos + 1 < bytes.len() && bytes[pos] == b'?' && bytes[pos + 1] == b':' {
-        return true;
-    }
-    pos < bytes.len() && bytes[pos] == b':' && (pos + 1 >= bytes.len() || bytes[pos + 1] != b':')
-}
-
-fn is_js_func_rhs(src: &str, mut pos: usize) -> bool {
-    let bytes = src.as_bytes();
-    let limit = bytes.len().min(pos + 256);
-    while pos < limit && matches!(bytes[pos], b' ' | b'\t') {
-        pos += 1;
-    }
-    if pos + 1 >= limit || bytes[pos] != b'=' || matches!(bytes[pos + 1], b'=' | b'>') {
-        return false;
-    }
-    pos += 1;
-    while pos < limit && matches!(bytes[pos], b' ' | b'\t') {
-        pos += 1;
-    }
-    if pos + 6 <= limit
-        && &bytes[pos..pos + 5] == b"async"
-        && matches!(bytes[pos + 5], b' ' | b'\t')
-    {
-        pos += 5;
-        while pos < limit && matches!(bytes[pos], b' ' | b'\t') {
-            pos += 1;
-        }
-    }
-    if pos + 8 <= limit
-        && &bytes[pos..pos + 8] == b"function"
-        && (pos + 8 == bytes.len() || (!is_ident_cont(bytes[pos + 8]) && bytes[pos + 8] != b'$'))
-    {
-        return true;
-    }
-
-    // Optional TypeScript generic parameters: <T, U = () => void>
-    if pos < limit && bytes[pos] == b'<' {
-        pos += 1;
-        let mut depth = 1usize;
-        while pos < limit && depth > 0 {
-            let next = skip_js_non_code(bytes, pos, limit);
-            if next != pos {
-                pos = next;
-                continue;
-            }
-            match bytes[pos] {
-                b'\n' | b';' | b'{' => return false,
-                b'<' => depth += 1,
-                b'>' if bytes[pos - 1] != b'=' => depth -= 1,
-                _ => {}
-            }
-            pos += 1;
-        }
-        if depth != 0 {
-            return false;
-        }
-        while pos < limit && matches!(bytes[pos], b' ' | b'\t') {
-            pos += 1;
-        }
-    }
-
-    if pos < limit && bytes[pos] == b'(' {
-        pos += 1;
-        let mut depth = 1usize;
-        while pos < limit && depth > 0 {
-            let next = skip_js_non_code(bytes, pos, limit);
-            if next != pos {
-                pos = next;
-                continue;
-            }
-            match bytes[pos] {
-                b';' => return false,
-                b'(' => depth += 1,
-                b')' => depth -= 1,
-                _ => {}
-            }
-            pos += 1;
-        }
-        if depth != 0 {
-            return false;
-        }
-        while pos < limit && matches!(bytes[pos], b' ' | b'\t') {
-            pos += 1;
-        }
-        if pos + 1 < limit && bytes[pos] == b'=' && bytes[pos + 1] == b'>' {
-            return true;
-        }
-        // Optional TypeScript return type annotation: (x: T): R => ...
-        if pos < limit && bytes[pos] == b':' {
-            pos += 1;
-            let mut ret_depth = 0usize;
-            while pos < limit {
-                let next = skip_js_non_code(bytes, pos, limit);
-                if next != pos {
-                    pos = next;
-                    continue;
-                }
-                match bytes[pos] {
-                    b'\n' | b';' => return false,
-                    b',' => {
-                        if ret_depth == 0 {
-                            return false;
-                        }
-                    }
-                    b')' => {
-                        if ret_depth == 0 {
-                            return false;
-                        }
-                        ret_depth -= 1;
-                    }
-                    b'(' | b'[' | b'{' | b'<' => ret_depth += 1,
-                    b']' | b'}' => ret_depth = ret_depth.saturating_sub(1),
-                    b'>' if bytes[pos - 1] != b'=' => ret_depth = ret_depth.saturating_sub(1),
-                    b'=' if pos + 1 < limit && bytes[pos + 1] == b'>' => return true,
-                    _ => {}
-                }
-                pos += 1;
-            }
-        }
-        return false;
-    }
-
-    // Single-parameter arrow without parens: x => ...
-    if pos < limit && (is_ident_start(bytes[pos]) || bytes[pos] == b'$') {
-        pos += 1;
-        while pos < limit && (is_ident_cont(bytes[pos]) || bytes[pos] == b'$') {
-            pos += 1;
-        }
-        while pos < limit && matches!(bytes[pos], b' ' | b'\t') {
-            pos += 1;
-        }
-        return pos + 1 < limit && bytes[pos] == b'=' && bytes[pos + 1] == b'>';
-    }
-    false
-}
-
-const fn skip_js_non_code(bytes: &[u8], mut pos: usize, limit: usize) -> usize {
-    let ch = bytes[pos];
-    match ch {
-        b'"' | b'\'' | b'`' => {
-            pos += 1;
-            while pos < limit {
-                if bytes[pos] == b'\\' {
-                    pos += 2;
-                    continue;
-                }
-                if bytes[pos] == ch {
-                    return pos + 1;
-                }
-                if bytes[pos] == b'\n' && ch != b'`' {
-                    return pos;
-                }
-                pos += 1;
-            }
-            limit
-        }
-        b'/' => {
-            if pos + 1 >= limit {
-                return pos;
-            }
-            if bytes[pos + 1] == b'/' {
-                pos += 2;
-                while pos < limit && bytes[pos] != b'\n' {
-                    pos += 1;
-                }
-                return pos;
-            }
-            if bytes[pos + 1] == b'*' {
-                pos += 2;
-                while pos + 1 < limit && (bytes[pos] != b'*' || bytes[pos + 1] != b'/') {
-                    pos += 1;
-                }
-                if pos + 1 < limit {
-                    return pos + 2;
-                }
-                return limit;
-            }
-            pos
-        }
-        _ => pos,
+#[inline]
+const fn is_js_plain_punct(mode: JsMode, c: u8) -> bool {
+    match c {
+        b':' => !matches!(mode, JsMode::ObjKey),
+        b',' | b';' => matches!(
+            mode,
+            JsMode::Expr
+                | JsMode::Val
+                | JsMode::SwitchExpr
+                | JsMode::SwitchVal
+                | JsMode::TplExpr
+                | JsMode::TplVal
+        ),
+        b')' | b']' => !matches!(mode, JsMode::Expr | JsMode::Val),
+        _ => false,
     }
 }
 
-fn try_js_slash_regex(
-    src: &str,
-    pos: usize,
-    val_state: StateId,
-    e: &mut Emitter<'_>,
-) -> StepResult {
+#[inline]
+const fn is_js_plain_oper<const JSX: bool>(c: u8) -> bool {
+    matches!(
+        c,
+        b'*' | b'%' | b'&' | b'|' | b'^' | b'~' | b'!' | b'>' | b'?'
+    ) || (!JSX && c == b'<')
+}
+
+#[inline]
+const fn pop_mode(stack: &[JsMode; 32], sp: &mut usize) -> JsMode {
+    if *sp > 0 {
+        *sp -= 1;
+        stack[*sp]
+    } else {
+        JsMode::Expr
+    }
+}
+
+#[inline]
+const fn swap_mode(stack: &mut [JsMode; 32], sp: usize, target: JsMode) -> JsMode {
+    stack[sp] = target;
+    target
+}
+
+#[inline]
+const fn push_mode(
+    stack: &mut [JsMode; 32],
+    sp: &mut usize,
+    cur: JsMode,
+    target: JsMode,
+) -> JsMode {
+    if *sp + 1 < stack.len() {
+        *sp += 1;
+        stack[*sp] = target;
+        target
+    } else {
+        cur
+    }
+}
+
+#[inline]
+const fn swap_push_mode(
+    stack: &mut [JsMode; 32],
+    sp: &mut usize,
+    ret_state: JsMode,
+    target: JsMode,
+) -> JsMode {
+    stack[*sp] = ret_state;
+    if *sp + 1 < stack.len() {
+        *sp += 1;
+        stack[*sp] = target;
+        target
+    } else {
+        ret_state
+    }
+}
+
+fn scan_js<const TYPED: bool, const JSX: bool>(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
     let bytes = src.as_bytes();
     let n = bytes.len();
-    let mut i = pos + 1;
-    if i >= n || matches!(bytes[i], b'/' | b'*' | b'\n') {
-        return StepResult::MISS;
+    if n == 0 {
+        return;
     }
-    let mut in_class = false;
-    while i < n {
-        let ch = bytes[i];
-        if ch == b'\n' {
-            return StepResult::MISS;
-        }
-        if ch == b'\\' {
-            i += 2;
-            continue;
-        }
-        if ch == b'[' {
-            in_class = true;
-            i += 1;
-            continue;
-        }
-        if ch == b']' {
-            in_class = false;
-            i += 1;
-            continue;
-        }
-        if ch == b'/' && !in_class {
-            i += 1;
-            while i < n && is_regex_flag_byte(bytes[i]) {
+
+    let mut stack = [JsMode::Expr; 32];
+    let mut sp = 0usize;
+    let mut mode = JsMode::Expr;
+    let mut i = 0usize;
+    let check_stop = e.can_stop_early();
+
+    while i < n && (!check_stop || !e.stopped()) {
+        match mode {
+            JsMode::AfterDot => {
+                while i < n && matches!(bytes[i], b' ' | b'\t' | b'\n' | b'\r') {
+                    i += 1;
+                }
+                if i + 1 < n && bytes[i] == b'/' && (bytes[i + 1] == b'/' || bytes[i + 1] == b'*') {
+                    if bytes[i + 1] == b'/' {
+                        let end = match find_byte(&bytes[i + 2..], b'\n') {
+                            Some(nl) => i + 2 + nl,
+                            None => n,
+                        };
+                        emit_comment_with_todo(src, i, end, e);
+                        i = end;
+                    } else {
+                        let mut cur = Cursor { src, pos: i + 2 };
+                        cur.scan_until("*/");
+                        emit_comment_with_todo(src, i, cur.pos, e);
+                        i = cur.pos;
+                    }
+                    continue;
+                }
+                if i < n && is_js_ident_start(bytes[i]) {
+                    let start = i;
+                    i += 1;
+                    while i < n && is_js_ident_cont(bytes[i]) {
+                        i += 1;
+                    }
+                    if has_js_call_paren(src, i) || is_js_func_rhs(src, i) {
+                        e.emit(start, i, TokenKind::Func);
+                    }
+                }
+                mode = pop_mode(&stack, &mut sp);
+            }
+            JsMode::TypeName => {
+                while i < n && matches!(bytes[i], b' ' | b'\t' | b'\n' | b'\r') {
+                    i += 1;
+                }
+                if i < n && is_js_ident_start(bytes[i]) {
+                    let start = i;
+                    i += 1;
+                    while i < n && is_js_ident_cont(bytes[i]) {
+                        i += 1;
+                    }
+                    let out = match words.lookup(&src[start..i]) {
+                        TokenKind::Keyword => TokenKind::Keyword,
+                        TokenKind::Constant => TokenKind::Constant,
+                        _ => TokenKind::Type,
+                    };
+                    e.emit(start, i, out);
+                }
+                mode = pop_mode(&stack, &mut sp);
+            }
+            JsMode::SwitchHead => {
+                while i < n && matches!(bytes[i], b' ' | b'\t' | b'\n' | b'\r') {
+                    i += 1;
+                }
+                if i >= n {
+                    break;
+                }
+                let ch = bytes[i];
+                if ch == b'/' && i + 1 < n && (bytes[i + 1] == b'/' || bytes[i + 1] == b'*') {
+                    if bytes[i + 1] == b'/' {
+                        let end = match find_byte(&bytes[i + 2..], b'\n') {
+                            Some(nl) => i + 2 + nl,
+                            None => n,
+                        };
+                        emit_comment_with_todo(src, i, end, e);
+                        i = end;
+                    } else {
+                        let mut cur = Cursor { src, pos: i + 2 };
+                        cur.scan_until("*/");
+                        emit_comment_with_todo(src, i, cur.pos, e);
+                        i = cur.pos;
+                    }
+                    continue;
+                }
+                if ch == b'(' {
+                    e.emit(i, i + 1, TokenKind::Punctuation);
+                    i += 1;
+                    mode = push_mode(&mut stack, &mut sp, mode, JsMode::Expr);
+                    continue;
+                }
+                if ch == b'{' {
+                    e.emit(i, i + 1, TokenKind::Punctuation);
+                    i += 1;
+                    mode = swap_mode(&mut stack, sp, JsMode::SwitchExpr);
+                    continue;
+                }
+                mode = pop_mode(&stack, &mut sp);
+            }
+            JsMode::Template => {
+                let ch = bytes[i];
+                if ch == b'`' {
+                    e.emit(i, i + 1, TokenKind::String);
+                    i += 1;
+                    mode = pop_mode(&stack, &mut sp);
+                    continue;
+                }
+                if ch == b'$' && i + 1 < n && bytes[i + 1] == b'{' {
+                    e.emit(i, i + 2, TokenKind::Keyword);
+                    i += 2;
+                    mode = push_mode(&mut stack, &mut sp, mode, JsMode::TplExpr);
+                    continue;
+                }
+                if ch == b'\\' {
+                    let esc_end = scan_escape(src, i);
+                    e.emit(i, esc_end, TokenKind::Escape);
+                    i = esc_end;
+                    continue;
+                }
+                let start = i;
+                loop {
+                    i += 1;
+                    if i >= n {
+                        break;
+                    }
+                    let b = bytes[i];
+                    if matches!(b, b'`' | b'$' | b'\\') {
+                        break;
+                    }
+                }
+                e.emit(start, i, TokenKind::String);
+            }
+            _ => {
+                let ch = bytes[i];
+                let expr_state = mode.expr_pair();
+                let val_state = mode.val_pair();
+                let is_expr = mode.is_expr();
+
+                // Whitespace
+                if matches!(ch, b' ' | b'\t' | b'\n' | b'\r') {
+                    i += 1;
+                    while i < n && matches!(bytes[i], b' ' | b'\t' | b'\n' | b'\r') {
+                        i += 1;
+                    }
+                    continue;
+                }
+
+                // Leading dot float (must precede ... and .)
+                if ch == b'.' && i + 1 < n && is_digit(bytes[i + 1]) {
+                    let end = scan_number(src, i);
+                    e.emit(i, end, TokenKind::Number);
+                    i = end;
+                    mode = swap_mode(&mut stack, sp, val_state);
+                    continue;
+                }
+
+                // Comments and regex / division on '/'
+                if ch == b'/' {
+                    if i + 1 < n && bytes[i + 1] == b'/' {
+                        let end = match find_byte(&bytes[i + 2..], b'\n') {
+                            Some(nl) => i + 2 + nl,
+                            None => n,
+                        };
+                        emit_comment_with_todo(src, i, end, e);
+                        i = end;
+                        continue;
+                    }
+                    if i + 1 < n && bytes[i + 1] == b'*' {
+                        let mut cur = Cursor { src, pos: i + 2 };
+                        cur.scan_until("*/");
+                        emit_comment_with_todo(src, i, cur.pos, e);
+                        i = cur.pos;
+                        continue;
+                    }
+                    if is_expr && let Some(end) = try_js_slash_regex(src, i, e) {
+                        i = end;
+                        mode = swap_mode(&mut stack, sp, val_state);
+                        continue;
+                    }
+                }
+
+                // Strings & templates
+                if ch == b'"' || ch == b'\'' {
+                    let delim = &src[i..i + 1];
+                    i = scan_escaped_delim_string(src, i, i + 1, delim, false, true, e);
+                    mode = swap_mode(&mut stack, sp, val_state);
+                    continue;
+                }
+                if ch == b'`' {
+                    e.emit(i, i + 1, TokenKind::String);
+                    i += 1;
+                    mode = swap_push_mode(&mut stack, &mut sp, val_state, JsMode::Template);
+                    continue;
+                }
+
+                // Spread / Dot
+                if ch == b'.' {
+                    if i + 2 < n && bytes[i + 1] == b'.' && bytes[i + 2] == b'.' {
+                        e.emit(i, i + 3, TokenKind::Punctuation);
+                        i += 3;
+                    } else {
+                        e.emit(i, i + 1, TokenKind::Punctuation);
+                        i += 1;
+                        mode = swap_push_mode(&mut stack, &mut sp, val_state, JsMode::AfterDot);
+                    }
+                    continue;
+                }
+
+                // TS decorator
+                if TYPED && ch == b'@' && i + 1 < n && is_ident_start(bytes[i + 1]) {
+                    let mut end = i + 2;
+                    while end < n && is_ident_cont(bytes[end]) {
+                        end += 1;
+                    }
+                    e.emit(i, end, TokenKind::Variable);
+                    i = end;
+                    continue;
+                }
+
+                // JSX tags
+                if JSX && ch == b'<' {
+                    let is_try = if is_expr {
+                        true
+                    } else {
+                        i + 1 < n && bytes[i + 1] == b'/'
+                    };
+                    if is_try {
+                        let expr_lang = if TYPED { tsx() } else { jsx() };
+                        if let Some(end) = try_jsx_tag(src, i, expr_lang, e) {
+                            i = end;
+                            mode = swap_mode(&mut stack, sp, val_state);
+                            continue;
+                        }
+                    }
+                }
+
+                // Group openers
+                if ch == b'(' || ch == b'[' {
+                    e.emit(i, i + 1, TokenKind::Punctuation);
+                    i += 1;
+                    mode = swap_push_mode(&mut stack, &mut sp, val_state, JsMode::Expr);
+                    continue;
+                }
+                if ch == b'{' {
+                    e.emit(i, i + 1, TokenKind::Punctuation);
+                    i += 1;
+                    mode = swap_push_mode(&mut stack, &mut sp, val_state, JsMode::ObjKey);
+                    continue;
+                }
+
+                // Mode-specific closers / separators
+                match mode {
+                    JsMode::Expr | JsMode::Val => {
+                        if matches!(ch, b')' | b']' | b'}') {
+                            e.emit(i, i + 1, TokenKind::Punctuation);
+                            i += 1;
+                            mode = pop_mode(&stack, &mut sp);
+                            continue;
+                        }
+                    }
+                    JsMode::ObjKey => match ch {
+                        b',' | b';' => {
+                            e.emit(i, i + 1, TokenKind::Punctuation);
+                            i += 1;
+                            continue;
+                        }
+                        b':' => {
+                            e.emit(i, i + 1, TokenKind::Punctuation);
+                            i += 1;
+                            mode = swap_mode(&mut stack, sp, JsMode::ObjExpr);
+                            continue;
+                        }
+                        b'}' => {
+                            e.emit(i, i + 1, TokenKind::Punctuation);
+                            i += 1;
+                            mode = pop_mode(&stack, &mut sp);
+                            continue;
+                        }
+                        _ => {}
+                    },
+                    JsMode::ObjExpr | JsMode::ObjVal => match ch {
+                        b',' | b';' => {
+                            e.emit(i, i + 1, TokenKind::Punctuation);
+                            i += 1;
+                            mode = swap_mode(&mut stack, sp, JsMode::ObjKey);
+                            continue;
+                        }
+                        b'}' => {
+                            e.emit(i, i + 1, TokenKind::Punctuation);
+                            i += 1;
+                            mode = pop_mode(&stack, &mut sp);
+                            continue;
+                        }
+                        _ => {}
+                    },
+                    JsMode::SwitchExpr | JsMode::SwitchVal => {
+                        if ch == b'}' {
+                            e.emit(i, i + 1, TokenKind::Punctuation);
+                            i += 1;
+                            mode = pop_mode(&stack, &mut sp);
+                            continue;
+                        }
+                    }
+                    JsMode::TplExpr | JsMode::TplVal => {
+                        if ch == b'}' {
+                            e.emit(i, i + 1, TokenKind::Keyword);
+                            i += 1;
+                            mode = pop_mode(&stack, &mut sp);
+                            continue;
+                        }
+                    }
+                    JsMode::AfterDot | JsMode::SwitchHead | JsMode::Template | JsMode::TypeName => {
+                    }
+                }
+
+                // Special operators
+                if ch == b'=' && i + 1 < n && bytes[i + 1] == b'>' {
+                    e.emit(i, i + 2, TokenKind::Keyword);
+                    i += 2;
+                    mode = swap_mode(&mut stack, sp, expr_state);
+                    continue;
+                }
+                if (ch == b'+' && i + 1 < n && bytes[i + 1] == b'+')
+                    || (ch == b'-' && i + 1 < n && bytes[i + 1] == b'-')
+                {
+                    e.emit(i, i + 2, TokenKind::Operator);
+                    i += 2;
+                    mode = swap_mode(&mut stack, sp, val_state);
+                    continue;
+                }
+
+                // Identifiers
+                if is_js_ident_start(ch) {
+                    let start = i;
+                    i += 1;
+                    while i < n && is_js_ident_cont(bytes[i]) {
+                        i += 1;
+                    }
+                    let w = &src[start..i];
+                    if mode == JsMode::ObjKey {
+                        if has_js_prop_colon(src, i) {
+                            continue;
+                        }
+                        let kw_kind = words.lookup(w);
+                        if kw_kind == TokenKind::Keyword && w == "switch" {
+                            e.emit(start, i, TokenKind::Keyword);
+                            mode = push_mode(&mut stack, &mut sp, mode, JsMode::SwitchHead);
+                            continue;
+                        }
+                        if (kw_kind == TokenKind::Plain || !is_js_control_flow_with_paren(w))
+                            && has_js_call_paren(src, i)
+                        {
+                            e.emit(start, i, TokenKind::Func);
+                            mode = swap_mode(&mut stack, sp, val_state);
+                            continue;
+                        }
+                    }
+
+                    let mut kind = words.lookup(w);
+                    if kind == TokenKind::Keyword {
+                        e.emit(start, i, TokenKind::Keyword);
+                        match w {
+                            "switch" => {
+                                mode = push_mode(&mut stack, &mut sp, mode, JsMode::SwitchHead);
+                                continue;
+                            }
+                            "class" | "enum" | "extends" | "implements" | "new" | "instanceof" => {
+                                mode = push_mode(&mut stack, &mut sp, mode, JsMode::TypeName);
+                                continue;
+                            }
+                            "interface" | "type" | "as" | "satisfies" if TYPED => {
+                                mode = push_mode(&mut stack, &mut sp, mode, JsMode::TypeName);
+                                continue;
+                            }
+                            _ => {}
+                        }
+                        let next_mode = if can_js_keyword_precede_regex(w) {
+                            expr_state
+                        } else {
+                            val_state
+                        };
+                        mode = swap_mode(&mut stack, sp, next_mode);
+                        continue;
+                    }
+                    if kind == TokenKind::Plain
+                        && (has_js_call_paren(src, i) || is_js_func_rhs(src, i))
+                    {
+                        kind = TokenKind::Func;
+                    }
+                    if kind != TokenKind::Plain {
+                        e.emit(start, i, kind);
+                    }
+                    mode = swap_mode(&mut stack, sp, val_state);
+                    continue;
+                }
+
+                // Numbers
+                if is_digit(ch) {
+                    let end = scan_number(src, i);
+                    e.emit(i, end, TokenKind::Number);
+                    i = end;
+                    mode = swap_mode(&mut stack, sp, val_state);
+                    continue;
+                }
+
+                // Fallback Punct
+                if is_js_punct(ch) {
+                    let start = i;
+                    i += 1;
+                    while i < n && is_js_plain_punct(mode, bytes[i]) {
+                        i += 1;
+                    }
+                    e.emit(start, i, TokenKind::Punctuation);
+                    mode = swap_mode(&mut stack, sp, expr_state);
+                    continue;
+                }
+
+                // Fallback Oper
+                if is_js_oper(ch) {
+                    let start = i;
+                    i += 1;
+                    while i < n && is_js_plain_oper::<JSX>(bytes[i]) {
+                        i += 1;
+                    }
+                    e.emit(start, i, TokenKind::Operator);
+                    mode = swap_mode(&mut stack, sp, expr_state);
+                    continue;
+                }
+
+                // Fallback Plain skip
+                let start = i;
                 i += 1;
-            }
-            e.embed(src, pos, i, "regex", TokenKind::String);
-            return StepResult::matched(i).with_transition(Transition::Swap, val_state);
-        }
-        i += 1;
-    }
-    StepResult::MISS
-}
-
-const fn is_regex_flag_byte(ch: u8) -> bool {
-    matches!(ch, b'd' | b'g' | b'i' | b'm' | b's' | b'u' | b'v' | b'y')
-}
-
-pub(super) fn try_jsx_tag(
-    src: &str,
-    pos: usize,
-    val_state: StateId,
-    expr_lang: &'static Grammar,
-    e: &mut Emitter<'_>,
-) -> StepResult {
-    let bytes = src.as_bytes();
-    let n = bytes.len();
-    if pos + 1 >= n {
-        return StepResult::MISS;
-    }
-    let next = bytes[pos + 1];
-    if next != b'>' && next != b'/' && !is_ident_start(next) && next != b'$' {
-        return StepResult::MISS;
-    }
-    let mut cur = Cursor { src, pos };
-    if cur.has_prefix("<>") {
-        e.emit(pos, pos + 2, TokenKind::Punctuation);
-        return StepResult::matched(pos + 2).with_transition(Transition::Swap, val_state);
-    }
-    if cur.has_prefix("</>") {
-        e.emit(pos, pos + 3, TokenKind::Punctuation);
-        return StepResult::matched(pos + 3).with_transition(Transition::Swap, val_state);
-    }
-    let is_close = next == b'/';
-    if is_close {
-        cur.pos += 2;
-        e.emit(pos, pos + 2, TokenKind::Punctuation);
-    } else {
-        cur.pos += 1;
-        e.emit(pos, pos + 1, TokenKind::Punctuation);
-    }
-    let name_start = cur.pos;
-    while cur.pos < n && (is_ident_cont(bytes[cur.pos]) || matches!(bytes[cur.pos], b'.' | b'-')) {
-        cur.pos += 1;
-    }
-    if cur.pos == name_start {
-        return StepResult::MISS;
-    }
-    if bytes[name_start].is_ascii_uppercase() {
-        e.emit(name_start, cur.pos, TokenKind::Type);
-    } else {
-        e.emit(name_start, cur.pos, TokenKind::Variable);
-    }
-    if is_close {
-        cur.skip_whitespace();
-        if cur.peek() == b'>' {
-            e.emit(cur.pos, cur.pos + 1, TokenKind::Punctuation);
-            return StepResult::matched(cur.pos + 1).with_transition(Transition::Swap, val_state);
-        }
-        return StepResult::matched(cur.pos).with_transition(Transition::Swap, val_state);
-    }
-
-    while cur.pos < n {
-        cur.skip_whitespace();
-        if cur.eof() {
-            return StepResult::matched(cur.pos).with_transition(Transition::Swap, val_state);
-        }
-        if cur.has_prefix("/>") {
-            e.emit(cur.pos, cur.pos + 2, TokenKind::Punctuation);
-            return StepResult::matched(cur.pos + 2).with_transition(Transition::Swap, val_state);
-        }
-        if cur.peek() == b'>' {
-            e.emit(cur.pos, cur.pos + 1, TokenKind::Punctuation);
-            return StepResult::matched(cur.pos + 1).with_transition(Transition::Swap, val_state);
-        }
-        if cur.peek() == b'{' {
-            let open_pos = cur.pos;
-            e.emit(open_pos, open_pos + 1, TokenKind::Punctuation);
-            cur.pos += 1;
-            let closed = cur.scan_balanced(b'{', b'}', true);
-            let expr_end = if closed { cur.pos - 1 } else { cur.pos };
-            e.embed_grammar(
-                src,
-                open_pos + 1,
-                expr_end,
-                Some(expr_lang),
-                TokenKind::Plain,
-            );
-            if closed {
-                e.emit(expr_end, cur.pos, TokenKind::Punctuation);
-            }
-            continue;
-        }
-        let attr_start = cur.pos;
-        while cur.pos < n
-            && (is_ident_cont(bytes[cur.pos]) || matches!(bytes[cur.pos], b'-' | b':'))
-        {
-            cur.pos += 1;
-        }
-        if cur.pos == attr_start {
-            cur.pos += 1;
-            continue;
-        }
-        e.emit(attr_start, cur.pos, TokenKind::Property);
-        cur.skip_whitespace();
-        if cur.peek() != b'=' {
-            continue;
-        }
-        e.emit(cur.pos, cur.pos + 1, TokenKind::Operator);
-        cur.pos += 1;
-        cur.skip_whitespace();
-        match cur.peek() {
-            b'"' | b'\'' => {
-                let q = cur.peek();
-                let vs = cur.pos;
-                cur.scan_quoted(q, false, false);
-                e.emit(vs, cur.pos, TokenKind::String);
-            }
-            b'{' => {
-                let open_pos = cur.pos;
-                e.emit(open_pos, open_pos + 1, TokenKind::Punctuation);
-                cur.pos += 1;
-                let closed = cur.scan_balanced(b'{', b'}', true);
-                let expr_end = if closed { cur.pos - 1 } else { cur.pos };
-                e.embed_grammar(
-                    src,
-                    open_pos + 1,
-                    expr_end,
-                    Some(expr_lang),
-                    TokenKind::Plain,
-                );
-                if closed {
-                    e.emit(expr_end, cur.pos, TokenKind::Punctuation);
+                while i < n {
+                    let b = bytes[i];
+                    if matches!(b, b' ' | b'\t' | b'\n' | b'\r')
+                        || is_js_ident_start(b)
+                        || is_digit(b)
+                        || is_js_punct(b)
+                        || is_js_oper(b)
+                        || matches!(b, b'"' | b'\'' | b'`')
+                        || (TYPED && b == b'@')
+                    {
+                        break;
+                    }
+                    i += 1;
                 }
+                let _ = start;
             }
-            _ => {}
         }
     }
-    StepResult::matched(cur.pos).with_transition(Transition::Swap, val_state)
+}
+
+macro_rules! define_js_lang {
+    ($(#[$meta:meta])* $fn_name:ident, $aliases:expr, $kw:expr, $types:expr, $typed:expr, $jsx:expr) => {
+        $(#[$meta])*
+        #[must_use]
+        pub fn $fn_name() -> &'static Grammar {
+            static GRAM: OnceLock<Grammar> = OnceLock::new();
+            GRAM.get_or_init(|| {
+                let words = build_word_table($kw, $types, JS_CONSTS, false);
+                Grammar::new(stringify!($fn_name), $aliases, move |src, e| {
+                    scan_js::<$typed, $jsx>(src, &words, e);
+                })
+            })
+        }
+    };
+}
+
+define_js_lang! {
+    /// Returns the JavaScript grammar.
+    js, &["javascript", "mjs", "cjs"], JS_KEYWORDS, "", false, false
+}
+
+define_js_lang! {
+    /// Returns the TypeScript grammar.
+    ts, &["typescript", "mts", "cts"], TS_KEYWORDS, TS_TYPES, true, false
+}
+
+define_js_lang! {
+    /// Returns the JSX grammar.
+    jsx, &[], JS_KEYWORDS, "", false, true
+}
+
+define_js_lang! {
+    /// Returns the TSX grammar.
+    tsx, &[], TS_KEYWORDS, TS_TYPES, true, true
 }

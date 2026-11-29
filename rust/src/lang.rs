@@ -10,6 +10,13 @@ use crate::Registry;
 
 #[cfg(feature = "lang-clike")]
 mod clike;
+#[cfg(any(
+    feature = "lang-clike",
+    feature = "lang-data",
+    feature = "lang-js",
+    feature = "lang-scripting"
+))]
+mod code;
 #[cfg(feature = "lang-data")]
 mod data;
 #[cfg(feature = "lang-js")]
@@ -20,7 +27,6 @@ mod markup;
 mod scripting;
 #[cfg(feature = "lang-shell")]
 mod shell;
-mod state_helpers;
 
 #[cfg(feature = "lang-clike")]
 pub use clike::{c, cpp, cs, dart, go, java, kt, php, rs, sql, swift, zig};

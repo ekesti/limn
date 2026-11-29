@@ -285,6 +285,18 @@
     ]
   },
   {
+    "name": "php-tags",
+    "lang": "php",
+    "src": "<?= $x ?>",
+    "tokens": [
+      {"start": 0, "end": 3, "kind": "kwd"},
+      {"start": 3, "end": 4, "kind": "plain"},
+      {"start": 4, "end": 6, "kind": "var"},
+      {"start": 6, "end": 7, "kind": "plain"},
+      {"start": 7, "end": 9, "kind": "kwd"}
+    ]
+  },
+  {
     "name": "sample-rs",
     "lang": "rs",
     "src": "#[derive(Debug)]\nfn f<'a>(s: &'a str) -> usize { /* /* nest */ */ let r = r#\"raw\"#; println!(\"{}\", r); 0..10; 1 }\n",
