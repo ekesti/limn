@@ -18,6 +18,10 @@ coverage.*
 /js/dist/
 /js/node_modules/
 
+# zig
+/zig/.zig-cache/
+/zig/zig-out/
+
 # local
 /.direnv/
 /.devenv/

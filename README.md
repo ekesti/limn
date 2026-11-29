@@ -12,6 +12,8 @@ An extremely fast, zero-dependency, synchronous syntax highlighter for multiple 
 | Go | `github.com/ekesti/limn` | Pure Go stdlib, CLI included |
 | Rust | `limn-hl` (imported as `limn`) | Zero dependencies, modular Cargo features |
 | JavaScript / TypeScript | `limn-hl` | Tree-shakeable ESM with TypeScript types |
+| Zig | `zig/` (`limn`) | Zero-dependency Zig stdlib, comptime tables |
+| C | `zig/include/limn.h` (`liblimn`) | C99 ABI (`liblimn.a` / `liblimn.so`) |
 
 ## Quick Start
 
@@ -112,6 +114,62 @@ console.log(outHtml);
 process.stdout.write(outAnsi);
 ```
 
+### Zig
+
+```zig
+const std = @import("std");
+const limn = @import("limn");
+
+pub fn main() !void {
+    const alloc = std.heap.smp_allocator;
+    const src = "const x = 42;\n";
+    const reg = limn.lang.all();
+    const detected = limn.detect(src);
+
+    const html = try limn.render.html(alloc, reg, src, .{
+        .lang = detected,
+        .theme = &limn.theme.tokyo_night,
+    });
+    defer alloc.free(html);
+
+    const ansi = try limn.render.ansi(alloc, reg, src, detected, &limn.theme.tokyo_night);
+    defer alloc.free(ansi);
+}
+```
+
+### C
+
+```sh
+cd zig && zig build -Doptimize=ReleaseFast
+# Produces zig-out/include/limn.h, zig-out/lib/liblimn.a, zig-out/lib/liblimn.so
+```
+
+```c
+#include "limn.h"
+#include <stdio.h>
+#include <string.h>
+
+int main(void) {
+  const char *src = "package main\nfunc main() {}\n";
+  size_t len = strlen(src);
+  size_t lang_len = 0;
+  const char *lang = limn_detect(src, len, &lang_len);
+
+  limn_html_options opts = {
+      .lang = lang,
+      .lang_len = lang_len,
+      .theme = "tokyo-night",
+      .theme_len = 11,
+  };
+  limn_string html = limn_render_html(src, len, &opts);
+  if (html.ptr) {
+    printf("%s\n", html.ptr);
+    limn_string_free(html);
+  }
+  return 0;
+}
+```
+
 ### CLI
 
 ```sh
@@ -128,8 +186,8 @@ limn -list-themes
 ## Rendering
 
 - **HTML:** Inline styles by default, or CSS classes (`Classes: true` / `classes: true`, prefix defaults to `limn`) paired with generated stylesheets (`CSS` / `css`) and CSS custom properties (`CSSVars` / `css_vars` / `cssVars`) for light/dark themes. Supports inline `<code>` snippets and toggling line numbers.
-- **ANSI:** 24-bit truecolor terminal output via `ANSI` / `WriteANSI` (`ansi` / `write_ansi` in Rust, `ansi` in JS/TS).
-- **Tokens:** Use `EachToken` / `Tokenize` and `SplitLines` (matching `snake_case` in Rust and `camelCase` in JS/TS) when building custom renderers.
+- **ANSI:** 24-bit truecolor terminal output via `ANSI` / `WriteANSI` (`ansi` / `write_ansi` in Rust, `ansi` in JS/TS and Zig, `limn_render_ansi` in C).
+- **Tokens:** Use `EachToken` / `Tokenize` and `SplitLines` (matching `snake_case` in Rust, `camelCase` in JS/TS and Zig, and `limn_each_token` / `limn_tokenize` in C) when building custom renderers.
 
 Token CSS class suffixes (`--limn-*` / `.limn-*`):
 
@@ -233,7 +291,7 @@ Token CSS class suffixes (`--limn-*` / `.limn-*`):
 | VS Code Modern | vscode-light-modern | vscode-dark-modern |
 | Dark-only | - | dracula, monokai, night-owl, nord, tokyo-night, vesper |
 
-Kebab-case theme names map mechanically to each target's naming convention (`tokyo-night` becomes `theme.TokyoNight` in Go, `theme::TOKYO_NIGHT` in Rust, and `tokyoNight` in JS/TS; `default` becomes `defaultTheme` in JS/TS).
+Kebab-case theme names map mechanically to each target's naming convention (`tokyo-night` becomes `theme.TokyoNight` in Go, `theme::TOKYO_NIGHT` in Rust, `tokyoNight` in JS/TS, and `theme.tokyo_night` in Zig; `default` becomes `defaultTheme` in JS/TS and `theme.default_theme` in Zig; C uses kebab-case theme names directly).
 
 ## Scope
 

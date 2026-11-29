@@ -12,6 +12,7 @@ gen-check:
 fmt:
     gofumpt -w .
     cargo fmt --manifest-path rust/Cargo.toml
+    zig fmt zig
     tombi format --offline rust/Cargo.toml rust-toolchain.toml
     treefmt --no-cache
 
@@ -24,6 +25,8 @@ lint:
     golangci-lint run ./...
     cargo fmt --manifest-path rust/Cargo.toml --check
     cargo clippy --manifest-path rust/Cargo.toml --all-targets --all-features -- -D warnings
+    zig fmt --check zig
+    (cd zig && zig build)
 
 # Run Go unit and fixture tests
 test-go:
@@ -38,14 +41,19 @@ test-rust:
 test-js:
     bun run --cwd js test
 
+# Run Zig and C99 ABI tests
+test-zig:
+    (cd zig && zig build test)
+
 # Run tests across all implementations
-test: test-go test-rust test-js
+test: test-go test-rust test-js test-zig
 
 # Run throughput benchmarks across all implementations
 bench:
     go test -bench=. -benchmem -benchtime=300ms ./lang ./render .
     cargo run --release --manifest-path rust/Cargo.toml --example bench
     bun run --cwd js bench
+    (cd zig && zig build -Doptimize=ReleaseFast bench)
 
 # Run full repository verification
 check: gen-check lint test

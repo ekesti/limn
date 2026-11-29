@@ -33,6 +33,10 @@ jobs:
           toolchain: nightly
           components: rustfmt
 
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
       - name: Install gofumpt
         run: go install mvdan.cc/gofumpt@v0.12.0
 
@@ -88,3 +92,22 @@ jobs:
 
       - name: Run JS tests
         run: bun run --cwd js test
+
+  zig:
+    name: Zig & C ABI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
+      - name: Check Zig formatting
+        run: zig fmt --check zig
+
+      - name: Build Zig library and C ABI artifacts
+        run: cd zig && zig build
+
+      - name: Run Zig and C99 ABI tests
+        run: cd zig && zig build test

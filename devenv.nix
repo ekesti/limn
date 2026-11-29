@@ -37,5 +37,6 @@
     just
     nixfmt-tree
     tombi
+    zig
   ];
 }
