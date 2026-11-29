@@ -19,8 +19,8 @@ coverage.*
 /js/node_modules/
 
 # zig
-/zig/.zig-cache/
-/zig/zig-out/
+/.zig-cache/
+/zig-out/
 
 # local
 /.direnv/

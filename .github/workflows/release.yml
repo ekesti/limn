@@ -71,8 +71,8 @@ jobs:
 
       - name: Verify Zig and C ABI
         run: |
-          zig fmt --check zig
-          (cd zig && zig build && zig build test)
+          zig fmt --check build.zig build.zig.zon zig
+          zig build && zig build test
 
   publish-crates:
     name: Publish crates.io
@@ -128,9 +128,104 @@ jobs:
         working-directory: js
         run: npm publish --provenance --access public
 
+  build-cli:
+    name: Build CLI
+    needs: verify
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Build CLI archives
+        run: |
+          mkdir -p dist
+          for spec in \
+            "linux amd64 tar.gz limn" \
+            "linux arm64 tar.gz limn" \
+            "darwin amd64 tar.gz limn" \
+            "darwin arm64 tar.gz limn" \
+            "windows amd64 zip limn.exe" \
+            "windows arm64 zip limn.exe"; do
+            set -- $spec
+            goos="$1" goarch="$2" ext="$3" bin="$4"
+            stage="$(mktemp -d)"
+            CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" \
+              go build -trimpath -ldflags="-s -w" -o "$stage/$bin" ./cmd/limn
+            cp LICENSE README.md "$stage/"
+            archive="dist/limn-${GITHUB_REF_NAME}-${goos}-${goarch}.${ext}"
+            if [ "$ext" = "tar.gz" ]; then
+              tar -C "$stage" -czf "$archive" "$bin" LICENSE README.md
+            else
+              (cd "$stage" && zip -q "${GITHUB_WORKSPACE}/$archive" "$bin" LICENSE README.md)
+            fi
+            rm -rf "$stage"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cli-artifacts
+          path: dist/*
+
+  build-c-lib:
+    name: Build C Library (${{ matrix.name }})
+    needs: verify
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: x86_64-linux-gnu
+            target: x86_64-linux-gnu.2.28
+            archive: tar.gz
+          - name: aarch64-linux-gnu
+            target: aarch64-linux-gnu.2.28
+            archive: tar.gz
+          - name: x86_64-macos
+            target: x86_64-macos
+            archive: tar.gz
+          - name: aarch64-macos
+            target: aarch64-macos
+            archive: tar.gz
+          - name: x86_64-windows-gnu
+            target: x86_64-windows-gnu
+            archive: zip
+          - name: aarch64-windows-gnu
+            target: aarch64-windows-gnu
+            archive: zip
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: mlugg/setup-zig@v2
+        with:
+          version: 0.17.1
+
+      - name: Build shared library archive
+        run: |
+          mkdir -p dist staging
+          zig build shared -Doptimize=ReleaseFast -Dtarget="${{ matrix.target }}" --prefix "${GITHUB_WORKSPACE}/staging"
+          rm -f staging/bin/*.pdb
+          cp LICENSE README.md staging/
+          archive="dist/liblimn-${GITHUB_REF_NAME}-${{ matrix.name }}.${{ matrix.archive }}"
+          if [ "${{ matrix.archive }}" = "tar.gz" ]; then
+            tar -C staging -czf "$archive" .
+          else
+            (cd staging && zip -rq "${GITHUB_WORKSPACE}/$archive" .)
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: c-lib-${{ matrix.name }}
+          path: dist/*
+
   github-release:
     name: GitHub Release
-    needs: [publish-crates, publish-npm]
+    needs: [publish-crates, publish-npm, build-cli, build-c-lib]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
@@ -138,20 +233,24 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Package Zig source archive
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate checksums
         run: |
-          mkdir -p dist staging
-          cp -r zig/build.zig zig/build.zig.zon zig/include zig/src README.md LICENSE staging/
-          tar -C staging -czf "dist/limn-zig-${GITHUB_REF_NAME}.tar.gz" build.zig build.zig.zon include src README.md LICENSE
-          (cd dist && sha256sum "limn-zig-${GITHUB_REF_NAME}.tar.gz" > SHA256SUMS.txt)
+          (
+            cd dist
+            LC_ALL=C sha256sum *.tar.gz *.zip > SHA256SUMS.txt
+          )
 
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "${GITHUB_REF_NAME}" \
-            "dist/limn-zig-${GITHUB_REF_NAME}.tar.gz" \
-            dist/SHA256SUMS.txt \
+            dist/* \
             --title "${GITHUB_REF_NAME}" \
             --generate-notes
 

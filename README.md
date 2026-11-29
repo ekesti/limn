@@ -12,8 +12,8 @@ An extremely fast, zero-dependency, synchronous syntax highlighter for multiple 
 | Go | `github.com/ekesti/limn` | Pure Go stdlib, CLI included |
 | Rust | `limn-hl` (imported as `limn`) | Zero dependencies, modular Cargo features |
 | JavaScript / TypeScript | `limn-hl` | Tree-shakeable ESM with TypeScript types |
-| Zig | `zig/` (`limn`) | Zero-dependency Zig stdlib, comptime tables |
-| C | `zig/include/limn.h` (`liblimn`) | C99 ABI (`liblimn.a` / `liblimn.so`) |
+| Zig | `github.com/ekesti/limn` (`limn`) | Zero-dependency Zig stdlib, comptime tables |
+| C | `zig/include/limn.h` (`liblimn`) | C99 ABI built from Zig (`liblimn.a` / `liblimn.so`) |
 
 ## Quick Start
 
@@ -116,6 +116,10 @@ process.stdout.write(outAnsi);
 
 ### Zig
 
+```sh
+zig fetch --save git+https://github.com/ekesti/limn
+```
+
 ```zig
 const std = @import("std");
 const limn = @import("limn");
@@ -140,7 +144,7 @@ pub fn main() !void {
 ### C
 
 ```sh
-cd zig && zig build -Doptimize=ReleaseFast
+zig build -Doptimize=ReleaseFast
 # Produces zig-out/include/limn.h, zig-out/lib/liblimn.a, zig-out/lib/liblimn.so
 ```
 

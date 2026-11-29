@@ -104,10 +104,10 @@ jobs:
           version: 0.17.1
 
       - name: Check Zig formatting
-        run: zig fmt --check zig
+        run: zig fmt --check build.zig build.zig.zon zig
 
       - name: Build Zig library and C ABI artifacts
-        run: cd zig && zig build
+        run: zig build
 
       - name: Run Zig and C99 ABI tests
-        run: cd zig && zig build test
+        run: zig build test

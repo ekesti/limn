@@ -5,13 +5,13 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
 
     const limn_mod = b.addModule("limn", .{
-        .root_source_file = b.path("src/root.zig"),
+        .root_source_file = b.path("zig/src/root.zig"),
         .target = target,
         .optimize = optimize,
     });
 
     const c_mod = b.createModule(.{
-        .root_source_file = b.path("src/c_api.zig"),
+        .root_source_file = b.path("zig/src/c_api.zig"),
         .target = target,
         .optimize = optimize,
         .link_libc = true,
@@ -23,7 +23,7 @@ pub fn build(b: *std.Build) void {
         .name = "limn",
         .root_module = c_mod,
     });
-    static_lib.installHeader(b.path("include/limn.h"), "limn.h");
+    static_lib.installHeader(b.path("zig/include/limn.h"), "limn.h");
     b.installArtifact(static_lib);
 
     const shared_lib = b.addLibrary(.{
@@ -33,10 +33,16 @@ pub fn build(b: *std.Build) void {
     });
     b.installArtifact(shared_lib);
 
+    const install_shared = b.addInstallArtifact(shared_lib, .{});
+    const install_shared_header = b.addInstallHeaderFile(b.path("zig/include/limn.h"), "limn.h");
+    const shared_step = b.step("shared", "Build and install the C99 shared library and header");
+    shared_step.dependOn(&install_shared.step);
+    shared_step.dependOn(&install_shared_header.step);
+
     const core_tests = b.addTest(.{
         .name = "core_test",
         .root_module = b.createModule(.{
-            .root_source_file = b.path("test/core_test.zig"),
+            .root_source_file = b.path("zig/test/core_test.zig"),
             .target = target,
             .optimize = optimize,
             .imports = &.{
@@ -49,7 +55,7 @@ pub fn build(b: *std.Build) void {
     const fixtures_tests = b.addTest(.{
         .name = "fixtures_test",
         .root_module = b.createModule(.{
-            .root_source_file = b.path("test/fixtures_test.zig"),
+            .root_source_file = b.path("zig/test/fixtures_test.zig"),
             .target = target,
             .optimize = optimize,
             .imports = &.{
@@ -68,10 +74,10 @@ pub fn build(b: *std.Build) void {
         }),
     });
     c_test_exe.root_module.addCSourceFile(.{
-        .file = b.path("test/c_api_test.c"),
+        .file = b.path("zig/test/c_api_test.c"),
         .flags = &.{ "-std=c99", "-Wall", "-Wextra", "-Werror" },
     });
-    c_test_exe.root_module.addIncludePath(b.path("include"));
+    c_test_exe.root_module.addIncludePath(b.path("zig/include"));
     c_test_exe.root_module.linkLibrary(static_lib);
     const run_c_tests = b.addRunArtifact(c_test_exe);
 
@@ -83,7 +89,7 @@ pub fn build(b: *std.Build) void {
     const bench_exe = b.addExecutable(.{
         .name = "limn_bench",
         .root_module = b.createModule(.{
-            .root_source_file = b.path("bench/bench.zig"),
+            .root_source_file = b.path("zig/bench/bench.zig"),
             .target = target,
             .optimize = optimize,
             .imports = &.{

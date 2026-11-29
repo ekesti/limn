@@ -1,6 +1,6 @@
 const CARGO_MANIFEST = "rust/Cargo.toml";
 const NPM_MANIFEST = "js/package.json";
-const ZON_MANIFEST = "zig/build.zig.zon";
+const ZON_MANIFEST = "build.zig.zon";
 
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const ZON_VERSION_RE = /^(\s*\.version\s*=\s*")([^"]+)(")/m;

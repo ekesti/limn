@@ -38,7 +38,7 @@ test "fixtures tokens match 1:1 across all files" {
     const io = std.testing.io;
     const reg = limn.lang.all();
 
-    var dir = try std.Io.Dir.cwd().openDir(io, "../fixtures/tokens", .{ .iterate = true });
+    var dir = try std.Io.Dir.cwd().openDir(io, "fixtures/tokens", .{ .iterate = true });
     defer dir.close(io);
 
     var file_count: usize = 0;
@@ -90,7 +90,7 @@ test "fixtures detect match 1:1" {
     const alloc = std.testing.allocator;
     const io = std.testing.io;
 
-    const bytes = try std.Io.Dir.cwd().readFileAlloc(io, "../fixtures/detect.json", alloc, .unlimited);
+    const bytes = try std.Io.Dir.cwd().readFileAlloc(io, "fixtures/detect.json", alloc, .unlimited);
     defer alloc.free(bytes);
 
     const parsed = try std.json.parseFromSlice([]const DetectFixture, alloc, bytes, .{
@@ -113,7 +113,7 @@ test "fixtures render match 1:1" {
     const io = std.testing.io;
     const reg = limn.lang.all();
 
-    const bytes = try std.Io.Dir.cwd().readFileAlloc(io, "../fixtures/render.json", alloc, .unlimited);
+    const bytes = try std.Io.Dir.cwd().readFileAlloc(io, "fixtures/render.json", alloc, .unlimited);
     defer alloc.free(bytes);
 
     const parsed = try std.json.parseFromSlice([]const RenderFixture, alloc, bytes, .{
