@@ -37,6 +37,8 @@
     just
     nixfmt-tree
     tombi
+    vscode-langservers-extracted
+    yaml-language-server
     zig
   ];
 }
