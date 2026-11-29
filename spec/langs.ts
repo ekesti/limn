@@ -1,4 +1,6 @@
-export type LangGroup = "clike" | "scripting" | "data";
+import type { LangGroup } from "./registry.ts";
+
+export type { LangGroup };
 export type InterpolationKind = "dollarBrace" | "hashBrace" | "backslashParen";
 
 export interface StringInterpolationSpec {
@@ -15,6 +17,7 @@ export interface CodeLangSpec {
   readonly name: string;
   readonly aliases?: readonly string[];
   readonly group: LangGroup;
+  readonly hasCustomHook?: boolean;
   readonly keywords?: string;
   readonly types?: string;
   readonly constants?: string;
@@ -58,6 +61,7 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     name: "c",
     aliases: ["h"],
     group: "clike",
+    hasCustomHook: true,
     keywords:
       "alignas alignof auto break case const constexpr continue default do else enum extern for goto if inline register restrict return sizeof static static_assert struct switch thread_local typedef typeof union volatile while",
     types:
@@ -73,6 +77,7 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     name: "cpp",
     aliases: ["c++", "cc", "cxx", "hpp"],
     group: "clike",
+    hasCustomHook: true,
     keywords:
       "alignas alignof and and_eq asm auto bitand bitor break case catch class compl concept const consteval constexpr constinit const_cast continue co_await co_return co_yield decltype default delete do dynamic_cast else enum explicit export extern final for friend goto if inline mutable namespace new noexcept not not_eq operator or or_eq override private protected public register reinterpret_cast requires return sizeof static static_assert static_cast struct switch template this thread_local throw try typedef typeid typename union using virtual volatile while xor xor_eq",
     types:
@@ -88,6 +93,7 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     name: "cs",
     aliases: ["csharp", "c#"],
     group: "clike",
+    hasCustomHook: true,
     keywords:
       "abstract as async await base break case catch checked class const continue default delegate do else enum event explicit extern finally fixed for foreach get goto if implicit in interface internal is lock namespace new operator out override params private protected public readonly ref required return sealed set sizeof stackalloc static struct switch this throw try typeof unchecked unsafe using var virtual volatile when where while yield",
     types:
@@ -158,6 +164,7 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     name: "rs",
     aliases: ["rust"],
     group: "clike",
+    hasCustomHook: true,
     keywords:
       "as async await break const continue crate dyn else enum extern fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait type union unsafe use where while yield",
     types:
@@ -176,6 +183,7 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
   {
     name: "zig",
     group: "clike",
+    hasCustomHook: true,
     keywords:
       "addrspace align allowzero and anyframe anytype asm async await break callconv catch comptime const continue defer else enum errdefer error export extern fn for if inline linksection noalias noinline nosuspend or orelse packed pub resume return struct suspend switch test threadlocal try union unreachable usingnamespace var volatile while",
     types:
@@ -207,6 +215,7 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
   {
     name: "php",
     group: "clike",
+    hasCustomHook: true,
     keywords:
       "abstract and array as break callable case catch class clone const continue declare default die do echo else elseif empty enddeclare endfor endforeach endif endswitch endwhile enum eval exit extends final finally fn for foreach function global goto if implements include include_once instanceof insteadof interface isset list match namespace new or print private protected public readonly require require_once return static switch throw trait try unset use var while xor yield",
     types: "bool float int iterable mixed never object string void self parent",
@@ -241,6 +250,7 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     name: "rb",
     aliases: ["ruby"],
     group: "scripting",
+    hasCustomHook: true,
     keywords:
       "BEGIN END alias and begin break case class def defined? do else elsif end ensure false for if in module next nil not or redo rescue retry return self super then true undef unless until when while yield require require_relative attr_reader attr_writer attr_accessor include extend prepend raise",
     constants: "true false nil self __FILE__ __LINE__ __ENCODING__",
@@ -257,6 +267,7 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
   {
     name: "lua",
     group: "scripting",
+    hasCustomHook: true,
     keywords:
       "and break do else elseif end for function goto if in local not or repeat return then until while",
     constants: "true false nil",
@@ -267,6 +278,7 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
   {
     name: "nix",
     group: "scripting",
+    hasCustomHook: true,
     keywords: "assert else if import in inherit let or rec then with",
     constants: "true false null",
     lineComments: ["#"],
@@ -333,6 +345,7 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     name: "glsl",
     aliases: ["vert", "frag"],
     group: "clike",
+    hasCustomHook: true,
     keywords:
       "attribute break case centroid const continue default discard do else flat for highp if in inout invariant layout lowp mediump noperspective out patch precise return sample smooth struct subroutine switch uniform varying volatile while",
     types:

@@ -9,12 +9,8 @@ import (
 )
 
 var (
-	tomlOnce, iniOnce, gqlOnce     sync.Once
-	protoOnce, hclOnce, prismaOnce sync.Once
-	cmakeOnce, nginxOnce           sync.Once
-	tomlGram, iniGram, gqlGram     *limn.Grammar
-	protoGram, hclGram, prismaGram *limn.Grammar
-	cmakeGram, nginxGram           *limn.Grammar
+	tomlOnce, iniOnce sync.Once
+	tomlGram, iniGram *limn.Grammar
 )
 
 func scanTOML(src string, e *limn.Emitter) {
@@ -194,52 +190,4 @@ func INI() *limn.Grammar {
 		iniGram = limn.NewGrammar("ini", scanINI, "conf", "cfg", "properties", "dotenv", "env")
 	})
 	return iniGram
-}
-
-// GraphQL returns the GraphQL grammar.
-func GraphQL() *limn.Grammar {
-	gqlOnce.Do(func() {
-		gqlGram = buildCodeGrammar(specGraphql)
-	})
-	return gqlGram
-}
-
-// Proto returns the Protocol Buffers grammar.
-func Proto() *limn.Grammar {
-	protoOnce.Do(func() {
-		protoGram = buildCodeGrammar(specProto)
-	})
-	return protoGram
-}
-
-// HCL returns the HCL / Terraform grammar.
-func HCL() *limn.Grammar {
-	hclOnce.Do(func() {
-		hclGram = buildCodeGrammar(specHcl)
-	})
-	return hclGram
-}
-
-// Prisma returns the Prisma schema grammar.
-func Prisma() *limn.Grammar {
-	prismaOnce.Do(func() {
-		prismaGram = buildCodeGrammar(specPrisma)
-	})
-	return prismaGram
-}
-
-// CMake returns the CMake grammar.
-func CMake() *limn.Grammar {
-	cmakeOnce.Do(func() {
-		cmakeGram = buildCodeGrammar(specCmake)
-	})
-	return cmakeGram
-}
-
-// Nginx returns the Nginx configuration grammar.
-func Nginx() *limn.Grammar {
-	nginxOnce.Do(func() {
-		nginxGram = buildCodeGrammar(specNginx)
-	})
-	return nginxGram
 }

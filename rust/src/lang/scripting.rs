@@ -5,7 +5,7 @@ pub use python::python;
 use crate::cursor::{
     Cursor, emit_comment_with_todo, find_byte, find_bytes, is_ident_cont, is_ident_start,
 };
-use crate::lang::code::define_code_lang;
+use crate::lang::code::CustomScanner;
 use crate::lang::specs_gen;
 use crate::{Emitter, TokenKind};
 
@@ -132,7 +132,13 @@ fn try_nix_custom(src: &str, pos: usize, e: &mut Emitter<'_>) -> Option<usize> {
                 let mut cur = Cursor { src, pos: i + 2 };
                 let closed = cur.scan_balanced(b'{', b'}', true);
                 let expr_end = if closed { cur.pos - 1 } else { cur.pos };
-                e.embed_grammar(src, i + 2, expr_end, Some(nix()), TokenKind::Plain);
+                e.embed_grammar(
+                    src,
+                    i + 2,
+                    expr_end,
+                    Some(specs_gen::nix()),
+                    TokenKind::Plain,
+                );
                 if closed {
                     e.emit(expr_end, cur.pos, TokenKind::Keyword);
                 }
@@ -177,22 +183,26 @@ fn try_nix_custom(src: &str, pos: usize, e: &mut Emitter<'_>) -> Option<usize> {
     None
 }
 
-define_code_lang! {
-    /// Returns the Ruby grammar.
-    ruby(specs_gen::Rb, b"=:", try_ruby_custom)
+impl CustomScanner for specs_gen::Rb {
+    const LEAD_BYTES: &'static [u8] = b"=:";
+
+    fn scan(src: &str, pos: usize, line_start: bool, e: &mut Emitter<'_>) -> Option<usize> {
+        try_ruby_custom(src, pos, line_start, e)
+    }
 }
 
-define_code_lang! {
-    /// Returns the Lua grammar.
-    lua(specs_gen::Lua, b"-[", |src, pos, _, e| try_lua_custom(src, pos, e))
+impl CustomScanner for specs_gen::Lua {
+    const LEAD_BYTES: &'static [u8] = b"-[";
+
+    fn scan(src: &str, pos: usize, _line_start: bool, e: &mut Emitter<'_>) -> Option<usize> {
+        try_lua_custom(src, pos, e)
+    }
 }
 
-define_code_lang! {
-    /// Returns the Nix expression grammar.
-    nix(specs_gen::Nix, b"'<./", |src, pos, _, e| try_nix_custom(src, pos, e))
-}
+impl CustomScanner for specs_gen::Nix {
+    const LEAD_BYTES: &'static [u8] = b"'<./";
 
-define_code_lang! {
-    /// Returns the R grammar.
-    r(specs_gen::R)
+    fn scan(src: &str, pos: usize, _line_start: bool, e: &mut Emitter<'_>) -> Option<usize> {
+        try_nix_custom(src, pos, e)
+    }
 }

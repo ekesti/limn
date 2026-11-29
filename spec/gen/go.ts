@@ -1,6 +1,42 @@
-import { type CodeLangSpec, type InterpolationKind } from "../langs.ts";
-import { TOKEN_KEYS, type ThemeSpec, type TokenKey } from "../themes.ts";
+import { CODE_LANGS, type InterpolationKind } from "../langs.ts";
+import { ALL_LANGS } from "../registry.ts";
+import { THEMES, TOKEN_KEYS, type TokenKey } from "../themes.ts";
 import { type GeneratedFile, HEADER, pascalCase, runFormatter } from "./common.ts";
+
+const GO_FN_OVERRIDES: Readonly<Record<string, string>> = {
+  cmake: "CMake",
+  cpp: "CPP",
+  cs: "CSharp",
+  css: "CSS",
+  glsl: "GLSL",
+  graphql: "GraphQL",
+  hcl: "HCL",
+  html: "HTML",
+  http: "HTTP",
+  ini: "INI",
+  js: "JS",
+  json: "JSON",
+  jsx: "JSX",
+  kt: "Kotlin",
+  md: "Markdown",
+  php: "PHP",
+  powershell: "PowerShell",
+  py: "Python",
+  rb: "Ruby",
+  rs: "Rust",
+  scss: "SCSS",
+  sql: "SQL",
+  toml: "TOML",
+  ts: "TS",
+  tsx: "TSX",
+  wgsl: "WGSL",
+  xml: "XML",
+  yaml: "YAML",
+};
+
+function goFuncName(name: string): string {
+  return GO_FN_OVERRIDES[name] ?? pascalCase(name);
+}
 
 const GO_TOKEN_NAMES: Readonly<Record<TokenKey, string>> = {
   kwd: "limn.Keyword",
@@ -27,7 +63,7 @@ const GO_INTERP_NAMES: Readonly<Record<InterpolationKind, string>> = {
   backslashParen: "interpBackslashParen",
 };
 
-function renderGoThemes(themes: readonly ThemeSpec[]): string {
+function renderGoThemes(): string {
   const lines: string[] = [
     HEADER,
     "",
@@ -67,7 +103,7 @@ function renderGoThemes(themes: readonly ThemeSpec[]): string {
     "}",
   ];
 
-  for (const th of themes) {
+  for (const th of THEMES) {
     const id = pascalCase(th.name);
     const schemeIdent = th.scheme === "dark" ? "SchemeDark" : "SchemeLight";
     lines.push(
@@ -93,12 +129,12 @@ function renderGoThemes(themes: readonly ThemeSpec[]): string {
     "func ByName(name string) (Theme, bool) {",
     "	switch strings.ToLower(strings.TrimSpace(name)) {",
   );
-  for (const th of themes) {
+  for (const th of THEMES) {
     lines.push(`	case ${JSON.stringify(th.name)}:`, `		return ${pascalCase(th.name)}, true`);
   }
   lines.push("	default:", "		return Theme{}, false", "	}", "}");
 
-  const sortedNames = themes.map((t) => t.name).sort();
+  const sortedNames = THEMES.map((t) => t.name).sort();
   lines.push(
     "",
     "// Names returns all built-in theme names in sorted order.",
@@ -113,10 +149,14 @@ function renderGoThemes(themes: readonly ThemeSpec[]): string {
   return runFormatter(["gofumpt"], lines.join("\n") + "\n");
 }
 
-function renderGoLangs(langs: readonly CodeLangSpec[]): string {
+function renderGoLangs(): string {
+  const hookFree = CODE_LANGS.filter((l) => !l.hasCustomHook);
   const lines: string[] = [HEADER, "", "package lang"];
+  if (hookFree.length > 0) {
+    lines.push("", "import (", '	"sync"', "", '	"github.com/ekesti/limn"', ")");
+  }
 
-  for (const lang of langs) {
+  for (const lang of CODE_LANGS) {
     lines.push(
       "",
       `var spec${pascalCase(lang.name)} = codeConfig{`,
@@ -168,15 +208,109 @@ function renderGoLangs(langs: readonly CodeLangSpec[]): string {
     lines.push("}");
   }
 
+  for (const lang of hookFree) {
+    const id = pascalCase(lang.name);
+    const fn = goFuncName(lang.name);
+    lines.push(
+      "",
+      `var (`,
+      `	spec${id}Once sync.Once`,
+      `	spec${id}Gram *limn.Grammar`,
+      `)`,
+      "",
+      `// ${fn} returns the ${lang.name} grammar.`,
+      `func ${fn}() *limn.Grammar {`,
+      `	spec${id}Once.Do(func() {`,
+      `		spec${id}Gram = buildCodeGrammar(spec${id})`,
+      "	})",
+      `	return spec${id}Gram`,
+      "}",
+    );
+  }
+
   return runFormatter(["gofumpt"], lines.join("\n") + "\n");
 }
 
-export function generateGo(
-  themes: readonly ThemeSpec[],
-  langs: readonly CodeLangSpec[],
-): GeneratedFile[] {
+function renderGoRegistry(): string {
+  const lines: string[] = [
+    HEADER,
+    "",
+    "// Package lang provides built-in language grammars for limn.",
+    "//",
+    "// There are no package init() functions: callers importing only specific",
+    "// language functions (e.g. lang.Go()) allow Go's linker to dead-code-eliminate",
+    "// all unused grammars.",
+    "package lang",
+    "",
+    "import (",
+    '	"sync"',
+    "",
+    '	"github.com/ekesti/limn"',
+    ")",
+    "",
+    "var (",
+    "	allOnce sync.Once",
+    "	allReg  *limn.Registry",
+    ")",
+    "",
+    "// All returns an immutable Registry containing every built-in language and alias.",
+    "func All() *limn.Registry {",
+    "	allOnce.Do(func() {",
+    "		allReg = limn.NewRegistry(",
+  ];
+  for (const lang of ALL_LANGS) {
+    lines.push(`			${goFuncName(lang.name)}(),`);
+  }
+  lines.push(
+    "		)",
+    "	})",
+    "	return allReg",
+    "}",
+    "",
+    "// Names returns sorted canonical names of all built-in languages.",
+    "func Names() []string {",
+    "	return All().Names()",
+    "}",
+  );
+  return runFormatter(["gofumpt"], lines.join("\n") + "\n");
+}
+
+function renderGoCLIExtensions(): string {
+  const lines: string[] = [
+    HEADER,
+    "",
+    "package main",
+    "",
+    "import (",
+    '	"path/filepath"',
+    '	"strings"',
+    ")",
+    "",
+    "func langFromFilename(name string) string {",
+    "	base := strings.ToLower(filepath.Base(name))",
+    "	switch base {",
+  ];
+  for (const lang of ALL_LANGS) {
+    if (!lang.filenames?.length) continue;
+    lines.push(`	case ${lang.filenames.map((f) => JSON.stringify(f)).join(", ")}:`);
+    lines.push(`		return ${JSON.stringify(lang.name)}`);
+  }
+  lines.push(
+    "	}",
+    '	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(base)), ".")',
+    "	switch ext {",
+  );
+  const allExts = ALL_LANGS.flatMap((l) => l.extensions ?? []);
+  lines.push(`	case ${allExts.map((e) => JSON.stringify(e)).join(", ")}:`);
+  lines.push("		return ext", "	}", '	return ""', "}");
+  return runFormatter(["gofumpt"], lines.join("\n") + "\n");
+}
+
+export function generateGo(): GeneratedFile[] {
   return [
-    ["theme/theme.go", renderGoThemes(themes)],
-    ["lang/specs_gen.go", renderGoLangs(langs)],
+    ["theme/theme.go", renderGoThemes()],
+    ["lang/specs_gen.go", renderGoLangs()],
+    ["lang/lang_gen.go", renderGoRegistry()],
+    ["cmd/limn/ext_gen.go", renderGoCLIExtensions()],
   ];
 }

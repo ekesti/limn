@@ -4,8 +4,6 @@ use super::looks_like_number;
 use crate::cursor::{
     Cursor, emit_comment_with_todo, find_byte, find_bytes, is_digit, is_ident_cont, is_ident_start,
 };
-use crate::lang::code::define_code_lang;
-use crate::lang::specs_gen;
 use crate::{Emitter, Grammar, TokenKind};
 
 static TOML_GRAM: OnceLock<Grammar> = OnceLock::new();
@@ -194,34 +192,4 @@ pub fn ini() -> &'static Grammar {
             scan_ini,
         )
     })
-}
-
-define_code_lang! {
-    /// Returns the GraphQL grammar.
-    graphql(specs_gen::Graphql)
-}
-
-define_code_lang! {
-    /// Returns the Protocol Buffers grammar.
-    proto(specs_gen::Proto)
-}
-
-define_code_lang! {
-    /// Returns the HCL / Terraform grammar.
-    hcl(specs_gen::Hcl)
-}
-
-define_code_lang! {
-    /// Returns the Prisma schema grammar.
-    prisma(specs_gen::Prisma)
-}
-
-define_code_lang! {
-    /// Returns the CMake grammar.
-    cmake(specs_gen::Cmake)
-}
-
-define_code_lang! {
-    /// Returns the Nginx configuration grammar.
-    nginx(specs_gen::Nginx)
 }

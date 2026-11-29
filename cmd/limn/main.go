@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
-	"strings"
 
 	"github.com/ekesti/limn"
 	"github.com/ekesti/limn/lang"
@@ -85,33 +83,4 @@ func main() {
 		fmt.Fprintf(os.Stderr, "limn: %v\n", err)
 		os.Exit(1)
 	}
-}
-
-func langFromFilename(name string) string {
-	base := strings.ToLower(filepath.Base(name))
-	switch base {
-	case "dockerfile":
-		return "docker"
-	case "makefile", "gnumakefile":
-		return "make"
-	case "cmakelists.txt":
-		return "cmake"
-	}
-	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(base)), ".")
-	switch ext {
-	case "go", "js", "mjs", "cjs", "ts", "mts", "cts", "jsx", "tsx",
-		"py", "rs", "c", "h", "cpp", "cc", "cxx", "hpp", "cs",
-		"java", "kt", "kts", "swift", "zig", "dart", "php", "sql",
-		"rb", "lua", "nix", "r",
-		"scala", "sc", "groovy", "gradle", "glsl", "vert", "frag", "wgsl", "sol", "gleam",
-		"json", "jsonc", "json5", "yaml", "yml",
-		"toml", "ini", "conf", "env", "graphql", "gql",
-		"proto", "hcl", "tf", "prisma", "cmake", "nginx",
-		"html", "htm", "xml", "svg", "css", "scss", "sass", "less",
-		"vue", "svelte", "astro", "md", "markdown", "tex", "latex", "typ", "typst", "mermaid", "mmd",
-		"sh", "bash", "zsh", "fish", "ps1", "pwsh", "bat", "cmd", "asm", "s", "nasm",
-		"diff", "patch", "http", "log":
-		return ext
-	}
-	return ""
 }

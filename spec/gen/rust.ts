@@ -1,6 +1,17 @@
-import { type CodeLangSpec, type InterpolationKind } from "../langs.ts";
-import { TOKEN_KEYS, type ThemeSpec } from "../themes.ts";
+import { CODE_LANGS, type InterpolationKind } from "../langs.ts";
+import { ALL_LANGS, type LangGroup } from "../registry.ts";
+import { THEMES, TOKEN_KEYS } from "../themes.ts";
 import { type GeneratedFile, HEADER, pascalCase, runFormatter, screamingSnake } from "./common.ts";
+
+const RUST_FN_OVERRIDES: Readonly<Record<string, string>> = {
+  md: "markdown",
+  py: "python",
+  rb: "ruby",
+};
+
+function rustFuncName(name: string): string {
+  return RUST_FN_OVERRIDES[name] ?? name;
+}
 
 const RUST_INTERP_NAMES: Readonly<Record<InterpolationKind, string>> = {
   dollarBrace: "Interpolation::DollarBrace",
@@ -8,10 +19,10 @@ const RUST_INTERP_NAMES: Readonly<Record<InterpolationKind, string>> = {
   backslashParen: "Interpolation::BackslashParen",
 };
 
-function renderRustThemes(themes: readonly ThemeSpec[]): string {
+function renderRustThemes(): string {
   const lines: string[] = [HEADER, "", "use super::{Color, ColorScheme, Theme};"];
 
-  for (const th of themes) {
+  for (const th of THEMES) {
     const id = screamingSnake(th.name);
     const schemeVariant = th.scheme === "dark" ? "ColorScheme::Dark" : "ColorScheme::Light";
     lines.push(
@@ -32,7 +43,7 @@ function renderRustThemes(themes: readonly ThemeSpec[]): string {
     lines.push("    ],", "};");
   }
 
-  const sortedNames = themes.map((t) => t.name).sort();
+  const sortedNames = THEMES.map((t) => t.name).sort();
   lines.push("", "/// Sorted list of all built-in theme names.", "pub const NAMES: &[&str] = &[");
   for (const name of sortedNames) {
     lines.push(`    ${JSON.stringify(name)},`);
@@ -55,7 +66,7 @@ function renderRustThemes(themes: readonly ThemeSpec[]): string {
     "    let lower = core::str::from_utf8(&buf[..len]).ok()?;",
     "    match lower {",
   );
-  for (const th of themes) {
+  for (const th of THEMES) {
     lines.push(`        ${JSON.stringify(th.name)} => Some(&${screamingSnake(th.name)}),`);
   }
   lines.push("        _ => None,", "    }", "}");
@@ -66,13 +77,21 @@ function renderRustThemes(themes: readonly ThemeSpec[]): string {
   );
 }
 
-function renderRustLangs(langs: readonly CodeLangSpec[]): string {
-  const lines: string[] = [HEADER, "", "use super::code::CodeSpec;"];
+function renderRustLangs(): string {
+  const lines: string[] = [
+    HEADER,
+    "",
+    "use std::sync::OnceLock;",
+    "",
+    "use super::code::{CodeSpec, CustomScanner, build_code_grammar};",
+    "use crate::Grammar;",
+  ];
 
-  for (const lang of langs) {
+  for (const lang of CODE_LANGS) {
     const typeName = pascalCase(lang.name);
     const cfg = `#[cfg(feature = "lang-${lang.group}")]`;
-    lines.push("", cfg, `pub(super) struct ${typeName};`, "", cfg, `impl CodeSpec for ${typeName} {`);
+    const vis = lang.hasCustomHook ? "pub(super) " : "";
+    lines.push("", cfg, `${vis}struct ${typeName};`, "", cfg, `impl CodeSpec for ${typeName} {`);
     lines.push(`    const NAME: &'static str = ${JSON.stringify(lang.name)};`);
     if (lang.aliases?.length) {
       lines.push(
@@ -136,6 +155,20 @@ function renderRustLangs(langs: readonly CodeLangSpec[]): string {
       );
     }
     lines.push("}");
+
+    if (!lang.hasCustomHook) {
+      lines.push("", cfg, `impl CustomScanner for ${typeName} {}`);
+    }
+    lines.push(
+      "",
+      cfg,
+      `/// Returns the ${lang.name} grammar.`,
+      "#[must_use]",
+      `pub fn ${rustFuncName(lang.name)}() -> &'static Grammar {`,
+      "    static GRAM: OnceLock<Grammar> = OnceLock::new();",
+      `    GRAM.get_or_init(build_code_grammar::<${typeName}>)`,
+      "}",
+    );
   }
 
   return runFormatter(
@@ -144,12 +177,117 @@ function renderRustLangs(langs: readonly CodeLangSpec[]): string {
   );
 }
 
-export function generateRust(
-  themes: readonly ThemeSpec[],
-  langs: readonly CodeLangSpec[],
-): GeneratedFile[] {
+function renderRustRegistry(): string {
+  const codeSet = new Set(CODE_LANGS.map((l) => l.name));
+
+  const lines: string[] = [
+    HEADER,
+    "",
+    "//! Built-in language grammars for limn.",
+    "//!",
+    "//! Each language grammar initializes lazily via [`std::sync::OnceLock`] and is",
+    "//! gated behind modular Cargo features (`lang-clike`, `lang-js`,",
+    "//! `lang-scripting`, `lang-data`, `lang-markup`, `lang-shell`).",
+    "",
+    "use std::sync::OnceLock;",
+    "",
+    "use crate::Registry;",
+    "",
+    '#[cfg(feature = "lang-clike")]',
+    "mod clike;",
+    '#[cfg(any(',
+    '    feature = "lang-clike",',
+    '    feature = "lang-data",',
+    '    feature = "lang-js",',
+    '    feature = "lang-scripting"',
+    "))]",
+    "mod code;",
+    '#[cfg(feature = "lang-data")]',
+    "mod data;",
+    '#[cfg(feature = "lang-js")]',
+    "mod js;",
+    '#[cfg(feature = "lang-markup")]',
+    "mod markup;",
+    '#[cfg(feature = "lang-scripting")]',
+    "mod scripting;",
+    '#[cfg(feature = "lang-shell")]',
+    "mod shell;",
+    "#[cfg(any(",
+    '    feature = "lang-clike",',
+    '    feature = "lang-data",',
+    '    feature = "lang-scripting"',
+    "))]",
+    "mod specs_gen;",
+    "",
+  ];
+
+  const groups: readonly LangGroup[] = ["clike", "data", "js", "markup", "scripting", "shell"];
+  for (const group of groups) {
+    const fns = ALL_LANGS
+      .filter((l) => l.group === group)
+      .map((l) => {
+        const fn = rustFuncName(l.name);
+        const mod = codeSet.has(l.name) ? "specs_gen" : group;
+        return { fn, mod };
+      });
+    const byMod = new Map<string, string[]>();
+    for (const { fn, mod } of fns) {
+      const list = byMod.get(mod) ?? [];
+      list.push(fn);
+      byMod.set(mod, list);
+    }
+    for (const [mod, list] of [...byMod.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+      lines.push(`#[cfg(feature = "lang-${group}")]`, `pub use ${mod}::{${list.sort().join(", ")}};`);
+    }
+  }
+
+  lines.push(
+    "",
+    "static ALL_REG: OnceLock<Registry> = OnceLock::new();",
+    "",
+    "/// Returns an immutable [`Registry`] containing every enabled built-in language",
+    "/// and alias.",
+    "#[must_use]",
+    "pub fn all() -> &'static Registry {",
+    "    ALL_REG.get_or_init(|| {",
+    "        #[allow(unused_mut)]",
+    `        let mut grammars = Vec::with_capacity(${ALL_LANGS.length});`,
+    "",
+  );
+  for (const group of groups) {
+    const fns = ALL_LANGS
+      .filter((l) => l.group === group)
+      .map((l) => rustFuncName(l.name))
+      .sort();
+    lines.push(`        #[cfg(feature = "lang-${group}")]`, "        {");
+    for (const fn of fns) {
+      lines.push(`            grammars.push(${fn}().clone());`);
+    }
+    lines.push("        }");
+  }
+  lines.push(
+    "",
+    "        Registry::new(grammars)",
+    "    })",
+    "}",
+    "",
+    "/// Returns sorted canonical names of all enabled built-in languages.",
+    "#[must_use]",
+    "pub fn names() -> Vec<&'static str> {",
+    "    all().names()",
+    "}",
+  );
+
+  return runFormatter(
+    ["rustfmt", "--edition", "2024", "--config-path", "rust/rustfmt.toml"],
+    lines.join("\n") + "\n",
+  );
+}
+
+export function generateRust(): GeneratedFile[] {
   return [
-    ["rust/src/theme/generated.rs", renderRustThemes(themes)],
-    ["rust/src/lang/specs_gen.rs", renderRustLangs(langs)],
+    ["rust/src/theme/generated.rs", renderRustThemes()],
+    ["rust/src/lang/specs_gen.rs", renderRustLangs()],
+    ["rust/src/lang.rs", renderRustRegistry()],
   ];
 }

@@ -3,6 +3,7 @@ import { assertHex, assertUnique, type GeneratedFile } from "./gen/common.ts";
 import { generateGo } from "./gen/go.ts";
 import { generateRust } from "./gen/rust.ts";
 import { CODE_LANGS } from "./langs.ts";
+import { ALL_LANGS } from "./registry.ts";
 import { THEMES, TOKEN_KEYS } from "./themes.ts";
 
 function checkSpecs(): void {
@@ -15,7 +16,16 @@ function checkSpecs(): void {
       assertHex(th.tokens[key], `theme ${th.name} token ${key}`);
     }
   }
-  assertUnique(CODE_LANGS, "lang");
+  assertUnique(CODE_LANGS, "code lang");
+  assertUnique(ALL_LANGS, "registry lang");
+
+  const metaByName = new Map(ALL_LANGS.map((l) => [l.name, l]));
+  for (const lang of CODE_LANGS) {
+    const meta = metaByName.get(lang.name);
+    if (!meta || meta.group !== lang.group) {
+      throw new Error(`registry entry mismatch for ${lang.name}`);
+    }
+  }
 }
 
 async function main(): Promise<void> {
@@ -26,10 +36,7 @@ async function main(): Promise<void> {
 
   checkSpecs();
 
-  const outputs: GeneratedFile[] = [
-    ...generateGo(THEMES, CODE_LANGS),
-    ...generateRust(THEMES, CODE_LANGS),
-  ];
+  const outputs: GeneratedFile[] = [...generateGo(), ...generateRust()];
 
   if (values.check) {
     const stale: string[] = [];

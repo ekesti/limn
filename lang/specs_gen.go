@@ -2,6 +2,12 @@
 
 package lang
 
+import (
+	"sync"
+
+	"github.com/ekesti/limn"
+)
+
 var specGo = codeConfig{
 	name:              "go",
 	aliases:           []string{"golang"},
@@ -390,4 +396,238 @@ var specR = codeConfig{
 	quotes:          "\"'",
 	multilineQuotes: "\"'",
 	stringEscapes:   true,
+}
+
+var (
+	specGoOnce sync.Once
+	specGoGram *limn.Grammar
+)
+
+// Go returns the go grammar.
+func Go() *limn.Grammar {
+	specGoOnce.Do(func() {
+		specGoGram = buildCodeGrammar(specGo)
+	})
+	return specGoGram
+}
+
+var (
+	specJavaOnce sync.Once
+	specJavaGram *limn.Grammar
+)
+
+// Java returns the java grammar.
+func Java() *limn.Grammar {
+	specJavaOnce.Do(func() {
+		specJavaGram = buildCodeGrammar(specJava)
+	})
+	return specJavaGram
+}
+
+var (
+	specKtOnce sync.Once
+	specKtGram *limn.Grammar
+)
+
+// Kotlin returns the kt grammar.
+func Kotlin() *limn.Grammar {
+	specKtOnce.Do(func() {
+		specKtGram = buildCodeGrammar(specKt)
+	})
+	return specKtGram
+}
+
+var (
+	specSwiftOnce sync.Once
+	specSwiftGram *limn.Grammar
+)
+
+// Swift returns the swift grammar.
+func Swift() *limn.Grammar {
+	specSwiftOnce.Do(func() {
+		specSwiftGram = buildCodeGrammar(specSwift)
+	})
+	return specSwiftGram
+}
+
+var (
+	specDartOnce sync.Once
+	specDartGram *limn.Grammar
+)
+
+// Dart returns the dart grammar.
+func Dart() *limn.Grammar {
+	specDartOnce.Do(func() {
+		specDartGram = buildCodeGrammar(specDart)
+	})
+	return specDartGram
+}
+
+var (
+	specSqlOnce sync.Once
+	specSqlGram *limn.Grammar
+)
+
+// SQL returns the sql grammar.
+func SQL() *limn.Grammar {
+	specSqlOnce.Do(func() {
+		specSqlGram = buildCodeGrammar(specSql)
+	})
+	return specSqlGram
+}
+
+var (
+	specGraphqlOnce sync.Once
+	specGraphqlGram *limn.Grammar
+)
+
+// GraphQL returns the graphql grammar.
+func GraphQL() *limn.Grammar {
+	specGraphqlOnce.Do(func() {
+		specGraphqlGram = buildCodeGrammar(specGraphql)
+	})
+	return specGraphqlGram
+}
+
+var (
+	specScalaOnce sync.Once
+	specScalaGram *limn.Grammar
+)
+
+// Scala returns the scala grammar.
+func Scala() *limn.Grammar {
+	specScalaOnce.Do(func() {
+		specScalaGram = buildCodeGrammar(specScala)
+	})
+	return specScalaGram
+}
+
+var (
+	specGroovyOnce sync.Once
+	specGroovyGram *limn.Grammar
+)
+
+// Groovy returns the groovy grammar.
+func Groovy() *limn.Grammar {
+	specGroovyOnce.Do(func() {
+		specGroovyGram = buildCodeGrammar(specGroovy)
+	})
+	return specGroovyGram
+}
+
+var (
+	specWgslOnce sync.Once
+	specWgslGram *limn.Grammar
+)
+
+// WGSL returns the wgsl grammar.
+func WGSL() *limn.Grammar {
+	specWgslOnce.Do(func() {
+		specWgslGram = buildCodeGrammar(specWgsl)
+	})
+	return specWgslGram
+}
+
+var (
+	specSolidityOnce sync.Once
+	specSolidityGram *limn.Grammar
+)
+
+// Solidity returns the solidity grammar.
+func Solidity() *limn.Grammar {
+	specSolidityOnce.Do(func() {
+		specSolidityGram = buildCodeGrammar(specSolidity)
+	})
+	return specSolidityGram
+}
+
+var (
+	specGleamOnce sync.Once
+	specGleamGram *limn.Grammar
+)
+
+// Gleam returns the gleam grammar.
+func Gleam() *limn.Grammar {
+	specGleamOnce.Do(func() {
+		specGleamGram = buildCodeGrammar(specGleam)
+	})
+	return specGleamGram
+}
+
+var (
+	specProtoOnce sync.Once
+	specProtoGram *limn.Grammar
+)
+
+// Proto returns the proto grammar.
+func Proto() *limn.Grammar {
+	specProtoOnce.Do(func() {
+		specProtoGram = buildCodeGrammar(specProto)
+	})
+	return specProtoGram
+}
+
+var (
+	specHclOnce sync.Once
+	specHclGram *limn.Grammar
+)
+
+// HCL returns the hcl grammar.
+func HCL() *limn.Grammar {
+	specHclOnce.Do(func() {
+		specHclGram = buildCodeGrammar(specHcl)
+	})
+	return specHclGram
+}
+
+var (
+	specPrismaOnce sync.Once
+	specPrismaGram *limn.Grammar
+)
+
+// Prisma returns the prisma grammar.
+func Prisma() *limn.Grammar {
+	specPrismaOnce.Do(func() {
+		specPrismaGram = buildCodeGrammar(specPrisma)
+	})
+	return specPrismaGram
+}
+
+var (
+	specCmakeOnce sync.Once
+	specCmakeGram *limn.Grammar
+)
+
+// CMake returns the cmake grammar.
+func CMake() *limn.Grammar {
+	specCmakeOnce.Do(func() {
+		specCmakeGram = buildCodeGrammar(specCmake)
+	})
+	return specCmakeGram
+}
+
+var (
+	specNginxOnce sync.Once
+	specNginxGram *limn.Grammar
+)
+
+// Nginx returns the nginx grammar.
+func Nginx() *limn.Grammar {
+	specNginxOnce.Do(func() {
+		specNginxGram = buildCodeGrammar(specNginx)
+	})
+	return specNginxGram
+}
+
+var (
+	specROnce sync.Once
+	specRGram *limn.Grammar
+)
+
+// R returns the r grammar.
+func R() *limn.Grammar {
+	specROnce.Do(func() {
+		specRGram = buildCodeGrammar(specR)
+	})
+	return specRGram
 }

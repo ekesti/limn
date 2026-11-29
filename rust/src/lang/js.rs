@@ -636,38 +636,46 @@ fn scan_js<const TYPED: bool, const JSX: bool>(src: &str, words: &WordTable, e: 
     }
 }
 
-macro_rules! define_js_lang {
-    ($(#[$meta:meta])* $fn_name:ident, $aliases:expr, $kw:expr, $types:expr, $typed:expr, $jsx:expr) => {
-        $(#[$meta])*
-        #[must_use]
-        pub fn $fn_name() -> &'static Grammar {
-            static GRAM: OnceLock<Grammar> = OnceLock::new();
-            GRAM.get_or_init(|| {
-                let words = build_word_table($kw, $types, JS_CONSTS, false);
-                Grammar::new(stringify!($fn_name), $aliases, move |src, e| {
-                    scan_js::<$typed, $jsx>(src, &words, e);
-                })
-            })
-        }
-    };
+fn build_js_grammar<const TYPED: bool, const JSX: bool>(
+    name: &'static str,
+    aliases: &'static [&'static str],
+    kw: &str,
+    types: &str,
+) -> Grammar {
+    let words = build_word_table(kw, types, JS_CONSTS, false);
+    Grammar::new(name, aliases, move |src, e| {
+        scan_js::<TYPED, JSX>(src, &words, e);
+    })
 }
 
-define_js_lang! {
-    /// Returns the JavaScript grammar.
-    js, &["javascript", "mjs", "cjs"], JS_KEYWORDS, "", false, false
+/// Returns the JavaScript grammar.
+#[must_use]
+pub fn js() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| {
+        build_js_grammar::<false, false>("js", &["javascript", "mjs", "cjs"], JS_KEYWORDS, "")
+    })
 }
 
-define_js_lang! {
-    /// Returns the TypeScript grammar.
-    ts, &["typescript", "mts", "cts"], TS_KEYWORDS, TS_TYPES, true, false
+/// Returns the TypeScript grammar.
+#[must_use]
+pub fn ts() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| {
+        build_js_grammar::<true, false>("ts", &["typescript", "mts", "cts"], TS_KEYWORDS, TS_TYPES)
+    })
 }
 
-define_js_lang! {
-    /// Returns the JSX grammar.
-    jsx, &[], JS_KEYWORDS, "", false, true
+/// Returns the JSX grammar.
+#[must_use]
+pub fn jsx() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| build_js_grammar::<false, true>("jsx", &[], JS_KEYWORDS, ""))
 }
 
-define_js_lang! {
-    /// Returns the TSX grammar.
-    tsx, &[], TS_KEYWORDS, TS_TYPES, true, true
+/// Returns the TSX grammar.
+#[must_use]
+pub fn tsx() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| build_js_grammar::<true, true>("tsx", &[], TS_KEYWORDS, TS_TYPES))
 }
