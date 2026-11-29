@@ -9,6 +9,11 @@
   };
 
   languages = {
+    javascript = {
+      enable = true;
+      bun.enable = true;
+    };
+
     nix = {
       enable = true;
       lsp.enable = true;
@@ -18,6 +23,8 @@
       enable = true;
       toolchainFile = ./rust-toolchain.toml;
     };
+
+    typescript.enable = true;
   };
 
   packages = with pkgs; [
