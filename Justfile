@@ -1,12 +1,12 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
-# Regenerate theme files from spec/themes.json
+# Regenerate theme and language spec files from spec/
 gen:
-    go run ./spec/gen
+    bun spec/gen.ts
 
 # Check generated files are up to date
 gen-check:
-    go run ./spec/gen -check
+    bun spec/gen.ts --check
 
 # Format sources across all implementations
 fmt:
