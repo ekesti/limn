@@ -37,15 +37,25 @@ var renderPool = sync.Pool{
 	},
 }
 
-// HTML tokenizes src using reg and returns self-contained HTML markup.
-func HTML(reg *limn.Registry, src string, opts HTMLOptions) string {
+func htmlBytes(reg *limn.Registry, src string, opts HTMLOptions) *renderBuf {
 	rb := renderPool.Get().(*renderBuf)
 	rb.b = rb.b[:0]
 	rb.toks = rb.toks[:0]
-	g := reg.Lookup(opts.Lang)
-	toks := limn.TokenizeAppend(rb.toks, src, g, reg)
-	rb.toks = toks
-	rb.b = appendHTMLTokens(rb.b, src, toks, opts)
+	rb.toks = limn.TokenizeAppend(rb.toks, src, reg.Lookup(opts.Lang), reg)
+	rb.b = appendHTMLTokens(rb.b, src, rb.toks, opts)
+	return rb
+}
+
+func htmlTokensBytes(src string, tokens []limn.Token, opts HTMLOptions) *renderBuf {
+	rb := renderPool.Get().(*renderBuf)
+	rb.b = rb.b[:0]
+	rb.b = appendHTMLTokens(rb.b, src, tokens, opts)
+	return rb
+}
+
+// HTML tokenizes src using reg and returns self-contained HTML markup.
+func HTML(reg *limn.Registry, src string, opts HTMLOptions) string {
+	rb := htmlBytes(reg, src, opts)
 	out := string(rb.b)
 	putRenderBuf(rb)
 	return out
@@ -53,13 +63,7 @@ func HTML(reg *limn.Registry, src string, opts HTMLOptions) string {
 
 // WriteHTML tokenizes src using reg and writes HTML markup to w.
 func WriteHTML(w io.Writer, reg *limn.Registry, src string, opts HTMLOptions) error {
-	rb := renderPool.Get().(*renderBuf)
-	rb.b = rb.b[:0]
-	rb.toks = rb.toks[:0]
-	g := reg.Lookup(opts.Lang)
-	toks := limn.TokenizeAppend(rb.toks, src, g, reg)
-	rb.toks = toks
-	rb.b = appendHTMLTokens(rb.b, src, toks, opts)
+	rb := htmlBytes(reg, src, opts)
 	_, err := w.Write(rb.b)
 	putRenderBuf(rb)
 	return err
@@ -67,9 +71,7 @@ func WriteHTML(w io.Writer, reg *limn.Registry, src string, opts HTMLOptions) er
 
 // HTMLTokens renders pre-computed tokens for src as self-contained HTML markup.
 func HTMLTokens(src string, tokens []limn.Token, opts HTMLOptions) string {
-	rb := renderPool.Get().(*renderBuf)
-	rb.b = rb.b[:0]
-	rb.b = appendHTMLTokens(rb.b, src, tokens, opts)
+	rb := htmlTokensBytes(src, tokens, opts)
 	out := string(rb.b)
 	putRenderBuf(rb)
 	return out
@@ -77,9 +79,7 @@ func HTMLTokens(src string, tokens []limn.Token, opts HTMLOptions) string {
 
 // WriteHTMLTokens writes pre-computed tokens for src as HTML markup to w.
 func WriteHTMLTokens(w io.Writer, src string, tokens []limn.Token, opts HTMLOptions) error {
-	rb := renderPool.Get().(*renderBuf)
-	rb.b = rb.b[:0]
-	rb.b = appendHTMLTokens(rb.b, src, tokens, opts)
+	rb := htmlTokensBytes(src, tokens, opts)
 	_, err := w.Write(rb.b)
 	putRenderBuf(rb)
 	return err

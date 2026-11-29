@@ -49,7 +49,8 @@ pub fn write_ansi_tokens(
 }
 
 fn append_ansi_tokens(out: &mut String, src: &str, toks: &[Token], th: &Theme) {
-    let mut seqs: [String; KIND_COUNT] = core::array::from_fn(|_| String::new());
+    let mut seq_buf = String::with_capacity(KIND_COUNT * 20);
+    let mut ranges = [(0usize, 0usize); KIND_COUNT];
     for kind in TokenKind::all_semantic() {
         let col = th.tokens[kind.index()];
         let rgb = match col.rgb {
@@ -57,23 +58,19 @@ fn append_ansi_tokens(out: &mut String, src: &str, toks: &[Token], th: &Theme) {
             None => parse_hex_rgb(col.hex),
         };
         if let Some(rgb) = rgb {
-            let _ = write!(
-                seqs[kind.index()],
-                "\x1b[38;2;{};{};{}m",
-                rgb.r,
-                rgb.g,
-                rgb.b
-            );
+            let start = seq_buf.len();
+            let _ = write!(seq_buf, "\x1b[38;2;{};{};{}m", rgb.r, rgb.g, rgb.b);
+            ranges[kind.index()] = (start, seq_buf.len());
         }
     }
 
     for &tok in toks {
         let text = tok.text(src);
-        let seq = &seqs[tok.kind.index()];
-        if seq.is_empty() {
+        let (s, e) = ranges[tok.kind.index()];
+        if s == e {
             out.push_str(text);
         } else {
-            out.push_str(seq);
+            out.push_str(&seq_buf[s..e]);
             out.push_str(text);
             out.push_str("\x1b[0m");
         }

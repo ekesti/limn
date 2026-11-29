@@ -80,7 +80,7 @@ fn append_html_tokens(out: &mut String, src: &str, toks: &[Token], opts: HtmlOpt
         ("oneline", "div")
     };
 
-    let open_tags = build_open_tags(prefix, opts);
+    let (tag_buf, tag_ranges) = build_open_tags(prefix, opts);
 
     out.push('<');
     out.push_str(tag);
@@ -127,11 +127,11 @@ fn append_html_tokens(out: &mut String, src: &str, toks: &[Token], opts: HtmlOpt
 
     for &tok in toks {
         let text = tok.text(src);
-        let open = &open_tags[tok.kind.index()];
-        if open.is_empty() {
+        let (s, e) = tag_ranges[tok.kind.index()];
+        if s == e {
             append_escaped_html(out, text);
         } else {
-            out.push_str(open);
+            out.push_str(&tag_buf[s..e]);
             append_escaped_html(out, text);
             out.push_str("</span>");
         }
@@ -145,12 +145,14 @@ fn append_html_tokens(out: &mut String, src: &str, toks: &[Token], opts: HtmlOpt
     out.push('>');
 }
 
-fn build_open_tags(prefix: &str, opts: HtmlOptions<'_>) -> [String; KIND_COUNT] {
-    let mut out: [String; KIND_COUNT] = core::array::from_fn(|_| String::new());
+fn build_open_tags(prefix: &str, opts: HtmlOptions<'_>) -> (String, [(usize, usize); KIND_COUNT]) {
+    let mut buf = String::with_capacity(KIND_COUNT * 40);
+    let mut ranges = [(0usize, 0usize); KIND_COUNT];
     for kind in TokenKind::all_semantic() {
-        let slot = &mut out[kind.index()];
         if opts.classes {
-            let _ = write!(slot, "<span class=\"{prefix}-{}\">", kind.as_str());
+            let start = buf.len();
+            let _ = write!(buf, "<span class=\"{prefix}-{}\">", kind.as_str());
+            ranges[kind.index()] = (start, buf.len());
             continue;
         }
         let col = match opts.theme {
@@ -160,19 +162,21 @@ fn build_open_tags(prefix: &str, opts: HtmlOptions<'_>) -> [String; KIND_COUNT] 
         if col.is_empty() && kind != TokenKind::Comment {
             continue;
         }
-        slot.push_str("<span style=\"");
+        let start = buf.len();
+        buf.push_str("<span style=\"");
         if !col.is_empty() {
-            slot.push_str("color:");
-            slot.push_str(col);
+            buf.push_str("color:");
+            buf.push_str(col);
             if kind == TokenKind::Comment {
-                slot.push_str(";font-style:italic");
+                buf.push_str(";font-style:italic");
             }
         } else {
-            slot.push_str("font-style:italic");
+            buf.push_str("font-style:italic");
         }
-        slot.push_str("\">");
+        buf.push_str("\">");
+        ranges[kind.index()] = (start, buf.len());
     }
-    out
+    (buf, ranges)
 }
 
 fn append_block_style(out: &mut String, opts: HtmlOptions<'_>, mode: &str) {

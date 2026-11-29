@@ -8,15 +8,25 @@ import (
 	"github.com/ekesti/limn/theme"
 )
 
-// ANSI tokenizes src using reg and highlights it with 24-bit ANSI truecolor escape sequences.
-func ANSI(reg *limn.Registry, src, lang string, th theme.Theme) string {
+func ansiBytes(reg *limn.Registry, src, lang string, th theme.Theme) *renderBuf {
 	rb := renderPool.Get().(*renderBuf)
 	rb.b = rb.b[:0]
 	rb.toks = rb.toks[:0]
-	g := reg.Lookup(lang)
-	toks := limn.TokenizeAppend(rb.toks, src, g, reg)
-	rb.toks = toks
-	rb.b = appendANSITokens(rb.b, src, toks, th)
+	rb.toks = limn.TokenizeAppend(rb.toks, src, reg.Lookup(lang), reg)
+	rb.b = appendANSITokens(rb.b, src, rb.toks, th)
+	return rb
+}
+
+func ansiTokensBytes(src string, tokens []limn.Token, th theme.Theme) *renderBuf {
+	rb := renderPool.Get().(*renderBuf)
+	rb.b = rb.b[:0]
+	rb.b = appendANSITokens(rb.b, src, tokens, th)
+	return rb
+}
+
+// ANSI tokenizes src using reg and highlights it with 24-bit ANSI truecolor escape sequences.
+func ANSI(reg *limn.Registry, src, lang string, th theme.Theme) string {
+	rb := ansiBytes(reg, src, lang, th)
 	out := string(rb.b)
 	putRenderBuf(rb)
 	return out
@@ -25,13 +35,7 @@ func ANSI(reg *limn.Registry, src, lang string, th theme.Theme) string {
 // WriteANSI tokenizes src using reg and writes 24-bit ANSI truecolor output to w.
 // Non-hex colors leave tokens uncolored.
 func WriteANSI(w io.Writer, reg *limn.Registry, src, lang string, th theme.Theme) error {
-	rb := renderPool.Get().(*renderBuf)
-	rb.b = rb.b[:0]
-	rb.toks = rb.toks[:0]
-	g := reg.Lookup(lang)
-	toks := limn.TokenizeAppend(rb.toks, src, g, reg)
-	rb.toks = toks
-	rb.b = appendANSITokens(rb.b, src, toks, th)
+	rb := ansiBytes(reg, src, lang, th)
 	_, err := w.Write(rb.b)
 	putRenderBuf(rb)
 	return err
@@ -39,9 +43,7 @@ func WriteANSI(w io.Writer, reg *limn.Registry, src, lang string, th theme.Theme
 
 // ANSITokens renders pre-computed tokens for src with 24-bit ANSI escape sequences.
 func ANSITokens(src string, tokens []limn.Token, th theme.Theme) string {
-	rb := renderPool.Get().(*renderBuf)
-	rb.b = rb.b[:0]
-	rb.b = appendANSITokens(rb.b, src, tokens, th)
+	rb := ansiTokensBytes(src, tokens, th)
 	out := string(rb.b)
 	putRenderBuf(rb)
 	return out
@@ -49,9 +51,7 @@ func ANSITokens(src string, tokens []limn.Token, th theme.Theme) string {
 
 // WriteANSITokens writes pre-computed tokens for src with 24-bit ANSI escape sequences to w.
 func WriteANSITokens(w io.Writer, src string, tokens []limn.Token, th theme.Theme) error {
-	rb := renderPool.Get().(*renderBuf)
-	rb.b = rb.b[:0]
-	rb.b = appendANSITokens(rb.b, src, tokens, th)
+	rb := ansiTokensBytes(src, tokens, th)
 	_, err := w.Write(rb.b)
 	putRenderBuf(rb)
 	return err
