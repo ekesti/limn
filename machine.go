@@ -57,10 +57,10 @@ type StateRule struct {
 	lit        string
 	close      string
 	tokenKind  TokenKind
-	action    Transition
-	target    StateID
-	retState  StateID
-	multiline bool
+	action     Transition
+	target     StateID
+	retState   StateID
+	multiline  bool
 	raw        bool
 	escapes    bool
 	nested     bool
@@ -239,23 +239,23 @@ type compiledRule struct {
 }
 
 type compiledState struct {
-	id              StateID
-	defaultKind     TokenKind
-	popOnMiss       bool
-	identCont       [256]bool
+	id          StateID
+	defaultKind TokenKind
+	popOnMiss   bool
+	identCont   [256]bool
 	words       *WordTable
 	identCalls  bool
 	identAction Transition
-	identTarget     StateID
-	identHook       IdentFunc
-	numAction       Transition
-	numTarget       StateID
-	punctAction     Transition
-	punctTarget     StateID
-	operAction      Transition
-	operTarget      StateID
-	dispatch        [256]uint8
-	buckets         []ruleBucket
+	identTarget StateID
+	identHook   IdentFunc
+	numAction   Transition
+	numTarget   StateID
+	punctAction Transition
+	punctTarget StateID
+	operAction  Transition
+	operTarget  StateID
+	dispatch    [256]uint8
+	buckets     []ruleBucket
 }
 
 type compiledMachine struct {
@@ -284,20 +284,20 @@ func compileMachine(states []State) *compiledMachine {
 
 func compileState(id StateID, s State) compiledState {
 	cs := compiledState{
-		id:              id,
-		defaultKind:     s.Default,
-		popOnMiss:       s.PopOnMiss,
+		id:          id,
+		defaultKind: s.Default,
+		popOnMiss:   s.PopOnMiss,
 		words:       s.Words,
 		identCalls:  s.IdentCalls,
 		identAction: s.IdentAction,
-		identTarget:     s.IdentTarget,
-		identHook:       s.IdentHook,
-		numAction:       s.NumAction,
-		numTarget:       s.NumTarget,
-		punctAction:     s.PunctAction,
-		punctTarget:     s.PunctTarget,
-		operAction:      s.OperAction,
-		operTarget:      s.OperTarget,
+		identTarget: s.IdentTarget,
+		identHook:   s.IdentHook,
+		numAction:   s.NumAction,
+		numTarget:   s.NumTarget,
+		punctAction: s.PunctAction,
+		punctTarget: s.PunctTarget,
+		operAction:  s.OperAction,
+		operTarget:  s.OperTarget,
 	}
 
 	if s.IdentEnabled {

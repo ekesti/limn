@@ -172,59 +172,82 @@ impl Registry {
     }
 }
 
-enum Target<'a> {
-    Vec(&'a mut Vec<Token>),
-    Each(&'a mut dyn FnMut(Token)),
-    While(&'a mut dyn FnMut(Token) -> bool),
-}
-
 trait SinkOps {
     fn can_stop_early(&self) -> bool;
     fn flush(&mut self, tokens: &[Token]) -> bool;
     fn lookup_grammar(&self, name: &str) -> Option<Grammar>;
 }
 
-struct SinkHost<'r, 't> {
-    reg: Option<&'r Registry>,
-    target: Target<'t>,
+fn lookup_in_registry(reg: Option<&Registry>, name: &str) -> Option<Grammar> {
+    if name.is_empty() {
+        return None;
+    }
+    reg.and_then(|r| r.lookup(name).cloned())
 }
 
-impl SinkOps for SinkHost<'_, '_> {
+struct VecHost<'r, 'v> {
+    reg: Option<&'r Registry>,
+    dst: &'v mut Vec<Token>,
+}
+
+impl SinkOps for VecHost<'_, '_> {
     fn can_stop_early(&self) -> bool {
-        matches!(self.target, Target::While(_))
+        false
     }
 
     fn flush(&mut self, tokens: &[Token]) -> bool {
-        match &mut self.target {
-            Target::Vec(dst) => {
-                dst.extend_from_slice(tokens);
-                false
-            }
-            Target::Each(f) => {
-                for &tok in tokens {
-                    f(tok);
-                }
-                false
-            }
-            Target::While(f) => {
-                for &tok in tokens {
-                    if !f(tok) {
-                        return true;
-                    }
-                }
-                false
-            }
-        }
+        self.dst.extend_from_slice(tokens);
+        false
     }
 
     fn lookup_grammar(&self, name: &str) -> Option<Grammar> {
-        if name.is_empty() {
-            return None;
+        lookup_in_registry(self.reg, name)
+    }
+}
+
+struct EachHost<'r, F> {
+    reg: Option<&'r Registry>,
+    f: F,
+}
+
+impl<F: FnMut(Token)> SinkOps for EachHost<'_, F> {
+    fn can_stop_early(&self) -> bool {
+        false
+    }
+
+    fn flush(&mut self, tokens: &[Token]) -> bool {
+        for &tok in tokens {
+            (self.f)(tok);
         }
-        match self.reg {
-            Some(r) => r.lookup(name).cloned(),
-            None => None,
+        false
+    }
+
+    fn lookup_grammar(&self, name: &str) -> Option<Grammar> {
+        lookup_in_registry(self.reg, name)
+    }
+}
+
+struct WhileHost<'r, F> {
+    reg: Option<&'r Registry>,
+    f: F,
+}
+
+impl<F: FnMut(Token) -> bool> SinkOps for WhileHost<'_, F> {
+    fn can_stop_early(&self) -> bool {
+        true
+    }
+
+    fn flush(&mut self, tokens: &[Token]) -> bool {
+        for &tok in tokens {
+            if !(self.f)(tok) {
+                return true;
+            }
         }
+        false
+    }
+
+    fn lookup_grammar(&self, name: &str) -> Option<Grammar> {
+        lookup_in_registry(self.reg, name)
     }
 }
 
@@ -354,6 +377,8 @@ impl SinkCore {
         self.has_pending = true;
     }
 
+    #[cold]
+    #[inline(never)]
     fn flush_buf(&mut self, ops: &mut dyn SinkOps) {
         if self.n == 0 || self.stop {
             self.n = 0;
@@ -503,11 +528,10 @@ impl Emitter<'_> {
     }
 }
 
-fn run_scan(src: &str, grammar: Option<&Grammar>, reg: Option<&Registry>, target: Target<'_>) {
+fn run_scan<O: SinkOps>(src: &str, grammar: Option<&Grammar>, mut host: O) {
     if src.is_empty() || src.len() > u32::MAX as usize {
         return;
     }
-    let mut host = SinkHost { reg, target };
     let mut core = SinkCore::new(src.len() as u32, host.can_stop_early());
     {
         let mut root = Emitter {
@@ -530,12 +554,12 @@ pub fn each_token(
     src: &str,
     grammar: Option<&Grammar>,
     reg: Option<&Registry>,
-    mut f: impl FnMut(Token),
+    f: impl FnMut(Token),
 ) {
     if src.is_empty() {
         return;
     }
-    run_scan(src, grammar, reg, Target::Each(&mut f));
+    run_scan(src, grammar, EachHost { reg, f });
 }
 
 /// Streams tokens while `f` returns `true`, allowing early termination.
@@ -543,12 +567,12 @@ pub fn each_token_while(
     src: &str,
     grammar: Option<&Grammar>,
     reg: Option<&Registry>,
-    mut f: impl FnMut(Token) -> bool,
+    f: impl FnMut(Token) -> bool,
 ) {
     if src.is_empty() {
         return;
     }
-    run_scan(src, grammar, reg, Target::While(&mut f));
+    run_scan(src, grammar, WhileHost { reg, f });
 }
 
 /// Appends tokens for `src` onto `dst`. Reusing `dst` across calls avoids
@@ -562,7 +586,7 @@ pub fn tokenize_into(
     if src.is_empty() {
         return;
     }
-    run_scan(src, grammar, reg, Target::Vec(dst));
+    run_scan(src, grammar, VecHost { reg, dst });
 }
 
 /// Tokenizes `src` into a newly allocated `Vec<Token>`.

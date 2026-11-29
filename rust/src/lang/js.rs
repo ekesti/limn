@@ -1,6 +1,6 @@
 use std::sync::{Arc, OnceLock};
 
-use crate::cursor::{Cursor, classify_upper, is_ident_cont, is_ident_start};
+use crate::cursor::{Cursor, is_ident_cont, is_ident_start};
 use crate::lang::state_helpers::build_word_table;
 use crate::machine::{
     CommentFlags, IdentFn, QuoteFlags, State, StateFlags, StateId, StateRule, StepResult,
@@ -25,6 +25,7 @@ const ST_JS_SWITCH_VAL: StateId = 8;
 const ST_JS_TEMPLATE: StateId = 9;
 const ST_JS_TPL_EXPR: StateId = 10;
 const ST_JS_TPL_VAL: StateId = 11;
+const ST_JS_TYPE_NAME: StateId = 12;
 
 static JS_GRAM: OnceLock<Grammar> = OnceLock::new();
 static TS_GRAM: OnceLock<Grammar> = OnceLock::new();
@@ -73,11 +74,12 @@ pub fn tsx() -> &'static Grammar {
     TSX_GRAM.get_or_init(|| build_js_grammar("tsx", TS_KEYWORDS, TS_TYPES, true, true, &[]))
 }
 
+#[allow(clippy::too_many_lines)]
 fn build_js_grammar(
     name: &str,
     keywords: &str,
     types: &str,
-    decorators: bool,
+    typed: bool,
     is_jsx: bool,
     aliases: &[&str],
 ) -> Grammar {
@@ -95,10 +97,17 @@ fn build_js_grammar(
             StateRule::literal("...", TokenKind::Punctuation, Transition::Stay, 0),
             StateRule::literal_swap_push(".", TokenKind::Punctuation, val_state, ST_JS_AFTER_DOT),
         ];
-        if decorators {
+        if typed {
             rules.push(StateRule::prefix_ident(b'@', "", TokenKind::Variable));
         }
         rules
+    };
+
+    let expr_fn: fn() -> &'static Grammar = match (typed, is_jsx) {
+        (true, true) => tsx,
+        (true, false) => ts,
+        (false, true) => jsx,
+        (false, false) => js,
     };
 
     let add_expr_prefix_rules = |mut rules: Vec<StateRule>, val_state: StateId| -> Vec<StateRule> {
@@ -106,9 +115,21 @@ fn build_js_grammar(
             try_js_slash_regex(src, pos, val_state, e)
         }));
         if is_jsx {
-            let expr_fn: fn() -> &'static Grammar = if decorators { ts } else { js };
             rules.push(StateRule::custom("<", move |src, pos, _, e| {
                 try_jsx_tag(src, pos, val_state, expr_fn(), e)
+            }));
+        }
+        rules
+    };
+
+    let add_val_prefix_rules = |mut rules: Vec<StateRule>, val_state: StateId| -> Vec<StateRule> {
+        if is_jsx {
+            rules.push(StateRule::custom("<", move |src, pos, _, e| {
+                let bytes = src.as_bytes();
+                if pos + 1 < bytes.len() && bytes[pos + 1] == b'/' {
+                    return try_jsx_tag(src, pos, val_state, expr_fn(), e);
+                }
+                StepResult::MISS
             }));
         }
         rules
@@ -145,6 +166,8 @@ fn build_js_grammar(
         let mut rules = common_comments_and_strings(val_state);
         if is_expr {
             rules = add_expr_prefix_rules(rules, val_state);
+        } else {
+            rules = add_val_prefix_rules(rules, val_state);
         }
         rules.extend(group_open_rules(val_state));
         rules.extend(extra_rules);
@@ -160,7 +183,7 @@ fn build_js_grammar(
             oper_target: expr_state,
             words: Some(Arc::clone(&words)),
             extra_ident_bytes: String::from("$"),
-            ident_hook: Some(make_js_ident_hook(val_state, expr_state, false)),
+            ident_hook: Some(make_js_ident_hook(val_state, expr_state, false, typed)),
             rules,
             ..State::new()
         }
@@ -184,6 +207,14 @@ fn build_js_grammar(
         vec![StateRule::literal(
             "}",
             TokenKind::Punctuation,
+            Transition::Pop,
+            0,
+        )]
+    };
+    let tpl_close = || -> Vec<StateRule> {
+        vec![StateRule::literal(
+            "}",
+            TokenKind::Keyword,
             Transition::Pop,
             0,
         )]
@@ -223,8 +254,6 @@ fn build_js_grammar(
             ident_hook: Some(Box::new(|src, start, end, _, e| {
                 if has_js_call_paren(src, end) || is_js_func_rhs(src, end) {
                     e.emit(start, end, TokenKind::Func);
-                } else {
-                    e.emit(start, end, TokenKind::Property);
                 }
                 (end, Transition::Pop, 0)
             })),
@@ -241,7 +270,12 @@ fn build_js_grammar(
             oper_target: ST_JS_OBJ_EXPR,
             words: Some(Arc::clone(&words)),
             extra_ident_bytes: String::from("$"),
-            ident_hook: Some(make_js_ident_hook(ST_JS_OBJ_VAL, ST_JS_OBJ_EXPR, true)),
+            ident_hook: Some(make_js_ident_hook(
+                ST_JS_OBJ_VAL,
+                ST_JS_OBJ_EXPR,
+                true,
+                typed,
+            )),
             rules: obj_key_rules,
             ..State::new()
         },
@@ -274,32 +308,53 @@ fn build_js_grammar(
             default_kind: TokenKind::String,
             rules: vec![
                 StateRule::literal("`", TokenKind::String, Transition::Pop, 0),
-                StateRule::literal(
-                    "${",
-                    TokenKind::Punctuation,
-                    Transition::Push,
-                    ST_JS_TPL_EXPR,
-                ),
+                StateRule::literal("${", TokenKind::Keyword, Transition::Push, ST_JS_TPL_EXPR),
                 StateRule::escape_rule(TokenKind::Escape),
             ],
             ..State::new()
         },
         // ST_JS_TPL_EXPR (10)
-        make_pair(ST_JS_TPL_EXPR, ST_JS_TPL_VAL, true, close_brace()),
+        make_pair(ST_JS_TPL_EXPR, ST_JS_TPL_VAL, true, tpl_close()),
         // ST_JS_TPL_VAL (11)
-        make_pair(ST_JS_TPL_EXPR, ST_JS_TPL_VAL, false, close_brace()),
+        make_pair(ST_JS_TPL_EXPR, ST_JS_TPL_VAL, false, tpl_close()),
+        // ST_JS_TYPE_NAME (12)
+        State {
+            flags: StateFlags::POP_ON_MISS
+                .with(StateFlags::WHITESPACE)
+                .with(StateFlags::IDENT_ENABLED),
+            words: Some(words),
+            extra_ident_bytes: String::from("$"),
+            ident_hook: Some(Box::new(|src, start, end, wt, e| {
+                let w = &src[start..end];
+                let kind = match wt {
+                    Some(table) => table.lookup(w),
+                    None => TokenKind::Plain,
+                };
+                match kind {
+                    TokenKind::Keyword => e.emit(start, end, TokenKind::Keyword),
+                    TokenKind::Constant => e.emit(start, end, TokenKind::Constant),
+                    _ => e.emit(start, end, TokenKind::Type),
+                }
+                (end, Transition::Pop, 0)
+            })),
+            ..State::new()
+        },
     ];
 
     new_state_grammar(name, states, aliases)
 }
 
-fn make_js_ident_hook(val_state: StateId, expr_state: StateId, obj_key: bool) -> IdentFn {
+fn make_js_ident_hook(
+    val_state: StateId,
+    expr_state: StateId,
+    obj_key: bool,
+    typed: bool,
+) -> IdentFn {
     Box::new(move |src, start, end, words, e| {
         let w = &src[start..end];
         if obj_key {
             if has_js_prop_colon(src, end) {
-                e.emit(start, end, TokenKind::Property);
-                return (end, Transition::Swap, val_state);
+                return (end, Transition::Stay, 0);
             }
             let kw_kind = match words {
                 Some(wt) => wt.lookup(w),
@@ -321,22 +376,28 @@ fn make_js_ident_hook(val_state: StateId, expr_state: StateId, obj_key: bool) ->
             Some(wt) => wt.lookup(w),
             None => TokenKind::Plain,
         };
-        if kind == TokenKind::Keyword && w == "switch" {
+        if kind == TokenKind::Keyword {
             e.emit(start, end, TokenKind::Keyword);
-            return (end, Transition::Push, ST_JS_SWITCH_HEAD);
-        }
-        if kind == TokenKind::Plain {
-            if has_js_call_paren(src, end) || is_js_func_rhs(src, end) {
-                kind = TokenKind::Func;
-            } else if w.as_bytes()[0].is_ascii_uppercase() {
-                kind = classify_upper(w);
+            match w {
+                "switch" => return (end, Transition::Push, ST_JS_SWITCH_HEAD),
+                "class" | "enum" | "extends" | "implements" | "new" | "instanceof" => {
+                    return (end, Transition::Push, ST_JS_TYPE_NAME);
+                }
+                "interface" | "type" | "as" | "satisfies" if typed => {
+                    return (end, Transition::Push, ST_JS_TYPE_NAME);
+                }
+                _ => {}
             }
+            if can_js_keyword_precede_regex(w) {
+                return (end, Transition::Swap, expr_state);
+            }
+            return (end, Transition::Swap, val_state);
+        }
+        if kind == TokenKind::Plain && (has_js_call_paren(src, end) || is_js_func_rhs(src, end)) {
+            kind = TokenKind::Func;
         }
         if kind != TokenKind::Plain {
             e.emit(start, end, kind);
-        }
-        if kind == TokenKind::Keyword && can_js_keyword_precede_regex(w) {
-            return (end, Transition::Swap, expr_state);
         }
         (end, Transition::Swap, val_state)
     })

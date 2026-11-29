@@ -51,21 +51,22 @@ func TSX() *limn.Grammar {
 }
 
 const (
-	stJSExpr       limn.StateID = iota // 0: expression position (/regex/ and <Tag> allowed)
-	stJSVal                            // 1: value position (/ is division, < is comparison)
-	stJSAfterDot                       // 2: after '.'
-	stJSObjKey                         // 3: start of key/statement inside { ... }
-	stJSObjExpr                        // 4: expression inside { ... }
-	stJSObjVal                         // 5: value inside { ... }
-	stJSSwitchHead                     // 6: between 'switch' and '{'
-	stJSSwitchExpr                     // 7: expression inside switch { ... }
-	stJSSwitchVal                      // 8: value inside switch { ... }
-	stJSTemplate                       // 9: inside `...` template literal
-	stJSTplExpr                        // 10: expression inside ${ ... }
-	stJSTplVal                         // 11: value inside ${ ... }
+	stJSExpr          limn.StateID = iota // 0: expression position (/regex/ and <Tag> allowed)
+	stJSVal                               // 1: value position (/ is division, < is comparison)
+	stJSAfterDot                          // 2: after '.'
+	stJSObjKey                            // 3: start of key/statement inside { ... }
+	stJSObjExpr                           // 4: expression inside { ... }
+	stJSObjVal                            // 5: value inside { ... }
+	stJSSwitchHead                        // 6: between 'switch' and '{'
+	stJSSwitchExpr                        // 7: expression inside switch { ... }
+	stJSSwitchVal                         // 8: value inside switch { ... }
+	stJSTemplate                          // 9: inside `...` template literal
+	stJSTplExpr                           // 10: expression inside ${ ... }
+	stJSTplVal                            // 11: value inside ${ ... }
+	stJSTypeName                          // 12: type name after type-intro keyword
 )
 
-func buildJSGrammar(name, keywords, types string, decorators, jsx bool, aliases ...string) *limn.Grammar {
+func buildJSGrammar(name, keywords, types string, typed, jsx bool, aliases ...string) *limn.Grammar {
 	words := buildWordTable(keywords, types, jsConsts, nil, false)
 	var self *limn.Grammar
 
@@ -79,7 +80,7 @@ func buildJSGrammar(name, keywords, types string, decorators, jsx bool, aliases 
 			limn.Literal("...", limn.Punctuation, limn.Stay, 0),
 			limn.LiteralSwapPush(".", limn.Punctuation, valState, stJSAfterDot),
 		}
-		if decorators {
+		if typed {
 			rules = append(rules, limn.PrefixIdent('@', "", limn.Variable))
 		}
 		return rules
@@ -92,6 +93,18 @@ func buildJSGrammar(name, keywords, types string, decorators, jsx bool, aliases 
 		if jsx {
 			rules = append(rules, limn.CustomRule("<", func(src string, pos int, _ bool, e *limn.Emitter) limn.StepResult {
 				return tryJSXTag(src, pos, valState, self, e)
+			}))
+		}
+		return rules
+	}
+
+	addValPrefixRules := func(rules []limn.StateRule, valState limn.StateID) []limn.StateRule {
+		if jsx {
+			rules = append(rules, limn.CustomRule("<", func(src string, pos int, _ bool, e *limn.Emitter) limn.StepResult {
+				if pos+1 < len(src) && src[pos+1] == '/' {
+					return tryJSXTag(src, pos, valState, self, e)
+				}
+				return limn.StepResult{}
 			}))
 		}
 		return rules
@@ -118,6 +131,8 @@ func buildJSGrammar(name, keywords, types string, decorators, jsx bool, aliases 
 		rules = append(rules, commonCommentsAndStrings(valState)...)
 		if isExpr {
 			rules = addExprPrefixRules(rules, valState)
+		} else {
+			rules = addValPrefixRules(rules, valState)
 		}
 		rules = append(rules, groupOpenRules(valState)...)
 		rules = append(rules, closeRules...)
@@ -128,12 +143,7 @@ func buildJSGrammar(name, keywords, types string, decorators, jsx bool, aliases 
 			rules = append(rules, extraVal...)
 		}
 
-		var hook limn.IdentFunc
-		if exprState == stJSObjExpr {
-			hook = makeJSIdentHook(valState, stJSObjExpr, false)
-		} else {
-			hook = makeJSIdentHook(valState, exprState, false)
-		}
+		hook := makeJSIdentHook(valState, exprState, false, typed)
 
 		return limn.State{
 			Whitespace:      true,
@@ -169,10 +179,10 @@ func buildJSGrammar(name, keywords, types string, decorators, jsx bool, aliases 
 		limn.Literal("}", limn.Punctuation, limn.Pop, 0),
 	}
 	tplClose := []limn.StateRule{
-		limn.Literal("}", limn.Punctuation, limn.Pop, 0),
+		limn.Literal("}", limn.Keyword, limn.Pop, 0),
 	}
 
-	states := make([]limn.State, 12)
+	states := make([]limn.State, 13)
 	states[stJSExpr] = makePair(stJSExpr, stJSVal, true, nil, nil, rootClose)
 	states[stJSVal] = makePair(stJSExpr, stJSVal, false, nil, nil, rootClose)
 
@@ -188,8 +198,6 @@ func buildJSGrammar(name, keywords, types string, decorators, jsx bool, aliases 
 		IdentHook: func(src string, start, end int, _ *limn.WordTable, e *limn.Emitter) (int, limn.Transition, limn.StateID) {
 			if hasJSCallParen(src, end) || isJSFuncRHS(src, end) {
 				e.Emit(start, end, limn.Func)
-			} else {
-				e.Emit(start, end, limn.Property)
 			}
 			return end, limn.Pop, 0
 		},
@@ -220,7 +228,7 @@ func buildJSGrammar(name, keywords, types string, decorators, jsx bool, aliases 
 		IdentEnabled:    true,
 		Words:           &words,
 		ExtraIdentBytes: "$",
-		IdentHook:       makeJSIdentHook(stJSObjVal, stJSObjExpr, true),
+		IdentHook:       makeJSIdentHook(stJSObjVal, stJSObjExpr, true, typed),
 		Rules:           objKeyRules,
 	}
 
@@ -244,24 +252,43 @@ func buildJSGrammar(name, keywords, types string, decorators, jsx bool, aliases 
 		Default: limn.String,
 		Rules: []limn.StateRule{
 			limn.Literal("`", limn.String, limn.Pop, 0),
-			limn.Literal("${", limn.Punctuation, limn.Push, stJSTplExpr),
+			limn.Literal("${", limn.Keyword, limn.Push, stJSTplExpr),
 			limn.EscapeRule(limn.Escape),
 		},
 	}
 	states[stJSTplExpr] = makePair(stJSTplExpr, stJSTplVal, true, nil, nil, tplClose)
 	states[stJSTplVal] = makePair(stJSTplExpr, stJSTplVal, false, nil, nil, tplClose)
 
+	states[stJSTypeName] = limn.State{
+		PopOnMiss:       true,
+		Whitespace:      true,
+		IdentEnabled:    true,
+		Words:           &words,
+		ExtraIdentBytes: "$",
+		IdentHook: func(src string, start, end int, wt *limn.WordTable, e *limn.Emitter) (int, limn.Transition, limn.StateID) {
+			w := src[start:end]
+			switch wt.Lookup(w) {
+			case limn.Keyword:
+				e.Emit(start, end, limn.Keyword)
+			case limn.Constant:
+				e.Emit(start, end, limn.Constant)
+			default:
+				e.Emit(start, end, limn.Type)
+			}
+			return end, limn.Pop, 0
+		},
+	}
+
 	self = limn.NewStateGrammar(name, states, aliases...)
 	return self
 }
 
-func makeJSIdentHook(valState, exprState limn.StateID, objKey bool) limn.IdentFunc {
+func makeJSIdentHook(valState, exprState limn.StateID, objKey, typed bool) limn.IdentFunc {
 	return func(src string, start, end int, words *limn.WordTable, e *limn.Emitter) (int, limn.Transition, limn.StateID) {
 		w := src[start:end]
 		if objKey {
 			if hasJSPropColon(src, end) {
-				e.Emit(start, end, limn.Property)
-				return end, limn.Swap, valState
+				return end, limn.Stay, 0
 			}
 			kwKind := words.Lookup(w)
 			if kwKind == limn.Keyword && w == "switch" {
@@ -275,22 +302,28 @@ func makeJSIdentHook(valState, exprState limn.StateID, objKey bool) limn.IdentFu
 		}
 
 		kind := words.Lookup(w)
-		if kind == limn.Keyword && w == "switch" {
+		if kind == limn.Keyword {
 			e.Emit(start, end, limn.Keyword)
-			return end, limn.Push, stJSSwitchHead
-		}
-		if kind == limn.Plain {
-			if hasJSCallParen(src, end) || isJSFuncRHS(src, end) {
-				kind = limn.Func
-			} else if w[0] >= 'A' && w[0] <= 'Z' {
-				kind = limn.ClassifyUpper(w)
+			switch w {
+			case "switch":
+				return end, limn.Push, stJSSwitchHead
+			case "class", "enum", "extends", "implements", "new", "instanceof":
+				return end, limn.Push, stJSTypeName
+			case "interface", "type", "as", "satisfies":
+				if typed {
+					return end, limn.Push, stJSTypeName
+				}
 			}
+			if canJSKeywordPrecedeRegex(w) {
+				return end, limn.Swap, exprState
+			}
+			return end, limn.Swap, valState
+		}
+		if kind == limn.Plain && (hasJSCallParen(src, end) || isJSFuncRHS(src, end)) {
+			kind = limn.Func
 		}
 		if kind != limn.Plain {
 			e.Emit(start, end, kind)
-		}
-		if kind == limn.Keyword && canJSKeywordPrecedeRegex(w) {
-			return end, limn.Swap, exprState
 		}
 		return end, limn.Swap, valState
 	}

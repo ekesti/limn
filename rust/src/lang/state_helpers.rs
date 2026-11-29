@@ -28,6 +28,8 @@ impl CodeFlags {
     pub(super) const TRIPLE_QUOTES: Self = Self(1 << 2);
     pub(super) const ESCAPES: Self = Self(1 << 3);
     pub(super) const FOLD_CASE: Self = Self(1 << 4);
+    pub(super) const ARROW_RETURN_TYPE: Self = Self(1 << 5);
+    pub(super) const MACRO_BANG: Self = Self(1 << 6);
 
     #[must_use]
     pub(super) const fn with(self, other: Self) -> Self {
@@ -41,7 +43,7 @@ impl CodeFlags {
 }
 
 #[allow(dead_code)]
-#[derive(Default)]
+#[derive(Copy, Clone, Default)]
 pub(super) struct CodeConfig {
     pub line_comments: &'static [&'static str],
     pub block_open: &'static str,
@@ -55,10 +57,10 @@ pub(super) struct CodeConfig {
     pub keywords: &'static str,
     pub types: &'static str,
     pub constants: &'static str,
+    pub type_intro_keywords: &'static str,
     pub extra_words: &'static [WordGroup<'static>],
     pub extra_ident: &'static str,
-    pub extra_rules: Vec<StateRule>,
-    pub ident_hook: Option<Arc<IdentFn>>,
+    pub extra_rules: Option<fn() -> Vec<StateRule>>,
 }
 
 #[cfg(any(
@@ -97,8 +99,8 @@ pub(super) fn build_word_table(
     Arc::new(WordTable::new(fold_case, &groups))
 }
 
-#[allow(dead_code)]
-pub(super) fn build_code_grammar(name: &str, mut cfg: CodeConfig, aliases: &[&str]) -> Grammar {
+#[allow(dead_code, clippy::too_many_lines)]
+pub(super) fn build_code_grammar(name: &str, cfg: CodeConfig, aliases: &[&str]) -> Grammar {
     const ST_ROOT: StateId = 0;
     const ST_AFTER_DOT: StateId = 1;
 
@@ -110,12 +112,13 @@ pub(super) fn build_code_grammar(name: &str, mut cfg: CodeConfig, aliases: &[&st
         is_multiline: bool,
     }
 
+    let fold_case = cfg.flags.contains(CodeFlags::FOLD_CASE);
     let words = build_word_table(
         cfg.keywords,
         cfg.types,
         cfg.constants,
         cfg.extra_words,
-        cfg.flags.contains(CodeFlags::FOLD_CASE),
+        fold_case,
     );
 
     let mut is_multi = [false; 256];
@@ -143,6 +146,7 @@ pub(super) fn build_code_grammar(name: &str, mut cfg: CodeConfig, aliases: &[&st
     let mut states = vec![State::new(), State::new()];
 
     let mut interp_expr_state: StateId = 0;
+    let mut interp_nested_state: StateId = 0;
     let mut has_interp = false;
     let mut interp_targets: Vec<InterpTarget> = Vec::new();
     let triple_quotes = cfg.flags.contains(CodeFlags::TRIPLE_QUOTES);
@@ -155,6 +159,8 @@ pub(super) fn build_code_grammar(name: &str, mut cfg: CodeConfig, aliases: &[&st
         if !has_interp {
             has_interp = true;
             interp_expr_state = states.len() as StateId;
+            states.push(State::new());
+            interp_nested_state = states.len() as StateId;
             states.push(State::new());
         }
         if triple_quotes {
@@ -184,61 +190,60 @@ pub(super) fn build_code_grammar(name: &str, mut cfg: CodeConfig, aliases: &[&st
         });
     }
 
-    let build_base_rules =
-        |extra_leading: Vec<StateRule>, extra_cfg: &[StateRule]| -> Vec<StateRule> {
-            let mut rules = extra_leading;
-            rules.extend(extra_cfg.iter().cloned());
+    let has_type_intro = !cfg.type_intro_keywords.is_empty();
+    let type_intro_words = has_type_intro.then(|| {
+        Arc::new(WordTable::new(
+            fold_case,
+            &[WordGroup {
+                kind: TokenKind::Keyword,
+                words: cfg.type_intro_keywords,
+            }],
+        ))
+    });
 
-            let todo = cfg.flags.contains(CodeFlags::TODO);
-            for &lc in cfg.line_comments {
-                if !lc.is_empty() {
-                    rules.push(StateRule::line_comment(lc, todo));
-                }
-            }
-            if !cfg.block_open.is_empty() {
-                let mut cflags = CommentFlags::NONE;
-                if cfg.flags.contains(CodeFlags::NESTED_COMMENTS) {
-                    cflags = cflags.with(CommentFlags::NESTED);
-                }
-                if todo {
-                    cflags = cflags.with(CommentFlags::TODO);
-                }
-                rules.push(StateRule::block_comment(
-                    cfg.block_open,
-                    cfg.block_close,
-                    cflags,
-                ));
-            }
+    let arrow_return_type = cfg.flags.contains(CodeFlags::ARROW_RETURN_TYPE);
+    let macro_bang = cfg.flags.contains(CodeFlags::MACRO_BANG);
+    let has_type_expect = has_type_intro || arrow_return_type;
 
-            if triple_quotes {
-                for &q in cfg.quotes.as_bytes() {
-                    if is_interp[q as usize] {
-                        for it in &interp_targets {
-                            if it.quote == q && it.triple {
-                                rules.push(StateRule::literal(
-                                    &it.close_delim,
-                                    TokenKind::String,
-                                    Transition::Push,
-                                    it.str_state_id,
-                                ));
-                            }
-                        }
-                    } else {
-                        let mut qflags = QuoteFlags::NONE;
-                        if is_raw[q as usize] {
-                            qflags = qflags.with(QuoteFlags::RAW);
-                        }
-                        if escapes {
-                            qflags = qflags.with(QuoteFlags::ESCAPES);
-                        }
-                        rules.push(StateRule::triple_quoted_string(q, qflags));
-                    }
-                }
+    let mut st_type_expect: StateId = 0;
+    if has_type_expect {
+        st_type_expect = states.len() as StateId;
+        states.push(State::new());
+    }
+
+    let extra_rules_fn = cfg.extra_rules;
+    let build_base_rules = |extra_leading: Vec<StateRule>| -> Vec<StateRule> {
+        let mut rules = extra_leading;
+        if let Some(make_extra) = extra_rules_fn {
+            rules.extend(make_extra());
+        }
+
+        let todo = cfg.flags.contains(CodeFlags::TODO);
+        for &lc in cfg.line_comments {
+            if !lc.is_empty() {
+                rules.push(StateRule::line_comment(lc, todo));
             }
+        }
+        if !cfg.block_open.is_empty() {
+            let mut cflags = CommentFlags::NONE;
+            if cfg.flags.contains(CodeFlags::NESTED_COMMENTS) {
+                cflags = cflags.with(CommentFlags::NESTED);
+            }
+            if todo {
+                cflags = cflags.with(CommentFlags::TODO);
+            }
+            rules.push(StateRule::block_comment(
+                cfg.block_open,
+                cfg.block_close,
+                cflags,
+            ));
+        }
+
+        if triple_quotes {
             for &q in cfg.quotes.as_bytes() {
                 if is_interp[q as usize] {
                     for it in &interp_targets {
-                        if it.quote == q && !it.triple {
+                        if it.quote == q && it.triple {
                             rules.push(StateRule::literal(
                                 &it.close_delim,
                                 TokenKind::String,
@@ -249,39 +254,113 @@ pub(super) fn build_code_grammar(name: &str, mut cfg: CodeConfig, aliases: &[&st
                     }
                 } else {
                     let mut qflags = QuoteFlags::NONE;
-                    if is_multi[q as usize] {
-                        qflags = qflags.with(QuoteFlags::MULTILINE);
-                    }
                     if is_raw[q as usize] {
                         qflags = qflags.with(QuoteFlags::RAW);
                     }
                     if escapes {
                         qflags = qflags.with(QuoteFlags::ESCAPES);
                     }
-                    rules.push(StateRule::quoted_string(q, qflags));
+                    rules.push(StateRule::triple_quoted_string(q, qflags));
                 }
             }
+        }
+        for &q in cfg.quotes.as_bytes() {
+            if is_interp[q as usize] {
+                for it in &interp_targets {
+                    if it.quote == q && !it.triple {
+                        rules.push(StateRule::literal(
+                            &it.close_delim,
+                            TokenKind::String,
+                            Transition::Push,
+                            it.str_state_id,
+                        ));
+                    }
+                }
+            } else {
+                let mut qflags = QuoteFlags::NONE;
+                if is_multi[q as usize] {
+                    qflags = qflags.with(QuoteFlags::MULTILINE);
+                }
+                if is_raw[q as usize] {
+                    qflags = qflags.with(QuoteFlags::RAW);
+                }
+                if escapes {
+                    qflags = qflags.with(QuoteFlags::ESCAPES);
+                }
+                rules.push(StateRule::quoted_string(q, qflags));
+            }
+        }
 
+        if arrow_return_type {
             rules.push(StateRule::literal(
-                "...",
-                TokenKind::Punctuation,
-                Transition::Stay,
-                0,
-            ));
-            rules.push(StateRule::literal(
-                "..",
-                TokenKind::Punctuation,
-                Transition::Stay,
-                0,
-            ));
-            rules.push(StateRule::literal(
-                ".",
-                TokenKind::Punctuation,
+                "->",
+                TokenKind::Operator,
                 Transition::Push,
-                ST_AFTER_DOT,
+                st_type_expect,
             ));
-            rules
-        };
+        }
+
+        rules.push(StateRule::literal(
+            "...",
+            TokenKind::Punctuation,
+            Transition::Stay,
+            0,
+        ));
+        rules.push(StateRule::literal(
+            "..",
+            TokenKind::Punctuation,
+            Transition::Stay,
+            0,
+        ));
+        rules.push(StateRule::literal(
+            ".",
+            TokenKind::Punctuation,
+            Transition::Push,
+            ST_AFTER_DOT,
+        ));
+        rules
+    };
+
+    let make_root_hook = || -> Option<IdentFn> {
+        if !has_type_expect && !macro_bang {
+            return None;
+        }
+        let type_intro = type_intro_words.as_ref().map(Arc::clone);
+        Some(Box::new(move |src, start, end, wt, e| {
+            let bytes = src.as_bytes();
+            if macro_bang
+                && end < bytes.len()
+                && bytes[end] == b'!'
+                && (end + 1 >= bytes.len() || bytes[end + 1] != b'=')
+            {
+                e.emit(start, end + 1, TokenKind::Func);
+                return (end + 1, Transition::Stay, 0);
+            }
+            let w = &src[start..end];
+            let kind = match wt {
+                Some(table) => table.lookup(w),
+                None => TokenKind::Plain,
+            };
+            match kind {
+                TokenKind::Keyword => {
+                    e.emit(start, end, TokenKind::Keyword);
+                    if let Some(intro) = type_intro.as_ref()
+                        && intro.lookup(w) == TokenKind::Keyword
+                    {
+                        return (end, Transition::Push, st_type_expect);
+                    }
+                }
+                TokenKind::Type | TokenKind::Constant => {
+                    e.emit(start, end, kind);
+                }
+                TokenKind::Plain if has_call_paren(src, end) => {
+                    e.emit(start, end, TokenKind::Func);
+                }
+                _ => {}
+            }
+            (end, Transition::Stay, 0)
+        }))
+    };
 
     let root_flags = StateFlags::WHITESPACE
         .with(StateFlags::NUMBERS)
@@ -289,27 +368,14 @@ pub(super) fn build_code_grammar(name: &str, mut cfg: CodeConfig, aliases: &[&st
         .with(StateFlags::PUNCT)
         .with(StateFlags::OPERATORS)
         .with(StateFlags::IDENT_ENABLED)
-        .with(StateFlags::IDENT_CALLS)
-        .with(StateFlags::IDENT_UPPER_TYPES);
-
-    let extra_rules = core::mem::take(&mut cfg.extra_rules);
-    let root_hook: Option<IdentFn> = cfg.ident_hook.as_ref().map(|hook| {
-        let hook = Arc::clone(hook);
-        Box::new(
-            move |src: &str,
-                  start: usize,
-                  end: usize,
-                  wt: Option<&WordTable>,
-                  e: &mut Emitter<'_>| { hook(src, start, end, wt, e) },
-        ) as IdentFn
-    });
+        .with(StateFlags::IDENT_CALLS);
 
     states[ST_ROOT as usize] = State {
         flags: root_flags,
         words: Some(Arc::clone(&words)),
         extra_ident_bytes: cfg.extra_ident.to_owned(),
-        ident_hook: root_hook,
-        rules: build_base_rules(Vec::new(), &extra_rules),
+        ident_hook: make_root_hook(),
+        rules: build_base_rules(Vec::new()),
         ..State::new()
     };
 
@@ -321,8 +387,6 @@ pub(super) fn build_code_grammar(name: &str, mut cfg: CodeConfig, aliases: &[&st
         ident_hook: Some(Box::new(|src, start, end, _, e| {
             if has_call_paren(src, end) {
                 e.emit(start, end, TokenKind::Func);
-            } else {
-                e.emit(start, end, TokenKind::Property);
             }
             (end, Transition::Pop, 0)
         })),
@@ -330,45 +394,64 @@ pub(super) fn build_code_grammar(name: &str, mut cfg: CodeConfig, aliases: &[&st
     };
 
     if has_interp {
-        let brace_rules = if cfg.interp == InterpKind::BackslashParen {
-            vec![
-                StateRule::literal(
-                    "(",
-                    TokenKind::Punctuation,
-                    Transition::Push,
-                    interp_expr_state,
-                ),
-                StateRule::literal(")", TokenKind::Punctuation, Transition::Pop, 0),
-            ]
+        let (expr_brace_rules, nested_brace_rules) = if cfg.interp == InterpKind::BackslashParen {
+            (
+                vec![
+                    StateRule::literal(
+                        "(",
+                        TokenKind::Punctuation,
+                        Transition::Push,
+                        interp_nested_state,
+                    ),
+                    StateRule::literal(")", TokenKind::Keyword, Transition::Pop, 0),
+                ],
+                vec![
+                    StateRule::literal(
+                        "(",
+                        TokenKind::Punctuation,
+                        Transition::Push,
+                        interp_nested_state,
+                    ),
+                    StateRule::literal(")", TokenKind::Punctuation, Transition::Pop, 0),
+                ],
+            )
         } else {
-            vec![
-                StateRule::literal(
-                    "{",
-                    TokenKind::Punctuation,
-                    Transition::Push,
-                    interp_expr_state,
-                ),
-                StateRule::literal("}", TokenKind::Punctuation, Transition::Pop, 0),
-            ]
+            (
+                vec![
+                    StateRule::literal(
+                        "{",
+                        TokenKind::Punctuation,
+                        Transition::Push,
+                        interp_nested_state,
+                    ),
+                    StateRule::literal("}", TokenKind::Keyword, Transition::Pop, 0),
+                ],
+                vec![
+                    StateRule::literal(
+                        "{",
+                        TokenKind::Punctuation,
+                        Transition::Push,
+                        interp_nested_state,
+                    ),
+                    StateRule::literal("}", TokenKind::Punctuation, Transition::Pop, 0),
+                ],
+            )
         };
-
-        let expr_hook: Option<IdentFn> = cfg.ident_hook.as_ref().map(|hook| {
-            let hook = Arc::clone(hook);
-            Box::new(
-                move |src: &str,
-                      start: usize,
-                      end: usize,
-                      wt: Option<&WordTable>,
-                      e: &mut Emitter<'_>| { hook(src, start, end, wt, e) },
-            ) as IdentFn
-        });
 
         states[interp_expr_state as usize] = State {
             flags: root_flags,
-            words: Some(words),
+            words: Some(Arc::clone(&words)),
             extra_ident_bytes: cfg.extra_ident.to_owned(),
-            ident_hook: expr_hook,
-            rules: build_base_rules(brace_rules, &extra_rules),
+            ident_hook: make_root_hook(),
+            rules: build_base_rules(expr_brace_rules),
+            ..State::new()
+        };
+        states[interp_nested_state as usize] = State {
+            flags: root_flags,
+            words: Some(Arc::clone(&words)),
+            extra_ident_bytes: cfg.extra_ident.to_owned(),
+            ident_hook: make_root_hook(),
+            rules: build_base_rules(nested_brace_rules),
             ..State::new()
         };
 
@@ -390,19 +473,19 @@ pub(super) fn build_code_grammar(name: &str, mut cfg: CodeConfig, aliases: &[&st
             match cfg.interp {
                 InterpKind::DollarBrace => str_rules.push(StateRule::literal(
                     "${",
-                    TokenKind::Punctuation,
+                    TokenKind::Keyword,
                     Transition::Push,
                     interp_expr_state,
                 )),
                 InterpKind::HashBrace => str_rules.push(StateRule::literal(
                     "#{",
-                    TokenKind::Punctuation,
+                    TokenKind::Keyword,
                     Transition::Push,
                     interp_expr_state,
                 )),
                 InterpKind::BackslashParen => str_rules.push(StateRule::literal(
                     "\\(",
-                    TokenKind::Punctuation,
+                    TokenKind::Keyword,
                     Transition::Push,
                     interp_expr_state,
                 )),
@@ -417,6 +500,30 @@ pub(super) fn build_code_grammar(name: &str, mut cfg: CodeConfig, aliases: &[&st
                 ..State::new()
             };
         }
+    }
+
+    if has_type_expect {
+        states[st_type_expect as usize] = State {
+            flags: StateFlags::POP_ON_MISS
+                .with(StateFlags::WHITESPACE)
+                .with(StateFlags::IDENT_ENABLED),
+            words: Some(words),
+            extra_ident_bytes: cfg.extra_ident.to_owned(),
+            ident_hook: Some(Box::new(|src, start, end, wt, e| {
+                let w = &src[start..end];
+                let kind = match wt {
+                    Some(table) => table.lookup(w),
+                    None => TokenKind::Plain,
+                };
+                match kind {
+                    TokenKind::Keyword => e.emit(start, end, TokenKind::Keyword),
+                    TokenKind::Constant => e.emit(start, end, TokenKind::Constant),
+                    _ => e.emit(start, end, TokenKind::Type),
+                }
+                (end, Transition::Pop, 0)
+            })),
+            ..State::new()
+        };
     }
 
     new_state_grammar(name, states, aliases)

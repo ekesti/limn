@@ -234,9 +234,10 @@ pub fn detect(mut src: &str) -> &'static str {
             {
                 scores[Lang::Yaml as usize] += 14;
             }
-            if let Some(eq) = find_byte(line, b'=')
-                && eq > 0
-                && is_simple_key(trim_ascii_bytes(&line[..eq]))
+            let eq = find_byte(line, b'=');
+            if let Some(eq_pos) = eq
+                && eq_pos > 0
+                && is_simple_key(trim_ascii_bytes(&line[..eq_pos]))
             {
                 if line.iter().any(|&b| matches!(b, b'"' | b'\'' | b'[')) {
                     scores[Lang::Toml as usize] += 8;
@@ -247,10 +248,7 @@ pub fn detect(mut src: &str) -> &'static str {
             if find_bytes(line, b"\":").is_some() {
                 scores[Lang::Json as usize] += 8;
             }
-            if find_byte(line, b';').is_some()
-                && find_byte(line, b'=').is_some()
-                && find_byte(line, b'{').is_none()
-            {
+            if eq.is_some() && find_byte(line, b';').is_some() && find_byte(line, b'{').is_none() {
                 scores[Lang::Nix as usize] += 8;
             }
         }

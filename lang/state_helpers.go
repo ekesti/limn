@@ -12,26 +12,28 @@ const (
 )
 
 type codeConfig struct {
-	lineComments    []string
-	blockOpen       string
-	blockClose      string
-	nestedComments  bool
-	todo            bool
-	quotes          string
-	multiLineQuotes string
-	rawQuotes       string
-	tripleQuotes    bool
-	escapes         bool
-	interp          interpKind
-	interpQuotes    string
-	keywords        string
-	types           string
-	constants       string
-	extraWords      []limn.WordGroup
-	foldCase        bool
-	extraIdent      string
-	extraRules      []limn.StateRule
-	identHook       limn.IdentFunc
+	lineComments      []string
+	blockOpen         string
+	blockClose        string
+	nestedComments    bool
+	todo              bool
+	quotes            string
+	multiLineQuotes   string
+	rawQuotes         string
+	tripleQuotes      bool
+	escapes           bool
+	interp            interpKind
+	interpQuotes      string
+	keywords          string
+	types             string
+	constants         string
+	typeIntroKeywords string
+	arrowReturnType   bool
+	macroBang         bool
+	extraWords        []limn.WordGroup
+	foldCase          bool
+	extraIdent        string
+	extraRules        []limn.StateRule
 }
 
 func buildWordTable(keywords, types, constants string, extra []limn.WordGroup, foldCase bool) limn.WordTable {
@@ -80,7 +82,7 @@ func buildCodeGrammar(name string, cfg codeConfig, aliases ...string) *limn.Gram
 	// Placeholder for stRoot (0) and stAfterDot (1); appended below once interp states are allocated.
 	states = append(states, limn.State{}, limn.State{})
 
-	var interpExprState limn.StateID
+	var interpExprState, interpNestedState limn.StateID
 	hasInterp := false
 	type interpTarget struct {
 		quote       byte
@@ -99,6 +101,8 @@ func buildCodeGrammar(name string, cfg codeConfig, aliases ...string) *limn.Gram
 		if !hasInterp {
 			hasInterp = true
 			interpExprState = limn.StateID(len(states))
+			states = append(states, limn.State{})
+			interpNestedState = limn.StateID(len(states))
 			states = append(states, limn.State{})
 		}
 		if cfg.tripleQuotes {
@@ -121,6 +125,22 @@ func buildCodeGrammar(name string, cfg codeConfig, aliases ...string) *limn.Gram
 			closeDelim:  string(q),
 			isMultiline: isMulti[q],
 		})
+	}
+
+	hasTypeIntro := cfg.typeIntroKeywords != ""
+	var typeIntroWords limn.WordTable
+	if hasTypeIntro {
+		typeIntroWords = limn.NewWordTable(cfg.foldCase, limn.WordGroup{
+			Kind:  limn.Keyword,
+			Words: cfg.typeIntroKeywords,
+		})
+	}
+
+	hasTypeExpect := hasTypeIntro || cfg.arrowReturnType
+	var stTypeExpect limn.StateID
+	if hasTypeExpect {
+		stTypeExpect = limn.StateID(len(states))
+		states = append(states, limn.State{})
 	}
 
 	buildBaseRules := func(extraLeading []limn.StateRule) []limn.StateRule {
@@ -166,6 +186,10 @@ func buildCodeGrammar(name string, cfg codeConfig, aliases ...string) *limn.Gram
 			}
 		}
 
+		if cfg.arrowReturnType {
+			rules = append(rules, limn.Literal("->", limn.Operator, limn.Push, stTypeExpect))
+		}
+
 		rules = append(rules,
 			limn.Literal("...", limn.Punctuation, limn.Stay, 0),
 			limn.Literal("..", limn.Punctuation, limn.Stay, 0),
@@ -177,10 +201,34 @@ func buildCodeGrammar(name string, cfg codeConfig, aliases ...string) *limn.Gram
 	dotIdentHook := func(src string, start, end int, _ *limn.WordTable, e *limn.Emitter) (int, limn.Transition, limn.StateID) {
 		if limn.HasCallParen(src, end) {
 			e.Emit(start, end, limn.Func)
-		} else {
-			e.Emit(start, end, limn.Property)
 		}
 		return end, limn.Pop, 0
+	}
+
+	var rootIdentHook limn.IdentFunc
+	if hasTypeExpect || cfg.macroBang {
+		rootIdentHook = func(src string, start, end int, wt *limn.WordTable, e *limn.Emitter) (int, limn.Transition, limn.StateID) {
+			if cfg.macroBang && end < len(src) && src[end] == '!' && (end+1 >= len(src) || src[end+1] != '=') {
+				e.Emit(start, end+1, limn.Func)
+				return end + 1, limn.Stay, 0
+			}
+			w := src[start:end]
+			kind := wt.Lookup(w)
+			switch kind {
+			case limn.Keyword:
+				e.Emit(start, end, limn.Keyword)
+				if hasTypeIntro && typeIntroWords.Lookup(w) == limn.Keyword {
+					return end, limn.Push, stTypeExpect
+				}
+			case limn.Type, limn.Constant:
+				e.Emit(start, end, kind)
+			case limn.Plain:
+				if limn.HasCallParen(src, end) {
+					e.Emit(start, end, limn.Func)
+				}
+			}
+			return end, limn.Stay, 0
+		}
 	}
 
 	states[stRoot] = limn.State{
@@ -193,8 +241,7 @@ func buildCodeGrammar(name string, cfg codeConfig, aliases ...string) *limn.Gram
 		Words:           &words,
 		ExtraIdentBytes: cfg.extraIdent,
 		IdentCalls:      true,
-		IdentUpperTypes: true,
-		IdentHook:       cfg.identHook,
+		IdentHook:       rootIdentHook,
 		Rules:           buildBaseRules(nil),
 	}
 
@@ -207,15 +254,23 @@ func buildCodeGrammar(name string, cfg codeConfig, aliases ...string) *limn.Gram
 	}
 
 	if hasInterp {
-		var braceRules []limn.StateRule
+		var exprBraceRules, nestedBraceRules []limn.StateRule
 		if cfg.interp == interpBackslashParen {
-			braceRules = []limn.StateRule{
-				limn.Literal("(", limn.Punctuation, limn.Push, interpExprState),
+			exprBraceRules = []limn.StateRule{
+				limn.Literal("(", limn.Punctuation, limn.Push, interpNestedState),
+				limn.Literal(")", limn.Keyword, limn.Pop, 0),
+			}
+			nestedBraceRules = []limn.StateRule{
+				limn.Literal("(", limn.Punctuation, limn.Push, interpNestedState),
 				limn.Literal(")", limn.Punctuation, limn.Pop, 0),
 			}
 		} else {
-			braceRules = []limn.StateRule{
-				limn.Literal("{", limn.Punctuation, limn.Push, interpExprState),
+			exprBraceRules = []limn.StateRule{
+				limn.Literal("{", limn.Punctuation, limn.Push, interpNestedState),
+				limn.Literal("}", limn.Keyword, limn.Pop, 0),
+			}
+			nestedBraceRules = []limn.StateRule{
+				limn.Literal("{", limn.Punctuation, limn.Push, interpNestedState),
 				limn.Literal("}", limn.Punctuation, limn.Pop, 0),
 			}
 		}
@@ -230,9 +285,21 @@ func buildCodeGrammar(name string, cfg codeConfig, aliases ...string) *limn.Gram
 			Words:           &words,
 			ExtraIdentBytes: cfg.extraIdent,
 			IdentCalls:      true,
-			IdentUpperTypes: true,
-			IdentHook:       cfg.identHook,
-			Rules:           buildBaseRules(braceRules),
+			IdentHook:       rootIdentHook,
+			Rules:           buildBaseRules(exprBraceRules),
+		}
+		states[interpNestedState] = limn.State{
+			Whitespace:      true,
+			Numbers:         true,
+			LeadingDotNum:   true,
+			Punct:           true,
+			Operators:       true,
+			IdentEnabled:    true,
+			Words:           &words,
+			ExtraIdentBytes: cfg.extraIdent,
+			IdentCalls:      true,
+			IdentHook:       rootIdentHook,
+			Rules:           buildBaseRules(nestedBraceRules),
 		}
 
 		for _, it := range interpTargets {
@@ -243,11 +310,11 @@ func buildCodeGrammar(name string, cfg codeConfig, aliases ...string) *limn.Gram
 			}
 			switch cfg.interp {
 			case interpDollarBrace:
-				strRules = append(strRules, limn.Literal("${", limn.Punctuation, limn.Push, interpExprState))
+				strRules = append(strRules, limn.Literal("${", limn.Keyword, limn.Push, interpExprState))
 			case interpHashBrace:
-				strRules = append(strRules, limn.Literal("#{", limn.Punctuation, limn.Push, interpExprState))
+				strRules = append(strRules, limn.Literal("#{", limn.Keyword, limn.Push, interpExprState))
 			case interpBackslashParen:
-				strRules = append(strRules, limn.Literal("\\(", limn.Punctuation, limn.Push, interpExprState))
+				strRules = append(strRules, limn.Literal("\\(", limn.Keyword, limn.Push, interpExprState))
 			}
 			if cfg.escapes {
 				strRules = append(strRules, limn.EscapeRule(limn.Escape))
@@ -256,6 +323,28 @@ func buildCodeGrammar(name string, cfg codeConfig, aliases ...string) *limn.Gram
 				Default: limn.String,
 				Rules:   strRules,
 			}
+		}
+	}
+
+	if hasTypeExpect {
+		states[stTypeExpect] = limn.State{
+			PopOnMiss:       true,
+			Whitespace:      true,
+			IdentEnabled:    true,
+			Words:           &words,
+			ExtraIdentBytes: cfg.extraIdent,
+			IdentHook: func(src string, start, end int, wt *limn.WordTable, e *limn.Emitter) (int, limn.Transition, limn.StateID) {
+				w := src[start:end]
+				switch wt.Lookup(w) {
+				case limn.Keyword:
+					e.Emit(start, end, limn.Keyword)
+				case limn.Constant:
+					e.Emit(start, end, limn.Constant)
+				default:
+					e.Emit(start, end, limn.Type)
+				}
+				return end, limn.Pop, 0
+			},
 		}
 	}
 

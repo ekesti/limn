@@ -19,7 +19,6 @@ struct WordSlot {
 pub struct WordTable {
     blob: Box<str>,
     slots: Box<[WordSlot]>,
-    mask: u32,
     len_mask: [u32; 256],
     max_len: usize,
     fold_case: bool,
@@ -54,7 +53,6 @@ impl WordTable {
             return Self {
                 blob: Box::from(""),
                 slots: Box::default(),
-                mask: 0,
                 len_mask: [0; 256],
                 max_len: 0,
                 fold_case,
@@ -104,7 +102,6 @@ impl WordTable {
         Self {
             blob: sb.into_boxed_str(),
             slots: slots.into_boxed_slice(),
-            mask,
             len_mask,
             max_len,
             fold_case,
@@ -132,13 +129,19 @@ impl WordTable {
         self.lookup_slow(bytes)
     }
 
+    #[inline]
     fn lookup_slow(&self, bytes: &[u8]) -> TokenKind {
+        let slots = &*self.slots;
+        if slots.is_empty() {
+            return TokenKind::Plain;
+        }
         let n = bytes.len();
-        let h = hash_word3(bytes, self.fold_case);
+        let mask = slots.len() - 1;
+        let h = hash_word3(bytes, self.fold_case) as usize;
         let blob = self.blob.as_bytes();
-        let mut idx = h & self.mask;
+        let mut idx = h & mask;
         loop {
-            let s = self.slots[idx as usize];
+            let s = slots[idx & mask];
             if s.len == 0 {
                 return TokenKind::Plain;
             }
@@ -154,7 +157,7 @@ impl WordTable {
                     return s.kind;
                 }
             }
-            idx = (idx + 1) & self.mask;
+            idx = (idx + 1) & mask;
         }
     }
 }

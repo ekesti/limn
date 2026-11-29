@@ -180,7 +180,7 @@ func TestCodeEdgeCases(t *testing.T) {
 		t.Errorf("Rust range 0..10 unexpected: 0=%v ..=%v 10=%v", rsKinds["0"], rsKinds[".."], rsKinds["10"])
 	}
 
-	// 3. Dot member access avoids keyword mis-highlighting.
+	// 3. Dot member access avoids keyword mis-highlighting and emits Plain (Option B).
 	dotSrc := `obj.type = req.delete()`
 	dotKinds := map[string]limn.TokenKind{}
 	for _, tok := range reg.Tokenize(dotSrc, "js") {
@@ -188,8 +188,8 @@ func TestCodeEdgeCases(t *testing.T) {
 			dotKinds[tok.Text(dotSrc)] = tok.Kind
 		}
 	}
-	if dotKinds["type"] != limn.Property {
-		t.Errorf("obj.type -> %v, want Property", dotKinds["type"])
+	if kind, ok := dotKinds["type"]; ok {
+		t.Errorf("obj.type -> %v, want Plain", kind)
 	}
 	if dotKinds["delete"] != limn.Func {
 		t.Errorf("req.delete() -> %v, want Func", dotKinds["delete"])
@@ -218,75 +218,165 @@ func TestCodeEdgeCases(t *testing.T) {
 		t.Errorf("expected TODO inside comment to be highlighted as Error")
 	}
 
-	// 6. JS/TS arrow functions, optional chaining calls, and object/interface property keys.
-	assertToken := func(langName, src, text string, want limn.TokenKind) {
+	// 6. JS/TS arrow functions, optional chaining calls, Option B Plain keys/props, and syntactic types.
+	kindAtOffset := func(langName, src string, start, end int) limn.TokenKind {
 		t.Helper()
 		for _, tok := range reg.Tokenize(src, langName) {
-			if tok.Text(src) == text {
-				if tok.Kind != want {
-					t.Errorf("%s %q -> %q got %v, want %v", langName, src, text, tok.Kind, want)
-				}
-				return
+			if int(tok.Start) <= start && int(tok.End) >= end {
+				return tok.Kind
 			}
 		}
-		t.Errorf("%s %q: token %q not found", langName, src, text)
+		t.Fatalf("%s %q: no token covering [%d,%d) %q", langName, src, start, end, src[start:end])
+		return limn.Plain
+	}
+	assertSpan := func(langName, src, needle string, want limn.TokenKind) {
+		t.Helper()
+		idx := strings.Index(src, needle)
+		if idx < 0 {
+			t.Fatalf("%s %q: needle %q not found", langName, src, needle)
+		}
+		if got := kindAtOffset(langName, src, idx, idx+len(needle)); got != want {
+			t.Errorf("%s %q -> %q got %v, want %v", langName, src, needle, got, want)
+		}
 	}
 
 	arrowSrc := `const format = (x) => obj.return + obj.default;`
-	assertToken("js", arrowSrc, "format", limn.Func)
-	assertToken("js", arrowSrc, "=>", limn.Keyword)
-	assertToken("js", arrowSrc, "return", limn.Property)
-	assertToken("js", arrowSrc, "default", limn.Property)
+	assertSpan("js", arrowSrc, "format", limn.Func)
+	assertSpan("js", arrowSrc, "=>", limn.Keyword)
+	assertSpan("js", arrowSrc, "return", limn.Plain)
+	assertSpan("js", arrowSrc, "default", limn.Plain)
 
-	objToks := reg.Tokenize(`const cfg = { a: 1, default: 2, method() {}, default() {} };`, "js")
-	var gotCfg []string
-	for _, tok := range objToks {
-		t2 := tok.Text(`const cfg = { a: 1, default: 2, method() {}, default() {} };`)
-		if t2 == "a" || t2 == "default" || t2 == "method" {
-			gotCfg = append(gotCfg, t2+":"+tok.Kind.String())
-		}
+	objSrc := `const cfg = { a: 1, default: 2, method() {}, default() {} };`
+	aOff := strings.Index(objSrc, "a: 1")
+	if got := kindAtOffset("js", objSrc, aOff, aOff+1); got != limn.Plain {
+		t.Errorf("JS object key 'a' = %v, want Plain", got)
 	}
-	wantCfg := "a:prop default:prop method:func default:func"
-	if strings.Join(gotCfg, " ") != wantCfg {
-		t.Errorf("JS object keys/methods = %q, want %q", strings.Join(gotCfg, " "), wantCfg)
+	firstDef := strings.Index(objSrc, "default: 2")
+	secondDef := strings.Index(objSrc, "default() {}")
+	if got := kindAtOffset("js", objSrc, firstDef, firstDef+len("default")); got != limn.Plain {
+		t.Errorf("JS object key 'default' = %v, want Plain", got)
+	}
+	assertSpan("js", objSrc, "method", limn.Func)
+	if got := kindAtOffset("js", objSrc, secondDef, secondDef+len("default")); got != limn.Func {
+		t.Errorf("JS object method 'default()' = %v, want Func", got)
 	}
 
 	fnForms := `const f1 = async (a, b) => a; const f2 = x => x; const f3 = function() {}; const n = (a + b) * 2; fn?.();`
-	assertToken("js", fnForms, "f1", limn.Func)
-	assertToken("js", fnForms, "f2", limn.Func)
-	assertToken("js", fnForms, "f3", limn.Func)
-	assertToken("js", fnForms, " n ", limn.Plain)
-	assertToken("js", fnForms, "fn", limn.Func)
+	assertSpan("js", fnForms, "f1", limn.Func)
+	assertSpan("js", fnForms, "f2", limn.Func)
+	assertSpan("js", fnForms, "f3", limn.Func)
+	assertSpan("js", fnForms, " n ", limn.Plain)
+	assertSpan("js", fnForms, "fn", limn.Func)
 
 	tsSrc := `const id = <T>(x: T): T => x; interface C { default?: boolean; }`
-	assertToken("ts", tsSrc, "id", limn.Func)
-	assertToken("ts", tsSrc, "default", limn.Property)
+	assertSpan("ts", tsSrc, "id", limn.Func)
+	assertSpan("ts", tsSrc, "C", limn.Type)
+	assertSpan("ts", tsSrc, "default", limn.Plain)
+	assertSpan("ts", tsSrc, "boolean", limn.Type)
 
-	assertToken("js", `switch (x) { case 1: break; default: break; }`, "default", limn.Keyword)
+	wrapSrc := `const wrap = async <T>(x: T): Promise<T> => x;`
+	assertSpan("ts", wrapSrc, "wrap", limn.Func)
+	assertSpan("ts", wrapSrc, "async", limn.Keyword)
+	assertSpan("ts", wrapSrc, "=>", limn.Keyword)
+
+	tsxSrc := `interface Props { count: number; ok: boolean } const Counter = ({ count, ok }: Props) => (<Button disabled={count < 0} label="inc">{ok ? count + 1 : 0}</Button>);`
+	assertSpan("tsx", tsxSrc, "Props", limn.Type)
+	assertSpan("tsx", tsxSrc, "Counter", limn.Func)
+	assertSpan("tsx", tsxSrc, "Button", limn.Type)
+	closeBtn := strings.LastIndex(tsxSrc, "Button")
+	if got := kindAtOffset("tsx", tsxSrc, closeBtn, closeBtn+len("Button")); got != limn.Type {
+		t.Errorf("tsx closing </Button> = %v, want Type", got)
+	}
+	assertSpan("tsx", tsxSrc, "disabled", limn.Property)
+	assertSpan("tsx", tsxSrc, "label", limn.Property)
+	ltPos := strings.Index(tsxSrc, "< 0")
+	if got := kindAtOffset("tsx", tsxSrc, ltPos, ltPos+1); got != limn.Operator {
+		t.Errorf("tsx 'count < 0' '<' = %v, want Operator", got)
+	}
+
+	assertSpan("js", `switch (x) { case 1: break; default: break; }`, "default", limn.Keyword)
 
 	ternarySrc := `function f(a: number, b: string) { return cond ? a : b; }`
-	assertToken("ts", ternarySrc, "a", limn.Plain)
-	assertToken("ts", ternarySrc, " b", limn.Plain)
+	tA := strings.Index(ternarySrc, " ? a :") + 3
+	if got := kindAtOffset("ts", ternarySrc, tA, tA+1); got != limn.Plain {
+		t.Errorf("ts ternary 'a' = %v, want Plain", got)
+	}
+	tB := strings.Index(ternarySrc, " : b;") + 3
+	if got := kindAtOffset("ts", ternarySrc, tB, tB+1); got != limn.Plain {
+		t.Errorf("ts ternary 'b' = %v, want Plain", got)
+	}
 
-	// Nested template literals and false-positive arrow guards.
-	nestedTpl := "const s = `a ${`b ${1 + 2}`} c`;"
-	assertToken("js", nestedTpl, "1", limn.Number)
-	assertToken("js", nestedTpl, "2", limn.Number)
+	tsTernary := `const r = ok ? foo : bar;`
+	assertSpan("ts", tsTernary, "foo", limn.Plain)
+	assertSpan("ts", tsTernary, "bar", limn.Plain)
+
+	// No ClassifyUpper guessing on capitalized identifiers or ALL_CAPS.
+	noUpper := `const MAX_LEN = 1; const X = 2; const Foo = bar;`
+	for _, langName := range []string{"js", "ts"} {
+		assertSpan(langName, noUpper, "MAX_LEN", limn.Plain)
+		assertSpan(langName, noUpper, "X", limn.Plain)
+		assertSpan(langName, noUpper, "Foo", limn.Plain)
+	}
+	assertSpan("go", "const MAX_LEN = 1; var Foo = bar", "MAX_LEN", limn.Plain)
+	assertSpan("go", "type myStruct struct { x int }", "myStruct", limn.Type)
+
+	rsGen := `struct Node; fn sum(xs: &'a [u8]) -> Option<u8> { let _ = vec![1]; }`
+	assertSpan("rs", rsGen, "Node", limn.Type)
+	assertSpan("rs", rsGen, "sum", limn.Func)
+	assertSpan("rs", rsGen, "'a", limn.Type)
+	assertSpan("rs", rsGen, "Option", limn.Type)
+	assertSpan("rs", rsGen, "vec!", limn.Func)
+
+	pySrc := "class my_cls:\n    def f(self, x: int) -> MyRes:\n        return f\"hi { {1: x} }\"\n"
+	assertSpan("py", pySrc, "my_cls", limn.Type)
+	assertSpan("py", pySrc, "MyRes", limn.Type)
+	firstOpen := strings.Index(pySrc, "{ {")
+	if got := kindAtOffset("py", pySrc, firstOpen, firstOpen+1); got != limn.Keyword {
+		t.Errorf("py f-string outer '{' = %v, want Keyword", got)
+	}
+	if got := kindAtOffset("py", pySrc, firstOpen+2, firstOpen+3); got != limn.Punctuation {
+		t.Errorf("py f-string inner '{' = %v, want Punctuation", got)
+	}
+	lastClose := strings.LastIndex(pySrc, "}")
+	if got := kindAtOffset("py", pySrc, lastClose, lastClose+1); got != limn.Keyword {
+		t.Errorf("py f-string outer '}' = %v, want Keyword", got)
+	}
+	if got := kindAtOffset("py", pySrc, lastClose-2, lastClose-1); got != limn.Punctuation {
+		t.Errorf("py f-string inner '}' = %v, want Punctuation", got)
+	}
+
+	// Interpolation delimiters emit Keyword while inner object braces emit Punctuation.
+	nestedTpl := "const s = `a ${`b ${1 + 2}`} c ${ { k: 1 } }`;"
+	assertSpan("js", nestedTpl, "1", limn.Number)
+	assertSpan("js", nestedTpl, "2", limn.Number)
+	assertSpan("js", nestedTpl, "${", limn.Keyword)
+	tplObjIdx := strings.Index(nestedTpl, "${ { k: 1 } }")
+	if got := kindAtOffset("js", nestedTpl, tplObjIdx, tplObjIdx+2); got != limn.Keyword {
+		t.Errorf("js template '${' = %v, want Keyword", got)
+	}
+	if got := kindAtOffset("js", nestedTpl, tplObjIdx+3, tplObjIdx+4); got != limn.Punctuation {
+		t.Errorf("js nested '{' = %v, want Punctuation", got)
+	}
+	if got := kindAtOffset("js", nestedTpl, tplObjIdx+10, tplObjIdx+11); got != limn.Punctuation {
+		t.Errorf("js nested '}' = %v, want Punctuation", got)
+	}
+	if got := kindAtOffset("js", nestedTpl, tplObjIdx+12, tplObjIdx+13); got != limn.Keyword {
+		t.Errorf("js template '}' = %v, want Keyword", got)
+	}
 
 	guardSrc := `const s = (a = "=>"); const u = (a /* => */);`
-	assertToken("js", guardSrc, " s ", limn.Plain)
-	assertToken("js", guardSrc, " u ", limn.Plain)
+	assertSpan("js", guardSrc, " s ", limn.Plain)
+	assertSpan("js", guardSrc, " u ", limn.Plain)
 
-	// Object literal inside switch case keeps object keys as Property while switch default stays Keyword.
+	// Object literal inside switch case keeps object keys as Plain while switch default stays Keyword.
 	swSrc := `switch (x) { case 1: return { a: 1, default: 2 }; default: break; }`
-	var swDefaults []limn.TokenKind
-	for _, tok := range reg.Tokenize(swSrc, "js") {
-		if tok.Text(swSrc) == "default" {
-			swDefaults = append(swDefaults, tok.Kind)
-		}
+	swObjDef := strings.Index(swSrc, "default: 2")
+	swCaseDef := strings.Index(swSrc, "default: break")
+	if got := kindAtOffset("js", swSrc, swObjDef, swObjDef+len("default")); got != limn.Plain {
+		t.Errorf("switch object default = %v, want Plain", got)
 	}
-	if len(swDefaults) != 2 || swDefaults[0] != limn.Property || swDefaults[1] != limn.Keyword {
-		t.Errorf("switch + object defaults = %v, want [Property Keyword]", swDefaults)
+	if got := kindAtOffset("js", swSrc, swCaseDef, swCaseDef+len("default")); got != limn.Keyword {
+		t.Errorf("switch clause default = %v, want Keyword", got)
 	}
 }
 

@@ -70,3 +70,7 @@ wildcard_imports = "warn"
 
 [lints.rust]
 unsafe_code = "forbid"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

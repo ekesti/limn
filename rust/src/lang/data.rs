@@ -545,10 +545,13 @@ pub fn graphql() -> &'static Grammar {
                 keywords: "directive enum extend fragment implements input interface mutation on query repeatable schema subscription type union",
                 types: "Boolean Float ID Int String",
                 constants: "true false null",
-                extra_rules: vec![
-                    StateRule::prefix_ident(b'$', "", TokenKind::Variable),
-                    StateRule::prefix_ident(b'@', "", TokenKind::Variable),
-                ],
+                type_intro_keywords: "type interface input enum union implements",
+                extra_rules: Some(|| {
+                    vec![
+                        StateRule::prefix_ident(b'$', "", TokenKind::Variable),
+                        StateRule::prefix_ident(b'@', "", TokenKind::Variable),
+                    ]
+                }),
                 ..CodeConfig::default()
             },
             &["gql"],

@@ -209,7 +209,30 @@ impl<'a> Cursor<'a> {
 #[inline]
 #[must_use]
 pub fn find_byte(haystack: &[u8], needle: u8) -> Option<usize> {
-    haystack.iter().position(|&b| b == needle)
+    const LO: u64 = 0x0101_0101_0101_0101;
+    const HI: u64 = 0x8080_8080_8080_8080;
+    let splat = u64::from(needle) * LO;
+    let (chunks, rem) = haystack.as_chunks::<8>();
+    let mut offset = 0usize;
+    for chunk in chunks {
+        let word = u64::from_ne_bytes(*chunk);
+        let x = word ^ splat;
+        let mask = x.wrapping_sub(LO) & !x & HI;
+        if mask != 0 {
+            #[cfg(target_endian = "little")]
+            let byte_idx = (mask.trailing_zeros() >> 3) as usize;
+            #[cfg(target_endian = "big")]
+            let byte_idx = (mask.leading_zeros() >> 3) as usize;
+            return Some(offset + byte_idx);
+        }
+        offset += 8;
+    }
+    for (idx, &b) in rem.iter().enumerate() {
+        if b == needle {
+            return Some(offset + idx);
+        }
+    }
+    None
 }
 
 /// Searches `haystack` for the first occurrence of subslice `needle`.
@@ -451,39 +474,4 @@ pub const fn has_call_paren(src: &str, mut pos: usize) -> bool {
         pos += 1;
     }
     pos < bytes.len() && bytes[pos] == b'('
-}
-
-/// Classifies an uppercase-starting identifier as [`TokenKind::Type`] (mixed
-/// case) or [`TokenKind::Constant`] (all-caps, length >= 2), or
-/// [`TokenKind::Plain`] otherwise.
-#[must_use]
-pub fn classify_upper(w: &str) -> TokenKind {
-    let bytes = w.as_bytes();
-    if bytes.is_empty() || !bytes[0].is_ascii_uppercase() {
-        return TokenKind::Plain;
-    }
-    for &b in &bytes[1..] {
-        if b.is_ascii_lowercase() {
-            return TokenKind::Type;
-        }
-    }
-    if bytes.len() >= 2 && is_all_caps_ident(bytes) {
-        return TokenKind::Constant;
-    }
-    TokenKind::Plain
-}
-
-const fn is_all_caps_ident(bytes: &[u8]) -> bool {
-    let mut has_upper = false;
-    let mut i = 0;
-    while i < bytes.len() {
-        let b = bytes[i];
-        if b.is_ascii_uppercase() {
-            has_upper = true;
-        } else if !b.is_ascii_digit() && b != b'_' {
-            return false;
-        }
-        i += 1;
-    }
-    has_upper
 }

@@ -9,7 +9,8 @@ use crate::lang::state_helpers::{
     scan_escaped_delim_string,
 };
 use crate::machine::{
-    QuoteFlags, State, StateFlags, StateId, StateRule, StepResult, Transition, new_state_grammar,
+    IdentFn, QuoteFlags, State, StateFlags, StateId, StateRule, StepResult, Transition,
+    new_state_grammar,
 };
 use crate::{Emitter, Grammar, TokenKind};
 
@@ -27,14 +28,16 @@ pub fn python() -> &'static Grammar {
 fn build_python_grammar() -> Grammar {
     const ST_PY_AFTER_DOT: StateId = 1;
     const ST_PY_EXPR: StateId = 2;
-    const ST_PY_FSTR_DOUBLE: StateId = 3;
-    const ST_PY_FSTR_SINGLE: StateId = 4;
-    const ST_PY_FSTR_TRI_DOUBLE: StateId = 5;
-    const ST_PY_FSTR_TRI_SINGLE: StateId = 6;
-    const ST_PY_RFSTR_DOUBLE: StateId = 7;
-    const ST_PY_RFSTR_SINGLE: StateId = 8;
-    const ST_PY_RFSTR_TRI_DOUBLE: StateId = 9;
-    const ST_PY_RFSTR_TRI_SINGLE: StateId = 10;
+    const ST_PY_NESTED_BRACE: StateId = 3;
+    const ST_PY_TYPE: StateId = 4;
+    const ST_PY_FSTR_DOUBLE: StateId = 5;
+    const ST_PY_FSTR_SINGLE: StateId = 6;
+    const ST_PY_FSTR_TRI_DOUBLE: StateId = 7;
+    const ST_PY_FSTR_TRI_SINGLE: StateId = 8;
+    const ST_PY_RFSTR_DOUBLE: StateId = 9;
+    const ST_PY_RFSTR_SINGLE: StateId = 10;
+    const ST_PY_RFSTR_TRI_DOUBLE: StateId = 11;
+    const ST_PY_RFSTR_TRI_SINGLE: StateId = 12;
 
     let words = build_word_table(
         "and as assert async await break case class continue def del elif else except finally for from global if import in is lambda match nonlocal not or pass raise return try while with yield",
@@ -107,6 +110,7 @@ fn build_python_grammar() -> Grammar {
             StateRule::quoted_string(b'"', QuoteFlags::ESCAPES),
             StateRule::quoted_string(b'\'', QuoteFlags::ESCAPES),
             StateRule::prefix_ident(b'@', "", TokenKind::Variable),
+            StateRule::literal("->", TokenKind::Operator, Transition::Push, ST_PY_TYPE),
             StateRule::literal("...", TokenKind::Punctuation, Transition::Stay, 0),
             StateRule::literal("..", TokenKind::Punctuation, Transition::Stay, 0),
             StateRule::literal(
@@ -119,10 +123,26 @@ fn build_python_grammar() -> Grammar {
     };
 
     let mut expr_rules = vec![
-        StateRule::literal("{", TokenKind::Punctuation, Transition::Push, ST_PY_EXPR),
-        StateRule::literal("}", TokenKind::Punctuation, Transition::Pop, 0),
+        StateRule::literal(
+            "{",
+            TokenKind::Punctuation,
+            Transition::Push,
+            ST_PY_NESTED_BRACE,
+        ),
+        StateRule::literal("}", TokenKind::Keyword, Transition::Pop, 0),
     ];
     expr_rules.extend(base_rules());
+
+    let mut nested_brace_rules = vec![
+        StateRule::literal(
+            "{",
+            TokenKind::Punctuation,
+            Transition::Push,
+            ST_PY_NESTED_BRACE,
+        ),
+        StateRule::literal("}", TokenKind::Punctuation, Transition::Pop, 0),
+    ];
+    nested_brace_rules.extend(base_rules());
 
     let make_fstr_state = |delim: &str, multiline: bool, escapes: bool| -> State {
         let mut rules = vec![StateRule::literal(
@@ -142,7 +162,7 @@ fn build_python_grammar() -> Grammar {
         rules.extend([
             StateRule::literal("{{", TokenKind::Escape, Transition::Stay, 0),
             StateRule::literal("}}", TokenKind::Escape, Transition::Stay, 0),
-            StateRule::literal("{", TokenKind::Punctuation, Transition::Push, ST_PY_EXPR),
+            StateRule::literal("{", TokenKind::Keyword, Transition::Push, ST_PY_EXPR),
         ]);
         if escapes {
             rules.push(StateRule::escape_rule(TokenKind::Escape));
@@ -154,20 +174,40 @@ fn build_python_grammar() -> Grammar {
         }
     };
 
+    let make_py_ident_hook = || -> IdentFn {
+        Box::new(|src, start, end, wt, e| {
+            let w = &src[start..end];
+            let mut kind = match wt {
+                Some(table) => table.lookup(w),
+                None => TokenKind::Plain,
+            };
+            if kind == TokenKind::Plain && has_call_paren(src, end) {
+                kind = TokenKind::Func;
+            }
+            if kind != TokenKind::Plain {
+                e.emit(start, end, kind);
+            }
+            if kind == TokenKind::Keyword && w == "class" {
+                return (end, Transition::Push, ST_PY_TYPE);
+            }
+            (end, Transition::Stay, 0)
+        })
+    };
+
     let code_flags = StateFlags::WHITESPACE
         .with(StateFlags::NUMBERS)
         .with(StateFlags::LEADING_DOT_NUM)
         .with(StateFlags::PUNCT)
         .with(StateFlags::OPERATORS)
         .with(StateFlags::IDENT_ENABLED)
-        .with(StateFlags::IDENT_CALLS)
-        .with(StateFlags::IDENT_UPPER_TYPES);
+        .with(StateFlags::IDENT_CALLS);
 
     let states = vec![
         // 0: ST_PY_ROOT
         State {
             flags: code_flags,
             words: Some(Arc::clone(&words)),
+            ident_hook: Some(make_py_ident_hook()),
             rules: base_rules(),
             ..State::new()
         },
@@ -179,8 +219,6 @@ fn build_python_grammar() -> Grammar {
             ident_hook: Some(Box::new(|src, start, end, _, e| {
                 if has_call_paren(src, end) {
                     e.emit(start, end, TokenKind::Func);
-                } else {
-                    e.emit(start, end, TokenKind::Property);
                 }
                 (end, Transition::Pop, 0)
             })),
@@ -189,11 +227,41 @@ fn build_python_grammar() -> Grammar {
         // 2: ST_PY_EXPR
         State {
             flags: code_flags,
-            words: Some(words),
+            words: Some(Arc::clone(&words)),
+            ident_hook: Some(make_py_ident_hook()),
             rules: expr_rules,
             ..State::new()
         },
-        // 3..10: f-strings
+        // 3: ST_PY_NESTED_BRACE
+        State {
+            flags: code_flags,
+            words: Some(Arc::clone(&words)),
+            ident_hook: Some(make_py_ident_hook()),
+            rules: nested_brace_rules,
+            ..State::new()
+        },
+        // 4: ST_PY_TYPE
+        State {
+            flags: StateFlags::POP_ON_MISS
+                .with(StateFlags::WHITESPACE)
+                .with(StateFlags::IDENT_ENABLED),
+            words: Some(words),
+            ident_hook: Some(Box::new(|src, start, end, wt, e| {
+                let w = &src[start..end];
+                let kind = match wt {
+                    Some(table) => table.lookup(w),
+                    None => TokenKind::Plain,
+                };
+                match kind {
+                    TokenKind::Keyword => e.emit(start, end, TokenKind::Keyword),
+                    TokenKind::Constant => e.emit(start, end, TokenKind::Constant),
+                    _ => e.emit(start, end, TokenKind::Type),
+                }
+                (end, Transition::Pop, 0)
+            })),
+            ..State::new()
+        },
+        // 5..12: f-strings
         make_fstr_state("\"", false, true),
         make_fstr_state("'", false, true),
         make_fstr_state("\"\"\"", true, true),
@@ -242,13 +310,16 @@ pub fn ruby() -> &'static Grammar {
                 extra_ident: "?!",
                 keywords: "BEGIN END alias and begin break case class def defined? do else elsif end ensure false for if in module next nil not or redo rescue retry return self super then true undef unless until when while yield require require_relative attr_reader attr_writer attr_accessor include extend prepend raise",
                 constants: "true false nil self __FILE__ __LINE__ __ENCODING__",
-                extra_rules: vec![
-                    StateRule::custom("=:", |src, pos, line_start, e| {
-                        try_ruby_custom(src, pos, line_start, e)
-                    }),
-                    StateRule::prefix_ident(b'$', "?!", TokenKind::Variable),
-                    StateRule::prefix_ident(b'@', "?!", TokenKind::Variable),
-                ],
+                type_intro_keywords: "class module",
+                extra_rules: Some(|| {
+                    vec![
+                        StateRule::custom("=:", |src, pos, line_start, e| {
+                            try_ruby_custom(src, pos, line_start, e)
+                        }),
+                        StateRule::prefix_ident(b'$', "?!", TokenKind::Variable),
+                        StateRule::prefix_ident(b'@', "?!", TokenKind::Variable),
+                    ]
+                }),
                 ..CodeConfig::default()
             },
             &["ruby"],
@@ -303,9 +374,11 @@ pub fn lua() -> &'static Grammar {
                 quotes: "\"'",
                 keywords: "and break do else elseif end for function goto if in local not or repeat return then until while",
                 constants: "true false nil",
-                extra_rules: vec![StateRule::custom("-[", |src, pos, _, e| {
-                    try_lua_custom(src, pos, e)
-                })],
+                extra_rules: Some(|| {
+                    vec![StateRule::custom("-[", |src, pos, _, e| {
+                        try_lua_custom(src, pos, e)
+                    })]
+                }),
                 ..CodeConfig::default()
             },
             &[],
@@ -375,9 +448,11 @@ pub fn nix() -> &'static Grammar {
                 extra_ident: "-'",
                 keywords: "assert else if import in inherit let or rec then with",
                 constants: "true false null",
-                extra_rules: vec![StateRule::custom("'<./", |src, pos, _, e| {
-                    try_nix_custom(src, pos, e)
-                })],
+                extra_rules: Some(|| {
+                    vec![StateRule::custom("'<./", |src, pos, _, e| {
+                        try_nix_custom(src, pos, e)
+                    })]
+                }),
                 ..CodeConfig::default()
             },
             &[],
@@ -420,13 +495,13 @@ fn try_nix_custom(src: &str, pos: usize, e: &mut Emitter<'_>) -> StepResult {
                 if i > seg_start {
                     e.emit(seg_start, i, TokenKind::String);
                 }
-                e.emit(i, i + 2, TokenKind::Punctuation);
+                e.emit(i, i + 2, TokenKind::Keyword);
                 let mut cur = Cursor { src, pos: i + 2 };
                 let closed = cur.scan_balanced(b'{', b'}', true);
                 let expr_end = if closed { cur.pos - 1 } else { cur.pos };
                 e.embed_grammar(src, i + 2, expr_end, Some(nix()), TokenKind::Plain);
                 if closed {
-                    e.emit(expr_end, cur.pos, TokenKind::Punctuation);
+                    e.emit(expr_end, cur.pos, TokenKind::Keyword);
                 }
                 i = cur.pos;
                 seg_start = i;

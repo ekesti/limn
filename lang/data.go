@@ -518,14 +518,15 @@ func scanINI(src string, e *limn.Emitter) {
 func GraphQL() *limn.Grammar {
 	gqlOnce.Do(func() {
 		gqlGram = buildCodeGrammar("graphql", codeConfig{
-			lineComments: []string{"#"},
-			todo:         true,
-			quotes:       `"`,
-			tripleQuotes: true,
-			escapes:      true,
-			keywords:     "directive enum extend fragment implements input interface mutation on query repeatable schema subscription type union",
-			types:        "Boolean Float ID Int String",
-			constants:    "true false null",
+			lineComments:      []string{"#"},
+			todo:              true,
+			quotes:            `"`,
+			tripleQuotes:      true,
+			escapes:           true,
+			keywords:          "directive enum extend fragment implements input interface mutation on query repeatable schema subscription type union",
+			types:             "Boolean Float ID Int String",
+			constants:         "true false null",
+			typeIntroKeywords: "type interface input enum union implements",
 			extraRules: []limn.StateRule{
 				limn.PrefixIdent('$', "", limn.Variable),
 				limn.PrefixIdent('@', "", limn.Variable),

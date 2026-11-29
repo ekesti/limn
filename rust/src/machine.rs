@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use crate::cursor::{
-    Cursor, classify_upper, emit_comment_with_todo, find_byte, find_bytes, has_call_paren,
-    is_digit, is_ident_cont, is_ident_start, scan_escape, scan_number,
+    Cursor, emit_comment_with_todo, find_byte, find_bytes, has_call_paren, is_digit, is_ident_cont,
+    is_ident_start, scan_escape, scan_number,
 };
 use crate::{Emitter, Grammar, TokenKind, WordTable};
 
@@ -369,15 +369,39 @@ const OP_OPER: u8 = 5;
 const OP_RULE_BASE: u8 = 16;
 const STATE_STACK_CAP: usize = 32;
 
+const INLINE_BUCKET_CAP: usize = 4;
+
 struct RuleBucket {
     fallback_op: u8,
-    rule_indices: Vec<usize>,
+    len: u8,
+    inline: [u16; INLINE_BUCKET_CAP],
+    overflow: Vec<u16>,
+}
+
+impl RuleBucket {
+    const fn new(fallback_op: u8) -> Self {
+        Self {
+            fallback_op,
+            len: 0,
+            inline: [0; INLINE_BUCKET_CAP],
+            overflow: Vec::new(),
+        }
+    }
+
+    fn push(&mut self, rule_idx: u16) {
+        let idx = self.len as usize;
+        if idx < INLINE_BUCKET_CAP {
+            self.inline[idx] = rule_idx;
+            self.len += 1;
+        } else {
+            self.overflow.push(rule_idx);
+        }
+    }
 }
 
 struct CompiledRule {
     rule: StateRule,
-    extra_cont: [bool; 256],
-    has_extra: bool,
+    extra_cont: Option<Box<[bool; 256]>>,
     first_lit_b: u8,
 }
 
@@ -397,12 +421,12 @@ struct CompiledState {
     oper_action: Transition,
     oper_target: StateId,
     dispatch: [u8; 256],
-    rules: Vec<CompiledRule>,
-    buckets: Vec<RuleBucket>,
+    rules: Box<[CompiledRule]>,
+    buckets: Box<[RuleBucket]>,
 }
 
 struct CompiledMachine {
-    states: Vec<CompiledState>,
+    states: Box<[CompiledState]>,
 }
 
 /// Compiles a byte-dispatched state machine into an immutable, thread-safe
@@ -474,21 +498,19 @@ fn compile_state(s: State) -> CompiledState {
     let mut buckets: Vec<RuleBucket> = Vec::new();
 
     for r in raw_rules {
-        let mut extra_cont = [false; 256];
-        let mut has_extra = false;
-        if r.kind == RuleKind::PrefixIdent && !r.close.is_empty() {
-            has_extra = true;
+        let extra_cont = (r.kind == RuleKind::PrefixIdent && !r.close.is_empty()).then(|| {
+            let mut table = Box::new([false; 256]);
             for &b in r.close.as_bytes() {
-                extra_cont[b as usize] = true;
+                table[b as usize] = true;
             }
-        }
+            table
+        });
         let first_lit_b = r.lit.as_bytes().first().copied().unwrap_or(0);
         let first_bytes = r.first_bytes.clone();
         let rule_idx = compiled_rules.len();
         compiled_rules.push(CompiledRule {
             rule: r,
             extra_cont,
-            has_extra,
             first_lit_b,
         });
 
@@ -499,15 +521,12 @@ fn compile_state(s: State) -> CompiledState {
                 if (OP_RULE_BASE as usize) + idx > 255 {
                     continue;
                 }
-                buckets.push(RuleBucket {
-                    fallback_op: code,
-                    rule_indices: Vec::new(),
-                });
+                buckets.push(RuleBucket::new(code));
                 code = OP_RULE_BASE + idx as u8;
                 dispatch[b as usize] = code;
             }
             let b_idx = (code - OP_RULE_BASE) as usize;
-            buckets[b_idx].rule_indices.push(rule_idx);
+            buckets[b_idx].push(rule_idx as u16);
         }
     }
 
@@ -527,8 +546,8 @@ fn compile_state(s: State) -> CompiledState {
         oper_action: s.oper_action,
         oper_target: s.oper_target,
         dispatch,
-        rules: compiled_rules,
-        buckets,
+        rules: compiled_rules.into_boxed_slice(),
+        buckets: buckets.into_boxed_slice(),
     }
 }
 
@@ -543,40 +562,55 @@ impl CompiledMachine {
         let mut stack = [0 as StateId; STATE_STACK_CAP];
         let mut sp = 0usize;
         let mut cur_state_idx = 0usize;
+        let mut st = &self.states[0];
         let mut i = 0usize;
         let mut line_start = true;
         let check_stop = e.can_stop_early();
 
         while i < n && (!check_stop || !e.stopped()) {
-            let st = &self.states[cur_state_idx];
             let prev = i;
             let ch = bytes[i];
             let mut code = st.dispatch[ch as usize];
 
             if code >= OP_RULE_BASE {
                 let bucket = &st.buckets[(code - OP_RULE_BASE) as usize];
-                let mut matched = false;
-                for &r_idx in &bucket.rule_indices {
-                    let cr = &st.rules[r_idx];
-                    let res = exec_rule(cr, src, i, line_start, e);
-                    if !res.ok {
-                        continue;
+                let mut matched_res = StepResult::MISS;
+                for &r_idx in &bucket.inline[..bucket.len as usize] {
+                    let res = exec_rule(&st.rules[r_idx as usize], src, i, line_start, e);
+                    if res.ok {
+                        matched_res = res;
+                        break;
                     }
-                    let next = if res.end <= i { i + 1 } else { res.end };
+                }
+                if !matched_res.ok && !bucket.overflow.is_empty() {
+                    for &r_idx in &bucket.overflow {
+                        let res = exec_rule(&st.rules[r_idx as usize], src, i, line_start, e);
+                        if res.ok {
+                            matched_res = res;
+                            break;
+                        }
+                    }
+                }
+                if matched_res.ok {
+                    let next = if matched_res.end <= i {
+                        i + 1
+                    } else {
+                        matched_res.end
+                    };
                     i = next;
                     line_start = bytes[i - 1] == b'\n';
-                    cur_state_idx = self.apply_transition(
+                    let new_idx = self.apply_transition(
                         &mut stack,
                         &mut sp,
                         cur_state_idx,
-                        res.action,
-                        res.target,
-                        res.return_state,
+                        matched_res.action,
+                        matched_res.target,
+                        matched_res.return_state,
                     );
-                    matched = true;
-                    break;
-                }
-                if matched {
+                    if new_idx != cur_state_idx {
+                        cur_state_idx = new_idx;
+                        st = &self.states[cur_state_idx];
+                    }
                     continue;
                 }
                 code = bucket.fallback_op;
@@ -605,6 +639,7 @@ impl CompiledMachine {
                     if st.pop_on_miss && sp > 0 {
                         sp -= 1;
                         cur_state_idx = stack[sp] as usize;
+                        st = &self.states[cur_state_idx];
                         continue;
                     }
                     let start = i;
@@ -632,14 +667,12 @@ impl CompiledMachine {
                             i = new_end;
                         }
                         line_start = false;
-                        cur_state_idx = self.apply_transition(
-                            &mut stack,
-                            &mut sp,
-                            cur_state_idx,
-                            act,
-                            tgt,
-                            None,
-                        );
+                        let new_idx =
+                            self.apply_transition(&mut stack, &mut sp, cur_state_idx, act, tgt, 0);
+                        if new_idx != cur_state_idx {
+                            cur_state_idx = new_idx;
+                            st = &self.states[cur_state_idx];
+                        }
                         continue;
                     }
                     let w = &src[start..i];
@@ -650,38 +683,40 @@ impl CompiledMachine {
                     if kind == TokenKind::Plain && st.ident_calls && has_call_paren(src, i) {
                         kind = TokenKind::Func;
                     }
-                    if kind == TokenKind::Plain
-                        && st.ident_upper_types
-                        && w.as_bytes()[0].is_ascii_uppercase()
-                    {
-                        kind = classify_upper(w);
-                    }
                     if kind != TokenKind::Plain {
                         e.emit(start, i, kind);
                     }
                     line_start = false;
-                    cur_state_idx = self.apply_transition(
+                    let new_idx = self.apply_transition(
                         &mut stack,
                         &mut sp,
                         cur_state_idx,
                         st.ident_action,
                         st.ident_target,
-                        None,
+                        0,
                     );
+                    if new_idx != cur_state_idx {
+                        cur_state_idx = new_idx;
+                        st = &self.states[cur_state_idx];
+                    }
                 }
                 OP_NUMBER => {
                     let end = scan_number(src, i);
                     e.emit(i, end, TokenKind::Number);
                     i = end;
                     line_start = false;
-                    cur_state_idx = self.apply_transition(
+                    let new_idx = self.apply_transition(
                         &mut stack,
                         &mut sp,
                         cur_state_idx,
                         st.num_action,
                         st.num_target,
-                        None,
+                        0,
                     );
+                    if new_idx != cur_state_idx {
+                        cur_state_idx = new_idx;
+                        st = &self.states[cur_state_idx];
+                    }
                 }
                 OP_PUNCT => {
                     let start = i;
@@ -691,14 +726,18 @@ impl CompiledMachine {
                     }
                     e.emit(start, i, TokenKind::Punctuation);
                     line_start = false;
-                    cur_state_idx = self.apply_transition(
+                    let new_idx = self.apply_transition(
                         &mut stack,
                         &mut sp,
                         cur_state_idx,
                         st.punct_action,
                         st.punct_target,
-                        None,
+                        0,
                     );
+                    if new_idx != cur_state_idx {
+                        cur_state_idx = new_idx;
+                        st = &self.states[cur_state_idx];
+                    }
                 }
                 OP_OPER => {
                     let start = i;
@@ -708,14 +747,18 @@ impl CompiledMachine {
                     }
                     e.emit(start, i, TokenKind::Operator);
                     line_start = false;
-                    cur_state_idx = self.apply_transition(
+                    let new_idx = self.apply_transition(
                         &mut stack,
                         &mut sp,
                         cur_state_idx,
                         st.oper_action,
                         st.oper_target,
-                        None,
+                        0,
                     );
+                    if new_idx != cur_state_idx {
+                        cur_state_idx = new_idx;
+                        st = &self.states[cur_state_idx];
+                    }
                 }
                 _ => {}
             }
@@ -726,6 +769,7 @@ impl CompiledMachine {
         }
     }
 
+    #[inline]
     const fn apply_transition(
         &self,
         stack: &mut [StateId; STATE_STACK_CAP],
@@ -782,6 +826,7 @@ impl CompiledMachine {
     }
 }
 
+#[inline]
 fn exec_rule(
     cr: &CompiledRule,
     src: &str,
@@ -894,8 +939,8 @@ fn exec_rule(
                 return StepResult::MISS;
             }
             let mut end = pos + 2;
-            if cr.has_extra {
-                while end < n && (is_ident_cont(bytes[end]) || cr.extra_cont[bytes[end] as usize]) {
+            if let Some(extra) = cr.extra_cont.as_deref() {
+                while end < n && (is_ident_cont(bytes[end]) || extra[bytes[end] as usize]) {
                     end += 1;
                 }
             } else {

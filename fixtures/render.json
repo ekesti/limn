@@ -5,7 +5,7 @@
     "lang": "go",
     "theme": "tokyo-night",
     "src": "package main\n// <script>&\"\nfunc main() {}\n",
-    "want": "<div class=\"limn limn-lang-go limn-multiline\" data-lang=\"go\" style=\"white-space:pre;box-sizing:border-box;max-width:min(100%,100vw);font:normal 15px ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;line-height:1.5;color-scheme:dark;background:#1a1b26;color:#a9b1d6;margin:10px 0;padding:20px 16px;border-radius:10px\"><div style=\"display:flex;overflow:auto\"><div class=\"limn-numbers\" style=\"padding-left:5px;padding-right:12px;text-align:right;opacity:0.5;user-select:none;color:#51597d\"><div>1</div><div>2</div><div>3</div><div>4</div></div><div style=\"flex:1;outline:none\"><span style=\"color:#bb9af7\">package</span> main\n<span style=\"color:#51597d;font-style:italic\">// &lt;script&gt;&amp;\"</span>\n<span style=\"color:#bb9af7\">func</span> <span style=\"color:#7aa2f7\">main</span><span style=\"color:#9abdf5\">()</span> <span style=\"color:#9abdf5\">{}</span>\n</div></div></div>"
+    "want": "<div class=\"limn limn-lang-go limn-multiline\" data-lang=\"go\" style=\"white-space:pre;box-sizing:border-box;max-width:min(100%,100vw);font:normal 15px ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;line-height:1.5;color-scheme:dark;background:#1a1b26;color:#a9b1d6;margin:10px 0;padding:20px 16px;border-radius:10px\"><div style=\"display:flex;overflow:auto\"><div class=\"limn-numbers\" style=\"padding-left:5px;padding-right:12px;text-align:right;opacity:0.5;user-select:none;color:#51597d\"><div>1</div><div>2</div><div>3</div><div>4</div></div><div style=\"flex:1;outline:none\"><span style=\"color:#bb9af7\">package</span> main\n<span style=\"color:#51597d;font-style:italic\">// &lt;script&gt;&amp;\"</span>\n<span style=\"color:#bb9af7\">func</span> <span style=\"color:#7aa2f7\">main</span><span style=\"color:#737aa2\">()</span> <span style=\"color:#737aa2\">{}</span>\n</div></div></div>"
   },
   {
     "name": "html-classes",
@@ -33,7 +33,7 @@
     "lang": "",
     "theme": "tokyo-night",
     "src": "",
-    "want": ".limn { color-scheme: dark; background: #1a1b26; color: #a9b1d6; }\n.limn-numbers { color: #51597d; }\n.limn-kwd { color: #bb9af7; }\n.limn-type { color: #0db9d7; }\n.limn-const { color: #ff9e64; }\n.limn-num { color: #ff9e64; }\n.limn-str { color: #9ece6a; }\n.limn-esc { color: #89ddff; }\n.limn-cmnt { color: #51597d; font-style: italic; }\n.limn-func { color: #7aa2f7; }\n.limn-var { color: #c0caf5; }\n.limn-prop { color: #73daca; }\n.limn-oper { color: #89ddff; }\n.limn-punct { color: #9abdf5; }\n.limn-section { color: #f7768e; }\n.limn-ins { color: #449dab; }\n.limn-del { color: #914c54; }\n.limn-err { color: #ff5370; }\n"
+    "want": ".limn { color-scheme: dark; background: #1a1b26; color: #a9b1d6; }\n.limn-numbers { color: #51597d; }\n.limn-kwd { color: #bb9af7; }\n.limn-type { color: #0db9d7; }\n.limn-const { color: #ff9e64; }\n.limn-num { color: #ff9e64; }\n.limn-str { color: #9ece6a; }\n.limn-esc { color: #89ddff; }\n.limn-cmnt { color: #51597d; font-style: italic; }\n.limn-func { color: #7aa2f7; }\n.limn-var { color: #c0caf5; }\n.limn-prop { color: #73daca; }\n.limn-oper { color: #89ddff; }\n.limn-punct { color: #737aa2; }\n.limn-section { color: #f7768e; }\n.limn-ins { color: #449dab; }\n.limn-del { color: #914c54; }\n.limn-err { color: #ff5370; }\n"
   },
   {
     "name": "css-vars-github-light",
@@ -50,6 +50,6 @@
     "lang": "js",
     "theme": "tokyo-night",
     "src": "const format = (x) => obj.return + 42;",
-    "want": "\u001b[38;2;187;154;247mconst\u001b[0m \u001b[38;2;122;162;247mformat\u001b[0m \u001b[38;2;137;221;255m=\u001b[0m \u001b[38;2;154;189;245m(\u001b[0mx\u001b[38;2;154;189;245m)\u001b[0m \u001b[38;2;187;154;247m=>\u001b[0m obj\u001b[38;2;154;189;245m.\u001b[0m\u001b[38;2;115;218;202mreturn\u001b[0m \u001b[38;2;137;221;255m+\u001b[0m \u001b[38;2;255;158;100m42\u001b[0m\u001b[38;2;154;189;245m;\u001b[0m"
+    "want": "\u001b[38;2;187;154;247mconst\u001b[0m \u001b[38;2;122;162;247mformat\u001b[0m \u001b[38;2;137;221;255m=\u001b[0m \u001b[38;2;115;122;162m(\u001b[0mx\u001b[38;2;115;122;162m)\u001b[0m \u001b[38;2;187;154;247m=>\u001b[0m obj\u001b[38;2;115;122;162m.\u001b[0mreturn \u001b[38;2;137;221;255m+\u001b[0m \u001b[38;2;255;158;100m42\u001b[0m\u001b[38;2;115;122;162m;\u001b[0m"
   }
 ]

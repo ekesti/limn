@@ -22,11 +22,11 @@ fn main() {
     let reg = lang::all();
     let samples = [
         ("go", "package main\n// TODO: check\nfunc add(a, b int) int { s := `raw\\n`; return a + b + len(s) }\n".repeat(40)),
-        ("ts", "interface User { readonly id: string }\nconst u: User = { id: `u-${1}` }; const fn = (x) => obj.return;\n".repeat(40)),
+        ("ts", "interface User { readonly id: string }\nconst u: User = { id: `u-${1}` };\n".repeat(40)),
         ("py", "@dec\ndef greet(name: str) -> str:\n    return f\"hi {name.upper()} {{ok}}\"\n".repeat(40)),
         ("rs", "#[derive(Debug)]\nfn f<'a>(s: &'a str) -> usize { /* /* nest */ */ let r = r#\"raw\"#; println!(\"{}\", r); 0..10; 1 }\n".repeat(40)),
         ("sql", "-- query\nSELECT id, name FROM users WHERE active = TRUE AND age >= 18;\n".repeat(40)),
-        ("json", "{\n  \"name\": \"limn\\n\",\n  \"count\": 42,\n  \"ok\": true\n}\n".repeat(40)),
+        ("json", "{\n  // jsonc\n  \"name\": \"limn\\n\",\n  \"count\": 42,\n  \"ok\": true\n}\n".repeat(40)),
         ("html", "<!DOCTYPE html>\n<html><!-- TODO --><style>.a{color:#fff}</style><script>const x = 1</script></html>\n".repeat(40)),
         ("md", "# Title\n> quote\n**bold** *em* `code` [link](https://example.com)\n```go\npackage main\n```\n".repeat(40)),
     ];

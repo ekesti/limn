@@ -32,15 +32,17 @@ func buildPythonGrammar() *limn.Grammar {
 	const (
 		stPyRoot           limn.StateID = iota // 0
 		stPyAfterDot                           // 1
-		stPyExpr                               // 2: inside f-string { ... }
-		stPyFStrDouble                         // 3: f"..."
-		stPyFStrSingle                         // 4: f'...'
-		stPyFStrTriDouble                      // 5: f"""..."""
-		stPyFStrTriSingle                      // 6: f'''...'''
-		stPyRFStrDouble                        // 7: rf"..."
-		stPyRFStrSingle                        // 8: rf'...'
-		stPyRFStrTriDouble                     // 9: rf"""..."""
-		stPyRFStrTriSingle                     // 10: rf'''...'''
+		stPyExpr                               // 2: top-level inside f-string { ... }
+		stPyNestedBrace                        // 3: nested { ... } inside f-string
+		stPyType                               // 4: syntactic type after 'class' or '->'
+		stPyFStrDouble                         // 5: f"..."
+		stPyFStrSingle                         // 6: f'...'
+		stPyFStrTriDouble                      // 7: f"""..."""
+		stPyFStrTriSingle                      // 8: f'''...'''
+		stPyRFStrDouble                        // 9: rf"..."
+		stPyRFStrSingle                        // 10: rf'...'
+		stPyRFStrTriDouble                     // 11: rf"""..."""
+		stPyRFStrTriSingle                     // 12: rf'''...'''
 	)
 
 	fStrRule := limn.CustomRule("fFrRbBuU", func(src string, pos int, _ bool, e *limn.Emitter) limn.StepResult {
@@ -107,6 +109,7 @@ func buildPythonGrammar() *limn.Grammar {
 		limn.QuotedString('"', false, false, true),
 		limn.QuotedString('\'', false, false, true),
 		limn.PrefixIdent('@', "", limn.Variable),
+		limn.Literal("->", limn.Operator, limn.Push, stPyType),
 		limn.Literal("...", limn.Punctuation, limn.Stay, 0),
 		limn.Literal("..", limn.Punctuation, limn.Stay, 0),
 		limn.Literal(".", limn.Punctuation, limn.Push, stPyAfterDot),
@@ -114,10 +117,17 @@ func buildPythonGrammar() *limn.Grammar {
 
 	exprRules := make([]limn.StateRule, 0, len(baseRules)+2)
 	exprRules = append(exprRules,
-		limn.Literal("{", limn.Punctuation, limn.Push, stPyExpr),
-		limn.Literal("}", limn.Punctuation, limn.Pop, 0),
+		limn.Literal("{", limn.Punctuation, limn.Push, stPyNestedBrace),
+		limn.Literal("}", limn.Keyword, limn.Pop, 0),
 	)
 	exprRules = append(exprRules, baseRules...)
+
+	nestedBraceRules := make([]limn.StateRule, 0, len(baseRules)+2)
+	nestedBraceRules = append(nestedBraceRules,
+		limn.Literal("{", limn.Punctuation, limn.Push, stPyNestedBrace),
+		limn.Literal("}", limn.Punctuation, limn.Pop, 0),
+	)
+	nestedBraceRules = append(nestedBraceRules, baseRules...)
 
 	makeFStrState := func(delim string, multiline, escapes bool) limn.State {
 		var rules []limn.StateRule
@@ -128,7 +138,7 @@ func buildPythonGrammar() *limn.Grammar {
 		rules = append(rules,
 			limn.Literal("{{", limn.Escape, limn.Stay, 0),
 			limn.Literal("}}", limn.Escape, limn.Stay, 0),
-			limn.Literal("{", limn.Punctuation, limn.Push, stPyExpr),
+			limn.Literal("{", limn.Keyword, limn.Push, stPyExpr),
 		)
 		if escapes {
 			rules = append(rules, limn.EscapeRule(limn.Escape))
@@ -139,18 +149,33 @@ func buildPythonGrammar() *limn.Grammar {
 		}
 	}
 
+	pyIdentHook := func(src string, start, end int, wt *limn.WordTable, e *limn.Emitter) (int, limn.Transition, limn.StateID) {
+		w := src[start:end]
+		kind := wt.Lookup(w)
+		if kind == limn.Plain && limn.HasCallParen(src, end) {
+			kind = limn.Func
+		}
+		if kind != limn.Plain {
+			e.Emit(start, end, kind)
+		}
+		if kind == limn.Keyword && w == "class" {
+			return end, limn.Push, stPyType
+		}
+		return end, limn.Stay, 0
+	}
+
 	states := []limn.State{
 		stPyRoot: {
-			Whitespace:      true,
-			Numbers:         true,
-			LeadingDotNum:   true,
-			Punct:           true,
-			Operators:       true,
-			IdentEnabled:    true,
-			Words:           &words,
-			IdentCalls:      true,
-			IdentUpperTypes: true,
-			Rules:           baseRules,
+			Whitespace:    true,
+			Numbers:       true,
+			LeadingDotNum: true,
+			Punct:         true,
+			Operators:     true,
+			IdentEnabled:  true,
+			Words:         &words,
+			IdentCalls:    true,
+			IdentHook:     pyIdentHook,
+			Rules:         baseRules,
 		},
 		stPyAfterDot: {
 			PopOnMiss:    true,
@@ -159,23 +184,51 @@ func buildPythonGrammar() *limn.Grammar {
 			IdentHook: func(src string, start, end int, _ *limn.WordTable, e *limn.Emitter) (int, limn.Transition, limn.StateID) {
 				if limn.HasCallParen(src, end) {
 					e.Emit(start, end, limn.Func)
-				} else {
-					e.Emit(start, end, limn.Property)
 				}
 				return end, limn.Pop, 0
 			},
 		},
 		stPyExpr: {
-			Whitespace:      true,
-			Numbers:         true,
-			LeadingDotNum:   true,
-			Punct:           true,
-			Operators:       true,
-			IdentEnabled:    true,
-			Words:           &words,
-			IdentCalls:      true,
-			IdentUpperTypes: true,
-			Rules:           exprRules,
+			Whitespace:    true,
+			Numbers:       true,
+			LeadingDotNum: true,
+			Punct:         true,
+			Operators:     true,
+			IdentEnabled:  true,
+			Words:         &words,
+			IdentCalls:    true,
+			IdentHook:     pyIdentHook,
+			Rules:         exprRules,
+		},
+		stPyNestedBrace: {
+			Whitespace:    true,
+			Numbers:       true,
+			LeadingDotNum: true,
+			Punct:         true,
+			Operators:     true,
+			IdentEnabled:  true,
+			Words:         &words,
+			IdentCalls:    true,
+			IdentHook:     pyIdentHook,
+			Rules:         nestedBraceRules,
+		},
+		stPyType: {
+			PopOnMiss:    true,
+			Whitespace:   true,
+			IdentEnabled: true,
+			Words:        &words,
+			IdentHook: func(src string, start, end int, wt *limn.WordTable, e *limn.Emitter) (int, limn.Transition, limn.StateID) {
+				w := src[start:end]
+				switch wt.Lookup(w) {
+				case limn.Keyword:
+					e.Emit(start, end, limn.Keyword)
+				case limn.Constant:
+					e.Emit(start, end, limn.Constant)
+				default:
+					e.Emit(start, end, limn.Type)
+				}
+				return end, limn.Pop, 0
+			},
 		},
 		stPyFStrDouble:     makeFStrState(`"`, false, true),
 		stPyFStrSingle:     makeFStrState(`'`, false, true),
@@ -220,17 +273,18 @@ func scanPyRawDelim(src string, bodyPos int, closeDelim string, multiline bool) 
 func Ruby() *limn.Grammar {
 	rbOnce.Do(func() {
 		rbGram = buildCodeGrammar("rb", codeConfig{
-			lineComments:    []string{"#"},
-			todo:            true,
-			quotes:          "\"'",
-			multiLineQuotes: "\"'",
-			rawQuotes:       "'",
-			escapes:         true,
-			interp:          interpHashBrace,
-			interpQuotes:    "\"",
-			extraIdent:      "?!",
-			keywords:        "BEGIN END alias and begin break case class def defined? do else elsif end ensure false for if in module next nil not or redo rescue retry return self super then true undef unless until when while yield require require_relative attr_reader attr_writer attr_accessor include extend prepend raise",
-			constants:       "true false nil self __FILE__ __LINE__ __ENCODING__",
+			lineComments:      []string{"#"},
+			todo:              true,
+			quotes:            "\"'",
+			multiLineQuotes:   "\"'",
+			rawQuotes:         "'",
+			escapes:           true,
+			interp:            interpHashBrace,
+			interpQuotes:      "\"",
+			extraIdent:        "?!",
+			keywords:          "BEGIN END alias and begin break case class def defined? do else elsif end ensure false for if in module next nil not or redo rescue retry return self super then true undef unless until when while yield require require_relative attr_reader attr_writer attr_accessor include extend prepend raise",
+			constants:         "true false nil self __FILE__ __LINE__ __ENCODING__",
+			typeIntroKeywords: "class module",
 			extraRules: []limn.StateRule{
 				limn.CustomRule("=:", tryRubyCustom),
 				limn.PrefixIdent('$', "?!", limn.Variable),
@@ -391,7 +445,7 @@ func tryNixCustom(src string, pos int, _ bool, e *limn.Emitter) limn.StepResult 
 				if i > segStart {
 					e.Emit(segStart, i, limn.String)
 				}
-				e.Emit(i, i+2, limn.Punctuation)
+				e.Emit(i, i+2, limn.Keyword)
 				cur := limn.Cursor{Src: src, Pos: i + 2}
 				closed := cur.ScanBalanced('{', '}', true)
 				exprEnd := cur.Pos
@@ -400,7 +454,7 @@ func tryNixCustom(src string, pos int, _ bool, e *limn.Emitter) limn.StepResult 
 				}
 				e.EmbedGrammar(src, i+2, exprEnd, Nix(), limn.Plain)
 				if closed {
-					e.Emit(exprEnd, cur.Pos, limn.Punctuation)
+					e.Emit(exprEnd, cur.Pos, limn.Keyword)
 				}
 				i = cur.Pos
 				segStart = i

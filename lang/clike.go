@@ -22,17 +22,18 @@ var (
 func Go() *limn.Grammar {
 	goOnce.Do(func() {
 		goGram = buildCodeGrammar("go", codeConfig{
-			lineComments:    []string{"//"},
-			blockOpen:       "/*",
-			blockClose:      "*/",
-			todo:            true,
-			quotes:          "\"'`",
-			multiLineQuotes: "`",
-			rawQuotes:       "`",
-			escapes:         true,
-			keywords:        "break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var",
-			types:           "any bool byte comparable complex64 complex128 error float32 float64 int int8 int16 int32 int64 rune string uint uint8 uint16 uint32 uint64 uintptr",
-			constants:       "true false nil iota",
+			lineComments:      []string{"//"},
+			blockOpen:         "/*",
+			blockClose:        "*/",
+			todo:              true,
+			quotes:            "\"'`",
+			multiLineQuotes:   "`",
+			rawQuotes:         "`",
+			escapes:           true,
+			keywords:          "break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var",
+			types:             "any bool byte comparable complex64 complex128 error float32 float64 int int8 int16 int32 int64 rune string uint uint8 uint16 uint32 uint64 uintptr",
+			constants:         "true false nil iota",
+			typeIntroKeywords: "type",
 		}, "golang")
 	})
 	return goGram
@@ -42,15 +43,16 @@ func Go() *limn.Grammar {
 func C() *limn.Grammar {
 	cOnce.Do(func() {
 		cGram = buildCodeGrammar("c", codeConfig{
-			lineComments: []string{"//"},
-			blockOpen:    "/*",
-			blockClose:   "*/",
-			todo:         true,
-			quotes:       "\"'",
-			escapes:      true,
-			keywords:     "alignas alignof auto break case const constexpr continue default do else enum extern for goto if inline register restrict return sizeof static static_assert struct switch thread_local typedef typeof union volatile while",
-			types:        "bool char double float int long short signed unsigned void size_t ssize_t ptrdiff_t int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t FILE",
-			constants:    "true false NULL nullptr",
+			lineComments:      []string{"//"},
+			blockOpen:         "/*",
+			blockClose:        "*/",
+			todo:              true,
+			quotes:            "\"'",
+			escapes:           true,
+			keywords:          "alignas alignof auto break case const constexpr continue default do else enum extern for goto if inline register restrict return sizeof static static_assert struct switch thread_local typedef typeof union volatile while",
+			types:             "bool char double float int long short signed unsigned void size_t ssize_t ptrdiff_t int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t FILE",
+			constants:         "true false NULL nullptr",
+			typeIntroKeywords: "struct enum union typedef",
 			extraRules: []limn.StateRule{
 				limn.LineStartRule("#", func(src string, pos int, _ bool, e *limn.Emitter) limn.StepResult {
 					return scanCPreprocessor(src, pos, cGram, e)
@@ -65,15 +67,16 @@ func C() *limn.Grammar {
 func CPP() *limn.Grammar {
 	cppOnce.Do(func() {
 		cppGram = buildCodeGrammar("cpp", codeConfig{
-			lineComments: []string{"//"},
-			blockOpen:    "/*",
-			blockClose:   "*/",
-			todo:         true,
-			quotes:       "\"'",
-			escapes:      true,
-			keywords:     "alignas alignof and and_eq asm auto bitand bitor break case catch class compl concept const consteval constexpr constinit const_cast continue co_await co_return co_yield decltype default delete do dynamic_cast else enum explicit export extern final for friend goto if inline mutable namespace new noexcept not not_eq operator or or_eq override private protected public register reinterpret_cast requires return sizeof static static_assert static_cast struct switch template this thread_local throw try typedef typeid typename union using virtual volatile while xor xor_eq",
-			types:        "bool char char8_t char16_t char32_t double float int long short signed unsigned void wchar_t size_t int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t std string string_view vector map unordered_map optional variant span unique_ptr shared_ptr",
-			constants:    "true false NULL nullptr",
+			lineComments:      []string{"//"},
+			blockOpen:         "/*",
+			blockClose:        "*/",
+			todo:              true,
+			quotes:            "\"'",
+			escapes:           true,
+			keywords:          "alignas alignof and and_eq asm auto bitand bitor break case catch class compl concept const consteval constexpr constinit const_cast continue co_await co_return co_yield decltype default delete do dynamic_cast else enum explicit export extern final for friend goto if inline mutable namespace new noexcept not not_eq operator or or_eq override private protected public register reinterpret_cast requires return sizeof static static_assert static_cast struct switch template this thread_local throw try typedef typeid typename union using virtual volatile while xor xor_eq",
+			types:             "bool char char8_t char16_t char32_t double float int long short signed unsigned void wchar_t size_t int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t std string string_view vector map unordered_map optional variant span unique_ptr shared_ptr",
+			constants:         "true false NULL nullptr",
+			typeIntroKeywords: "class struct enum union typename typedef concept new",
 			extraRules: []limn.StateRule{
 				limn.LineStartRule("#", func(src string, pos int, _ bool, e *limn.Emitter) limn.StepResult {
 					return scanCPreprocessor(src, pos, cppGram, e)
@@ -89,15 +92,16 @@ func CPP() *limn.Grammar {
 func CSharp() *limn.Grammar {
 	csOnce.Do(func() {
 		csGram = buildCodeGrammar("cs", codeConfig{
-			lineComments: []string{"//"},
-			blockOpen:    "/*",
-			blockClose:   "*/",
-			todo:         true,
-			quotes:       "\"'",
-			escapes:      true,
-			keywords:     "abstract as async await base break case catch checked class const continue default delegate do else enum event explicit extern finally fixed for foreach get goto if implicit in interface internal is lock namespace new operator out override params private protected public readonly ref required return sealed set sizeof stackalloc static struct switch this throw try typeof unchecked unsafe using var virtual volatile when where while yield",
-			types:        "bool byte char decimal double float int long nint nuint object sbyte short string uint ulong ushort void dynamic Task List Dictionary",
-			constants:    "true false null",
+			lineComments:      []string{"//"},
+			blockOpen:         "/*",
+			blockClose:        "*/",
+			todo:              true,
+			quotes:            "\"'",
+			escapes:           true,
+			keywords:          "abstract as async await base break case catch checked class const continue default delegate do else enum event explicit extern finally fixed for foreach get goto if implicit in interface internal is lock namespace new operator out override params private protected public readonly ref required return sealed set sizeof stackalloc static struct switch this throw try typeof unchecked unsafe using var virtual volatile when where while yield",
+			types:             "bool byte char decimal double float int long nint nuint object sbyte short string uint ulong ushort void dynamic Task List Dictionary",
+			constants:         "true false null",
+			typeIntroKeywords: "class struct interface enum record new as is",
 			extraRules: []limn.StateRule{
 				limn.LineStartRule("#", func(src string, pos int, _ bool, e *limn.Emitter) limn.StepResult {
 					return scanCPreprocessor(src, pos, csGram, e)
@@ -112,17 +116,18 @@ func CSharp() *limn.Grammar {
 func Java() *limn.Grammar {
 	javaOnce.Do(func() {
 		javaGram = buildCodeGrammar("java", codeConfig{
-			lineComments: []string{"//"},
-			blockOpen:    "/*",
-			blockClose:   "*/",
-			todo:         true,
-			quotes:       "\"'",
-			tripleQuotes: true,
-			escapes:      true,
-			extraIdent:   "$",
-			keywords:     "abstract assert break case catch class const continue default do else enum exports extends final finally for goto if implements import instanceof interface module native new non-sealed open opens package permits private protected public record requires return sealed static strictfp super switch synchronized this throw throws to transient transitive try uses var volatile when while with yield",
-			types:        "boolean byte char double float int long short void Boolean Byte Character Double Float Integer Long Short String Object List Map Set Optional",
-			constants:    "true false null",
+			lineComments:      []string{"//"},
+			blockOpen:         "/*",
+			blockClose:        "*/",
+			todo:              true,
+			quotes:            "\"'",
+			tripleQuotes:      true,
+			escapes:           true,
+			extraIdent:        "$",
+			keywords:          "abstract assert break case catch class const continue default do else enum exports extends final finally for goto if implements import instanceof interface module native new non-sealed open opens package permits private protected public record requires return sealed static strictfp super switch synchronized this throw throws to transient transitive try uses var volatile when while with yield",
+			types:             "boolean byte char double float int long short void Boolean Byte Character Double Float Integer Long Short String Object List Map Set Optional",
+			constants:         "true false null",
+			typeIntroKeywords: "class interface enum record extends implements new instanceof",
 			extraRules: []limn.StateRule{
 				limn.PrefixIdent('@', "", limn.Variable),
 			},
@@ -135,19 +140,20 @@ func Java() *limn.Grammar {
 func Kotlin() *limn.Grammar {
 	ktOnce.Do(func() {
 		ktGram = buildCodeGrammar("kt", codeConfig{
-			lineComments:   []string{"//"},
-			blockOpen:      "/*",
-			blockClose:     "*/",
-			nestedComments: true,
-			todo:           true,
-			quotes:         "\"'",
-			tripleQuotes:   true,
-			escapes:        true,
-			interp:         interpDollarBrace,
-			interpQuotes:   "\"",
-			keywords:       "abstract actual annotation as break by catch class companion const constructor continue crossinline data delegate do dynamic else enum expect external final finally for fun get if import in infix init inline inner interface internal is lateinit noinline object open operator out override package private protected public reified return sealed set super suspend tailrec this throw try typealias val var vararg when where while",
-			types:          "Any Boolean Byte Char Double Float Int Long Nothing Number Short String Unit Array List MutableList Map MutableMap Set Pair Result",
-			constants:      "true false null",
+			lineComments:      []string{"//"},
+			blockOpen:         "/*",
+			blockClose:        "*/",
+			nestedComments:    true,
+			todo:              true,
+			quotes:            "\"'",
+			tripleQuotes:      true,
+			escapes:           true,
+			interp:            interpDollarBrace,
+			interpQuotes:      "\"",
+			keywords:          "abstract actual annotation as break by catch class companion const constructor continue crossinline data delegate do dynamic else enum expect external final finally for fun get if import in infix init inline inner interface internal is lateinit noinline object open operator out override package private protected public reified return sealed set super suspend tailrec this throw try typealias val var vararg when where while",
+			types:             "Any Boolean Byte Char Double Float Int Long Nothing Number Short String Unit Array List MutableList Map MutableMap Set Pair Result",
+			constants:         "true false null",
+			typeIntroKeywords: "class interface object enum typealias as is",
 			extraRules: []limn.StateRule{
 				limn.PrefixIdent('@', "", limn.Variable),
 			},
@@ -160,18 +166,20 @@ func Kotlin() *limn.Grammar {
 func Swift() *limn.Grammar {
 	swiftOnce.Do(func() {
 		swiftGram = buildCodeGrammar("swift", codeConfig{
-			lineComments:   []string{"//"},
-			blockOpen:      "/*",
-			blockClose:     "*/",
-			nestedComments: true,
-			todo:           true,
-			quotes:         "\"'",
-			tripleQuotes:   true,
-			escapes:        true,
-			interp:         interpBackslashParen,
-			keywords:       "actor any as associatedtype async await break case catch class continue default defer do else enum extension fallthrough fileprivate final for func guard if import in init inout internal is isolated lazy let mutating nonisolated nonmutating open operator optional override private protocol public repeat required rethrows return self Self some static struct subscript super switch throw throws try typealias unowned var weak where while",
-			types:          "Any AnyObject Bool Character Double Float Int Int8 Int16 Int32 Int64 UInt String Void Array Dictionary Set Optional Result Never",
-			constants:      "true false nil",
+			lineComments:      []string{"//"},
+			blockOpen:         "/*",
+			blockClose:        "*/",
+			nestedComments:    true,
+			todo:              true,
+			quotes:            "\"'",
+			tripleQuotes:      true,
+			escapes:           true,
+			interp:            interpBackslashParen,
+			keywords:          "actor any as associatedtype async await break case catch class continue default defer do else enum extension fallthrough fileprivate final for func guard if import in init inout internal is isolated lazy let mutating nonisolated nonmutating open operator optional override private protocol public repeat required rethrows return self Self some static struct subscript super switch throw throws try typealias unowned var weak where while",
+			types:             "Any AnyObject Bool Character Double Float Int Int8 Int16 Int32 Int64 UInt String Void Array Dictionary Set Optional Result Never",
+			constants:         "true false nil",
+			typeIntroKeywords: "class struct enum protocol extension typealias as is",
+			arrowReturnType:   true,
 			extraRules: []limn.StateRule{
 				limn.PrefixIdent('@', "", limn.Variable),
 			},
@@ -184,18 +192,20 @@ func Swift() *limn.Grammar {
 func Rust() *limn.Grammar {
 	rsOnce.Do(func() {
 		rsGram = buildCodeGrammar("rs", codeConfig{
-			lineComments:    []string{"//"},
-			blockOpen:       "/*",
-			blockClose:      "*/",
-			nestedComments:  true,
-			todo:            true,
-			quotes:          "\"",
-			multiLineQuotes: "\"",
-			escapes:         true,
-			keywords:        "as async await break const continue crate dyn else enum extern fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait type union unsafe use where while yield",
-			types:           "bool char f32 f64 i8 i16 i32 i64 i128 isize str u8 u16 u32 u64 u128 usize Box Option Result String Vec Cow Arc Rc",
-			constants:       "true false None Some Ok Err",
-			identHook:       rustIdentHook,
+			lineComments:      []string{"//"},
+			blockOpen:         "/*",
+			blockClose:        "*/",
+			nestedComments:    true,
+			todo:              true,
+			quotes:            "\"",
+			multiLineQuotes:   "\"",
+			escapes:           true,
+			keywords:          "as async await break const continue crate dyn else enum extern fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait type union unsafe use where while yield",
+			types:             "bool char f32 f64 i8 i16 i32 i64 i128 isize str u8 u16 u32 u64 u128 usize Box Option Result String Vec Cow Arc Rc",
+			constants:         "true false None Some Ok Err",
+			typeIntroKeywords: "struct enum trait type impl",
+			arrowReturnType:   true,
+			macroBang:         true,
 			extraRules: []limn.StateRule{
 				limn.CustomRule("#", tryRustCustom),
 				limn.CustomRule("rbc", tryRustString),
@@ -229,19 +239,20 @@ func Zig() *limn.Grammar {
 func Dart() *limn.Grammar {
 	dartOnce.Do(func() {
 		dartGram = buildCodeGrammar("dart", codeConfig{
-			lineComments:   []string{"//"},
-			blockOpen:      "/*",
-			blockClose:     "*/",
-			nestedComments: true,
-			todo:           true,
-			quotes:         "\"'",
-			tripleQuotes:   true,
-			escapes:        true,
-			interp:         interpDollarBrace,
-			extraIdent:     "$",
-			keywords:       "abstract as assert async await base break case catch class const continue covariant default deferred do dynamic else enum export extends extension external factory final finally for get hide if implements import in interface is late library mixin new on operator part required rethrow return sealed set show static super switch sync this throw try typedef var void when while with yield",
-			types:          "bool double int num String Object List Map Set Future Stream Iterable dynamic Never",
-			constants:      "true false null",
+			lineComments:      []string{"//"},
+			blockOpen:         "/*",
+			blockClose:        "*/",
+			nestedComments:    true,
+			todo:              true,
+			quotes:            "\"'",
+			tripleQuotes:      true,
+			escapes:           true,
+			interp:            interpDollarBrace,
+			extraIdent:        "$",
+			keywords:          "abstract as assert async await base break case catch class const continue covariant default deferred do dynamic else enum export extends extension external factory final finally for get hide if implements import in interface is late library mixin new on operator part required rethrow return sealed set show static super switch sync this throw try typedef var void when while with yield",
+			types:             "bool double int num String Object List Map Set Future Stream Iterable dynamic Never",
+			constants:         "true false null",
+			typeIntroKeywords: "class mixin enum interface extension typedef extends implements new as is",
 			extraRules: []limn.StateRule{
 				limn.PrefixIdent('@', "", limn.Variable),
 			},
@@ -254,19 +265,20 @@ func Dart() *limn.Grammar {
 func PHP() *limn.Grammar {
 	phpOnce.Do(func() {
 		phpGram = buildCodeGrammar("php", codeConfig{
-			lineComments:    []string{"//", "#"},
-			blockOpen:       "/*",
-			blockClose:      "*/",
-			todo:            true,
-			quotes:          "\"'",
-			multiLineQuotes: "\"'",
-			rawQuotes:       "'",
-			escapes:         true,
-			interp:          interpDollarBrace,
-			interpQuotes:    "\"",
-			keywords:        "abstract and array as break callable case catch class clone const continue declare default die do echo else elseif empty enddeclare endfor endforeach endif endswitch endwhile enum eval exit extends final finally fn for foreach function global goto if implements include include_once instanceof insteadof interface isset list match namespace new or print private protected public readonly require require_once return static switch throw trait try unset use var while xor yield",
-			types:           "bool float int iterable mixed never object string void self parent",
-			constants:       "true false null TRUE FALSE NULL",
+			lineComments:      []string{"//", "#"},
+			blockOpen:         "/*",
+			blockClose:        "*/",
+			todo:              true,
+			quotes:            "\"'",
+			multiLineQuotes:   "\"'",
+			rawQuotes:         "'",
+			escapes:           true,
+			interp:            interpDollarBrace,
+			interpQuotes:      "\"",
+			keywords:          "abstract and array as break callable case catch class clone const continue declare default die do echo else elseif empty enddeclare endfor endforeach endif endswitch endwhile enum eval exit extends final finally fn for foreach function global goto if implements include include_once instanceof insteadof interface isset list match namespace new or print private protected public readonly require require_once return static switch throw trait try unset use var while xor yield",
+			types:             "bool float int iterable mixed never object string void self parent",
+			constants:         "true false null TRUE FALSE NULL",
+			typeIntroKeywords: "class interface trait enum extends implements new instanceof",
 			extraRules: []limn.StateRule{
 				limn.CustomRule("<?", tryPHPTag),
 				limn.PrefixIdent('$', "", limn.Variable),
@@ -341,26 +353,6 @@ func scanCPreprocessor(src string, pos int, self *limn.Grammar, e *limn.Emitter)
 		e.EmbedGrammar(src, cur, end, self, limn.Plain)
 	}
 	return limn.StepResult{End: end, OK: true}
-}
-
-func rustIdentHook(src string, start, end int, words *limn.WordTable, e *limn.Emitter) (int, limn.Transition, limn.StateID) {
-	if end < len(src) && src[end] == '!' && (end+1 >= len(src) || src[end+1] != '=') {
-		e.Emit(start, end+1, limn.Func)
-		return end + 1, limn.Stay, 0
-	}
-	w := src[start:end]
-	kind := words.Lookup(w)
-	if kind == limn.Plain {
-		if limn.HasCallParen(src, end) {
-			kind = limn.Func
-		} else if w[0] >= 'A' && w[0] <= 'Z' {
-			kind = limn.ClassifyUpper(w)
-		}
-	}
-	if kind != limn.Plain {
-		e.Emit(start, end, kind)
-	}
-	return end, limn.Stay, 0
 }
 
 func tryRustString(src string, pos int, _ bool, e *limn.Emitter) limn.StepResult {
