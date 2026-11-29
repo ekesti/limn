@@ -677,3 +677,21 @@ pub fn tsx() -> &'static Grammar {
     static GRAM: OnceLock<Grammar> = OnceLock::new();
     GRAM.get_or_init(|| build_js_grammar::<true, true>("tsx", &[], TS_KEYWORDS, TS_TYPES))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tokenize;
+
+    #[test]
+    fn js_regex_highlights_without_registry() {
+        let src = "const re = /abc\\d+/gi;";
+        let toks = tokenize(src, Some(js()), None);
+        let kinds: Vec<(&str, TokenKind)> = toks.iter().map(|t| (t.text(src), t.kind)).collect();
+        assert!(kinds.contains(&("/", TokenKind::Punctuation)));
+        assert!(kinds.contains(&("abc", TokenKind::String)));
+        assert!(kinds.contains(&("\\d", TokenKind::Escape)));
+        assert!(kinds.contains(&("+", TokenKind::Operator)));
+        assert!(kinds.contains(&("gi", TokenKind::Keyword)));
+    }
+}

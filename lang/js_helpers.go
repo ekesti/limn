@@ -235,42 +235,7 @@ func isRegexFlagByte(ch byte) bool {
 }
 
 func tryJSSlashRegex(src string, pos int, e *limn.Emitter) int {
-	n := len(src)
-	i := pos + 1
-	if i >= n || src[i] == '/' || src[i] == '*' || src[i] == '\n' {
-		return 0
-	}
-	inClass := false
-	for i < n {
-		ch := src[i]
-		if ch == '\n' {
-			return 0
-		}
-		if ch == '\\' {
-			i += 2
-			continue
-		}
-		if ch == '[' {
-			inClass = true
-			i++
-			continue
-		}
-		if ch == ']' {
-			inClass = false
-			i++
-			continue
-		}
-		if ch == '/' && !inClass {
-			i++
-			for i < n && isRegexFlagByte(src[i]) {
-				i++
-			}
-			e.Embed(src, pos, i, e.Lookup("regex"), limn.String)
-			return i
-		}
-		i++
-	}
-	return 0
+	return trySlashRegex(src, pos, false, isRegexFlagByte, e)
 }
 
 func tryJSXTag(src string, pos int, exprLang *limn.Grammar, e *limn.Emitter) int {

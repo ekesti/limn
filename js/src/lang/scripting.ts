@@ -7,7 +7,85 @@ import {
 import type { Emitter, Grammar } from "../engine.js";
 import { TokenKind } from "../token.js";
 import { buildCodeGrammar, onceGrammar } from "./code.js";
+import { trySlashRegex } from "./formats.js";
 import { specLua, specNix, specRb } from "./specs_gen.js";
+
+function isRubyRegexFlagByte(c: number): boolean {
+  return (
+    c === 105 ||
+    c === 109 ||
+    c === 120 ||
+    c === 111 ||
+    c === 117 ||
+    c === 101 ||
+    c === 115 ||
+    c === 110
+  );
+}
+
+function canRubyPrecedeRegex(src: string, pos: number): boolean {
+  let p = pos;
+  while (p > 0 && (src.charCodeAt(p - 1) === 32 || src.charCodeAt(p - 1) === 9)) {
+    p--;
+  }
+  if (p === 0) return true;
+  const prev = src.charCodeAt(p - 1);
+  if (
+    prev === 10 ||
+    prev === 13 ||
+    prev === 40 ||
+    prev === 91 ||
+    prev === 123 ||
+    prev === 44 ||
+    prev === 59 ||
+    prev === 58 ||
+    prev === 61 ||
+    prev === 126 ||
+    prev === 33 ||
+    prev === 38 ||
+    prev === 124 ||
+    prev === 63 ||
+    prev === 43 ||
+    prev === 45 ||
+    prev === 42 ||
+    prev === 37 ||
+    prev === 60 ||
+    prev === 62 ||
+    prev === 94
+  ) {
+    return true;
+  }
+  if (!isIdentCont(prev)) return false;
+  let start = p - 1;
+  while (start > 0 && isIdentCont(src.charCodeAt(start - 1))) {
+    start--;
+  }
+  switch (src.slice(start, p)) {
+    case "return":
+    case "when":
+    case "if":
+    case "unless":
+    case "while":
+    case "until":
+    case "and":
+    case "or":
+    case "not":
+    case "in":
+    case "then":
+    case "else":
+    case "elsif":
+    case "case":
+    case "do":
+    case "begin":
+    case "rescue":
+    case "ensure":
+    case "yield":
+    case "raise":
+      return true;
+    default:
+      return false;
+  }
+}
 
 function tryRubyCustom(
   src: string,
@@ -16,6 +94,12 @@ function tryRubyCustom(
   e: Emitter,
 ): number {
   const n = src.length;
+  if (src.charCodeAt(pos) === 47) {
+    if (canRubyPrecedeRegex(src, pos)) {
+      return trySlashRegex(src, pos, true, isRubyRegexFlagByte, e);
+    }
+    return 0;
+  }
   if (lineStart && src.startsWith("=begin", pos)) {
     const idx = src.indexOf("\n=end", pos + 6);
     let end: number;
@@ -220,7 +304,7 @@ function tryNixCustom(
 
 /** Returns the Ruby grammar. */
 export const rb: () => Grammar = /*@__PURE__*/ onceGrammar(() =>
-  buildCodeGrammar(specRb, { leadBytes: "=:", scan: tryRubyCustom }),
+  buildCodeGrammar(specRb, { leadBytes: "=:/", scan: tryRubyCustom }),
 );
 
 /** Returns the Lua grammar. */

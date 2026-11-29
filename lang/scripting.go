@@ -9,8 +9,50 @@ import (
 
 var rbGram, luaGram, nixGram onceGrammar
 
+func isRubyRegexFlagByte(c byte) bool {
+	switch c {
+	case 'i', 'm', 'x', 'o', 'u', 'e', 's', 'n':
+		return true
+	}
+	return false
+}
+
+func canRubyPrecedeRegex(src string, pos int) bool {
+	p := pos
+	for p > 0 && (src[p-1] == ' ' || src[p-1] == '\t') {
+		p--
+	}
+	if p == 0 {
+		return true
+	}
+	prev := src[p-1]
+	switch prev {
+	case '\n', '\r', '(', '[', '{', ',', ';', ':', '=', '~', '!', '&', '|', '?', '+', '-', '*', '%', '<', '>', '^':
+		return true
+	}
+	if !cursor.IsIdentCont(prev) {
+		return false
+	}
+	start := p - 1
+	for start > 0 && cursor.IsIdentCont(src[start-1]) {
+		start--
+	}
+	switch src[start:p] {
+	case "return", "when", "if", "unless", "while", "until", "and", "or", "not", "in",
+		"then", "else", "elsif", "case", "do", "begin", "rescue", "ensure", "yield", "raise":
+		return true
+	}
+	return false
+}
+
 func tryRubyCustom(src string, pos int, lineStart bool, e *limn.Emitter) int {
 	n := len(src)
+	if src[pos] == '/' {
+		if canRubyPrecedeRegex(src, pos) {
+			return trySlashRegex(src, pos, true, isRubyRegexFlagByte, e)
+		}
+		return 0
+	}
 	if lineStart && strings.HasPrefix(src[pos:], "=begin") {
 		end := pos + 6
 		if idx := strings.Index(src[end:], "\n=end"); idx >= 0 {
@@ -188,7 +230,7 @@ func tryNixCustom(src string, pos int, _ bool, e *limn.Emitter) int {
 // RB returns the Ruby grammar.
 func RB() *limn.Grammar {
 	return rbGram.get(func() *limn.Grammar {
-		return buildCodeGrammar(specRb, customHook{leadBytes: "=:", scan: tryRubyCustom})
+		return buildCodeGrammar(specRb, customHook{leadBytes: "=:/", scan: tryRubyCustom})
 	})
 }
 

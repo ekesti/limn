@@ -1,6 +1,7 @@
 import { Cursor, isIdentCont, isIdentStart } from "../cursor.js";
 import type { Emitter, Grammar } from "../engine.js";
 import { TokenKind } from "../token.js";
+import { trySlashRegex } from "./formats.js";
 
 export function isJSControlFlowWithParen(w: string): boolean {
   switch (w) {
@@ -274,40 +275,7 @@ function isRegexFlagByte(ch: number): boolean {
 }
 
 export function tryJSSlashRegex(src: string, pos: number, e: Emitter): number {
-  const n = src.length;
-  let i = pos + 1;
-  if (i >= n) return 0;
-  const first = src.charCodeAt(i);
-  if (first === 47 || first === 42 || first === 10) return 0;
-  let inClass = false;
-  while (i < n) {
-    const ch = src.charCodeAt(i);
-    if (ch === 10) return 0;
-    if (ch === 92) {
-      i += 2;
-      continue;
-    }
-    if (ch === 91) {
-      inClass = true;
-      i++;
-      continue;
-    }
-    if (ch === 93) {
-      inClass = false;
-      i++;
-      continue;
-    }
-    if (ch === 47 && !inClass) {
-      i++;
-      while (i < n && isRegexFlagByte(src.charCodeAt(i))) {
-        i++;
-      }
-      e.embed(src, pos, i, e.lookup("regex"), TokenKind.String);
-      return i;
-    }
-    i++;
-  }
-  return 0;
+  return trySlashRegex(src, pos, false, isRegexFlagByte, e);
 }
 
 export function tryJSXTag(

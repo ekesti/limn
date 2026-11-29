@@ -168,15 +168,27 @@ func TestCodeEdgeCases(t *testing.T) {
 	// 1. JS regex vs division.
 	jsSrc := `const x = a / b / c; return /re\d+/gi;`
 	jsKinds := map[string]limn.TokenKind{}
+	divSlashes := 0
+	regexDelims := 0
 	for _, tok := range reg.Tokenize(jsSrc, "js") {
+		txt := tok.Text(jsSrc)
+		if txt == "/" {
+			switch tok.Kind {
+			case limn.Operator:
+				divSlashes++
+			case limn.Punctuation:
+				regexDelims++
+			}
+			continue
+		}
 		if tok.Kind != limn.Plain {
-			jsKinds[tok.Text(jsSrc)] = tok.Kind
+			jsKinds[txt] = tok.Kind
 		}
 	}
-	if jsKinds["/"] != limn.Operator {
-		t.Errorf("JS division '/' = %v, want Operator", jsKinds["/"])
+	if divSlashes != 2 || regexDelims != 2 {
+		t.Errorf("JS '/' counts: div=%d, regex=%d; want 2, 2", divSlashes, regexDelims)
 	}
-	if jsKinds["/re"] != limn.String || jsKinds[`\d`] != limn.Escape || jsKinds["/gi"] != limn.String {
+	if jsKinds["re"] != limn.String || jsKinds[`\d`] != limn.Escape || jsKinds["+"] != limn.Operator || jsKinds["gi"] != limn.Keyword {
 		t.Errorf("JS regex tokens unexpected: %+v", jsKinds)
 	}
 

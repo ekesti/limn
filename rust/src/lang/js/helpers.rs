@@ -1,4 +1,5 @@
 use crate::cursor::{Cursor, is_ident_cont, is_ident_start};
+use crate::lang::shared::try_slash_regex;
 use crate::{Emitter, Grammar, TokenKind};
 
 pub fn is_js_control_flow_with_paren(w: &str) -> bool {
@@ -229,44 +230,7 @@ const fn is_regex_flag_byte(ch: u8) -> bool {
 }
 
 pub fn try_js_slash_regex(src: &str, pos: usize, e: &mut Emitter<'_>) -> Option<usize> {
-    let bytes = src.as_bytes();
-    let n = bytes.len();
-    let mut i = pos + 1;
-    if i >= n || matches!(bytes[i], b'/' | b'*' | b'\n') {
-        return None;
-    }
-    let mut in_class = false;
-    while i < n {
-        let ch = bytes[i];
-        if ch == b'\n' {
-            return None;
-        }
-        if ch == b'\\' {
-            i += 2;
-            continue;
-        }
-        if ch == b'[' {
-            in_class = true;
-            i += 1;
-            continue;
-        }
-        if ch == b']' {
-            in_class = false;
-            i += 1;
-            continue;
-        }
-        if ch == b'/' && !in_class {
-            i += 1;
-            while i < n && is_regex_flag_byte(bytes[i]) {
-                i += 1;
-            }
-            let g = e.lookup("regex");
-            e.embed(src, pos, i, g, TokenKind::String);
-            return Some(i);
-        }
-        i += 1;
-    }
-    None
+    try_slash_regex(src, pos, false, is_regex_flag_byte, e)
 }
 
 pub fn try_jsx_tag(

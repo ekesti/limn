@@ -1,11 +1,11 @@
 use std::sync::OnceLock;
 
-use crate::cursor::{find_byte, find_bytes, is_digit};
+use crate::cursor::{find_byte, find_bytes};
+use crate::lang::shared::regex_grammar;
 use crate::{Emitter, Grammar, TokenKind};
 
 static DIFF_GRAM: OnceLock<Grammar> = OnceLock::new();
 static HTTP_GRAM: OnceLock<Grammar> = OnceLock::new();
-static REGEX_GRAM: OnceLock<Grammar> = OnceLock::new();
 static PLAIN_GRAM: OnceLock<Grammar> = OnceLock::new();
 
 fn scan_diff(src: &str, e: &mut Emitter<'_>) {
@@ -112,65 +112,6 @@ fn scan_http(src: &str, e: &mut Emitter<'_>) {
     }
 }
 
-fn scan_regex(src: &str, e: &mut Emitter<'_>) {
-    let bytes = src.as_bytes();
-    let n = bytes.len();
-    let mut i = 0;
-    while i < n && !e.stopped() {
-        match bytes[i] {
-            b'\\' => {
-                if i + 1 < n {
-                    e.emit(i, i + 2, TokenKind::Escape);
-                    i += 2;
-                } else {
-                    i += 1;
-                }
-            }
-            b'[' => {
-                let s = i;
-                i += 1;
-                if i < n && bytes[i] == b'^' {
-                    i += 1;
-                }
-                if i < n && bytes[i] == b']' {
-                    i += 1;
-                }
-                while i < n && bytes[i] != b']' {
-                    if bytes[i] == b'\\' && i + 1 < n {
-                        i += 2;
-                        continue;
-                    }
-                    i += 1;
-                }
-                if i < n && bytes[i] == b']' {
-                    i += 1;
-                }
-                e.emit(s, i, TokenKind::Type);
-            }
-            b'(' | b')' | b'|' => {
-                e.emit(i, i + 1, TokenKind::Punctuation);
-                i += 1;
-            }
-            b'*' | b'+' | b'?' | b'^' | b'$' => {
-                e.emit(i, i + 1, TokenKind::Operator);
-                i += 1;
-            }
-            b'{' => {
-                let s = i;
-                i += 1;
-                while i < n && (is_digit(bytes[i]) || bytes[i] == b',') {
-                    i += 1;
-                }
-                if i < n && bytes[i] == b'}' {
-                    e.emit(s, i + 1, TokenKind::Operator);
-                    i += 1;
-                }
-            }
-            _ => i += 1,
-        }
-    }
-}
-
 /// Returns the unified diff / patch grammar.
 #[must_use]
 pub fn diff() -> &'static Grammar {
@@ -187,7 +128,7 @@ pub fn http() -> &'static Grammar {
 /// Returns the regular expression grammar.
 #[must_use]
 pub fn regex() -> &'static Grammar {
-    REGEX_GRAM.get_or_init(|| Grammar::new("regex", &["regexp"], scan_regex))
+    regex_grammar()
 }
 
 /// Returns the plain-text fallback grammar.

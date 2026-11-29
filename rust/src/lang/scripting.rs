@@ -6,12 +6,91 @@ use crate::cursor::{
     Cursor, emit_comment_with_todo, find_byte, find_bytes, is_ident_cont, is_ident_start,
 };
 use crate::lang::code::CustomScanner;
+use crate::lang::shared::try_slash_regex;
 use crate::lang::specs_gen;
 use crate::{Emitter, TokenKind};
+
+const fn is_ruby_regex_flag_byte(ch: u8) -> bool {
+    matches!(ch, b'i' | b'm' | b'x' | b'o' | b'u' | b'e' | b's' | b'n')
+}
+
+fn can_ruby_precede_regex(src: &str, pos: usize) -> bool {
+    let bytes = src.as_bytes();
+    let mut p = pos;
+    while p > 0 && matches!(bytes[p - 1], b' ' | b'\t') {
+        p -= 1;
+    }
+    if p == 0 {
+        return true;
+    }
+    let prev = bytes[p - 1];
+    if matches!(
+        prev,
+        b'\n'
+            | b'\r'
+            | b'('
+            | b'['
+            | b'{'
+            | b','
+            | b';'
+            | b':'
+            | b'='
+            | b'~'
+            | b'!'
+            | b'&'
+            | b'|'
+            | b'?'
+            | b'+'
+            | b'-'
+            | b'*'
+            | b'%'
+            | b'<'
+            | b'>'
+            | b'^'
+    ) {
+        return true;
+    }
+    if !is_ident_cont(prev) {
+        return false;
+    }
+    let mut start = p - 1;
+    while start > 0 && is_ident_cont(bytes[start - 1]) {
+        start -= 1;
+    }
+    matches!(
+        &src[start..p],
+        "return"
+            | "when"
+            | "if"
+            | "unless"
+            | "while"
+            | "until"
+            | "and"
+            | "or"
+            | "not"
+            | "in"
+            | "then"
+            | "else"
+            | "elsif"
+            | "case"
+            | "do"
+            | "begin"
+            | "rescue"
+            | "ensure"
+            | "yield"
+            | "raise"
+    )
+}
 
 fn try_ruby_custom(src: &str, pos: usize, line_start: bool, e: &mut Emitter<'_>) -> Option<usize> {
     let bytes = src.as_bytes();
     let n = bytes.len();
+    if bytes[pos] == b'/' {
+        if can_ruby_precede_regex(src, pos) {
+            return try_slash_regex(src, pos, true, is_ruby_regex_flag_byte, e);
+        }
+        return None;
+    }
     if line_start && bytes[pos..].starts_with(b"=begin") {
         let mut end = pos + 6;
         if let Some(idx) = find_bytes(&bytes[end..], b"\n=end") {
@@ -184,7 +263,7 @@ fn try_nix_custom(src: &str, pos: usize, e: &mut Emitter<'_>) -> Option<usize> {
 }
 
 impl CustomScanner for specs_gen::Rb {
-    const LEAD_BYTES: &'static [u8] = b"=:";
+    const LEAD_BYTES: &'static [u8] = b"=:/";
 
     fn scan(src: &str, pos: usize, line_start: bool, e: &mut Emitter<'_>) -> Option<usize> {
         try_ruby_custom(src, pos, line_start, e)

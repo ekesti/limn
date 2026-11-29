@@ -30,7 +30,8 @@ mod scripting;
     feature = "lang-clike",
     feature = "lang-data",
     feature = "lang-js",
-    feature = "lang-scripting"
+    feature = "lang-scripting",
+    feature = "lang-shell"
 ))]
 mod shared;
 #[cfg(feature = "lang-shell")]
