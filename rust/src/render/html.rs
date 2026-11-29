@@ -2,7 +2,7 @@ use core::fmt::Write as _;
 use std::io;
 
 use crate::theme::Theme;
-use crate::{KIND_COUNT, Registry, Token, TokenKind, tokenize_into};
+use crate::{KIND_COUNT, Registry, Token, TokenKind, each_token};
 
 const DEFAULT_FONT: &str =
     "normal 15px ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace";
@@ -21,10 +21,13 @@ pub struct HtmlOptions<'a> {
 /// Tokenizes `src` using `reg` and returns self-contained HTML markup.
 #[must_use]
 pub fn html(reg: &Registry, src: &str, opts: HtmlOptions<'_>) -> String {
-    let mut toks = Vec::with_capacity((src.len() / 6 + 4).min(4096));
-    tokenize_into(&mut toks, src, reg.lookup(opts.lang), Some(reg));
-    let mut out = String::with_capacity(src.len() * 3 + toks.len() * 36 + 512);
-    append_html_tokens(&mut out, src, &toks, opts);
+    let per_byte = if opts.classes { 7 } else { 10 };
+    let mut out = String::with_capacity(src.len() * per_byte + 512);
+    let (tag_buf, tag_ranges, multiline, tag) = begin_html(&mut out, src, opts);
+    each_token(src, reg.lookup(opts.lang), Some(reg), |tok| {
+        emit_html_token(&mut out, src, tok, &tag_buf, &tag_ranges);
+    });
+    end_html(&mut out, multiline, tag);
     out
 }
 
@@ -43,7 +46,11 @@ pub fn write_html(
 #[must_use]
 pub fn html_tokens(src: &str, tokens: &[Token], opts: HtmlOptions<'_>) -> String {
     let mut out = String::with_capacity(src.len() * 3 + tokens.len() * 36 + 512);
-    append_html_tokens(&mut out, src, tokens, opts);
+    let (tag_buf, tag_ranges, multiline, tag) = begin_html(&mut out, src, opts);
+    for &tok in tokens {
+        emit_html_token(&mut out, src, tok, &tag_buf, &tag_ranges);
+    }
+    end_html(&mut out, multiline, tag);
     out
 }
 
@@ -58,7 +65,11 @@ pub fn write_html_tokens(
     w.write_all(rendered.as_bytes())
 }
 
-fn append_html_tokens(out: &mut String, src: &str, toks: &[Token], opts: HtmlOptions<'_>) {
+fn begin_html(
+    out: &mut String,
+    src: &str,
+    opts: HtmlOptions<'_>,
+) -> (String, [(usize, usize); KIND_COUNT], bool, &'static str) {
     let lang = if opts.lang.is_empty() {
         "plain"
     } else {
@@ -125,18 +136,29 @@ fn append_html_tokens(out: &mut String, src: &str, toks: &[Token], opts: HtmlOpt
         }
     }
 
-    for &tok in toks {
-        let text = tok.text(src);
-        let (s, e) = tag_ranges[tok.kind.index()];
-        if s == e {
-            append_escaped_html(out, text);
-        } else {
-            out.push_str(&tag_buf[s..e]);
-            append_escaped_html(out, text);
-            out.push_str("</span>");
-        }
-    }
+    (tag_buf, tag_ranges, multiline, tag)
+}
 
+#[inline]
+fn emit_html_token(
+    out: &mut String,
+    src: &str,
+    tok: Token,
+    tag_buf: &str,
+    tag_ranges: &[(usize, usize); KIND_COUNT],
+) {
+    let text = tok.text(src);
+    let (s, e) = tag_ranges[tok.kind.index()];
+    if s == e {
+        append_escaped_html(out, text);
+    } else {
+        out.push_str(&tag_buf[s..e]);
+        append_escaped_html(out, text);
+        out.push_str("</span>");
+    }
+}
+
+fn end_html(out: &mut String, multiline: bool, tag: &str) {
     if multiline {
         out.push_str("</div></div>");
     }
@@ -151,7 +173,11 @@ fn build_open_tags(prefix: &str, opts: HtmlOptions<'_>) -> (String, [(usize, usi
     for kind in TokenKind::all_semantic() {
         if opts.classes {
             let start = buf.len();
-            let _ = write!(buf, "<span class=\"{prefix}-{}\">", kind.as_str());
+            buf.push_str("<span class=\"");
+            buf.push_str(prefix);
+            buf.push('-');
+            buf.push_str(kind.as_str());
+            buf.push_str("\">");
             ranges[kind.index()] = (start, buf.len());
             continue;
         }
@@ -227,9 +253,27 @@ fn append_gutter(out: &mut String, lines: usize, prefix: &str, opts: HtmlOptions
     }
     out.push('>');
     for i in 1..=lines {
-        let _ = write!(out, "<div>{i}</div>");
+        out.push_str("<div>");
+        push_usize_dec(out, i);
+        out.push_str("</div>");
     }
     out.push_str("</div>");
+}
+
+fn push_usize_dec(out: &mut String, mut v: usize) {
+    let mut buf = [0u8; 20];
+    let mut idx = buf.len();
+    loop {
+        idx -= 1;
+        buf[idx] = b'0' + (v % 10) as u8;
+        v /= 10;
+        if v == 0 {
+            break;
+        }
+    }
+    if let Ok(s) = core::str::from_utf8(&buf[idx..]) {
+        out.push_str(s);
+    }
 }
 
 const fn theme_num_color(th: &Theme) -> &'static str {
@@ -314,6 +358,9 @@ fn append_escaped_html(dst: &mut String, s: &str) {
     let bytes = s.as_bytes();
     let mut last = 0;
     for (i, &c) in bytes.iter().enumerate() {
+        if c > b'>' {
+            continue;
+        }
         let rep = match c {
             b'&' => "&amp;",
             b'<' => "&lt;",
@@ -331,6 +378,9 @@ fn append_escaped_attr(dst: &mut String, s: &str) {
     let bytes = s.as_bytes();
     let mut last = 0;
     for (i, &c) in bytes.iter().enumerate() {
+        if c > b'>' {
+            continue;
+        }
         let rep = match c {
             b'&' => "&amp;",
             b'<' => "&lt;",

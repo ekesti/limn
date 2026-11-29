@@ -220,8 +220,6 @@ struct SinkCore {
     last_end: u32,
     depth: usize,
     default_kind: TokenKind,
-    has_pending: bool,
-    pending: Token,
     buf: [Token; SINK_BUF_SIZE],
     n: usize,
     stop: bool,
@@ -234,8 +232,6 @@ impl SinkCore {
             last_end: 0,
             depth: 0,
             default_kind: TokenKind::Plain,
-            has_pending: false,
-            pending: Token::new(0, 0, TokenKind::Plain),
             buf: [Token::new(0, 0, TokenKind::Plain); SINK_BUF_SIZE],
             n: 0,
             stop: false,
@@ -261,14 +257,31 @@ impl SinkCore {
             return;
         }
 
-        if abs_start > self.last_end {
-            self.push_token(ops, Token::new(self.last_end, abs_start, self.default_kind));
+        if self.n >= SINK_BUF_SIZE - 1 {
+            self.flush_keep_last(ops);
             if self.stop {
                 return;
             }
         }
 
-        self.push_token(ops, Token::new(abs_start, abs_end, kind));
+        let mut n = self.n;
+        if abs_start > self.last_end {
+            let def = self.default_kind;
+            if n > 0 && self.buf[n - 1].kind == def && self.buf[n - 1].end == self.last_end {
+                self.buf[n - 1].end = abs_start;
+            } else {
+                self.buf[n] = Token::new(self.last_end, abs_start, def);
+                n += 1;
+            }
+        }
+
+        if n > 0 && self.buf[n - 1].kind == kind && self.buf[n - 1].end == abs_start {
+            self.buf[n - 1].end = abs_end;
+        } else {
+            self.buf[n] = Token::new(abs_start, abs_end, kind);
+            n += 1;
+        }
+        self.n = n;
         self.last_end = abs_end;
     }
 
@@ -293,32 +306,37 @@ impl SinkCore {
 
     #[inline(always)]
     fn push_token(&mut self, ops: &mut dyn SinkOps, tok: Token) {
-        if self.has_pending {
-            if self.pending.kind == tok.kind && self.pending.end == tok.start {
-                self.pending.end = tok.end;
+        if self.n > 0
+            && self.buf[self.n - 1].kind == tok.kind
+            && self.buf[self.n - 1].end == tok.start
+        {
+            self.buf[self.n - 1].end = tok.end;
+            return;
+        }
+        if self.n >= SINK_BUF_SIZE {
+            self.flush_keep_last(ops);
+            if self.stop {
                 return;
             }
-            self.buf[self.n] = self.pending;
-            self.n += 1;
-            if self.n == SINK_BUF_SIZE {
-                self.flush_buf(ops);
-            }
         }
-        self.pending = tok;
-        self.has_pending = true;
+        self.buf[self.n] = tok;
+        self.n += 1;
     }
 
     #[cold]
     #[inline(never)]
-    fn flush_buf(&mut self, ops: &mut dyn SinkOps) {
-        if self.n == 0 || self.stop {
+    fn flush_keep_last(&mut self, ops: &mut dyn SinkOps) {
+        if self.n <= 1 {
+            return;
+        }
+        let last = self.buf[self.n - 1];
+        if ops.flush(&self.buf[..self.n - 1]) {
+            self.stop = true;
             self.n = 0;
             return;
         }
-        if ops.flush(&self.buf[..self.n]) {
-            self.stop = true;
-        }
-        self.n = 0;
+        self.buf[0] = last;
+        self.n = 1;
     }
 
     fn finish(&mut self, ops: &mut dyn SinkOps) {
@@ -329,12 +347,10 @@ impl SinkCore {
             );
             self.last_end = self.src_len;
         }
-        if !self.stop && self.has_pending {
-            self.buf[self.n] = self.pending;
-            self.n += 1;
-            self.has_pending = false;
+        if !self.stop && self.n > 0 && ops.flush(&self.buf[..self.n]) {
+            self.stop = true;
         }
-        self.flush_buf(ops);
+        self.n = 0;
     }
 }
 

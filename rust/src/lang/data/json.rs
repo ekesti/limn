@@ -79,6 +79,9 @@ fn scan_json(src: &str, e: &mut Emitter<'_>) {
         let ch = bytes[i];
         if matches!(ch, b' ' | b'\t' | b'\n' | b'\r') {
             i += 1;
+            while i < n && matches!(bytes[i], b' ' | b'\t' | b'\n' | b'\r') {
+                i += 1;
+            }
         } else if ch == b'/' && i + 1 < n && bytes[i + 1] == b'/' {
             let end = match find_byte(&bytes[i + 2..], b'\n') {
                 Some(nl) => i + 2 + nl,

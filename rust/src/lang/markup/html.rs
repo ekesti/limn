@@ -1,6 +1,6 @@
 use std::sync::OnceLock;
 
-use crate::cursor::{Cursor, emit_comment_with_todo, find_bytes, is_ident_cont};
+use crate::cursor::{Cursor, emit_comment_with_todo, find_byte, find_bytes, is_ident_cont};
 use crate::{Emitter, Grammar, TokenKind};
 
 static HTML_GRAM: OnceLock<Grammar> = OnceLock::new();
@@ -28,21 +28,57 @@ impl MarkupConfig {
     }
 }
 
+#[derive(Default)]
+struct MarkupCache<'a> {
+    js: Option<Option<&'a Grammar>>,
+    ts: Option<Option<&'a Grammar>>,
+    css: Option<Option<&'a Grammar>>,
+    scss: Option<Option<&'a Grammar>>,
+}
+
+impl<'a> MarkupCache<'a> {
+    fn get_or_lookup(
+        slot: &mut Option<Option<&'a Grammar>>,
+        e: &Emitter<'a>,
+        name: &str,
+    ) -> Option<&'a Grammar> {
+        if let Some(cached) = *slot {
+            return cached;
+        }
+        let g = e.lookup(name);
+        *slot = Some(g);
+        g
+    }
+
+    fn lookup(&mut self, e: &Emitter<'a>, name: &str) -> Option<&'a Grammar> {
+        match name {
+            "js" => Self::get_or_lookup(&mut self.js, e, "js"),
+            "ts" => Self::get_or_lookup(&mut self.ts, e, "ts"),
+            "css" => Self::get_or_lookup(&mut self.css, e, "css"),
+            "scss" => Self::get_or_lookup(&mut self.scss, e, "scss"),
+            _ => e.lookup(name),
+        }
+    }
+}
+
 fn find_closing_tag_fold(bytes: &[u8], start: usize, close_prefix: &[u8]) -> Option<usize> {
     if bytes.len() <= close_prefix.len() {
         return None;
     }
     let limit = bytes.len() - close_prefix.len();
-    for i in start..limit {
-        if bytes[i] == b'<'
-            && bytes[i + 1] == b'/'
+    let mut i = start;
+    while i < limit {
+        let rel = find_byte(&bytes[i..limit], b'<')?;
+        i += rel;
+        if bytes[i + 1] == b'/'
             && bytes[i..i + close_prefix.len()].eq_ignore_ascii_case(close_prefix)
         {
             let after = i + close_prefix.len();
-            if after < bytes.len() && matches!(bytes[after], b'>' | b' ' | b'\t' | b'\n') {
+            if matches!(bytes[after], b'>' | b' ' | b'\t' | b'\n') {
                 return Some(i);
             }
         }
+        i += 1;
     }
     None
 }
@@ -74,7 +110,13 @@ fn is_directive_attr(name: &str) -> bool {
     matches!(name.as_bytes().first().copied(), Some(b':' | b'@' | b'#'))
 }
 
-fn scan_html_tag(src: &str, pos: usize, cfg: MarkupConfig, e: &mut Emitter<'_>) -> usize {
+fn scan_html_tag<'a>(
+    src: &str,
+    pos: usize,
+    cfg: MarkupConfig,
+    cache: &mut MarkupCache<'a>,
+    e: &mut Emitter<'a>,
+) -> usize {
     let bytes = src.as_bytes();
     let n = bytes.len();
     if pos + 1 >= n {
@@ -132,7 +174,7 @@ fn scan_html_tag(src: &str, pos: usize, cfg: MarkupConfig, e: &mut Emitter<'_>) 
             cur.pos += 1;
             let closed = cur.scan_balanced(b'{', b'}', true);
             let expr_end = if closed { cur.pos - 1 } else { cur.pos };
-            let sub = e.lookup("js");
+            let sub = cache.lookup(e, "js");
             e.embed(src, open_pos + 1, expr_end, sub, TokenKind::Plain);
             if closed {
                 e.emit(expr_end, cur.pos, TokenKind::Punctuation);
@@ -180,7 +222,7 @@ fn scan_html_tag(src: &str, pos: usize, cfg: MarkupConfig, e: &mut Emitter<'_>) 
                     cur.pos += 1;
                     let closed = cur.scan_balanced(b'{', b'}', true);
                     let expr_end = if closed { cur.pos - 1 } else { cur.pos };
-                    let sub = e.lookup("js");
+                    let sub = cache.lookup(e, "js");
                     e.embed(src, open_pos + 1, expr_end, sub, TokenKind::Plain);
                     if closed {
                         e.emit(expr_end, cur.pos, TokenKind::Punctuation);
@@ -224,7 +266,7 @@ fn scan_html_tag(src: &str, pos: usize, cfg: MarkupConfig, e: &mut Emitter<'_>) 
         };
 
         if let Some((close_tag, sub_lang)) = embedded {
-            let sub = e.lookup(sub_lang);
+            let sub = cache.lookup(e, sub_lang);
             let body_start = cur.pos;
             if let Some(close_start) = find_closing_tag_fold(bytes, body_start, close_tag) {
                 e.embed(src, body_start, close_start, sub, TokenKind::Plain);
@@ -242,6 +284,7 @@ fn scan_markup(src: &str, cfg: MarkupConfig, e: &mut Emitter<'_>) {
     let bytes = src.as_bytes();
     let n = bytes.len();
     let mut i = 0;
+    let mut cache = MarkupCache::default();
 
     if cfg.has(MarkupConfig::FRONTMATTER)
         && bytes.starts_with(b"---")
@@ -255,7 +298,7 @@ fn scan_markup(src: &str, cfg: MarkupConfig, e: &mut Emitter<'_>) {
         if body_start < n && bytes[body_start] == b'\n' {
             body_start += 1;
         }
-        let ts = e.lookup("ts");
+        let ts = cache.lookup(e, "ts");
         if let Some(close_idx) = find_bytes(&bytes[body_start..], b"\n---") {
             let body_end = body_start + close_idx + 1;
             e.embed(src, body_start, body_end, ts, TokenKind::Plain);
@@ -274,7 +317,7 @@ fn scan_markup(src: &str, cfg: MarkupConfig, e: &mut Emitter<'_>) {
                 e.emit(i, i + 2, TokenKind::Punctuation);
                 let expr_start = i + 2;
                 let expr_end = expr_start + close_idx;
-                let sub = e.lookup("js");
+                let sub = cache.lookup(e, "js");
                 e.embed(src, expr_start, expr_end, sub, TokenKind::Plain);
                 e.emit(expr_end, expr_end + 2, TokenKind::Punctuation);
                 i = expr_end + 2;
@@ -285,6 +328,7 @@ fn scan_markup(src: &str, cfg: MarkupConfig, e: &mut Emitter<'_>) {
             let mut cur = Cursor { src, pos: i + 1 };
             let closed = cur.scan_balanced(b'{', b'}', true);
             let expr_end = if closed { cur.pos - 1 } else { cur.pos };
+            let sub = cache.lookup(e, "js");
             if cfg.has(MarkupConfig::SVELTE_BLOCKS)
                 && i + 1 < expr_end
                 && matches!(bytes[i + 1], b'#' | b':' | b'/' | b'@')
@@ -296,14 +340,12 @@ fn scan_markup(src: &str, cfg: MarkupConfig, e: &mut Emitter<'_>) {
                     kw_end += 1;
                 }
                 e.emit(kw_start, kw_end, TokenKind::Keyword);
-                let sub = e.lookup("js");
                 e.embed(src, kw_end, expr_end, sub, TokenKind::Plain);
                 if closed {
                     e.emit(expr_end, cur.pos, TokenKind::Punctuation);
                 }
             } else {
                 e.emit(i, i + 1, TokenKind::Punctuation);
-                let sub = e.lookup("js");
                 e.embed(src, i + 1, expr_end, sub, TokenKind::Plain);
                 if closed {
                     e.emit(expr_end, cur.pos, TokenKind::Punctuation);
@@ -354,9 +396,18 @@ fn scan_markup(src: &str, cfg: MarkupConfig, e: &mut Emitter<'_>) {
                 i = end;
                 continue;
             }
-            i = scan_html_tag(src, i, cfg, e);
+            i = scan_html_tag(src, i, cfg, &mut cache, e);
         } else {
             i += 1;
+            if !cfg.has(MarkupConfig::MUSTACHE_JS) && !cfg.has(MarkupConfig::BRACE_EXPR_JS) {
+                while i < n && !matches!(bytes[i], b'<' | b'&') {
+                    i += 1;
+                }
+            } else {
+                while i < n && !matches!(bytes[i], b'<' | b'&' | b'{') {
+                    i += 1;
+                }
+            }
         }
     }
 }
