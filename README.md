@@ -112,13 +112,13 @@ Target-language identifier names are derived mechanically from the kebab-case th
 
 ## Development
 
-- `spec/` - theme specification (`themes.json`) and generator (`spec/gen`)
+- `spec/` - theme (`themes.ts`) and declarative language (`langs.ts`) specs plus Bun generator (`gen.ts`)
 - `fixtures/` - shared token, detection, and render golden suites
 - `*.go`, `cursor/`, `lang/`, `theme/`, `render/` - Go implementation and CLI
 - `rust/` - Rust implementation (`limn-hl`)
 
 ```sh
-just gen    # regenerate theme files from spec/themes.json
+just gen    # regenerate theme and language files from spec/
 just check  # verify generated files, formatting, linters, and test suites
 just bench  # run throughput benchmarks across implementations
 ```
