@@ -86,10 +86,18 @@ pub trait CustomScanner: 'static {
     }
 }
 
-#[cfg(any(feature = "lang-clike", feature = "lang-data"))]
+#[cfg(any(
+    feature = "lang-clike",
+    feature = "lang-scripting",
+    feature = "lang-data"
+))]
 pub enum NoCustom {}
 
-#[cfg(any(feature = "lang-clike", feature = "lang-data"))]
+#[cfg(any(
+    feature = "lang-clike",
+    feature = "lang-scripting",
+    feature = "lang-data"
+))]
 impl CustomScanner for NoCustom {}
 
 #[cfg(any(feature = "lang-clike", feature = "lang-scripting"))]

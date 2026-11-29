@@ -10,8 +10,8 @@ import (
 )
 
 var (
-	rbOnce, luaOnce, nixOnce sync.Once
-	rbGram, luaGram, nixGram *limn.Grammar
+	rbOnce, luaOnce, nixOnce, rOnce sync.Once
+	rbGram, luaGram, nixGram, rGram *limn.Grammar
 )
 
 func tryRubyCustom(src string, pos int, lineStart bool, e *limn.Emitter) machine.StepResult {
@@ -197,4 +197,12 @@ func Nix() *limn.Grammar {
 		nixGram = buildCodeGrammar(specNix, machine.CustomRule("'<./", tryNixCustom))
 	})
 	return nixGram
+}
+
+// R returns the R grammar.
+func R() *limn.Grammar {
+	rOnce.Do(func() {
+		rGram = buildCodeGrammar(specR)
+	})
+	return rGram
 }

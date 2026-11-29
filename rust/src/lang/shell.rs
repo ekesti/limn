@@ -1,8 +1,10 @@
 mod formats;
+mod terminal;
 
 use std::sync::OnceLock;
 
 pub use formats::{diff, http, plain, regex};
+pub use terminal::{asm, bat, log, powershell};
 
 use crate::cursor::{
     Cursor, emit_comment_with_todo, find_byte, is_digit, is_ident_cont, is_ident_start,

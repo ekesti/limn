@@ -1,0 +1,607 @@
+package lang
+
+import (
+	"strings"
+	"sync"
+
+	"github.com/ekesti/limn"
+	"github.com/ekesti/limn/cursor"
+)
+
+var (
+	psOnce, batOnce, asmOnce, logOnce sync.Once
+	psGram, batGram, asmGram, logGram *limn.Grammar
+
+	psWords = limn.NewWordTable(true, limn.WordGroup{
+		Kind:  limn.Keyword,
+		Words: "begin break catch class continue data do dynamicparam else elseif end enum exit filter finally for foreach from function if in param process return switch throw trap try until using while",
+	})
+
+	psOps = limn.NewWordTable(true, limn.WordGroup{
+		Kind:  limn.Operator,
+		Words: "eq ne gt lt ge le like notlike match notmatch contains notcontains in notin and or not xor band bor bxor bnot is isnot as f replace split join shl shr",
+	})
+
+	psConsts = limn.NewWordTable(true, limn.WordGroup{
+		Kind:  limn.Constant,
+		Words: "true false null",
+	})
+
+	batWords = limn.NewWordTable(true, limn.WordGroup{
+		Kind:  limn.Keyword,
+		Words: "echo off on set setlocal endlocal if else not exist defined errorlevel equ neq lss leq gtr geq for in do goto call exit shift start title cd chdir dir copy xcopy move del erase md mkdir rd rmdir ren rename type cls pause pushd popd nul rem",
+	})
+
+	asmWords = limn.NewWordTable(true,
+		limn.WordGroup{
+			Kind:  limn.Keyword,
+			Words: "mov movq movl movw movb movzx movsx movabs lea leaq push pushq pop popq add addq addl sub subq subl mul imul div idiv inc dec neg and or xor not shl shr sar sal rol ror cmp cmpq cmpl test jmp je jne jz jnz jg jge jl jle ja jae jb jbe call callq ret retq nop syscall sysenter int hlt ldr str stp ldp adrp adr b bl br blr cbz cbnz beq bne bgt blt svc addi ld sd lw sw jal jalr ecall section segment global extern bits db dw dd dq dt resb resw resd resq equ times",
+		},
+		limn.WordGroup{
+			Kind:  limn.Variable,
+			Words: "rax rbx rcx rdx rsi rdi rbp rsp r8 r9 r10 r11 r12 r13 r14 r15 rip eax ebx ecx edx esi edi ebp esp eip ax bx cx dx si di bp sp al bl cl dl ah bh ch dh xmm0 xmm1 xmm2 xmm3 xmm4 xmm5 xmm6 xmm7 x0 x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12 x13 x14 x15 x16 x17 x18 x19 x20 x21 x22 x23 x24 x25 x26 x27 x28 x29 x30 w0 w1 w2 w3 w4 w5 w6 w7 lr pc fp zero ra gp tp t0 t1 t2 t3 t4 t5 t6 s0 s1 s2 s3 s4 s5 s6 s7 a0 a1 a2 a3 a4 a5 a6 a7",
+		},
+	)
+
+	logWords = limn.NewWordTable(true,
+		limn.WordGroup{Kind: limn.Error, Words: "error err fatal panic crit critical alert emerg fail failed"},
+		limn.WordGroup{Kind: limn.Constant, Words: "warn warning deprecated true false null nil"},
+		limn.WordGroup{Kind: limn.Inserted, Words: "info ok success passed"},
+		limn.WordGroup{Kind: limn.Comment, Words: "debug trace verbose"},
+	)
+)
+
+var logUnits = [...]string{"ms", "us", "ns", "kb", "mb", "gb", "s", "m", "h"}
+
+func isASCIIAlnum(c byte) bool {
+	return isASCIIAlpha(c) || isDigit(c)
+}
+
+func isPSVarCont(c byte) bool {
+	return isASCIIAlnum(c) || c == '_' || c == ':'
+}
+
+func isPSDashParamBoundary(c byte) bool {
+	return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '(' || c == '{' || c == '|' || c == ';' || c == ',' || c == '='
+}
+
+func scanPSDoubleString(src string, pos int, e *limn.Emitter) int {
+	n := len(src)
+	i := pos + 1
+	seg := pos
+	for i < n {
+		ch := src[i]
+		if ch == '"' {
+			i++
+			e.Emit(seg, i, limn.String)
+			return i
+		}
+		if ch == '`' && i+1 < n {
+			if i > seg {
+				e.Emit(seg, i, limn.String)
+			}
+			escEnd := nextRuneEnd(src, i+1)
+			e.Emit(i, escEnd, limn.Escape)
+			i = escEnd
+			seg = i
+			continue
+		}
+		if ch == '$' && i+1 < n {
+			if src[i+1] == '{' {
+				if i > seg {
+					e.Emit(seg, i, limn.String)
+				}
+				cur := cursor.Cursor{Src: src, Pos: i + 2}
+				cur.ScanBalanced('{', '}', false)
+				e.Emit(i, cur.Pos, limn.Variable)
+				i = cur.Pos
+				seg = i
+				continue
+			}
+			if isIdentStartByte(src[i+1]) {
+				if i > seg {
+					e.Emit(seg, i, limn.String)
+				}
+				end := i + 2
+				for end < n && isPSVarCont(src[end]) {
+					end++
+				}
+				e.Emit(i, end, limn.Variable)
+				i = end
+				seg = i
+				continue
+			}
+		}
+		i++
+	}
+	if n > seg {
+		e.Emit(seg, n, limn.String)
+	}
+	return n
+}
+
+func scanPSSingleString(src string, pos int, e *limn.Emitter) int {
+	n := len(src)
+	i := pos + 1
+	for i < n {
+		if src[i] == '\'' {
+			if i+1 < n && src[i+1] == '\'' {
+				i += 2
+				continue
+			}
+			i++
+			e.Emit(pos, i, limn.String)
+			return i
+		}
+		i++
+	}
+	e.Emit(pos, n, limn.String)
+	return n
+}
+
+func scanPowerShell(src string, e *limn.Emitter) {
+	n := len(src)
+	i := 0
+	for i < n && !e.Stopped() {
+		ch := src[i]
+		switch {
+		case ch == '<' && i+1 < n && src[i+1] == '#':
+			cur := cursor.Cursor{Src: src, Pos: i + 2}
+			cur.ScanUntil("#>")
+			cursor.EmitCommentWithTodo(src, i, cur.Pos, e)
+			i = cur.Pos
+		case ch == '#':
+			i = emitCommentEOL(src, i, e)
+		case ch == '"':
+			i = scanPSDoubleString(src, i, e)
+		case ch == '\'':
+			i = scanPSSingleString(src, i, e)
+		case ch == '$':
+			if i+1 < n && src[i+1] == '{' {
+				cur := cursor.Cursor{Src: src, Pos: i + 2}
+				cur.ScanBalanced('{', '}', false)
+				e.Emit(i, cur.Pos, limn.Variable)
+				i = cur.Pos
+			} else if i+1 < n && isPSVarCont(src[i+1]) {
+				end := i + 2
+				for end < n && isPSVarCont(src[end]) {
+					end++
+				}
+				kind := psConsts.Lookup(src[i+1 : end])
+				if kind == limn.Plain {
+					kind = limn.Variable
+				}
+				e.Emit(i, end, kind)
+				i = end
+			} else {
+				i++
+			}
+		case ch == '-' && (i == 0 || isPSDashParamBoundary(src[i-1])) && i+1 < n && isASCIIAlpha(src[i+1]):
+			end := i + 2
+			for end < n && isHyphenIdentCont(src[end]) {
+				end++
+			}
+			kind := psOps.Lookup(src[i+1 : end])
+			if kind == limn.Plain {
+				kind = limn.Property
+			}
+			e.Emit(i, end, kind)
+			i = end
+		case isIdentStartByte(ch) && (i == 0 || !isHyphenIdentCont(src[i-1])):
+			end := i + 1
+			for end < n && isHyphenIdentCont(src[end]) {
+				end++
+			}
+			w := src[i:end]
+			kind := psWords.Lookup(w)
+			if kind == limn.Plain && (strings.IndexByte(w, '-') >= 0 || cursor.HasCallParen(src, end)) {
+				kind = limn.Func
+			}
+			if kind != limn.Plain {
+				e.Emit(i, end, kind)
+			}
+			i = end
+		case isDigit(ch) && (i == 0 || !isHyphenIdentCont(src[i-1])):
+			end := cursor.ScanNumber(src, i)
+			e.Emit(i, end, limn.Number)
+			i = end
+		case ch == '{' || ch == '}' || ch == '(' || ch == ')' || ch == '[' || ch == ']' || ch == '.' || ch == ',' || ch == ';' || ch == ':':
+			e.Emit(i, i+1, limn.Punctuation)
+			i++
+		case ch == '+' || ch == '-' || ch == '*' || ch == '/' || ch == '%' || ch == '=' || ch == '<' || ch == '>' || ch == '!' || ch == '&' || ch == '|':
+			e.Emit(i, i+1, limn.Operator)
+			i++
+		default:
+			i++
+		}
+	}
+}
+
+func isBatSpace(c byte) bool {
+	return c == ' ' || c == '\t' || c == '\r' || c == '\n'
+}
+
+func scanBat(src string, e *limn.Emitter) {
+	n := len(src)
+	i := 0
+	lineStart := true
+	for i < n && !e.Stopped() {
+		ch := src[i]
+		if ch == '\n' {
+			lineStart = true
+			i++
+			continue
+		}
+		if ch == ' ' || ch == '\t' || ch == '\r' {
+			i++
+			continue
+		}
+		if lineStart && ch == ':' {
+			if i+1 < n && src[i+1] == ':' {
+				i = emitCommentEOL(src, i, e)
+				lineStart = false
+				continue
+			}
+			if i+1 < n && !isBatSpace(src[i+1]) {
+				end := i + 2
+				for end < n && !isBatSpace(src[end]) {
+					end++
+				}
+				e.Emit(i, end, limn.Section)
+				i = end
+				lineStart = false
+				continue
+			}
+		}
+		if lineStart && i+3 <= n && strings.EqualFold(src[i:i+3], "rem") && (i+3 == n || isBatSpace(src[i+3])) {
+			i = emitCommentEOL(src, i, e)
+			lineStart = false
+			continue
+		}
+		switch {
+		case ch == '"':
+			end := i + 1
+			for end < n && src[end] != '"' && src[end] != '\n' {
+				end++
+			}
+			if end < n && src[end] == '"' {
+				end++
+			}
+			e.Emit(i, end, limn.String)
+			i = end
+		case ch == '%':
+			switch {
+			case i+2 < n && src[i+1] == '%' && isASCIIAlpha(src[i+2]):
+				e.Emit(i, i+3, limn.Variable)
+				i += 3
+			case i+2 < n && src[i+1] == '~' && isASCIIAlnum(src[i+2]):
+				end := i + 3
+				for end < n && isASCIIAlnum(src[end]) {
+					end++
+				}
+				e.Emit(i, end, limn.Variable)
+				i = end
+			case i+1 < n && (isDigit(src[i+1]) || src[i+1] == '*'):
+				e.Emit(i, i+2, limn.Variable)
+				i += 2
+			case i+1 < n && isIdentStartByte(src[i+1]):
+				end := i + 2
+				for end < n && isIdentByte(src[end]) {
+					end++
+				}
+				if end < n && src[end] == '%' {
+					end++
+					e.Emit(i, end, limn.Variable)
+					i = end
+				} else {
+					i++
+				}
+			default:
+				i++
+			}
+		case ch == '!' && i+1 < n && isIdentStartByte(src[i+1]):
+			end := i + 2
+			for end < n && isIdentByte(src[end]) {
+				end++
+			}
+			if end < n && src[end] == '!' {
+				end++
+				e.Emit(i, end, limn.Variable)
+				i = end
+			} else {
+				i++
+			}
+		case isIdentStartByte(ch):
+			end := i + 1
+			for end < n && isIdentByte(src[end]) {
+				end++
+			}
+			if kind := batWords.Lookup(src[i:end]); kind != limn.Plain {
+				e.Emit(i, end, kind)
+			}
+			i = end
+		case isDigit(ch):
+			end := cursor.ScanNumber(src, i)
+			e.Emit(i, end, limn.Number)
+			i = end
+		case ch == '@' || ch == '|' || ch == '>' || ch == '<' || ch == '&' || ch == '=':
+			e.Emit(i, i+1, limn.Operator)
+			i++
+		case ch == '(' || ch == ')' || ch == '.' || ch == ',':
+			e.Emit(i, i+1, limn.Punctuation)
+			i++
+		default:
+			i++
+		}
+		lineStart = false
+	}
+}
+
+func scanAsm(src string, e *limn.Emitter) {
+	n := len(src)
+	i := 0
+	lineStart := true
+	for i < n && !e.Stopped() {
+		ch := src[i]
+		if ch == '\n' {
+			lineStart = true
+			i++
+			continue
+		}
+		if ch == ' ' || ch == '\t' || ch == '\r' {
+			i++
+			continue
+		}
+		switch {
+		case ch == ';':
+			i = emitCommentEOL(src, i, e)
+		case ch == '/' && i+1 < n && src[i+1] == '/':
+			i = emitCommentEOL(src, i, e)
+		case ch == '/' && i+1 < n && src[i+1] == '*':
+			cur := cursor.Cursor{Src: src, Pos: i + 2}
+			cur.ScanUntil("*/")
+			cursor.EmitCommentWithTodo(src, i, cur.Pos, e)
+			i = cur.Pos
+			lineStart = i > 0 && src[i-1] == '\n'
+			continue
+		case ch == '#':
+			if lineStart || i+1 >= n || isBatSpace(src[i+1]) {
+				i = emitCommentEOL(src, i, e)
+			} else {
+				e.Emit(i, i+1, limn.Operator)
+				i++
+			}
+		case ch == '"' || ch == '\'':
+			i = scanQuotedEscaped(src, i, ch, false, e)
+		case ch == '%':
+			if i+1 < n && isASCIIAlnum(src[i+1]) {
+				end := i + 2
+				for end < n && isASCIIAlnum(src[end]) {
+					end++
+				}
+				e.Emit(i, end, limn.Variable)
+				i = end
+			} else {
+				i++
+			}
+		case ch == '.':
+			if i+1 < n && isIdentStartByte(src[i+1]) {
+				end := i + 2
+				for end < n && (isIdentByte(src[end]) || src[end] == '.') {
+					end++
+				}
+				if end < n && src[end] == ':' {
+					end++
+					e.Emit(i, end, limn.Section)
+				} else {
+					e.Emit(i, end, limn.Keyword)
+				}
+				i = end
+			} else {
+				e.Emit(i, i+1, limn.Punctuation)
+				i++
+			}
+		case isIdentStartByte(ch):
+			end := i + 1
+			for end < n && isIdentByte(src[end]) {
+				end++
+			}
+			if end < n && src[end] == ':' {
+				end++
+				e.Emit(i, end, limn.Section)
+			} else if kind := asmWords.Lookup(src[i:end]); kind != limn.Plain {
+				e.Emit(i, end, kind)
+			}
+			i = end
+		case isDigit(ch):
+			end := cursor.ScanNumber(src, i)
+			e.Emit(i, end, limn.Number)
+			i = end
+		case ch == '$':
+			if i+1 < n && isDigit(src[i+1]) {
+				end := cursor.ScanNumber(src, i+1)
+				e.Emit(i, end, limn.Number)
+				i = end
+			} else if i+1 < n && cursor.IsHexDigit(src[i+1]) {
+				end := i + 2
+				for end < n && cursor.IsHexDigit(src[end]) {
+					end++
+				}
+				e.Emit(i, end, limn.Number)
+				i = end
+			} else {
+				e.Emit(i, i+1, limn.Operator)
+				i++
+			}
+		case ch == '(' || ch == ')' || ch == '[' || ch == ']' || ch == ',' || ch == ':':
+			e.Emit(i, i+1, limn.Punctuation)
+			i++
+		case ch == '+' || ch == '-' || ch == '*' || ch == '/':
+			e.Emit(i, i+1, limn.Operator)
+			i++
+		default:
+			i++
+		}
+		lineStart = false
+	}
+}
+
+func isTwoDigits(src string, pos int) bool {
+	return pos+2 <= len(src) && isDigit(src[pos]) && isDigit(src[pos+1])
+}
+
+func matchLogTime(src string, pos int) int {
+	if pos+8 > len(src) || !isTwoDigits(src, pos) || src[pos+2] != ':' || !isTwoDigits(src, pos+3) || src[pos+5] != ':' || !isTwoDigits(src, pos+6) {
+		return 0
+	}
+	end := pos + 8
+	if end < len(src) && (isDigit(src[end]) || src[end] == ':') {
+		return 0
+	}
+	if end+1 < len(src) && src[end] == '.' && isDigit(src[end+1]) {
+		end += 2
+		for end < len(src) && isDigit(src[end]) {
+			end++
+		}
+	}
+	return end
+}
+
+func matchLogTimestamp(src string, pos int) int {
+	if pos > 0 && isDigit(src[pos-1]) {
+		return 0
+	}
+	n := len(src)
+	if pos+10 <= n &&
+		isTwoDigits(src, pos) && isTwoDigits(src, pos+2) && src[pos+4] == '-' &&
+		isTwoDigits(src, pos+5) && src[pos+7] == '-' && isTwoDigits(src, pos+8) &&
+		(pos+10 == n || (src[pos+10] != '-' && !isDigit(src[pos+10]))) {
+		end := pos + 10
+		if end+9 <= n && (src[end] == 'T' || src[end] == ' ') {
+			if tEnd := matchLogTime(src, end+1); tEnd > 0 {
+				end = tEnd
+				if end < n && src[end] == 'Z' {
+					end++
+				} else if end+6 <= n && (src[end] == '+' || src[end] == '-') && isTwoDigits(src, end+1) && src[end+3] == ':' && isTwoDigits(src, end+4) {
+					end += 6
+				}
+			}
+		}
+		return end
+	}
+	return matchLogTime(src, pos)
+}
+
+func isLogIdentCont(c byte) bool {
+	return isIdentByte(c) || c == '.' || c == '-'
+}
+
+func scanLog(src string, e *limn.Emitter) {
+	n := len(src)
+	i := 0
+	for i < n && !e.Stopped() {
+		ch := src[i]
+		switch {
+		case ch == 'h' && (strings.HasPrefix(src[i:], "http://") || strings.HasPrefix(src[i:], "https://")):
+			end := i
+			for end < n {
+				c := src[end]
+				if isBatSpace(c) || c == '"' || c == '\'' || c == '<' || c == '>' || c == ')' || c == ']' || c == '}' || c == ',' {
+					break
+				}
+				end++
+			}
+			e.Emit(i, end, limn.String)
+			i = end
+		case ch == '"' || ch == '\'':
+			i = scanQuotedEscaped(src, i, ch, false, e)
+		case isDigit(ch):
+			if tsEnd := matchLogTimestamp(src, i); tsEnd > 0 {
+				e.Emit(i, tsEnd, limn.Comment)
+				i = tsEnd
+				continue
+			}
+			if i+1 < n && (src[i+1] == 'x' || src[i+1] == 'X') {
+				end := cursor.ScanNumber(src, i)
+				e.Emit(i, end, limn.Number)
+				i = end
+				continue
+			}
+			end := i + 1
+			for end < n && (isDigit(src[end]) || src[end] == '.' || src[end] == ':') {
+				end++
+			}
+			for end > i && (src[end-1] == '.' || src[end-1] == ':') {
+				end--
+			}
+			if end < n && src[end] == '%' {
+				end++
+			} else {
+				for _, u := range logUnits {
+					if strings.HasPrefix(src[end:], u) && (end+len(u) >= n || !isIdentByte(src[end+len(u)])) {
+						end += len(u)
+						break
+					}
+				}
+			}
+			e.Emit(i, end, limn.Number)
+			i = end
+		case isIdentStartByte(ch):
+			end := i + 1
+			for end < n && isLogIdentCont(src[end]) {
+				end++
+			}
+			if end >= n || src[end] != '=' {
+				for end > i+1 && (src[end-1] == '.' || src[end-1] == '-') {
+					end--
+				}
+			}
+			if end < n && src[end] == '=' {
+				e.Emit(i, end, limn.Property)
+			} else if kind := logWords.Lookup(src[i:end]); kind != limn.Plain {
+				e.Emit(i, end, kind)
+			}
+			i = end
+		case ch == '[' || ch == ']' || ch == '(' || ch == ')' || ch == '{' || ch == '}' || ch == ',' || ch == ';' || ch == ':':
+			e.Emit(i, i+1, limn.Punctuation)
+			i++
+		case ch == '=' || ch == '-' || ch == '>':
+			e.Emit(i, i+1, limn.Operator)
+			i++
+		default:
+			i++
+		}
+	}
+}
+
+// PowerShell returns the PowerShell grammar.
+func PowerShell() *limn.Grammar {
+	psOnce.Do(func() {
+		psGram = limn.NewGrammar("powershell", scanPowerShell, "ps1", "pwsh")
+	})
+	return psGram
+}
+
+// Bat returns the Windows batch script grammar.
+func Bat() *limn.Grammar {
+	batOnce.Do(func() {
+		batGram = limn.NewGrammar("bat", scanBat, "cmd", "batch")
+	})
+	return batGram
+}
+
+// Asm returns the Assembly grammar (x86-64, ARM64, RISC-V).
+func Asm() *limn.Grammar {
+	asmOnce.Do(func() {
+		asmGram = limn.NewGrammar("asm", scanAsm, "s", "nasm", "assembly")
+	})
+	return asmGram
+}
+
+// Log returns the structured/plain log grammar.
+func Log() *limn.Grammar {
+	logOnce.Do(func() {
+		logGram = limn.NewGrammar("log", scanLog, "logs")
+	})
+	return logGram
+}

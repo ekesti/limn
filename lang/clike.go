@@ -12,10 +12,16 @@ var (
 	javaOnce, ktOnce, swiftOnce    sync.Once
 	rsOnce, zigOnce, dartOnce      sync.Once
 	phpOnce, sqlOnce               sync.Once
+	scalaOnce, groovyOnce          sync.Once
+	glslOnce, wgslOnce             sync.Once
+	solidityOnce, gleamOnce        sync.Once
 	goGram, cGram, cppGram, csGram *limn.Grammar
 	javaGram, ktGram, swiftGram    *limn.Grammar
 	rsGram, zigGram, dartGram      *limn.Grammar
 	phpGram, sqlGram               *limn.Grammar
+	scalaGram, groovyGram          *limn.Grammar
+	glslGram, wgslGram             *limn.Grammar
+	solidityGram, gleamGram        *limn.Grammar
 )
 
 // Go returns the Go grammar.
@@ -133,4 +139,56 @@ func SQL() *limn.Grammar {
 		sqlGram = buildCodeGrammar(specSql)
 	})
 	return sqlGram
+}
+
+// Scala returns the Scala grammar.
+func Scala() *limn.Grammar {
+	scalaOnce.Do(func() {
+		scalaGram = buildCodeGrammar(specScala)
+	})
+	return scalaGram
+}
+
+// Groovy returns the Groovy grammar.
+func Groovy() *limn.Grammar {
+	groovyOnce.Do(func() {
+		groovyGram = buildCodeGrammar(specGroovy)
+	})
+	return groovyGram
+}
+
+// GLSL returns the GLSL shader grammar.
+func GLSL() *limn.Grammar {
+	glslOnce.Do(func() {
+		glslGram = buildCodeGrammar(specGlsl,
+			machine.LineStartRule("#", func(src string, pos int, _ bool, e *limn.Emitter) machine.StepResult {
+				return scanCPreprocessor(src, pos, glslGram, e)
+			}),
+		)
+	})
+	return glslGram
+}
+
+// WGSL returns the WebGPU Shading Language grammar.
+func WGSL() *limn.Grammar {
+	wgslOnce.Do(func() {
+		wgslGram = buildCodeGrammar(specWgsl)
+	})
+	return wgslGram
+}
+
+// Solidity returns the Solidity grammar.
+func Solidity() *limn.Grammar {
+	solidityOnce.Do(func() {
+		solidityGram = buildCodeGrammar(specSolidity)
+	})
+	return solidityGram
+}
+
+// Gleam returns the Gleam grammar.
+func Gleam() *limn.Grammar {
+	gleamOnce.Do(func() {
+		gleamGram = buildCodeGrammar(specGleam)
+	})
+	return gleamGram
 }

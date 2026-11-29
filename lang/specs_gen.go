@@ -230,3 +230,164 @@ var specGraphql = codeConfig{
 	stringEscapes:     true,
 	prefixIdent:       prefixIdentSpec{prefixes: "$@"},
 }
+
+var specScala = codeConfig{
+	name:                "scala",
+	aliases:             []string{"sc"},
+	keywords:            "abstract case catch class def do else enum export extends final finally for forSome given if implicit import lazy match new object override package private protected return sealed super then this throw trait try type using val var while with yield",
+	types:               "Any AnyRef AnyVal Boolean Byte Char Double Float Int Long Nothing Null Short String Unit Option Some None Either Left Right List Seq Set Map Vector Future Try",
+	constants:           "true false null",
+	typeAfterKeywords:   "class trait object enum type extends with new",
+	lineComments:        []string{"//"},
+	blockComment:        [2]string{"/*", "*/"},
+	nestedBlockComments: true,
+	quotes:              "\"'",
+	tripleQuotes:        true,
+	stringEscapes:       true,
+	interpolation:       stringInterpolation{kind: interpDollarBrace, quotes: "\""},
+	prefixIdent:         prefixIdentSpec{prefixes: "@"},
+}
+
+var specGroovy = codeConfig{
+	name:              "groovy",
+	aliases:           []string{"gradle"},
+	keywords:          "abstract as assert break case catch class const continue def default do else enum extends final finally for goto if implements import in instanceof interface native new non-sealed package permits private protected public record return sealed static strictfp super switch synchronized this throw throws trait transient try var volatile while yield",
+	types:             "boolean byte char double float int long short void Boolean Byte Character Double Float Integer Long Short String Object List Map Set Closure Range",
+	constants:         "true false null",
+	typeAfterKeywords: "class interface trait enum record extends implements new instanceof",
+	lineComments:      []string{"//"},
+	blockComment:      [2]string{"/*", "*/"},
+	quotes:            "\"'",
+	tripleQuotes:      true,
+	stringEscapes:     true,
+	interpolation:     stringInterpolation{kind: interpDollarBrace, quotes: "\""},
+	prefixIdent:       prefixIdentSpec{prefixes: "@"},
+}
+
+var specGlsl = codeConfig{
+	name:              "glsl",
+	aliases:           []string{"vert", "frag"},
+	keywords:          "attribute break case centroid const continue default discard do else flat for highp if in inout invariant layout lowp mediump noperspective out patch precise return sample smooth struct subroutine switch uniform varying volatile while",
+	types:             "void bool int uint float double vec2 vec3 vec4 dvec2 dvec3 dvec4 bvec2 bvec3 bvec4 ivec2 ivec3 ivec4 uvec2 uvec3 uvec4 mat2 mat3 mat4 mat2x2 mat2x3 mat2x4 mat3x2 mat3x3 mat3x4 mat4x2 mat4x3 mat4x4 sampler1D sampler2D sampler3D samplerCube sampler2DShadow samplerCubeShadow isampler2D usampler2D image2D",
+	constants:         "true false",
+	typeAfterKeywords: "struct",
+	lineComments:      []string{"//"},
+	blockComment:      [2]string{"/*", "*/"},
+	quotes:            "\"",
+	stringEscapes:     true,
+}
+
+var specWgsl = codeConfig{
+	name:                "wgsl",
+	keywords:            "alias break case const const_assert continue continuing default diagnostic discard else enable fallthrough fn for if let loop override requires return struct switch var while",
+	types:               "bool f16 f32 i32 u32 vec2 vec3 vec4 vec2f vec3f vec4f vec2i vec3i vec4i vec2u vec3u vec4u mat2x2 mat2x3 mat2x4 mat3x2 mat3x3 mat3x4 mat4x2 mat4x3 mat4x4 mat2x2f mat3x3f mat4x4f array atomic ptr sampler sampler_comparison texture_1d texture_2d texture_2d_array texture_3d texture_cube texture_storage_2d",
+	constants:           "true false",
+	typeAfterKeywords:   "struct alias",
+	lineComments:        []string{"//"},
+	blockComment:        [2]string{"/*", "*/"},
+	nestedBlockComments: true,
+	quotes:              "\"",
+	typeAfterArrow:      true,
+	prefixIdent:         prefixIdentSpec{prefixes: "@"},
+}
+
+var specSolidity = codeConfig{
+	name:              "solidity",
+	aliases:           []string{"sol"},
+	keywords:          "abstract anonymous as assembly break calldata catch constant constructor continue contract delete do else emit enum error event external fallback for function if immutable import indexed interface internal is library mapping memory modifier new override payable pragma private public pure receive return returns revert storage struct super this throw try type unchecked using view virtual while",
+	types:             "address bool byte bytes bytes1 bytes2 bytes4 bytes8 bytes16 bytes20 bytes32 int int8 int16 int32 int64 int128 int256 string uint uint8 uint16 uint32 uint64 uint128 uint256 fixed ufixed",
+	constants:         "true false wei gwei ether seconds minutes hours days weeks",
+	typeAfterKeywords: "contract interface library struct enum error event is new",
+	lineComments:      []string{"//"},
+	blockComment:      [2]string{"/*", "*/"},
+	quotes:            "\"'",
+	stringEscapes:     true,
+}
+
+var specGleam = codeConfig{
+	name:              "gleam",
+	keywords:          "as assert case const echo else fn if import let opaque panic pub todo type use",
+	types:             "BitArray Bool Float Int List Nil Option Result String UtfCodepoint",
+	constants:         "True False Ok Error Some None Nil",
+	typeAfterKeywords: "type",
+	lineComments:      []string{"//"},
+	quotes:            "\"",
+	multilineQuotes:   "\"",
+	stringEscapes:     true,
+	typeAfterArrow:    true,
+	prefixIdent:       prefixIdentSpec{prefixes: "@"},
+}
+
+var specProto = codeConfig{
+	name:              "proto",
+	aliases:           []string{"protobuf"},
+	keywords:          "edition enum export extend extensions import map message oneof option optional package public repeated required reserved returns rpc service stream syntax to weak",
+	types:             "bool bytes double fixed32 fixed64 float int32 int64 sfixed32 sfixed64 sint32 sint64 string uint32 uint64",
+	constants:         "true false",
+	typeAfterKeywords: "message enum service extend oneof",
+	lineComments:      []string{"//"},
+	blockComment:      [2]string{"/*", "*/"},
+	quotes:            "\"'",
+	stringEscapes:     true,
+}
+
+var specHcl = codeConfig{
+	name:           "hcl",
+	aliases:        []string{"terraform", "tf"},
+	keywords:       "check data dynamic else for if in import locals module moved output provider removed resource terraform variable",
+	types:          "any bool list map number object set string tuple",
+	constants:      "true false null",
+	lineComments:   []string{"#", "//"},
+	blockComment:   [2]string{"/*", "*/"},
+	quotes:         "\"",
+	stringEscapes:  true,
+	interpolation:  stringInterpolation{kind: interpDollarBrace, quotes: "\""},
+	identContExtra: "-",
+}
+
+var specPrisma = codeConfig{
+	name:              "prisma",
+	keywords:          "datasource enum generator model type view",
+	types:             "BigInt Boolean Bytes DateTime Decimal Float Int Json String Unsupported",
+	constants:         "true false null",
+	typeAfterKeywords: "model enum type view datasource generator",
+	lineComments:      []string{"//"},
+	blockComment:      [2]string{"/*", "*/"},
+	quotes:            "\"",
+	stringEscapes:     true,
+	prefixIdent:       prefixIdentSpec{prefixes: "@"},
+}
+
+var specCmake = codeConfig{
+	name:            "cmake",
+	keywords:        "add_compile_definitions add_compile_options add_custom_command add_custom_target add_definitions add_dependencies add_executable add_library add_link_options add_subdirectory add_test block break cmake_minimum_required cmake_policy configure_file continue else elseif endblock endforeach endfunction endif endmacro endwhile execute_process fetchcontent_declare fetchcontent_makeavailable file find_library find_package find_path find_program foreach function get_property if include include_directories install list macro mark_as_advanced math message option project return set set_property set_target_properties string target_compile_definitions target_compile_features target_compile_options target_include_directories target_link_directories target_link_libraries target_link_options target_sources unset while",
+	constants:       "ON OFF TRUE FALSE YES NO NOTFOUND PUBLIC PRIVATE INTERFACE STATIC SHARED MODULE OBJECT IMPORTED REQUIRED QUIET CONFIG",
+	caseInsensitive: true,
+	lineComments:    []string{"#"},
+	quotes:          "\"",
+	multilineQuotes: "\"",
+	stringEscapes:   true,
+	prefixIdent:     prefixIdentSpec{prefixes: "$"},
+}
+
+var specNginx = codeConfig{
+	name:          "nginx",
+	aliases:       []string{"nginxconf"},
+	keywords:      "access_log add_header alias auth_basic autoindex client_max_body_size default_type deny error_log error_page events expires fastcgi_pass fastcgi_param gzip gzip_types http if include index keepalive_timeout limit_req limit_req_zone listen location log_format map pid proxy_buffering proxy_cache proxy_http_version proxy_pass proxy_read_timeout proxy_redirect proxy_set_header return rewrite root sendfile server server_name set ssl_certificate ssl_certificate_key ssl_ciphers ssl_protocols tcp_nodelay tcp_nopush try_files types upstream user worker_connections worker_processes",
+	constants:     "on off permanent redirect last break",
+	lineComments:  []string{"#"},
+	quotes:        "\"'",
+	stringEscapes: true,
+	prefixIdent:   prefixIdentSpec{prefixes: "$"},
+}
+
+var specR = codeConfig{
+	name:            "r",
+	keywords:        "break else for function if in next repeat return while library require source stop warning message",
+	types:           "character complex data.frame factor integer list logical matrix numeric vector",
+	constants:       "TRUE FALSE NULL NA NaN Inf NA_integer_ NA_real_ NA_complex_ NA_character_",
+	lineComments:    []string{"#"},
+	quotes:          "\"'",
+	multilineQuotes: "\"'",
+	stringEscapes:   true,
+}

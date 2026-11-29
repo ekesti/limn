@@ -2,7 +2,7 @@ mod config;
 mod json;
 mod yaml;
 
-pub use config::{graphql, ini, toml};
+pub use config::{cmake, graphql, hcl, ini, nginx, prisma, proto, toml};
 pub use json::json;
 pub use yaml::yaml;
 

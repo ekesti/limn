@@ -256,7 +256,7 @@ fn opt_bool(obj: &HashMap<String, Json>, key: &str) -> bool {
 #[test]
 fn fixtures_tokens() {
     let reg = lang::all();
-    assert_eq!(reg.names().len(), 40);
+    assert_eq!(reg.names().len(), 59);
 
     let files = list_token_fixture_files();
     let mut total = 0usize;

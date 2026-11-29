@@ -308,3 +308,222 @@ impl CodeSpec for Graphql {
     const STRING_ESCAPES: bool = true;
     const PREFIX_IDENT_BYTES: &'static [u8] = b"$@";
 }
+
+#[cfg(feature = "lang-clike")]
+pub(super) struct Scala;
+
+#[cfg(feature = "lang-clike")]
+impl CodeSpec for Scala {
+    const NAME: &'static str = "scala";
+    const ALIASES: &'static [&'static str] = &["sc"];
+    const KEYWORDS: &'static str = "abstract case catch class def do else enum export extends final finally for forSome given if implicit import lazy match new object override package private protected return sealed super then this throw trait try type using val var while with yield";
+    const TYPES: &'static str = "Any AnyRef AnyVal Boolean Byte Char Double Float Int Long Nothing Null Short String Unit Option Some None Either Left Right List Seq Set Map Vector Future Try";
+    const CONSTANTS: &'static str = "true false null";
+    const TYPE_AFTER_KEYWORDS: &'static str = "class trait object enum type extends with new";
+    const LINE_COMMENTS: &'static [&'static str] = &["//"];
+    const BLOCK_COMMENT: Option<(&'static str, &'static str)> = Some(("/*", "*/"));
+    const NESTED_BLOCK_COMMENTS: bool = true;
+    const QUOTES: &'static str = "\"'";
+    const TRIPLE_QUOTES: bool = true;
+    const STRING_ESCAPES: bool = true;
+    const INTERPOLATION: Option<(super::code::Interpolation, &'static str)> =
+        Some((super::code::Interpolation::DollarBrace, "\""));
+    const PREFIX_IDENT_BYTES: &'static [u8] = b"@";
+}
+
+#[cfg(feature = "lang-clike")]
+pub(super) struct Groovy;
+
+#[cfg(feature = "lang-clike")]
+impl CodeSpec for Groovy {
+    const NAME: &'static str = "groovy";
+    const ALIASES: &'static [&'static str] = &["gradle"];
+    const KEYWORDS: &'static str = "abstract as assert break case catch class const continue def default do else enum extends final finally for goto if implements import in instanceof interface native new non-sealed package permits private protected public record return sealed static strictfp super switch synchronized this throw throws trait transient try var volatile while yield";
+    const TYPES: &'static str = "boolean byte char double float int long short void Boolean Byte Character Double Float Integer Long Short String Object List Map Set Closure Range";
+    const CONSTANTS: &'static str = "true false null";
+    const TYPE_AFTER_KEYWORDS: &'static str =
+        "class interface trait enum record extends implements new instanceof";
+    const LINE_COMMENTS: &'static [&'static str] = &["//"];
+    const BLOCK_COMMENT: Option<(&'static str, &'static str)> = Some(("/*", "*/"));
+    const QUOTES: &'static str = "\"'";
+    const TRIPLE_QUOTES: bool = true;
+    const STRING_ESCAPES: bool = true;
+    const INTERPOLATION: Option<(super::code::Interpolation, &'static str)> =
+        Some((super::code::Interpolation::DollarBrace, "\""));
+    const PREFIX_IDENT_BYTES: &'static [u8] = b"@";
+}
+
+#[cfg(feature = "lang-clike")]
+pub(super) struct Glsl;
+
+#[cfg(feature = "lang-clike")]
+impl CodeSpec for Glsl {
+    const NAME: &'static str = "glsl";
+    const ALIASES: &'static [&'static str] = &["vert", "frag"];
+    const KEYWORDS: &'static str = "attribute break case centroid const continue default discard do else flat for highp if in inout invariant layout lowp mediump noperspective out patch precise return sample smooth struct subroutine switch uniform varying volatile while";
+    const TYPES: &'static str = "void bool int uint float double vec2 vec3 vec4 dvec2 dvec3 dvec4 bvec2 bvec3 bvec4 ivec2 ivec3 ivec4 uvec2 uvec3 uvec4 mat2 mat3 mat4 mat2x2 mat2x3 mat2x4 mat3x2 mat3x3 mat3x4 mat4x2 mat4x3 mat4x4 sampler1D sampler2D sampler3D samplerCube sampler2DShadow samplerCubeShadow isampler2D usampler2D image2D";
+    const CONSTANTS: &'static str = "true false";
+    const TYPE_AFTER_KEYWORDS: &'static str = "struct";
+    const LINE_COMMENTS: &'static [&'static str] = &["//"];
+    const BLOCK_COMMENT: Option<(&'static str, &'static str)> = Some(("/*", "*/"));
+    const QUOTES: &'static str = "\"";
+    const STRING_ESCAPES: bool = true;
+}
+
+#[cfg(feature = "lang-clike")]
+pub(super) struct Wgsl;
+
+#[cfg(feature = "lang-clike")]
+impl CodeSpec for Wgsl {
+    const NAME: &'static str = "wgsl";
+    const KEYWORDS: &'static str = "alias break case const const_assert continue continuing default diagnostic discard else enable fallthrough fn for if let loop override requires return struct switch var while";
+    const TYPES: &'static str = "bool f16 f32 i32 u32 vec2 vec3 vec4 vec2f vec3f vec4f vec2i vec3i vec4i vec2u vec3u vec4u mat2x2 mat2x3 mat2x4 mat3x2 mat3x3 mat3x4 mat4x2 mat4x3 mat4x4 mat2x2f mat3x3f mat4x4f array atomic ptr sampler sampler_comparison texture_1d texture_2d texture_2d_array texture_3d texture_cube texture_storage_2d";
+    const CONSTANTS: &'static str = "true false";
+    const TYPE_AFTER_KEYWORDS: &'static str = "struct alias";
+    const LINE_COMMENTS: &'static [&'static str] = &["//"];
+    const BLOCK_COMMENT: Option<(&'static str, &'static str)> = Some(("/*", "*/"));
+    const NESTED_BLOCK_COMMENTS: bool = true;
+    const QUOTES: &'static str = "\"";
+    const TYPE_AFTER_ARROW: bool = true;
+    const PREFIX_IDENT_BYTES: &'static [u8] = b"@";
+}
+
+#[cfg(feature = "lang-clike")]
+pub(super) struct Solidity;
+
+#[cfg(feature = "lang-clike")]
+impl CodeSpec for Solidity {
+    const NAME: &'static str = "solidity";
+    const ALIASES: &'static [&'static str] = &["sol"];
+    const KEYWORDS: &'static str = "abstract anonymous as assembly break calldata catch constant constructor continue contract delete do else emit enum error event external fallback for function if immutable import indexed interface internal is library mapping memory modifier new override payable pragma private public pure receive return returns revert storage struct super this throw try type unchecked using view virtual while";
+    const TYPES: &'static str = "address bool byte bytes bytes1 bytes2 bytes4 bytes8 bytes16 bytes20 bytes32 int int8 int16 int32 int64 int128 int256 string uint uint8 uint16 uint32 uint64 uint128 uint256 fixed ufixed";
+    const CONSTANTS: &'static str = "true false wei gwei ether seconds minutes hours days weeks";
+    const TYPE_AFTER_KEYWORDS: &'static str =
+        "contract interface library struct enum error event is new";
+    const LINE_COMMENTS: &'static [&'static str] = &["//"];
+    const BLOCK_COMMENT: Option<(&'static str, &'static str)> = Some(("/*", "*/"));
+    const QUOTES: &'static str = "\"'";
+    const STRING_ESCAPES: bool = true;
+}
+
+#[cfg(feature = "lang-clike")]
+pub(super) struct Gleam;
+
+#[cfg(feature = "lang-clike")]
+impl CodeSpec for Gleam {
+    const NAME: &'static str = "gleam";
+    const KEYWORDS: &'static str =
+        "as assert case const echo else fn if import let opaque panic pub todo type use";
+    const TYPES: &'static str =
+        "BitArray Bool Float Int List Nil Option Result String UtfCodepoint";
+    const CONSTANTS: &'static str = "True False Ok Error Some None Nil";
+    const TYPE_AFTER_KEYWORDS: &'static str = "type";
+    const LINE_COMMENTS: &'static [&'static str] = &["//"];
+    const QUOTES: &'static str = "\"";
+    const MULTILINE_QUOTES: &'static str = "\"";
+    const STRING_ESCAPES: bool = true;
+    const TYPE_AFTER_ARROW: bool = true;
+    const PREFIX_IDENT_BYTES: &'static [u8] = b"@";
+}
+
+#[cfg(feature = "lang-data")]
+pub(super) struct Proto;
+
+#[cfg(feature = "lang-data")]
+impl CodeSpec for Proto {
+    const NAME: &'static str = "proto";
+    const ALIASES: &'static [&'static str] = &["protobuf"];
+    const KEYWORDS: &'static str = "edition enum export extend extensions import map message oneof option optional package public repeated required reserved returns rpc service stream syntax to weak";
+    const TYPES: &'static str = "bool bytes double fixed32 fixed64 float int32 int64 sfixed32 sfixed64 sint32 sint64 string uint32 uint64";
+    const CONSTANTS: &'static str = "true false";
+    const TYPE_AFTER_KEYWORDS: &'static str = "message enum service extend oneof";
+    const LINE_COMMENTS: &'static [&'static str] = &["//"];
+    const BLOCK_COMMENT: Option<(&'static str, &'static str)> = Some(("/*", "*/"));
+    const QUOTES: &'static str = "\"'";
+    const STRING_ESCAPES: bool = true;
+}
+
+#[cfg(feature = "lang-data")]
+pub(super) struct Hcl;
+
+#[cfg(feature = "lang-data")]
+impl CodeSpec for Hcl {
+    const NAME: &'static str = "hcl";
+    const ALIASES: &'static [&'static str] = &["terraform", "tf"];
+    const KEYWORDS: &'static str = "check data dynamic else for if in import locals module moved output provider removed resource terraform variable";
+    const TYPES: &'static str = "any bool list map number object set string tuple";
+    const CONSTANTS: &'static str = "true false null";
+    const LINE_COMMENTS: &'static [&'static str] = &["#", "//"];
+    const BLOCK_COMMENT: Option<(&'static str, &'static str)> = Some(("/*", "*/"));
+    const QUOTES: &'static str = "\"";
+    const STRING_ESCAPES: bool = true;
+    const INTERPOLATION: Option<(super::code::Interpolation, &'static str)> =
+        Some((super::code::Interpolation::DollarBrace, "\""));
+    const IDENT_CONT_EXTRA: &'static str = "-";
+}
+
+#[cfg(feature = "lang-data")]
+pub(super) struct Prisma;
+
+#[cfg(feature = "lang-data")]
+impl CodeSpec for Prisma {
+    const NAME: &'static str = "prisma";
+    const KEYWORDS: &'static str = "datasource enum generator model type view";
+    const TYPES: &'static str =
+        "BigInt Boolean Bytes DateTime Decimal Float Int Json String Unsupported";
+    const CONSTANTS: &'static str = "true false null";
+    const TYPE_AFTER_KEYWORDS: &'static str = "model enum type view datasource generator";
+    const LINE_COMMENTS: &'static [&'static str] = &["//"];
+    const BLOCK_COMMENT: Option<(&'static str, &'static str)> = Some(("/*", "*/"));
+    const QUOTES: &'static str = "\"";
+    const STRING_ESCAPES: bool = true;
+    const PREFIX_IDENT_BYTES: &'static [u8] = b"@";
+}
+
+#[cfg(feature = "lang-data")]
+pub(super) struct Cmake;
+
+#[cfg(feature = "lang-data")]
+impl CodeSpec for Cmake {
+    const NAME: &'static str = "cmake";
+    const KEYWORDS: &'static str = "add_compile_definitions add_compile_options add_custom_command add_custom_target add_definitions add_dependencies add_executable add_library add_link_options add_subdirectory add_test block break cmake_minimum_required cmake_policy configure_file continue else elseif endblock endforeach endfunction endif endmacro endwhile execute_process fetchcontent_declare fetchcontent_makeavailable file find_library find_package find_path find_program foreach function get_property if include include_directories install list macro mark_as_advanced math message option project return set set_property set_target_properties string target_compile_definitions target_compile_features target_compile_options target_include_directories target_link_directories target_link_libraries target_link_options target_sources unset while";
+    const CONSTANTS: &'static str = "ON OFF TRUE FALSE YES NO NOTFOUND PUBLIC PRIVATE INTERFACE STATIC SHARED MODULE OBJECT IMPORTED REQUIRED QUIET CONFIG";
+    const CASE_INSENSITIVE: bool = true;
+    const LINE_COMMENTS: &'static [&'static str] = &["#"];
+    const QUOTES: &'static str = "\"";
+    const MULTILINE_QUOTES: &'static str = "\"";
+    const STRING_ESCAPES: bool = true;
+    const PREFIX_IDENT_BYTES: &'static [u8] = b"$";
+}
+
+#[cfg(feature = "lang-data")]
+pub(super) struct Nginx;
+
+#[cfg(feature = "lang-data")]
+impl CodeSpec for Nginx {
+    const NAME: &'static str = "nginx";
+    const ALIASES: &'static [&'static str] = &["nginxconf"];
+    const KEYWORDS: &'static str = "access_log add_header alias auth_basic autoindex client_max_body_size default_type deny error_log error_page events expires fastcgi_pass fastcgi_param gzip gzip_types http if include index keepalive_timeout limit_req limit_req_zone listen location log_format map pid proxy_buffering proxy_cache proxy_http_version proxy_pass proxy_read_timeout proxy_redirect proxy_set_header return rewrite root sendfile server server_name set ssl_certificate ssl_certificate_key ssl_ciphers ssl_protocols tcp_nodelay tcp_nopush try_files types upstream user worker_connections worker_processes";
+    const CONSTANTS: &'static str = "on off permanent redirect last break";
+    const LINE_COMMENTS: &'static [&'static str] = &["#"];
+    const QUOTES: &'static str = "\"'";
+    const STRING_ESCAPES: bool = true;
+    const PREFIX_IDENT_BYTES: &'static [u8] = b"$";
+}
+
+#[cfg(feature = "lang-scripting")]
+pub(super) struct R;
+
+#[cfg(feature = "lang-scripting")]
+impl CodeSpec for R {
+    const NAME: &'static str = "r";
+    const KEYWORDS: &'static str = "break else for function if in next repeat return while library require source stop warning message";
+    const TYPES: &'static str =
+        "character complex data.frame factor integer list logical matrix numeric vector";
+    const CONSTANTS: &'static str =
+        "TRUE FALSE NULL NA NaN Inf NA_integer_ NA_real_ NA_complex_ NA_character_";
+    const LINE_COMMENTS: &'static [&'static str] = &["#"];
+    const QUOTES: &'static str = "\"'";
+    const MULTILINE_QUOTES: &'static str = "\"'";
+    const STRING_ESCAPES: bool = true;
+}

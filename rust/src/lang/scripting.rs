@@ -191,3 +191,8 @@ define_code_lang! {
     /// Returns the Nix expression grammar.
     nix(specs_gen::Nix, b"'<./", |src, pos, _, e| try_nix_custom(src, pos, e))
 }
+
+define_code_lang! {
+    /// Returns the R grammar.
+    r(specs_gen::R)
+}

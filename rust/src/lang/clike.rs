@@ -76,3 +76,33 @@ define_code_lang! {
     /// Returns the SQL grammar.
     sql(specs_gen::Sql)
 }
+
+define_code_lang! {
+    /// Returns the Scala grammar.
+    scala(specs_gen::Scala)
+}
+
+define_code_lang! {
+    /// Returns the Groovy grammar.
+    groovy(specs_gen::Groovy)
+}
+
+define_code_lang! {
+    /// Returns the GLSL shader grammar.
+    glsl(specs_gen::Glsl, b"#", |src, pos, ls, e| ls.then(|| scan_c_preprocessor(src, pos, glsl(), e)).flatten())
+}
+
+define_code_lang! {
+    /// Returns the WebGPU Shading Language grammar.
+    wgsl(specs_gen::Wgsl)
+}
+
+define_code_lang! {
+    /// Returns the Solidity grammar.
+    solidity(specs_gen::Solidity)
+}
+
+define_code_lang! {
+    /// Returns the Gleam grammar.
+    gleam(specs_gen::Gleam)
+}

@@ -200,3 +200,28 @@ define_code_lang! {
     /// Returns the GraphQL grammar.
     graphql(specs_gen::Graphql)
 }
+
+define_code_lang! {
+    /// Returns the Protocol Buffers grammar.
+    proto(specs_gen::Proto)
+}
+
+define_code_lang! {
+    /// Returns the HCL / Terraform grammar.
+    hcl(specs_gen::Hcl)
+}
+
+define_code_lang! {
+    /// Returns the Prisma schema grammar.
+    prisma(specs_gen::Prisma)
+}
+
+define_code_lang! {
+    /// Returns the CMake grammar.
+    cmake(specs_gen::Cmake)
+}
+
+define_code_lang! {
+    /// Returns the Nginx configuration grammar.
+    nginx(specs_gen::Nginx)
+}
