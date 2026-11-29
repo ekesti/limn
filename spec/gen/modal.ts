@@ -1,9 +1,11 @@
 import {
+  type BodyClass,
   MODAL_LANGS,
   type ModalLangSpec,
   type ModalRuleDef,
   type TokenKey,
   type TransSpec,
+  type WordClass,
 } from "../modal.ts";
 import { HEADER, pascalCase, runFormatter } from "./common.ts";
 import { GO_TOKEN_NAMES } from "./go.ts";
@@ -61,34 +63,131 @@ function resolveLang(lang: ModalLangSpec): ResolvedModalLang {
 
 type TargetId = "go" | "rust" | "ts" | "zig";
 
-const RULE_BOOL_KEYS: ReadonlyArray<readonly [tsKey: string, snakeKey: string]> = [
-  ["atLineStart", "at_line_start"],
-  ["lineStartOrSpace", "line_start_or_space"],
-  ["requireSpaceOrEOF", "require_space_or_eof"],
-  ["prevBoundary", "prev_boundary"],
-  ["caseInsensitive", "case_insensitive"],
-  ["emitTodo", "emit_todo"],
-  ["nested", "nested"],
-  ["multiline", "multiline"],
-  ["raw", "raw"],
-  ["escapes", "escapes"],
-  ["emitEscapes", "emit_escapes"],
-  ["doubledQuote", "doubled_quote"],
-  ["triple", "triple"],
-  ["toEol", "to_eol"],
-  ["reqNonEmptyUnclose", "req_non_empty_unclose"],
-  ["lookaheadColonProp", "lookahead_colon_prop"],
-  ["handleQuotes", "handle_quotes"],
-  ["hexColorCheck", "hex_color_check"],
-  ["requireDelim", "require_delim"],
-  ["requireTableHit", "require_table_hit"],
-  ["trimRight", "trim_right"],
-  ["suffixColonConsume", "suffix_colon_consume"],
-  ["callParenNoSpace", "call_paren_no_space"],
-  ["callParenSpaces", "call_paren_spaces"],
-  ["repeatPrefix", "repeat_prefix"],
-  ["requireSpaceAfter", "require_space_after"],
-];
+const FLAG_DEFS = [
+  ["atLineStart", "AtLineStart", "AT_LINE_START", "f_at_line_start"],
+  ["lineStartOrSpace", "LineStartOrSpace", "LINE_START_OR_SPACE", "f_line_start_or_space"],
+  ["requireSpaceOrEOF", "RequireSpaceOrEOF", "REQUIRE_SPACE_OR_EOF", "f_require_space_or_eof"],
+  ["caseInsensitive", "CaseInsensitive", "CASE_INSENSITIVE", "f_case_insensitive"],
+  ["emitTodo", "EmitTodo", "EMIT_TODO", "f_emit_todo"],
+  ["nested", "Nested", "NESTED", "f_nested"],
+  ["multiline", "Multiline", "MULTILINE", "f_multiline"],
+  ["raw", "Raw", "RAW", "f_raw"],
+  ["escapes", "Escapes", "ESCAPES", "f_escapes"],
+  ["doubledQuote", "DoubledQuote", "DOUBLED_QUOTE", "f_doubled_quote"],
+  ["triple", "Triple", "TRIPLE", "f_triple"],
+  ["toEol", "ToEol", "TO_EOL", "f_to_eol"],
+  ["reqNonEmptyUnclose", "ReqNonEmptyUnclose", "REQ_NONEMPTY_UNCLOSE", "f_req_nonempty_unclose"],
+  ["lookaheadColonProp", "LookaheadColonProp", "LOOKAHEAD_COLON_PROP", "f_lookahead_colon_prop"],
+  ["hexColorCheck", "HexColorCheck", "HEX_COLOR_CHECK", "f_hex_color_check"],
+  ["requireDelim", "RequireDelim", "REQUIRE_DELIM", "f_require_delim"],
+  ["requireTableHit", "RequireTableHit", "REQUIRE_TABLE_HIT", "f_require_table_hit"],
+  ["trimRight", "TrimRight", "TRIM_RIGHT", "f_trim_right"],
+  ["callParenNoSpace", "CallParenNoSpace", "CALL_PAREN_NO_SPACE", "f_call_paren_no_space"],
+  ["callParenSpaces", "CallParenSpaces", "CALL_PAREN_SPACES", "f_call_paren_spaces"],
+  ["repeatPrefix", "RepeatPrefix", "REPEAT_PREFIX", "f_repeat_prefix"],
+  ["requireSpaceAfter", "RequireSpaceAfter", "REQUIRE_SPACE_AFTER", "f_require_space_after"],
+  ["nextRune", "NextRune", "NEXT_RUNE", "f_next_rune"],
+  ["batPercent", "BatPercent", "BAT_PERCENT", "f_bat_percent"],
+  ["bareword", "Bareword", "BAREWORD", "f_bareword"],
+  ["signed", "Signed", "SIGNED", "f_signed"],
+  ["strictNum", "StrictNum", "STRICT_NUM", "f_strict_num"],
+] as const;
+
+type FlagKey = (typeof FLAG_DEFS)[number][0];
+
+const FLAG_BY_KEY = new Map(FLAG_DEFS.map((d) => [d[0], d] as const));
+
+function formatFlagName(target: TargetId, key: FlagKey): string {
+  const [, pascal, scream, snake] = FLAG_BY_KEY.get(key)!;
+  switch (target) {
+    case "go":
+      return `rf${pascal}`;
+    case "rust":
+      return `m::F_${scream}`;
+    case "ts":
+      return `RF.${pascal}`;
+    case "zig":
+      return `modal.${snake}`;
+  }
+}
+
+type CCSym =
+  | "alpha"
+  | "digit"
+  | "under"
+  | "hyphen"
+  | "dot"
+  | "colon"
+  | "nonSpace"
+  | "identStart"
+  | "identCont";
+
+const CC_NAMES: Record<CCSym, readonly [go: string, rust: string, ts: string, zig: string]> = {
+  alpha: ["mcAlpha", "m::CC_ALPHA", "CC.Alpha", "modal.cc_alpha"],
+  digit: ["mcDigit", "m::CC_DIGIT", "CC.Digit", "modal.cc_digit"],
+  under: ["mcUnder", "m::CC_UNDER", "CC.Under", "modal.cc_under"],
+  hyphen: ["mcHyphen", "m::CC_HYPHEN", "CC.Hyphen", "modal.cc_hyphen"],
+  dot: ["mcDot", "m::CC_DOT", "CC.Dot", "modal.cc_dot"],
+  colon: ["mcColon", "m::CC_COLON", "CC.Colon", "modal.cc_colon"],
+  nonSpace: ["mcNonSpace", "m::CC_NONSPACE", "CC.NonSpace", "modal.cc_nonspace"],
+  identStart: ["mcIdentStart", "m::CC_IDENT_START", "CC.IdentStart", "modal.cc_ident_start"],
+  identCont: ["mcIdentCont", "m::CC_IDENT_CONT", "CC.IdentCont", "modal.cc_ident_cont"],
+};
+
+function formatCC(target: TargetId, syms: readonly CCSym[]): string {
+  if (syms.length === 0) return "";
+  const idx = target === "go" ? 0 : target === "rust" ? 1 : target === "ts" ? 2 : 3;
+  return syms.map((s) => CC_NAMES[s][idx]).join(" | ");
+}
+
+function bodyClassToMasks(bc: BodyClass): { start: CCSym[]; cont: CCSym[]; flag?: FlagKey } {
+  switch (bc) {
+    case "ident":
+      return { start: ["identStart"], cont: ["identCont"] };
+    case "hyphenIdent":
+      return { start: ["identStart"], cont: ["identCont", "hyphen"] };
+    case "cssDotIdent":
+      return { start: ["identStart", "hyphen"], cont: ["identCont", "hyphen"] };
+    case "asciiAlpha":
+      return { start: ["alpha"], cont: ["alpha"] };
+    case "asciiAlnum":
+      return { start: ["alpha", "digit"], cont: ["alpha", "digit"] };
+    case "psVar":
+      return {
+        start: ["alpha", "digit", "under", "colon"],
+        cont: ["alpha", "digit", "under", "colon"],
+      };
+    case "psVarIdent":
+      return { start: ["identStart"], cont: ["alpha", "digit", "under", "colon"] };
+    case "dotIdent":
+      return { start: ["identStart"], cont: ["identCont", "dot"] };
+    case "nonSpace":
+      return { start: ["nonSpace"], cont: ["nonSpace"] };
+    case "nextRune":
+      return { start: [], cont: [], flag: "nextRune" };
+    case "batPercent":
+      return { start: [], cont: [], flag: "batPercent" };
+  }
+}
+
+function wordClassToMasks(wc: WordClass): { start: CCSym[]; cont: CCSym[]; flag?: FlagKey } {
+  switch (wc) {
+    case "ident":
+      return { start: ["identStart"], cont: ["identCont"] };
+    case "hyphenIdent":
+    case "cssIdent":
+      return {
+        start: wc === "cssIdent" ? ["identStart", "hyphen"] : ["identStart"],
+        cont: ["identCont", "hyphen"],
+      };
+    case "tomlKey":
+      return { start: ["identStart", "digit"], cont: ["identCont", "hyphen"] };
+    case "bareword":
+      return { start: [], cont: [], flag: "bareword" };
+    case "toEol":
+      return { start: [], cont: [], flag: "toEol" };
+  }
+}
 
 const TOK_PASCAL: Record<TokenKey, string> = {
   plain: "Plain",
@@ -138,71 +237,14 @@ const RULE_KINDS: Record<ModalRuleDef["kind"], readonly [pascal: string, snake: 
   spanToEol: ["SpanToEol", "span_to_eol"],
 };
 
-const ENUM_VALS: Record<string, Record<string, readonly [go: string, pascal: string, snake: string]>> = {
-  bodyClass: {
-    ident: ["bcIdent", "Ident", "ident"],
-    hyphenIdent: ["bcHyphenIdent", "HyphenIdent", "hyphen_ident"],
-    cssDotIdent: ["bcCSSDotIdent", "CssDotIdent", "css_dot_ident"],
-    asciiAlpha: ["bcASCIIAlpha", "AsciiAlpha", "ascii_alpha"],
-    asciiAlnum: ["bcASCIIAlnum", "AsciiAlnum", "ascii_alnum"],
-    psVar: ["bcPSVar", "PsVar", "ps_var"],
-    psVarIdent: ["bcPSVarIdent", "PsVarIdent", "ps_var_ident"],
-    dotIdent: ["bcDotIdent", "DotIdent", "dot_ident"],
-    nonSpace: ["bcNonSpace", "NonSpace", "non_space"],
-    nextRune: ["bcNextRune", "NextRune", "next_rune"],
-    batPercent: ["bcBatPercent", "BatPercent", "bat_percent"],
-  },
-  wordClass: {
-    ident: ["wcIdent", "Ident", "ident"],
-    hyphenIdent: ["wcHyphenIdent", "HyphenIdent", "hyphen_ident"],
-    cssIdent: ["wcCSSIdent", "CssIdent", "css_ident"],
-    bareword: ["wcBareword", "Bareword", "bareword"],
-    tomlKey: ["wcTOMLKey", "TomlKey", "toml_key"],
-    toEol: ["wcToEol", "ToEol", "to_eol"],
-  },
-  prevNot: {
-    identCont: ["pnIdentCont", "IdentCont", "ident_cont"],
-    hyphenIdentCont: ["pnHyphenIdentCont", "HyphenIdentCont", "hyphen_ident_cont"],
-  },
-  numStyle: {
-    standard: ["nsStandard", "Standard", "standard"],
-    simpleFloat: ["nsSimpleFloat", "SimpleFloat", "simple_float"],
-    tomlNum: ["nsTOMLNum", "TomlNum", "toml_num"],
-    tomlSignedNum: ["nsTOMLSignedNum", "TomlSignedNum", "toml_signed_num"],
-    jsonNum: ["nsJSONNum", "JsonNum", "json_num"],
-    cssNum: ["nsCSSNum", "CssNum", "css_num"],
-    asmDollarNum: ["nsAsmDollarNum", "AsmDollarNum", "asm_dollar_num"],
-  },
-  fallback: {
-    emit: ["fbEmit", "Emit", "emit"],
-    strictNumber: ["fbStrictNumber", "StrictNumber", "strict_number"],
-    strictNumberOrString: ["fbStrictNumberOrString", "StrictNumberOrString", "strict_number_or_string"],
-  },
-};
-
-const RUST_ENUM_PREFIX: Record<string, string> = {
-  bodyClass: "m::BodyClass",
-  wordClass: "m::WordClass",
-  prevNot: "m::PrevNot",
-  numStyle: "m::NumStyle",
-  fallback: "m::WordFallback",
-};
-
-const TS_ENUM_PREFIX: Record<string, string> = {
-  bodyClass: "BodyClass",
-  wordClass: "WordClass",
-  prevNot: "PrevNot",
-  numStyle: "NumStyle",
-  fallback: "WordFallback",
-};
-
-const TRANS_PASCAL: Record<Exclude<TransSpec["op"], "stay">, readonly [go: string, pascal: string, snake: string]> = {
-  set: ["trSet", "Set", "set"],
-  push: ["trPush", "Push", "push"],
-  pop: ["trPop", "Pop", "pop"],
-  reset: ["trReset", "Reset", "reset"],
-  resetIfEmpty: ["trResetIfEmpty", "ResetIfEmpty", "reset_if_empty"],
-  popReconsume: ["trPopReconsume", "PopReconsume", "pop_reconsume"],
+const NUM_STYLES: Record<string, readonly [go: string, pascal: string, snake: string]> = {
+  standard: ["nsStandard", "Standard", "standard"],
+  simpleFloat: ["nsSimpleFloat", "SimpleFloat", "simple_float"],
+  tomlNum: ["nsTOMLNum", "TomlNum", "toml_num"],
+  tomlSignedNum: ["nsTOMLNum", "TomlNum", "toml_num"],
+  jsonNum: ["nsJSONNum", "JsonNum", "json_num"],
+  cssNum: ["nsCSSNum", "CssNum", "css_num"],
+  asmDollarNum: ["nsAsmDollarNum", "AsmDollarNum", "asm_dollar_num"],
 };
 
 function tokName(target: TargetId, k: TokenKey): string {
@@ -210,7 +252,7 @@ function tokName(target: TargetId, k: TokenKey): string {
     case "go":
       return k === "plain" ? "limn.Plain" : GO_TOKEN_NAMES[k];
     case "rust":
-      return `TokenKind::${TOK_PASCAL[k]}`;
+      return `T::${TOK_PASCAL[k]}`;
     case "ts":
       return `TokenKind.${TOK_PASCAL[k]}`;
     case "zig":
@@ -218,18 +260,12 @@ function tokName(target: TargetId, k: TokenKey): string {
   }
 }
 
-function enumName(target: TargetId, group: string, val: string): string {
-  const [goVal, pascal, snake] = ENUM_VALS[group]![val]!;
-  switch (target) {
-    case "go":
-      return goVal;
-    case "rust":
-      return `${RUST_ENUM_PREFIX[group]}::${pascal}`;
-    case "ts":
-      return `${TS_ENUM_PREFIX[group]}.${pascal}`;
-    case "zig":
-      return `.${snake}`;
-  }
+function numStyleName(target: TargetId, rawStyle: string): string {
+  const [goVal, pascal, snake] = NUM_STYLES[rawStyle]!;
+  if (target === "go") return goVal;
+  if (target === "rust") return `m::NS::${pascal}`;
+  if (target === "ts") return `NumStyle.${pascal}`;
+  return `.${snake}`;
 }
 
 function formatTrans(
@@ -238,46 +274,75 @@ function formatTrans(
   m: ReadonlyMap<string, number>,
 ): string {
   if (!t || t.op === "stay") return "";
-  const [goOp, pascalOp, snakeOp] = TRANS_PASCAL[t.op];
-  const fields: Array<readonly [string, string]> = [];
-  if (target === "go") {
-    fields.push(["op", goOp]);
-  } else if (target === "rust") {
-    fields.push(["op", `m::TransOp::${pascalOp}`]);
-  } else if (target === "ts") {
-    fields.push(["op", `TransOp.${pascalOp}`]);
-  } else {
-    fields.push([".op", `.${snakeOp}`]);
-  }
-
-  if (t.op === "set" || t.op === "reset" || t.op === "resetIfEmpty") {
-    fields.push([target === "zig" ? ".mode" : "mode", String(m.get(t.mode)!)]);
-    if (target === "rust") fields.push(["ret_mode", "0xff"]);
-  } else if (t.op === "push") {
-    fields.push([target === "zig" ? ".mode" : "mode", String(m.get(t.mode)!)]);
-    const ret = t.retMode ? String(m.get(t.retMode)!) : "0xff";
-    if (target === "rust" || target === "zig") {
-      fields.push([target === "zig" ? ".ret_mode" : "ret_mode", ret]);
-    } else if (target === "go") {
-      fields.push(["retMode", ret]);
-    } else if (t.retMode) {
-      fields.push(["retMode", ret]);
+  if (target === "rust") {
+    switch (t.op) {
+      case "set":
+        return `m::set(${m.get(t.mode)!})`;
+      case "push":
+        return t.retMode
+          ? `m::push_ret(${m.get(t.mode)!}, ${m.get(t.retMode)!})`
+          : `m::push(${m.get(t.mode)!})`;
+      case "pop":
+        return `m::pop(${t.mode ? m.get(t.mode)! : 0})`;
+      case "reset":
+        return `m::reset(${m.get(t.mode)!})`;
+      case "resetIfEmpty":
+        return `m::reset_empty(${m.get(t.mode)!})`;
+      case "popReconsume":
+        return "m::POP_RE";
     }
-  } else if (t.op === "pop") {
-    fields.push([target === "zig" ? ".mode" : "mode", t.mode ? String(m.get(t.mode)!) : "0"]);
-    if (target === "rust") fields.push(["ret_mode", "0xff"]);
-  } else if (target === "rust") {
-    fields.push(["mode", "0"], ["ret_mode", "0xff"]);
-  } else if (target === "ts") {
-    fields.push(["mode", "0"]);
   }
-
-  const sep = target === "zig" ? " = " : ": ";
-  const body = fields.map(([k, v]) => `${k}${sep}${v}`).join(", ");
-  if (target === "go") return `modalTrans{${body}}`;
-  if (target === "rust") return `m::ModalTrans { ${body} }`;
-  if (target === "zig") return `.{ ${body} }`;
-  return `{ ${body} }`;
+  if (target === "go") {
+    switch (t.op) {
+      case "set":
+        return `trSetMode(${m.get(t.mode)!})`;
+      case "push":
+        return t.retMode
+          ? `trPushRet(${m.get(t.mode)!}, ${m.get(t.retMode)!})`
+          : `trPushMode(${m.get(t.mode)!})`;
+      case "pop":
+        return `trPopMode(${t.mode ? m.get(t.mode)! : 0})`;
+      case "reset":
+        return `trResetMode(${m.get(t.mode)!})`;
+      case "resetIfEmpty":
+        return `trResetEmpty(${m.get(t.mode)!})`;
+      case "popReconsume":
+        return "trPopRe";
+    }
+  }
+  if (target === "zig") {
+    switch (t.op) {
+      case "set":
+        return `modal.trSet(${m.get(t.mode)!})`;
+      case "push":
+        return `modal.trPush(${m.get(t.mode)!}, ${t.retMode ? m.get(t.retMode)! : "0xff"})`;
+      case "pop":
+        return `modal.trPop(${t.mode ? m.get(t.mode)! : 0})`;
+      case "reset":
+        return `modal.trReset(${m.get(t.mode)!})`;
+      case "resetIfEmpty":
+        return `modal.trResetEmpty(${m.get(t.mode)!})`;
+      case "popReconsume":
+        return "modal.tr_pop_re";
+    }
+  }
+  // TS uses pure object literals so /*@__PURE__*/ top-level constants tree-shake cleanly.
+  switch (t.op) {
+    case "set":
+      return `{ op: TransOp.Set, mode: ${m.get(t.mode)!} }`;
+    case "push":
+      return t.retMode
+        ? `{ op: TransOp.Push, mode: ${m.get(t.mode)!}, retMode: ${m.get(t.retMode)!} }`
+        : `{ op: TransOp.Push, mode: ${m.get(t.mode)!} }`;
+    case "pop":
+      return `{ op: TransOp.Pop, mode: ${t.mode ? m.get(t.mode)! : 0} }`;
+    case "reset":
+      return `{ op: TransOp.Reset, mode: ${m.get(t.mode)!} }`;
+    case "resetIfEmpty":
+      return `{ op: TransOp.ResetIfEmpty, mode: ${m.get(t.mode)!} }`;
+    case "popReconsume":
+      return "{ op: TransOp.PopReconsume, mode: 0 }";
+  }
 }
 
 function serializeRule(
@@ -305,7 +370,7 @@ function serializeRule(
     target === "go"
       ? `mr${pascalKind}`
       : target === "rust"
-        ? `m::RuleKind::${pascalKind}`
+        ? `m::K::${pascalKind}`
         : target === "ts"
           ? `RuleKind.${pascalKind}`
           : `.${snakeKind}`;
@@ -337,13 +402,19 @@ function serializeRule(
   }
   if ("units" in r && r.units?.length) push("units", "units", strSlice(r.units));
 
-  for (const [tsKey, snakeKey] of [
-    ["emit", "emit"],
-    ["fallbackKind", "fallback_kind"],
-    ["lookaheadColonKind", "lookahead_colon_kind"],
-    ["suffixColonKind", "suffix_colon_kind"],
+  const fallbackKind: TokenKey | undefined =
+    "fallback" in r && r.fallback === "strictNumberOrString"
+      ? "str"
+      : "fallbackKind" in r
+        ? r.fallbackKind
+        : undefined;
+
+  for (const [tsKey, snakeKey, val] of [
+    ["emit", "emit", "emit" in r ? r.emit : undefined],
+    ["fallbackKind", "fallback_kind", fallbackKind],
+    ["lookaheadColonKind", "lookahead_colon_kind", "lookaheadColonKind" in r ? r.lookaheadColonKind : undefined],
+    ["suffixColonKind", "suffix_colon_kind", "suffixColonKind" in r ? r.suffixColonKind : undefined],
   ] as const) {
-    const val = (r as Record<string, unknown>)[tsKey] as TokenKey | undefined;
     if (val && val !== "plain") push(tsKey, snakeKey, tokName(target, val));
   }
 
@@ -357,7 +428,7 @@ function serializeRule(
       target === "go"
         ? "modalTrans{}"
         : target === "rust"
-          ? "m::ModalTrans::STAY"
+          ? "m::STAY"
           : target === "ts"
             ? "TR_STAY"
             : ".{}";
@@ -365,7 +436,7 @@ function serializeRule(
       .map((wt) => {
         const wtExpr = formatTrans(target, wt.trans, m) || stay;
         if (target === "go") return `{word: ${JSON.stringify(wt.word)}, trans: ${wtExpr}}`;
-        if (target === "rust") return `m::WordTrans { word: ${JSON.stringify(wt.word)}, trans: ${wtExpr} }`;
+        if (target === "rust") return `m::WT { word: ${JSON.stringify(wt.word)}, trans: ${wtExpr} }`;
         if (target === "ts") return `{ word: ${JSON.stringify(wt.word)}, trans: ${wtExpr} }`;
         return `.{ .word = ${JSON.stringify(wt.word)}, .trans = ${wtExpr} }`;
       })
@@ -382,20 +453,40 @@ function serializeRule(
     push("tableIdx", "table_idx", String(r.table));
   }
 
-  if ("wordClass" in r && r.wordClass !== "ident") {
-    push("wordClass", "word_class", enumName(target, "wordClass", r.wordClass));
+  const flags: FlagKey[] = [];
+  let startSyms: CCSym[] = [];
+  let contSyms: CCSym[] = [];
+  if (r.kind === "prefixed") {
+    const cc = bodyClassToMasks(r.bodyClass);
+    startSyms = cc.start;
+    contSyms = cc.cont;
+    if (cc.flag) flags.push(cc.flag);
+  } else if (r.kind === "word") {
+    const cc = wordClassToMasks(r.wordClass);
+    startSyms = cc.start;
+    contSyms = cc.cont;
+    if (cc.flag) flags.push(cc.flag);
   }
-  if ("bodyClass" in r && r.bodyClass !== "ident") {
-    push("bodyClass", "body_class", enumName(target, "bodyClass", r.bodyClass));
-  }
+  const startExpr = formatCC(target, startSyms);
+  const contExpr = formatCC(target, contSyms);
+  if (startExpr) push("startCC", "start_cc", startExpr);
+  if (contExpr) push("contCC", "cont_cc", contExpr);
+
   if ("prevNot" in r && r.prevNot && r.prevNot !== "none") {
-    push("prevNot", "prev_not", enumName(target, "prevNot", r.prevNot));
+    const prevExpr = formatCC(
+      target,
+      r.prevNot === "hyphenIdentCont" ? ["identCont", "hyphen"] : ["identCont"],
+    );
+    push("prevNot", "prev_not", prevExpr);
   }
+
   if ("style" in r && r.style && r.style !== "standard") {
-    push("numStyle", "num_style", enumName(target, "numStyle", r.style));
+    push("numStyle", "num_style", numStyleName(target, r.style));
+    if (r.style === "tomlSignedNum") flags.push("signed");
   }
-  if ("fallback" in r && r.fallback && r.fallback !== "none") {
-    push("fallback", "fallback", enumName(target, "fallback", r.fallback));
+
+  if ("fallback" in r && (r.fallback === "strictNumber" || r.fallback === "strictNumberOrString")) {
+    flags.push("strictNum");
   }
 
   const qb = r.kind === "quoted" ? r.quote.charCodeAt(0) : r.kind === "prefixed" ? r.prefix.charCodeAt(0) : 0;
@@ -404,17 +495,45 @@ function serializeRule(
     push("closeByte", "close_byte", String(r.closeByte.charCodeAt(0)));
   }
 
-  for (const [tsKey, snakeKey] of RULE_BOOL_KEYS) {
-    if ((r as Record<string, unknown>)[tsKey]) push(tsKey, snakeKey, "true");
+  for (const [tsKey] of FLAG_DEFS) {
+    if ((r as Record<string, unknown>)[tsKey]) flags.push(tsKey);
+  }
+  if (flags.length > 0) {
+    push("flags", "flags", flags.map((fk) => formatFlagName(target, fk)).join(" | "));
   }
 
   if (target === "rust") {
-    f.push("..m::ModalRuleSpec::DEFAULT");
-    return `m::ModalRuleSpec { ${f.join(", ")} }`;
+    f.push("..m::R");
+    return `m::Rule { ${f.join(", ")} }`;
   }
   if (target === "go") return `{${f.join(", ")}}`;
   if (target === "zig") return `.{ ${f.join(", ")} }`;
   return `{ ${f.join(", ")} }`;
+}
+
+function buildLangRulePool(
+  target: TargetId,
+  lang: ModalLangSpec,
+  modeIdx: ReadonlyMap<string, number>,
+): { pool: string[]; modeRuleIndices: number[][] } {
+  const pool: string[] = [];
+  const byExpr = new Map<string, number>();
+  const modeRuleIndices: number[][] = [];
+  for (const mode of lang.modes) {
+    const idxs: number[] = [];
+    for (const r of mode.rules) {
+      const expr = serializeRule(target, r, modeIdx);
+      let idx = byExpr.get(expr);
+      if (idx === undefined) {
+        idx = pool.length;
+        byExpr.set(expr, idx);
+        pool.push(expr);
+      }
+      idxs.push(idx);
+    }
+    modeRuleIndices.push(idxs);
+  }
+  return { pool, modeRuleIndices };
 }
 
 export function renderGoModal(goFuncName: (name: string) => string): string {
@@ -434,6 +553,7 @@ export function renderGoModal(goFuncName: (name: string) => string): string {
   for (const { spec, modeIdx } of resolved) {
     const id = specGoName(spec.name);
     const fn = goFuncName(spec.name);
+    const { pool, modeRuleIndices } = buildLangRulePool("go", spec, modeIdx);
     lines.push("", `var ${id} = modalConfig{`, `\tname: ${JSON.stringify(spec.name)},`);
     if (spec.aliases?.length) {
       lines.push(`\taliases: []string{${spec.aliases.map((a) => JSON.stringify(a)).join(", ")}},`);
@@ -445,8 +565,10 @@ export function renderGoModal(goFuncName: (name: string) => string): string {
         .join(", ");
       lines.push(`\t\t{${ts.foldCase ? "foldCase: true, " : ""}groups: []wordGroupSpec{${gs}}},`);
     }
+    lines.push("\t},", "\trules: []modalRuleSpec{");
+    for (const expr of pool) lines.push(`\t\t${expr},`);
     lines.push("\t},", "\tmodes: []modalModeSpec{");
-    for (const m of spec.modes) {
+    spec.modes.forEach((m, mi) => {
       lines.push("\t\t{");
       if (m.defaultKind && m.defaultKind !== "plain") {
         lines.push(`\t\t\tdefaultKind: ${tokName("go", m.defaultKind)},`);
@@ -456,10 +578,8 @@ export function renderGoModal(goFuncName: (name: string) => string): string {
       if (nlt) lines.push(`\t\t\tnewlineTrans: ${nlt},`);
       const dt = formatTrans("go", m.defaultTrans, modeIdx);
       if (dt) lines.push(`\t\t\tdefaultTrans: ${dt},`);
-      lines.push("\t\t\trules: []modalRuleSpec{");
-      for (const r of m.rules) lines.push(`\t\t\t\t${serializeRule("go", r, modeIdx)},`);
-      lines.push("\t\t\t},", "\t\t},");
-    }
+      lines.push(`\t\t\trules: []uint8{${modeRuleIndices[mi]!.join(", ")}},`, "\t\t},");
+    });
     lines.push(
       "\t},",
       "}",
@@ -483,12 +603,13 @@ export function renderRustModal(): string {
     "use std::sync::OnceLock;",
     "",
     "use super::modal as m;",
-    "use crate::{Grammar, TokenKind};",
+    "use crate::{Grammar, TokenKind as T};",
   ];
   for (const { spec, modeIdx } of resolved) {
     const cfg = `#[cfg(feature = "lang-${spec.group}")]`;
     const upper = spec.name.toUpperCase();
-    lines.push("", cfg, `static SPEC_${upper}: m::ModalSpec = m::ModalSpec {`);
+    const { pool, modeRuleIndices } = buildLangRulePool("rust", spec, modeIdx);
+    lines.push("", cfg, `static SPEC_${upper}: m::Spec = m::Spec {`);
     lines.push(`    name: ${JSON.stringify(spec.name)},`);
     const aliases = spec.aliases?.map((a) => JSON.stringify(a)).join(", ") ?? "";
     lines.push(`    aliases: &[${aliases}],`, "    tables: &[");
@@ -496,10 +617,12 @@ export function renderRustModal(): string {
       const gs = ts.groups
         .map(([k, w]) => `(${tokName("rust", k)}, ${JSON.stringify(w)})`)
         .join(", ");
-      lines.push(`        m::WordTableSpec { fold_case: ${!!ts.foldCase}, groups: &[${gs}] },`);
+      lines.push(`        m::Table { fold_case: ${!!ts.foldCase}, groups: &[${gs}] },`);
     }
+    lines.push("    ],", "    rules: &[");
+    for (const expr of pool) lines.push(`        ${expr},`);
     lines.push("    ],", "    modes: &[");
-    for (const mode of spec.modes) {
+    spec.modes.forEach((mode, mi) => {
       const mf: string[] = [];
       if (mode.defaultKind && mode.defaultKind !== "plain") {
         mf.push(`default_kind: ${tokName("rust", mode.defaultKind)}`);
@@ -509,12 +632,9 @@ export function renderRustModal(): string {
       if (nlt) mf.push(`newline_trans: ${nlt}`);
       const dt = formatTrans("rust", mode.defaultTrans, modeIdx);
       if (dt) mf.push(`default_trans: ${dt}`);
-      lines.push("        m::ModalModeSpec {");
-      for (const item of mf) lines.push(`            ${item},`);
-      lines.push("            rules: &[");
-      for (const r of mode.rules) lines.push(`                ${serializeRule("rust", r, modeIdx)},`);
-      lines.push("            ],", "            ..m::ModalModeSpec::DEFAULT", "        },");
-    }
+      mf.push(`rules: &[${modeRuleIndices[mi]!.join(", ")}]`);
+      lines.push(`        m::Mode { ${mf.join(", ")}, ..m::M },`);
+    });
     lines.push(
       "    ],",
       "};",
@@ -542,19 +662,18 @@ export function renderTSModal(): string {
     'import type { Grammar } from "../engine.js";',
     'import { TokenKind } from "../token.js";',
     "import {",
-    "  BodyClass,",
     "  buildModalGrammar,",
+    "  CC,",
     "  NumStyle,",
-    "  PrevNot,",
+    "  RF,",
     "  RuleKind,",
     "  TR_STAY,",
     "  TransOp,",
-    "  WordClass,",
-    "  WordFallback,",
     '} from "./modal.js";',
   ];
   for (const { spec, modeIdx } of resolved) {
     const varName = `spec${pascalCase(spec.name)}`;
+    const { pool, modeRuleIndices } = buildLangRulePool("ts", spec, modeIdx);
     lines.push("", `const ${varName} = {`, `  name: ${JSON.stringify(spec.name)},`);
     if (spec.aliases?.length) lines.push(`  aliases: ${JSON.stringify(spec.aliases)},`);
     lines.push("  tables: [");
@@ -564,8 +683,10 @@ export function renderTSModal(): string {
         .join(", ");
       lines.push(`    { foldCase: ${!!ts.foldCase}, groups: [${gs}] },`);
     }
+    lines.push("  ],", "  rules: [");
+    for (const expr of pool) lines.push(`    ${expr},`);
     lines.push("  ],", "  modes: [");
-    for (const m of spec.modes) {
+    spec.modes.forEach((m, mi) => {
       lines.push("    {");
       if (m.defaultKind && m.defaultKind !== "plain") {
         lines.push(`      defaultKind: ${tokName("ts", m.defaultKind)},`);
@@ -575,10 +696,8 @@ export function renderTSModal(): string {
       if (nlt) lines.push(`      newlineTrans: ${nlt},`);
       const dt = formatTrans("ts", m.defaultTrans, modeIdx);
       if (dt) lines.push(`      defaultTrans: ${dt},`);
-      lines.push("      rules: [");
-      for (const r of m.rules) lines.push(`        ${serializeRule("ts", r, modeIdx)},`);
-      lines.push("      ],", "    },");
-    }
+      lines.push(`      rules: [${modeRuleIndices[mi]!.join(", ")}],`, "    },");
+    });
     lines.push(
       "  ],",
       "};",
@@ -599,6 +718,7 @@ export function renderZigModal(zigIdent: (name: string) => string): string {
     'const modal = @import("modal.zig");',
   ];
   for (const { spec, modeIdx } of resolved) {
+    const { pool, modeRuleIndices } = buildLangRulePool("zig", spec, modeIdx);
     lines.push("", `const ${spec.name}_grammar: engine.Grammar = modal.makeModalGrammar(.{`);
     lines.push(`    .name = ${JSON.stringify(spec.name)},`);
     if (spec.aliases?.length) {
@@ -611,8 +731,10 @@ export function renderZigModal(zigIdent: (name: string) => string): string {
         .join(", ");
       lines.push(`        .{ ${ts.foldCase ? ".fold_case = true, " : ""}.groups = &.{ ${gs} } },`);
     }
+    lines.push("    },", "    .rules = &.{");
+    for (const expr of pool) lines.push(`        ${expr},`);
     lines.push("    },", "    .modes = &.{");
-    for (const m of spec.modes) {
+    spec.modes.forEach((m, mi) => {
       lines.push("        .{");
       if (m.defaultKind && m.defaultKind !== "plain") {
         lines.push(`            .default_kind = ${tokName("zig", m.defaultKind)},`);
@@ -622,10 +744,8 @@ export function renderZigModal(zigIdent: (name: string) => string): string {
       if (nlt) lines.push(`            .newline_trans = ${nlt},`);
       const dt = formatTrans("zig", m.defaultTrans, modeIdx);
       if (dt) lines.push(`            .default_trans = ${dt},`);
-      lines.push("            .rules = &.{");
-      for (const r of m.rules) lines.push(`                ${serializeRule("zig", r, modeIdx)},`);
-      lines.push("            },", "        },");
-    }
+      lines.push(`            .rules = &.{ ${modeRuleIndices[mi]!.join(", ")} },`, "        },");
+    });
     lines.push(
       "    },",
       "});",

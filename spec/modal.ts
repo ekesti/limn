@@ -77,7 +77,6 @@ export type ModalRuleDef =
       readonly trans?: TransSpec;
       readonly atLineStart?: boolean;
       readonly caseInsensitive?: boolean;
-      readonly prevBoundary?: boolean;
       readonly boundaryBytes?: string;
       readonly prevNot?: PrevNot;
     }
@@ -107,7 +106,6 @@ export type ModalRuleDef =
       readonly multiline?: boolean;
       readonly raw?: boolean;
       readonly escapes?: boolean;
-      readonly emitEscapes?: boolean;
       readonly doubledQuote?: boolean;
       readonly triple?: boolean;
       readonly toEol?: boolean;
@@ -119,7 +117,6 @@ export type ModalRuleDef =
       readonly open: string;
       readonly close: string;
       readonly emit?: TokenKey;
-      readonly handleQuotes?: boolean;
       readonly trans?: TransSpec;
     }
   | {
@@ -130,12 +127,10 @@ export type ModalRuleDef =
       readonly emit?: TokenKey;
       readonly trans?: TransSpec;
       readonly atLineStart?: boolean;
-      readonly prevBoundary?: boolean;
       readonly boundaryBytes?: string;
       readonly hexColorCheck?: boolean;
       readonly table?: number;
       readonly wordTrans?: readonly WordTransSpec[];
-      readonly suffixColonConsume?: boolean;
       readonly suffixColonKind?: TokenKey;
       readonly suffixColonTrans?: TransSpec;
     }
@@ -150,7 +145,6 @@ export type ModalRuleDef =
       readonly requireTableHit?: boolean;
       readonly trimRight?: boolean;
       readonly lookaheadColonKind?: TokenKey;
-      readonly suffixColonConsume?: boolean;
       readonly suffixColonKind?: TokenKey;
       readonly suffixColonTrans?: TransSpec;
       readonly callParenNoSpace?: boolean;
@@ -256,8 +250,8 @@ const nginxShared = [
   commentEol(["#"], { emitTodo: true }),
   lit([";", "{", "}"], "punct", tr.set("dir")),
   lit(["(", ")"], "punct", tr.set("arg")),
-  quoted('"', { escapes: true, emitEscapes: true, emit: "str", trans: tr.set("arg") }),
-  quoted("'", { escapes: true, emitEscapes: true, emit: "str", trans: tr.set("arg") }),
+  quoted('"', { escapes: true, emit: "str", trans: tr.set("arg") }),
+  quoted("'", { escapes: true, emit: "str", trans: tr.set("arg") }),
   balanced("${", "}", "var", { trans: tr.set("arg") }),
   prefixed("$", "ident", { emit: "var", trans: tr.set("arg") }),
   lit(["~*", "^~", "~", "="], "oper", tr.set("arg")),
@@ -268,7 +262,6 @@ const cmakeShared = [
   quoted('"', {
     multiline: true,
     escapes: true,
-    emitEscapes: true,
     emit: "str",
   }),
   lit(["("], "punct", tr.push("arg")),
@@ -291,12 +284,11 @@ const asmShared = [
   commentBlock("/*", "*/", { emitTodo: true }),
   commentEol(["#"], { lineStartOrSpace: true, emitTodo: true }),
   lit(["#"], "oper"),
-  quoted('"', { escapes: true, emitEscapes: true, emit: "str", trans: tr.set("operand") }),
-  quoted("'", { escapes: true, emitEscapes: true, emit: "str", trans: tr.set("operand") }),
+  quoted('"', { escapes: true, emit: "str", trans: tr.set("operand") }),
+  quoted("'", { escapes: true, emit: "str", trans: tr.set("operand") }),
   prefixed("%", "asciiAlnum", { emit: "var", trans: tr.set("operand") }),
   prefixed(".", "dotIdent", {
     emit: "kwd",
-    suffixColonConsume: true,
     suffixColonKind: "section",
     suffixColonTrans: tr.set("instr"),
     trans: tr.set("operand"),
@@ -343,8 +335,8 @@ const mermaidShared: readonly ModalRuleDef[] = [
     ],
     "oper",
   ),
-  quoted('"', { escapes: true, emitEscapes: true, emit: "str" }),
-  quoted("'", { escapes: true, emitEscapes: true, emit: "str" }),
+  quoted('"', { escapes: true, emit: "str" }),
+  quoted("'", { escapes: true, emit: "str" }),
   quoted("|", { toEol: true, reqNonEmptyUnclose: true, emit: "str" }),
   lit(["{", "(", "["], "punct", tr.push("label")),
   lit(["}", ")", "]"], "punct", tr.pop("root")),
@@ -472,7 +464,6 @@ export const MODAL_LANGS: readonly ModalLangSpec[] = [
           ...asmShared,
           word("ident", {
             table: 0,
-            suffixColonConsume: true,
             suffixColonKind: "section",
             suffixColonTrans: tr.set("instr"),
             trans: tr.set("operand"),
@@ -487,7 +478,6 @@ export const MODAL_LANGS: readonly ModalLangSpec[] = [
           ...asmShared,
           word("ident", {
             table: 1,
-            suffixColonConsume: true,
             suffixColonKind: "section",
             suffixColonTrans: tr.set("instr"),
           }),
@@ -698,13 +688,11 @@ export const MODAL_LANGS: readonly ModalLangSpec[] = [
     const jsonValStrings = [
       quoted('"', {
         escapes: true,
-        emitEscapes: true,
         emit: "str",
         lookaheadColonProp: true,
       }),
       quoted("'", {
         escapes: true,
-        emitEscapes: true,
         emit: "str",
         lookaheadColonProp: true,
       }),
@@ -728,13 +716,11 @@ export const MODAL_LANGS: readonly ModalLangSpec[] = [
             ...jsonCmnt,
             quoted('"', {
               escapes: true,
-              emitEscapes: true,
               emit: "prop",
               trans: tr.set("objVal"),
             }),
             quoted("'", {
               escapes: true,
-              emitEscapes: true,
               emit: "prop",
               trans: tr.set("objVal"),
             }),
@@ -868,7 +854,6 @@ export const MODAL_LANGS: readonly ModalLangSpec[] = [
       quoted('"', {
         multiline: true,
         escapes: true,
-        emitEscapes: true,
         emit: "str",
       }),
       lit(["$"], "kwd", tr.push("math")),
@@ -967,7 +952,6 @@ export const MODAL_LANGS: readonly ModalLangSpec[] = [
             quoted('"', {
               multiline: true,
               escapes: true,
-              emitEscapes: true,
               emit: "str",
             }),
             numberRule("standard"),
@@ -1003,7 +987,6 @@ export const MODAL_LANGS: readonly ModalLangSpec[] = [
         prefixed("$", "psVar", { emit: "var", table: 2, trans: stayTrans }),
         lit(["$"], undefined, stayTrans),
         prefixed("-", "hyphenIdent", {
-          prevBoundary: true,
           boundaryBytes: " \t\n\r({|;,=",
           emit: "prop",
           table: 1,
