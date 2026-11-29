@@ -100,9 +100,9 @@ fn main() {
 }
 ```
 
-## Supported Languages (40)
+## Supported Languages (59)
 
-`astro`, `bash` (`sh`, `shell`, `zsh`, `fish`, `console`), `c` (`h`), `cpp` (`c++`, `cc`, `cxx`, `hpp`), `cs` (`csharp`, `c#`), `css`, `dart`, `diff` (`patch`), `docker` (`dockerfile`), `go` (`golang`), `graphql` (`gql`), `html` (`htm`), `http`, `ini` (`conf`, `cfg`, `properties`, `dotenv`, `env`), `java`, `js` (`javascript`, `mjs`, `cjs`), `json` (`jsonc`, `json5`, `jsonl`, `ndjson`), `jsx`, `kt` (`kotlin`, `kts`), `lua`, `make` (`makefile`, `mk`), `md` (`markdown`), `nix`, `php`, `plain` (`text`, `txt`), `py` (`python`, `python3`), `rb` (`ruby`), `regex` (`regexp`), `rs` (`rust`), `scss` (`sass`, `less`), `sql` (`postgres`, `postgresql`, `sqlite`, `mysql`), `svelte`, `swift`, `toml`, `ts` (`typescript`, `mts`, `cts`), `tsx`, `vue`, `xml` (`svg`, `plist`), `yaml` (`yml`), `zig`.
+`asm` (`s`, `nasm`, `assembly`), `astro`, `bash` (`sh`, `shell`, `zsh`, `fish`, `console`), `bat` (`cmd`, `batch`), `c` (`h`), `cmake`, `cpp` (`c++`, `cc`, `cxx`, `hpp`), `cs` (`csharp`, `c#`), `css`, `dart`, `diff` (`patch`), `docker` (`dockerfile`), `gleam`, `glsl` (`vert`, `frag`), `go` (`golang`), `graphql` (`gql`), `groovy` (`gradle`), `hcl` (`terraform`, `tf`), `html` (`htm`), `http`, `ini` (`conf`, `cfg`, `properties`, `dotenv`, `env`), `java`, `js` (`javascript`, `mjs`, `cjs`), `json` (`jsonc`, `json5`, `jsonl`, `ndjson`), `jsx`, `kt` (`kotlin`, `kts`), `log` (`logs`), `lua`, `make` (`makefile`, `mk`), `md` (`markdown`), `mermaid` (`mmd`), `nginx` (`nginxconf`), `nix`, `php`, `plain` (`text`, `txt`), `powershell` (`ps1`, `pwsh`), `prisma`, `proto` (`protobuf`), `py` (`python`, `python3`), `r`, `rb` (`ruby`), `regex` (`regexp`), `rs` (`rust`), `scala` (`sc`), `scss` (`sass`, `less`), `solidity` (`sol`), `sql` (`postgres`, `postgresql`, `sqlite`, `mysql`), `svelte`, `swift`, `tex` (`latex`), `toml`, `ts` (`typescript`, `mts`, `cts`), `tsx`, `typst` (`typ`), `vue`, `wgsl`, `xml` (`svg`, `plist`), `yaml` (`yml`), `zig`.
 
 ## Built-in Themes (25)
 
