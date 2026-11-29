@@ -62,21 +62,21 @@ func scanStylesheet(src string, scss bool, e *limn.Emitter) {
 		case ch == '@':
 			s := i
 			i++
-			for i < n && (isIdentByte(src[i]) || src[i] == '-') {
+			for i < n && (cursor.IsIdentCont(src[i]) || src[i] == '-') {
 				i++
 			}
 			e.Emit(s, i, limn.Keyword)
 		case scss && ch == '$':
 			s := i
 			i++
-			for i < n && (isIdentByte(src[i]) || src[i] == '-') {
+			for i < n && (cursor.IsIdentCont(src[i]) || src[i] == '-') {
 				i++
 			}
 			e.Emit(s, i, limn.Variable)
 		case ch == '#':
 			s := i
 			i++
-			for i < n && (isIdentByte(src[i]) || src[i] == '-') {
+			for i < n && (cursor.IsIdentCont(src[i]) || src[i] == '-') {
 				i++
 			}
 			if braceDepth > 0 && isHexColor(src[s+1:i]) {
@@ -97,12 +97,12 @@ func scanStylesheet(src string, scss bool, e *limn.Emitter) {
 		case ch == '(' || ch == ')' || ch == '[' || ch == ']' || ch == ',' || ch == ';' || ch == ':':
 			e.Emit(i, i+1, limn.Punctuation)
 			i++
-		case isDigit(ch) || (ch == '.' && i+1 < n && isDigit(src[i+1])):
+		case cursor.IsDigit(ch) || (ch == '.' && i+1 < n && cursor.IsDigit(src[i+1])):
 			s := i
 			if src[i] == '.' {
 				i++
 			}
-			for i < n && (isDigit(src[i]) || src[i] == '.') {
+			for i < n && (cursor.IsDigit(src[i]) || src[i] == '.') {
 				i++
 			}
 			for i < n && ((src[i] >= 'a' && src[i] <= 'z') || src[i] == '%') {
@@ -112,17 +112,17 @@ func scanStylesheet(src string, scss bool, e *limn.Emitter) {
 		case ch == '!' && strings.HasPrefix(src[i:], "!important"):
 			e.Emit(i, i+10, limn.Keyword)
 			i += 10
-		case ch == '.' && i+1 < n && (isIdentStartByte(src[i+1]) || src[i+1] == '-'):
+		case ch == '.' && i+1 < n && (cursor.IsIdentStart(src[i+1]) || src[i+1] == '-'):
 			s := i
 			i++
-			for i < n && (isIdentByte(src[i]) || src[i] == '-') {
+			for i < n && (cursor.IsIdentCont(src[i]) || src[i] == '-') {
 				i++
 			}
 			e.Emit(s, i, limn.Type)
-		case isIdentStartByte(ch) || ch == '-':
+		case cursor.IsIdentStart(ch) || ch == '-':
 			s := i
 			i++
-			for i < n && (isIdentByte(src[i]) || src[i] == '-') {
+			for i < n && (cursor.IsIdentCont(src[i]) || src[i] == '-') {
 				i++
 			}
 			if i < n && src[i] == '(' {

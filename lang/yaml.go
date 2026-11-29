@@ -20,12 +20,12 @@ func looksLikeNumber(w string) bool {
 			return false
 		}
 	}
-	if !isDigit(w[i]) {
+	if !cursor.IsDigit(w[i]) {
 		return false
 	}
 	for ; i < len(w); i++ {
 		c := w[i]
-		if isDigit(c) || c == '.' || c == '_' || c == 'x' || c == 'X' || c == 'e' || c == 'E' || c == '+' || c == '-' || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F') {
+		if cursor.IsDigit(c) || c == '.' || c == '_' || c == 'x' || c == 'X' || c == 'e' || c == 'E' || c == '+' || c == '-' || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F') {
 			continue
 		}
 		return false

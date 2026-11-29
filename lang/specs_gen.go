@@ -414,8 +414,8 @@ func Java() *limn.Grammar {
 
 var specKtGram onceGrammar
 
-// Kotlin returns the kt grammar.
-func Kotlin() *limn.Grammar {
+// KT returns the kt grammar.
+func KT() *limn.Grammar {
 	return specKtGram.get(func() *limn.Grammar {
 		return buildCodeGrammar(specKt)
 	})

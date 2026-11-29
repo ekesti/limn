@@ -52,7 +52,7 @@ var (
 var logUnits = [...]string{"ms", "us", "ns", "kb", "mb", "gb", "s", "m", "h"}
 
 func isASCIIAlnum(c byte) bool {
-	return isASCIIAlpha(c) || isDigit(c)
+	return isASCIIAlpha(c) || cursor.IsDigit(c)
 }
 
 func isPSVarCont(c byte) bool {
@@ -96,7 +96,7 @@ func scanPSDoubleString(src string, pos int, e *limn.Emitter) int {
 				seg = i
 				continue
 			}
-			if isIdentStartByte(src[i+1]) {
+			if cursor.IsIdentStart(src[i+1]) {
 				if i > seg {
 					e.Emit(seg, i, limn.String)
 				}
@@ -185,7 +185,7 @@ func scanPowerShell(src string, e *limn.Emitter) {
 			}
 			e.Emit(i, end, kind)
 			i = end
-		case isIdentStartByte(ch) && (i == 0 || !isHyphenIdentCont(src[i-1])):
+		case cursor.IsIdentStart(ch) && (i == 0 || !isHyphenIdentCont(src[i-1])):
 			end := i + 1
 			for end < n && isHyphenIdentCont(src[end]) {
 				end++
@@ -199,7 +199,7 @@ func scanPowerShell(src string, e *limn.Emitter) {
 				e.Emit(i, end, kind)
 			}
 			i = end
-		case isDigit(ch) && (i == 0 || !isHyphenIdentCont(src[i-1])):
+		case cursor.IsDigit(ch) && (i == 0 || !isHyphenIdentCont(src[i-1])):
 			end := cursor.ScanNumber(src, i)
 			e.Emit(i, end, limn.Number)
 			i = end
@@ -279,12 +279,12 @@ func scanBat(src string, e *limn.Emitter) {
 				}
 				e.Emit(i, end, limn.Variable)
 				i = end
-			case i+1 < n && (isDigit(src[i+1]) || src[i+1] == '*'):
+			case i+1 < n && (cursor.IsDigit(src[i+1]) || src[i+1] == '*'):
 				e.Emit(i, i+2, limn.Variable)
 				i += 2
-			case i+1 < n && isIdentStartByte(src[i+1]):
+			case i+1 < n && cursor.IsIdentStart(src[i+1]):
 				end := i + 2
-				for end < n && isIdentByte(src[end]) {
+				for end < n && cursor.IsIdentCont(src[end]) {
 					end++
 				}
 				if end < n && src[end] == '%' {
@@ -297,9 +297,9 @@ func scanBat(src string, e *limn.Emitter) {
 			default:
 				i++
 			}
-		case ch == '!' && i+1 < n && isIdentStartByte(src[i+1]):
+		case ch == '!' && i+1 < n && cursor.IsIdentStart(src[i+1]):
 			end := i + 2
-			for end < n && isIdentByte(src[end]) {
+			for end < n && cursor.IsIdentCont(src[end]) {
 				end++
 			}
 			if end < n && src[end] == '!' {
@@ -309,16 +309,16 @@ func scanBat(src string, e *limn.Emitter) {
 			} else {
 				i++
 			}
-		case isIdentStartByte(ch):
+		case cursor.IsIdentStart(ch):
 			end := i + 1
-			for end < n && isIdentByte(src[end]) {
+			for end < n && cursor.IsIdentCont(src[end]) {
 				end++
 			}
 			if kind := batWords.Lookup(src[i:end]); kind != limn.Plain {
 				e.Emit(i, end, kind)
 			}
 			i = end
-		case isDigit(ch):
+		case cursor.IsDigit(ch):
 			end := cursor.ScanNumber(src, i)
 			e.Emit(i, end, limn.Number)
 			i = end
@@ -383,9 +383,9 @@ func scanAsm(src string, e *limn.Emitter) {
 				i++
 			}
 		case ch == '.':
-			if i+1 < n && isIdentStartByte(src[i+1]) {
+			if i+1 < n && cursor.IsIdentStart(src[i+1]) {
 				end := i + 2
-				for end < n && (isIdentByte(src[end]) || src[end] == '.') {
+				for end < n && (cursor.IsIdentCont(src[end]) || src[end] == '.') {
 					end++
 				}
 				if end < n && src[end] == ':' {
@@ -399,9 +399,9 @@ func scanAsm(src string, e *limn.Emitter) {
 				e.Emit(i, i+1, limn.Punctuation)
 				i++
 			}
-		case isIdentStartByte(ch):
+		case cursor.IsIdentStart(ch):
 			end := i + 1
-			for end < n && isIdentByte(src[end]) {
+			for end < n && cursor.IsIdentCont(src[end]) {
 				end++
 			}
 			if end < n && src[end] == ':' {
@@ -411,12 +411,12 @@ func scanAsm(src string, e *limn.Emitter) {
 				e.Emit(i, end, kind)
 			}
 			i = end
-		case isDigit(ch):
+		case cursor.IsDigit(ch):
 			end := cursor.ScanNumber(src, i)
 			e.Emit(i, end, limn.Number)
 			i = end
 		case ch == '$':
-			if i+1 < n && isDigit(src[i+1]) {
+			if i+1 < n && cursor.IsDigit(src[i+1]) {
 				end := cursor.ScanNumber(src, i+1)
 				e.Emit(i, end, limn.Number)
 				i = end
@@ -445,7 +445,7 @@ func scanAsm(src string, e *limn.Emitter) {
 }
 
 func isTwoDigits(src string, pos int) bool {
-	return pos+2 <= len(src) && isDigit(src[pos]) && isDigit(src[pos+1])
+	return pos+2 <= len(src) && cursor.IsDigit(src[pos]) && cursor.IsDigit(src[pos+1])
 }
 
 func matchLogTime(src string, pos int) int {
@@ -453,12 +453,12 @@ func matchLogTime(src string, pos int) int {
 		return 0
 	}
 	end := pos + 8
-	if end < len(src) && (isDigit(src[end]) || src[end] == ':') {
+	if end < len(src) && (cursor.IsDigit(src[end]) || src[end] == ':') {
 		return 0
 	}
-	if end+1 < len(src) && src[end] == '.' && isDigit(src[end+1]) {
+	if end+1 < len(src) && src[end] == '.' && cursor.IsDigit(src[end+1]) {
 		end += 2
-		for end < len(src) && isDigit(src[end]) {
+		for end < len(src) && cursor.IsDigit(src[end]) {
 			end++
 		}
 	}
@@ -466,14 +466,14 @@ func matchLogTime(src string, pos int) int {
 }
 
 func matchLogTimestamp(src string, pos int) int {
-	if pos > 0 && isDigit(src[pos-1]) {
+	if pos > 0 && cursor.IsDigit(src[pos-1]) {
 		return 0
 	}
 	n := len(src)
 	if pos+10 <= n &&
 		isTwoDigits(src, pos) && isTwoDigits(src, pos+2) && src[pos+4] == '-' &&
 		isTwoDigits(src, pos+5) && src[pos+7] == '-' && isTwoDigits(src, pos+8) &&
-		(pos+10 == n || (src[pos+10] != '-' && !isDigit(src[pos+10]))) {
+		(pos+10 == n || (src[pos+10] != '-' && !cursor.IsDigit(src[pos+10]))) {
 		end := pos + 10
 		if end+9 <= n && (src[end] == 'T' || src[end] == ' ') {
 			if tEnd := matchLogTime(src, end+1); tEnd > 0 {
@@ -491,7 +491,7 @@ func matchLogTimestamp(src string, pos int) int {
 }
 
 func isLogIdentCont(c byte) bool {
-	return isIdentByte(c) || c == '.' || c == '-'
+	return cursor.IsIdentCont(c) || c == '.' || c == '-'
 }
 
 func scanLog(src string, e *limn.Emitter) {
@@ -513,7 +513,7 @@ func scanLog(src string, e *limn.Emitter) {
 			i = end
 		case ch == '"' || ch == '\'':
 			i = scanQuotedEscaped(src, i, ch, false, e)
-		case isDigit(ch):
+		case cursor.IsDigit(ch):
 			if tsEnd := matchLogTimestamp(src, i); tsEnd > 0 {
 				e.Emit(i, tsEnd, limn.Comment)
 				i = tsEnd
@@ -526,7 +526,7 @@ func scanLog(src string, e *limn.Emitter) {
 				continue
 			}
 			end := i + 1
-			for end < n && (isDigit(src[end]) || src[end] == '.' || src[end] == ':') {
+			for end < n && (cursor.IsDigit(src[end]) || src[end] == '.' || src[end] == ':') {
 				end++
 			}
 			for end > i && (src[end-1] == '.' || src[end-1] == ':') {
@@ -536,7 +536,7 @@ func scanLog(src string, e *limn.Emitter) {
 				end++
 			} else {
 				for _, u := range logUnits {
-					if strings.HasPrefix(src[end:], u) && (end+len(u) >= n || !isIdentByte(src[end+len(u)])) {
+					if strings.HasPrefix(src[end:], u) && (end+len(u) >= n || !cursor.IsIdentCont(src[end+len(u)])) {
 						end += len(u)
 						break
 					}
@@ -544,7 +544,7 @@ func scanLog(src string, e *limn.Emitter) {
 			}
 			e.Emit(i, end, limn.Number)
 			i = end
-		case isIdentStartByte(ch):
+		case cursor.IsIdentStart(ch):
 			end := i + 1
 			for end < n && isLogIdentCont(src[end]) {
 				end++

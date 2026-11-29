@@ -119,10 +119,10 @@ func scanJSON(src string, e *limn.Emitter) {
 		case ch == '{' || ch == '}' || ch == '[' || ch == ']' || ch == ':' || ch == ',':
 			e.Emit(i, i+1, limn.Punctuation)
 			i++
-		case isIdentStartByte(ch):
+		case cursor.IsIdentStart(ch):
 			start := i
 			i++
-			for i < n && (isIdentByte(src[i]) || src[i] == '-') {
+			for i < n && (cursor.IsIdentCont(src[i]) || src[i] == '-') {
 				i++
 			}
 			w := src[start:i]

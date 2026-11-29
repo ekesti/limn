@@ -136,7 +136,7 @@ func scanHTMLTag(src string, pos int, cfg markupConfig, e *limn.Emitter) int {
 			if closed {
 				exprEnd--
 			}
-			e.Embed(src, openPos+1, exprEnd, JS(), limn.Plain)
+			e.Embed(src, openPos+1, exprEnd, e.Lookup("js"), limn.Plain)
 			if closed {
 				e.Emit(exprEnd, cur.Pos, limn.Punctuation)
 			}
@@ -185,7 +185,7 @@ func scanHTMLTag(src string, pos int, cfg markupConfig, e *limn.Emitter) int {
 				if closed {
 					exprEnd--
 				}
-				e.Embed(src, openPos+1, exprEnd, JS(), limn.Plain)
+				e.Embed(src, openPos+1, exprEnd, e.Lookup("js"), limn.Plain)
 				if closed {
 					e.Emit(exprEnd, cur.Pos, limn.Punctuation)
 				}
@@ -202,25 +202,25 @@ func scanHTMLTag(src string, pos int, cfg markupConfig, e *limn.Emitter) int {
 	}
 
 	if cfg.htmlMode && !isClose && !selfClosing {
-		var closeTag string
-		var sub *limn.Grammar
+		var closeTag, subLang string
 		switch {
 		case strings.EqualFold(tagName, "script"):
 			closeTag = "</script"
 			if strings.EqualFold(langAttr, "ts") || strings.EqualFold(langAttr, "typescript") {
-				sub = TS()
+				subLang = "ts"
 			} else {
-				sub = JS()
+				subLang = "js"
 			}
 		case strings.EqualFold(tagName, "style"):
 			closeTag = "</style"
 			if strings.EqualFold(langAttr, "scss") || strings.EqualFold(langAttr, "sass") || strings.EqualFold(langAttr, "less") {
-				sub = SCSS()
+				subLang = "scss"
 			} else {
-				sub = CSS()
+				subLang = "css"
 			}
 		}
-		if sub != nil {
+		if closeTag != "" {
+			sub := e.Lookup(subLang)
 			bodyStart := cur.Pos
 			closeStart := findClosingTagFold(src, bodyStart, closeTag)
 			if closeStart >= bodyStart {
@@ -250,11 +250,11 @@ func scanMarkup(src string, cfg markupConfig, e *limn.Emitter) {
 		}
 		if closeIdx := strings.Index(src[bodyStart:], "\n---"); closeIdx >= 0 {
 			bodyEnd := bodyStart + closeIdx + 1
-			e.Embed(src, bodyStart, bodyEnd, TS(), limn.Plain)
+			e.Embed(src, bodyStart, bodyEnd, e.Lookup("ts"), limn.Plain)
 			e.Emit(bodyEnd, bodyEnd+3, limn.Section)
 			i = bodyEnd + 3
 		} else {
-			e.Embed(src, bodyStart, n, TS(), limn.Plain)
+			e.Embed(src, bodyStart, n, e.Lookup("ts"), limn.Plain)
 			return
 		}
 	}
@@ -267,7 +267,7 @@ func scanMarkup(src string, cfg markupConfig, e *limn.Emitter) {
 				e.Emit(i, i+2, limn.Punctuation)
 				exprStart := i + 2
 				exprEnd := exprStart + closeIdx
-				e.Embed(src, exprStart, exprEnd, JS(), limn.Plain)
+				e.Embed(src, exprStart, exprEnd, e.Lookup("js"), limn.Plain)
 				e.Emit(exprEnd, exprEnd+2, limn.Punctuation)
 				i = exprEnd + 2
 				continue
@@ -285,17 +285,17 @@ func scanMarkup(src string, cfg markupConfig, e *limn.Emitter) {
 				e.Emit(i, i+1, limn.Punctuation)
 				kwStart := i + 1
 				kwEnd := kwStart + 1
-				for kwEnd < exprEnd && isIdentByte(src[kwEnd]) {
+				for kwEnd < exprEnd && cursor.IsIdentCont(src[kwEnd]) {
 					kwEnd++
 				}
 				e.Emit(kwStart, kwEnd, limn.Keyword)
-				e.Embed(src, kwEnd, exprEnd, JS(), limn.Plain)
+				e.Embed(src, kwEnd, exprEnd, e.Lookup("js"), limn.Plain)
 				if closed {
 					e.Emit(exprEnd, cur.Pos, limn.Punctuation)
 				}
 			} else {
 				e.Emit(i, i+1, limn.Punctuation)
-				e.Embed(src, i+1, exprEnd, JS(), limn.Plain)
+				e.Embed(src, i+1, exprEnd, e.Lookup("js"), limn.Plain)
 				if closed {
 					e.Emit(exprEnd, cur.Pos, limn.Punctuation)
 				}
@@ -304,7 +304,7 @@ func scanMarkup(src string, cfg markupConfig, e *limn.Emitter) {
 
 		case ch == '&':
 			end := i + 1
-			for end < n && end < i+12 && (isIdentByte(src[end]) || src[end] == '#') {
+			for end < n && end < i+12 && (cursor.IsIdentCont(src[end]) || src[end] == '#') {
 				end++
 			}
 			if end > i+1 && end < n && src[end] == ';' {

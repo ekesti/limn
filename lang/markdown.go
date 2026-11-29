@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/ekesti/limn"
+	"github.com/ekesti/limn/cursor"
 )
 
 var mdGram onceGrammar
@@ -131,9 +132,9 @@ func scanMarkdownLine(src string, start, end int, e *limn.Emitter) {
 	if (src[i] == '-' || src[i] == '*' || src[i] == '+') && i+1 < end && src[i+1] == ' ' {
 		e.Emit(i, i+1, limn.Operator)
 		i += 2
-	} else if isDigit(src[i]) {
+	} else if cursor.IsDigit(src[i]) {
 		d := i
-		for d < end && isDigit(src[d]) {
+		for d < end && cursor.IsDigit(src[d]) {
 			d++
 		}
 		if d+1 < end && (src[d] == '.' || src[d] == ')') && src[d+1] == ' ' {
@@ -259,8 +260,8 @@ func scanMarkdown(src string, e *limn.Emitter) {
 	}
 }
 
-// Markdown returns the Markdown grammar (including fenced code block embedding).
-func Markdown() *limn.Grammar {
+// MD returns the Markdown grammar (including fenced code block embedding).
+func MD() *limn.Grammar {
 	return mdGram.get(func() *limn.Grammar {
 		return limn.NewGrammar("md", scanMarkdown, "markdown")
 	})

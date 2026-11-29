@@ -156,7 +156,7 @@ func TestAllLanguagesCoverageAndInvariants(t *testing.T) {
 		"ps1": "powershell", "cmd": "bat", "nasm": "asm", "logs": "log",
 	} {
 		g := reg.Lookup(alias)
-		if g == nil || g.Name != canon {
+		if g == nil || g.Name() != canon {
 			t.Errorf("Lookup(%q) = %v, want %q", alias, g, canon)
 		}
 	}

@@ -36,10 +36,10 @@ func scanBashDollar(src string, pos int, e *limn.Emitter) int {
 		return cur.Pos
 	default:
 		end := pos + 1
-		if src[end] == '?' || src[end] == '#' || src[end] == '@' || src[end] == '*' || src[end] == '$' || src[end] == '!' || isDigit(src[end]) {
+		if src[end] == '?' || src[end] == '#' || src[end] == '@' || src[end] == '*' || src[end] == '$' || src[end] == '!' || cursor.IsDigit(src[end]) {
 			end++
 		} else {
-			for end < n && isIdentByte(src[end]) {
+			for end < n && cursor.IsIdentCont(src[end]) {
 				end++
 			}
 		}
@@ -116,11 +116,11 @@ func scanBash(src string, words *limn.WordTable, e *limn.Emitter) {
 			i = cur.Pos
 		case ch == '$':
 			i = scanBashDollar(src, i, e)
-		case ch == '-' && i+1 < n && (isIdentStartByte(src[i+1]) || src[i+1] == '-'):
+		case ch == '-' && i+1 < n && (cursor.IsIdentStart(src[i+1]) || src[i+1] == '-'):
 			if i == 0 || src[i-1] == ' ' || src[i-1] == '\t' {
 				s := i
 				i++
-				for i < n && (isIdentByte(src[i]) || src[i] == '-') {
+				for i < n && (cursor.IsIdentCont(src[i]) || src[i] == '-') {
 					i++
 				}
 				e.Emit(s, i, limn.Property)
@@ -138,18 +138,18 @@ func scanBash(src string, words *limn.WordTable, e *limn.Emitter) {
 		case ch == '(' || ch == ')' || ch == '{' || ch == '}' || ch == '[' || ch == ']' || ch == ';':
 			e.Emit(i, i+1, limn.Punctuation)
 			i++
-		case isDigit(ch) && (i == 0 || src[i-1] == ' ' || src[i-1] == '\t' || src[i-1] == '='):
+		case cursor.IsDigit(ch) && (i == 0 || src[i-1] == ' ' || src[i-1] == '\t' || src[i-1] == '='):
 			s := i
-			for i < n && isDigit(src[i]) {
+			for i < n && cursor.IsDigit(src[i]) {
 				i++
 			}
-			if i == n || !isIdentByte(src[i]) {
+			if i == n || !cursor.IsIdentCont(src[i]) {
 				e.Emit(s, i, limn.Number)
 			}
-		case isIdentStartByte(ch):
+		case cursor.IsIdentStart(ch):
 			s := i
 			i++
-			for i < n && (isIdentByte(src[i]) || src[i] == '-') {
+			for i < n && (cursor.IsIdentCont(src[i]) || src[i] == '-') {
 				i++
 			}
 			if i < n && src[i] == '=' {
@@ -191,7 +191,7 @@ func scanDocker(src string, instrs *limn.WordTable, e *limn.Emitter) {
 				cursor.EmitCommentWithTodo(src, i, end, e)
 			} else {
 				ws := i
-				for i < end && isIdentByte(src[i]) {
+				for i < end && cursor.IsIdentCont(src[i]) {
 					i++
 				}
 				if instrs.Lookup(src[ws:i]) == limn.Keyword {
@@ -238,7 +238,7 @@ func scanMake(src string, dirs *limn.WordTable, e *limn.Emitter) {
 				} else if i < end {
 					// Check directive or target `name:`.
 					ws := i
-					for ws < end && (isIdentByte(src[ws]) || src[ws] == '.' || src[ws] == '-') {
+					for ws < end && (cursor.IsIdentCont(src[ws]) || src[ws] == '.' || src[ws] == '-') {
 						ws++
 					}
 					w := src[i:ws]

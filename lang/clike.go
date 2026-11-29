@@ -36,10 +36,10 @@ func CPP() *limn.Grammar {
 	})
 }
 
-// CSharp returns the C# grammar.
-func CSharp() *limn.Grammar {
+// CS returns the C# grammar.
+func CS() *limn.Grammar {
 	return csGram.get(func() *limn.Grammar {
-		return buildCodeGrammar(specCs, cPreprocessorHook(CSharp))
+		return buildCodeGrammar(specCs, cPreprocessorHook(CS))
 	})
 }
 
@@ -50,8 +50,8 @@ func GLSL() *limn.Grammar {
 	})
 }
 
-// Rust returns the Rust grammar.
-func Rust() *limn.Grammar {
+// RS returns the Rust grammar.
+func RS() *limn.Grammar {
 	return rsGram.get(func() *limn.Grammar {
 		return buildCodeGrammar(specRs,
 			customHook{leadBytes: "#", scan: tryRustCustom},

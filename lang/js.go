@@ -88,9 +88,9 @@ var jsDispatch = func() [256]uint8 {
 	var t [256]uint8
 	for b := 0; b < 256; b++ {
 		c := byte(b)
-		if isIdentStartByte(c) || c == '$' {
+		if cursor.IsIdentStart(c) || c == '$' {
 			t[b] = jdIdent
-		} else if isDigit(c) {
+		} else if cursor.IsDigit(c) {
 			t[b] = jdDigit
 		}
 	}
@@ -120,11 +120,11 @@ var jsDispatch = func() [256]uint8 {
 }()
 
 func isJSIdentStart(c byte) bool {
-	return isIdentStartByte(c) || c == '$'
+	return cursor.IsIdentStart(c) || c == '$'
 }
 
 func isJSIdentCont(c byte) bool {
-	return isIdentByte(c) || c == '$'
+	return cursor.IsIdentCont(c) || c == '$'
 }
 
 func isJSPlainPunct(m jsMode, c byte) bool {
@@ -212,9 +212,8 @@ func scanJS(src string, words *limn.WordTable, typed, jsx bool, self *limn.Gramm
 	sp := 0
 	mode := jmExpr
 	i := 0
-	checkStop := e.CanStopEarly()
 
-	for i < n && (!checkStop || !e.Stopped()) {
+	for i < n && !e.Stopped() {
 		switch mode {
 		case jmAfterDot:
 			for i < n && (src[i] == ' ' || src[i] == '\t' || src[i] == '\n' || src[i] == '\r') {
@@ -419,7 +418,7 @@ func scanJS(src string, words *limn.WordTable, typed, jsx bool, self *limn.Gramm
 				goto emitJSOper
 
 			case jdDot:
-				if i+1 < n && isDigit(src[i+1]) {
+				if i+1 < n && cursor.IsDigit(src[i+1]) {
 					end := cursor.ScanNumber(src, i)
 					e.Emit(i, end, limn.Number)
 					i = end
@@ -523,9 +522,9 @@ func scanJS(src string, words *limn.WordTable, typed, jsx bool, self *limn.Gramm
 				goto emitJSOper
 
 			case jdAt:
-				if typed && i+1 < n && isIdentStartByte(src[i+1]) {
+				if typed && i+1 < n && cursor.IsIdentStart(src[i+1]) {
 					end := i + 2
-					for end < n && isIdentByte(src[end]) {
+					for end < n && cursor.IsIdentCont(src[end]) {
 						end++
 					}
 					e.Emit(i, end, limn.Variable)

@@ -109,18 +109,17 @@ func scanPython(src string, words *limn.WordTable, e *limn.Emitter) {
 	sp := 0
 	mode := pyMode{kind: pmRoot}
 	i := 0
-	checkStop := e.CanStopEarly()
 
-	for i < n && (!checkStop || !e.Stopped()) {
+	for i < n && !e.Stopped() {
 		switch mode.kind {
 		case pmAfterDot:
 			for i < n && (src[i] == ' ' || src[i] == '\t' || src[i] == '\n' || src[i] == '\r') {
 				i++
 			}
-			if i < n && isIdentStartByte(src[i]) {
+			if i < n && cursor.IsIdentStart(src[i]) {
 				start := i
 				i++
-				for i < n && isIdentByte(src[i]) {
+				for i < n && cursor.IsIdentCont(src[i]) {
 					i++
 				}
 				if cursor.HasCallParen(src, i) {
@@ -138,10 +137,10 @@ func scanPython(src string, words *limn.WordTable, e *limn.Emitter) {
 			for i < n && (src[i] == ' ' || src[i] == '\t' || src[i] == '\n' || src[i] == '\r') {
 				i++
 			}
-			if i < n && isIdentStartByte(src[i]) {
+			if i < n && cursor.IsIdentStart(src[i]) {
 				start := i
 				i++
-				for i < n && isIdentByte(src[i]) {
+				for i < n && cursor.IsIdentCont(src[i]) {
 					i++
 				}
 				switch words.Lookup(src[start:i]) {
@@ -270,7 +269,7 @@ func scanPython(src string, words *limn.WordTable, e *limn.Emitter) {
 				} else {
 					start := i
 					i++
-					for i < n && isIdentByte(src[i]) {
+					for i < n && cursor.IsIdentCont(src[i]) {
 						i++
 					}
 					emitPyIdent(src, start, i, words, e)
@@ -296,7 +295,7 @@ func scanPython(src string, words *limn.WordTable, e *limn.Emitter) {
 					stack[sp] = mode
 				}
 			case ch == '.':
-				if i+1 < n && isDigit(src[i+1]) {
+				if i+1 < n && cursor.IsDigit(src[i+1]) {
 					end := cursor.ScanNumber(src, i)
 					e.Emit(i, end, limn.Number)
 					i = end
@@ -315,14 +314,14 @@ func scanPython(src string, words *limn.WordTable, e *limn.Emitter) {
 						stack[sp] = mode
 					}
 				}
-			case isDigit(ch):
+			case cursor.IsDigit(ch):
 				end := cursor.ScanNumber(src, i)
 				e.Emit(i, end, limn.Number)
 				i = end
-			case isIdentStartByte(ch):
+			case cursor.IsIdentStart(ch):
 				start := i
 				i++
-				for i < n && isIdentByte(src[i]) {
+				for i < n && cursor.IsIdentCont(src[i]) {
 					i++
 				}
 				if emitPyIdent(src, start, i, words, e) && sp+1 < len(stack) {
@@ -361,8 +360,8 @@ func scanPython(src string, words *limn.WordTable, e *limn.Emitter) {
 	}
 }
 
-// Python returns the Python grammar.
-func Python() *limn.Grammar {
+// PY returns the Python grammar.
+func PY() *limn.Grammar {
 	return pyGram.get(func() *limn.Grammar {
 		words := buildWordTable(
 			"and as assert async await break case class continue def del elif else except finally for from global if import in is lambda match nonlocal not or pass raise return try while with yield",

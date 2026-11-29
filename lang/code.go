@@ -68,18 +68,6 @@ type codeConfig struct {
 	prefixIdent         prefixIdentSpec
 }
 
-func isIdentStartByte(c byte) bool {
-	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c >= 0x80
-}
-
-func isIdentByte(c byte) bool {
-	return isIdentStartByte(c) || (c >= '0' && c <= '9')
-}
-
-func isDigit(c byte) bool {
-	return c >= '0' && c <= '9'
-}
-
 func buildWordTable(keywords, types, constants string, caseInsensitive bool) limn.WordTable {
 	groups := make([]limn.WordGroup, 0, 3)
 	if keywords != "" {
@@ -163,16 +151,16 @@ func scanStringDelim(src string, start, bodyPos int, closeDelim string, multilin
 
 func tryPrefixIdent(src string, pos int, extra *[256]bool, kind limn.TokenKind, e *limn.Emitter) int {
 	n := len(src)
-	if pos+1 >= n || !isIdentStartByte(src[pos+1]) {
+	if pos+1 >= n || !cursor.IsIdentStart(src[pos+1]) {
 		return 0
 	}
 	end := pos + 2
 	if extra != nil {
-		for end < n && (isIdentByte(src[end]) || extra[src[end]]) {
+		for end < n && (cursor.IsIdentCont(src[end]) || extra[src[end]]) {
 			end++
 		}
 	} else {
-		for end < n && isIdentByte(src[end]) {
+		for end < n && cursor.IsIdentCont(src[end]) {
 			end++
 		}
 	}
@@ -270,13 +258,13 @@ func buildCodeGrammar(cfg codeConfig, hooks ...customHook) *limn.Grammar {
 	}
 	for b := 0; b < 256; b++ {
 		ch := byte(b)
-		if isIdentStartByte(ch) || startExtra[b] {
+		if cursor.IsIdentStart(ch) || startExtra[b] {
 			c.charFlags[b] |= cfIdentStart
 			c.dispatch[b] = ccIdent
-		} else if isDigit(ch) {
+		} else if cursor.IsDigit(ch) {
 			c.dispatch[b] = ccDigit
 		}
-		if isIdentByte(ch) || startExtra[b] || contExtra[b] {
+		if cursor.IsIdentCont(ch) || startExtra[b] || contExtra[b] {
 			c.charFlags[b] |= cfIdentCont
 		}
 	}
@@ -376,7 +364,6 @@ func scanCode(src string, c *compiledCode, e *limn.Emitter) {
 	mode := codeMode{kind: cmRoot}
 	i := 0
 	lineStart := true
-	checkStop := e.CanStopEarly()
 	cfg := &c.cfg
 	hasTypeExpect := c.hasTypeAfter || cfg.typeAfterArrow
 	var prefixCont *[256]bool
@@ -384,7 +371,7 @@ func scanCode(src string, c *compiledCode, e *limn.Emitter) {
 		prefixCont = &c.prefixCont
 	}
 
-	for i < n && (!checkStop || !e.Stopped()) {
+	for i < n && !e.Stopped() {
 		switch mode.kind {
 		case cmAfterDot:
 			for i < n && (src[i] == ' ' || src[i] == '\t' || src[i] == '\n' || src[i] == '\r') {
@@ -560,7 +547,7 @@ func scanCode(src string, c *compiledCode, e *limn.Emitter) {
 
 			switch c.dispatch[ch] {
 			case ccRule:
-				if ch == '.' && i+1 < n && isDigit(src[i+1]) {
+				if ch == '.' && i+1 < n && cursor.IsDigit(src[i+1]) {
 					end := cursor.ScanNumber(src, i)
 					e.Emit(i, end, limn.Number)
 					i = end

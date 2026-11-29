@@ -26,15 +26,15 @@ func tryRubyCustom(src string, pos int, lineStart bool, e *limn.Emitter) int {
 		e.Emit(pos, end, limn.Comment)
 		return end
 	}
-	if src[pos] == ':' && pos+1 < n && isIdentStartByte(src[pos+1]) {
-		if pos > 0 && isIdentByte(src[pos-1]) {
+	if src[pos] == ':' && pos+1 < n && cursor.IsIdentStart(src[pos+1]) {
+		if pos > 0 && cursor.IsIdentCont(src[pos-1]) {
 			return 0
 		}
 		if src[pos+1] == ':' {
 			return 0
 		}
 		end := pos + 2
-		for end < n && (isIdentByte(src[end]) || src[end] == '?' || src[end] == '!') {
+		for end < n && (cursor.IsIdentCont(src[end]) || src[end] == '?' || src[end] == '!') {
 			end++
 		}
 		e.Emit(pos, end, limn.Constant)
@@ -82,7 +82,7 @@ func tryLuaCustom(src string, pos int, _ bool, e *limn.Emitter) int {
 }
 
 func isNixPathByte(c byte) bool {
-	return isIdentByte(c) || c == '/' || c == '.' || c == '-' || c == '+'
+	return cursor.IsIdentCont(c) || c == '/' || c == '.' || c == '-' || c == '+'
 }
 
 func tryNixCustom(src string, pos int, _ bool, e *limn.Emitter) int {
@@ -143,9 +143,9 @@ func tryNixCustom(src string, pos int, _ bool, e *limn.Emitter) int {
 		return n
 	}
 
-	if src[pos] == '<' && pos+1 < n && isIdentStartByte(src[pos+1]) {
+	if src[pos] == '<' && pos+1 < n && cursor.IsIdentStart(src[pos+1]) {
 		end := pos + 1
-		for end < n && (isIdentByte(src[end]) || src[end] == '-' || src[end] == '.' || src[end] == '/') {
+		for end < n && (cursor.IsIdentCont(src[end]) || src[end] == '-' || src[end] == '.' || src[end] == '/') {
 			end++
 		}
 		if end < n && src[end] == '>' {
@@ -170,8 +170,8 @@ func tryNixCustom(src string, pos int, _ bool, e *limn.Emitter) int {
 	return 0
 }
 
-// Ruby returns the Ruby grammar.
-func Ruby() *limn.Grammar {
+// RB returns the Ruby grammar.
+func RB() *limn.Grammar {
 	return rbGram.get(func() *limn.Grammar {
 		return buildCodeGrammar(specRb, customHook{leadBytes: "=:", scan: tryRubyCustom})
 	})

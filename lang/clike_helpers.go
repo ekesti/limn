@@ -28,7 +28,7 @@ func scanCPreprocessor(src string, pos int, self *limn.Grammar, e *limn.Emitter)
 		cur++
 	}
 	kwStart := cur
-	for cur < end && isIdentByte(src[cur]) {
+	for cur < end && cursor.IsIdentCont(src[cur]) {
 		cur++
 	}
 	if cur > kwStart {
@@ -166,9 +166,9 @@ func scanRustLifetimeOrChar(src string, pos int, _ bool, e *limn.Emitter) int {
 			return end
 		}
 	}
-	if isIdentStartByte(next) {
+	if cursor.IsIdentStart(next) {
 		end := pos + 2
-		for end < n && isIdentByte(src[end]) {
+		for end < n && cursor.IsIdentCont(src[end]) {
 			end++
 		}
 		if src[pos+1:end] == "static" {
@@ -209,9 +209,9 @@ func tryZigCustom(src string, pos int, _ bool, e *limn.Emitter) int {
 		e.Emit(pos, end, limn.String)
 		return end
 	}
-	if src[pos] == '@' && pos+1 < n && isIdentStartByte(src[pos+1]) {
+	if src[pos] == '@' && pos+1 < n && cursor.IsIdentStart(src[pos+1]) {
 		end := pos + 2
-		for end < n && isIdentByte(src[end]) {
+		for end < n && cursor.IsIdentCont(src[end]) {
 			end++
 		}
 		e.Emit(pos, end, limn.Func)

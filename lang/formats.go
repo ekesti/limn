@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/ekesti/limn"
+	"github.com/ekesti/limn/cursor"
 )
 
 var diffGram, httpGram, regexGram, plainGram onceGrammar
@@ -61,11 +62,11 @@ func scanHTTP(src string, e *limn.Emitter) {
 				trimmed := strings.TrimSpace(src[bodyStart:])
 				switch {
 				case strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "["):
-					e.Embed(src, bodyStart, n, JSON(), limn.Plain)
+					e.Embed(src, bodyStart, n, e.Lookup("json"), limn.Plain)
 				case strings.HasPrefix(trimmed, "<!DOCTYPE") || strings.HasPrefix(trimmed, "<html"):
-					e.Embed(src, bodyStart, n, HTML(), limn.Plain)
+					e.Embed(src, bodyStart, n, e.Lookup("html"), limn.Plain)
 				case strings.HasPrefix(trimmed, "<"):
-					e.Embed(src, bodyStart, n, XML(), limn.Plain)
+					e.Embed(src, bodyStart, n, e.Lookup("xml"), limn.Plain)
 				}
 			}
 			return
@@ -142,7 +143,7 @@ func scanRegex(src string, e *limn.Emitter) {
 		case '{':
 			s := i
 			i++
-			for i < n && (isDigit(src[i]) || src[i] == ',') {
+			for i < n && (cursor.IsDigit(src[i]) || src[i] == ',') {
 				i++
 			}
 			if i < n && src[i] == '}' {

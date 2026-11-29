@@ -56,7 +56,7 @@ func isASCIIAlpha(c byte) bool {
 }
 
 func isHyphenIdentCont(c byte) bool {
-	return isIdentByte(c) || c == '-'
+	return cursor.IsIdentCont(c) || c == '-'
 }
 
 func nextRuneEnd(src string, pos int) int {
@@ -120,12 +120,12 @@ func scanQuotedEscaped(src string, pos int, quote byte, multiline bool, e *limn.
 func scanTexDigits(src string, pos int) int {
 	n := len(src)
 	i := pos
-	for i < n && isDigit(src[i]) {
+	for i < n && cursor.IsDigit(src[i]) {
 		i++
 	}
-	if i+1 < n && src[i] == '.' && isDigit(src[i+1]) {
+	if i+1 < n && src[i] == '.' && cursor.IsDigit(src[i+1]) {
 		i++
-		for i < n && isDigit(src[i]) {
+		for i < n && cursor.IsDigit(src[i]) {
 			i++
 		}
 	}
@@ -161,7 +161,7 @@ func scanTexMath(src string, pos int, inline bool, e *limn.Emitter) int {
 			} else {
 				i++
 			}
-		case isDigit(ch):
+		case cursor.IsDigit(ch):
 			end := scanTexDigits(src, i)
 			e.Emit(i, end, limn.Number)
 			i = end
@@ -227,7 +227,7 @@ func scanTex(src string, e *limn.Emitter) {
 		case ch == '&':
 			e.Emit(i, i+1, limn.Operator)
 			i++
-		case isDigit(ch) && (i == 0 || !isIdentByte(src[i-1])):
+		case cursor.IsDigit(ch) && (i == 0 || !cursor.IsIdentCont(src[i-1])):
 			end := scanTexDigits(src, i)
 			e.Emit(i, end, limn.Number)
 			i = end
@@ -247,11 +247,11 @@ func scanTypstMath(src string, pos int, e *limn.Emitter) int {
 			i = emitCommentEOL(src, i, e)
 		case ch == '"':
 			i = scanQuotedEscaped(src, i, '"', true, e)
-		case isDigit(ch):
+		case cursor.IsDigit(ch):
 			end := cursor.ScanNumber(src, i)
 			e.Emit(i, end, limn.Number)
 			i = end
-		case isIdentStartByte(ch):
+		case cursor.IsIdentStart(ch):
 			end := i + 1
 			for end < n && isHyphenIdentCont(src[end]) {
 				end++
@@ -339,7 +339,7 @@ func scanTypst(src string, e *limn.Emitter) {
 				i++
 			}
 			lineStart = i > 0 && src[i-1] == '\n'
-		case ch == '@' && i+1 < n && isIdentStartByte(src[i+1]):
+		case ch == '@' && i+1 < n && cursor.IsIdentStart(src[i+1]):
 			end := i + 2
 			for end < n && isHyphenIdentCont(src[end]) {
 				end++
@@ -348,7 +348,7 @@ func scanTypst(src string, e *limn.Emitter) {
 			i = end
 			lineStart = false
 		case ch == '#':
-			if i+1 < n && isIdentStartByte(src[i+1]) {
+			if i+1 < n && cursor.IsIdentStart(src[i+1]) {
 				end := i + 2
 				for end < n && isHyphenIdentCont(src[end]) {
 					end++
@@ -364,7 +364,7 @@ func scanTypst(src string, e *limn.Emitter) {
 				i++
 			}
 			lineStart = false
-		case isIdentStartByte(ch) && (i == 0 || !isHyphenIdentCont(src[i-1])):
+		case cursor.IsIdentStart(ch) && (i == 0 || !isHyphenIdentCont(src[i-1])):
 			end := i + 1
 			for end < n && isHyphenIdentCont(src[end]) {
 				end++
@@ -378,7 +378,7 @@ func scanTypst(src string, e *limn.Emitter) {
 			}
 			i = end
 			lineStart = false
-		case isDigit(ch) && (i == 0 || !isHyphenIdentCont(src[i-1])):
+		case cursor.IsDigit(ch) && (i == 0 || !isHyphenIdentCont(src[i-1])):
 			end := cursor.ScanNumber(src, i)
 			if end < n && src[end] == '%' {
 				end++
@@ -457,7 +457,7 @@ func scanMermaid(src string, e *limn.Emitter) {
 			} else {
 				i++
 			}
-		case isIdentStartByte(ch):
+		case cursor.IsIdentStart(ch):
 			end := i + 1
 			for end < n && isHyphenIdentCont(src[end]) {
 				end++
@@ -475,7 +475,7 @@ func scanMermaid(src string, e *limn.Emitter) {
 				e.Emit(i, end, kind)
 			}
 			i = end
-		case isDigit(ch):
+		case cursor.IsDigit(ch):
 			end := cursor.ScanNumber(src, i)
 			e.Emit(i, end, limn.Number)
 			i = end

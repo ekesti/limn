@@ -15,18 +15,28 @@ type ScanFunc func(src string, e *Emitter)
 
 // Grammar defines a language's name, aliases, and scanner function.
 type Grammar struct {
-	Name    string
-	Aliases []string
+	name    string
+	aliases []string
 	scan    ScanFunc
 }
 
 // NewGrammar constructs an immutable Grammar with a canonical name, scanner, and optional aliases.
 func NewGrammar(name string, scan ScanFunc, aliases ...string) *Grammar {
 	return &Grammar{
-		Name:    asciiToLowerString(name),
-		Aliases: append([]string(nil), aliases...),
+		name:    asciiToLowerString(name),
+		aliases: append([]string(nil), aliases...),
 		scan:    scan,
 	}
+}
+
+// Name returns the canonical lowercase name of the grammar.
+func (g *Grammar) Name() string {
+	return g.name
+}
+
+// Aliases returns a copy of the registered aliases for the grammar.
+func (g *Grammar) Aliases() []string {
+	return slices.Clone(g.aliases)
 }
 
 // Registry is an immutable, goroutine-safe lookup table of Grammars by name and alias.
@@ -43,10 +53,10 @@ func NewRegistry(grammars ...*Grammar) *Registry {
 	seen := make(map[string]int, len(grammars))
 
 	for _, g := range grammars {
-		if g == nil || g.Name == "" {
+		if g == nil || g.name == "" {
 			continue
 		}
-		canon := asciiToLowerString(g.Name)
+		canon := asciiToLowerString(g.name)
 		if idx, ok := seen[canon]; ok {
 			list[idx] = g
 		} else {
@@ -54,7 +64,7 @@ func NewRegistry(grammars ...*Grammar) *Registry {
 			list = append(list, g)
 		}
 		byName[canon] = g
-		for _, alias := range g.Aliases {
+		for _, alias := range g.aliases {
 			if alias != "" {
 				byName[asciiToLowerString(alias)] = g
 			}
@@ -112,7 +122,7 @@ func (r *Registry) Names() []string {
 	}
 	out := make([]string, len(r.grammars))
 	for i, g := range r.grammars {
-		out[i] = g.Name
+		out[i] = g.name
 	}
 	slices.Sort(out)
 	return out
@@ -128,11 +138,6 @@ type Emitter struct {
 // Stopped reports whether the consumer requested early termination (e.g. from Tokens iterator).
 func (e *Emitter) Stopped() bool {
 	return e.s.stop
-}
-
-// CanStopEarly reports whether the active consumer supports early termination.
-func (e *Emitter) CanStopEarly() bool {
-	return e.s.fnSeq != nil
 }
 
 // Emit emits a token for byte range [start, end) relative to the current scanner slice.
@@ -199,7 +204,6 @@ func (e *Emitter) Embed(src string, start, end int, g *Grammar, fallbackKind Tok
 const sinkBufSize = 128
 
 type sink struct {
-	root        Emitter
 	frames      [maxEmbedDepth + 1]Emitter
 	reg         *Registry
 	srcLen      uint32
@@ -220,7 +224,6 @@ type sink struct {
 var sinkPool = sync.Pool{
 	New: func() any {
 		s := new(sink)
-		s.root.s = s
 		for i := range s.frames {
 			s.frames[i].s = s
 		}
@@ -248,45 +251,13 @@ func (s *sink) emitBound(base, limit uint32, start, end int, kind TokenKind) {
 	}
 
 	if absStart > s.lastEnd {
-		gapEnd := absStart
-		gapKind := s.defaultKind
-		if s.hasPending {
-			if s.pending.Kind == gapKind && s.pending.End == s.lastEnd {
-				s.pending.End = gapEnd
-			} else {
-				s.buf[s.n] = s.pending
-				s.n++
-				if s.n == sinkBufSize {
-					s.flushBuf()
-					if s.stop {
-						return
-					}
-				}
-				s.pending = Token{Start: s.lastEnd, End: gapEnd, Kind: gapKind}
-			}
-		} else {
-			s.pending = Token{Start: s.lastEnd, End: gapEnd, Kind: gapKind}
-			s.hasPending = true
+		s.pushToken(Token{Start: s.lastEnd, End: absStart, Kind: s.defaultKind})
+		if s.stop {
+			return
 		}
 	}
 
-	if s.hasPending {
-		if s.pending.Kind == kind && s.pending.End == absStart {
-			s.pending.End = absEnd
-			s.lastEnd = absEnd
-			return
-		}
-		s.buf[s.n] = s.pending
-		s.n++
-		if s.n == sinkBufSize {
-			s.flushBuf()
-			if s.stop {
-				return
-			}
-		}
-	}
-	s.pending = Token{Start: absStart, End: absEnd, Kind: kind}
-	s.hasPending = true
+	s.pushToken(Token{Start: absStart, End: absEnd, Kind: kind})
 	s.lastEnd = absEnd
 }
 
@@ -367,8 +338,8 @@ func runScan(src string, g *Grammar, reg *Registry, hasDst bool, dst []Token, fn
 		return dst
 	}
 	s := sinkPool.Get().(*sink)
-	s.root.base = 0
-	s.root.limit = uint32(len(src))
+	s.frames[0].base = 0
+	s.frames[0].limit = uint32(len(src))
 	s.reg = reg
 	s.srcLen = uint32(len(src))
 	s.lastEnd = 0
@@ -383,7 +354,7 @@ func runScan(src string, g *Grammar, reg *Registry, hasDst bool, dst []Token, fn
 	s.stop = false
 
 	if g != nil && g.scan != nil {
-		g.scan(src, &s.root)
+		g.scan(src, &s.frames[0])
 	}
 	s.finish()
 	out := s.dst

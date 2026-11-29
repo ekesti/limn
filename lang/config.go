@@ -76,25 +76,25 @@ func scanTOML(src string, e *limn.Emitter) {
 			e.Emit(i, i+1, limn.Punctuation)
 			i++
 			lineStart = false
-		case expectVal && isDigit(ch):
+		case expectVal && cursor.IsDigit(ch):
 			s := i
-			for i < n && (isDigit(src[i]) || src[i] == '.' || src[i] == '_' || src[i] == '-' || src[i] == ':' || src[i] == 'T' || src[i] == 'Z' || src[i] == '+' || src[i] == 'x' || src[i] == 'o' || src[i] == 'b' || (src[i] >= 'a' && src[i] <= 'f') || (src[i] >= 'A' && src[i] <= 'F')) {
+			for i < n && (cursor.IsDigit(src[i]) || src[i] == '.' || src[i] == '_' || src[i] == '-' || src[i] == ':' || src[i] == 'T' || src[i] == 'Z' || src[i] == '+' || src[i] == 'x' || src[i] == 'o' || src[i] == 'b' || (src[i] >= 'a' && src[i] <= 'f') || (src[i] >= 'A' && src[i] <= 'F')) {
 				i++
 			}
 			e.Emit(s, i, limn.Number)
 			lineStart = false
-		case expectVal && (ch == '+' || ch == '-') && i+1 < n && isDigit(src[i+1]):
+		case expectVal && (ch == '+' || ch == '-') && i+1 < n && cursor.IsDigit(src[i+1]):
 			s := i
 			i++
-			for i < n && (isDigit(src[i]) || src[i] == '.' || src[i] == '_' || src[i] == 'e' || src[i] == 'E') {
+			for i < n && (cursor.IsDigit(src[i]) || src[i] == '.' || src[i] == '_' || src[i] == 'e' || src[i] == 'E') {
 				i++
 			}
 			e.Emit(s, i, limn.Number)
 			lineStart = false
-		case isIdentStartByte(ch) || (!expectVal && isDigit(ch)):
+		case cursor.IsIdentStart(ch) || (!expectVal && cursor.IsDigit(ch)):
 			s := i
 			i++
-			for i < n && (isIdentByte(src[i]) || src[i] == '-') {
+			for i < n && (cursor.IsIdentCont(src[i]) || src[i] == '-') {
 				i++
 			}
 			w := src[s:i]

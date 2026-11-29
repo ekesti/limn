@@ -112,7 +112,7 @@ func isJSFuncRHS(src string, pos int) bool {
 			pos++
 		}
 	}
-	if pos+8 <= limit && src[pos:pos+8] == "function" && (pos+8 == len(src) || (!isIdentByte(src[pos+8]) && src[pos+8] != '$')) {
+	if pos+8 <= limit && src[pos:pos+8] == "function" && (pos+8 == len(src) || (!cursor.IsIdentCont(src[pos+8]) && src[pos+8] != '$')) {
 		return true
 	}
 	// Optional TypeScript generic parameters: <T, U = () => void>
@@ -213,9 +213,9 @@ func isJSFuncRHS(src string, pos int) bool {
 		return false
 	}
 	// Single-parameter arrow without parens: x => ...
-	if pos < limit && (isIdentStartByte(src[pos]) || src[pos] == '$') {
+	if pos < limit && (cursor.IsIdentStart(src[pos]) || src[pos] == '$') {
 		pos++
-		for pos < limit && (isIdentByte(src[pos]) || src[pos] == '$') {
+		for pos < limit && (cursor.IsIdentCont(src[pos]) || src[pos] == '$') {
 			pos++
 		}
 		for pos < limit && (src[pos] == ' ' || src[pos] == '\t') {
@@ -280,7 +280,7 @@ func tryJSXTag(src string, pos int, exprLang *limn.Grammar, e *limn.Emitter) int
 	}
 	next := src[pos+1]
 	// Opening `<Tag`, closing `</Tag>`, or fragment `<>` / `</>`.
-	if next != '>' && next != '/' && !isIdentStartByte(next) && next != '$' {
+	if next != '>' && next != '/' && !cursor.IsIdentStart(next) && next != '$' {
 		return 0
 	}
 	cur := cursor.Cursor{Src: src, Pos: pos}
@@ -302,7 +302,7 @@ func tryJSXTag(src string, pos int, exprLang *limn.Grammar, e *limn.Emitter) int
 		e.Emit(pos, pos+1, limn.Punctuation)
 	}
 	nameStart := cur.Pos
-	for cur.Pos < n && (isIdentByte(src[cur.Pos]) || src[cur.Pos] == '.' || src[cur.Pos] == '-') {
+	for cur.Pos < n && (cursor.IsIdentCont(src[cur.Pos]) || src[cur.Pos] == '.' || src[cur.Pos] == '-') {
 		cur.Pos++
 	}
 	if cur.Pos == nameStart {
@@ -352,7 +352,7 @@ func tryJSXTag(src string, pos int, exprLang *limn.Grammar, e *limn.Emitter) int
 			continue
 		}
 		attrStart := cur.Pos
-		for cur.Pos < n && (isIdentByte(src[cur.Pos]) || src[cur.Pos] == '-' || src[cur.Pos] == ':') {
+		for cur.Pos < n && (cursor.IsIdentCont(src[cur.Pos]) || src[cur.Pos] == '-' || src[cur.Pos] == ':') {
 			cur.Pos++
 		}
 		if cur.Pos == attrStart {
