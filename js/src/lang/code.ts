@@ -9,11 +9,9 @@ import {
   scanNumber,
 } from "../cursor.js";
 import { type Emitter, Grammar } from "../engine.js";
-import {
-  TokenKind,
-  type WordTable,
-  WordTable as WordTableClass,
-} from "../index.js";
+import { TokenKind } from "../token.js";
+import { WordTable } from "../wordtable.js";
+import { scanStringDelim } from "./shared.js";
 
 /** Creates a lazily initialized singleton getter for a Grammar. */
 export function onceGrammar(build: () => Grammar): () => Grammar {
@@ -84,80 +82,7 @@ export function buildWordTable(
   if (types !== "") groups.push({ kind: TokenKind.Type, words: types });
   if (constants !== "")
     groups.push({ kind: TokenKind.Constant, words: constants });
-  return new WordTableClass(caseInsensitive, ...groups);
-}
-
-export function scanStringDelim(
-  src: string,
-  start: number,
-  bodyPos: number,
-  closeDelim: string,
-  multiline: boolean,
-  raw: boolean,
-  escapes: boolean,
-  e: Emitter,
-): number {
-  const n = src.length;
-  if (raw) {
-    const idx = src.indexOf(closeDelim, bodyPos);
-    if (idx >= 0) {
-      let end = idx + closeDelim.length;
-      if (!multiline && closeDelim.length === 1) {
-        const nl = src.indexOf("\n", bodyPos);
-        if (nl >= 0 && nl < idx) {
-          end = nl;
-        }
-      }
-      e.emit(start, end, TokenKind.String);
-      return end;
-    }
-    let end = n;
-    if (!multiline) {
-      const nl = src.indexOf("\n", bodyPos);
-      if (nl >= 0) {
-        end = nl;
-      }
-    }
-    e.emit(start, end, TokenKind.String);
-    return end;
-  }
-
-  let i = bodyPos;
-  let segStart = start;
-  const closeCode = closeDelim.length === 1 ? closeDelim.charCodeAt(0) : -1;
-  while (i < n) {
-    const ch = src.charCodeAt(i);
-    if (ch === 10 && !multiline) {
-      e.emit(segStart, i, TokenKind.String);
-      return i;
-    }
-    if (closeCode >= 0) {
-      if (ch === closeCode) {
-        i++;
-        e.emit(segStart, i, TokenKind.String);
-        return i;
-      }
-    } else if (src.startsWith(closeDelim, i)) {
-      i += closeDelim.length;
-      e.emit(segStart, i, TokenKind.String);
-      return i;
-    }
-    if (ch === 92) {
-      const escEnd = scanEscape(src, i);
-      if (escapes) {
-        if (i > segStart) {
-          e.emit(segStart, i, TokenKind.String);
-        }
-        e.emit(i, escEnd, TokenKind.Escape);
-        segStart = escEnd;
-      }
-      i = escEnd;
-      continue;
-    }
-    i++;
-  }
-  e.emit(segStart, n, TokenKind.String);
-  return n;
+  return new WordTable(caseInsensitive, ...groups);
 }
 
 export function tryPrefixIdent(
@@ -257,7 +182,7 @@ export function buildCodeGrammar(
   );
   const hasTypeAfter = Boolean(cfg.typeAfterKeywords);
   const typeAfterWords = hasTypeAfter
-    ? new WordTableClass(Boolean(cfg.caseInsensitive), {
+    ? new WordTable(Boolean(cfg.caseInsensitive), {
         kind: TokenKind.Keyword,
         words: cfg.typeAfterKeywords!,
       })

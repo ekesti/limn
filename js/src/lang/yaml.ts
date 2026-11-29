@@ -1,63 +1,8 @@
-import {
-  Cursor,
-  emitCommentWithTodo,
-  isDigit,
-  isHexDigit,
-} from "../cursor.js";
+import { Cursor, emitCommentWithTodo } from "../cursor.js";
 import { type Emitter, Grammar } from "../engine.js";
 import { TokenKind } from "../token.js";
 import { onceGrammar } from "./code.js";
-
-function scanDigitRun(w: string, start: number, hex: boolean): number {
-  let i = start;
-  const isValid = hex ? isHexDigit : isDigit;
-  if (i >= w.length || !isValid(w.charCodeAt(i))) return -1;
-  i++;
-  while (i < w.length) {
-    const c = w.charCodeAt(i);
-    if (isValid(c)) {
-      i++;
-    } else if (c === 95) {
-      if (i + 1 >= w.length || !isValid(w.charCodeAt(i + 1))) return -1;
-      i++;
-    } else {
-      break;
-    }
-  }
-  return i;
-}
-
-export function looksLikeNumber(w: string): boolean {
-  if (w === "") return false;
-  let i = 0;
-  const first = w.charCodeAt(0);
-  if (first === 45 || first === 43) {
-    i++;
-    if (i >= w.length) return false;
-  }
-  if (
-    i + 1 < w.length &&
-    w.charCodeAt(i) === 48 &&
-    (w.charCodeAt(i + 1) === 120 || w.charCodeAt(i + 1) === 88)
-  ) {
-    return scanDigitRun(w, i + 2, true) === w.length;
-  }
-  i = scanDigitRun(w, i, false);
-  if (i < 0) return false;
-  if (i < w.length && w.charCodeAt(i) === 46) {
-    i = scanDigitRun(w, i + 1, false);
-    if (i < 0) return false;
-  }
-  if (i < w.length && (w.charCodeAt(i) === 101 || w.charCodeAt(i) === 69)) {
-    i++;
-    if (i < w.length && (w.charCodeAt(i) === 43 || w.charCodeAt(i) === 45)) {
-      i++;
-    }
-    i = scanDigitRun(w, i, false);
-    if (i < 0) return false;
-  }
-  return i === w.length;
-}
+import { looksLikeNumber } from "./shared.js";
 
 function findYAMLKeyColon(src: string, start: number, end: number): number {
   for (let i = start; i < end; i++) {

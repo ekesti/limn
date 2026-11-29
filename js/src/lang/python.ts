@@ -8,13 +8,10 @@ import {
   scanNumber,
 } from "../cursor.js";
 import { type Emitter, Grammar } from "../engine.js";
-import { TokenKind, type WordTable } from "../index.js";
-import {
-  buildWordTable,
-  onceGrammar,
-  scanStringDelim,
-  tryPrefixIdent,
-} from "./code.js";
+import { TokenKind } from "../token.js";
+import type { WordTable } from "../wordtable.js";
+import { buildWordTable, onceGrammar, tryPrefixIdent } from "./code.js";
+import { scanStringDelim } from "./shared.js";
 
 const PM_ROOT = 0;
 const PM_AFTER_DOT = 1;

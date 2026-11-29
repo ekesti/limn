@@ -618,3 +618,340 @@ func TSX() *limn.Grammar {
 		return buildJSGrammar("tsx", tsKeywords, tsTypes, true, true)
 	})
 }
+
+func isJSControlFlowWithParen(w string) bool {
+	switch w {
+	case "if", "for", "while", "switch", "catch", "with", "return", "throw", "typeof", "await", "yield", "new", "super", "import", "case":
+		return true
+	}
+	return false
+}
+
+func canJSKeywordPrecedeRegex(w string) bool {
+	switch w {
+	case "this", "super", "debugger":
+		return false
+	}
+	return true
+}
+
+func hasJSCallParen(src string, pos int) bool {
+	for pos < len(src) && (src[pos] == ' ' || src[pos] == '\t') {
+		pos++
+	}
+	if pos+1 < len(src) && src[pos] == '?' && src[pos+1] == '.' {
+		pos += 2
+		for pos < len(src) && (src[pos] == ' ' || src[pos] == '\t') {
+			pos++
+		}
+	}
+	return pos < len(src) && src[pos] == '('
+}
+
+func hasJSPropColon(src string, pos int) bool {
+	for pos < len(src) && (src[pos] == ' ' || src[pos] == '\t') {
+		pos++
+	}
+	if pos+1 < len(src) && src[pos] == '?' && src[pos+1] == ':' {
+		return true
+	}
+	return pos < len(src) && src[pos] == ':' && (pos+1 >= len(src) || src[pos+1] != ':')
+}
+
+// skipJSNonCode advances past string literals and comments inside bounded JS lookahead.
+func skipJSNonCode(src string, pos, limit int) int {
+	ch := src[pos]
+	switch ch {
+	case '"', '\'', '`':
+		pos++
+		for pos < limit {
+			if src[pos] == '\\' {
+				pos += 2
+				continue
+			}
+			if src[pos] == ch {
+				return pos + 1
+			}
+			if src[pos] == '\n' && ch != '`' {
+				return pos
+			}
+			pos++
+		}
+		return limit
+	case '/':
+		if pos+1 >= limit {
+			return pos
+		}
+		if src[pos+1] == '/' {
+			pos += 2
+			for pos < limit && src[pos] != '\n' {
+				pos++
+			}
+			return pos
+		}
+		if src[pos+1] == '*' {
+			pos += 2
+			for pos+1 < limit && (src[pos] != '*' || src[pos+1] != '/') {
+				pos++
+			}
+			if pos+1 < limit {
+				return pos + 2
+			}
+			return limit
+		}
+	}
+	return pos
+}
+
+// isJSFuncRHS reports whether src[pos:] starts an assignment (`=`) to a function
+// expression or arrow function, skipping strings and comments inside parameter/generic lists.
+func isJSFuncRHS(src string, pos int) bool {
+	limit := len(src)
+	if pos+256 < limit {
+		limit = pos + 256
+	}
+	for pos < limit && (src[pos] == ' ' || src[pos] == '\t') {
+		pos++
+	}
+	if pos+1 >= limit || src[pos] != '=' || src[pos+1] == '=' || src[pos+1] == '>' {
+		return false
+	}
+	pos++
+	for pos < limit && (src[pos] == ' ' || src[pos] == '\t') {
+		pos++
+	}
+	if pos+6 <= limit && src[pos:pos+5] == "async" && (src[pos+5] == ' ' || src[pos+5] == '\t') {
+		pos += 5
+		for pos < limit && (src[pos] == ' ' || src[pos] == '\t') {
+			pos++
+		}
+	}
+	if pos+8 <= limit && src[pos:pos+8] == "function" && (pos+8 == len(src) || (!cursor.IsIdentCont(src[pos+8]) && src[pos+8] != '$')) {
+		return true
+	}
+	// Optional TypeScript generic parameters: <T, U = () => void>
+	if pos < limit && src[pos] == '<' {
+		pos++
+		depth := 1
+		for pos < limit && depth > 0 {
+			next := skipJSNonCode(src, pos, limit)
+			if next != pos {
+				pos = next
+				continue
+			}
+			switch src[pos] {
+			case '\n', ';', '{':
+				return false
+			case '<':
+				depth++
+			case '>':
+				if src[pos-1] != '=' {
+					depth--
+				}
+			}
+			pos++
+		}
+		if depth != 0 {
+			return false
+		}
+		for pos < limit && (src[pos] == ' ' || src[pos] == '\t') {
+			pos++
+		}
+	}
+	if pos < limit && src[pos] == '(' {
+		pos++
+		depth := 1
+		for pos < limit && depth > 0 {
+			next := skipJSNonCode(src, pos, limit)
+			if next != pos {
+				pos = next
+				continue
+			}
+			switch src[pos] {
+			case ';':
+				return false
+			case '(':
+				depth++
+			case ')':
+				depth--
+			}
+			pos++
+		}
+		if depth != 0 {
+			return false
+		}
+		for pos < limit && (src[pos] == ' ' || src[pos] == '\t') {
+			pos++
+		}
+		if pos+1 < limit && src[pos] == '=' && src[pos+1] == '>' {
+			return true
+		}
+		// Optional TypeScript return type annotation: (x: T): R => ...
+		if pos < limit && src[pos] == ':' {
+			pos++
+			retDepth := 0
+			for pos < limit {
+				next := skipJSNonCode(src, pos, limit)
+				if next != pos {
+					pos = next
+					continue
+				}
+				switch src[pos] {
+				case '\n', ';':
+					return false
+				case ',', ')':
+					if retDepth == 0 {
+						return false
+					}
+					if src[pos] == ')' {
+						retDepth--
+					}
+				case '(', '[', '{', '<':
+					retDepth++
+				case ']', '}':
+					if retDepth > 0 {
+						retDepth--
+					}
+				case '>':
+					if retDepth > 0 && src[pos-1] != '=' {
+						retDepth--
+					}
+				case '=':
+					if pos+1 < limit && src[pos+1] == '>' {
+						return true
+					}
+				}
+				pos++
+			}
+		}
+		return false
+	}
+	// Single-parameter arrow without parens: x => ...
+	if pos < limit && (cursor.IsIdentStart(src[pos]) || src[pos] == '$') {
+		pos++
+		for pos < limit && (cursor.IsIdentCont(src[pos]) || src[pos] == '$') {
+			pos++
+		}
+		for pos < limit && (src[pos] == ' ' || src[pos] == '\t') {
+			pos++
+		}
+		return pos+1 < limit && src[pos] == '=' && src[pos+1] == '>'
+	}
+	return false
+}
+
+func tryJSXTag(src string, pos int, exprLang *limn.Grammar, e *limn.Emitter) int {
+	n := len(src)
+	if pos+1 >= n {
+		return 0
+	}
+	next := src[pos+1]
+	// Opening `<Tag`, closing `</Tag>`, or fragment `<>` / `</>`.
+	if next != '>' && next != '/' && !cursor.IsIdentStart(next) && next != '$' {
+		return 0
+	}
+	cur := cursor.Cursor{Src: src, Pos: pos}
+	if cur.HasPrefix("<>") {
+		e.Emit(pos, pos+2, limn.Punctuation)
+		return pos + 2
+	}
+	if cur.HasPrefix("</>") {
+		e.Emit(pos, pos+3, limn.Punctuation)
+		return pos + 3
+	}
+	isClose := next == '/'
+	openEnd := pos + 1
+	if isClose {
+		openEnd = pos + 2
+	}
+	nameStart := openEnd
+	nameEnd := nameStart
+	for nameEnd < n && (cursor.IsIdentCont(src[nameEnd]) || src[nameEnd] == '.' || src[nameEnd] == '-') {
+		nameEnd++
+	}
+	if nameEnd == nameStart {
+		return 0
+	}
+	e.Emit(pos, openEnd, limn.Punctuation)
+	if src[nameStart] >= 'A' && src[nameStart] <= 'Z' {
+		e.Emit(nameStart, nameEnd, limn.Type)
+	} else {
+		e.Emit(nameStart, nameEnd, limn.Variable)
+	}
+	cur.Pos = nameEnd
+	if isClose {
+		cur.SkipWhitespace()
+		if cur.Peek() == '>' {
+			e.Emit(cur.Pos, cur.Pos+1, limn.Punctuation)
+			return cur.Pos + 1
+		}
+		return cur.Pos
+	}
+
+	for cur.Pos < n {
+		cur.SkipWhitespace()
+		if cur.EOF() {
+			return cur.Pos
+		}
+		if cur.HasPrefix("/>") {
+			e.Emit(cur.Pos, cur.Pos+2, limn.Punctuation)
+			return cur.Pos + 2
+		}
+		if cur.Peek() == '>' {
+			e.Emit(cur.Pos, cur.Pos+1, limn.Punctuation)
+			return cur.Pos + 1
+		}
+		if cur.Peek() == '{' {
+			openPos := cur.Pos
+			e.Emit(openPos, openPos+1, limn.Punctuation)
+			cur.Pos++
+			closed := cur.ScanBalanced('{', '}', true)
+			exprEnd := cur.Pos
+			if closed {
+				exprEnd--
+			}
+			e.Embed(src, openPos+1, exprEnd, exprLang, limn.Plain)
+			if closed {
+				e.Emit(exprEnd, cur.Pos, limn.Punctuation)
+			}
+			continue
+		}
+		attrStart := cur.Pos
+		for cur.Pos < n && (cursor.IsIdentCont(src[cur.Pos]) || src[cur.Pos] == '-' || src[cur.Pos] == ':') {
+			cur.Pos++
+		}
+		if cur.Pos == attrStart {
+			cur.Pos++
+			continue
+		}
+		e.Emit(attrStart, cur.Pos, limn.Property)
+		cur.SkipWhitespace()
+		if cur.Peek() != '=' {
+			continue
+		}
+		e.Emit(cur.Pos, cur.Pos+1, limn.Operator)
+		cur.Pos++
+		cur.SkipWhitespace()
+		switch cur.Peek() {
+		case '"', '\'':
+			q := cur.Peek()
+			vs := cur.Pos
+			cur.ScanQuoted(q, false, false)
+			e.Emit(vs, cur.Pos, limn.String)
+		case '{':
+			openPos := cur.Pos
+			e.Emit(openPos, openPos+1, limn.Punctuation)
+			cur.Pos++
+			closed := cur.ScanBalanced('{', '}', true)
+			exprEnd := cur.Pos
+			if closed {
+				exprEnd--
+			}
+			e.Embed(src, openPos+1, exprEnd, exprLang, limn.Plain)
+			if closed {
+				e.Emit(exprEnd, cur.Pos, limn.Punctuation)
+			}
+		}
+	}
+	return cur.Pos
+}

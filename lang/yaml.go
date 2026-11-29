@@ -9,14 +9,10 @@ import (
 
 var yamlGram onceGrammar
 
-func isHexDigit(c byte) bool {
-	return cursor.IsDigit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
-}
-
 func scanDigitRun(w string, i int, hex bool) (int, bool) {
 	valid := cursor.IsDigit
 	if hex {
-		valid = isHexDigit
+		valid = cursor.IsHexDigit
 	}
 	if i >= len(w) || !valid(w[i]) {
 		return i, false
