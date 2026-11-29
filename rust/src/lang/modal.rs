@@ -5,8 +5,7 @@ use super::shared::{
     looks_like_number, next_rune_end, scan_string_kind,
 };
 use crate::cursor::{
-    Cursor, emit_comment_with_todo, find_byte, has_call_paren, is_digit, is_ident_cont,
-    is_ident_start, scan_number,
+    Cursor, emit_comment_with_todo, find_byte, has_call_paren, is_digit, scan_number,
 };
 use crate::{Emitter, Grammar, TokenKind, WordGroup, WordTable};
 
@@ -28,21 +27,74 @@ pub struct ModalTrans {
     pub ret_mode: u8,
 }
 
-impl ModalTrans {
-    pub const STAY: Self = Self {
-        op: TransOp::Stay,
-        mode: 0,
+pub const STAY: ModalTrans = ModalTrans {
+    op: TransOp::Stay,
+    mode: 0,
+    ret_mode: 0xff,
+};
+
+pub const POP_RE: ModalTrans = ModalTrans {
+    op: TransOp::PopReconsume,
+    mode: 0,
+    ret_mode: 0xff,
+};
+
+pub const fn set(mode: u8) -> ModalTrans {
+    ModalTrans {
+        op: TransOp::Set,
+        mode,
         ret_mode: 0xff,
-    };
+    }
 }
 
-#[derive(Clone, Copy)]
+pub const fn push(mode: u8) -> ModalTrans {
+    ModalTrans {
+        op: TransOp::Push,
+        mode,
+        ret_mode: 0xff,
+    }
+}
+
+pub const fn push_ret(mode: u8, ret_mode: u8) -> ModalTrans {
+    ModalTrans {
+        op: TransOp::Push,
+        mode,
+        ret_mode,
+    }
+}
+
+pub const fn pop(mode: u8) -> ModalTrans {
+    ModalTrans {
+        op: TransOp::Pop,
+        mode,
+        ret_mode: 0xff,
+    }
+}
+
+pub const fn reset(mode: u8) -> ModalTrans {
+    ModalTrans {
+        op: TransOp::Reset,
+        mode,
+        ret_mode: 0xff,
+    }
+}
+
+pub const fn reset_empty(mode: u8) -> ModalTrans {
+    ModalTrans {
+        op: TransOp::ResetIfEmpty,
+        mode,
+        ret_mode: 0xff,
+    }
+}
+
 pub struct WordTrans {
     pub word: &'static str,
     pub trans: ModalTrans,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+pub type WT = WordTrans;
+
+#[derive(Clone, Copy)]
 pub enum RuleKind {
     Lit,
     CommentEol,
@@ -55,61 +107,97 @@ pub enum RuleKind {
     SpanToEol,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum BodyClass {
-    Ident,
-    HyphenIdent,
-    CssDotIdent,
-    AsciiAlpha,
-    AsciiAlnum,
-    PsVar,
-    PsVarIdent,
-    DotIdent,
-    NonSpace,
-    NextRune,
-    BatPercent,
-}
+pub type K = RuleKind;
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum WordClass {
-    Ident,
-    HyphenIdent,
-    CssIdent,
-    Bareword,
-    TomlKey,
-    ToEol,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum PrevNot {
-    None,
-    IdentCont,
-    HyphenIdentCont,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy)]
 pub enum NumStyle {
     Standard,
     SimpleFloat,
     TomlNum,
-    TomlSignedNum,
     JsonNum,
     CssNum,
     AsmDollarNum,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum WordFallback {
-    None,
-    Emit,
-    StrictNumber,
-    StrictNumberOrString,
+pub type NS = NumStyle;
+
+pub const CC_ALPHA: u8 = 1 << 0;
+pub const CC_DIGIT: u8 = 1 << 1;
+pub const CC_UNDER: u8 = 1 << 2;
+pub const CC_NONASCII: u8 = 1 << 3;
+pub const CC_HYPHEN: u8 = 1 << 4;
+pub const CC_DOT: u8 = 1 << 5;
+pub const CC_COLON: u8 = 1 << 6;
+pub const CC_NONSPACE: u8 = 1 << 7;
+pub const CC_IDENT_START: u8 = CC_ALPHA | CC_UNDER | CC_NONASCII;
+pub const CC_IDENT_CONT: u8 = CC_ALPHA | CC_DIGIT | CC_UNDER | CC_NONASCII;
+
+const fn build_byte_cc() -> [u8; 256] {
+    let mut t = [0u8; 256];
+    let mut b = 0usize;
+    while b < 256 {
+        let mut c = 0u8;
+        let ch = b as u8;
+        if (ch >= b'a' && ch <= b'z') || (ch >= b'A' && ch <= b'Z') {
+            c |= CC_ALPHA;
+        } else if ch >= b'0' && ch <= b'9' {
+            c |= CC_DIGIT;
+        } else if ch == b'_' {
+            c |= CC_UNDER;
+        } else if ch >= 0x80 {
+            c |= CC_NONASCII;
+        } else if ch == b'-' {
+            c |= CC_HYPHEN;
+        } else if ch == b'.' {
+            c |= CC_DOT;
+        } else if ch == b':' {
+            c |= CC_COLON;
+        }
+        if ch != b' ' && ch != b'\t' && ch != b'\r' && ch != b'\n' {
+            c |= CC_NONSPACE;
+        }
+        t[b] = c;
+        b += 1;
+    }
+    t
 }
+
+static BYTE_CC: [u8; 256] = build_byte_cc();
+
+pub const F_AT_LINE_START: u32 = 1 << 0;
+pub const F_LINE_START_OR_SPACE: u32 = 1 << 1;
+pub const F_REQUIRE_SPACE_OR_EOF: u32 = 1 << 2;
+pub const F_CASE_INSENSITIVE: u32 = 1 << 3;
+pub const F_EMIT_TODO: u32 = 1 << 4;
+pub const F_NESTED: u32 = 1 << 5;
+pub const F_MULTILINE: u32 = 1 << 6;
+pub const F_RAW: u32 = 1 << 7;
+pub const F_ESCAPES: u32 = 1 << 8;
+pub const F_DOUBLED_QUOTE: u32 = 1 << 9;
+pub const F_TRIPLE: u32 = 1 << 10;
+pub const F_TO_EOL: u32 = 1 << 11;
+pub const F_REQ_NONEMPTY_UNCLOSE: u32 = 1 << 12;
+pub const F_LOOKAHEAD_COLON_PROP: u32 = 1 << 13;
+pub const F_HEX_COLOR_CHECK: u32 = 1 << 14;
+pub const F_REQUIRE_DELIM: u32 = 1 << 15;
+pub const F_REQUIRE_TABLE_HIT: u32 = 1 << 16;
+pub const F_TRIM_RIGHT: u32 = 1 << 17;
+pub const F_CALL_PAREN_NO_SPACE: u32 = 1 << 18;
+pub const F_CALL_PAREN_SPACES: u32 = 1 << 19;
+pub const F_REPEAT_PREFIX: u32 = 1 << 20;
+pub const F_REQUIRE_SPACE_AFTER: u32 = 1 << 21;
+pub const F_NEXT_RUNE: u32 = 1 << 22;
+pub const F_BAT_PERCENT: u32 = 1 << 23;
+pub const F_BAREWORD: u32 = 1 << 24;
+pub const F_SIGNED: u32 = 1 << 25;
+pub const F_STRICT_NUM: u32 = 1 << 26;
 
 pub struct WordTableSpec {
     pub fold_case: bool,
     pub groups: &'static [(TokenKind, &'static str)],
 }
+
+pub type Table = WordTableSpec;
 
 pub struct ModalRuleSpec {
     pub kind: RuleKind,
@@ -128,119 +216,70 @@ pub struct ModalRuleSpec {
     pub suffix_colon_trans: ModalTrans,
     pub word_trans: &'static [WordTrans],
     pub table_idx: i8,
-    pub word_class: WordClass,
-    pub body_class: BodyClass,
-    pub prev_not: PrevNot,
     pub num_style: NumStyle,
-    pub fallback: WordFallback,
     pub quote_byte: u8,
     pub close_byte: u8,
-    pub at_line_start: bool,
-    pub line_start_or_space: bool,
-    pub require_space_or_eof: bool,
-    pub prev_boundary: bool,
-    pub case_insensitive: bool,
-    pub emit_todo: bool,
-    pub nested: bool,
-    pub multiline: bool,
-    pub raw: bool,
-    pub escapes: bool,
-    pub emit_escapes: bool,
-    pub doubled_quote: bool,
-    pub triple: bool,
-    pub to_eol: bool,
-    pub req_non_empty_unclose: bool,
-    pub lookahead_colon_prop: bool,
-    pub handle_quotes: bool,
-    pub hex_color_check: bool,
-    pub require_delim: bool,
-    pub require_table_hit: bool,
-    pub trim_right: bool,
-    pub suffix_colon_consume: bool,
-    pub call_paren_no_space: bool,
-    pub call_paren_spaces: bool,
-    pub repeat_prefix: bool,
-    pub require_space_after: bool,
+    pub start_cc: u8,
+    pub cont_cc: u8,
+    pub prev_not: u8,
+    pub flags: u32,
 }
 
-impl ModalRuleSpec {
-    pub const DEFAULT: Self = Self {
-        kind: RuleKind::Lit,
-        lits: &[],
-        open: "",
-        close: "",
-        delim_bytes: b"",
-        boundary_bytes: b"",
-        stop_bytes: b"",
-        units: &[],
-        emit: TokenKind::Plain,
-        fallback_kind: TokenKind::Plain,
-        lookahead_colon_kind: TokenKind::Plain,
-        suffix_colon_kind: TokenKind::Plain,
-        trans: ModalTrans::STAY,
-        suffix_colon_trans: ModalTrans::STAY,
-        word_trans: &[],
-        table_idx: -1,
-        word_class: WordClass::Ident,
-        body_class: BodyClass::Ident,
-        prev_not: PrevNot::None,
-        num_style: NumStyle::Standard,
-        fallback: WordFallback::None,
-        quote_byte: 0,
-        close_byte: 0,
-        at_line_start: false,
-        line_start_or_space: false,
-        require_space_or_eof: false,
-        prev_boundary: false,
-        case_insensitive: false,
-        emit_todo: false,
-        nested: false,
-        multiline: false,
-        raw: false,
-        escapes: false,
-        emit_escapes: false,
-        doubled_quote: false,
-        triple: false,
-        to_eol: false,
-        req_non_empty_unclose: false,
-        lookahead_colon_prop: false,
-        handle_quotes: false,
-        hex_color_check: false,
-        require_delim: false,
-        require_table_hit: false,
-        trim_right: false,
-        suffix_colon_consume: false,
-        call_paren_no_space: false,
-        call_paren_spaces: false,
-        repeat_prefix: false,
-        require_space_after: false,
-    };
-}
+pub type Rule = ModalRuleSpec;
+
+pub const R: ModalRuleSpec = ModalRuleSpec {
+    kind: RuleKind::Lit,
+    lits: &[],
+    open: "",
+    close: "",
+    delim_bytes: &[],
+    boundary_bytes: &[],
+    stop_bytes: &[],
+    units: &[],
+    emit: TokenKind::Plain,
+    fallback_kind: TokenKind::Plain,
+    lookahead_colon_kind: TokenKind::Plain,
+    suffix_colon_kind: TokenKind::Plain,
+    trans: STAY,
+    suffix_colon_trans: STAY,
+    word_trans: &[],
+    table_idx: -1,
+    num_style: NumStyle::Standard,
+    quote_byte: 0,
+    close_byte: 0,
+    start_cc: 0,
+    cont_cc: 0,
+    prev_not: 0,
+    flags: 0,
+};
 
 pub struct ModalModeSpec {
     pub default_kind: TokenKind,
     pub skip_spaces: bool,
     pub newline_trans: ModalTrans,
     pub default_trans: ModalTrans,
-    pub rules: &'static [ModalRuleSpec],
+    pub rules: &'static [u8],
 }
 
-impl ModalModeSpec {
-    pub const DEFAULT: Self = Self {
-        default_kind: TokenKind::Plain,
-        skip_spaces: false,
-        newline_trans: ModalTrans::STAY,
-        default_trans: ModalTrans::STAY,
-        rules: &[],
-    };
-}
+pub type Mode = ModalModeSpec;
+
+pub const M: ModalModeSpec = ModalModeSpec {
+    default_kind: TokenKind::Plain,
+    skip_spaces: false,
+    newline_trans: STAY,
+    default_trans: STAY,
+    rules: &[],
+};
 
 pub struct ModalSpec {
     pub name: &'static str,
     pub aliases: &'static [&'static str],
     pub tables: &'static [WordTableSpec],
+    pub rules: &'static [ModalRuleSpec],
     pub modes: &'static [ModalModeSpec],
 }
+
+pub type Spec = ModalSpec;
 
 struct CompiledRule {
     spec: &'static ModalRuleSpec,
@@ -253,11 +292,12 @@ struct CompiledRule {
 struct CompiledMode {
     spec: &'static ModalModeSpec,
     dispatch: [u32; 256],
-    rules: Vec<CompiledRule>,
+    rule_idx: [u8; 32],
 }
 
 struct CompiledModal {
     tables: Vec<WordTable>,
+    rules: Vec<CompiledRule>,
     modes: Vec<CompiledMode>,
 }
 
@@ -269,21 +309,21 @@ fn make_byte_mask(bytes: &[u8]) -> [bool; 256] {
     m
 }
 
-fn set_lit_lead(m: &mut [u32; 256], bit: u32, first: u8, fold: bool) {
+fn set_lit_lead(dispatch: &mut [u32; 256], bit: u32, first: u8, fold: bool) {
     if fold && first.is_ascii_alphabetic() {
-        m[(first | 32) as usize] |= bit;
-        m[(first & !32) as usize] |= bit;
-    } else {
-        m[first as usize] |= bit;
+        dispatch[(first | 32) as usize] |= bit;
+        dispatch[(first & !32) as usize] |= bit;
+        return;
     }
+    dispatch[first as usize] |= bit;
 }
 
 fn compile_modal(spec: &'static ModalSpec) -> CompiledModal {
-    let tables: Vec<WordTable> = spec
+    let tables = spec
         .tables
         .iter()
         .map(|ts| {
-            let groups: Vec<WordGroup<'static>> = ts
+            let groups: Vec<WordGroup> = ts
                 .groups
                 .iter()
                 .map(|&(kind, words)| WordGroup { kind, words })
@@ -292,27 +332,35 @@ fn compile_modal(spec: &'static ModalSpec) -> CompiledModal {
         })
         .collect();
 
+    let rules: Vec<CompiledRule> = spec
+        .rules
+        .iter()
+        .map(|rs| CompiledRule {
+            spec: rs,
+            boundary_mask: make_byte_mask(rs.boundary_bytes),
+            delim_mask: make_byte_mask(rs.delim_bytes),
+            stop_mask: make_byte_mask(rs.stop_bytes),
+            unit_single_pct: rs.units.len() == 1 && rs.units[0] == "%",
+        })
+        .collect();
+
     let mut modes = Vec::with_capacity(spec.modes.len());
     for ms in spec.modes {
         let mut dispatch = [0u32; 256];
-        let mut rules = Vec::with_capacity(ms.rules.len());
-        for (ri, rs) in ms.rules.iter().enumerate() {
-            let boundary_mask = make_byte_mask(rs.boundary_bytes);
-            let delim_mask = make_byte_mask(rs.delim_bytes);
-            let stop_mask = make_byte_mask(rs.stop_bytes);
-            let unit_single_pct = rs.units.contains(&"%");
+        let mut rule_idx = [0u8; 32];
+
+        for (ri, &pool_idx) in ms.rules.iter().enumerate() {
+            rule_idx[ri] = pool_idx;
+            let cr = &rules[pool_idx as usize];
+            let rs = cr.spec;
             let bit = 1u32 << ri;
 
             match rs.kind {
                 RuleKind::Lit | RuleKind::CommentEol => {
+                    let fold = (rs.flags & F_CASE_INSENSITIVE) != 0;
                     for &lit in rs.lits {
                         if let Some(&first) = lit.as_bytes().first() {
-                            set_lit_lead(&mut dispatch, bit, first, rs.case_insensitive);
-                        }
-                    }
-                    if rs.kind == RuleKind::Lit && rs.lits.is_empty() {
-                        for d in &mut dispatch {
-                            *d |= bit;
+                            set_lit_lead(&mut dispatch, bit, first, fold);
                         }
                     }
                 }
@@ -324,44 +372,31 @@ fn compile_modal(spec: &'static ModalSpec) -> CompiledModal {
                 RuleKind::Quoted | RuleKind::Prefixed => {
                     dispatch[rs.quote_byte as usize] |= bit;
                 }
-                RuleKind::Word => match rs.word_class {
-                    WordClass::Ident | WordClass::HyphenIdent => {
+                RuleKind::Word => {
+                    if (rs.flags & (F_BAREWORD | F_TO_EOL)) != 0 {
                         for b in 0..=255u8 {
-                            if is_ident_start(b) {
+                            if !cr.stop_mask[b as usize] {
+                                dispatch[b as usize] |= bit;
+                            }
+                        }
+                    } else {
+                        for b in 0..=255u8 {
+                            if (BYTE_CC[b as usize] & rs.start_cc) != 0 {
                                 dispatch[b as usize] |= bit;
                             }
                         }
                     }
-                    WordClass::CssIdent => {
-                        for b in 0..=255u8 {
-                            if is_ident_start(b) || b == b'-' {
-                                dispatch[b as usize] |= bit;
-                            }
-                        }
-                    }
-                    WordClass::TomlKey => {
-                        for b in 0..=255u8 {
-                            if is_ident_start(b) || is_digit(b) {
-                                dispatch[b as usize] |= bit;
-                            }
-                        }
-                    }
-                    WordClass::Bareword | WordClass::ToEol => {
-                        for b in 0..=255u8 {
-                            if !stop_mask[b as usize] {
-                                dispatch[b as usize] |= bit;
-                            }
-                        }
-                    }
-                },
+                }
                 RuleKind::Number => {
                     for b in b'0'..=b'9' {
                         dispatch[b as usize] |= bit;
                     }
                     match rs.num_style {
-                        NumStyle::TomlSignedNum => {
-                            dispatch[b'+' as usize] |= bit;
-                            dispatch[b'-' as usize] |= bit;
+                        NumStyle::TomlNum => {
+                            if (rs.flags & F_SIGNED) != 0 {
+                                dispatch[b'+' as usize] |= bit;
+                                dispatch[b'-' as usize] |= bit;
+                            }
                         }
                         NumStyle::JsonNum => dispatch[b'-' as usize] |= bit,
                         NumStyle::CssNum => dispatch[b'.' as usize] |= bit,
@@ -370,31 +405,20 @@ fn compile_modal(spec: &'static ModalSpec) -> CompiledModal {
                     }
                 }
             }
-
-            rules.push(CompiledRule {
-                spec: rs,
-                boundary_mask,
-                delim_mask,
-                stop_mask,
-                unit_single_pct,
-            });
         }
+
         modes.push(CompiledMode {
             spec: ms,
             dispatch,
-            rules,
+            rule_idx,
         });
     }
 
-    CompiledModal { tables, modes }
-}
-
-const fn is_word_space(c: u8) -> bool {
-    matches!(c, b' ' | b'\t' | b'\r' | b'\n')
-}
-
-const fn is_ps_var_cont(c: u8) -> bool {
-    c.is_ascii_alphanumeric() || c == b'_' || c == b':'
+    CompiledModal {
+        tables,
+        rules,
+        modes,
+    }
 }
 
 fn is_hex_color(bytes: &[u8]) -> bool {
@@ -412,136 +436,60 @@ fn match_close_byte(bytes: &[u8], end: usize, close_byte: u8) -> usize {
     }
 }
 
-fn scan_prefixed_body(src: &str, pos: usize, bc: BodyClass, close_byte: u8) -> usize {
+fn scan_prefixed_body(
+    src: &str,
+    pos: usize,
+    start_cc: u8,
+    cont_cc: u8,
+    close_byte: u8,
+    flags: u32,
+) -> usize {
     let bytes = src.as_bytes();
     let n = bytes.len();
-    match bc {
-        BodyClass::NextRune => {
-            if pos + 1 < n {
-                next_rune_end(src, pos + 1)
-            } else {
-                0
-            }
+    if (flags & F_NEXT_RUNE) != 0 {
+        return if pos + 1 < n {
+            next_rune_end(src, pos + 1)
+        } else {
+            0
+        };
+    }
+    if (flags & F_BAT_PERCENT) != 0 {
+        if pos + 2 < n && bytes[pos + 1] == b'%' && bytes[pos + 2].is_ascii_alphabetic() {
+            return pos + 3;
         }
-        BodyClass::BatPercent => {
-            if pos + 2 < n && bytes[pos + 1] == b'%' && bytes[pos + 2].is_ascii_alphabetic() {
-                pos + 3
-            } else if pos + 2 < n
-                && bytes[pos + 1] == b'~'
-                && bytes[pos + 2].is_ascii_alphanumeric()
-            {
-                let mut end = pos + 3;
-                while end < n && bytes[end].is_ascii_alphanumeric() {
-                    end += 1;
-                }
-                end
-            } else if pos + 1 < n && (is_digit(bytes[pos + 1]) || bytes[pos + 1] == b'*') {
-                pos + 2
-            } else if pos + 1 < n && is_ident_start(bytes[pos + 1]) {
-                let mut end = pos + 2;
-                while end < n && is_ident_cont(bytes[end]) {
-                    end += 1;
-                }
-                if end < n && bytes[end] == b'%' {
-                    end + 1
-                } else {
-                    0
-                }
-            } else {
-                0
-            }
-        }
-        BodyClass::Ident => {
-            if pos + 1 >= n || !is_ident_start(bytes[pos + 1]) {
-                return 0;
-            }
-            let mut end = pos + 2;
-            while end < n && is_ident_cont(bytes[end]) {
-                end += 1;
-            }
-            match_close_byte(bytes, end, close_byte)
-        }
-        BodyClass::HyphenIdent => {
-            if pos + 1 >= n || !is_ident_start(bytes[pos + 1]) {
-                return 0;
-            }
-            let mut end = pos + 2;
-            while end < n && is_hyphen_ident_cont(bytes[end]) {
-                end += 1;
-            }
-            match_close_byte(bytes, end, close_byte)
-        }
-        BodyClass::CssDotIdent => {
-            if pos + 1 >= n || (!is_ident_start(bytes[pos + 1]) && bytes[pos + 1] != b'-') {
-                return 0;
-            }
-            let mut end = pos + 2;
-            while end < n && is_hyphen_ident_cont(bytes[end]) {
-                end += 1;
-            }
-            end
-        }
-        BodyClass::AsciiAlpha => {
-            if pos + 1 >= n || !bytes[pos + 1].is_ascii_alphabetic() {
-                return 0;
-            }
-            let mut end = pos + 2;
-            while end < n && bytes[end].is_ascii_alphabetic() {
-                end += 1;
-            }
-            end
-        }
-        BodyClass::AsciiAlnum => {
-            if pos + 1 >= n || !bytes[pos + 1].is_ascii_alphanumeric() {
-                return 0;
-            }
-            let mut end = pos + 2;
+        if pos + 2 < n && bytes[pos + 1] == b'~' && bytes[pos + 2].is_ascii_alphanumeric() {
+            let mut end = pos + 3;
             while end < n && bytes[end].is_ascii_alphanumeric() {
                 end += 1;
             }
-            end
+            return end;
         }
-        BodyClass::PsVar => {
-            if pos + 1 >= n || !is_ps_var_cont(bytes[pos + 1]) {
-                return 0;
-            }
+        if pos + 1 < n && (is_digit(bytes[pos + 1]) || bytes[pos + 1] == b'*') {
+            return pos + 2;
+        }
+        if pos + 1 < n && (BYTE_CC[bytes[pos + 1] as usize] & CC_IDENT_START) != 0 {
             let mut end = pos + 2;
-            while end < n && is_ps_var_cont(bytes[end]) {
+            while end < n && (BYTE_CC[bytes[end] as usize] & CC_IDENT_CONT) != 0 {
                 end += 1;
             }
-            end
+            if end < n && bytes[end] == b'%' {
+                return end + 1;
+            }
         }
-        BodyClass::PsVarIdent => {
-            if pos + 1 >= n || !is_ident_start(bytes[pos + 1]) {
-                return 0;
-            }
-            let mut end = pos + 2;
-            while end < n && is_ps_var_cont(bytes[end]) {
-                end += 1;
-            }
-            end
-        }
-        BodyClass::DotIdent => {
-            if pos + 1 >= n || !is_ident_start(bytes[pos + 1]) {
-                return 0;
-            }
-            let mut end = pos + 2;
-            while end < n && (is_ident_cont(bytes[end]) || bytes[end] == b'.') {
-                end += 1;
-            }
-            end
-        }
-        BodyClass::NonSpace => {
-            if pos + 1 >= n || is_word_space(bytes[pos + 1]) {
-                return 0;
-            }
-            let mut end = pos + 2;
-            while end < n && !is_word_space(bytes[end]) {
-                end += 1;
-            }
-            end
-        }
+        return 0;
     }
+    if pos + 1 >= n || (BYTE_CC[bytes[pos + 1] as usize] & start_cc) == 0 {
+        return 0;
+    }
+    let mut end = pos + 2;
+    while end < n && (BYTE_CC[bytes[end] as usize] & cont_cc) != 0 {
+        end += 1;
+    }
+    match_close_byte(bytes, end, close_byte)
+}
+
+fn is_word_space(c: u8) -> bool {
+    matches!(c, b' ' | b'\t' | b'\r' | b'\n')
 }
 
 fn match_prefix(bytes: &[u8], pos: usize, pat: &[u8], fold: bool) -> bool {
@@ -592,9 +540,37 @@ fn apply_trans(mode: u8, stack: &mut [u8; 32], sp: &mut usize, tr: ModalTrans) -
 }
 
 fn lookup_word_trans(w: &str, list: &[WordTrans]) -> Option<ModalTrans> {
-    list.iter()
-        .find(|wt| w.eq_ignore_ascii_case(wt.word))
-        .map(|wt| wt.trans)
+    for wt in list {
+        if wt.word == w {
+            return Some(wt.trans);
+        }
+    }
+    None
+}
+
+fn scan_toml_number(bytes: &[u8], pos: usize, signed: bool) -> Option<usize> {
+    let n = bytes.len();
+    let mut i = pos;
+    if signed && i < n && matches!(bytes[i], b'+' | b'-') {
+        if i + 1 >= n || !is_digit(bytes[i + 1]) {
+            return None;
+        }
+        i += 1;
+    }
+    while i < n && (is_digit(bytes[i]) || matches!(bytes[i], b'.' | b'_' | b'e' | b'E')) {
+        i += 1;
+    }
+    while i < n
+        && (is_digit(bytes[i])
+            || matches!(
+                bytes[i],
+                b'.' | b'_' | b'-' | b':' | b'T' | b'Z' | b'+' | b'x' | b'o' | b'b'
+            )
+            || bytes[i].is_ascii_hexdigit())
+    {
+        i += 1;
+    }
+    Some(i)
 }
 
 fn scan_tex_digits(bytes: &[u8], pos: usize) -> usize {
@@ -612,31 +588,6 @@ fn scan_tex_digits(bytes: &[u8], pos: usize) -> usize {
     i
 }
 
-fn scan_toml_number(bytes: &[u8], pos: usize, signed: bool) -> Option<usize> {
-    let n = bytes.len();
-    if signed {
-        if pos + 1 >= n || !is_digit(bytes[pos + 1]) {
-            return None;
-        }
-        let mut i = pos + 2;
-        while i < n && (is_digit(bytes[i]) || matches!(bytes[i], b'.' | b'_' | b'e' | b'E')) {
-            i += 1;
-        }
-        return Some(i);
-    }
-    let mut i = pos;
-    while i < n
-        && (bytes[i].is_ascii_hexdigit()
-            || matches!(
-                bytes[i],
-                b'.' | b'_' | b'-' | b':' | b'T' | b'Z' | b'+' | b'x' | b'o' | b'b'
-            ))
-    {
-        i += 1;
-    }
-    Some(i)
-}
-
 fn exec_rule(
     src: &str,
     pos: usize,
@@ -645,39 +596,36 @@ fn exec_rule(
     tables: &[WordTable],
     e: &mut Emitter<'_>,
 ) -> Option<(usize, ModalTrans)> {
+    let rs = cr.spec;
     let bytes = src.as_bytes();
     let n = bytes.len();
-    let rs = cr.spec;
 
-    if rs.at_line_start && !line_start {
+    if (rs.flags & F_AT_LINE_START) != 0 && !line_start {
         return None;
     }
-    if rs.line_start_or_space && !line_start && pos + 1 < n && !is_word_space(bytes[pos + 1]) {
+    if (rs.flags & F_LINE_START_OR_SPACE) != 0 && !line_start && !is_word_space(bytes[pos - 1]) {
         return None;
     }
-    if rs.prev_boundary && pos > 0 && !cr.boundary_mask[bytes[pos - 1] as usize] {
+    if rs.prev_not != 0 && pos > 0 && (BYTE_CC[bytes[pos - 1] as usize] & rs.prev_not) != 0 {
         return None;
     }
-    match rs.prev_not {
-        PrevNot::None => {}
-        PrevNot::IdentCont => {
-            if pos > 0 && is_ident_cont(bytes[pos - 1]) {
-                return None;
-            }
-        }
-        PrevNot::HyphenIdentCont => {
-            if pos > 0 && is_hyphen_ident_cont(bytes[pos - 1]) {
-                return None;
-            }
-        }
+    if !rs.boundary_bytes.is_empty() && pos > 0 && !cr.boundary_mask[bytes[pos - 1] as usize] {
+        return None;
     }
 
     match rs.kind {
         RuleKind::Lit => {
+            let fold = (rs.flags & F_CASE_INSENSITIVE) != 0;
             for &lit in rs.lits {
                 let pat = lit.as_bytes();
-                if match_prefix(bytes, pos, pat, rs.case_insensitive) {
+                if match_prefix(bytes, pos, pat, fold) {
                     let end = pos + pat.len();
+                    if (rs.flags & F_REQUIRE_SPACE_AFTER) != 0
+                        && end < n
+                        && !is_word_space(bytes[end])
+                    {
+                        continue;
+                    }
                     if rs.emit != TokenKind::Plain {
                         e.emit(pos, end, rs.emit);
                     }
@@ -687,18 +635,20 @@ fn exec_rule(
             None
         }
         RuleKind::CommentEol => {
+            let fold = (rs.flags & F_CASE_INSENSITIVE) != 0;
+            let req_space = (rs.flags & F_REQUIRE_SPACE_OR_EOF) != 0;
             for &lit in rs.lits {
                 let pat = lit.as_bytes();
-                if match_prefix(bytes, pos, pat, rs.case_insensitive) {
+                if match_prefix(bytes, pos, pat, fold) {
                     let after = pos + pat.len();
-                    if rs.require_space_or_eof && after < n && !is_word_space(bytes[after]) {
+                    if req_space && after < n && !is_word_space(bytes[after]) {
                         continue;
                     }
                     let end = match find_byte(&bytes[after..], b'\n') {
                         Some(nl) => after + nl,
                         None => n,
                     };
-                    if rs.emit_todo {
+                    if (rs.flags & F_EMIT_TODO) != 0 {
                         emit_comment_with_todo(src, pos, end, e);
                     } else {
                         e.emit(pos, end, TokenKind::Comment);
@@ -716,12 +666,12 @@ fn exec_rule(
                 src,
                 pos: pos + rs.open.len(),
             };
-            if rs.nested {
+            if (rs.flags & F_NESTED) != 0 {
                 cur.scan_nested_comment(rs.open, rs.close);
             } else {
                 cur.scan_until(rs.close);
             }
-            if rs.emit_todo {
+            if (rs.flags & F_EMIT_TODO) != 0 {
                 emit_comment_with_todo(src, pos, cur.pos, e);
             } else {
                 e.emit(pos, cur.pos, TokenKind::Comment);
@@ -730,12 +680,12 @@ fn exec_rule(
         }
         RuleKind::Quoted => {
             let q = rs.quote_byte;
-            if rs.to_eol {
+            if (rs.flags & F_TO_EOL) != 0 {
                 let mut end = match find_byte(&bytes[pos + 1..], b'\n') {
                     Some(nl) => pos + 1 + nl,
                     None => n,
                 };
-                if rs.req_non_empty_unclose {
+                if (rs.flags & F_REQ_NONEMPTY_UNCLOSE) != 0 {
                     if let Some(close_idx) = find_byte(&bytes[pos + 1..end], q) {
                         end = pos + 1 + close_idx + 1;
                     } else if pos + 1 >= end {
@@ -745,7 +695,9 @@ fn exec_rule(
                 e.emit(pos, end, rs.emit);
                 return Some((end, rs.trans));
             }
-            if rs.triple {
+            let multiline = (rs.flags & F_MULTILINE) != 0;
+            let raw = (rs.flags & F_RAW) != 0;
+            if (rs.flags & F_TRIPLE) != 0 {
                 if pos + 2 >= n || bytes[pos + 1] != q || bytes[pos + 2] != q {
                     return None;
                 }
@@ -762,18 +714,18 @@ fn exec_rule(
                 );
                 return Some((end, rs.trans));
             }
-            if !rs.emit_escapes && !rs.doubled_quote && !rs.lookahead_colon_prop {
+            if (rs.flags & (F_ESCAPES | F_DOUBLED_QUOTE | F_LOOKAHEAD_COLON_PROP)) == 0 {
                 let mut cur = Cursor { src, pos };
-                cur.scan_quoted(q, rs.multiline, rs.raw);
+                cur.scan_quoted(q, multiline, raw);
                 if rs.emit != TokenKind::Plain {
                     e.emit(pos, cur.pos, rs.emit);
                 }
                 return Some((cur.pos, rs.trans));
             }
             let mut kind = rs.emit;
-            if rs.lookahead_colon_prop {
+            if (rs.flags & F_LOOKAHEAD_COLON_PROP) != 0 {
                 let mut cur = Cursor { src, pos };
-                cur.scan_quoted(q, rs.multiline, rs.raw);
+                cur.scan_quoted(q, multiline, raw);
                 let mut k = cur.pos;
                 while k < n && matches!(bytes[k], b' ' | b'\t') {
                     k += 1;
@@ -782,23 +734,23 @@ fn exec_rule(
                     kind = TokenKind::Property;
                 }
             }
-            let mut flags = 0u8;
-            if rs.multiline {
-                flags |= STR_MULTILINE;
+            let mut sflags = 0u8;
+            if multiline {
+                sflags |= STR_MULTILINE;
             }
-            if rs.raw {
-                flags |= STR_RAW;
+            if raw {
+                sflags |= STR_RAW;
             }
-            if rs.escapes {
-                flags |= STR_ESCAPES;
+            if (rs.flags & F_ESCAPES) != 0 {
+                sflags |= STR_ESCAPES;
             }
             let end = scan_string_kind(
                 src,
                 pos,
                 pos + 1,
                 &bytes[pos..=pos],
-                flags,
-                rs.doubled_quote,
+                sflags,
+                (rs.flags & F_DOUBLED_QUOTE) != 0,
                 kind,
                 e,
             );
@@ -813,18 +765,19 @@ fn exec_rule(
                 src,
                 pos: pos + rs.open.len(),
             };
-            cur.scan_balanced(open_b, rs.close_byte, rs.handle_quotes);
+            cur.scan_balanced(open_b, rs.close_byte, false);
             if rs.emit != TokenKind::Plain {
                 e.emit(pos, cur.pos, rs.emit);
             }
             Some((cur.pos, rs.trans))
         }
         RuleKind::Prefixed => {
-            let end = scan_prefixed_body(src, pos, rs.body_class, rs.close_byte);
+            let end =
+                scan_prefixed_body(src, pos, rs.start_cc, rs.cont_cc, rs.close_byte, rs.flags);
             if end == 0 {
                 return None;
             }
-            if rs.suffix_colon_consume && end < n && bytes[end] == b':' {
+            if rs.suffix_colon_kind != TokenKind::Plain && end < n && bytes[end] == b':' {
                 e.emit(pos, end + 1, rs.suffix_colon_kind);
                 return Some((end + 1, rs.suffix_colon_trans));
             }
@@ -839,7 +792,7 @@ fn exec_rule(
                         tr = wt;
                     }
                 }
-            } else if rs.hex_color_check && is_hex_color(body.as_bytes()) {
+            } else if (rs.flags & F_HEX_COLOR_CHECK) != 0 && is_hex_color(body.as_bytes()) {
                 kind = TokenKind::Number;
             }
             if kind != TokenKind::Plain {
@@ -849,63 +802,46 @@ fn exec_rule(
         }
         RuleKind::Word => {
             let mut end = pos;
-            let val_end = match rs.word_class {
-                WordClass::Ident => {
+            let val_end = if (rs.flags & F_BAREWORD) != 0 {
+                while end < n && !cr.stop_mask[bytes[end] as usize] {
                     end += 1;
-                    while end < n && is_ident_cont(bytes[end]) {
-                        end += 1;
-                    }
-                    end
                 }
-                WordClass::HyphenIdent | WordClass::CssIdent => {
+                if end == pos {
+                    return None;
+                }
+                end
+            } else if (rs.flags & F_TO_EOL) != 0 {
+                let req_delim = (rs.flags & F_REQUIRE_DELIM) != 0;
+                let mut found_delim = false;
+                while end < n && bytes[end] != b'\n' {
+                    if req_delim && cr.delim_mask[bytes[end] as usize] {
+                        found_delim = true;
+                        break;
+                    }
                     end += 1;
-                    while end < n && is_hyphen_ident_cont(bytes[end]) {
-                        end += 1;
-                    }
-                    end
                 }
-                WordClass::TomlKey => {
-                    end += 1;
-                    while end < n && (is_ident_cont(bytes[end]) || bytes[end] == b'-') {
-                        end += 1;
-                    }
-                    end
+                if req_delim && (!found_delim || end == pos) {
+                    return None;
                 }
-                WordClass::Bareword => {
-                    while end < n && !cr.stop_mask[bytes[end] as usize] {
-                        end += 1;
+                let mut ve = end;
+                if (rs.flags & F_TRIM_RIGHT) != 0 {
+                    while ve > pos && matches!(bytes[ve - 1], b' ' | b'\t' | b'\r') {
+                        ve -= 1;
                     }
-                    if end == pos {
+                    if ve == pos {
                         return None;
                     }
-                    end
                 }
-                WordClass::ToEol => {
-                    let mut found_delim = false;
-                    while end < n && bytes[end] != b'\n' {
-                        if rs.require_delim && cr.delim_mask[bytes[end] as usize] {
-                            found_delim = true;
-                            break;
-                        }
-                        end += 1;
-                    }
-                    if rs.require_delim && (!found_delim || end == pos) {
-                        return None;
-                    }
-                    let mut ve = end;
-                    if rs.trim_right {
-                        while ve > pos && matches!(bytes[ve - 1], b' ' | b'\t' | b'\r') {
-                            ve -= 1;
-                        }
-                        if ve == pos {
-                            return None;
-                        }
-                    }
-                    ve
+                ve
+            } else {
+                end += 1;
+                while end < n && (BYTE_CC[bytes[end] as usize] & rs.cont_cc) != 0 {
+                    end += 1;
                 }
+                end
             };
 
-            if rs.suffix_colon_consume && end < n && bytes[end] == b':' {
+            if rs.suffix_colon_kind != TokenKind::Plain && end < n && bytes[end] == b':' {
                 e.emit(pos, end + 1, rs.suffix_colon_kind);
                 return Some((end + 1, rs.suffix_colon_trans));
             }
@@ -942,45 +878,28 @@ fn exec_rule(
                         return Some((end, tr));
                     }
                 }
-                if rs.require_table_hit {
+                if (rs.flags & F_REQUIRE_TABLE_HIT) != 0 {
                     return None;
                 }
             }
 
-            if rs.call_paren_no_space && end < n && bytes[end] == b'(' {
+            if (rs.flags & F_CALL_PAREN_NO_SPACE) != 0 && end < n && bytes[end] == b'(' {
                 e.emit(pos, val_end, TokenKind::Func);
                 return Some((end, tr));
             }
-            if rs.call_paren_spaces && has_call_paren(src, end) {
+            if (rs.flags & F_CALL_PAREN_SPACES) != 0 && has_call_paren(src, end) {
                 e.emit(pos, val_end, TokenKind::Func);
                 return Some((end, tr));
             }
 
-            match rs.fallback {
-                WordFallback::None => {}
-                WordFallback::Emit => {
-                    if rs.fallback_kind != TokenKind::Plain {
-                        e.emit(pos, val_end, rs.fallback_kind);
-                    }
+            if (rs.flags & F_STRICT_NUM) != 0 {
+                if looks_like_number(w.as_bytes()) {
+                    e.emit(pos, val_end, TokenKind::Number);
+                } else if rs.fallback_kind != TokenKind::Plain {
+                    e.emit(pos, end, rs.fallback_kind);
                 }
-                WordFallback::StrictNumber => {
-                    if looks_like_number(w.as_bytes()) {
-                        e.emit(pos, val_end, TokenKind::Number);
-                    }
-                }
-                WordFallback::StrictNumberOrString => {
-                    let kind = if looks_like_number(w.as_bytes()) {
-                        TokenKind::Number
-                    } else {
-                        TokenKind::String
-                    };
-                    let emit_end = if kind == TokenKind::Number {
-                        val_end
-                    } else {
-                        end
-                    };
-                    e.emit(pos, emit_end, kind);
-                }
+            } else if rs.fallback_kind != TokenKind::Plain {
+                e.emit(pos, val_end, rs.fallback_kind);
             }
             Some((end, tr))
         }
@@ -1006,8 +925,9 @@ fn exec_rule(
                     }
                 }
                 NumStyle::SimpleFloat => end = scan_tex_digits(bytes, pos),
-                NumStyle::TomlNum => end = scan_toml_number(bytes, pos, false)?,
-                NumStyle::TomlSignedNum => end = scan_toml_number(bytes, pos, true)?,
+                NumStyle::TomlNum => {
+                    end = scan_toml_number(bytes, pos, (rs.flags & F_SIGNED) != 0)?;
+                }
                 NumStyle::JsonNum => {
                     if bytes[end] == b'-' {
                         end += 1;
@@ -1058,20 +978,22 @@ fn exec_rule(
                 return None;
             }
             let mut j = pos + rs.open.len();
-            if rs.repeat_prefix && rs.open.len() == 1 {
+            if (rs.flags & F_REPEAT_PREFIX) != 0 && rs.open.len() == 1 {
                 let b = rs.open.as_bytes()[0];
                 while j < n && bytes[j] == b {
                     j += 1;
                 }
             }
-            if rs.require_space_after && (j >= n || !matches!(bytes[j], b' ' | b'\t')) {
+            if (rs.flags & F_REQUIRE_SPACE_AFTER) != 0
+                && (j >= n || !matches!(bytes[j], b' ' | b'\t'))
+            {
                 return None;
             }
             let mut end = j;
             while end < n && bytes[end] != b'\n' && !cr.stop_mask[bytes[end] as usize] {
                 end += 1;
             }
-            if rs.trim_right {
+            if (rs.flags & F_TRIM_RIGHT) != 0 {
                 while end > pos && matches!(bytes[end - 1], b' ' | b'\t') {
                     end -= 1;
                 }
@@ -1102,8 +1024,14 @@ fn scan_modal(src: &str, cm: &CompiledModal, e: &mut Emitter<'_>) {
         while mask != 0 {
             let r_idx = mask.trailing_zeros() as usize;
             mask &= mask - 1;
-            if let Some((next, tr)) = exec_rule(src, i, line_start, &m.rules[r_idx], &cm.tables, e)
-            {
+            if let Some((next, tr)) = exec_rule(
+                src,
+                i,
+                line_start,
+                &cm.rules[m.rule_idx[r_idx] as usize],
+                &cm.tables,
+                e,
+            ) {
                 line_start = next > i && bytes[next - 1] == b'\n';
                 mode = apply_trans(mode, &mut stack, &mut sp, tr);
                 i = next;

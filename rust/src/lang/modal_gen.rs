@@ -3,233 +3,112 @@
 use std::sync::OnceLock;
 
 use super::modal as m;
-use crate::{Grammar, TokenKind};
+use crate::{Grammar, TokenKind as T};
 
 #[cfg(feature = "lang-data")]
-static SPEC_NGINX: m::ModalSpec = m::ModalSpec {
+static SPEC_NGINX: m::Spec = m::Spec {
     name: "nginx",
     aliases: &["nginxconf"],
     tables: &[
-        m::WordTableSpec {
+        m::Table {
             fold_case: false,
             groups: &[(
-                TokenKind::Keyword,
+                T::Keyword,
                 "access_log add_header alias auth_basic autoindex client_max_body_size default_type deny error_log error_page events expires fastcgi_pass fastcgi_param gzip gzip_types http if include index keepalive_timeout limit_req limit_req_zone listen location log_format map pid proxy_buffering proxy_cache proxy_http_version proxy_pass proxy_read_timeout proxy_redirect proxy_set_header return rewrite root sendfile server server_name set ssl_certificate ssl_certificate_key ssl_ciphers ssl_protocols tcp_nodelay tcp_nopush try_files types upstream user worker_connections worker_processes",
             )],
         },
-        m::WordTableSpec {
+        m::Table {
             fold_case: false,
-            groups: &[(TokenKind::Constant, "on off permanent redirect last break")],
+            groups: &[(T::Constant, "on off permanent redirect last break")],
+        },
+    ],
+    rules: &[
+        m::Rule {
+            kind: m::K::CommentEol,
+            lits: &["#"],
+            flags: m::F_EMIT_TODO,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &[";", "{", "}"],
+            emit: T::Punctuation,
+            trans: m::set(0),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["(", ")"],
+            emit: T::Punctuation,
+            trans: m::set(1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            trans: m::set(1),
+            quote_byte: 34,
+            flags: m::F_ESCAPES,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            trans: m::set(1),
+            quote_byte: 39,
+            flags: m::F_ESCAPES,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Balanced,
+            open: "${",
+            close_byte: 125,
+            emit: T::Variable,
+            trans: m::set(1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Variable,
+            trans: m::set(1),
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT,
+            quote_byte: 36,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["~*", "^~", "~", "="],
+            emit: T::Operator,
+            trans: m::set(1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            stop_bytes: b" \t\r\n;{}()\"'$#",
+            trans: m::set(1),
+            table_idx: 0,
+            flags: m::F_BAREWORD,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            stop_bytes: b" \t\r\n;{}()\"'$#",
+            table_idx: 1,
+            flags: m::F_BAREWORD | m::F_STRICT_NUM,
+            ..m::R
         },
     ],
     modes: &[
-        m::ModalModeSpec {
+        m::Mode {
             skip_spaces: true,
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["#"],
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[";", "{", "}"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["(", ")"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    quote_byte: 34,
-                    escapes: true,
-                    emit_escapes: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    quote_byte: 39,
-                    escapes: true,
-                    emit_escapes: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Balanced,
-                    open: "${",
-                    close_byte: 125,
-                    emit: TokenKind::Variable,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    quote_byte: 36,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["~*", "^~", "~", "="],
-                    emit: TokenKind::Operator,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    stop_bytes: b" \t\r\n;{}()\"'$#",
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    table_idx: 0,
-                    word_class: m::WordClass::Bareword,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            rules: &[0, 1, 2, 3, 4, 5, 6, 7, 8],
+            ..m::M
         },
-        m::ModalModeSpec {
+        m::Mode {
             skip_spaces: true,
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["#"],
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[";", "{", "}"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["(", ")"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    quote_byte: 34,
-                    escapes: true,
-                    emit_escapes: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    quote_byte: 39,
-                    escapes: true,
-                    emit_escapes: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Balanced,
-                    open: "${",
-                    close_byte: 125,
-                    emit: TokenKind::Variable,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    quote_byte: 36,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["~*", "^~", "~", "="],
-                    emit: TokenKind::Operator,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    stop_bytes: b" \t\r\n;{}()\"'$#",
-                    table_idx: 1,
-                    word_class: m::WordClass::Bareword,
-                    fallback: m::WordFallback::StrictNumber,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            rules: &[0, 1, 2, 3, 4, 5, 6, 7, 9],
+            ..m::M
         },
     ],
 };
@@ -243,193 +122,113 @@ pub fn nginx() -> &'static Grammar {
 }
 
 #[cfg(feature = "lang-data")]
-static SPEC_CMAKE: m::ModalSpec = m::ModalSpec {
+static SPEC_CMAKE: m::Spec = m::Spec {
     name: "cmake",
     aliases: &[],
     tables: &[
-        m::WordTableSpec {
+        m::Table {
             fold_case: true,
             groups: &[(
-                TokenKind::Keyword,
+                T::Keyword,
                 "add_compile_definitions add_compile_options add_custom_command add_custom_target add_definitions add_dependencies add_executable add_library add_link_options add_subdirectory add_test block break cmake_minimum_required cmake_policy configure_file continue else elseif endblock endforeach endfunction endif endmacro endwhile execute_process fetchcontent_declare fetchcontent_makeavailable file find_library find_package find_path find_program foreach function get_property if include include_directories install list macro mark_as_advanced math message option project return set set_property set_target_properties string target_compile_definitions target_compile_features target_compile_options target_include_directories target_link_directories target_link_libraries target_link_options target_sources unset while",
             )],
         },
-        m::WordTableSpec {
+        m::Table {
             fold_case: false,
             groups: &[(
-                TokenKind::Constant,
+                T::Constant,
                 "ON OFF TRUE FALSE YES NO NOTFOUND PUBLIC PRIVATE INTERFACE STATIC SHARED MODULE OBJECT IMPORTED REQUIRED QUIET CONFIG",
             )],
         },
     ],
-    modes: &[
-        m::ModalModeSpec {
-            skip_spaces: true,
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["#"],
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 34,
-                    multiline: true,
-                    escapes: true,
-                    emit_escapes: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["("],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[")"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Pop,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["{", "}", "[", "]", ";"],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Balanced,
-                    open: "$ENV{",
-                    close_byte: 125,
-                    emit: TokenKind::Variable,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Balanced,
-                    open: "$CACHE{",
-                    close_byte: 125,
-                    emit: TokenKind::Variable,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Balanced,
-                    open: "${",
-                    close_byte: 125,
-                    emit: TokenKind::Variable,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    quote_byte: 36,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    stop_bytes: b" \t\r\n(){}[];#\"$",
-                    table_idx: 0,
-                    word_class: m::WordClass::Bareword,
-                    call_paren_spaces: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+    rules: &[
+        m::Rule {
+            kind: m::K::CommentEol,
+            lits: &["#"],
+            flags: m::F_EMIT_TODO,
+            ..m::R
         },
-        m::ModalModeSpec {
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            quote_byte: 34,
+            flags: m::F_MULTILINE | m::F_ESCAPES,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["("],
+            emit: T::Punctuation,
+            trans: m::push(1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &[")"],
+            emit: T::Punctuation,
+            trans: m::pop(0),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["{", "}", "[", "]", ";"],
+            emit: T::Punctuation,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Balanced,
+            open: "$ENV{",
+            close_byte: 125,
+            emit: T::Variable,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Balanced,
+            open: "$CACHE{",
+            close_byte: 125,
+            emit: T::Variable,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Balanced,
+            open: "${",
+            close_byte: 125,
+            emit: T::Variable,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Variable,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT,
+            quote_byte: 36,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            stop_bytes: b" \t\r\n(){}[];#\"$",
+            table_idx: 0,
+            flags: m::F_BAREWORD | m::F_CALL_PAREN_SPACES,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            stop_bytes: b" \t\r\n(){}[];#\"$",
+            table_idx: 1,
+            flags: m::F_BAREWORD | m::F_STRICT_NUM,
+            ..m::R
+        },
+    ],
+    modes: &[
+        m::Mode {
             skip_spaces: true,
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["#"],
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 34,
-                    multiline: true,
-                    escapes: true,
-                    emit_escapes: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["("],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[")"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Pop,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["{", "}", "[", "]", ";"],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Balanced,
-                    open: "$ENV{",
-                    close_byte: 125,
-                    emit: TokenKind::Variable,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Balanced,
-                    open: "$CACHE{",
-                    close_byte: 125,
-                    emit: TokenKind::Variable,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Balanced,
-                    open: "${",
-                    close_byte: 125,
-                    emit: TokenKind::Variable,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    quote_byte: 36,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    stop_bytes: b" \t\r\n(){}[];#\"$",
-                    table_idx: 1,
-                    word_class: m::WordClass::Bareword,
-                    fallback: m::WordFallback::StrictNumber,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            rules: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+            ..m::M
+        },
+        m::Mode {
+            skip_spaces: true,
+            rules: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 10],
+            ..m::M
         },
     ],
 };
@@ -443,324 +242,159 @@ pub fn cmake() -> &'static Grammar {
 }
 
 #[cfg(feature = "lang-shell")]
-static SPEC_ASM: m::ModalSpec = m::ModalSpec {
+static SPEC_ASM: m::Spec = m::Spec {
     name: "asm",
     aliases: &["s", "nasm", "assembly"],
     tables: &[
-        m::WordTableSpec {
+        m::Table {
             fold_case: true,
             groups: &[
                 (
-                    TokenKind::Keyword,
+                    T::Keyword,
                     "mov movq movl movw movb movzx movsx movabs lea leaq push pushq pop popq add addq addl sub subq subl mul imul div idiv inc dec neg and or xor not shl shr sar sal rol ror cmp cmpq cmpl test jmp je jne jz jnz jg jge jl jle ja jae jb jbe call callq ret retq nop syscall sysenter int hlt ldr str stp ldp adrp adr b bl br blr cbz cbnz beq bne bgt blt svc addi ld sd lw sw jal jalr ecall section segment global extern bits db dw dd dq dt resb resw resd resq equ times",
                 ),
                 (
-                    TokenKind::Variable,
+                    T::Variable,
                     "rax rbx rcx rdx rsi rdi rbp rsp r8 r9 r10 r11 r12 r13 r14 r15 rip eax ebx ecx edx esi edi ebp esp eip ax bx cx dx si di bp sp al bl cl dl ah bh ch dh xmm0 xmm1 xmm2 xmm3 xmm4 xmm5 xmm6 xmm7 x0 x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12 x13 x14 x15 x16 x17 x18 x19 x20 x21 x22 x23 x24 x25 x26 x27 x28 x29 x30 w0 w1 w2 w3 w4 w5 w6 w7 lr pc fp zero ra gp tp t0 t1 t2 t3 t4 t5 t6 s0 s1 s2 s3 s4 s5 s6 s7 a0 a1 a2 a3 a4 a5 a6 a7",
                 ),
             ],
         },
-        m::WordTableSpec {
+        m::Table {
             fold_case: true,
             groups: &[(
-                TokenKind::Variable,
+                T::Variable,
                 "rax rbx rcx rdx rsi rdi rbp rsp r8 r9 r10 r11 r12 r13 r14 r15 rip eax ebx ecx edx esi edi ebp esp eip ax bx cx dx si di bp sp al bl cl dl ah bh ch dh xmm0 xmm1 xmm2 xmm3 xmm4 xmm5 xmm6 xmm7 x0 x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12 x13 x14 x15 x16 x17 x18 x19 x20 x21 x22 x23 x24 x25 x26 x27 x28 x29 x30 w0 w1 w2 w3 w4 w5 w6 w7 lr pc fp zero ra gp tp t0 t1 t2 t3 t4 t5 t6 s0 s1 s2 s3 s4 s5 s6 s7 a0 a1 a2 a3 a4 a5 a6 a7",
             )],
         },
     ],
-    modes: &[
-        m::ModalModeSpec {
-            skip_spaces: true,
-            newline_trans: m::ModalTrans {
-                op: m::TransOp::Set,
-                mode: 0,
-                ret_mode: 0xff,
-            },
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &[";", "//"],
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentBlock,
-                    open: "/*",
-                    close: "*/",
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["#"],
-                    line_start_or_space: true,
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["#"],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    quote_byte: 34,
-                    escapes: true,
-                    emit_escapes: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    quote_byte: 39,
-                    escapes: true,
-                    emit_escapes: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    body_class: m::BodyClass::AsciiAlnum,
-                    quote_byte: 37,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Keyword,
-                    suffix_colon_kind: TokenKind::Section,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    suffix_colon_trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    body_class: m::BodyClass::DotIdent,
-                    quote_byte: 46,
-                    suffix_colon_consume: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["."],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    num_style: m::NumStyle::AsmDollarNum,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["$"],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["(", ")", "[", "]", ",", ":"],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["+", "-", "*", "/"],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    suffix_colon_kind: TokenKind::Section,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    suffix_colon_trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    table_idx: 0,
-                    suffix_colon_consume: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+    rules: &[
+        m::Rule {
+            kind: m::K::CommentEol,
+            lits: &[";", "//"],
+            flags: m::F_EMIT_TODO,
+            ..m::R
         },
-        m::ModalModeSpec {
+        m::Rule {
+            kind: m::K::CommentBlock,
+            open: "/*",
+            close: "*/",
+            flags: m::F_EMIT_TODO,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::CommentEol,
+            lits: &["#"],
+            flags: m::F_LINE_START_OR_SPACE | m::F_EMIT_TODO,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["#"],
+            emit: T::Operator,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            trans: m::set(1),
+            quote_byte: 34,
+            flags: m::F_ESCAPES,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            trans: m::set(1),
+            quote_byte: 39,
+            flags: m::F_ESCAPES,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Variable,
+            trans: m::set(1),
+            start_cc: m::CC_ALPHA | m::CC_DIGIT,
+            cont_cc: m::CC_ALPHA | m::CC_DIGIT,
+            quote_byte: 37,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Keyword,
+            suffix_colon_kind: T::Section,
+            trans: m::set(1),
+            suffix_colon_trans: m::set(0),
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT | m::CC_DOT,
+            quote_byte: 46,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["."],
+            emit: T::Punctuation,
+            trans: m::set(1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Number,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Number,
+            num_style: m::NS::AsmDollarNum,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["$"],
+            emit: T::Operator,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["(", ")", "[", "]", ",", ":"],
+            emit: T::Punctuation,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["+", "-", "*", "/"],
+            emit: T::Operator,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            suffix_colon_kind: T::Section,
+            trans: m::set(1),
+            suffix_colon_trans: m::set(0),
+            table_idx: 0,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            suffix_colon_kind: T::Section,
+            suffix_colon_trans: m::set(0),
+            table_idx: 1,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT,
+            ..m::R
+        },
+    ],
+    modes: &[
+        m::Mode {
             skip_spaces: true,
-            newline_trans: m::ModalTrans {
-                op: m::TransOp::Set,
-                mode: 0,
-                ret_mode: 0xff,
-            },
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &[";", "//"],
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentBlock,
-                    open: "/*",
-                    close: "*/",
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["#"],
-                    line_start_or_space: true,
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["#"],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    quote_byte: 34,
-                    escapes: true,
-                    emit_escapes: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    quote_byte: 39,
-                    escapes: true,
-                    emit_escapes: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    body_class: m::BodyClass::AsciiAlnum,
-                    quote_byte: 37,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Keyword,
-                    suffix_colon_kind: TokenKind::Section,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    suffix_colon_trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    body_class: m::BodyClass::DotIdent,
-                    quote_byte: 46,
-                    suffix_colon_consume: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["."],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    num_style: m::NumStyle::AsmDollarNum,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["$"],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["(", ")", "[", "]", ",", ":"],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["+", "-", "*", "/"],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    suffix_colon_kind: TokenKind::Section,
-                    suffix_colon_trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    table_idx: 1,
-                    suffix_colon_consume: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            newline_trans: m::set(0),
+            rules: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+            ..m::M
+        },
+        m::Mode {
+            skip_spaces: true,
+            newline_trans: m::set(0),
+            rules: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15],
+            ..m::M
         },
     ],
 };
@@ -774,488 +408,216 @@ pub fn asm() -> &'static Grammar {
 }
 
 #[cfg(feature = "lang-data")]
-static SPEC_TOML: m::ModalSpec = m::ModalSpec {
+static SPEC_TOML: m::Spec = m::Spec {
     name: "toml",
     aliases: &[],
-    tables: &[m::WordTableSpec {
+    tables: &[m::Table {
         fold_case: false,
-        groups: &[
-            (TokenKind::Constant, "true false"),
-            (TokenKind::Number, "inf nan"),
-        ],
+        groups: &[(T::Constant, "true false"), (T::Number, "inf nan")],
     }],
+    rules: &[
+        m::Rule {
+            kind: m::K::CommentEol,
+            lits: &["#"],
+            flags: m::F_EMIT_TODO,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::SpanToEol,
+            open: "[",
+            stop_bytes: b"#",
+            emit: T::Section,
+            flags: m::F_AT_LINE_START | m::F_TRIM_RIGHT,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::Property,
+            quote_byte: 34,
+            flags: m::F_TRIPLE,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::Property,
+            quote_byte: 39,
+            flags: m::F_TRIPLE,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::Property,
+            quote_byte: 34,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::Property,
+            quote_byte: 39,
+            flags: m::F_RAW,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["="],
+            emit: T::Operator,
+            trans: m::set(1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["["],
+            emit: T::Punctuation,
+            trans: m::push(4),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["{"],
+            emit: T::Punctuation,
+            trans: m::push(2),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["."],
+            emit: T::Punctuation,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            fallback_kind: T::Property,
+            start_cc: m::CC_IDENT_START | m::CC_DIGIT,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["="],
+            emit: T::Operator,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["["],
+            emit: T::Punctuation,
+            trans: m::push_ret(4, 0),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["{"],
+            emit: T::Punctuation,
+            trans: m::push_ret(2, 0),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            quote_byte: 34,
+            flags: m::F_TRIPLE,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            quote_byte: 39,
+            flags: m::F_TRIPLE,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            quote_byte: 34,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            quote_byte: 39,
+            flags: m::F_RAW,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Number,
+            num_style: m::NS::TomlNum,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Number,
+            num_style: m::NS::TomlNum,
+            flags: m::F_SIGNED,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            table_idx: 0,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["="],
+            emit: T::Operator,
+            trans: m::set(3),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["}"],
+            emit: T::Punctuation,
+            trans: m::pop(0),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &[","],
+            emit: T::Punctuation,
+            trans: m::set(2),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["]"],
+            emit: T::Punctuation,
+            trans: m::pop(0),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &[","],
+            emit: T::Punctuation,
+            ..m::R
+        },
+    ],
     modes: &[
-        m::ModalModeSpec {
+        m::Mode {
             skip_spaces: true,
-            newline_trans: m::ModalTrans {
-                op: m::TransOp::ResetIfEmpty,
-                mode: 0,
-                ret_mode: 0xff,
-            },
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["#"],
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::SpanToEol,
-                    open: "[",
-                    stop_bytes: b"#",
-                    emit: TokenKind::Section,
-                    at_line_start: true,
-                    trim_right: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::Property,
-                    quote_byte: 34,
-                    triple: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::Property,
-                    quote_byte: 39,
-                    triple: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::Property,
-                    quote_byte: 34,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::Property,
-                    quote_byte: 39,
-                    raw: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["="],
-                    emit: TokenKind::Operator,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["["],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 4,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["{"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 2,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["."],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    fallback_kind: TokenKind::Property,
-                    word_class: m::WordClass::TomlKey,
-                    fallback: m::WordFallback::Emit,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            newline_trans: m::reset_empty(0),
+            rules: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+            ..m::M
         },
-        m::ModalModeSpec {
+        m::Mode {
             skip_spaces: true,
-            newline_trans: m::ModalTrans {
-                op: m::TransOp::Set,
-                mode: 0,
-                ret_mode: 0xff,
-            },
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["="],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["["],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 4,
-                        ret_mode: 0,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["{"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 2,
-                        ret_mode: 0,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["#"],
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 34,
-                    triple: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 39,
-                    triple: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 34,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 39,
-                    raw: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["."],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    num_style: m::NumStyle::TomlNum,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    num_style: m::NumStyle::TomlSignedNum,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    table_idx: 0,
-                    word_class: m::WordClass::HyphenIdent,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            newline_trans: m::set(0),
+            rules: &[11, 12, 13, 0, 14, 15, 16, 17, 9, 18, 19, 20],
+            ..m::M
         },
-        m::ModalModeSpec {
+        m::Mode {
             skip_spaces: true,
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["#"],
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::Property,
-                    quote_byte: 34,
-                    triple: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::Property,
-                    quote_byte: 39,
-                    triple: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::Property,
-                    quote_byte: 34,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::Property,
-                    quote_byte: 39,
-                    raw: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["="],
-                    emit: TokenKind::Operator,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 3,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["}"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Pop,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["."],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    fallback_kind: TokenKind::Property,
-                    word_class: m::WordClass::TomlKey,
-                    fallback: m::WordFallback::Emit,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            rules: &[0, 2, 3, 4, 5, 21, 22, 9, 10],
+            ..m::M
         },
-        m::ModalModeSpec {
+        m::Mode {
             skip_spaces: true,
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[","],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 2,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["}"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Pop,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["["],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 4,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["{"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 2,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["#"],
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 34,
-                    triple: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 39,
-                    triple: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 34,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 39,
-                    raw: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["."],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    num_style: m::NumStyle::TomlNum,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    num_style: m::NumStyle::TomlSignedNum,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    table_idx: 0,
-                    word_class: m::WordClass::HyphenIdent,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            rules: &[23, 22, 7, 8, 0, 14, 15, 16, 17, 9, 18, 19, 20],
+            ..m::M
         },
-        m::ModalModeSpec {
+        m::Mode {
             skip_spaces: true,
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["]"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Pop,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[","],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["["],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 4,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["{"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 2,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["#"],
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 34,
-                    triple: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 39,
-                    triple: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 34,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 39,
-                    raw: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["."],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    num_style: m::NumStyle::TomlNum,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    num_style: m::NumStyle::TomlSignedNum,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    table_idx: 0,
-                    word_class: m::WordClass::HyphenIdent,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            rules: &[24, 25, 7, 8, 0, 14, 15, 16, 17, 9, 18, 19, 20],
+            ..m::M
         },
     ],
 };
@@ -1269,104 +631,79 @@ pub fn toml() -> &'static Grammar {
 }
 
 #[cfg(feature = "lang-data")]
-static SPEC_INI: m::ModalSpec = m::ModalSpec {
+static SPEC_INI: m::Spec = m::Spec {
     name: "ini",
     aliases: &["conf", "cfg", "properties", "dotenv", "env"],
-    tables: &[m::WordTableSpec {
+    tables: &[m::Table {
         fold_case: false,
-        groups: &[(TokenKind::Constant, "true false yes no on off")],
+        groups: &[(T::Constant, "true false yes no on off")],
     }],
-    modes: &[
-        m::ModalModeSpec {
-            skip_spaces: true,
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["#", ";"],
-                    at_line_start: true,
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::SpanToEol,
-                    open: "[",
-                    emit: TokenKind::Section,
-                    at_line_start: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    delim_bytes: b"=:",
-                    stop_bytes: b" \t\n",
-                    fallback_kind: TokenKind::Property,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    word_class: m::WordClass::ToEol,
-                    fallback: m::WordFallback::Emit,
-                    require_delim: true,
-                    trim_right: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+    rules: &[
+        m::Rule {
+            kind: m::K::CommentEol,
+            lits: &["#", ";"],
+            flags: m::F_AT_LINE_START | m::F_EMIT_TODO,
+            ..m::R
         },
-        m::ModalModeSpec {
+        m::Rule {
+            kind: m::K::SpanToEol,
+            open: "[",
+            emit: T::Section,
+            flags: m::F_AT_LINE_START,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            delim_bytes: b"=:",
+            stop_bytes: b" \t\n",
+            fallback_kind: T::Property,
+            trans: m::set(1),
+            flags: m::F_TO_EOL | m::F_REQUIRE_DELIM | m::F_TRIM_RIGHT,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["=", ":"],
+            emit: T::Operator,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            trans: m::set(0),
+            quote_byte: 34,
+            flags: m::F_TO_EOL,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            trans: m::set(0),
+            quote_byte: 39,
+            flags: m::F_TO_EOL,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            stop_bytes: b" \t\n",
+            fallback_kind: T::String,
+            trans: m::set(0),
+            table_idx: 0,
+            flags: m::F_TO_EOL | m::F_STRICT_NUM | m::F_TRIM_RIGHT,
+            ..m::R
+        },
+    ],
+    modes: &[
+        m::Mode {
             skip_spaces: true,
-            newline_trans: m::ModalTrans {
-                op: m::TransOp::Set,
-                mode: 0,
-                ret_mode: 0xff,
-            },
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["=", ":"],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    quote_byte: 34,
-                    to_eol: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    quote_byte: 39,
-                    to_eol: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    stop_bytes: b" \t\n",
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    table_idx: 0,
-                    word_class: m::WordClass::ToEol,
-                    fallback: m::WordFallback::StrictNumberOrString,
-                    trim_right: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            rules: &[0, 1, 2],
+            ..m::M
+        },
+        m::Mode {
+            skip_spaces: true,
+            newline_trans: m::set(0),
+            rules: &[3, 4, 5, 6],
+            ..m::M
         },
     ],
 };
@@ -1380,215 +717,120 @@ pub fn ini() -> &'static Grammar {
 }
 
 #[cfg(feature = "lang-markup")]
-static SPEC_MERMAID: m::ModalSpec = m::ModalSpec {
+static SPEC_MERMAID: m::Spec = m::Spec {
     name: "mermaid",
     aliases: &["mmd"],
     tables: &[
-        m::WordTableSpec {
+        m::Table {
             fold_case: false,
             groups: &[(
-                TokenKind::Section,
+                T::Section,
                 "graph flowchart sequenceDiagram classDiagram stateDiagram stateDiagram-v2 erDiagram gantt pie gitGraph journey mindmap timeline quadrantChart xychart-beta block-beta sankey-beta C4Context C4Container C4Component",
             )],
         },
-        m::WordTableSpec {
+        m::Table {
             fold_case: false,
             groups: &[(
-                TokenKind::Keyword,
+                T::Keyword,
                 "subgraph end direction participant actor activate deactivate note loop alt else opt par and critical break rect state class style classDef linkStyle click title section dateFormat axisFormat accTitle accDescr TB TD BT RL LR over left right of as",
             )],
         },
     ],
-    modes: &[
-        m::ModalModeSpec {
-            skip_spaces: true,
-            newline_trans: m::ModalTrans {
-                op: m::TransOp::Reset,
-                mode: 0,
-                ret_mode: 0xff,
-            },
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["%%"],
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[
-                        "-.->", "<-->", "-->>", "o--o", "x--x", "-->", "==>", "---", "->>", "--x",
-                        "-x", "--o", "-o", ":::", "->",
-                    ],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 34,
-                    escapes: true,
-                    emit_escapes: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 39,
-                    escapes: true,
-                    emit_escapes: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 124,
-                    to_eol: true,
-                    req_non_empty_unclose: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["{", "(", "["],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["}", ")", "]"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Pop,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[".", ",", ";", ":"],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["=", "+", "-", "*", "/", "<", ">"],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    table_idx: 0,
-                    word_class: m::WordClass::HyphenIdent,
-                    at_line_start: true,
-                    require_table_hit: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    table_idx: 1,
-                    word_class: m::WordClass::HyphenIdent,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+    rules: &[
+        m::Rule {
+            kind: m::K::CommentEol,
+            lits: &["%%"],
+            flags: m::F_EMIT_TODO,
+            ..m::R
         },
-        m::ModalModeSpec {
-            skip_spaces: true,
-            newline_trans: m::ModalTrans {
-                op: m::TransOp::Reset,
-                mode: 0,
-                ret_mode: 0xff,
-            },
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["%%"],
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[
-                        "-.->", "<-->", "-->>", "o--o", "x--x", "-->", "==>", "---", "->>", "--x",
-                        "-x", "--o", "-o", ":::", "->",
-                    ],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 34,
-                    escapes: true,
-                    emit_escapes: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 39,
-                    escapes: true,
-                    emit_escapes: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 124,
-                    to_eol: true,
-                    req_non_empty_unclose: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["{", "(", "["],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["}", ")", "]"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Pop,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[".", ",", ";", ":"],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["=", "+", "-", "*", "/", "<", ">"],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &[
+                "-.->", "<-->", "-->>", "o--o", "x--x", "-->", "==>", "---", "->>", "--x", "-x",
+                "--o", "-o", ":::", "->",
             ],
-            ..m::ModalModeSpec::DEFAULT
+            emit: T::Operator,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            quote_byte: 34,
+            flags: m::F_ESCAPES,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            quote_byte: 39,
+            flags: m::F_ESCAPES,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            quote_byte: 124,
+            flags: m::F_TO_EOL | m::F_REQ_NONEMPTY_UNCLOSE,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["{", "(", "["],
+            emit: T::Punctuation,
+            trans: m::push(1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["}", ")", "]"],
+            emit: T::Punctuation,
+            trans: m::pop(0),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &[".", ",", ";", ":"],
+            emit: T::Punctuation,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["=", "+", "-", "*", "/", "<", ">"],
+            emit: T::Operator,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Number,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            table_idx: 0,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            flags: m::F_AT_LINE_START | m::F_REQUIRE_TABLE_HIT,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            table_idx: 1,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            ..m::R
+        },
+    ],
+    modes: &[
+        m::Mode {
+            skip_spaces: true,
+            newline_trans: m::reset(0),
+            rules: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+            ..m::M
+        },
+        m::Mode {
+            skip_spaces: true,
+            newline_trans: m::reset(0),
+            rules: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+            ..m::M
         },
     ],
 };
@@ -1602,207 +844,147 @@ pub fn mermaid() -> &'static Grammar {
 }
 
 #[cfg(feature = "lang-markup")]
-static SPEC_CSS: m::ModalSpec = m::ModalSpec {
+static SPEC_CSS: m::Spec = m::Spec {
     name: "css",
     aliases: &[],
-    tables: &[m::WordTableSpec {
+    tables: &[m::Table {
         fold_case: false,
-        groups: &[(TokenKind::Constant, "inherit initial unset none auto")],
+        groups: &[(T::Constant, "inherit initial unset none auto")],
     }],
-    modes: &[
-        m::ModalModeSpec {
-            skip_spaces: true,
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentBlock,
-                    open: "/*",
-                    close: "*/",
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 34,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 39,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Keyword,
-                    body_class: m::BodyClass::CssDotIdent,
-                    quote_byte: 64,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Type,
-                    body_class: m::BodyClass::HyphenIdent,
-                    quote_byte: 35,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Type,
-                    body_class: m::BodyClass::AsciiAlnum,
-                    quote_byte: 35,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["{"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["}"],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["(", ")", "[", "]", ",", ";", ":"],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    num_style: m::NumStyle::CssNum,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["!important"],
-                    emit: TokenKind::Keyword,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Type,
-                    body_class: m::BodyClass::CssDotIdent,
-                    quote_byte: 46,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    table_idx: 0,
-                    word_class: m::WordClass::CssIdent,
-                    call_paren_no_space: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+    rules: &[
+        m::Rule {
+            kind: m::K::CommentBlock,
+            open: "/*",
+            close: "*/",
+            ..m::R
         },
-        m::ModalModeSpec {
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            quote_byte: 34,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            quote_byte: 39,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Keyword,
+            start_cc: m::CC_IDENT_START | m::CC_HYPHEN,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            quote_byte: 64,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Type,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            quote_byte: 35,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Type,
+            start_cc: m::CC_ALPHA | m::CC_DIGIT,
+            cont_cc: m::CC_ALPHA | m::CC_DIGIT,
+            quote_byte: 35,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["{"],
+            emit: T::Punctuation,
+            trans: m::push(1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["}"],
+            emit: T::Punctuation,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["(", ")", "[", "]", ",", ";", ":"],
+            emit: T::Punctuation,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Number,
+            num_style: m::NS::CssNum,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["!important"],
+            emit: T::Keyword,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Type,
+            start_cc: m::CC_IDENT_START | m::CC_HYPHEN,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            quote_byte: 46,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            table_idx: 0,
+            start_cc: m::CC_IDENT_START | m::CC_HYPHEN,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            flags: m::F_CALL_PAREN_NO_SPACE,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Type,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            quote_byte: 35,
+            flags: m::F_HEX_COLOR_CHECK,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Type,
+            start_cc: m::CC_ALPHA | m::CC_DIGIT,
+            cont_cc: m::CC_ALPHA | m::CC_DIGIT,
+            quote_byte: 35,
+            flags: m::F_HEX_COLOR_CHECK,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["}"],
+            emit: T::Punctuation,
+            trans: m::pop(0),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            lookahead_colon_kind: T::Property,
+            table_idx: 0,
+            start_cc: m::CC_IDENT_START | m::CC_HYPHEN,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            flags: m::F_CALL_PAREN_NO_SPACE,
+            ..m::R
+        },
+    ],
+    modes: &[
+        m::Mode {
             skip_spaces: true,
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentBlock,
-                    open: "/*",
-                    close: "*/",
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 34,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 39,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Keyword,
-                    body_class: m::BodyClass::CssDotIdent,
-                    quote_byte: 64,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Type,
-                    body_class: m::BodyClass::HyphenIdent,
-                    quote_byte: 35,
-                    hex_color_check: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Type,
-                    body_class: m::BodyClass::AsciiAlnum,
-                    quote_byte: 35,
-                    hex_color_check: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["{"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["}"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Pop,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["(", ")", "[", "]", ",", ";", ":"],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    num_style: m::NumStyle::CssNum,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["!important"],
-                    emit: TokenKind::Keyword,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Type,
-                    body_class: m::BodyClass::CssDotIdent,
-                    quote_byte: 46,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    lookahead_colon_kind: TokenKind::Property,
-                    table_idx: 0,
-                    word_class: m::WordClass::CssIdent,
-                    call_paren_no_space: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            rules: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+            ..m::M
+        },
+        m::Mode {
+            skip_spaces: true,
+            rules: &[0, 1, 2, 3, 13, 14, 6, 15, 8, 9, 10, 11, 16],
+            ..m::M
         },
     ],
 };
@@ -1816,231 +998,160 @@ pub fn css() -> &'static Grammar {
 }
 
 #[cfg(feature = "lang-markup")]
-static SPEC_SCSS: m::ModalSpec = m::ModalSpec {
+static SPEC_SCSS: m::Spec = m::Spec {
     name: "scss",
     aliases: &["sass", "less"],
-    tables: &[m::WordTableSpec {
+    tables: &[m::Table {
         fold_case: false,
-        groups: &[(TokenKind::Constant, "inherit initial unset none auto")],
+        groups: &[(T::Constant, "inherit initial unset none auto")],
     }],
-    modes: &[
-        m::ModalModeSpec {
-            skip_spaces: true,
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentBlock,
-                    open: "/*",
-                    close: "*/",
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["//"],
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 34,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 39,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Keyword,
-                    body_class: m::BodyClass::CssDotIdent,
-                    quote_byte: 64,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    body_class: m::BodyClass::CssDotIdent,
-                    quote_byte: 36,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Type,
-                    body_class: m::BodyClass::HyphenIdent,
-                    quote_byte: 35,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Type,
-                    body_class: m::BodyClass::AsciiAlnum,
-                    quote_byte: 35,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["{"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["}"],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["(", ")", "[", "]", ",", ";", ":"],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    num_style: m::NumStyle::CssNum,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["!important"],
-                    emit: TokenKind::Keyword,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Type,
-                    body_class: m::BodyClass::CssDotIdent,
-                    quote_byte: 46,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    table_idx: 0,
-                    word_class: m::WordClass::CssIdent,
-                    call_paren_no_space: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+    rules: &[
+        m::Rule {
+            kind: m::K::CommentBlock,
+            open: "/*",
+            close: "*/",
+            ..m::R
         },
-        m::ModalModeSpec {
+        m::Rule {
+            kind: m::K::CommentEol,
+            lits: &["//"],
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            quote_byte: 34,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            quote_byte: 39,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Keyword,
+            start_cc: m::CC_IDENT_START | m::CC_HYPHEN,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            quote_byte: 64,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Variable,
+            start_cc: m::CC_IDENT_START | m::CC_HYPHEN,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            quote_byte: 36,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Type,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            quote_byte: 35,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Type,
+            start_cc: m::CC_ALPHA | m::CC_DIGIT,
+            cont_cc: m::CC_ALPHA | m::CC_DIGIT,
+            quote_byte: 35,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["{"],
+            emit: T::Punctuation,
+            trans: m::push(1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["}"],
+            emit: T::Punctuation,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["(", ")", "[", "]", ",", ";", ":"],
+            emit: T::Punctuation,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Number,
+            num_style: m::NS::CssNum,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["!important"],
+            emit: T::Keyword,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Type,
+            start_cc: m::CC_IDENT_START | m::CC_HYPHEN,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            quote_byte: 46,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            table_idx: 0,
+            start_cc: m::CC_IDENT_START | m::CC_HYPHEN,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            flags: m::F_CALL_PAREN_NO_SPACE,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Type,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            quote_byte: 35,
+            flags: m::F_HEX_COLOR_CHECK,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Type,
+            start_cc: m::CC_ALPHA | m::CC_DIGIT,
+            cont_cc: m::CC_ALPHA | m::CC_DIGIT,
+            quote_byte: 35,
+            flags: m::F_HEX_COLOR_CHECK,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["}"],
+            emit: T::Punctuation,
+            trans: m::pop(0),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            lookahead_colon_kind: T::Property,
+            table_idx: 0,
+            start_cc: m::CC_IDENT_START | m::CC_HYPHEN,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            flags: m::F_CALL_PAREN_NO_SPACE,
+            ..m::R
+        },
+    ],
+    modes: &[
+        m::Mode {
             skip_spaces: true,
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentBlock,
-                    open: "/*",
-                    close: "*/",
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["//"],
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 34,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 39,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Keyword,
-                    body_class: m::BodyClass::CssDotIdent,
-                    quote_byte: 64,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    body_class: m::BodyClass::CssDotIdent,
-                    quote_byte: 36,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Type,
-                    body_class: m::BodyClass::HyphenIdent,
-                    quote_byte: 35,
-                    hex_color_check: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Type,
-                    body_class: m::BodyClass::AsciiAlnum,
-                    quote_byte: 35,
-                    hex_color_check: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["{"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["}"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Pop,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["(", ")", "[", "]", ",", ";", ":"],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    num_style: m::NumStyle::CssNum,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["!important"],
-                    emit: TokenKind::Keyword,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Type,
-                    body_class: m::BodyClass::CssDotIdent,
-                    quote_byte: 46,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    lookahead_colon_kind: TokenKind::Property,
-                    table_idx: 0,
-                    word_class: m::WordClass::CssIdent,
-                    call_paren_no_space: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            rules: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+            ..m::M
+        },
+        m::Mode {
+            skip_spaces: true,
+            rules: &[0, 1, 2, 3, 4, 5, 15, 16, 8, 17, 10, 11, 12, 13, 18],
+            ..m::M
         },
     ],
 };
@@ -2054,399 +1165,172 @@ pub fn scss() -> &'static Grammar {
 }
 
 #[cfg(feature = "lang-data")]
-static SPEC_JSON: m::ModalSpec = m::ModalSpec {
+static SPEC_JSON: m::Spec = m::Spec {
     name: "json",
     aliases: &["jsonc", "json5", "jsonl", "ndjson"],
-    tables: &[m::WordTableSpec {
+    tables: &[m::Table {
         fold_case: false,
-        groups: &[(TokenKind::Constant, "true false null Infinity NaN")],
+        groups: &[(T::Constant, "true false null Infinity NaN")],
     }],
+    rules: &[
+        m::Rule {
+            kind: m::K::CommentEol,
+            lits: &["//"],
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::CommentBlock,
+            open: "/*",
+            close: "*/",
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            quote_byte: 34,
+            flags: m::F_ESCAPES | m::F_LOOKAHEAD_COLON_PROP,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            quote_byte: 39,
+            flags: m::F_ESCAPES | m::F_LOOKAHEAD_COLON_PROP,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Number,
+            num_style: m::NS::JsonNum,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["{"],
+            emit: T::Punctuation,
+            trans: m::push(1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["["],
+            emit: T::Punctuation,
+            trans: m::push(3),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["}", "]"],
+            emit: T::Punctuation,
+            trans: m::pop(0),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &[":", ","],
+            emit: T::Punctuation,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            lookahead_colon_kind: T::Property,
+            table_idx: 0,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::Property,
+            trans: m::set(2),
+            quote_byte: 34,
+            flags: m::F_ESCAPES,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::Property,
+            trans: m::set(2),
+            quote_byte: 39,
+            flags: m::F_ESCAPES,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Number,
+            trans: m::set(2),
+            num_style: m::NS::JsonNum,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &[":"],
+            emit: T::Punctuation,
+            trans: m::set(2),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["{"],
+            emit: T::Punctuation,
+            trans: m::push_ret(1, 2),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["["],
+            emit: T::Punctuation,
+            trans: m::push_ret(3, 2),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &[","],
+            emit: T::Punctuation,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            fallback_kind: T::Property,
+            lookahead_colon_kind: T::Property,
+            trans: m::set(2),
+            table_idx: 0,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &[","],
+            emit: T::Punctuation,
+            trans: m::set(1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &[":"],
+            emit: T::Punctuation,
+            ..m::R
+        },
+    ],
     modes: &[
-        m::ModalModeSpec {
+        m::Mode {
             skip_spaces: true,
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["//"],
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentBlock,
-                    open: "/*",
-                    close: "*/",
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 34,
-                    escapes: true,
-                    emit_escapes: true,
-                    lookahead_colon_prop: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 39,
-                    escapes: true,
-                    emit_escapes: true,
-                    lookahead_colon_prop: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    num_style: m::NumStyle::JsonNum,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["{"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["["],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 3,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["}", "]"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Pop,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[":", ","],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    lookahead_colon_kind: TokenKind::Property,
-                    table_idx: 0,
-                    word_class: m::WordClass::HyphenIdent,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            rules: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+            ..m::M
         },
-        m::ModalModeSpec {
+        m::Mode {
             skip_spaces: true,
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["//"],
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentBlock,
-                    open: "/*",
-                    close: "*/",
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::Property,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 2,
-                        ret_mode: 0xff,
-                    },
-                    quote_byte: 34,
-                    escapes: true,
-                    emit_escapes: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::Property,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 2,
-                        ret_mode: 0xff,
-                    },
-                    quote_byte: 39,
-                    escapes: true,
-                    emit_escapes: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 2,
-                        ret_mode: 0xff,
-                    },
-                    num_style: m::NumStyle::JsonNum,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[":"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 2,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["{"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 1,
-                        ret_mode: 2,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["["],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 3,
-                        ret_mode: 2,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["}", "]"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Pop,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[","],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    fallback_kind: TokenKind::Property,
-                    lookahead_colon_kind: TokenKind::Property,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 2,
-                        ret_mode: 0xff,
-                    },
-                    table_idx: 0,
-                    word_class: m::WordClass::HyphenIdent,
-                    fallback: m::WordFallback::Emit,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            rules: &[0, 1, 10, 11, 12, 13, 14, 15, 7, 16, 17],
+            ..m::M
         },
-        m::ModalModeSpec {
+        m::Mode {
             skip_spaces: true,
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["//"],
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentBlock,
-                    open: "/*",
-                    close: "*/",
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 34,
-                    escapes: true,
-                    emit_escapes: true,
-                    lookahead_colon_prop: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 39,
-                    escapes: true,
-                    emit_escapes: true,
-                    lookahead_colon_prop: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    num_style: m::NumStyle::JsonNum,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[","],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["{"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["["],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 3,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["}", "]"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Pop,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[":"],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    lookahead_colon_kind: TokenKind::Property,
-                    table_idx: 0,
-                    word_class: m::WordClass::HyphenIdent,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            rules: &[0, 1, 2, 3, 4, 18, 5, 6, 7, 19, 9],
+            ..m::M
         },
-        m::ModalModeSpec {
+        m::Mode {
             skip_spaces: true,
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["//"],
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentBlock,
-                    open: "/*",
-                    close: "*/",
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 34,
-                    escapes: true,
-                    emit_escapes: true,
-                    lookahead_colon_prop: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 39,
-                    escapes: true,
-                    emit_escapes: true,
-                    lookahead_colon_prop: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    num_style: m::NumStyle::JsonNum,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["{"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["["],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 3,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["}", "]"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Pop,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[":", ","],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    lookahead_colon_kind: TokenKind::Property,
-                    table_idx: 0,
-                    word_class: m::WordClass::HyphenIdent,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            rules: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+            ..m::M
         },
     ],
 };
@@ -2460,199 +1344,124 @@ pub fn json() -> &'static Grammar {
 }
 
 #[cfg(feature = "lang-markup")]
-static SPEC_TEX: m::ModalSpec = m::ModalSpec {
+static SPEC_TEX: m::Spec = m::Spec {
     name: "tex",
     aliases: &["latex"],
-    tables: &[m::WordTableSpec {
+    tables: &[m::Table {
         fold_case: false,
         groups: &[
             (
-                TokenKind::Section,
+                T::Section,
                 "part chapter section subsection subsubsection paragraph subparagraph title",
             ),
             (
-                TokenKind::Keyword,
+                T::Keyword,
                 "documentclass documentstyle usepackage begin end newcommand renewcommand providecommand def let input include if else fi item label ref eqref pageref cite footnote caption author date maketitle",
             ),
         ],
     }],
+    rules: &[
+        m::Rule {
+            kind: m::K::CommentEol,
+            lits: &["%"],
+            flags: m::F_EMIT_TODO,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Func,
+            table_idx: 0,
+            start_cc: m::CC_ALPHA,
+            cont_cc: m::CC_ALPHA,
+            quote_byte: 92,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Escape,
+            quote_byte: 92,
+            flags: m::F_NEXT_RUNE,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["$$"],
+            emit: T::Keyword,
+            trans: m::push(2),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["$"],
+            emit: T::Keyword,
+            trans: m::push(1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["{", "}", "[", "]", "(", ")"],
+            emit: T::Punctuation,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["&"],
+            emit: T::Operator,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Number,
+            prev_not: m::CC_IDENT_CONT,
+            num_style: m::NS::SimpleFloat,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["$"],
+            emit: T::Keyword,
+            trans: m::pop(0),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Func,
+            start_cc: m::CC_ALPHA,
+            cont_cc: m::CC_ALPHA,
+            quote_byte: 92,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Number,
+            num_style: m::NS::SimpleFloat,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["^", "_", "+", "-", "=", "<", ">", "*", "/", "&", "|", "!"],
+            emit: T::Operator,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["$$"],
+            emit: T::Keyword,
+            trans: m::pop(0),
+            ..m::R
+        },
+    ],
     modes: &[
-        m::ModalModeSpec {
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["%"],
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Func,
-                    table_idx: 0,
-                    body_class: m::BodyClass::AsciiAlpha,
-                    quote_byte: 92,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Escape,
-                    body_class: m::BodyClass::NextRune,
-                    quote_byte: 92,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["$$"],
-                    emit: TokenKind::Keyword,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 2,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["$"],
-                    emit: TokenKind::Keyword,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["{", "}", "[", "]", "(", ")"],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["&"],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    prev_not: m::PrevNot::IdentCont,
-                    num_style: m::NumStyle::SimpleFloat,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+        m::Mode {
+            rules: &[0, 1, 2, 3, 4, 5, 6, 7],
+            ..m::M
         },
-        m::ModalModeSpec {
-            newline_trans: m::ModalTrans {
-                op: m::TransOp::Pop,
-                mode: 0,
-                ret_mode: 0xff,
-            },
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["$"],
-                    emit: TokenKind::Keyword,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Pop,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["%"],
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Func,
-                    body_class: m::BodyClass::AsciiAlpha,
-                    quote_byte: 92,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Escape,
-                    body_class: m::BodyClass::NextRune,
-                    quote_byte: 92,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    num_style: m::NumStyle::SimpleFloat,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["{", "}", "[", "]", "(", ")"],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["^", "_", "+", "-", "=", "<", ">", "*", "/", "&", "|", "!"],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+        m::Mode {
+            newline_trans: m::pop(0),
+            rules: &[8, 0, 9, 2, 10, 5, 11],
+            ..m::M
         },
-        m::ModalModeSpec {
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["$$"],
-                    emit: TokenKind::Keyword,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Pop,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["%"],
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Func,
-                    body_class: m::BodyClass::AsciiAlpha,
-                    quote_byte: 92,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Escape,
-                    body_class: m::BodyClass::NextRune,
-                    quote_byte: 92,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    num_style: m::NumStyle::SimpleFloat,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["{", "}", "[", "]", "(", ")"],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["^", "_", "+", "-", "=", "<", ">", "*", "/", "&", "|", "!"],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+        m::Mode {
+            rules: &[12, 0, 9, 2, 10, 5, 11],
+            ..m::M
         },
     ],
 };
@@ -2666,1335 +1475,339 @@ pub fn tex() -> &'static Grammar {
 }
 
 #[cfg(feature = "lang-markup")]
-static SPEC_TYPST: m::ModalSpec = m::ModalSpec {
+static SPEC_TYPST: m::Spec = m::Spec {
     name: "typst",
     aliases: &["typ"],
-    tables: &[m::WordTableSpec {
+    tables: &[m::Table {
         fold_case: false,
         groups: &[
             (
-                TokenKind::Keyword,
+                T::Keyword,
                 "let set show import include if else for in while break continue return and or not as context",
             ),
-            (TokenKind::Constant, "true false none auto"),
+            (T::Constant, "true false none auto"),
         ],
     }],
+    rules: &[
+        m::Rule {
+            kind: m::K::SpanToEol,
+            open: "=",
+            emit: T::Section,
+            flags: m::F_AT_LINE_START | m::F_REPEAT_PREFIX | m::F_REQUIRE_SPACE_AFTER,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::CommentEol,
+            lits: &["//"],
+            flags: m::F_EMIT_TODO,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::CommentBlock,
+            open: "/*",
+            close: "*/",
+            flags: m::F_EMIT_TODO | m::F_NESTED,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            quote_byte: 96,
+            flags: m::F_MULTILINE | m::F_RAW | m::F_TRIPLE,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            quote_byte: 96,
+            flags: m::F_MULTILINE | m::F_RAW,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            quote_byte: 34,
+            flags: m::F_MULTILINE | m::F_ESCAPES,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["$"],
+            emit: T::Keyword,
+            trans: m::push(5),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Variable,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            quote_byte: 64,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Func,
+            trans: m::push(2),
+            word_trans: &[
+                m::WT {
+                    word: "let",
+                    trans: m::reset_empty(4),
+                },
+                m::WT {
+                    word: "set",
+                    trans: m::reset_empty(4),
+                },
+                m::WT {
+                    word: "show",
+                    trans: m::reset_empty(4),
+                },
+                m::WT {
+                    word: "import",
+                    trans: m::reset_empty(4),
+                },
+                m::WT {
+                    word: "include",
+                    trans: m::reset_empty(4),
+                },
+                m::WT {
+                    word: "if",
+                    trans: m::reset_empty(4),
+                },
+                m::WT {
+                    word: "else",
+                    trans: m::reset_empty(4),
+                },
+                m::WT {
+                    word: "for",
+                    trans: m::reset_empty(4),
+                },
+                m::WT {
+                    word: "in",
+                    trans: m::reset_empty(4),
+                },
+                m::WT {
+                    word: "while",
+                    trans: m::reset_empty(4),
+                },
+                m::WT {
+                    word: "break",
+                    trans: m::reset_empty(4),
+                },
+                m::WT {
+                    word: "continue",
+                    trans: m::reset_empty(4),
+                },
+                m::WT {
+                    word: "return",
+                    trans: m::reset_empty(4),
+                },
+                m::WT {
+                    word: "and",
+                    trans: m::reset_empty(4),
+                },
+                m::WT {
+                    word: "or",
+                    trans: m::reset_empty(4),
+                },
+                m::WT {
+                    word: "not",
+                    trans: m::reset_empty(4),
+                },
+                m::WT {
+                    word: "as",
+                    trans: m::reset_empty(4),
+                },
+                m::WT {
+                    word: "context",
+                    trans: m::reset_empty(4),
+                },
+                m::WT {
+                    word: "true",
+                    trans: m::STAY,
+                },
+                m::WT {
+                    word: "false",
+                    trans: m::STAY,
+                },
+                m::WT {
+                    word: "none",
+                    trans: m::STAY,
+                },
+                m::WT {
+                    word: "auto",
+                    trans: m::STAY,
+                },
+            ],
+            table_idx: 0,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            quote_byte: 35,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["#"],
+            emit: T::Keyword,
+            trans: m::push(2),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["(", "{", "["],
+            trans: m::push(0),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &[")", "}", "]"],
+            trans: m::pop(0),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            prev_not: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &[")", "}", "]"],
+            emit: T::Punctuation,
+            trans: m::pop(0),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["(", "{"],
+            emit: T::Punctuation,
+            trans: m::set(3),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["["],
+            emit: T::Punctuation,
+            trans: m::set(0),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &[";"],
+            emit: T::Punctuation,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["(", "{"],
+            emit: T::Punctuation,
+            trans: m::push(3),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["["],
+            emit: T::Punctuation,
+            trans: m::push(1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            table_idx: 0,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            prev_not: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            flags: m::F_CALL_PAREN_SPACES,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Number,
+            units: &["pt", "mm", "cm", "in", "em", "fr", "deg", "rad", "%"],
+            prev_not: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &[".", ",", ":"],
+            emit: T::Punctuation,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["+", "-", "*", "/", "=", "<", ">", "!", "&", "|"],
+            emit: T::Operator,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &[";"],
+            emit: T::Punctuation,
+            trans: m::set(0),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["$"],
+            emit: T::Keyword,
+            trans: m::pop(0),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Number,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            fallback_kind: T::Variable,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            flags: m::F_CALL_PAREN_SPACES,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["^", "_", "+", "-", "=", "<", ">", "*", "/", "&", "|", "!"],
+            emit: T::Operator,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["(", ")", "[", "]", "{", "}", ",", ";"],
+            emit: T::Punctuation,
+            ..m::R
+        },
+    ],
     modes: &[
-        m::ModalModeSpec {
+        m::Mode {
             skip_spaces: true,
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::SpanToEol,
-                    open: "=",
-                    emit: TokenKind::Section,
-                    at_line_start: true,
-                    repeat_prefix: true,
-                    require_space_after: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["//"],
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentBlock,
-                    open: "/*",
-                    close: "*/",
-                    emit_todo: true,
-                    nested: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 96,
-                    multiline: true,
-                    raw: true,
-                    triple: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 96,
-                    multiline: true,
-                    raw: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 34,
-                    multiline: true,
-                    escapes: true,
-                    emit_escapes: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["$"],
-                    emit: TokenKind::Keyword,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 5,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    body_class: m::BodyClass::HyphenIdent,
-                    quote_byte: 64,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Func,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 2,
-                        ret_mode: 0xff,
-                    },
-                    word_trans: &[
-                        m::WordTrans {
-                            word: "let",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "set",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "show",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "import",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "include",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "if",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "else",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "for",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "in",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "while",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "break",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "continue",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "return",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "and",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "or",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "not",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "as",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "context",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "true",
-                            trans: m::ModalTrans::STAY,
-                        },
-                        m::WordTrans {
-                            word: "false",
-                            trans: m::ModalTrans::STAY,
-                        },
-                        m::WordTrans {
-                            word: "none",
-                            trans: m::ModalTrans::STAY,
-                        },
-                        m::WordTrans {
-                            word: "auto",
-                            trans: m::ModalTrans::STAY,
-                        },
-                    ],
-                    table_idx: 0,
-                    body_class: m::BodyClass::HyphenIdent,
-                    quote_byte: 35,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["#"],
-                    emit: TokenKind::Keyword,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 2,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["(", "{", "["],
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[")", "}", "]"],
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Pop,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    word_class: m::WordClass::HyphenIdent,
-                    prev_not: m::PrevNot::HyphenIdentCont,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            rules: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+            ..m::M
         },
-        m::ModalModeSpec {
+        m::Mode {
             skip_spaces: true,
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::SpanToEol,
-                    open: "=",
-                    emit: TokenKind::Section,
-                    at_line_start: true,
-                    repeat_prefix: true,
-                    require_space_after: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["//"],
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentBlock,
-                    open: "/*",
-                    close: "*/",
-                    emit_todo: true,
-                    nested: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 96,
-                    multiline: true,
-                    raw: true,
-                    triple: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 96,
-                    multiline: true,
-                    raw: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 34,
-                    multiline: true,
-                    escapes: true,
-                    emit_escapes: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["$"],
-                    emit: TokenKind::Keyword,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 5,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    body_class: m::BodyClass::HyphenIdent,
-                    quote_byte: 64,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Func,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 2,
-                        ret_mode: 0xff,
-                    },
-                    word_trans: &[
-                        m::WordTrans {
-                            word: "let",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "set",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "show",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "import",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "include",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "if",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "else",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "for",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "in",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "while",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "break",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "continue",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "return",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "and",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "or",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "not",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "as",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "context",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "true",
-                            trans: m::ModalTrans::STAY,
-                        },
-                        m::WordTrans {
-                            word: "false",
-                            trans: m::ModalTrans::STAY,
-                        },
-                        m::WordTrans {
-                            word: "none",
-                            trans: m::ModalTrans::STAY,
-                        },
-                        m::WordTrans {
-                            word: "auto",
-                            trans: m::ModalTrans::STAY,
-                        },
-                    ],
-                    table_idx: 0,
-                    body_class: m::BodyClass::HyphenIdent,
-                    quote_byte: 35,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["#"],
-                    emit: TokenKind::Keyword,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 2,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["(", "{", "["],
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[")", "}", "]"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Pop,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    word_class: m::WordClass::HyphenIdent,
-                    prev_not: m::PrevNot::HyphenIdentCont,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            rules: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 12],
+            ..m::M
         },
-        m::ModalModeSpec {
-            default_trans: m::ModalTrans {
-                op: m::TransOp::PopReconsume,
-                mode: 0,
-                ret_mode: 0xff,
-            },
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["(", "{"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 3,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["["],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+        m::Mode {
+            default_trans: m::POP_RE,
+            rules: &[14, 15],
+            ..m::M
         },
-        m::ModalModeSpec {
+        m::Mode {
             skip_spaces: true,
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[";"],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::SpanToEol,
-                    open: "=",
-                    emit: TokenKind::Section,
-                    at_line_start: true,
-                    repeat_prefix: true,
-                    require_space_after: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["//"],
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentBlock,
-                    open: "/*",
-                    close: "*/",
-                    emit_todo: true,
-                    nested: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 96,
-                    multiline: true,
-                    raw: true,
-                    triple: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 96,
-                    multiline: true,
-                    raw: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 34,
-                    multiline: true,
-                    escapes: true,
-                    emit_escapes: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["$"],
-                    emit: TokenKind::Keyword,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 5,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    body_class: m::BodyClass::HyphenIdent,
-                    quote_byte: 64,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Func,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 2,
-                        ret_mode: 0xff,
-                    },
-                    word_trans: &[
-                        m::WordTrans {
-                            word: "let",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "set",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "show",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "import",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "include",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "if",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "else",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "for",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "in",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "while",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "break",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "continue",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "return",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "and",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "or",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "not",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "as",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "context",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "true",
-                            trans: m::ModalTrans::STAY,
-                        },
-                        m::WordTrans {
-                            word: "false",
-                            trans: m::ModalTrans::STAY,
-                        },
-                        m::WordTrans {
-                            word: "none",
-                            trans: m::ModalTrans::STAY,
-                        },
-                        m::WordTrans {
-                            word: "auto",
-                            trans: m::ModalTrans::STAY,
-                        },
-                    ],
-                    table_idx: 0,
-                    body_class: m::BodyClass::HyphenIdent,
-                    quote_byte: 35,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["#"],
-                    emit: TokenKind::Keyword,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 2,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["(", "{"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 3,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["["],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[")", "}", "]"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Pop,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    table_idx: 0,
-                    word_class: m::WordClass::HyphenIdent,
-                    prev_not: m::PrevNot::HyphenIdentCont,
-                    call_paren_spaces: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    units: &["pt", "mm", "cm", "in", "em", "fr", "deg", "rad", "%"],
-                    prev_not: m::PrevNot::HyphenIdentCont,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[".", ",", ":"],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["+", "-", "*", "/", "=", "<", ">", "!", "&", "|"],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            rules: &[16, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 17, 18, 13, 19, 20, 21, 22],
+            ..m::M
         },
-        m::ModalModeSpec {
+        m::Mode {
             skip_spaces: true,
-            newline_trans: m::ModalTrans {
-                op: m::TransOp::Set,
-                mode: 0,
-                ret_mode: 0xff,
-            },
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[";"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::SpanToEol,
-                    open: "=",
-                    emit: TokenKind::Section,
-                    at_line_start: true,
-                    repeat_prefix: true,
-                    require_space_after: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["//"],
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentBlock,
-                    open: "/*",
-                    close: "*/",
-                    emit_todo: true,
-                    nested: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 96,
-                    multiline: true,
-                    raw: true,
-                    triple: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 96,
-                    multiline: true,
-                    raw: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 34,
-                    multiline: true,
-                    escapes: true,
-                    emit_escapes: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["$"],
-                    emit: TokenKind::Keyword,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 5,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    body_class: m::BodyClass::HyphenIdent,
-                    quote_byte: 64,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Func,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 2,
-                        ret_mode: 0xff,
-                    },
-                    word_trans: &[
-                        m::WordTrans {
-                            word: "let",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "set",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "show",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "import",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "include",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "if",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "else",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "for",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "in",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "while",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "break",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "continue",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "return",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "and",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "or",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "not",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "as",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "context",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::ResetIfEmpty,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "true",
-                            trans: m::ModalTrans::STAY,
-                        },
-                        m::WordTrans {
-                            word: "false",
-                            trans: m::ModalTrans::STAY,
-                        },
-                        m::WordTrans {
-                            word: "none",
-                            trans: m::ModalTrans::STAY,
-                        },
-                        m::WordTrans {
-                            word: "auto",
-                            trans: m::ModalTrans::STAY,
-                        },
-                    ],
-                    table_idx: 0,
-                    body_class: m::BodyClass::HyphenIdent,
-                    quote_byte: 35,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["#"],
-                    emit: TokenKind::Keyword,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 2,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["(", "{"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 3,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["["],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[")", "}", "]"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Pop,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    table_idx: 0,
-                    word_class: m::WordClass::HyphenIdent,
-                    prev_not: m::PrevNot::HyphenIdentCont,
-                    call_paren_spaces: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    units: &["pt", "mm", "cm", "in", "em", "fr", "deg", "rad", "%"],
-                    prev_not: m::PrevNot::HyphenIdentCont,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[".", ",", ":"],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["+", "-", "*", "/", "=", "<", ">", "!", "&", "|"],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            newline_trans: m::set(0),
+            rules: &[23, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 17, 18, 13, 19, 20, 21, 22],
+            ..m::M
         },
-        m::ModalModeSpec {
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["$"],
-                    emit: TokenKind::Keyword,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Pop,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["//"],
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 34,
-                    multiline: true,
-                    escapes: true,
-                    emit_escapes: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    fallback_kind: TokenKind::Variable,
-                    word_class: m::WordClass::HyphenIdent,
-                    fallback: m::WordFallback::Emit,
-                    call_paren_spaces: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["^", "_", "+", "-", "=", "<", ">", "*", "/", "&", "|", "!"],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["(", ")", "[", "]", "{", "}", ",", ";"],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+        m::Mode {
+            rules: &[24, 1, 5, 25, 26, 27, 28],
+            ..m::M
         },
     ],
 };
@@ -4008,654 +1821,324 @@ pub fn typst() -> &'static Grammar {
 }
 
 #[cfg(feature = "lang-shell")]
-static SPEC_POWERSHELL: m::ModalSpec = m::ModalSpec {
+static SPEC_POWERSHELL: m::Spec = m::Spec {
     name: "powershell",
     aliases: &["ps1", "pwsh"],
     tables: &[
-        m::WordTableSpec {
+        m::Table {
             fold_case: true,
             groups: &[(
-                TokenKind::Keyword,
+                T::Keyword,
                 "begin break catch class continue data do dynamicparam else elseif end enum exit filter finally for foreach from function if in param process return switch throw trap try until using while",
             )],
         },
-        m::WordTableSpec {
+        m::Table {
             fold_case: true,
             groups: &[(
-                TokenKind::Operator,
+                T::Operator,
                 "eq ne gt lt ge le like notlike match notmatch contains notcontains in notin and or not xor band bor bxor bnot is isnot as f replace split join shl shr",
             )],
         },
-        m::WordTableSpec {
+        m::Table {
             fold_case: true,
-            groups: &[(TokenKind::Constant, "true false null")],
+            groups: &[(T::Constant, "true false null")],
         },
-        m::WordTableSpec {
+        m::Table {
             fold_case: true,
-            groups: &[(TokenKind::Keyword, "in")],
+            groups: &[(T::Keyword, "in")],
+        },
+    ],
+    rules: &[
+        m::Rule {
+            kind: m::K::CommentBlock,
+            open: "<#",
+            close: "#>",
+            flags: m::F_EMIT_TODO,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::CommentEol,
+            lits: &["#"],
+            flags: m::F_EMIT_TODO,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["\""],
+            emit: T::String,
+            trans: m::push_ret(3, 1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            trans: m::set(1),
+            quote_byte: 39,
+            flags: m::F_MULTILINE | m::F_RAW | m::F_DOUBLED_QUOTE,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Balanced,
+            open: "${",
+            close_byte: 125,
+            emit: T::Variable,
+            trans: m::set(1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Variable,
+            trans: m::set(1),
+            table_idx: 2,
+            start_cc: m::CC_ALPHA | m::CC_DIGIT | m::CC_UNDER | m::CC_COLON,
+            cont_cc: m::CC_ALPHA | m::CC_DIGIT | m::CC_UNDER | m::CC_COLON,
+            quote_byte: 36,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["$"],
+            trans: m::set(1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            boundary_bytes: b" \t\n\r({|;,=",
+            emit: T::Property,
+            trans: m::set(1),
+            table_idx: 1,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            quote_byte: 45,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Number,
+            trans: m::set(1),
+            prev_not: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &[";", "{", "}"],
+            emit: T::Punctuation,
+            trans: m::set(0),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["(", ")", "[", "]", ".", ",", ":"],
+            emit: T::Punctuation,
+            trans: m::set(1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["&&", "||", "&", "|"],
+            emit: T::Operator,
+            trans: m::set(0),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["=="],
+            emit: T::Operator,
+            trans: m::set(1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["="],
+            emit: T::Operator,
+            trans: m::set(0),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["+", "-", "*", "/", "%", "<", ">", "!"],
+            emit: T::Operator,
+            trans: m::set(1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            fallback_kind: T::Func,
+            trans: m::set(1),
+            word_trans: &[
+                m::WT {
+                    word: "foreach",
+                    trans: m::set(2),
+                },
+                m::WT {
+                    word: "else",
+                    trans: m::set(0),
+                },
+                m::WT {
+                    word: "do",
+                    trans: m::set(0),
+                },
+                m::WT {
+                    word: "try",
+                    trans: m::set(0),
+                },
+                m::WT {
+                    word: "finally",
+                    trans: m::set(0),
+                },
+                m::WT {
+                    word: "begin",
+                    trans: m::set(0),
+                },
+                m::WT {
+                    word: "process",
+                    trans: m::set(0),
+                },
+                m::WT {
+                    word: "end",
+                    trans: m::set(0),
+                },
+            ],
+            table_idx: 0,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            prev_not: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            prev_not: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            flags: m::F_CALL_PAREN_SPACES,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["\""],
+            emit: T::String,
+            trans: m::push_ret(3, 2),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            quote_byte: 39,
+            flags: m::F_MULTILINE | m::F_RAW | m::F_DOUBLED_QUOTE,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Balanced,
+            open: "${",
+            close_byte: 125,
+            emit: T::Variable,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Variable,
+            table_idx: 2,
+            start_cc: m::CC_ALPHA | m::CC_DIGIT | m::CC_UNDER | m::CC_COLON,
+            cont_cc: m::CC_ALPHA | m::CC_DIGIT | m::CC_UNDER | m::CC_COLON,
+            quote_byte: 36,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["$"],
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            boundary_bytes: b" \t\n\r({|;,=",
+            emit: T::Property,
+            table_idx: 1,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            quote_byte: 45,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Number,
+            prev_not: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["(", ")", "[", "]", ".", ",", ":"],
+            emit: T::Punctuation,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["=="],
+            emit: T::Operator,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["+", "-", "*", "/", "%", "<", ">", "!"],
+            emit: T::Operator,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            word_trans: &[m::WT {
+                word: "in",
+                trans: m::set(1),
+            }],
+            table_idx: 3,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            prev_not: m::CC_IDENT_CONT | m::CC_HYPHEN,
+            flags: m::F_CALL_PAREN_SPACES,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["\""],
+            emit: T::String,
+            trans: m::pop(1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Escape,
+            quote_byte: 96,
+            flags: m::F_NEXT_RUNE,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Variable,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_ALPHA | m::CC_DIGIT | m::CC_UNDER | m::CC_COLON,
+            quote_byte: 36,
+            ..m::R
         },
     ],
     modes: &[
-        m::ModalModeSpec {
+        m::Mode {
             skip_spaces: true,
-            newline_trans: m::ModalTrans {
-                op: m::TransOp::Set,
-                mode: 0,
-                ret_mode: 0xff,
-            },
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentBlock,
-                    open: "<#",
-                    close: "#>",
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["#"],
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["\""],
-                    emit: TokenKind::String,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 3,
-                        ret_mode: 1,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    quote_byte: 39,
-                    multiline: true,
-                    raw: true,
-                    doubled_quote: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Balanced,
-                    open: "${",
-                    close_byte: 125,
-                    emit: TokenKind::Variable,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    table_idx: 2,
-                    body_class: m::BodyClass::PsVar,
-                    quote_byte: 36,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["$"],
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    boundary_bytes: b" \t\n\r({|;,=",
-                    emit: TokenKind::Property,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    table_idx: 1,
-                    body_class: m::BodyClass::HyphenIdent,
-                    quote_byte: 45,
-                    prev_boundary: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    prev_not: m::PrevNot::HyphenIdentCont,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[";", "{", "}"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["(", ")", "[", "]", ".", ",", ":"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["&&", "||", "&", "|"],
-                    emit: TokenKind::Operator,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["=="],
-                    emit: TokenKind::Operator,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["="],
-                    emit: TokenKind::Operator,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["+", "-", "*", "/", "%", "<", ">", "!"],
-                    emit: TokenKind::Operator,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    fallback_kind: TokenKind::Func,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    word_trans: &[
-                        m::WordTrans {
-                            word: "foreach",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::Set,
-                                mode: 2,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "else",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::Set,
-                                mode: 0,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "do",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::Set,
-                                mode: 0,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "try",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::Set,
-                                mode: 0,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "finally",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::Set,
-                                mode: 0,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "begin",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::Set,
-                                mode: 0,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "process",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::Set,
-                                mode: 0,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "end",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::Set,
-                                mode: 0,
-                                ret_mode: 0xff,
-                            },
-                        },
-                    ],
-                    table_idx: 0,
-                    word_class: m::WordClass::HyphenIdent,
-                    prev_not: m::PrevNot::HyphenIdentCont,
-                    fallback: m::WordFallback::Emit,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            newline_trans: m::set(0),
+            rules: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+            ..m::M
         },
-        m::ModalModeSpec {
+        m::Mode {
             skip_spaces: true,
-            newline_trans: m::ModalTrans {
-                op: m::TransOp::Set,
-                mode: 0,
-                ret_mode: 0xff,
-            },
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentBlock,
-                    open: "<#",
-                    close: "#>",
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["#"],
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["\""],
-                    emit: TokenKind::String,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 3,
-                        ret_mode: 1,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    quote_byte: 39,
-                    multiline: true,
-                    raw: true,
-                    doubled_quote: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Balanced,
-                    open: "${",
-                    close_byte: 125,
-                    emit: TokenKind::Variable,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    table_idx: 2,
-                    body_class: m::BodyClass::PsVar,
-                    quote_byte: 36,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["$"],
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    boundary_bytes: b" \t\n\r({|;,=",
-                    emit: TokenKind::Property,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    table_idx: 1,
-                    body_class: m::BodyClass::HyphenIdent,
-                    quote_byte: 45,
-                    prev_boundary: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    prev_not: m::PrevNot::HyphenIdentCont,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[";", "{", "}"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["(", ")", "[", "]", ".", ",", ":"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["&&", "||", "&", "|"],
-                    emit: TokenKind::Operator,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["=="],
-                    emit: TokenKind::Operator,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["="],
-                    emit: TokenKind::Operator,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["+", "-", "*", "/", "%", "<", ">", "!"],
-                    emit: TokenKind::Operator,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    word_class: m::WordClass::HyphenIdent,
-                    prev_not: m::PrevNot::HyphenIdentCont,
-                    call_paren_spaces: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            newline_trans: m::set(0),
+            rules: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16],
+            ..m::M
         },
-        m::ModalModeSpec {
+        m::Mode {
             skip_spaces: true,
-            newline_trans: m::ModalTrans {
-                op: m::TransOp::Set,
-                mode: 0,
-                ret_mode: 0xff,
-            },
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentBlock,
-                    open: "<#",
-                    close: "#>",
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["#"],
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["\""],
-                    emit: TokenKind::String,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Push,
-                        mode: 3,
-                        ret_mode: 2,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 39,
-                    multiline: true,
-                    raw: true,
-                    doubled_quote: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Balanced,
-                    open: "${",
-                    close_byte: 125,
-                    emit: TokenKind::Variable,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    table_idx: 2,
-                    body_class: m::BodyClass::PsVar,
-                    quote_byte: 36,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["$"],
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    boundary_bytes: b" \t\n\r({|;,=",
-                    emit: TokenKind::Property,
-                    table_idx: 1,
-                    body_class: m::BodyClass::HyphenIdent,
-                    quote_byte: 45,
-                    prev_boundary: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    prev_not: m::PrevNot::HyphenIdentCont,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[";", "{", "}"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["(", ")", "[", "]", ".", ",", ":"],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["&&", "||", "&", "|"],
-                    emit: TokenKind::Operator,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["=="],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["="],
-                    emit: TokenKind::Operator,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["+", "-", "*", "/", "%", "<", ">", "!"],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    word_trans: &[m::WordTrans {
-                        word: "in",
-                        trans: m::ModalTrans {
-                            op: m::TransOp::Set,
-                            mode: 1,
-                            ret_mode: 0xff,
-                        },
-                    }],
-                    table_idx: 3,
-                    word_class: m::WordClass::HyphenIdent,
-                    prev_not: m::PrevNot::HyphenIdentCont,
-                    call_paren_spaces: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            newline_trans: m::set(0),
+            rules: &[0, 1, 17, 18, 19, 20, 21, 22, 23, 9, 24, 11, 25, 13, 26, 27],
+            ..m::M
         },
-        m::ModalModeSpec {
-            default_kind: TokenKind::String,
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["\""],
-                    emit: TokenKind::String,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Pop,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Escape,
-                    body_class: m::BodyClass::NextRune,
-                    quote_byte: 96,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Balanced,
-                    open: "${",
-                    close_byte: 125,
-                    emit: TokenKind::Variable,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    body_class: m::BodyClass::PsVarIdent,
-                    quote_byte: 36,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+        m::Mode {
+            default_kind: T::String,
+            rules: &[28, 29, 19, 30],
+            ..m::M
         },
     ],
 };
@@ -4669,1016 +2152,333 @@ pub fn powershell() -> &'static Grammar {
 }
 
 #[cfg(feature = "lang-shell")]
-static SPEC_BAT: m::ModalSpec = m::ModalSpec {
+static SPEC_BAT: m::Spec = m::Spec {
     name: "bat",
     aliases: &["cmd", "batch"],
     tables: &[
-        m::WordTableSpec {
+        m::Table {
             fold_case: true,
             groups: &[(
-                TokenKind::Keyword,
+                T::Keyword,
                 "echo if for else call start set setlocal endlocal goto exit shift rem",
             )],
         },
-        m::WordTableSpec {
+        m::Table {
             fold_case: true,
-            groups: &[(TokenKind::Keyword, "on off")],
+            groups: &[(T::Keyword, "on off")],
         },
-        m::WordTableSpec {
+        m::Table {
             fold_case: true,
             groups: &[(
-                TokenKind::Keyword,
+                T::Keyword,
                 "not exist defined errorlevel equ neq lss leq gtr geq",
             )],
         },
-        m::WordTableSpec {
+        m::Table {
             fold_case: true,
-            groups: &[(TokenKind::Keyword, "in")],
+            groups: &[(T::Keyword, "in")],
         },
-        m::WordTableSpec {
+        m::Table {
             fold_case: true,
-            groups: &[(TokenKind::Keyword, "do")],
+            groups: &[(T::Keyword, "do")],
+        },
+    ],
+    rules: &[
+        m::Rule {
+            kind: m::K::CommentEol,
+            lits: &["::"],
+            trans: m::set(1),
+            flags: m::F_AT_LINE_START | m::F_EMIT_TODO,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Section,
+            trans: m::set(1),
+            start_cc: m::CC_NONSPACE,
+            cont_cc: m::CC_NONSPACE,
+            quote_byte: 58,
+            flags: m::F_AT_LINE_START,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::CommentEol,
+            lits: &["rem"],
+            trans: m::set(1),
+            flags: m::F_AT_LINE_START
+                | m::F_REQUIRE_SPACE_OR_EOF
+                | m::F_CASE_INSENSITIVE
+                | m::F_EMIT_TODO,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            trans: m::set(1),
+            quote_byte: 34,
+            flags: m::F_RAW,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Variable,
+            trans: m::set(1),
+            quote_byte: 37,
+            flags: m::F_BAT_PERCENT,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["%"],
+            trans: m::set(1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Variable,
+            trans: m::set(1),
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT,
+            quote_byte: 33,
+            close_byte: 33,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["!"],
+            trans: m::set(1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Number,
+            trans: m::set(1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["&", "|"],
+            emit: T::Operator,
+            trans: m::set(0),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["@"],
+            emit: T::Operator,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &[">", "<", "="],
+            emit: T::Operator,
+            trans: m::set(1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["("],
+            emit: T::Punctuation,
+            trans: m::set(0),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &[")"],
+            emit: T::Punctuation,
+            trans: m::set(1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &[".", ","],
+            emit: T::Punctuation,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            fallback_kind: T::Func,
+            trans: m::set(1),
+            word_trans: &[
+                m::WT {
+                    word: "echo",
+                    trans: m::set(2),
+                },
+                m::WT {
+                    word: "if",
+                    trans: m::set(3),
+                },
+                m::WT {
+                    word: "for",
+                    trans: m::set(4),
+                },
+                m::WT {
+                    word: "else",
+                    trans: m::set(0),
+                },
+                m::WT {
+                    word: "call",
+                    trans: m::set(0),
+                },
+                m::WT {
+                    word: "start",
+                    trans: m::set(0),
+                },
+            ],
+            table_idx: 0,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Quoted,
+            emit: T::String,
+            quote_byte: 34,
+            flags: m::F_RAW,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Variable,
+            quote_byte: 37,
+            flags: m::F_BAT_PERCENT,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["%"],
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Prefixed,
+            emit: T::Variable,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT,
+            quote_byte: 33,
+            close_byte: 33,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["!"],
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Number,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &[">", "<", "="],
+            emit: T::Operator,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &[")"],
+            emit: T::Punctuation,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["@"],
+            emit: T::Operator,
+            trans: m::set(1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &[".", ","],
+            emit: T::Punctuation,
+            trans: m::set(1),
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            delim_bytes: b"\n\r&|",
+            trans: m::set(1),
+            table_idx: 1,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            table_idx: 2,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            word_trans: &[m::WT {
+                word: "in",
+                trans: m::set(5),
+            }],
+            table_idx: 3,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Lit,
+            lits: &["("],
+            emit: T::Punctuation,
+            ..m::R
+        },
+        m::Rule {
+            kind: m::K::Word,
+            word_trans: &[m::WT {
+                word: "do",
+                trans: m::set(0),
+            }],
+            table_idx: 4,
+            start_cc: m::CC_IDENT_START,
+            cont_cc: m::CC_IDENT_CONT,
+            ..m::R
         },
     ],
     modes: &[
-        m::ModalModeSpec {
+        m::Mode {
             skip_spaces: true,
-            newline_trans: m::ModalTrans {
-                op: m::TransOp::Set,
-                mode: 0,
-                ret_mode: 0xff,
-            },
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["::"],
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    at_line_start: true,
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Section,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    body_class: m::BodyClass::NonSpace,
-                    quote_byte: 58,
-                    at_line_start: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["rem"],
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    at_line_start: true,
-                    require_space_or_eof: true,
-                    case_insensitive: true,
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    quote_byte: 34,
-                    raw: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    body_class: m::BodyClass::BatPercent,
-                    quote_byte: 37,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["%"],
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    quote_byte: 33,
-                    close_byte: 33,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["!"],
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["&", "|"],
-                    emit: TokenKind::Operator,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["@"],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[">", "<", "="],
-                    emit: TokenKind::Operator,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["("],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[")"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[".", ","],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    fallback_kind: TokenKind::Func,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    word_trans: &[
-                        m::WordTrans {
-                            word: "echo",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::Set,
-                                mode: 2,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "if",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::Set,
-                                mode: 3,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "for",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::Set,
-                                mode: 4,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "else",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::Set,
-                                mode: 0,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "call",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::Set,
-                                mode: 0,
-                                ret_mode: 0xff,
-                            },
-                        },
-                        m::WordTrans {
-                            word: "start",
-                            trans: m::ModalTrans {
-                                op: m::TransOp::Set,
-                                mode: 0,
-                                ret_mode: 0xff,
-                            },
-                        },
-                    ],
-                    table_idx: 0,
-                    fallback: m::WordFallback::Emit,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            newline_trans: m::set(0),
+            rules: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+            ..m::M
         },
-        m::ModalModeSpec {
+        m::Mode {
             skip_spaces: true,
-            newline_trans: m::ModalTrans {
-                op: m::TransOp::Set,
-                mode: 0,
-                ret_mode: 0xff,
-            },
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["::"],
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    at_line_start: true,
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Section,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    body_class: m::BodyClass::NonSpace,
-                    quote_byte: 58,
-                    at_line_start: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["rem"],
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    at_line_start: true,
-                    require_space_or_eof: true,
-                    case_insensitive: true,
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 34,
-                    raw: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    body_class: m::BodyClass::BatPercent,
-                    quote_byte: 37,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["%"],
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    quote_byte: 33,
-                    close_byte: 33,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["!"],
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["&", "|"],
-                    emit: TokenKind::Operator,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["@"],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[">", "<", "="],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["("],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[")"],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[".", ","],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            newline_trans: m::set(0),
+            rules: &[0, 1, 2, 16, 17, 18, 19, 20, 21, 9, 10, 22, 12, 23, 14, 24],
+            ..m::M
         },
-        m::ModalModeSpec {
+        m::Mode {
             skip_spaces: true,
-            newline_trans: m::ModalTrans {
-                op: m::TransOp::Set,
-                mode: 0,
-                ret_mode: 0xff,
-            },
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["::"],
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    at_line_start: true,
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Section,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    body_class: m::BodyClass::NonSpace,
-                    quote_byte: 58,
-                    at_line_start: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["rem"],
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    at_line_start: true,
-                    require_space_or_eof: true,
-                    case_insensitive: true,
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    quote_byte: 34,
-                    raw: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    body_class: m::BodyClass::BatPercent,
-                    quote_byte: 37,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["%"],
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    quote_byte: 33,
-                    close_byte: 33,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["!"],
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["&", "|"],
-                    emit: TokenKind::Operator,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["@"],
-                    emit: TokenKind::Operator,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[">", "<", "="],
-                    emit: TokenKind::Operator,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["("],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[")"],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[".", ","],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    delim_bytes: b"\n\r&|",
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    table_idx: 1,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            newline_trans: m::set(0),
+            rules: &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 25, 11, 12, 13, 26, 27],
+            ..m::M
         },
-        m::ModalModeSpec {
+        m::Mode {
             skip_spaces: true,
-            newline_trans: m::ModalTrans {
-                op: m::TransOp::Set,
-                mode: 0,
-                ret_mode: 0xff,
-            },
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["::"],
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    at_line_start: true,
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Section,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    body_class: m::BodyClass::NonSpace,
-                    quote_byte: 58,
-                    at_line_start: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["rem"],
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    at_line_start: true,
-                    require_space_or_eof: true,
-                    case_insensitive: true,
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 34,
-                    raw: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    body_class: m::BodyClass::BatPercent,
-                    quote_byte: 37,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["%"],
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    quote_byte: 33,
-                    close_byte: 33,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["!"],
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["&", "|"],
-                    emit: TokenKind::Operator,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["@"],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[">", "<", "="],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["("],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[")"],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[".", ","],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    table_idx: 2,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            newline_trans: m::set(0),
+            rules: &[0, 1, 2, 16, 17, 18, 19, 20, 21, 9, 10, 22, 12, 23, 14, 28],
+            ..m::M
         },
-        m::ModalModeSpec {
+        m::Mode {
             skip_spaces: true,
-            newline_trans: m::ModalTrans {
-                op: m::TransOp::Set,
-                mode: 0,
-                ret_mode: 0xff,
-            },
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["::"],
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    at_line_start: true,
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Section,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    body_class: m::BodyClass::NonSpace,
-                    quote_byte: 58,
-                    at_line_start: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["rem"],
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    at_line_start: true,
-                    require_space_or_eof: true,
-                    case_insensitive: true,
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 34,
-                    raw: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    body_class: m::BodyClass::BatPercent,
-                    quote_byte: 37,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["%"],
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    quote_byte: 33,
-                    close_byte: 33,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["!"],
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["&", "|"],
-                    emit: TokenKind::Operator,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["@"],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[">", "<", "="],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["("],
-                    emit: TokenKind::Punctuation,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[")"],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[".", ","],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    word_trans: &[m::WordTrans {
-                        word: "in",
-                        trans: m::ModalTrans {
-                            op: m::TransOp::Set,
-                            mode: 5,
-                            ret_mode: 0xff,
-                        },
-                    }],
-                    table_idx: 3,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            newline_trans: m::set(0),
+            rules: &[0, 1, 2, 16, 17, 18, 19, 20, 21, 9, 10, 22, 12, 23, 14, 29],
+            ..m::M
         },
-        m::ModalModeSpec {
+        m::Mode {
             skip_spaces: true,
-            newline_trans: m::ModalTrans {
-                op: m::TransOp::Set,
-                mode: 0,
-                ret_mode: 0xff,
-            },
-            rules: &[
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["::"],
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    at_line_start: true,
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Section,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    body_class: m::BodyClass::NonSpace,
-                    quote_byte: 58,
-                    at_line_start: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::CommentEol,
-                    lits: &["rem"],
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 1,
-                        ret_mode: 0xff,
-                    },
-                    at_line_start: true,
-                    require_space_or_eof: true,
-                    case_insensitive: true,
-                    emit_todo: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Quoted,
-                    emit: TokenKind::String,
-                    quote_byte: 34,
-                    raw: true,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    body_class: m::BodyClass::BatPercent,
-                    quote_byte: 37,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["%"],
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Prefixed,
-                    emit: TokenKind::Variable,
-                    quote_byte: 33,
-                    close_byte: 33,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["!"],
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Number,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["&", "|"],
-                    emit: TokenKind::Operator,
-                    trans: m::ModalTrans {
-                        op: m::TransOp::Set,
-                        mode: 0,
-                        ret_mode: 0xff,
-                    },
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["@"],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[">", "<", "="],
-                    emit: TokenKind::Operator,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &["("],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[")"],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Lit,
-                    lits: &[".", ","],
-                    emit: TokenKind::Punctuation,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-                m::ModalRuleSpec {
-                    kind: m::RuleKind::Word,
-                    word_trans: &[m::WordTrans {
-                        word: "do",
-                        trans: m::ModalTrans {
-                            op: m::TransOp::Set,
-                            mode: 0,
-                            ret_mode: 0xff,
-                        },
-                    }],
-                    table_idx: 4,
-                    ..m::ModalRuleSpec::DEFAULT
-                },
-            ],
-            ..m::ModalModeSpec::DEFAULT
+            newline_trans: m::set(0),
+            rules: &[0, 1, 2, 16, 17, 18, 19, 20, 21, 9, 10, 22, 30, 23, 14, 31],
+            ..m::M
         },
     ],
 };
