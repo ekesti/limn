@@ -50,7 +50,7 @@ pub fn scan_c_preprocessor(
         e.emit(pos, pos + 1, TokenKind::Keyword);
     }
     if cur < end {
-        e.embed_grammar(src, cur, end, Some(self_grammar), TokenKind::Plain);
+        e.embed(src, cur, end, Some(self_grammar), TokenKind::Plain);
     }
     Some(end)
 }

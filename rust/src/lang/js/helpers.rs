@@ -260,7 +260,8 @@ pub fn try_js_slash_regex(src: &str, pos: usize, e: &mut Emitter<'_>) -> Option<
             while i < n && is_regex_flag_byte(bytes[i]) {
                 i += 1;
             }
-            e.embed(src, pos, i, "regex", TokenKind::String);
+            let g = e.lookup("regex");
+            e.embed(src, pos, i, g, TokenKind::String);
             return Some(i);
         }
         i += 1;
@@ -340,7 +341,7 @@ pub fn try_jsx_tag(
             cur.pos += 1;
             let closed = cur.scan_balanced(b'{', b'}', true);
             let expr_end = if closed { cur.pos - 1 } else { cur.pos };
-            e.embed_grammar(
+            e.embed(
                 src,
                 open_pos + 1,
                 expr_end,
@@ -383,7 +384,7 @@ pub fn try_jsx_tag(
                 cur.pos += 1;
                 let closed = cur.scan_balanced(b'{', b'}', true);
                 let expr_end = if closed { cur.pos - 1 } else { cur.pos };
-                e.embed_grammar(
+                e.embed(
                     src,
                     open_pos + 1,
                     expr_end,

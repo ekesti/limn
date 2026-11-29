@@ -133,19 +133,13 @@ pub fn split_lines(src: &str, tokens: &[Token]) -> Vec<Vec<Token>> {
         let mut cur = (tok.start as usize).min(bytes.len());
         let end = (tok.end as usize).min(bytes.len());
         while cur < end {
-            let mut rel = None;
-            for (idx, &b) in bytes[cur..end].iter().enumerate() {
-                if b == b'\n' {
-                    rel = Some(cur + idx);
-                    break;
-                }
-            }
-            let Some(nl) = rel else {
+            let Some(rel) = crate::cursor::find_byte(&bytes[cur..end], b'\n') else {
                 if let Some(last) = lines.last_mut() {
                     last.push(Token::new(cur as u32, end as u32, tok.kind));
                 }
                 break;
             };
+            let nl = cur + rel;
             if nl > cur
                 && let Some(last) = lines.last_mut()
             {

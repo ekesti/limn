@@ -97,11 +97,11 @@ fn scan_http(src: &str, e: &mut Emitter<'_>) {
                 let body_start = end + 1;
                 let trimmed = src[body_start..].trim();
                 if trimmed.starts_with('{') || trimmed.starts_with('[') {
-                    e.embed_grammar(src, body_start, n, json_opt(), TokenKind::Plain);
+                    e.embed(src, body_start, n, json_opt(), TokenKind::Plain);
                 } else if trimmed.starts_with("<!DOCTYPE") || trimmed.starts_with("<html") {
-                    e.embed_grammar(src, body_start, n, html_opt(), TokenKind::Plain);
+                    e.embed(src, body_start, n, html_opt(), TokenKind::Plain);
                 } else if trimmed.starts_with('<') {
-                    e.embed_grammar(src, body_start, n, xml_opt(), TokenKind::Plain);
+                    e.embed(src, body_start, n, xml_opt(), TokenKind::Plain);
                 }
             }
             return;

@@ -6,7 +6,7 @@ use crate::{Token, TokenKind};
 const MAX_EMBED_DEPTH: usize = 16;
 const SINK_BUF_SIZE: usize = 128;
 
-type ScanFn = Arc<dyn Fn(&str, &mut Emitter<'_>) + Send + Sync>;
+type ScanFn = Box<dyn Fn(&str, &mut Emitter<'_>) + Send + Sync>;
 
 struct GrammarInner {
     name: String,
@@ -29,7 +29,7 @@ impl Grammar {
         Self(Arc::new(GrammarInner {
             name: name.to_ascii_lowercase(),
             aliases: aliases.iter().map(|s| (*s).to_owned()).collect(),
-            scan: Arc::new(scan),
+            scan: Box::new(scan),
         }))
     }
 
@@ -175,22 +175,13 @@ impl Registry {
 trait SinkOps {
     fn can_stop_early(&self) -> bool;
     fn flush(&mut self, tokens: &[Token]) -> bool;
-    fn lookup_grammar(&self, name: &str) -> Option<Grammar>;
 }
 
-fn lookup_in_registry(reg: Option<&Registry>, name: &str) -> Option<Grammar> {
-    if name.is_empty() {
-        return None;
-    }
-    reg.and_then(|r| r.lookup(name).cloned())
-}
-
-struct VecHost<'r, 'v> {
-    reg: Option<&'r Registry>,
+struct VecHost<'v> {
     dst: &'v mut Vec<Token>,
 }
 
-impl SinkOps for VecHost<'_, '_> {
+impl SinkOps for VecHost<'_> {
     fn can_stop_early(&self) -> bool {
         false
     }
@@ -199,18 +190,13 @@ impl SinkOps for VecHost<'_, '_> {
         self.dst.extend_from_slice(tokens);
         false
     }
-
-    fn lookup_grammar(&self, name: &str) -> Option<Grammar> {
-        lookup_in_registry(self.reg, name)
-    }
 }
 
-struct EachHost<'r, F> {
-    reg: Option<&'r Registry>,
+struct EachHost<F> {
     f: F,
 }
 
-impl<F: FnMut(Token)> SinkOps for EachHost<'_, F> {
+impl<F: FnMut(Token)> SinkOps for EachHost<F> {
     fn can_stop_early(&self) -> bool {
         false
     }
@@ -221,18 +207,13 @@ impl<F: FnMut(Token)> SinkOps for EachHost<'_, F> {
         }
         false
     }
-
-    fn lookup_grammar(&self, name: &str) -> Option<Grammar> {
-        lookup_in_registry(self.reg, name)
-    }
 }
 
-struct WhileHost<'r, F> {
-    reg: Option<&'r Registry>,
+struct WhileHost<F> {
     f: F,
 }
 
-impl<F: FnMut(Token) -> bool> SinkOps for WhileHost<'_, F> {
+impl<F: FnMut(Token) -> bool> SinkOps for WhileHost<F> {
     fn can_stop_early(&self) -> bool {
         true
     }
@@ -244,10 +225,6 @@ impl<F: FnMut(Token) -> bool> SinkOps for WhileHost<'_, F> {
             }
         }
         false
-    }
-
-    fn lookup_grammar(&self, name: &str) -> Option<Grammar> {
-        lookup_in_registry(self.reg, name)
     }
 }
 
@@ -300,45 +277,13 @@ impl SinkCore {
         }
 
         if abs_start > self.last_end {
-            let gap_start = self.last_end;
-            let gap_kind = self.default_kind;
-            if self.has_pending {
-                if self.pending.kind == gap_kind && self.pending.end == gap_start {
-                    self.pending.end = abs_start;
-                } else {
-                    self.buf[self.n] = self.pending;
-                    self.n += 1;
-                    if self.n == SINK_BUF_SIZE {
-                        self.flush_buf(ops);
-                        if self.stop {
-                            return;
-                        }
-                    }
-                    self.pending = Token::new(gap_start, abs_start, gap_kind);
-                }
-            } else {
-                self.pending = Token::new(gap_start, abs_start, gap_kind);
-                self.has_pending = true;
+            self.push_token(ops, Token::new(self.last_end, abs_start, self.default_kind));
+            if self.stop {
+                return;
             }
         }
 
-        if self.has_pending {
-            if self.pending.kind == kind && self.pending.end == abs_start {
-                self.pending.end = abs_end;
-                self.last_end = abs_end;
-                return;
-            }
-            self.buf[self.n] = self.pending;
-            self.n += 1;
-            if self.n == SINK_BUF_SIZE {
-                self.flush_buf(ops);
-                if self.stop {
-                    return;
-                }
-            }
-        }
-        self.pending = Token::new(abs_start, abs_end, kind);
-        self.has_pending = true;
+        self.push_token(ops, Token::new(abs_start, abs_end, kind));
         self.last_end = abs_end;
     }
 
@@ -361,6 +306,7 @@ impl SinkCore {
         }
     }
 
+    #[inline(always)]
     fn push_token(&mut self, ops: &mut dyn SinkOps, tok: Token) {
         if self.has_pending {
             if self.pending.kind == tok.kind && self.pending.end == tok.start {
@@ -412,11 +358,12 @@ impl SinkCore {
 pub struct Emitter<'a> {
     core: &'a mut SinkCore,
     ops: &'a mut dyn SinkOps,
+    reg: Option<&'a Registry>,
     base: u32,
     limit: u32,
 }
 
-impl Emitter<'_> {
+impl<'a> Emitter<'a> {
     /// Returns `true` if the consumer requested early termination (from
     /// [`each_token_while`]).
     #[must_use]
@@ -441,56 +388,25 @@ impl Emitter<'_> {
         }
     }
 
-    /// Delegates `src[start..end]` to the named language in the active
-    /// [`Registry`].
+    /// Looks up a language grammar in the active [`Registry`] by canonical
+    /// name or alias.
+    #[must_use]
+    pub fn lookup(&self, name: &str) -> Option<&'a Grammar> {
+        if name.is_empty() {
+            return None;
+        }
+        self.reg.and_then(|r| r.lookup(name))
+    }
+
+    /// Delegates `src[start..end]` to `grammar`, emitting `fallback_kind` for
+    /// unmatched gaps, missing grammars, or nesting beyond the depth limit.
     pub fn embed(
         &mut self,
         src: &str,
         start: usize,
         end: usize,
-        lang_name: &str,
-        fallback_kind: TokenKind,
-    ) {
-        let g = self.ops.lookup_grammar(lang_name);
-        self.embed_grammar(src, start, end, g.as_ref(), fallback_kind);
-    }
-
-    /// Delegates `src[start..end]` to `grammar` with `default_kind` for
-    /// unmatched gaps.
-    pub fn embed_grammar(
-        &mut self,
-        src: &str,
-        start: usize,
-        end: usize,
         grammar: Option<&Grammar>,
-        default_kind: TokenKind,
-    ) {
-        self.embed_with(src, start, end, default_kind, |sub, child| {
-            if let Some(g) = grammar {
-                g.scan_into(sub, child);
-            }
-        });
-    }
-
-    /// Delegates `src[start..end]` to a custom sub-scanner closure.
-    pub fn embed_func(
-        &mut self,
-        src: &str,
-        start: usize,
-        end: usize,
-        scan: impl FnOnce(&str, &mut Emitter<'_>),
-        default_kind: TokenKind,
-    ) {
-        self.embed_with(src, start, end, default_kind, scan);
-    }
-
-    fn embed_with(
-        &mut self,
-        src: &str,
-        start: usize,
-        end: usize,
-        default_kind: TokenKind,
-        scan: impl FnOnce(&str, &mut Emitter<'_>),
+        fallback_kind: TokenKind,
     ) {
         let end = end.min(src.len());
         if self.core.stop || start >= end {
@@ -503,32 +419,34 @@ impl Emitter<'_> {
         }
 
         self.core.fill_gap(self.ops, abs_start);
-        if self.core.depth >= MAX_EMBED_DEPTH {
-            self.core
-                .emit_raw(self.ops, abs_start, abs_end, default_kind);
-            self.core.last_end = abs_end;
-            return;
-        }
-
-        let prev_kind = self.core.default_kind;
-        self.core.default_kind = default_kind;
-        self.core.depth += 1;
+        if let Some(g) = grammar
+            && self.core.depth < MAX_EMBED_DEPTH
         {
-            let mut child = Emitter {
-                core: self.core,
-                ops: self.ops,
-                base: abs_start,
-                limit: abs_end,
-            };
-            scan(&src[start..end], &mut child);
+            let prev_kind = self.core.default_kind;
+            self.core.default_kind = fallback_kind;
+            self.core.depth += 1;
+            {
+                let mut child = Emitter {
+                    core: self.core,
+                    ops: self.ops,
+                    reg: self.reg,
+                    base: abs_start,
+                    limit: abs_end,
+                };
+                g.scan_into(&src[start..end], &mut child);
+            }
+            self.core.depth -= 1;
+            self.core.fill_gap(self.ops, abs_end);
+            self.core.default_kind = prev_kind;
+        } else {
+            self.core
+                .emit_raw(self.ops, abs_start, abs_end, fallback_kind);
+            self.core.last_end = abs_end;
         }
-        self.core.depth -= 1;
-        self.core.fill_gap(self.ops, abs_end);
-        self.core.default_kind = prev_kind;
     }
 }
 
-fn run_scan<O: SinkOps>(src: &str, grammar: Option<&Grammar>, mut host: O) {
+fn run_scan<O: SinkOps>(src: &str, grammar: Option<&Grammar>, reg: Option<&Registry>, mut host: O) {
     if src.is_empty() || src.len() > u32::MAX as usize {
         return;
     }
@@ -537,6 +455,7 @@ fn run_scan<O: SinkOps>(src: &str, grammar: Option<&Grammar>, mut host: O) {
         let mut root = Emitter {
             core: &mut core,
             ops: &mut host,
+            reg,
             base: 0,
             limit: src.len() as u32,
         };
@@ -559,7 +478,7 @@ pub fn each_token(
     if src.is_empty() {
         return;
     }
-    run_scan(src, grammar, EachHost { reg, f });
+    run_scan(src, grammar, reg, EachHost { f });
 }
 
 /// Streams tokens while `f` returns `true`, allowing early termination.
@@ -572,7 +491,7 @@ pub fn each_token_while(
     if src.is_empty() {
         return;
     }
-    run_scan(src, grammar, WhileHost { reg, f });
+    run_scan(src, grammar, reg, WhileHost { f });
 }
 
 /// Appends tokens for `src` onto `dst`. Reusing `dst` across calls avoids
@@ -586,7 +505,7 @@ pub fn tokenize_into(
     if src.is_empty() {
         return;
     }
-    run_scan(src, grammar, VecHost { reg, dst });
+    run_scan(src, grammar, reg, VecHost { dst });
 }
 
 /// Tokenizes `src` into a newly allocated `Vec<Token>`.

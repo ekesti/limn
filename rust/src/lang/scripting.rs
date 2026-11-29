@@ -132,7 +132,7 @@ fn try_nix_custom(src: &str, pos: usize, e: &mut Emitter<'_>) -> Option<usize> {
                 let mut cur = Cursor { src, pos: i + 2 };
                 let closed = cur.scan_balanced(b'{', b'}', true);
                 let expr_end = if closed { cur.pos - 1 } else { cur.pos };
-                e.embed_grammar(
+                e.embed(
                     src,
                     i + 2,
                     expr_end,

@@ -155,7 +155,7 @@ fn scan_html_tag(src: &str, pos: usize, cfg: MarkupConfig, e: &mut Emitter<'_>) 
             cur.pos += 1;
             let closed = cur.scan_balanced(b'{', b'}', true);
             let expr_end = if closed { cur.pos - 1 } else { cur.pos };
-            e.embed_grammar(
+            e.embed(
                 src,
                 open_pos + 1,
                 expr_end,
@@ -208,7 +208,7 @@ fn scan_html_tag(src: &str, pos: usize, cfg: MarkupConfig, e: &mut Emitter<'_>) 
                     cur.pos += 1;
                     let closed = cur.scan_balanced(b'{', b'}', true);
                     let expr_end = if closed { cur.pos - 1 } else { cur.pos };
-                    e.embed_grammar(
+                    e.embed(
                         src,
                         open_pos + 1,
                         expr_end,
@@ -259,10 +259,10 @@ fn scan_html_tag(src: &str, pos: usize, cfg: MarkupConfig, e: &mut Emitter<'_>) 
         if let Some((close_tag, sub)) = embedded {
             let body_start = cur.pos;
             if let Some(close_start) = find_closing_tag_fold(bytes, body_start, close_tag) {
-                e.embed_grammar(src, body_start, close_start, sub, TokenKind::Plain);
+                e.embed(src, body_start, close_start, sub, TokenKind::Plain);
                 return close_start;
             }
-            e.embed_grammar(src, body_start, n, sub, TokenKind::Plain);
+            e.embed(src, body_start, n, sub, TokenKind::Plain);
             return n;
         }
     }
@@ -289,7 +289,7 @@ fn scan_markup(src: &str, cfg: MarkupConfig, e: &mut Emitter<'_>) {
         }
         if let Some(close_idx) = find_bytes(&bytes[body_start..], b"\n---") {
             let body_end = body_start + close_idx + 1;
-            e.embed_grammar(
+            e.embed(
                 src,
                 body_start,
                 body_end,
@@ -299,7 +299,7 @@ fn scan_markup(src: &str, cfg: MarkupConfig, e: &mut Emitter<'_>) {
             e.emit(body_end, body_end + 3, TokenKind::Section);
             i = body_end + 3;
         } else {
-            e.embed_grammar(src, body_start, n, ts_grammar_opt(), TokenKind::Plain);
+            e.embed(src, body_start, n, ts_grammar_opt(), TokenKind::Plain);
             return;
         }
     }
@@ -311,7 +311,7 @@ fn scan_markup(src: &str, cfg: MarkupConfig, e: &mut Emitter<'_>) {
                 e.emit(i, i + 2, TokenKind::Punctuation);
                 let expr_start = i + 2;
                 let expr_end = expr_start + close_idx;
-                e.embed_grammar(
+                e.embed(
                     src,
                     expr_start,
                     expr_end,
@@ -338,13 +338,13 @@ fn scan_markup(src: &str, cfg: MarkupConfig, e: &mut Emitter<'_>) {
                     kw_end += 1;
                 }
                 e.emit(kw_start, kw_end, TokenKind::Keyword);
-                e.embed_grammar(src, kw_end, expr_end, js_grammar_opt(), TokenKind::Plain);
+                e.embed(src, kw_end, expr_end, js_grammar_opt(), TokenKind::Plain);
                 if closed {
                     e.emit(expr_end, cur.pos, TokenKind::Punctuation);
                 }
             } else {
                 e.emit(i, i + 1, TokenKind::Punctuation);
-                e.embed_grammar(src, i + 1, expr_end, js_grammar_opt(), TokenKind::Plain);
+                e.embed(src, i + 1, expr_end, js_grammar_opt(), TokenKind::Plain);
                 if closed {
                     e.emit(expr_end, cur.pos, TokenKind::Punctuation);
                 }

@@ -246,7 +246,8 @@ fn scan_markdown(src: &str, e: &mut Emitter<'_>) {
                 find_fence_close(bytes, body_start, fence_char, fence_len);
             if body_end > body_start {
                 if !lang_name.is_empty() {
-                    e.embed(src, body_start, body_end, lang_name, TokenKind::Plain);
+                    let g = e.lookup(lang_name);
+                    e.embed(src, body_start, body_end, g, TokenKind::Plain);
                 } else {
                     e.emit(body_start, body_end, TokenKind::Plain);
                 }
