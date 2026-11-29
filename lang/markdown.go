@@ -2,15 +2,11 @@ package lang
 
 import (
 	"strings"
-	"sync"
 
 	"github.com/ekesti/limn"
 )
 
-var (
-	mdOnce sync.Once
-	mdGram *limn.Grammar
-)
+var mdGram onceGrammar
 
 func firstWord(s string) string {
 	i := 0
@@ -233,7 +229,7 @@ func scanMarkdown(src string, e *limn.Emitter) {
 			bodyEnd, closeStart, closeEnd := findFenceClose(src, bodyStart, fenceChar, fenceLen)
 			if bodyEnd > bodyStart {
 				if langName != "" {
-					e.Embed(src, bodyStart, bodyEnd, langName, limn.Plain)
+					e.Embed(src, bodyStart, bodyEnd, e.Lookup(langName), limn.Plain)
 				} else {
 					e.Emit(bodyStart, bodyEnd, limn.Plain)
 				}
@@ -265,8 +261,7 @@ func scanMarkdown(src string, e *limn.Emitter) {
 
 // Markdown returns the Markdown grammar (including fenced code block embedding).
 func Markdown() *limn.Grammar {
-	mdOnce.Do(func() {
-		mdGram = limn.NewGrammar("md", scanMarkdown, "markdown")
+	return mdGram.get(func() *limn.Grammar {
+		return limn.NewGrammar("md", scanMarkdown, "markdown")
 	})
-	return mdGram
 }

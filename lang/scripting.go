@@ -2,19 +2,14 @@ package lang
 
 import (
 	"strings"
-	"sync"
 
 	"github.com/ekesti/limn"
 	"github.com/ekesti/limn/cursor"
-	"github.com/ekesti/limn/internal/machine"
 )
 
-var (
-	rbOnce, luaOnce, nixOnce sync.Once
-	rbGram, luaGram, nixGram *limn.Grammar
-)
+var rbGram, luaGram, nixGram onceGrammar
 
-func tryRubyCustom(src string, pos int, lineStart bool, e *limn.Emitter) machine.StepResult {
+func tryRubyCustom(src string, pos int, lineStart bool, e *limn.Emitter) int {
 	n := len(src)
 	if lineStart && strings.HasPrefix(src[pos:], "=begin") {
 		end := pos + 6
@@ -29,23 +24,23 @@ func tryRubyCustom(src string, pos int, lineStart bool, e *limn.Emitter) machine
 			end = n
 		}
 		e.Emit(pos, end, limn.Comment)
-		return machine.StepResult{End: end, OK: true}
+		return end
 	}
 	if src[pos] == ':' && pos+1 < n && isIdentStartByte(src[pos+1]) {
 		if pos > 0 && isIdentByte(src[pos-1]) {
-			return machine.StepResult{}
+			return 0
 		}
 		if src[pos+1] == ':' {
-			return machine.StepResult{}
+			return 0
 		}
 		end := pos + 2
 		for end < n && (isIdentByte(src[end]) || src[end] == '?' || src[end] == '!') {
 			end++
 		}
 		e.Emit(pos, end, limn.Constant)
-		return machine.StepResult{End: end, OK: true}
+		return end
 	}
-	return machine.StepResult{}
+	return 0
 }
 
 func scanLuaLongBracket(src string, bodyStart, eq int) int {
@@ -56,7 +51,7 @@ func scanLuaLongBracket(src string, bodyStart, eq int) int {
 	return len(src)
 }
 
-func tryLuaCustom(src string, pos int, _ bool, e *limn.Emitter) machine.StepResult {
+func tryLuaCustom(src string, pos int, _ bool, e *limn.Emitter) int {
 	if strings.HasPrefix(src[pos:], "--[") {
 		eq := 0
 		p := pos + 3
@@ -67,7 +62,7 @@ func tryLuaCustom(src string, pos int, _ bool, e *limn.Emitter) machine.StepResu
 		if p < len(src) && src[p] == '[' {
 			end := scanLuaLongBracket(src, p+1, eq)
 			cursor.EmitCommentWithTodo(src, pos, end, e)
-			return machine.StepResult{End: end, OK: true}
+			return end
 		}
 	}
 	if src[pos] == '[' {
@@ -80,17 +75,17 @@ func tryLuaCustom(src string, pos int, _ bool, e *limn.Emitter) machine.StepResu
 		if p < len(src) && src[p] == '[' {
 			end := scanLuaLongBracket(src, p+1, eq)
 			e.Emit(pos, end, limn.String)
-			return machine.StepResult{End: end, OK: true}
+			return end
 		}
 	}
-	return machine.StepResult{}
+	return 0
 }
 
 func isNixPathByte(c byte) bool {
 	return isIdentByte(c) || c == '/' || c == '.' || c == '-' || c == '+'
 }
 
-func tryNixCustom(src string, pos int, _ bool, e *limn.Emitter) machine.StepResult {
+func tryNixCustom(src string, pos int, _ bool, e *limn.Emitter) int {
 	n := len(src)
 	if src[pos] == '\'' && pos+1 < n && src[pos+1] == '\'' {
 		i := pos + 2
@@ -121,7 +116,7 @@ func tryNixCustom(src string, pos int, _ bool, e *limn.Emitter) machine.StepResu
 				}
 				i += 2
 				e.Emit(segStart, i, limn.String)
-				return machine.StepResult{End: i, OK: true}
+				return i
 			}
 			if src[i] == '$' && i+1 < n && src[i+1] == '{' {
 				if i > segStart {
@@ -134,7 +129,7 @@ func tryNixCustom(src string, pos int, _ bool, e *limn.Emitter) machine.StepResu
 				if closed {
 					exprEnd--
 				}
-				e.EmbedGrammar(src, i+2, exprEnd, Nix(), limn.Plain)
+				e.Embed(src, i+2, exprEnd, Nix(), limn.Plain)
 				if closed {
 					e.Emit(exprEnd, cur.Pos, limn.Keyword)
 				}
@@ -145,7 +140,7 @@ func tryNixCustom(src string, pos int, _ bool, e *limn.Emitter) machine.StepResu
 			i++
 		}
 		e.Emit(segStart, n, limn.String)
-		return machine.StepResult{End: n, OK: true}
+		return n
 	}
 
 	if src[pos] == '<' && pos+1 < n && isIdentStartByte(src[pos+1]) {
@@ -155,7 +150,7 @@ func tryNixCustom(src string, pos int, _ bool, e *limn.Emitter) machine.StepResu
 		}
 		if end < n && src[end] == '>' {
 			e.Emit(pos, end+1, limn.String)
-			return machine.StepResult{End: end + 1, OK: true}
+			return end + 1
 		}
 	}
 
@@ -168,33 +163,30 @@ func tryNixCustom(src string, pos int, _ bool, e *limn.Emitter) machine.StepResu
 		}
 		if end > pos+1 && strings.IndexByte(src[pos:end], '/') >= 0 {
 			e.Emit(pos, end, limn.String)
-			return machine.StepResult{End: end, OK: true}
+			return end
 		}
 	}
 
-	return machine.StepResult{}
+	return 0
 }
 
 // Ruby returns the Ruby grammar.
 func Ruby() *limn.Grammar {
-	rbOnce.Do(func() {
-		rbGram = buildCodeGrammar(specRb, machine.CustomRule("=:", tryRubyCustom))
+	return rbGram.get(func() *limn.Grammar {
+		return buildCodeGrammar(specRb, customHook{leadBytes: "=:", scan: tryRubyCustom})
 	})
-	return rbGram
 }
 
 // Lua returns the Lua grammar.
 func Lua() *limn.Grammar {
-	luaOnce.Do(func() {
-		luaGram = buildCodeGrammar(specLua, machine.CustomRule("-[", tryLuaCustom))
+	return luaGram.get(func() *limn.Grammar {
+		return buildCodeGrammar(specLua, customHook{leadBytes: "-[", scan: tryLuaCustom})
 	})
-	return luaGram
 }
 
 // Nix returns the Nix expression grammar.
 func Nix() *limn.Grammar {
-	nixOnce.Do(func() {
-		nixGram = buildCodeGrammar(specNix, machine.CustomRule("'<./", tryNixCustom))
+	return nixGram.get(func() *limn.Grammar {
+		return buildCodeGrammar(specNix, customHook{leadBytes: "'<./", scan: tryNixCustom})
 	})
-	return nixGram
 }

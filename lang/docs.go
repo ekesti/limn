@@ -2,7 +2,6 @@ package lang
 
 import (
 	"strings"
-	"sync"
 	"unicode/utf8"
 
 	"github.com/ekesti/limn"
@@ -10,8 +9,7 @@ import (
 )
 
 var (
-	texOnce, typstOnce, mermaidOnce sync.Once
-	texGram, typstGram, mermaidGram *limn.Grammar
+	texGram, typstGram, mermaidGram onceGrammar
 
 	texWords = limn.NewWordTable(false,
 		limn.WordGroup{
@@ -496,24 +494,21 @@ func scanMermaid(src string, e *limn.Emitter) {
 
 // Tex returns the TeX / LaTeX grammar.
 func Tex() *limn.Grammar {
-	texOnce.Do(func() {
-		texGram = limn.NewGrammar("tex", scanTex, "latex")
+	return texGram.get(func() *limn.Grammar {
+		return limn.NewGrammar("tex", scanTex, "latex")
 	})
-	return texGram
 }
 
 // Typst returns the Typst markup grammar.
 func Typst() *limn.Grammar {
-	typstOnce.Do(func() {
-		typstGram = limn.NewGrammar("typst", scanTypst, "typ")
+	return typstGram.get(func() *limn.Grammar {
+		return limn.NewGrammar("typst", scanTypst, "typ")
 	})
-	return typstGram
 }
 
 // Mermaid returns the Mermaid diagram grammar.
 func Mermaid() *limn.Grammar {
-	mermaidOnce.Do(func() {
-		mermaidGram = limn.NewGrammar("mermaid", scanMermaid, "mmd")
+	return mermaidGram.get(func() *limn.Grammar {
+		return limn.NewGrammar("mermaid", scanMermaid, "mmd")
 	})
-	return mermaidGram
 }

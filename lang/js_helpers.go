@@ -3,7 +3,6 @@ package lang
 import (
 	"github.com/ekesti/limn"
 	"github.com/ekesti/limn/cursor"
-	"github.com/ekesti/limn/internal/machine"
 )
 
 func isJSControlFlowWithParen(w string) bool {
@@ -235,17 +234,17 @@ func isRegexFlagByte(ch byte) bool {
 	return false
 }
 
-func tryJSSlashRegex(src string, pos int, valState machine.StateID, e *limn.Emitter) machine.StepResult {
+func tryJSSlashRegex(src string, pos int, e *limn.Emitter) int {
 	n := len(src)
 	i := pos + 1
 	if i >= n || src[i] == '/' || src[i] == '*' || src[i] == '\n' {
-		return machine.StepResult{}
+		return 0
 	}
 	inClass := false
 	for i < n {
 		ch := src[i]
 		if ch == '\n' {
-			return machine.StepResult{}
+			return 0
 		}
 		if ch == '\\' {
 			i += 2
@@ -266,32 +265,32 @@ func tryJSSlashRegex(src string, pos int, valState machine.StateID, e *limn.Emit
 			for i < n && isRegexFlagByte(src[i]) {
 				i++
 			}
-			e.Embed(src, pos, i, "regex", limn.String)
-			return machine.StepResult{End: i, Action: machine.Swap, Target: valState, OK: true}
+			e.Embed(src, pos, i, e.Lookup("regex"), limn.String)
+			return i
 		}
 		i++
 	}
-	return machine.StepResult{}
+	return 0
 }
 
-func tryJSXTag(src string, pos int, valState machine.StateID, exprLang *limn.Grammar, e *limn.Emitter) machine.StepResult {
+func tryJSXTag(src string, pos int, exprLang *limn.Grammar, e *limn.Emitter) int {
 	n := len(src)
 	if pos+1 >= n {
-		return machine.StepResult{}
+		return 0
 	}
 	next := src[pos+1]
 	// Opening `<Tag`, closing `</Tag>`, or fragment `<>` / `</>`.
 	if next != '>' && next != '/' && !isIdentStartByte(next) && next != '$' {
-		return machine.StepResult{}
+		return 0
 	}
 	cur := cursor.Cursor{Src: src, Pos: pos}
 	if cur.HasPrefix("<>") {
 		e.Emit(pos, pos+2, limn.Punctuation)
-		return machine.StepResult{End: pos + 2, Action: machine.Swap, Target: valState, OK: true}
+		return pos + 2
 	}
 	if cur.HasPrefix("</>") {
 		e.Emit(pos, pos+3, limn.Punctuation)
-		return machine.StepResult{End: pos + 3, Action: machine.Swap, Target: valState, OK: true}
+		return pos + 3
 	}
 	isClose := false
 	if next == '/' {
@@ -307,7 +306,7 @@ func tryJSXTag(src string, pos int, valState machine.StateID, exprLang *limn.Gra
 		cur.Pos++
 	}
 	if cur.Pos == nameStart {
-		return machine.StepResult{}
+		return 0
 	}
 	name := src[nameStart:cur.Pos]
 	if name[0] >= 'A' && name[0] <= 'Z' {
@@ -319,23 +318,23 @@ func tryJSXTag(src string, pos int, valState machine.StateID, exprLang *limn.Gra
 		cur.SkipWhitespace()
 		if cur.Peek() == '>' {
 			e.Emit(cur.Pos, cur.Pos+1, limn.Punctuation)
-			return machine.StepResult{End: cur.Pos + 1, Action: machine.Swap, Target: valState, OK: true}
+			return cur.Pos + 1
 		}
-		return machine.StepResult{End: cur.Pos, Action: machine.Swap, Target: valState, OK: true}
+		return cur.Pos
 	}
 
 	for cur.Pos < n {
 		cur.SkipWhitespace()
 		if cur.EOF() {
-			return machine.StepResult{End: cur.Pos, Action: machine.Swap, Target: valState, OK: true}
+			return cur.Pos
 		}
 		if cur.HasPrefix("/>") {
 			e.Emit(cur.Pos, cur.Pos+2, limn.Punctuation)
-			return machine.StepResult{End: cur.Pos + 2, Action: machine.Swap, Target: valState, OK: true}
+			return cur.Pos + 2
 		}
 		if cur.Peek() == '>' {
 			e.Emit(cur.Pos, cur.Pos+1, limn.Punctuation)
-			return machine.StepResult{End: cur.Pos + 1, Action: machine.Swap, Target: valState, OK: true}
+			return cur.Pos + 1
 		}
 		if cur.Peek() == '{' {
 			openPos := cur.Pos
@@ -346,7 +345,7 @@ func tryJSXTag(src string, pos int, valState machine.StateID, exprLang *limn.Gra
 			if closed {
 				exprEnd--
 			}
-			e.EmbedGrammar(src, openPos+1, exprEnd, exprLang, limn.Plain)
+			e.Embed(src, openPos+1, exprEnd, exprLang, limn.Plain)
 			if closed {
 				e.Emit(exprEnd, cur.Pos, limn.Punctuation)
 			}
@@ -383,11 +382,11 @@ func tryJSXTag(src string, pos int, valState machine.StateID, exprLang *limn.Gra
 			if closed {
 				exprEnd--
 			}
-			e.EmbedGrammar(src, openPos+1, exprEnd, exprLang, limn.Plain)
+			e.Embed(src, openPos+1, exprEnd, exprLang, limn.Plain)
 			if closed {
 				e.Emit(exprEnd, cur.Pos, limn.Punctuation)
 			}
 		}
 	}
-	return machine.StepResult{End: cur.Pos, Action: machine.Swap, Target: valState, OK: true}
+	return cur.Pos
 }

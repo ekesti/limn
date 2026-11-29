@@ -2,16 +2,12 @@ package lang
 
 import (
 	"strings"
-	"sync"
 
 	"github.com/ekesti/limn"
 	"github.com/ekesti/limn/cursor"
 )
 
-var (
-	yamlOnce sync.Once
-	yamlGram *limn.Grammar
-)
+var yamlGram onceGrammar
 
 func looksLikeNumber(w string) bool {
 	if w == "" {
@@ -190,8 +186,7 @@ func scanYAML(src string, e *limn.Emitter) {
 
 // YAML returns the YAML grammar.
 func YAML() *limn.Grammar {
-	yamlOnce.Do(func() {
-		yamlGram = limn.NewGrammar("yaml", scanYAML, "yml")
+	return yamlGram.get(func() *limn.Grammar {
+		return limn.NewGrammar("yaml", scanYAML, "yml")
 	})
-	return yamlGram
 }

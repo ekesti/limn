@@ -2,15 +2,13 @@ package lang
 
 import (
 	"strings"
-	"sync"
 
 	"github.com/ekesti/limn"
 	"github.com/ekesti/limn/cursor"
 )
 
 var (
-	psOnce, batOnce, asmOnce, logOnce sync.Once
-	psGram, batGram, asmGram, logGram *limn.Grammar
+	psGram, batGram, asmGram, logGram onceGrammar
 
 	psWords = limn.NewWordTable(true, limn.WordGroup{
 		Kind:  limn.Keyword,
@@ -576,32 +574,28 @@ func scanLog(src string, e *limn.Emitter) {
 
 // PowerShell returns the PowerShell grammar.
 func PowerShell() *limn.Grammar {
-	psOnce.Do(func() {
-		psGram = limn.NewGrammar("powershell", scanPowerShell, "ps1", "pwsh")
+	return psGram.get(func() *limn.Grammar {
+		return limn.NewGrammar("powershell", scanPowerShell, "ps1", "pwsh")
 	})
-	return psGram
 }
 
 // Bat returns the Windows batch script grammar.
 func Bat() *limn.Grammar {
-	batOnce.Do(func() {
-		batGram = limn.NewGrammar("bat", scanBat, "cmd", "batch")
+	return batGram.get(func() *limn.Grammar {
+		return limn.NewGrammar("bat", scanBat, "cmd", "batch")
 	})
-	return batGram
 }
 
 // Asm returns the Assembly grammar (x86-64, ARM64, RISC-V).
 func Asm() *limn.Grammar {
-	asmOnce.Do(func() {
-		asmGram = limn.NewGrammar("asm", scanAsm, "s", "nasm", "assembly")
+	return asmGram.get(func() *limn.Grammar {
+		return limn.NewGrammar("asm", scanAsm, "s", "nasm", "assembly")
 	})
-	return asmGram
 }
 
 // Log returns the structured/plain log grammar.
 func Log() *limn.Grammar {
-	logOnce.Do(func() {
-		logGram = limn.NewGrammar("log", scanLog, "logs")
+	return logGram.get(func() *limn.Grammar {
+		return limn.NewGrammar("log", scanLog, "logs")
 	})
-	return logGram
 }

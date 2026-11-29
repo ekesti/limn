@@ -2,16 +2,12 @@ package lang
 
 import (
 	"strings"
-	"sync"
 
 	"github.com/ekesti/limn"
 	"github.com/ekesti/limn/cursor"
 )
 
-var (
-	cssOnce, scssOnce sync.Once
-	cssGram, scssGram *limn.Grammar
-)
+var cssGram, scssGram onceGrammar
 
 func isHexColor(s string) bool {
 	switch len(s) {
@@ -147,20 +143,18 @@ func scanStylesheet(src string, scss bool, e *limn.Emitter) {
 
 // CSS returns the CSS grammar.
 func CSS() *limn.Grammar {
-	cssOnce.Do(func() {
-		cssGram = limn.NewGrammar("css", func(src string, e *limn.Emitter) {
+	return cssGram.get(func() *limn.Grammar {
+		return limn.NewGrammar("css", func(src string, e *limn.Emitter) {
 			scanStylesheet(src, false, e)
 		})
 	})
-	return cssGram
 }
 
 // SCSS returns the SCSS / Sass / Less grammar.
 func SCSS() *limn.Grammar {
-	scssOnce.Do(func() {
-		scssGram = limn.NewGrammar("scss", func(src string, e *limn.Emitter) {
+	return scssGram.get(func() *limn.Grammar {
+		return limn.NewGrammar("scss", func(src string, e *limn.Emitter) {
 			scanStylesheet(src, true, e)
 		}, "sass", "less")
 	})
-	return scssGram
 }

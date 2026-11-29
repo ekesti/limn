@@ -142,18 +142,16 @@ func (e *Emitter) Emit(start, end int, kind TokenKind) {
 	}
 }
 
-// Embed delegates src[start:end] to the named language in the active Registry.
-// If the language is unavailable or nesting exceeds the limit, gaps default to fallbackKind.
-func (e *Emitter) Embed(src string, start, end int, langName string, fallbackKind TokenKind) {
-	var g *Grammar
-	if e.s.reg != nil && langName != "" {
-		g = e.s.reg.Lookup(langName)
+// Lookup finds a Grammar by canonical name or alias in the active Registry.
+func (e *Emitter) Lookup(name string) *Grammar {
+	if e.s.reg == nil || name == "" {
+		return nil
 	}
-	e.EmbedGrammar(src, start, end, g, fallbackKind)
+	return e.s.reg.Lookup(name)
 }
 
-// EmbedGrammar delegates src[start:end] to g with defaultKind for unmatched regions.
-func (e *Emitter) EmbedGrammar(src string, start, end int, g *Grammar, defaultKind TokenKind) {
+// Embed delegates src[start:end] to g with fallbackKind for unmatched gaps or nil/max-depth fallback.
+func (e *Emitter) Embed(src string, start, end int, g *Grammar, fallbackKind TokenKind) {
 	s := e.s
 	if s.stop || start >= end {
 		return
@@ -181,63 +179,18 @@ func (e *Emitter) EmbedGrammar(src string, start, end int, g *Grammar, defaultKi
 
 	s.fillGap(absStart)
 	if g == nil || g.scan == nil || s.depth >= maxEmbedDepth {
-		s.emitRaw(absStart, absEnd, defaultKind)
+		s.emitRaw(absStart, absEnd, fallbackKind)
 		s.lastEnd = absEnd
 		return
 	}
 
 	prevKind := s.defaultKind
-	s.defaultKind = defaultKind
+	s.defaultKind = fallbackKind
 	s.depth++
 	child := &s.frames[s.depth]
 	child.base = absStart
 	child.limit = absEnd
 	g.scan(src[start:end], child)
-	s.depth--
-	s.fillGap(absEnd)
-	s.defaultKind = prevKind
-}
-
-// EmbedFunc delegates src[start:end] to a custom sub-scanner function.
-func (e *Emitter) EmbedFunc(src string, start, end int, scan ScanFunc, defaultKind TokenKind) {
-	s := e.s
-	if s.stop || scan == nil || start >= end {
-		return
-	}
-	if start < 0 {
-		start = 0
-	}
-	if end > len(src) {
-		end = len(src)
-	}
-	if start >= end {
-		return
-	}
-	absStart := e.base + uint32(start)
-	absEnd := e.base + uint32(end)
-	if absEnd > e.limit {
-		absEnd = e.limit
-	}
-	if absStart < s.lastEnd {
-		absStart = s.lastEnd
-	}
-	if absStart >= absEnd {
-		return
-	}
-
-	s.fillGap(absStart)
-	if s.depth >= maxEmbedDepth {
-		s.emitRaw(absStart, absEnd, defaultKind)
-		s.lastEnd = absEnd
-		return
-	}
-	prevKind := s.defaultKind
-	s.defaultKind = defaultKind
-	s.depth++
-	child := &s.frames[s.depth]
-	child.base = absStart
-	child.limit = absEnd
-	scan(src[start:end], child)
 	s.depth--
 	s.fillGap(absEnd)
 	s.defaultKind = prevKind

@@ -1,5 +1,7 @@
 package limn
 
+import "strings"
+
 // TokenKind identifies the semantic category of a highlighted token.
 type TokenKind uint8
 
@@ -97,13 +99,7 @@ func SplitLines(src string, tokens []Token) [][]Token {
 		}
 		cur := start
 		for cur < end {
-			rel := -1
-			for i := cur; i < end; i++ {
-				if src[i] == '\n' {
-					rel = i
-					break
-				}
-			}
+			rel := strings.IndexByte(src[cur:end], '\n')
 			if rel < 0 {
 				lines[len(lines)-1] = append(lines[len(lines)-1], Token{
 					Start: uint32(cur),
@@ -112,15 +108,16 @@ func SplitLines(src string, tokens []Token) [][]Token {
 				})
 				break
 			}
-			if rel > cur {
+			nl := cur + rel
+			if nl > cur {
 				lines[len(lines)-1] = append(lines[len(lines)-1], Token{
 					Start: uint32(cur),
-					End:   uint32(rel),
+					End:   uint32(nl),
 					Kind:  tok.Kind,
 				})
 			}
 			lines = append(lines, nil)
-			cur = rel + 1
+			cur = nl + 1
 		}
 	}
 	return lines

@@ -2,16 +2,12 @@ package lang
 
 import (
 	"strings"
-	"sync"
 
 	"github.com/ekesti/limn"
 	"github.com/ekesti/limn/cursor"
 )
 
-var (
-	htmlOnce, xmlOnce, vueOnce, svelteOnce, astroOnce sync.Once
-	htmlGram, xmlGram, vueGram, svelteGram, astroGram *limn.Grammar
-)
+var htmlGram, xmlGram, vueGram, svelteGram, astroGram onceGrammar
 
 type markupConfig struct {
 	htmlMode     bool
@@ -140,7 +136,7 @@ func scanHTMLTag(src string, pos int, cfg markupConfig, e *limn.Emitter) int {
 			if closed {
 				exprEnd--
 			}
-			e.EmbedGrammar(src, openPos+1, exprEnd, JS(), limn.Plain)
+			e.Embed(src, openPos+1, exprEnd, JS(), limn.Plain)
 			if closed {
 				e.Emit(exprEnd, cur.Pos, limn.Punctuation)
 			}
@@ -189,7 +185,7 @@ func scanHTMLTag(src string, pos int, cfg markupConfig, e *limn.Emitter) int {
 				if closed {
 					exprEnd--
 				}
-				e.EmbedGrammar(src, openPos+1, exprEnd, JS(), limn.Plain)
+				e.Embed(src, openPos+1, exprEnd, JS(), limn.Plain)
 				if closed {
 					e.Emit(exprEnd, cur.Pos, limn.Punctuation)
 				}
@@ -228,10 +224,10 @@ func scanHTMLTag(src string, pos int, cfg markupConfig, e *limn.Emitter) int {
 			bodyStart := cur.Pos
 			closeStart := findClosingTagFold(src, bodyStart, closeTag)
 			if closeStart >= bodyStart {
-				e.EmbedGrammar(src, bodyStart, closeStart, sub, limn.Plain)
+				e.Embed(src, bodyStart, closeStart, sub, limn.Plain)
 				return closeStart
 			}
-			e.EmbedGrammar(src, bodyStart, n, sub, limn.Plain)
+			e.Embed(src, bodyStart, n, sub, limn.Plain)
 			return n
 		}
 	}
@@ -254,11 +250,11 @@ func scanMarkup(src string, cfg markupConfig, e *limn.Emitter) {
 		}
 		if closeIdx := strings.Index(src[bodyStart:], "\n---"); closeIdx >= 0 {
 			bodyEnd := bodyStart + closeIdx + 1
-			e.EmbedGrammar(src, bodyStart, bodyEnd, TS(), limn.Plain)
+			e.Embed(src, bodyStart, bodyEnd, TS(), limn.Plain)
 			e.Emit(bodyEnd, bodyEnd+3, limn.Section)
 			i = bodyEnd + 3
 		} else {
-			e.EmbedGrammar(src, bodyStart, n, TS(), limn.Plain)
+			e.Embed(src, bodyStart, n, TS(), limn.Plain)
 			return
 		}
 	}
@@ -271,7 +267,7 @@ func scanMarkup(src string, cfg markupConfig, e *limn.Emitter) {
 				e.Emit(i, i+2, limn.Punctuation)
 				exprStart := i + 2
 				exprEnd := exprStart + closeIdx
-				e.EmbedGrammar(src, exprStart, exprEnd, JS(), limn.Plain)
+				e.Embed(src, exprStart, exprEnd, JS(), limn.Plain)
 				e.Emit(exprEnd, exprEnd+2, limn.Punctuation)
 				i = exprEnd + 2
 				continue
@@ -293,13 +289,13 @@ func scanMarkup(src string, cfg markupConfig, e *limn.Emitter) {
 					kwEnd++
 				}
 				e.Emit(kwStart, kwEnd, limn.Keyword)
-				e.EmbedGrammar(src, kwEnd, exprEnd, JS(), limn.Plain)
+				e.Embed(src, kwEnd, exprEnd, JS(), limn.Plain)
 				if closed {
 					e.Emit(exprEnd, cur.Pos, limn.Punctuation)
 				}
 			} else {
 				e.Emit(i, i+1, limn.Punctuation)
-				e.EmbedGrammar(src, i+1, exprEnd, JS(), limn.Plain)
+				e.Embed(src, i+1, exprEnd, JS(), limn.Plain)
 				if closed {
 					e.Emit(exprEnd, cur.Pos, limn.Punctuation)
 				}
@@ -360,50 +356,45 @@ func scanMarkup(src string, cfg markupConfig, e *limn.Emitter) {
 
 // HTML returns the HTML grammar.
 func HTML() *limn.Grammar {
-	htmlOnce.Do(func() {
-		htmlGram = limn.NewGrammar("html", func(src string, e *limn.Emitter) {
+	return htmlGram.get(func() *limn.Grammar {
+		return limn.NewGrammar("html", func(src string, e *limn.Emitter) {
 			scanMarkup(src, markupConfig{htmlMode: true}, e)
 		}, "htm")
 	})
-	return htmlGram
 }
 
 // XML returns the XML / SVG grammar.
 func XML() *limn.Grammar {
-	xmlOnce.Do(func() {
-		xmlGram = limn.NewGrammar("xml", func(src string, e *limn.Emitter) {
+	return xmlGram.get(func() *limn.Grammar {
+		return limn.NewGrammar("xml", func(src string, e *limn.Emitter) {
 			scanMarkup(src, markupConfig{xmlMode: true}, e)
 		}, "svg", "plist")
 	})
-	return xmlGram
 }
 
 // Vue returns the Vue Single File Component grammar.
 func Vue() *limn.Grammar {
-	vueOnce.Do(func() {
-		vueGram = limn.NewGrammar("vue", func(src string, e *limn.Emitter) {
+	return vueGram.get(func() *limn.Grammar {
+		return limn.NewGrammar("vue", func(src string, e *limn.Emitter) {
 			scanMarkup(src, markupConfig{htmlMode: true, mustacheJS: true, directives: true}, e)
 		})
 	})
-	return vueGram
 }
 
 // Svelte returns the Svelte component grammar.
 func Svelte() *limn.Grammar {
-	svelteOnce.Do(func() {
-		svelteGram = limn.NewGrammar("svelte", func(src string, e *limn.Emitter) {
+	return svelteGram.get(func() *limn.Grammar {
+		return limn.NewGrammar("svelte", func(src string, e *limn.Emitter) {
 			scanMarkup(src, markupConfig{htmlMode: true, braceExprJS: true, svelteBlocks: true, directives: true}, e)
 		})
 	})
-	return svelteGram
 }
 
 // Astro returns the Astro component grammar.
 func Astro() *limn.Grammar {
-	astroOnce.Do(func() {
-		astroGram = limn.NewGrammar("astro", func(src string, e *limn.Emitter) {
+	return astroGram.get(func() *limn.Grammar {
+		return limn.NewGrammar("astro", func(src string, e *limn.Emitter) {
 			scanMarkup(src, markupConfig{htmlMode: true, braceExprJS: true, frontmatter: true, directives: true}, e)
 		})
 	})
-	return astroGram
 }

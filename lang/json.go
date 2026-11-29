@@ -2,16 +2,12 @@ package lang
 
 import (
 	"strings"
-	"sync"
 
 	"github.com/ekesti/limn"
 	"github.com/ekesti/limn/cursor"
 )
 
-var (
-	jsonOnce sync.Once
-	jsonGram *limn.Grammar
-)
+var jsonGram onceGrammar
 
 func isHexOrNumByte(c byte) bool {
 	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F') ||
@@ -147,8 +143,7 @@ func scanJSON(src string, e *limn.Emitter) {
 
 // JSON returns the JSON / JSONC / JSON5 grammar.
 func JSON() *limn.Grammar {
-	jsonOnce.Do(func() {
-		jsonGram = limn.NewGrammar("json", scanJSON, "jsonc", "json5", "jsonl", "ndjson")
+	return jsonGram.get(func() *limn.Grammar {
+		return limn.NewGrammar("json", scanJSON, "jsonc", "json5", "jsonl", "ndjson")
 	})
-	return jsonGram
 }

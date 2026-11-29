@@ -1,10 +1,24 @@
 package lang
 
 import (
+	"strings"
+	"sync"
+
 	"github.com/ekesti/limn"
 	"github.com/ekesti/limn/cursor"
-	"github.com/ekesti/limn/internal/machine"
 )
+
+type onceGrammar struct {
+	once sync.Once
+	g    *limn.Grammar
+}
+
+func (o *onceGrammar) get(build func() *limn.Grammar) *limn.Grammar {
+	o.once.Do(func() {
+		o.g = build()
+	})
+	return o.g
+}
 
 type interpolationKind uint8
 
@@ -23,6 +37,11 @@ type stringInterpolation struct {
 type prefixIdentSpec struct {
 	prefixes  string
 	contExtra string
+}
+
+type customHook struct {
+	leadBytes string
+	scan      func(src string, pos int, lineStart bool, e *limn.Emitter) int
 }
 
 type codeConfig struct {
@@ -75,301 +94,723 @@ func buildWordTable(keywords, types, constants string, caseInsensitive bool) lim
 	return limn.NewWordTable(caseInsensitive, groups...)
 }
 
-func buildCodeGrammar(cfg codeConfig, customRules ...machine.StateRule) *limn.Grammar {
-	words := buildWordTable(cfg.keywords, cfg.types, cfg.constants, cfg.caseInsensitive)
-	extraIdent := cfg.identStartExtra + cfg.identContExtra
-
-	const (
-		stRoot     machine.StateID = 0
-		stAfterDot machine.StateID = 1
-	)
-
-	var isMulti, isRaw, isInterp [256]bool
-	for i := 0; i < len(cfg.multilineQuotes); i++ {
-		isMulti[cfg.multilineQuotes[i]] = true
-	}
-	for i := 0; i < len(cfg.rawQuotes); i++ {
-		isRaw[cfg.rawQuotes[i]] = true
-	}
-	if cfg.interpolation.kind != interpNone {
-		for i := 0; i < len(cfg.interpolation.quotes); i++ {
-			q := cfg.interpolation.quotes[i]
-			if !isRaw[q] {
-				isInterp[q] = true
+func scanStringDelim(src string, start, bodyPos int, closeDelim string, multiline, raw, escapes bool, e *limn.Emitter) int {
+	n := len(src)
+	if raw {
+		if len(closeDelim) == 1 {
+			q := closeDelim[0]
+			if idx := strings.IndexByte(src[bodyPos:], q); idx >= 0 {
+				end := bodyPos + idx + 1
+				if !multiline {
+					if nl := strings.IndexByte(src[bodyPos:bodyPos+idx], '\n'); nl >= 0 {
+						end = bodyPos + nl
+					}
+				}
+				e.Emit(start, end, limn.String)
+				return end
+			}
+		} else if idx := strings.Index(src[bodyPos:], closeDelim); idx >= 0 {
+			end := bodyPos + idx + len(closeDelim)
+			e.Emit(start, end, limn.String)
+			return end
+		}
+		end := n
+		if !multiline {
+			if nl := strings.IndexByte(src[bodyPos:], '\n'); nl >= 0 {
+				end = bodyPos + nl
 			}
 		}
+		e.Emit(start, end, limn.String)
+		return end
 	}
 
-	var states []machine.State
-	// Placeholder for stRoot (0) and stAfterDot (1); appended below once interp states are allocated.
-	states = append(states, machine.State{}, machine.State{})
-
-	var interpExprState, interpNestedState machine.StateID
-	hasInterp := false
-	type interpTarget struct {
-		quote       byte
-		triple      bool
-		strStateID  machine.StateID
-		closeDelim  string
-		isMultiline bool
-	}
-	var interpTargets []interpTarget
-
-	for i := 0; i < len(cfg.quotes); i++ {
-		q := cfg.quotes[i]
-		if !isInterp[q] {
+	i := bodyPos
+	segStart := start
+	for i < n {
+		ch := src[i]
+		if ch == '\n' && !multiline {
+			e.Emit(segStart, i, limn.String)
+			return i
+		}
+		if len(closeDelim) == 1 {
+			if ch == closeDelim[0] {
+				i++
+				e.Emit(segStart, i, limn.String)
+				return i
+			}
+		} else if len(src)-i >= len(closeDelim) && src[i:i+len(closeDelim)] == closeDelim {
+			i += len(closeDelim)
+			e.Emit(segStart, i, limn.String)
+			return i
+		}
+		if ch == '\\' {
+			escEnd := cursor.ScanEscape(src, i)
+			if escapes {
+				if i > segStart {
+					e.Emit(segStart, i, limn.String)
+				}
+				e.Emit(i, escEnd, limn.Escape)
+				segStart = escEnd
+			}
+			i = escEnd
 			continue
 		}
-		if !hasInterp {
-			hasInterp = true
-			interpExprState = machine.StateID(len(states))
-			states = append(states, machine.State{})
-			interpNestedState = machine.StateID(len(states))
-			states = append(states, machine.State{})
-		}
-		if cfg.tripleQuotes {
-			sid := machine.StateID(len(states))
-			states = append(states, machine.State{})
-			interpTargets = append(interpTargets, interpTarget{
-				quote:       q,
-				triple:      true,
-				strStateID:  sid,
-				closeDelim:  string([]byte{q, q, q}),
-				isMultiline: true,
-			})
-		}
-		sid := machine.StateID(len(states))
-		states = append(states, machine.State{})
-		interpTargets = append(interpTargets, interpTarget{
-			quote:       q,
-			triple:      false,
-			strStateID:  sid,
-			closeDelim:  string(q),
-			isMultiline: isMulti[q],
-		})
+		i++
 	}
+	e.Emit(segStart, n, limn.String)
+	return n
+}
 
-	hasTypeAfterKeywords := cfg.typeAfterKeywords != ""
-	var typeAfterWords limn.WordTable
-	if hasTypeAfterKeywords {
-		typeAfterWords = limn.NewWordTable(cfg.caseInsensitive, limn.WordGroup{
+func tryPrefixIdent(src string, pos int, extra *[256]bool, kind limn.TokenKind, e *limn.Emitter) int {
+	n := len(src)
+	if pos+1 >= n || !isIdentStartByte(src[pos+1]) {
+		return 0
+	}
+	end := pos + 2
+	if extra != nil {
+		for end < n && (isIdentByte(src[end]) || extra[src[end]]) {
+			end++
+		}
+	} else {
+		for end < n && isIdentByte(src[end]) {
+			end++
+		}
+	}
+	e.Emit(pos, end, kind)
+	return end
+}
+
+const (
+	ccOther uint8 = iota
+	ccSpace
+	ccIdent
+	ccDigit
+	ccPunct
+	ccOper
+	ccRule
+)
+
+const (
+	cfIdentStart uint8 = 1 << iota
+	cfIdentCont
+	cfCustom
+	cfPrefixIdent
+	cfPunct
+	cfOper
+	cfRule
+)
+
+const (
+	qfQuote uint8 = 1 << iota
+	qfMulti
+	qfRaw
+	qfInterp
+)
+
+type compiledHook struct {
+	leadMask [256]bool
+	scan     func(src string, pos int, lineStart bool, e *limn.Emitter) int
+}
+
+type compiledCode struct {
+	cfg            codeConfig
+	words          limn.WordTable
+	hasTypeAfter   bool
+	typeAfterWords limn.WordTable
+	hooks          []compiledHook
+	hasCustom      bool
+	hasPrefixIdent bool
+	hasPrefixCont  bool
+	prefixCont     [256]bool
+	dispatch       [256]uint8
+	charFlags      [256]uint8
+	quoteFlags     [256]uint8
+}
+
+type codeModeKind uint8
+
+const (
+	cmRoot codeModeKind = iota
+	cmAfterDot
+	cmTypeExpect
+	cmInterpExpr
+	cmInterpNested
+	cmInterpStr
+)
+
+type codeMode struct {
+	kind      codeModeKind
+	quote     byte
+	triple    bool
+	multiline bool
+}
+
+func buildCodeGrammar(cfg codeConfig, hooks ...customHook) *limn.Grammar {
+	c := &compiledCode{
+		cfg:            cfg,
+		words:          buildWordTable(cfg.keywords, cfg.types, cfg.constants, cfg.caseInsensitive),
+		hasTypeAfter:   cfg.typeAfterKeywords != "",
+		hasCustom:      len(hooks) > 0,
+		hasPrefixIdent: cfg.prefixIdent.prefixes != "",
+		hasPrefixCont:  cfg.prefixIdent.contExtra != "",
+	}
+	if c.hasTypeAfter {
+		c.typeAfterWords = limn.NewWordTable(cfg.caseInsensitive, limn.WordGroup{
 			Kind:  limn.Keyword,
 			Words: cfg.typeAfterKeywords,
 		})
 	}
 
-	hasTypeExpect := hasTypeAfterKeywords || cfg.typeAfterArrow
-	var stTypeExpect machine.StateID
-	if hasTypeExpect {
-		stTypeExpect = machine.StateID(len(states))
-		states = append(states, machine.State{})
+	var startExtra, contExtra [256]bool
+	for i := 0; i < len(cfg.identStartExtra); i++ {
+		startExtra[cfg.identStartExtra[i]] = true
+	}
+	for i := 0; i < len(cfg.identContExtra); i++ {
+		contExtra[cfg.identContExtra[i]] = true
+	}
+	for b := 0; b < 256; b++ {
+		ch := byte(b)
+		if isIdentStartByte(ch) || startExtra[b] {
+			c.charFlags[b] |= cfIdentStart
+			c.dispatch[b] = ccIdent
+		} else if isDigit(ch) {
+			c.dispatch[b] = ccDigit
+		}
+		if isIdentByte(ch) || startExtra[b] || contExtra[b] {
+			c.charFlags[b] |= cfIdentCont
+		}
+	}
+	for _, b := range []byte{' ', '\t', '\n', '\r'} {
+		c.dispatch[b] = ccSpace
+	}
+	const punct = "{}()[].,;:"
+	for i := 0; i < len(punct); i++ {
+		b := punct[i]
+		c.charFlags[b] |= cfPunct
+		if c.dispatch[b] == ccOther {
+			c.dispatch[b] = ccPunct
+		}
+	}
+	const oper = "+-*/%&|^~!=<>?"
+	for i := 0; i < len(oper); i++ {
+		b := oper[i]
+		c.charFlags[b] |= cfOper
+		if c.dispatch[b] == ccOther {
+			c.dispatch[b] = ccOper
+		}
+	}
+	for i := 0; i < len(cfg.prefixIdent.contExtra); i++ {
+		c.prefixCont[cfg.prefixIdent.contExtra[i]] = true
 	}
 
-	buildBaseRules := func(extraLeading []machine.StateRule) []machine.StateRule {
-		var rules []machine.StateRule
-		rules = append(rules, extraLeading...)
-		rules = append(rules, customRules...)
-		for i := 0; i < len(cfg.prefixIdent.prefixes); i++ {
-			rules = append(rules, machine.PrefixIdent(cfg.prefixIdent.prefixes[i], cfg.prefixIdent.contExtra, limn.Variable))
+	for i := 0; i < len(cfg.multilineQuotes); i++ {
+		c.quoteFlags[cfg.multilineQuotes[i]] |= qfMulti
+	}
+	for i := 0; i < len(cfg.rawQuotes); i++ {
+		c.quoteFlags[cfg.rawQuotes[i]] |= qfRaw
+	}
+	for i := 0; i < len(cfg.quotes); i++ {
+		q := cfg.quotes[i]
+		c.quoteFlags[q] |= qfQuote
+		c.charFlags[q] |= cfRule
+		c.dispatch[q] = ccRule
+	}
+	if cfg.interpolation.kind != interpNone {
+		for i := 0; i < len(cfg.interpolation.quotes); i++ {
+			q := cfg.interpolation.quotes[i]
+			if c.quoteFlags[q]&(qfQuote|qfRaw) == qfQuote {
+				c.quoteFlags[q] |= qfInterp
+			}
 		}
+	}
 
-		for _, lc := range cfg.lineComments {
-			rules = append(rules, machine.LineComment(lc, true))
+	if len(hooks) > 0 {
+		c.hooks = make([]compiledHook, len(hooks))
+		for hi, h := range hooks {
+			c.hooks[hi].scan = h.scan
+			for i := 0; i < len(h.leadBytes); i++ {
+				b := h.leadBytes[i]
+				c.hooks[hi].leadMask[b] = true
+				c.charFlags[b] |= cfCustom | cfRule
+				c.dispatch[b] = ccRule
+			}
 		}
-		if cfg.blockComment[0] != "" {
-			rules = append(rules, machine.BlockComment(cfg.blockComment[0], cfg.blockComment[1], cfg.nestedBlockComments, true))
+	}
+	for i := 0; i < len(cfg.prefixIdent.prefixes); i++ {
+		b := cfg.prefixIdent.prefixes[i]
+		c.charFlags[b] |= cfPrefixIdent | cfRule
+		c.dispatch[b] = ccRule
+	}
+	for _, lc := range cfg.lineComments {
+		if lc != "" {
+			b := lc[0]
+			c.charFlags[b] |= cfRule
+			c.dispatch[b] = ccRule
 		}
+	}
+	if cfg.blockComment[0] != "" {
+		b := cfg.blockComment[0][0]
+		c.charFlags[b] |= cfRule
+		c.dispatch[b] = ccRule
+	}
+	if cfg.typeAfterArrow {
+		c.charFlags['-'] |= cfRule
+		c.dispatch['-'] = ccRule
+	}
+	c.charFlags['.'] |= cfRule
+	c.dispatch['.'] = ccRule
 
-		// Match triple-quoted delimiters before single-char quotes.
-		for i := 0; i < len(cfg.quotes); i++ {
-			q := cfg.quotes[i]
-			if !cfg.tripleQuotes {
+	return limn.NewGrammar(cfg.name, func(src string, e *limn.Emitter) {
+		scanCode(src, c, e)
+	}, cfg.aliases...)
+}
+
+func scanCode(src string, c *compiledCode, e *limn.Emitter) {
+	n := len(src)
+	if n == 0 {
+		return
+	}
+
+	var stack [32]codeMode
+	sp := 0
+	mode := codeMode{kind: cmRoot}
+	i := 0
+	lineStart := true
+	checkStop := e.CanStopEarly()
+	cfg := &c.cfg
+	hasTypeExpect := c.hasTypeAfter || cfg.typeAfterArrow
+	var prefixCont *[256]bool
+	if c.hasPrefixCont {
+		prefixCont = &c.prefixCont
+	}
+
+	for i < n && (!checkStop || !e.Stopped()) {
+		switch mode.kind {
+		case cmAfterDot:
+			for i < n && (src[i] == ' ' || src[i] == '\t' || src[i] == '\n' || src[i] == '\r') {
+				lineStart = src[i] == '\n'
+				i++
+			}
+			if i < n && c.charFlags[src[i]]&cfIdentStart != 0 {
+				start := i
+				i++
+				for i < n && c.charFlags[src[i]]&cfIdentCont != 0 {
+					i++
+				}
+				if cursor.HasCallParen(src, i) {
+					e.Emit(start, i, limn.Func)
+				}
+				lineStart = false
+			}
+			if sp > 0 {
+				sp--
+				mode = stack[sp]
+			} else {
+				mode = codeMode{kind: cmRoot}
+			}
+
+		case cmTypeExpect:
+			if !hasTypeExpect {
+				mode = codeMode{kind: cmRoot}
 				continue
 			}
-			if isInterp[q] {
-				for _, it := range interpTargets {
-					if it.quote == q && it.triple {
-						rules = append(rules, machine.Literal(it.closeDelim, limn.String, machine.Push, it.strStateID))
-					}
+			for i < n && (src[i] == ' ' || src[i] == '\t' || src[i] == '\n' || src[i] == '\r') {
+				lineStart = src[i] == '\n'
+				i++
+			}
+			if i < n && c.charFlags[src[i]]&cfIdentStart != 0 {
+				start := i
+				i++
+				for i < n && c.charFlags[src[i]]&cfIdentCont != 0 {
+					i++
 				}
-			} else {
-				rules = append(rules, machine.TripleQuotedString(q, isRaw[q], cfg.stringEscapes))
-			}
-		}
-		for i := 0; i < len(cfg.quotes); i++ {
-			q := cfg.quotes[i]
-			if isInterp[q] {
-				for _, it := range interpTargets {
-					if it.quote == q && !it.triple {
-						rules = append(rules, machine.Literal(it.closeDelim, limn.String, machine.Push, it.strStateID))
-					}
-				}
-			} else {
-				rules = append(rules, machine.QuotedString(q, isMulti[q], isRaw[q], cfg.stringEscapes))
-			}
-		}
-
-		if cfg.typeAfterArrow {
-			rules = append(rules, machine.Literal("->", limn.Operator, machine.Push, stTypeExpect))
-		}
-
-		rules = append(rules,
-			machine.Literal("...", limn.Punctuation, machine.Stay, 0),
-			machine.Literal("..", limn.Punctuation, machine.Stay, 0),
-			machine.Literal(".", limn.Punctuation, machine.Push, stAfterDot),
-		)
-		return rules
-	}
-
-	dotIdentHook := func(src string, start, end int, _ *limn.WordTable, e *limn.Emitter) (int, machine.Transition, machine.StateID) {
-		if cursor.HasCallParen(src, end) {
-			e.Emit(start, end, limn.Func)
-		}
-		return end, machine.Pop, 0
-	}
-
-	var rootIdentHook machine.IdentFunc
-	if hasTypeExpect || cfg.bangMacros {
-		rootIdentHook = func(src string, start, end int, wt *limn.WordTable, e *limn.Emitter) (int, machine.Transition, machine.StateID) {
-			if cfg.bangMacros && end < len(src) && src[end] == '!' && (end+1 >= len(src) || src[end+1] != '=') {
-				e.Emit(start, end+1, limn.Func)
-				return end + 1, machine.Stay, 0
-			}
-			w := src[start:end]
-			kind := wt.Lookup(w)
-			switch kind {
-			case limn.Keyword:
-				e.Emit(start, end, limn.Keyword)
-				if hasTypeAfterKeywords && typeAfterWords.Lookup(w) == limn.Keyword {
-					return end, machine.Push, stTypeExpect
-				}
-			case limn.Type, limn.Constant:
-				e.Emit(start, end, kind)
-			case limn.Plain:
-				if cursor.HasCallParen(src, end) {
-					e.Emit(start, end, limn.Func)
-				}
-			}
-			return end, machine.Stay, 0
-		}
-	}
-
-	states[stRoot] = machine.State{
-		Whitespace:      true,
-		Numbers:         true,
-		LeadingDotNum:   true,
-		Punct:           true,
-		Operators:       true,
-		IdentEnabled:    true,
-		Words:           &words,
-		ExtraIdentBytes: extraIdent,
-		IdentCalls:      true,
-		IdentHook:       rootIdentHook,
-		Rules:           buildBaseRules(nil),
-	}
-
-	states[stAfterDot] = machine.State{
-		PopOnMiss:       true,
-		Whitespace:      true,
-		IdentEnabled:    true,
-		ExtraIdentBytes: extraIdent,
-		IdentHook:       dotIdentHook,
-	}
-
-	if hasInterp {
-		var exprBraceRules, nestedBraceRules []machine.StateRule
-		if cfg.interpolation.kind == interpBackslashParen {
-			exprBraceRules = []machine.StateRule{
-				machine.Literal("(", limn.Punctuation, machine.Push, interpNestedState),
-				machine.Literal(")", limn.Keyword, machine.Pop, 0),
-			}
-			nestedBraceRules = []machine.StateRule{
-				machine.Literal("(", limn.Punctuation, machine.Push, interpNestedState),
-				machine.Literal(")", limn.Punctuation, machine.Pop, 0),
-			}
-		} else {
-			exprBraceRules = []machine.StateRule{
-				machine.Literal("{", limn.Punctuation, machine.Push, interpNestedState),
-				machine.Literal("}", limn.Keyword, machine.Pop, 0),
-			}
-			nestedBraceRules = []machine.StateRule{
-				machine.Literal("{", limn.Punctuation, machine.Push, interpNestedState),
-				machine.Literal("}", limn.Punctuation, machine.Pop, 0),
-			}
-		}
-
-		states[interpExprState] = machine.State{
-			Whitespace:      true,
-			Numbers:         true,
-			LeadingDotNum:   true,
-			Punct:           true,
-			Operators:       true,
-			IdentEnabled:    true,
-			Words:           &words,
-			ExtraIdentBytes: extraIdent,
-			IdentCalls:      true,
-			IdentHook:       rootIdentHook,
-			Rules:           buildBaseRules(exprBraceRules),
-		}
-		states[interpNestedState] = machine.State{
-			Whitespace:      true,
-			Numbers:         true,
-			LeadingDotNum:   true,
-			Punct:           true,
-			Operators:       true,
-			IdentEnabled:    true,
-			Words:           &words,
-			ExtraIdentBytes: extraIdent,
-			IdentCalls:      true,
-			IdentHook:       rootIdentHook,
-			Rules:           buildBaseRules(nestedBraceRules),
-		}
-
-		for _, it := range interpTargets {
-			var strRules []machine.StateRule
-			strRules = append(strRules, machine.Literal(it.closeDelim, limn.String, machine.Pop, 0))
-			if !it.isMultiline {
-				strRules = append(strRules, machine.Literal("\n", limn.Plain, machine.Pop, 0))
-			}
-			switch cfg.interpolation.kind {
-			case interpDollarBrace:
-				strRules = append(strRules, machine.Literal("${", limn.Keyword, machine.Push, interpExprState))
-			case interpHashBrace:
-				strRules = append(strRules, machine.Literal("#{", limn.Keyword, machine.Push, interpExprState))
-			case interpBackslashParen:
-				strRules = append(strRules, machine.Literal("\\(", limn.Keyword, machine.Push, interpExprState))
-			}
-			if cfg.stringEscapes {
-				strRules = append(strRules, machine.EscapeRule(limn.Escape))
-			}
-			states[it.strStateID] = machine.State{
-				Default: limn.String,
-				Rules:   strRules,
-			}
-		}
-	}
-
-	if hasTypeExpect {
-		states[stTypeExpect] = machine.State{
-			PopOnMiss:       true,
-			Whitespace:      true,
-			IdentEnabled:    true,
-			Words:           &words,
-			ExtraIdentBytes: extraIdent,
-			IdentHook: func(src string, start, end int, wt *limn.WordTable, e *limn.Emitter) (int, machine.Transition, machine.StateID) {
-				w := src[start:end]
-				switch wt.Lookup(w) {
+				switch c.words.Lookup(src[start:i]) {
 				case limn.Keyword:
-					e.Emit(start, end, limn.Keyword)
+					e.Emit(start, i, limn.Keyword)
 				case limn.Constant:
-					e.Emit(start, end, limn.Constant)
+					e.Emit(start, i, limn.Constant)
 				default:
-					e.Emit(start, end, limn.Type)
+					e.Emit(start, i, limn.Type)
 				}
-				return end, machine.Pop, 0
-			},
+				lineStart = false
+			}
+			if sp > 0 {
+				sp--
+				mode = stack[sp]
+			} else {
+				mode = codeMode{kind: cmRoot}
+			}
+
+		case cmInterpStr:
+			ik := cfg.interpolation.kind
+			if ik == interpNone {
+				mode = codeMode{kind: cmRoot}
+				continue
+			}
+			ch := src[i]
+			if mode.triple && i+2 < n && ch == mode.quote && src[i+1] == mode.quote && src[i+2] == mode.quote {
+				e.Emit(i, i+3, limn.String)
+				i += 3
+				lineStart = false
+				if sp > 0 {
+					sp--
+					mode = stack[sp]
+				}
+				continue
+			}
+			if !mode.triple && ch == mode.quote {
+				e.Emit(i, i+1, limn.String)
+				i++
+				lineStart = false
+				if sp > 0 {
+					sp--
+					mode = stack[sp]
+				}
+				continue
+			}
+			if !mode.multiline && ch == '\n' {
+				i++
+				lineStart = true
+				if sp > 0 {
+					sp--
+					mode = stack[sp]
+				}
+				continue
+			}
+			matchedInterp := false
+			switch ik {
+			case interpDollarBrace:
+				matchedInterp = ch == '$' && i+1 < n && src[i+1] == '{'
+			case interpHashBrace:
+				matchedInterp = ch == '#' && i+1 < n && src[i+1] == '{'
+			case interpBackslashParen:
+				matchedInterp = ch == '\\' && i+1 < n && src[i+1] == '('
+			}
+			if matchedInterp {
+				e.Emit(i, i+2, limn.Keyword)
+				i += 2
+				lineStart = false
+				if sp+1 < len(stack) {
+					sp++
+					mode = codeMode{kind: cmInterpExpr}
+					stack[sp] = mode
+				}
+				continue
+			}
+			if cfg.stringEscapes && ch == '\\' {
+				escEnd := cursor.ScanEscape(src, i)
+				e.Emit(i, escEnd, limn.Escape)
+				i = escEnd
+				lineStart = src[i-1] == '\n'
+				continue
+			}
+			start := i
+			for {
+				lineStart = src[i] == '\n'
+				i++
+				if i >= n {
+					break
+				}
+				b := src[i]
+				if b == mode.quote || (!mode.multiline && b == '\n') {
+					break
+				}
+				if b == '\\' && (cfg.stringEscapes || ik == interpBackslashParen) {
+					break
+				}
+				if (ik == interpDollarBrace && b == '$') || (ik == interpHashBrace && b == '#') {
+					break
+				}
+			}
+			e.Emit(start, i, limn.String)
+
+		default: // cmRoot, cmInterpExpr, cmInterpNested
+			ch := src[i]
+			if cfg.interpolation.kind != interpNone && mode.kind != cmRoot {
+				var openB, closeB byte = '{', '}'
+				if cfg.interpolation.kind == interpBackslashParen {
+					openB, closeB = '(', ')'
+				}
+				if ch == openB {
+					e.Emit(i, i+1, limn.Punctuation)
+					i++
+					lineStart = false
+					if sp+1 < len(stack) {
+						sp++
+						mode = codeMode{kind: cmInterpNested}
+						stack[sp] = mode
+					}
+					continue
+				}
+				if ch == closeB {
+					kind := limn.Punctuation
+					if mode.kind == cmInterpExpr {
+						kind = limn.Keyword
+					}
+					e.Emit(i, i+1, kind)
+					i++
+					lineStart = false
+					if sp > 0 {
+						sp--
+						mode = stack[sp]
+					}
+					continue
+				}
+			}
+
+			switch c.dispatch[ch] {
+			case ccRule:
+				if ch == '.' && i+1 < n && isDigit(src[i+1]) {
+					end := cursor.ScanNumber(src, i)
+					e.Emit(i, end, limn.Number)
+					i = end
+					lineStart = false
+					continue
+				}
+				if c.hasCustom && c.charFlags[ch]&cfCustom != 0 {
+					matched := false
+					for hIdx := range c.hooks {
+						if !c.hooks[hIdx].leadMask[ch] {
+							continue
+						}
+						if next := c.hooks[hIdx].scan(src, i, lineStart, e); next > i {
+							i = next
+							lineStart = src[i-1] == '\n'
+							matched = true
+							break
+						}
+					}
+					if matched {
+						continue
+					}
+				}
+				if c.hasPrefixIdent && c.charFlags[ch]&cfPrefixIdent != 0 {
+					if next := tryPrefixIdent(src, i, prefixCont, limn.Variable, e); next > i {
+						i = next
+						lineStart = false
+						continue
+					}
+				}
+				matchedLC := false
+				for _, lc := range cfg.lineComments {
+					if strings.HasPrefix(src[i:], lc) {
+						body := i + len(lc)
+						end := n
+						if nl := strings.IndexByte(src[body:], '\n'); nl >= 0 {
+							end = body + nl
+						}
+						cursor.EmitCommentWithTodo(src, i, end, e)
+						i = end
+						lineStart = false
+						matchedLC = true
+						break
+					}
+				}
+				if matchedLC {
+					continue
+				}
+				if openS := cfg.blockComment[0]; openS != "" && strings.HasPrefix(src[i:], openS) {
+					cur := cursor.Cursor{Src: src, Pos: i + len(openS)}
+					if cfg.nestedBlockComments {
+						cur.ScanNestedComment(openS, cfg.blockComment[1])
+					} else {
+						cur.ScanUntil(cfg.blockComment[1])
+					}
+					cursor.EmitCommentWithTodo(src, i, cur.Pos, e)
+					i = cur.Pos
+					lineStart = i > 0 && src[i-1] == '\n'
+					continue
+				}
+				if qf := c.quoteFlags[ch]; qf&qfQuote != 0 {
+					if cfg.tripleQuotes && i+2 < n && src[i+1] == ch && src[i+2] == ch {
+						if qf&qfInterp != 0 {
+							e.Emit(i, i+3, limn.String)
+							i += 3
+							lineStart = false
+							if sp+1 < len(stack) {
+								sp++
+								mode = codeMode{kind: cmInterpStr, quote: ch, triple: true, multiline: true}
+								stack[sp] = mode
+							}
+						} else {
+							i = scanStringDelim(src, i, i+3, src[i:i+3], true, qf&qfRaw != 0, cfg.stringEscapes, e)
+							lineStart = i > 0 && src[i-1] == '\n'
+						}
+						continue
+					}
+					if qf&qfInterp != 0 {
+						e.Emit(i, i+1, limn.String)
+						i++
+						lineStart = false
+						if sp+1 < len(stack) {
+							sp++
+							mode = codeMode{kind: cmInterpStr, quote: ch, triple: false, multiline: qf&qfMulti != 0}
+							stack[sp] = mode
+						}
+					} else {
+						i = scanStringDelim(src, i, i+1, src[i:i+1], qf&qfMulti != 0, qf&qfRaw != 0, cfg.stringEscapes, e)
+						lineStart = i > 0 && src[i-1] == '\n'
+					}
+					continue
+				}
+				if cfg.typeAfterArrow && ch == '-' && i+1 < n && src[i+1] == '>' {
+					e.Emit(i, i+2, limn.Operator)
+					i += 2
+					lineStart = false
+					if sp+1 < len(stack) {
+						sp++
+						mode = codeMode{kind: cmTypeExpect}
+						stack[sp] = mode
+					}
+					continue
+				}
+				if ch == '.' {
+					if i+2 < n && src[i+1] == '.' && src[i+2] == '.' {
+						e.Emit(i, i+3, limn.Punctuation)
+						i += 3
+					} else if i+1 < n && src[i+1] == '.' {
+						e.Emit(i, i+2, limn.Punctuation)
+						i += 2
+					} else {
+						e.Emit(i, i+1, limn.Punctuation)
+						i++
+						if sp+1 < len(stack) {
+							sp++
+							mode = codeMode{kind: cmAfterDot}
+							stack[sp] = mode
+						}
+					}
+					lineStart = false
+					continue
+				}
+				switch cf := c.charFlags[ch]; {
+				case cf&cfIdentStart != 0:
+					goto emitIdent
+				case cf&cfPunct != 0:
+					goto emitPunct
+				case cf&cfOper != 0:
+					goto emitOper
+				default:
+					lineStart = false
+					i++
+					continue
+				}
+
+			case ccSpace:
+				if ch == '\n' {
+					lineStart = true
+				}
+				i++
+			wsLoop:
+				for i < n {
+					switch src[i] {
+					case '\n':
+						lineStart = true
+						i++
+					case ' ', '\t', '\r':
+						i++
+					default:
+						break wsLoop
+					}
+				}
+				continue
+
+			case ccIdent:
+				goto emitIdent
+
+			case ccDigit:
+				end := cursor.ScanNumber(src, i)
+				e.Emit(i, end, limn.Number)
+				i = end
+				lineStart = false
+				continue
+
+			case ccPunct:
+				goto emitPunct
+
+			case ccOper:
+				goto emitOper
+
+			default: // ccOther
+				lineStart = false
+				i++
+				for i < n && c.dispatch[src[i]] == ccOther {
+					i++
+				}
+				continue
+			}
+
+		emitIdent:
+			{
+				start := i
+				i++
+				for i < n && c.charFlags[src[i]]&cfIdentCont != 0 {
+					i++
+				}
+				if cfg.bangMacros && i < n && src[i] == '!' && (i+1 >= n || src[i+1] != '=') {
+					i++
+					e.Emit(start, i, limn.Func)
+					lineStart = false
+					continue
+				}
+				w := src[start:i]
+				kind := c.words.Lookup(w)
+				switch kind {
+				case limn.Keyword:
+					e.Emit(start, i, limn.Keyword)
+					if c.hasTypeAfter && c.typeAfterWords.Lookup(w) == limn.Keyword && sp+1 < len(stack) {
+						sp++
+						mode = codeMode{kind: cmTypeExpect}
+						stack[sp] = mode
+					}
+				case limn.Type, limn.Constant:
+					e.Emit(start, i, kind)
+				case limn.Plain:
+					if cursor.HasCallParen(src, i) {
+						e.Emit(start, i, limn.Func)
+					}
+				}
+				lineStart = false
+				continue
+			}
+
+		emitPunct:
+			{
+				start := i
+				i++
+				if cfg.interpolation.kind != interpNone && mode.kind != cmRoot {
+					var openB, closeB byte = '{', '}'
+					if cfg.interpolation.kind == interpBackslashParen {
+						openB, closeB = '(', ')'
+					}
+					for i < n {
+						b := src[i]
+						if c.charFlags[b]&(cfPunct|cfRule) != cfPunct || b == openB || b == closeB {
+							break
+						}
+						i++
+					}
+				} else {
+					for i < n && c.charFlags[src[i]]&(cfPunct|cfRule) == cfPunct {
+						i++
+					}
+				}
+				e.Emit(start, i, limn.Punctuation)
+				lineStart = false
+				continue
+			}
+
+		emitOper:
+			{
+				start := i
+				i++
+				for i < n && c.charFlags[src[i]]&(cfOper|cfRule) == cfOper {
+					i++
+				}
+				e.Emit(start, i, limn.Operator)
+				lineStart = false
+				continue
+			}
 		}
 	}
-
-	return machine.NewStateGrammar(cfg.name, states, cfg.aliases...)
 }

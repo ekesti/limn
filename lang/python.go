@@ -2,17 +2,62 @@ package lang
 
 import (
 	"strings"
-	"sync"
 
 	"github.com/ekesti/limn"
 	"github.com/ekesti/limn/cursor"
-	"github.com/ekesti/limn/internal/machine"
 )
 
-var (
-	pyOnce sync.Once
-	pyGram *limn.Grammar
+var pyGram onceGrammar
+
+type pyModeKind uint8
+
+const (
+	pmRoot pyModeKind = iota
+	pmAfterDot
+	pmExpr
+	pmNestedBrace
+	pmTypeExpect
+	pmFStr
 )
+
+type pyMode struct {
+	kind    pyModeKind
+	quote   byte
+	triple  bool
+	escapes bool
+}
+
+var (
+	pyPlainPunct = func() [256]bool {
+		var t [256]bool
+		const punct = "{}()[],;:"
+		for i := 0; i < len(punct); i++ {
+			t[punct[i]] = true
+		}
+		return t
+	}()
+
+	pyPlainOper = func() [256]bool {
+		var t [256]bool
+		const oper = "+*/%&|^~!=<>?"
+		for i := 0; i < len(oper); i++ {
+			t[oper[i]] = true
+		}
+		return t
+	}()
+)
+
+func emitPyIdent(src string, start, end int, words *limn.WordTable, e *limn.Emitter) bool {
+	w := src[start:end]
+	kind := words.Lookup(w)
+	if kind == limn.Plain && cursor.HasCallParen(src, end) {
+		kind = limn.Func
+	}
+	if kind != limn.Plain {
+		e.Emit(start, end, kind)
+	}
+	return kind == limn.Keyword && w == "class"
+}
 
 func isPyPrefixByte(ch byte) bool {
 	switch ch {
@@ -22,250 +67,311 @@ func isPyPrefixByte(ch byte) bool {
 	return false
 }
 
-func scanPyRawDelim(src string, bodyPos int, closeDelim string, multiline bool) int {
-	if idx := strings.Index(src[bodyPos:], closeDelim); idx >= 0 {
-		end := bodyPos + idx + len(closeDelim)
-		if !multiline {
-			if nl := strings.IndexByte(src[bodyPos:bodyPos+idx], '\n'); nl >= 0 {
-				return bodyPos + nl
-			}
+func tryPyPrefixedStr(src string, pos int, e *limn.Emitter) (int, pyMode, bool) {
+	n := len(src)
+	p := pos
+	isF, isR := false, false
+	for p < n && p < pos+2 && isPyPrefixByte(src[p]) {
+		switch src[p] {
+		case 'f', 'F':
+			isF = true
+		case 'r', 'R':
+			isR = true
 		}
-		return end
+		p++
 	}
-	if !multiline {
-		if nl := strings.IndexByte(src[bodyPos:], '\n'); nl >= 0 {
-			return bodyPos + nl
-		}
+	if p >= n || (src[p] != '"' && src[p] != '\'') {
+		return 0, pyMode{}, false
 	}
-	return len(src)
+	q := src[p]
+	triple := p+2 < n && src[p+1] == q && src[p+2] == q
+	bodyStart := p + 1
+	closeDelim := src[p : p+1]
+	if triple {
+		bodyStart = p + 3
+		closeDelim = src[p : p+3]
+	}
+	if !isF {
+		end := scanStringDelim(src, pos, bodyStart, closeDelim, triple, isR, !isR, e)
+		return end, pyMode{}, false
+	}
+	e.Emit(pos, bodyStart, limn.String)
+	return bodyStart, pyMode{kind: pmFStr, quote: q, triple: triple, escapes: !isR}, true
 }
 
-func buildPythonGrammar() *limn.Grammar {
-	words := buildWordTable(
-		"and as assert async await break case class continue def del elif else except finally for from global if import in is lambda match nonlocal not or pass raise return try while with yield",
-		"bool bytearray bytes complex dict float frozenset int list memoryview object range set slice str tuple type",
-		"True False None Ellipsis NotImplemented",
-		false,
-	)
+func scanPython(src string, words *limn.WordTable, e *limn.Emitter) {
+	n := len(src)
+	if n == 0 {
+		return
+	}
 
-	const (
-		stPyRoot           machine.StateID = iota // 0
-		stPyAfterDot                              // 1
-		stPyExpr                                  // 2: top-level inside f-string { ... }
-		stPyNestedBrace                           // 3: nested { ... } inside f-string
-		stPyType                                  // 4: syntactic type after 'class' or '->'
-		stPyFStrDouble                            // 5: f"..."
-		stPyFStrSingle                            // 6: f'...'
-		stPyFStrTriDouble                         // 7: f"""..."""
-		stPyFStrTriSingle                         // 8: f'''...'''
-		stPyRFStrDouble                           // 9: rf"..."
-		stPyRFStrSingle                           // 10: rf'...'
-		stPyRFStrTriDouble                        // 11: rf"""..."""
-		stPyRFStrTriSingle                        // 12: rf'''...'''
-	)
+	var stack [32]pyMode
+	sp := 0
+	mode := pyMode{kind: pmRoot}
+	i := 0
+	checkStop := e.CanStopEarly()
 
-	fStrRule := machine.CustomRule("fFrRbBuU", func(src string, pos int, _ bool, e *limn.Emitter) machine.StepResult {
-		n := len(src)
-		p := pos
-		isF, isR := false, false
-		for p < n && p < pos+2 && isPyPrefixByte(src[p]) {
-			switch src[p] {
-			case 'f', 'F':
-				isF = true
-			case 'r', 'R':
-				isR = true
+	for i < n && (!checkStop || !e.Stopped()) {
+		switch mode.kind {
+		case pmAfterDot:
+			for i < n && (src[i] == ' ' || src[i] == '\t' || src[i] == '\n' || src[i] == '\r') {
+				i++
 			}
-			p++
-		}
-		if p >= n || (src[p] != '"' && src[p] != '\'') {
-			return machine.StepResult{}
-		}
-		q := src[p]
-		triple := p+2 < n && src[p+1] == q && src[p+2] == q
-		bodyStart := p + 1
-		closeDelim := src[p : p+1]
-		if triple {
-			bodyStart = p + 3
-			closeDelim = src[p : p+3]
-		}
-		if !isF {
-			if isR {
-				end := scanPyRawDelim(src, bodyStart, closeDelim, triple)
-				e.Emit(pos, end, limn.String)
-				return machine.StepResult{End: end, OK: true}
-			}
-			end := scanEscapedDelimString(src, pos, bodyStart, closeDelim, triple, true, e)
-			return machine.StepResult{End: end, OK: true}
-		}
-		e.Emit(pos, bodyStart, limn.String)
-		var target machine.StateID
-		switch {
-		case isR && triple && q == '"':
-			target = stPyRFStrTriDouble
-		case isR && triple:
-			target = stPyRFStrTriSingle
-		case isR && q == '"':
-			target = stPyRFStrDouble
-		case isR:
-			target = stPyRFStrSingle
-		case triple && q == '"':
-			target = stPyFStrTriDouble
-		case triple:
-			target = stPyFStrTriSingle
-		case q == '"':
-			target = stPyFStrDouble
-		default:
-			target = stPyFStrSingle
-		}
-		return machine.StepResult{End: bodyStart, Action: machine.Push, Target: target, OK: true}
-	})
-
-	baseRules := []machine.StateRule{
-		machine.LineComment("#", true),
-		fStrRule,
-		machine.TripleQuotedString('"', false, true),
-		machine.TripleQuotedString('\'', false, true),
-		machine.QuotedString('"', false, false, true),
-		machine.QuotedString('\'', false, false, true),
-		machine.PrefixIdent('@', "", limn.Variable),
-		machine.Literal("->", limn.Operator, machine.Push, stPyType),
-		machine.Literal("...", limn.Punctuation, machine.Stay, 0),
-		machine.Literal("..", limn.Punctuation, machine.Stay, 0),
-		machine.Literal(".", limn.Punctuation, machine.Push, stPyAfterDot),
-	}
-
-	exprRules := make([]machine.StateRule, 0, len(baseRules)+2)
-	exprRules = append(exprRules,
-		machine.Literal("{", limn.Punctuation, machine.Push, stPyNestedBrace),
-		machine.Literal("}", limn.Keyword, machine.Pop, 0),
-	)
-	exprRules = append(exprRules, baseRules...)
-
-	nestedBraceRules := make([]machine.StateRule, 0, len(baseRules)+2)
-	nestedBraceRules = append(nestedBraceRules,
-		machine.Literal("{", limn.Punctuation, machine.Push, stPyNestedBrace),
-		machine.Literal("}", limn.Punctuation, machine.Pop, 0),
-	)
-	nestedBraceRules = append(nestedBraceRules, baseRules...)
-
-	makeFStrState := func(delim string, multiline, escapes bool) machine.State {
-		var rules []machine.StateRule
-		rules = append(rules, machine.Literal(delim, limn.String, machine.Pop, 0))
-		if !multiline {
-			rules = append(rules, machine.Literal("\n", limn.Plain, machine.Pop, 0))
-		}
-		rules = append(rules,
-			machine.Literal("{{", limn.Escape, machine.Stay, 0),
-			machine.Literal("}}", limn.Escape, machine.Stay, 0),
-			machine.Literal("{", limn.Keyword, machine.Push, stPyExpr),
-		)
-		if escapes {
-			rules = append(rules, machine.EscapeRule(limn.Escape))
-		}
-		return machine.State{
-			Default: limn.String,
-			Rules:   rules,
-		}
-	}
-
-	pyIdentHook := func(src string, start, end int, wt *limn.WordTable, e *limn.Emitter) (int, machine.Transition, machine.StateID) {
-		w := src[start:end]
-		kind := wt.Lookup(w)
-		if kind == limn.Plain && cursor.HasCallParen(src, end) {
-			kind = limn.Func
-		}
-		if kind != limn.Plain {
-			e.Emit(start, end, kind)
-		}
-		if kind == limn.Keyword && w == "class" {
-			return end, machine.Push, stPyType
-		}
-		return end, machine.Stay, 0
-	}
-
-	states := []machine.State{
-		stPyRoot: {
-			Whitespace:    true,
-			Numbers:       true,
-			LeadingDotNum: true,
-			Punct:         true,
-			Operators:     true,
-			IdentEnabled:  true,
-			Words:         &words,
-			IdentCalls:    true,
-			IdentHook:     pyIdentHook,
-			Rules:         baseRules,
-		},
-		stPyAfterDot: {
-			PopOnMiss:    true,
-			Whitespace:   true,
-			IdentEnabled: true,
-			IdentHook: func(src string, start, end int, _ *limn.WordTable, e *limn.Emitter) (int, machine.Transition, machine.StateID) {
-				if cursor.HasCallParen(src, end) {
-					e.Emit(start, end, limn.Func)
+			if i < n && isIdentStartByte(src[i]) {
+				start := i
+				i++
+				for i < n && isIdentByte(src[i]) {
+					i++
 				}
-				return end, machine.Pop, 0
-			},
-		},
-		stPyExpr: {
-			Whitespace:    true,
-			Numbers:       true,
-			LeadingDotNum: true,
-			Punct:         true,
-			Operators:     true,
-			IdentEnabled:  true,
-			Words:         &words,
-			IdentCalls:    true,
-			IdentHook:     pyIdentHook,
-			Rules:         exprRules,
-		},
-		stPyNestedBrace: {
-			Whitespace:    true,
-			Numbers:       true,
-			LeadingDotNum: true,
-			Punct:         true,
-			Operators:     true,
-			IdentEnabled:  true,
-			Words:         &words,
-			IdentCalls:    true,
-			IdentHook:     pyIdentHook,
-			Rules:         nestedBraceRules,
-		},
-		stPyType: {
-			PopOnMiss:    true,
-			Whitespace:   true,
-			IdentEnabled: true,
-			Words:        &words,
-			IdentHook: func(src string, start, end int, wt *limn.WordTable, e *limn.Emitter) (int, machine.Transition, machine.StateID) {
-				w := src[start:end]
-				switch wt.Lookup(w) {
+				if cursor.HasCallParen(src, i) {
+					e.Emit(start, i, limn.Func)
+				}
+			}
+			if sp > 0 {
+				sp--
+				mode = stack[sp]
+			} else {
+				mode = pyMode{kind: pmRoot}
+			}
+
+		case pmTypeExpect:
+			for i < n && (src[i] == ' ' || src[i] == '\t' || src[i] == '\n' || src[i] == '\r') {
+				i++
+			}
+			if i < n && isIdentStartByte(src[i]) {
+				start := i
+				i++
+				for i < n && isIdentByte(src[i]) {
+					i++
+				}
+				switch words.Lookup(src[start:i]) {
 				case limn.Keyword:
-					e.Emit(start, end, limn.Keyword)
+					e.Emit(start, i, limn.Keyword)
 				case limn.Constant:
-					e.Emit(start, end, limn.Constant)
+					e.Emit(start, i, limn.Constant)
 				default:
-					e.Emit(start, end, limn.Type)
+					e.Emit(start, i, limn.Type)
 				}
-				return end, machine.Pop, 0
-			},
-		},
-		stPyFStrDouble:     makeFStrState(`"`, false, true),
-		stPyFStrSingle:     makeFStrState(`'`, false, true),
-		stPyFStrTriDouble:  makeFStrState(`"""`, true, true),
-		stPyFStrTriSingle:  makeFStrState(`'''`, true, true),
-		stPyRFStrDouble:    makeFStrState(`"`, false, false),
-		stPyRFStrSingle:    makeFStrState(`'`, false, false),
-		stPyRFStrTriDouble: makeFStrState(`"""`, true, false),
-		stPyRFStrTriSingle: makeFStrState(`'''`, true, false),
-	}
+			}
+			if sp > 0 {
+				sp--
+				mode = stack[sp]
+			} else {
+				mode = pyMode{kind: pmRoot}
+			}
 
-	return machine.NewStateGrammar("py", states, "python", "python3")
+		case pmFStr:
+			ch := src[i]
+			if mode.triple && i+2 < n && ch == mode.quote && src[i+1] == mode.quote && src[i+2] == mode.quote {
+				e.Emit(i, i+3, limn.String)
+				i += 3
+				if sp > 0 {
+					sp--
+					mode = stack[sp]
+				}
+				continue
+			}
+			if !mode.triple && ch == mode.quote {
+				e.Emit(i, i+1, limn.String)
+				i++
+				if sp > 0 {
+					sp--
+					mode = stack[sp]
+				}
+				continue
+			}
+			if !mode.triple && ch == '\n' {
+				i++
+				if sp > 0 {
+					sp--
+					mode = stack[sp]
+				}
+				continue
+			}
+			if (ch == '{' || ch == '}') && i+1 < n && src[i+1] == ch {
+				e.Emit(i, i+2, limn.Escape)
+				i += 2
+				continue
+			}
+			if ch == '{' {
+				e.Emit(i, i+1, limn.Keyword)
+				i++
+				if sp+1 < len(stack) {
+					sp++
+					mode = pyMode{kind: pmExpr}
+					stack[sp] = mode
+				}
+				continue
+			}
+			if mode.escapes && ch == '\\' {
+				escEnd := cursor.ScanEscape(src, i)
+				e.Emit(i, escEnd, limn.Escape)
+				i = escEnd
+				continue
+			}
+			start := i
+			for {
+				i++
+				if i >= n {
+					break
+				}
+				b := src[i]
+				if b == mode.quote || (!mode.triple && b == '\n') || b == '{' || b == '}' {
+					break
+				}
+				if mode.escapes && b == '\\' {
+					break
+				}
+			}
+			e.Emit(start, i, limn.String)
+
+		default: // pmRoot, pmExpr, pmNestedBrace
+			ch := src[i]
+			switch {
+			case ch == '{' && mode.kind != pmRoot:
+				e.Emit(i, i+1, limn.Punctuation)
+				i++
+				if sp+1 < len(stack) {
+					sp++
+					mode = pyMode{kind: pmNestedBrace}
+					stack[sp] = mode
+				}
+			case ch == '}' && mode.kind != pmRoot:
+				kind := limn.Punctuation
+				if mode.kind == pmExpr {
+					kind = limn.Keyword
+				}
+				e.Emit(i, i+1, kind)
+				i++
+				if sp > 0 {
+					sp--
+					mode = stack[sp]
+				}
+			case ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r':
+				i++
+				for i < n && (src[i] == ' ' || src[i] == '\t' || src[i] == '\n' || src[i] == '\r') {
+					i++
+				}
+			case ch == '#':
+				end := n
+				if nl := strings.IndexByte(src[i+1:], '\n'); nl >= 0 {
+					end = i + 1 + nl
+				}
+				cursor.EmitCommentWithTodo(src, i, end, e)
+				i = end
+			case isPyPrefixByte(ch):
+				if next, pushedMode, push := tryPyPrefixedStr(src, i, e); next > i {
+					i = next
+					if push && sp+1 < len(stack) {
+						sp++
+						mode = pushedMode
+						stack[sp] = mode
+					}
+				} else {
+					start := i
+					i++
+					for i < n && isIdentByte(src[i]) {
+						i++
+					}
+					emitPyIdent(src, start, i, words, e)
+				}
+			case ch == '"' || ch == '\'':
+				if i+2 < n && src[i+1] == ch && src[i+2] == ch {
+					i = scanStringDelim(src, i, i+3, src[i:i+3], true, false, true, e)
+				} else {
+					i = scanStringDelim(src, i, i+1, src[i:i+1], false, false, true, e)
+				}
+			case ch == '@':
+				if next := tryPrefixIdent(src, i, nil, limn.Variable, e); next > i {
+					i = next
+				} else {
+					i++
+				}
+			case ch == '-' && i+1 < n && src[i+1] == '>':
+				e.Emit(i, i+2, limn.Operator)
+				i += 2
+				if sp+1 < len(stack) {
+					sp++
+					mode = pyMode{kind: pmTypeExpect}
+					stack[sp] = mode
+				}
+			case ch == '.':
+				if i+1 < n && isDigit(src[i+1]) {
+					end := cursor.ScanNumber(src, i)
+					e.Emit(i, end, limn.Number)
+					i = end
+				} else if i+2 < n && src[i+1] == '.' && src[i+2] == '.' {
+					e.Emit(i, i+3, limn.Punctuation)
+					i += 3
+				} else if i+1 < n && src[i+1] == '.' {
+					e.Emit(i, i+2, limn.Punctuation)
+					i += 2
+				} else {
+					e.Emit(i, i+1, limn.Punctuation)
+					i++
+					if sp+1 < len(stack) {
+						sp++
+						mode = pyMode{kind: pmAfterDot}
+						stack[sp] = mode
+					}
+				}
+			case isDigit(ch):
+				end := cursor.ScanNumber(src, i)
+				e.Emit(i, end, limn.Number)
+				i = end
+			case isIdentStartByte(ch):
+				start := i
+				i++
+				for i < n && isIdentByte(src[i]) {
+					i++
+				}
+				if emitPyIdent(src, start, i, words, e) && sp+1 < len(stack) {
+					sp++
+					mode = pyMode{kind: pmTypeExpect}
+					stack[sp] = mode
+				}
+			case pyPlainPunct[ch]:
+				start := i
+				i++
+				if mode.kind == pmRoot {
+					for i < n && pyPlainPunct[src[i]] {
+						i++
+					}
+				} else {
+					for i < n {
+						b := src[i]
+						if !pyPlainPunct[b] || b == '{' || b == '}' {
+							break
+						}
+						i++
+					}
+				}
+				e.Emit(start, i, limn.Punctuation)
+			case pyPlainOper[ch] || ch == '-':
+				start := i
+				i++
+				for i < n && pyPlainOper[src[i]] {
+					i++
+				}
+				e.Emit(start, i, limn.Operator)
+			default:
+				i++
+			}
+		}
+	}
 }
 
 // Python returns the Python grammar.
 func Python() *limn.Grammar {
-	pyOnce.Do(func() {
-		pyGram = buildPythonGrammar()
+	return pyGram.get(func() *limn.Grammar {
+		words := buildWordTable(
+			"and as assert async await break case class continue def del elif else except finally for from global if import in is lambda match nonlocal not or pass raise return try while with yield",
+			"bool bytearray bytes complex dict float frozenset int list memoryview object range set slice str tuple type",
+			"True False None Ellipsis NotImplemented",
+			false,
+		)
+		return limn.NewGrammar("py", func(src string, e *limn.Emitter) {
+			scanPython(src, &words, e)
+		}, "python", "python3")
 	})
-	return pyGram
 }

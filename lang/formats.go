@@ -2,15 +2,11 @@ package lang
 
 import (
 	"strings"
-	"sync"
 
 	"github.com/ekesti/limn"
 )
 
-var (
-	diffOnce, httpOnce, regexOnce, plainOnce sync.Once
-	diffGram, httpGram, regexGram, plainGram *limn.Grammar
-)
+var diffGram, httpGram, regexGram, plainGram onceGrammar
 
 func scanDiff(src string, e *limn.Emitter) {
 	n := len(src)
@@ -65,11 +61,11 @@ func scanHTTP(src string, e *limn.Emitter) {
 				trimmed := strings.TrimSpace(src[bodyStart:])
 				switch {
 				case strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "["):
-					e.EmbedGrammar(src, bodyStart, n, JSON(), limn.Plain)
+					e.Embed(src, bodyStart, n, JSON(), limn.Plain)
 				case strings.HasPrefix(trimmed, "<!DOCTYPE") || strings.HasPrefix(trimmed, "<html"):
-					e.EmbedGrammar(src, bodyStart, n, HTML(), limn.Plain)
+					e.Embed(src, bodyStart, n, HTML(), limn.Plain)
 				case strings.HasPrefix(trimmed, "<"):
-					e.EmbedGrammar(src, bodyStart, n, XML(), limn.Plain)
+					e.Embed(src, bodyStart, n, XML(), limn.Plain)
 				}
 			}
 			return
@@ -161,32 +157,28 @@ func scanRegex(src string, e *limn.Emitter) {
 
 // Diff returns the unified diff / patch grammar.
 func Diff() *limn.Grammar {
-	diffOnce.Do(func() {
-		diffGram = limn.NewGrammar("diff", scanDiff, "patch")
+	return diffGram.get(func() *limn.Grammar {
+		return limn.NewGrammar("diff", scanDiff, "patch")
 	})
-	return diffGram
 }
 
 // HTTP returns the HTTP request/response grammar (with JSON/XML/HTML body embedding).
 func HTTP() *limn.Grammar {
-	httpOnce.Do(func() {
-		httpGram = limn.NewGrammar("http", scanHTTP)
+	return httpGram.get(func() *limn.Grammar {
+		return limn.NewGrammar("http", scanHTTP)
 	})
-	return httpGram
 }
 
 // Regex returns the regular expression grammar.
 func Regex() *limn.Grammar {
-	regexOnce.Do(func() {
-		regexGram = limn.NewGrammar("regex", scanRegex, "regexp")
+	return regexGram.get(func() *limn.Grammar {
+		return limn.NewGrammar("regex", scanRegex, "regexp")
 	})
-	return regexGram
 }
 
 // Plain returns the plain-text fallback grammar.
 func Plain() *limn.Grammar {
-	plainOnce.Do(func() {
-		plainGram = limn.NewGrammar("plain", func(string, *limn.Emitter) {}, "text", "txt")
+	return plainGram.get(func() *limn.Grammar {
+		return limn.NewGrammar("plain", func(string, *limn.Emitter) {}, "text", "txt")
 	})
-	return plainGram
 }

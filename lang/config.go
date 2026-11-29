@@ -2,16 +2,12 @@ package lang
 
 import (
 	"strings"
-	"sync"
 
 	"github.com/ekesti/limn"
 	"github.com/ekesti/limn/cursor"
 )
 
-var (
-	tomlOnce, iniOnce sync.Once
-	tomlGram, iniGram *limn.Grammar
-)
+var tomlGram, iniGram onceGrammar
 
 func scanTOML(src string, e *limn.Emitter) {
 	n := len(src)
@@ -178,16 +174,14 @@ func scanINI(src string, e *limn.Emitter) {
 
 // TOML returns the TOML grammar.
 func TOML() *limn.Grammar {
-	tomlOnce.Do(func() {
-		tomlGram = limn.NewGrammar("toml", scanTOML)
+	return tomlGram.get(func() *limn.Grammar {
+		return limn.NewGrammar("toml", scanTOML)
 	})
-	return tomlGram
 }
 
 // INI returns the INI / conf / dotenv grammar.
 func INI() *limn.Grammar {
-	iniOnce.Do(func() {
-		iniGram = limn.NewGrammar("ini", scanINI, "conf", "cfg", "properties", "dotenv", "env")
+	return iniGram.get(func() *limn.Grammar {
+		return limn.NewGrammar("ini", scanINI, "conf", "cfg", "properties", "dotenv", "env")
 	})
-	return iniGram
 }

@@ -2,18 +2,14 @@ package lang
 
 import (
 	"strings"
-	"sync"
 
 	"github.com/ekesti/limn"
 	"github.com/ekesti/limn/cursor"
 )
 
-var (
-	bashOnce, dockerOnce, makeOnce sync.Once
-	bashGram, dockerGram, makeGram *limn.Grammar
-)
+var bashGram, dockerGram, makeGram onceGrammar
 
-func scanBashDollar(src string, pos int, words *limn.WordTable, e *limn.Emitter) int {
+func scanBashDollar(src string, pos int, e *limn.Emitter) int {
 	n := len(src)
 	if pos+1 >= n {
 		return pos + 1
@@ -33,9 +29,7 @@ func scanBashDollar(src string, pos int, words *limn.WordTable, e *limn.Emitter)
 		if closed {
 			exprEnd--
 		}
-		e.EmbedFunc(src, pos+2, exprEnd, func(sub string, se *limn.Emitter) {
-			scanBash(sub, words, se)
-		}, limn.Plain)
+		e.Embed(src, pos+2, exprEnd, Bash(), limn.Plain)
 		if closed {
 			e.Emit(exprEnd, cur.Pos, limn.Punctuation)
 		}
@@ -57,7 +51,7 @@ func scanBashDollar(src string, pos int, words *limn.WordTable, e *limn.Emitter)
 	}
 }
 
-func scanBashDoubleString(src string, start int, words *limn.WordTable, e *limn.Emitter) int {
+func scanBashDoubleString(src string, start int, e *limn.Emitter) int {
 	n := len(src)
 	i := start + 1
 	seg := start
@@ -81,7 +75,7 @@ func scanBashDoubleString(src string, start int, words *limn.WordTable, e *limn.
 			if i > seg {
 				e.Emit(seg, i, limn.String)
 			}
-			i = scanBashDollar(src, i, words, e)
+			i = scanBashDollar(src, i, e)
 			seg = i
 			continue
 		}
@@ -114,14 +108,14 @@ func scanBash(src string, words *limn.WordTable, e *limn.Emitter) {
 			e.Emit(i, cur.Pos, limn.String)
 			i = cur.Pos
 		case ch == '"':
-			i = scanBashDoubleString(src, i, words, e)
+			i = scanBashDoubleString(src, i, e)
 		case ch == '$' && i+1 < n && src[i+1] == '\'':
 			cur := cursor.Cursor{Src: src, Pos: i + 1}
 			cur.ScanQuoted('\'', true, false)
 			e.Emit(i, cur.Pos, limn.String)
 			i = cur.Pos
 		case ch == '$':
-			i = scanBashDollar(src, i, words, e)
+			i = scanBashDollar(src, i, e)
 		case ch == '-' && i+1 < n && (isIdentStartByte(src[i+1]) || src[i+1] == '-'):
 			if i == 0 || src[i-1] == ' ' || src[i-1] == '\t' {
 				s := i
@@ -207,9 +201,9 @@ func scanDocker(src string, instrs *limn.WordTable, e *limn.Emitter) {
 						i++
 					}
 					if strings.EqualFold(kw, "run") && i < end && src[i] != '[' {
-						e.EmbedGrammar(src, i, end, Bash(), limn.Plain)
+						e.Embed(src, i, end, Bash(), limn.Plain)
 					} else if i < end {
-						e.EmbedGrammar(src, i, end, Bash(), limn.Plain)
+						e.Embed(src, i, end, Bash(), limn.Plain)
 					}
 				}
 			}
@@ -233,7 +227,7 @@ func scanMake(src string, dirs *limn.WordTable, e *limn.Emitter) {
 		}
 		if pos < end {
 			if src[pos] == '\t' {
-				e.EmbedGrammar(src, pos+1, end, Bash(), limn.Plain)
+				e.Embed(src, pos+1, end, Bash(), limn.Plain)
 			} else {
 				i := pos
 				for i < end && src[i] == ' ' {
@@ -286,43 +280,40 @@ func scanMake(src string, dirs *limn.WordTable, e *limn.Emitter) {
 
 // Bash returns the Bash / Shell grammar.
 func Bash() *limn.Grammar {
-	bashOnce.Do(func() {
+	return bashGram.get(func() *limn.Grammar {
 		words := limn.NewWordTable(false,
 			limn.WordGroup{Kind: limn.Keyword, Words: "case coproc do done elif else esac exit export fi for function if in local readonly return select set then time until while"},
 			limn.WordGroup{Kind: limn.Func, Words: "alias awk basename cat cd chmod chown cp curl cut dirname echo env eval exec find grep head jq kill ls mkdir mv printf ps pwd rm sed sleep sort source tail tar tee test touch tr xargs"},
 			limn.WordGroup{Kind: limn.Constant, Words: "true false"},
 		)
-		bashGram = limn.NewGrammar("bash", func(src string, e *limn.Emitter) {
+		return limn.NewGrammar("bash", func(src string, e *limn.Emitter) {
 			scanBash(src, &words, e)
 		}, "sh", "shell", "zsh", "fish", "console")
 	})
-	return bashGram
 }
 
 // Docker returns the Dockerfile grammar.
 func Docker() *limn.Grammar {
-	dockerOnce.Do(func() {
+	return dockerGram.get(func() *limn.Grammar {
 		instrs := limn.NewWordTable(true, limn.WordGroup{
 			Kind:  limn.Keyword,
 			Words: "add arg cmd copy entrypoint env expose from healthcheck label maintainer onbuild run shell stopsignal user volume workdir as",
 		})
-		dockerGram = limn.NewGrammar("docker", func(src string, e *limn.Emitter) {
+		return limn.NewGrammar("docker", func(src string, e *limn.Emitter) {
 			scanDocker(src, &instrs, e)
 		}, "dockerfile")
 	})
-	return dockerGram
 }
 
 // Make returns the Makefile grammar.
 func Make() *limn.Grammar {
-	makeOnce.Do(func() {
+	return makeGram.get(func() *limn.Grammar {
 		dirs := limn.NewWordTable(false, limn.WordGroup{
 			Kind:  limn.Keyword,
 			Words: "define endef else endif export ifdef ifeq ifndef ifneq include override sinclude unexport vpath",
 		})
-		makeGram = limn.NewGrammar("make", func(src string, e *limn.Emitter) {
+		return limn.NewGrammar("make", func(src string, e *limn.Emitter) {
 			scanMake(src, &dirs, e)
 		}, "makefile", "mk")
 	})
-	return makeGram
 }
