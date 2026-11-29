@@ -27,6 +27,28 @@ pub const ModalTrans = struct {
     ret_mode: u8 = 0xff,
 };
 
+pub const tr_pop_re: ModalTrans = .{ .op = .pop_reconsume };
+
+pub fn trSet(m: u8) ModalTrans {
+    return .{ .op = .set, .mode = m };
+}
+
+pub fn trPush(m: u8, ret: u8) ModalTrans {
+    return .{ .op = .push, .mode = m, .ret_mode = ret };
+}
+
+pub fn trPop(m: u8) ModalTrans {
+    return .{ .op = .pop, .mode = m };
+}
+
+pub fn trReset(m: u8) ModalTrans {
+    return .{ .op = .reset, .mode = m };
+}
+
+pub fn trResetEmpty(m: u8) ModalTrans {
+    return .{ .op = .reset_if_empty, .mode = m };
+}
+
 pub const WordTrans = struct {
     word: []const u8,
     trans: ModalTrans,
@@ -44,51 +66,80 @@ pub const RuleKind = enum {
     span_to_eol,
 };
 
-pub const BodyClass = enum {
-    ident,
-    hyphen_ident,
-    css_dot_ident,
-    ascii_alpha,
-    ascii_alnum,
-    ps_var,
-    ps_var_ident,
-    dot_ident,
-    non_space,
-    next_rune,
-    bat_percent,
-};
-
-pub const WordClass = enum {
-    ident,
-    hyphen_ident,
-    css_ident,
-    bareword,
-    toml_key,
-    to_eol,
-};
-
-pub const PrevNot = enum {
-    none,
-    ident_cont,
-    hyphen_ident_cont,
-};
-
 pub const NumStyle = enum {
     standard,
     simple_float,
     toml_num,
-    toml_signed_num,
     json_num,
     css_num,
     asm_dollar_num,
 };
 
-pub const WordFallback = enum {
-    none,
-    emit,
-    strict_number,
-    strict_number_or_string,
+pub const cc_alpha: u8 = 1 << 0;
+pub const cc_digit: u8 = 1 << 1;
+pub const cc_under: u8 = 1 << 2;
+pub const cc_nonascii: u8 = 1 << 3;
+pub const cc_hyphen: u8 = 1 << 4;
+pub const cc_dot: u8 = 1 << 5;
+pub const cc_colon: u8 = 1 << 6;
+pub const cc_nonspace: u8 = 1 << 7;
+pub const cc_ident_start: u8 = cc_alpha | cc_under | cc_nonascii;
+pub const cc_ident_cont: u8 = cc_alpha | cc_digit | cc_under | cc_nonascii;
+
+const byte_cc: [256]u8 = blk: {
+    var t: [256]u8 = undefined;
+    for (0..256) |b| {
+        var c: u8 = 0;
+        if ((b >= 'a' and b <= 'z') or (b >= 'A' and b <= 'Z')) {
+            c |= cc_alpha;
+        } else if (b >= '0' and b <= '9') {
+            c |= cc_digit;
+        } else if (b == '_') {
+            c |= cc_under;
+        } else if (b >= 0x80) {
+            c |= cc_nonascii;
+        } else if (b == '-') {
+            c |= cc_hyphen;
+        } else if (b == '.') {
+            c |= cc_dot;
+        } else if (b == ':') {
+            c |= cc_colon;
+        }
+        if (b != ' ' and b != '\t' and b != '\r' and b != '\n') {
+            c |= cc_nonspace;
+        }
+        t[b] = c;
+    }
+    break :blk t;
 };
+
+pub const f_at_line_start: u32 = 1 << 0;
+pub const f_line_start_or_space: u32 = 1 << 1;
+pub const f_require_space_or_eof: u32 = 1 << 2;
+pub const f_case_insensitive: u32 = 1 << 3;
+pub const f_emit_todo: u32 = 1 << 4;
+pub const f_nested: u32 = 1 << 5;
+pub const f_multiline: u32 = 1 << 6;
+pub const f_raw: u32 = 1 << 7;
+pub const f_escapes: u32 = 1 << 8;
+pub const f_doubled_quote: u32 = 1 << 9;
+pub const f_triple: u32 = 1 << 10;
+pub const f_to_eol: u32 = 1 << 11;
+pub const f_req_nonempty_unclose: u32 = 1 << 12;
+pub const f_lookahead_colon_prop: u32 = 1 << 13;
+pub const f_hex_color_check: u32 = 1 << 14;
+pub const f_require_delim: u32 = 1 << 15;
+pub const f_require_table_hit: u32 = 1 << 16;
+pub const f_trim_right: u32 = 1 << 17;
+pub const f_call_paren_no_space: u32 = 1 << 18;
+pub const f_call_paren_spaces: u32 = 1 << 19;
+pub const f_repeat_prefix: u32 = 1 << 20;
+pub const f_require_space_after: u32 = 1 << 21;
+pub const f_next_rune: u32 = 1 << 22;
+pub const f_bat_percent: u32 = 1 << 23;
+pub const f_bareword: u32 = 1 << 24;
+pub const f_signed: u32 = 1 << 25;
+pub const f_strict_num: u32 = 1 << 26;
 
 pub const WordTableSpec = struct {
     fold_case: bool = false,
@@ -112,39 +163,13 @@ pub const ModalRuleSpec = struct {
     suffix_colon_trans: ModalTrans = .{},
     word_trans: []const WordTrans = &.{},
     table_idx: i8 = -1,
-    word_class: WordClass = .ident,
-    body_class: BodyClass = .ident,
-    prev_not: PrevNot = .none,
     num_style: NumStyle = .standard,
-    fallback: WordFallback = .none,
     quote_byte: u8 = 0,
     close_byte: u8 = 0,
-    at_line_start: bool = false,
-    line_start_or_space: bool = false,
-    require_space_or_eof: bool = false,
-    prev_boundary: bool = false,
-    case_insensitive: bool = false,
-    emit_todo: bool = false,
-    nested: bool = false,
-    multiline: bool = false,
-    raw: bool = false,
-    escapes: bool = false,
-    emit_escapes: bool = false,
-    doubled_quote: bool = false,
-    triple: bool = false,
-    to_eol: bool = false,
-    req_non_empty_unclose: bool = false,
-    lookahead_colon_prop: bool = false,
-    handle_quotes: bool = false,
-    hex_color_check: bool = false,
-    require_delim: bool = false,
-    require_table_hit: bool = false,
-    trim_right: bool = false,
-    suffix_colon_consume: bool = false,
-    call_paren_no_space: bool = false,
-    call_paren_spaces: bool = false,
-    repeat_prefix: bool = false,
-    require_space_after: bool = false,
+    start_cc: u8 = 0,
+    cont_cc: u8 = 0,
+    prev_not: u8 = 0,
+    flags: u32 = 0,
 };
 
 pub const ModalModeSpec = struct {
@@ -152,13 +177,14 @@ pub const ModalModeSpec = struct {
     skip_spaces: bool = false,
     newline_trans: ModalTrans = .{},
     default_trans: ModalTrans = .{},
-    rules: []const ModalRuleSpec,
+    rules: []const u8,
 };
 
 pub const ModalSpec = struct {
     name: []const u8,
     aliases: []const []const u8 = &.{},
-    tables: []const WordTableSpec,
+    tables: []const WordTableSpec = &.{},
+    rules: []const ModalRuleSpec,
     modes: []const ModalModeSpec,
 };
 
@@ -171,82 +197,78 @@ const CompiledRule = struct {
 };
 
 const CompiledMode = struct {
-    default_kind: TokenKind,
-    skip_spaces: bool,
-    newline_trans: ModalTrans,
-    default_trans: ModalTrans,
+    spec: ModalModeSpec,
     dispatch: [256]u32,
-    rules: []const CompiledRule,
+    rule_idx: [32]u8,
 };
 
-fn makeByteMask(bytes: []const u8) [256]bool {
-    var m: [256]bool = @splat(false);
-    for (bytes) |b| m[b] = true;
+fn makeByteMaskComptime(s: []const u8) [256]bool {
+    var m = std.mem.zeroes([256]bool);
+    for (s) |b| m[b] = true;
     return m;
 }
 
-fn setLitLead(m: *[256]u32, bit: u32, first: u8, fold: bool) void {
-    if (fold and std.ascii.isAlphabetic(first)) {
-        m[first | 32] |= bit;
-        m[first & ~@as(u8, 32)] |= bit;
-    } else {
-        m[first] |= bit;
-    }
+fn compileRuleComptime(rs: ModalRuleSpec) CompiledRule {
+    return .{
+        .spec = rs,
+        .boundary_mask = makeByteMaskComptime(rs.boundary_bytes),
+        .delim_mask = makeByteMaskComptime(rs.delim_bytes),
+        .stop_mask = makeByteMaskComptime(rs.stop_bytes),
+        .unit_single_pct = rs.units.len == 1 and std.mem.eql(u8, rs.units[0], "%"),
+    };
 }
 
-fn compileMode(comptime ms: ModalModeSpec) CompiledMode {
-    var dispatch: [256]u32 = @splat(0);
-    var rules: [ms.rules.len]CompiledRule = undefined;
-    for (ms.rules, 0..) |rs, ri| {
-        const boundary_mask = makeByteMask(rs.boundary_bytes);
-        const delim_mask = makeByteMask(rs.delim_bytes);
-        const stop_mask = makeByteMask(rs.stop_bytes);
-        var unit_single_pct = false;
-        for (rs.units) |u| {
-            if (std.mem.eql(u8, u, "%")) unit_single_pct = true;
-        }
-        const bit = @as(u32, 1) << @intCast(ri);
+fn setLitLeadComptime(dispatch: *[256]u32, bit: u32, first: u8, fold: bool) void {
+    if (fold and ((first >= 'a' and first <= 'z') or (first >= 'A' and first <= 'Z'))) {
+        dispatch[first | 32] |= bit;
+        dispatch[first & ~@as(u8, 32)] |= bit;
+        return;
+    }
+    dispatch[first] |= bit;
+}
+
+fn compileModeComptime(ms: ModalModeSpec, rules: []const CompiledRule) CompiledMode {
+    var dispatch = std.mem.zeroes([256]u32);
+    var rule_idx = std.mem.zeroes([32]u8);
+
+    for (ms.rules, 0..) |pool_idx, ri| {
+        rule_idx[ri] = pool_idx;
+        const cr = rules[pool_idx];
+        const rs = cr.spec;
+        const bit: u32 = @as(u32, 1) << @intCast(ri);
+
         switch (rs.kind) {
             .lit, .comment_eol => {
+                const fold = (rs.flags & f_case_insensitive) != 0;
                 for (rs.lits) |lit| {
-                    if (lit.len > 0) setLitLead(&dispatch, bit, lit[0], rs.case_insensitive);
-                }
-                if (rs.kind == .lit and rs.lits.len == 0) {
-                    for (&dispatch) |*d| d.* |= bit;
+                    if (lit.len > 0) {
+                        setLitLeadComptime(&dispatch, bit, lit[0], fold);
+                    }
                 }
             },
             .comment_block, .balanced, .span_to_eol => {
                 if (rs.open.len > 0) dispatch[rs.open[0]] |= bit;
             },
             .quoted, .prefixed => dispatch[rs.quote_byte] |= bit,
-            .word => switch (rs.word_class) {
-                .ident, .hyphen_ident => {
+            .word => {
+                if ((rs.flags & (f_bareword | f_to_eol)) != 0) {
                     for (0..256) |b| {
-                        if (cursor.isIdentStart(@intCast(b))) dispatch[b] |= bit;
+                        if (!cr.stop_mask[b]) dispatch[b] |= bit;
                     }
-                },
-                .css_ident => {
+                } else {
                     for (0..256) |b| {
-                        if (cursor.isIdentStart(@intCast(b)) or b == '-') dispatch[b] |= bit;
+                        if ((byte_cc[b] & rs.start_cc) != 0) dispatch[b] |= bit;
                     }
-                },
-                .toml_key => {
-                    for (0..256) |b| {
-                        if (cursor.isIdentStart(@intCast(b)) or cursor.isDigit(@intCast(b))) dispatch[b] |= bit;
-                    }
-                },
-                .bareword, .to_eol => {
-                    for (0..256) |b| {
-                        if (!stop_mask[b]) dispatch[b] |= bit;
-                    }
-                },
+                }
             },
             .number => {
                 for ('0'..'9' + 1) |b| dispatch[b] |= bit;
                 switch (rs.num_style) {
-                    .toml_signed_num => {
-                        dispatch['+'] |= bit;
-                        dispatch['-'] |= bit;
+                    .toml_num => {
+                        if ((rs.flags & f_signed) != 0) {
+                            dispatch['+'] |= bit;
+                            dispatch['-'] |= bit;
+                        }
                     },
                     .json_num => dispatch['-'] |= bit,
                     .css_num => dispatch['.'] |= bit,
@@ -255,28 +277,13 @@ fn compileMode(comptime ms: ModalModeSpec) CompiledMode {
                 }
             },
         }
-        rules[ri] = .{
-            .spec = rs,
-            .boundary_mask = boundary_mask,
-            .delim_mask = delim_mask,
-            .stop_mask = stop_mask,
-            .unit_single_pct = unit_single_pct,
-        };
     }
-    const frozen = rules;
-    return .{
-        .default_kind = ms.default_kind,
-        .skip_spaces = ms.skip_spaces,
-        .newline_trans = ms.newline_trans,
-        .default_trans = ms.default_trans,
-        .dispatch = dispatch,
-        .rules = &frozen,
-    };
+
+    return .{ .spec = ms, .dispatch = dispatch, .rule_idx = rule_idx };
 }
 
 pub fn makeModalGrammar(comptime spec: ModalSpec) Grammar {
     @setEvalBranchQuota(500_000);
-
     const compiled_tables: [spec.tables.len]WordTable = comptime blk: {
         var t: [spec.tables.len]WordTable = undefined;
         for (spec.tables, 0..) |ts, i| {
@@ -284,33 +291,31 @@ pub fn makeModalGrammar(comptime spec: ModalSpec) Grammar {
         }
         break :blk t;
     };
-
+    const compiled_rules: [spec.rules.len]CompiledRule = comptime blk: {
+        var r: [spec.rules.len]CompiledRule = undefined;
+        for (spec.rules, 0..) |rs, i| {
+            r[i] = compileRuleComptime(rs);
+        }
+        break :blk r;
+    };
     const compiled_modes: [spec.modes.len]CompiledMode = comptime blk: {
         var m: [spec.modes.len]CompiledMode = undefined;
         for (spec.modes, 0..) |ms, i| {
-            m[i] = compileMode(ms);
+            m[i] = compileModeComptime(ms, &compiled_rules);
         }
         break :blk m;
     };
 
     const S = struct {
-        const tables = compiled_tables;
-        const modes = compiled_modes;
-
         fn scan(src: []const u8, e: *Emitter) void {
-            scanModal(src, &tables, &modes, e);
+            scanModal(src, &compiled_tables, &compiled_rules, &compiled_modes, e);
         }
     };
-
-    return Grammar.init(spec.name, &S.scan, spec.aliases);
-}
-
-inline fn isWordSpace(c: u8) bool {
-    return c == ' ' or c == '\t' or c == '\r' or c == '\n';
-}
-
-inline fn isPsVarCont(c: u8) bool {
-    return std.ascii.isAlphanumeric(c) or c == '_' or c == ':';
+    return .{
+        .name = spec.name,
+        .aliases = spec.aliases,
+        .scan = S.scan,
+    };
 }
 
 fn isHexColor(w: []const u8) bool {
@@ -326,85 +331,49 @@ fn matchCloseByte(src: []const u8, end: usize, close_byte: u8) usize {
     return if (end < src.len and src[end] == close_byte) end + 1 else 0;
 }
 
-fn scanPrefixedBody(src: []const u8, pos: usize, bc: BodyClass, close_byte: u8) usize {
+fn scanPrefixedBody(
+    src: []const u8,
+    pos: usize,
+    start_cc: u8,
+    cont_cc: u8,
+    close_byte: u8,
+    flags: u32,
+) usize {
     const n = src.len;
-    switch (bc) {
-        .next_rune => return if (pos + 1 < n) shared.nextRuneEnd(src, pos + 1) else 0,
-        .bat_percent => {
-            if (pos + 2 < n and src[pos + 1] == '%' and std.ascii.isAlphabetic(src[pos + 2])) return pos + 3;
-            if (pos + 2 < n and src[pos + 1] == '~' and std.ascii.isAlphanumeric(src[pos + 2])) {
-                var end = pos + 3;
-                while (end < n and std.ascii.isAlphanumeric(src[end])) end += 1;
-                return end;
-            }
-            if (pos + 1 < n and (cursor.isDigit(src[pos + 1]) or src[pos + 1] == '*')) return pos + 2;
-            if (pos + 1 < n and cursor.isIdentStart(src[pos + 1])) {
-                var end = pos + 2;
-                while (end < n and cursor.isIdentCont(src[end])) end += 1;
-                if (end < n and src[end] == '%') return end + 1;
-            }
-            return 0;
-        },
-        .ident => {
-            if (pos + 1 >= n or !cursor.isIdentStart(src[pos + 1])) return 0;
-            var end = pos + 2;
-            while (end < n and cursor.isIdentCont(src[end])) end += 1;
-            return matchCloseByte(src, end, close_byte);
-        },
-        .hyphen_ident => {
-            if (pos + 1 >= n or !cursor.isIdentStart(src[pos + 1])) return 0;
-            var end = pos + 2;
-            while (end < n and shared.isHyphenIdentCont(src[end])) end += 1;
-            return matchCloseByte(src, end, close_byte);
-        },
-        .css_dot_ident => {
-            if (pos + 1 >= n or (!cursor.isIdentStart(src[pos + 1]) and src[pos + 1] != '-')) return 0;
-            var end = pos + 2;
-            while (end < n and shared.isHyphenIdentCont(src[end])) end += 1;
-            return end;
-        },
-        .ascii_alpha => {
-            if (pos + 1 >= n or !std.ascii.isAlphabetic(src[pos + 1])) return 0;
-            var end = pos + 2;
-            while (end < n and std.ascii.isAlphabetic(src[end])) end += 1;
-            return end;
-        },
-        .ascii_alnum => {
-            if (pos + 1 >= n or !std.ascii.isAlphanumeric(src[pos + 1])) return 0;
-            var end = pos + 2;
+    if ((flags & f_next_rune) != 0) {
+        return if (pos + 1 < n) shared.nextRuneEnd(src, pos + 1) else 0;
+    }
+    if ((flags & f_bat_percent) != 0) {
+        if (pos + 2 < n and src[pos + 1] == '%' and std.ascii.isAlphabetic(src[pos + 2])) {
+            return pos + 3;
+        }
+        if (pos + 2 < n and src[pos + 1] == '~' and std.ascii.isAlphanumeric(src[pos + 2])) {
+            var end = pos + 3;
             while (end < n and std.ascii.isAlphanumeric(src[end])) end += 1;
             return end;
-        },
-        .ps_var => {
-            if (pos + 1 >= n or !isPsVarCont(src[pos + 1])) return 0;
+        }
+        if (pos + 1 < n and (cursor.isDigit(src[pos + 1]) or src[pos + 1] == '*')) return pos + 2;
+        if (pos + 1 < n and (byte_cc[src[pos + 1]] & cc_ident_start) != 0) {
             var end = pos + 2;
-            while (end < n and isPsVarCont(src[end])) end += 1;
-            return end;
-        },
-        .ps_var_ident => {
-            if (pos + 1 >= n or !cursor.isIdentStart(src[pos + 1])) return 0;
-            var end = pos + 2;
-            while (end < n and isPsVarCont(src[end])) end += 1;
-            return end;
-        },
-        .dot_ident => {
-            if (pos + 1 >= n or !cursor.isIdentStart(src[pos + 1])) return 0;
-            var end = pos + 2;
-            while (end < n and (cursor.isIdentCont(src[end]) or src[end] == '.')) end += 1;
-            return end;
-        },
-        .non_space => {
-            if (pos + 1 >= n or isWordSpace(src[pos + 1])) return 0;
-            var end = pos + 2;
-            while (end < n and !isWordSpace(src[end])) end += 1;
-            return end;
-        },
+            while (end < n and (byte_cc[src[end]] & cc_ident_cont) != 0) end += 1;
+            if (end < n and src[end] == '%') return end + 1;
+        }
+        return 0;
     }
+    if (pos + 1 >= n or (byte_cc[src[pos + 1]] & start_cc) == 0) return 0;
+    var end = pos + 2;
+    while (end < n and (byte_cc[src[end]] & cont_cc) != 0) end += 1;
+    return matchCloseByte(src, end, close_byte);
+}
+
+fn isWordSpace(c: u8) bool {
+    return c == ' ' or c == '\t' or c == '\r' or c == '\n';
 }
 
 fn matchPrefix(src: []const u8, pos: usize, pat: []const u8, fold: bool) bool {
     if (src.len - pos < pat.len) return false;
-    return if (!fold) std.mem.startsWith(u8, src[pos..], pat) else std.ascii.eqlIgnoreCase(src[pos .. pos + pat.len], pat);
+    if (!fold) return std.mem.startsWith(u8, src[pos..], pat);
+    return std.ascii.eqlIgnoreCase(src[pos .. pos + pat.len], pat);
 }
 
 fn applyTrans(mode: u8, stack: *[32]u8, sp: *usize, tr: ModalTrans) u8 {
@@ -451,24 +420,24 @@ fn scanTexDigits(src: []const u8, pos: usize) usize {
     return i;
 }
 
-fn scanTomlNumber(src: []const u8, pos: usize, signed: bool) ?usize {
+fn scanTOMLNumber(src: []const u8, pos: usize, signed: bool) ?usize {
     const n = src.len;
-    if (signed) {
-        if (pos + 1 >= n or !cursor.isDigit(src[pos + 1])) return null;
-        var i = pos + 2;
-        while (i < n and (cursor.isDigit(src[i]) or src[i] == '.' or src[i] == '_' or src[i] == 'e' or src[i] == 'E')) i += 1;
-        return i;
-    }
     var i = pos;
-    while (i < n and (std.ascii.isHex(src[i]) or src[i] == '.' or src[i] == '_' or src[i] == '-' or
-        src[i] == ':' or src[i] == 'T' or src[i] == 'Z' or src[i] == '+' or src[i] == 'x' or src[i] == 'o' or src[i] == 'b'))
-    {
+    if (signed and i < n and (src[i] == '+' or src[i] == '-')) {
+        if (i + 1 >= n or !cursor.isDigit(src[i + 1])) return null;
+        i += 1;
+    }
+    while (i < n and (cursor.isDigit(src[i]) or src[i] == '.' or src[i] == '_' or src[i] == 'e' or src[i] == 'E')) i += 1;
+    while (i < n and (cursor.isDigit(src[i]) or src[i] == '.' or src[i] == '_' or src[i] == '-' or src[i] == ':' or src[i] == 'T' or src[i] == 'Z' or src[i] == '+' or src[i] == 'x' or src[i] == 'o' or src[i] == 'b' or std.ascii.isHex(src[i]))) {
         i += 1;
     }
     return i;
 }
 
-const RuleMatch = struct { next: usize, trans: ModalTrans };
+const RuleMatch = struct {
+    next: usize,
+    trans: ModalTrans,
+};
 
 fn execRule(
     src: []const u8,
@@ -478,23 +447,23 @@ fn execRule(
     tables: []const WordTable,
     e: *Emitter,
 ) ?RuleMatch {
-    const n = src.len;
     const rs = cr.spec;
+    const n = src.len;
 
-    if (rs.at_line_start and !line_start) return null;
-    if (rs.line_start_or_space and !line_start and pos + 1 < n and !isWordSpace(src[pos + 1])) return null;
-    if (rs.prev_boundary and pos > 0 and !cr.boundary_mask[src[pos - 1]]) return null;
-    switch (rs.prev_not) {
-        .none => {},
-        .ident_cont => if (pos > 0 and cursor.isIdentCont(src[pos - 1])) return null,
-        .hyphen_ident_cont => if (pos > 0 and shared.isHyphenIdentCont(src[pos - 1])) return null,
-    }
+    if ((rs.flags & f_at_line_start) != 0 and !line_start) return null;
+    if ((rs.flags & f_line_start_or_space) != 0 and !line_start and !isWordSpace(src[pos - 1])) return null;
+    if (rs.prev_not != 0 and pos > 0 and (byte_cc[src[pos - 1]] & rs.prev_not) != 0) return null;
+    if (rs.boundary_bytes.len > 0 and pos > 0 and !cr.boundary_mask[src[pos - 1]]) return null;
 
     switch (rs.kind) {
         .lit => {
+            const fold = (rs.flags & f_case_insensitive) != 0;
             for (rs.lits) |lit| {
-                if (matchPrefix(src, pos, lit, rs.case_insensitive)) {
+                if (matchPrefix(src, pos, lit, fold)) {
                     const end = pos + lit.len;
+                    if ((rs.flags & f_require_space_after) != 0 and end < n and !isWordSpace(src[end])) {
+                        continue;
+                    }
                     if (rs.emit != .plain) e.emit(pos, end, rs.emit);
                     return .{ .next = end, .trans = rs.trans };
                 }
@@ -502,12 +471,18 @@ fn execRule(
             return null;
         },
         .comment_eol => {
-            for (rs.lits) |pat| {
-                if (matchPrefix(src, pos, pat, rs.case_insensitive)) {
-                    const after = pos + pat.len;
-                    if (rs.require_space_or_eof and after < n and !isWordSpace(src[after])) continue;
-                    const end = std.mem.indexOfScalarPos(u8, src, after, '\n') orelse n;
-                    if (rs.emit_todo) cursor.emitCommentWithTodo(src, pos, end, e) else e.emit(pos, end, .comment);
+            const fold = (rs.flags & f_case_insensitive) != 0;
+            const req_space = (rs.flags & f_require_space_or_eof) != 0;
+            for (rs.lits) |lit| {
+                if (matchPrefix(src, pos, lit, fold)) {
+                    const after = pos + lit.len;
+                    if (req_space and after < n and !isWordSpace(src[after])) continue;
+                    const end = if (std.mem.indexOfScalarPos(u8, src, after, '\n')) |nl| nl else n;
+                    if ((rs.flags & f_emit_todo) != 0) {
+                        cursor.emitCommentWithTodo(src, pos, end, e);
+                    } else {
+                        e.emit(pos, end, .comment);
+                    }
                     return .{ .next = end, .trans = rs.trans };
                 }
             }
@@ -516,17 +491,25 @@ fn execRule(
         .comment_block => {
             if (!std.mem.startsWith(u8, src[pos..], rs.open)) return null;
             var cur = cursor.Cursor.init(src, pos + rs.open.len);
-            if (rs.nested) cur.scanNestedComment(rs.open, rs.close) else _ = cur.scanUntil(rs.close);
-            if (rs.emit_todo) cursor.emitCommentWithTodo(src, pos, cur.pos, e) else e.emit(pos, cur.pos, .comment);
+            if ((rs.flags & f_nested) != 0) {
+                cur.scanNestedComment(rs.open, rs.close);
+            } else {
+                _ = cur.scanUntil(rs.close);
+            }
+            if ((rs.flags & f_emit_todo) != 0) {
+                cursor.emitCommentWithTodo(src, pos, cur.pos, e);
+            } else {
+                e.emit(pos, cur.pos, .comment);
+            }
             return .{ .next = cur.pos, .trans = rs.trans };
         },
         .quoted => {
             const q = rs.quote_byte;
-            if (rs.to_eol) {
-                var end = std.mem.indexOfScalarPos(u8, src, pos + 1, '\n') orelse n;
-                if (rs.req_non_empty_unclose) {
-                    if (std.mem.indexOfScalar(u8, src[pos + 1 .. end], q)) |close_idx| {
-                        end = pos + 1 + close_idx + 1;
+            if ((rs.flags & f_to_eol) != 0) {
+                var end = if (std.mem.indexOfScalarPos(u8, src, pos + 1, '\n')) |nl| nl else n;
+                if ((rs.flags & f_req_nonempty_unclose) != 0) {
+                    if (std.mem.indexOfScalar(u8, src[pos + 1 .. end], q)) |cidx| {
+                        end = pos + 1 + cidx + 1;
                     } else if (pos + 1 >= end) {
                         return null;
                     }
@@ -534,40 +517,52 @@ fn execRule(
                 e.emit(pos, end, rs.emit);
                 return .{ .next = end, .trans = rs.trans };
             }
-            if (rs.triple) {
+            const multiline = (rs.flags & f_multiline) != 0;
+            const raw = (rs.flags & f_raw) != 0;
+            if ((rs.flags & f_triple) != 0) {
                 if (pos + 2 >= n or src[pos + 1] != q or src[pos + 2] != q) return null;
                 const end = shared.scanStringKind(src, pos, pos + 3, src[pos .. pos + 3], true, true, false, false, rs.emit, e);
                 return .{ .next = end, .trans = rs.trans };
             }
-            if (!rs.emit_escapes and !rs.doubled_quote and !rs.lookahead_colon_prop) {
+            if ((rs.flags & (f_escapes | f_doubled_quote | f_lookahead_colon_prop)) == 0) {
                 var cur = cursor.Cursor.init(src, pos);
-                cur.scanQuoted(q, rs.multiline, rs.raw);
+                cur.scanQuoted(q, multiline, raw);
                 if (rs.emit != .plain) e.emit(pos, cur.pos, rs.emit);
                 return .{ .next = cur.pos, .trans = rs.trans };
             }
             var kind = rs.emit;
-            if (rs.lookahead_colon_prop) {
+            if ((rs.flags & f_lookahead_colon_prop) != 0) {
                 var cur = cursor.Cursor.init(src, pos);
-                cur.scanQuoted(q, rs.multiline, rs.raw);
+                cur.scanQuoted(q, multiline, raw);
                 var k = cur.pos;
                 while (k < n and (src[k] == ' ' or src[k] == '\t')) k += 1;
                 if (k < n and src[k] == ':') kind = .property;
             }
-            const end = shared.scanStringKind(src, pos, pos + 1, src[pos .. pos + 1], rs.multiline, rs.raw, rs.escapes, rs.doubled_quote, kind, e);
+            const end = shared.scanStringKind(
+                src,
+                pos,
+                pos + 1,
+                src[pos .. pos + 1],
+                multiline,
+                raw,
+                (rs.flags & f_escapes) != 0,
+                (rs.flags & f_doubled_quote) != 0,
+                kind,
+                e,
+            );
             return .{ .next = end, .trans = rs.trans };
         },
         .balanced => {
             if (!std.mem.startsWith(u8, src[pos..], rs.open)) return null;
-            const open_b = rs.open[rs.open.len - 1];
             var cur = cursor.Cursor.init(src, pos + rs.open.len);
-            _ = cur.scanBalanced(open_b, rs.close_byte, rs.handle_quotes);
+            _ = cur.scanBalanced(rs.open[rs.open.len - 1], rs.close_byte, false);
             if (rs.emit != .plain) e.emit(pos, cur.pos, rs.emit);
             return .{ .next = cur.pos, .trans = rs.trans };
         },
         .prefixed => {
-            const end = scanPrefixedBody(src, pos, rs.body_class, rs.close_byte);
+            const end = scanPrefixedBody(src, pos, rs.start_cc, rs.cont_cc, rs.close_byte, rs.flags);
             if (end == 0) return null;
-            if (rs.suffix_colon_consume and end < n and src[end] == ':') {
+            if (rs.suffix_colon_kind != .plain and end < n and src[end] == ':') {
                 e.emit(pos, end + 1, rs.suffix_colon_kind);
                 return .{ .next = end + 1, .trans = rs.suffix_colon_trans };
             }
@@ -580,7 +575,7 @@ fn execRule(
                     kind = k;
                     if (lookupWordTrans(body, rs.word_trans)) |wt| tr = wt;
                 }
-            } else if (rs.hex_color_check and isHexColor(body)) {
+            } else if ((rs.flags & f_hex_color_check) != 0 and isHexColor(body)) {
                 kind = .number;
             }
             if (kind != .plain) e.emit(pos, end, kind);
@@ -588,47 +583,35 @@ fn execRule(
         },
         .word => {
             var end = pos;
-            var val_end = pos;
-            switch (rs.word_class) {
-                .ident => {
-                    end += 1;
-                    while (end < n and cursor.isIdentCont(src[end])) end += 1;
-                    val_end = end;
-                },
-                .hyphen_ident, .css_ident => {
-                    end += 1;
-                    while (end < n and shared.isHyphenIdentCont(src[end])) end += 1;
-                    val_end = end;
-                },
-                .toml_key => {
-                    end += 1;
-                    while (end < n and (cursor.isIdentCont(src[end]) or src[end] == '-')) end += 1;
-                    val_end = end;
-                },
-                .bareword => {
-                    while (end < n and !cr.stop_mask[src[end]]) end += 1;
-                    if (end == pos) return null;
-                    val_end = end;
-                },
-                .to_eol => {
-                    var found_delim = false;
-                    while (end < n and src[end] != '\n') {
-                        if (rs.require_delim and cr.delim_mask[src[end]]) {
-                            found_delim = true;
-                            break;
-                        }
-                        end += 1;
+            var val_end: usize = undefined;
+            if ((rs.flags & f_bareword) != 0) {
+                while (end < n and !cr.stop_mask[src[end]]) end += 1;
+                if (end == pos) return null;
+                val_end = end;
+            } else if ((rs.flags & f_to_eol) != 0) {
+                const req_delim = (rs.flags & f_require_delim) != 0;
+                var found_delim = false;
+                while (end < n and src[end] != '\n') {
+                    if (req_delim and cr.delim_mask[src[end]]) {
+                        found_delim = true;
+                        break;
                     }
-                    if (rs.require_delim and (!found_delim or end == pos)) return null;
-                    val_end = end;
-                    if (rs.trim_right) {
-                        while (val_end > pos and isWordSpace(src[val_end - 1])) val_end -= 1;
-                        if (val_end == pos) return null;
-                    }
-                },
+                    end += 1;
+                }
+                if (req_delim and (!found_delim or end == pos)) return null;
+                var ve = end;
+                if ((rs.flags & f_trim_right) != 0) {
+                    while (ve > pos and (src[ve - 1] == ' ' or src[ve - 1] == '\t' or src[ve - 1] == '\r')) ve -= 1;
+                    if (ve == pos) return null;
+                }
+                val_end = ve;
+            } else {
+                end += 1;
+                while (end < n and (byte_cc[src[end]] & rs.cont_cc) != 0) end += 1;
+                val_end = end;
             }
 
-            if (rs.suffix_colon_consume and end < n and src[end] == ':') {
+            if (rs.suffix_colon_kind != .plain and end < n and src[end] == ':') {
                 e.emit(pos, end + 1, rs.suffix_colon_kind);
                 return .{ .next = end + 1, .trans = rs.suffix_colon_trans };
             }
@@ -658,29 +641,26 @@ fn execRule(
                         return .{ .next = end, .trans = tr };
                     }
                 }
-                if (rs.require_table_hit) return null;
+                if ((rs.flags & f_require_table_hit) != 0) return null;
             }
 
-            if (rs.call_paren_no_space and end < n and src[end] == '(') {
+            if ((rs.flags & f_call_paren_no_space) != 0 and end < n and src[end] == '(') {
                 e.emit(pos, val_end, .func);
                 return .{ .next = end, .trans = tr };
             }
-            if (rs.call_paren_spaces and cursor.hasCallParen(src, end)) {
+            if ((rs.flags & f_call_paren_spaces) != 0 and cursor.hasCallParen(src, end)) {
                 e.emit(pos, val_end, .func);
                 return .{ .next = end, .trans = tr };
             }
 
-            switch (rs.fallback) {
-                .none => {},
-                .emit => if (rs.fallback_kind != .plain) e.emit(pos, val_end, rs.fallback_kind),
-                .strict_number => if (shared.looksLikeNumber(w)) e.emit(pos, val_end, .number),
-                .strict_number_or_string => {
-                    if (shared.looksLikeNumber(w)) {
-                        e.emit(pos, val_end, .number);
-                    } else {
-                        e.emit(pos, end, .string);
-                    }
-                },
+            if ((rs.flags & f_strict_num) != 0) {
+                if (shared.looksLikeNumber(w)) {
+                    e.emit(pos, val_end, .number);
+                } else if (rs.fallback_kind != .plain) {
+                    e.emit(pos, end, rs.fallback_kind);
+                }
+            } else if (rs.fallback_kind != .plain) {
+                e.emit(pos, val_end, rs.fallback_kind);
             }
             return .{ .next = end, .trans = tr };
         },
@@ -694,9 +674,7 @@ fn execRule(
                             end += 1;
                         } else {
                             for (rs.units) |u| {
-                                if (std.mem.startsWith(u8, src[end..], u) and
-                                    (end + u.len >= n or !shared.isHyphenIdentCont(src[end + u.len])))
-                                {
+                                if (std.mem.startsWith(u8, src[end..], u) and (end + u.len >= n or !shared.isHyphenIdentCont(src[end + u.len]))) {
                                     end += u.len;
                                     break;
                                 }
@@ -705,8 +683,7 @@ fn execRule(
                     }
                 },
                 .simple_float => end = scanTexDigits(src, pos),
-                .toml_num => end = scanTomlNumber(src, pos, false) orelse return null,
-                .toml_signed_num => end = scanTomlNumber(src, pos, true) orelse return null,
+                .toml_num => end = scanTOMLNumber(src, pos, (rs.flags & f_signed) != 0) orelse return null,
                 .json_num => {
                     if (src[end] == '-') end += 1;
                     while (end < n and shared.isHexOrNumByte(src[end])) end += 1;
@@ -739,13 +716,14 @@ fn execRule(
         .span_to_eol => {
             if (!std.mem.startsWith(u8, src[pos..], rs.open)) return null;
             var j = pos + rs.open.len;
-            if (rs.repeat_prefix and rs.open.len == 1) {
-                while (j < n and src[j] == rs.open[0]) j += 1;
+            if ((rs.flags & f_repeat_prefix) != 0 and rs.open.len == 1) {
+                const b = rs.open[0];
+                while (j < n and src[j] == b) j += 1;
             }
-            if (rs.require_space_after and (j >= n or (src[j] != ' ' and src[j] != '\t'))) return null;
+            if ((rs.flags & f_require_space_after) != 0 and (j >= n or (src[j] != ' ' and src[j] != '\t'))) return null;
             var end = j;
             while (end < n and src[end] != '\n' and !cr.stop_mask[src[end]]) end += 1;
-            if (rs.trim_right) {
+            if ((rs.flags & f_trim_right) != 0) {
                 while (end > pos and (src[end - 1] == ' ' or src[end - 1] == '\t')) end -= 1;
             }
             e.emit(pos, end, rs.emit);
@@ -754,7 +732,13 @@ fn execRule(
     }
 }
 
-fn scanModal(src: []const u8, tables: []const WordTable, modes: []const CompiledMode, e: *Emitter) void {
+fn scanModal(
+    src: []const u8,
+    tables: []const WordTable,
+    rules: []const CompiledRule,
+    modes: []const CompiledMode,
+    e: *Emitter,
+) void {
     const n = src.len;
     if (n == 0) return;
     var stack: [32]u8 = undefined;
@@ -771,7 +755,7 @@ fn scanModal(src: []const u8, tables: []const WordTable, modes: []const Compiled
         while (mask != 0) {
             const r_idx = @ctz(mask);
             mask &= mask - 1;
-            if (execRule(src, i, line_start, &m.rules[r_idx], tables, e)) |res| {
+            if (execRule(src, i, line_start, &rules[m.rule_idx[r_idx]], tables, e)) |res| {
                 line_start = res.next > i and src[res.next - 1] == '\n';
                 mode = applyTrans(mode, &stack, &sp, res.trans);
                 i = res.next;
@@ -780,7 +764,7 @@ fn scanModal(src: []const u8, tables: []const WordTable, modes: []const Compiled
             }
         }
         if (matched) continue;
-        if (m.default_trans.op == .pop_reconsume and sp > 0) {
+        if (m.spec.default_trans.op == .pop_reconsume and sp > 0) {
             sp -= 1;
             mode = stack[sp];
             continue;
@@ -788,16 +772,14 @@ fn scanModal(src: []const u8, tables: []const WordTable, modes: []const Compiled
         if (ch == '\n') {
             i += 1;
             line_start = true;
-            mode = applyTrans(mode, &stack, &sp, m.newline_trans);
+            mode = applyTrans(mode, &stack, &sp, m.spec.newline_trans);
             continue;
         }
-        if (m.skip_spaces and (ch == ' ' or ch == '\t' or ch == '\r')) {
+        if (m.spec.skip_spaces and (ch == ' ' or ch == '\t' or ch == '\r')) {
             i += 1;
             continue;
         }
-        if (m.default_kind != .plain) {
-            e.emit(i, i + 1, m.default_kind);
-        }
+        if (m.spec.default_kind != .plain) e.emit(i, i + 1, m.spec.default_kind);
         i += 1;
         line_start = false;
     }
