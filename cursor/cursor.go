@@ -1,6 +1,30 @@
-package limn
+package cursor
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/ekesti/limn"
+)
+
+// IsIdentStart reports whether c can start a standard ASCII or UTF-8 identifier.
+func IsIdentStart(c byte) bool {
+	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c >= 0x80
+}
+
+// IsIdentCont reports whether c can continue a standard ASCII or UTF-8 identifier.
+func IsIdentCont(c byte) bool {
+	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c >= 0x80
+}
+
+// IsDigit reports whether c is an ASCII decimal digit.
+func IsDigit(c byte) bool {
+	return c >= '0' && c <= '9'
+}
+
+// IsHexDigit reports whether c is an ASCII hexadecimal digit.
+func IsHexDigit(c byte) bool {
+	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+}
 
 // Cursor is a zero-allocation byte scanner over a source string.
 // Designed as a value type to stay on the stack in tight scanning loops.
@@ -198,7 +222,7 @@ func (c *Cursor) ScanBalanced(open, close byte, handleQuotes bool) bool {
 // ScanIdent consumes a standard identifier [A-Za-z_][A-Za-z0-9_]* (including non-ASCII bytes >= 0x80).
 func (c *Cursor) ScanIdent() (start, end int) {
 	start = c.Pos
-	for c.Pos < len(c.Src) && isIdentCont(c.Src[c.Pos]) {
+	for c.Pos < len(c.Src) && IsIdentCont(c.Src[c.Pos]) {
 		c.Pos++
 	}
 	return start, c.Pos
@@ -225,7 +249,7 @@ func (c *Cursor) ScanNestedComment(open, close string) {
 
 // EmitCommentWithTodo emits a comment span [start, end) while highlighting
 // standalone TODO, FIXME, BUG, XXX, and HACK markers as Error tokens.
-func EmitCommentWithTodo(src string, start, end int, e *Emitter) {
+func EmitCommentWithTodo(src string, start, end int, e *limn.Emitter) {
 	if start >= end {
 		return
 	}
@@ -235,7 +259,7 @@ func EmitCommentWithTodo(src string, start, end int, e *Emitter) {
 		if ch < 'B' || ch > 'X' {
 			continue
 		}
-		if i > start && isIdentCont(src[i-1]) {
+		if i > start && IsIdentCont(src[i-1]) {
 			continue
 		}
 		var kwLen int
@@ -265,35 +289,30 @@ func EmitCommentWithTodo(src string, start, end int, e *Emitter) {
 			continue
 		}
 		after := i + kwLen
-		if after < end && isIdentCont(src[after]) {
+		if after < end && IsIdentCont(src[after]) {
 			continue
 		}
 		if i > cur {
-			e.Emit(cur, i, Comment)
+			e.Emit(cur, i, limn.Comment)
 		}
-		e.Emit(i, after, Error)
+		e.Emit(i, after, limn.Error)
 		cur = after
 		i = after - 1
 	}
 	if cur < end {
-		e.Emit(cur, end, Comment)
+		e.Emit(cur, end, limn.Comment)
 	}
 }
 
-func isIdentStart(c byte) bool {
-	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c >= 0x80
-}
-
-func isIdentCont(c byte) bool {
-	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c >= 0x80
-}
-
-func isDigit(c byte) bool {
-	return c >= '0' && c <= '9'
-}
-
-func isHexDigit(c byte) bool {
-	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+func scanNumSuffix(src string, pos int) int {
+	n := len(src)
+	if pos < n && (src[pos] == 'n' || src[pos] == 'i' || src[pos] == 'u' || src[pos] == 'f' || src[pos] == 'l' || src[pos] == 'L') {
+		pos++
+		for pos < n && IsDigit(src[pos]) {
+			pos++
+		}
+	}
+	return pos
 }
 
 // ScanNumber scans a numeric literal (decimal, 0x/0b/0o, leading-dot float,
@@ -305,7 +324,7 @@ func ScanNumber(src string, pos int) int {
 		switch src[i+1] {
 		case 'x', 'X':
 			i += 2
-			for i < n && (isHexDigit(src[i]) || src[i] == '_') {
+			for i < n && (IsHexDigit(src[i]) || src[i] == '_') {
 				i++
 			}
 			return scanNumSuffix(src, i)
@@ -326,16 +345,16 @@ func ScanNumber(src string, pos int) int {
 
 	if i < n && src[i] == '.' {
 		i++
-		for i < n && (isDigit(src[i]) || src[i] == '_') {
+		for i < n && (IsDigit(src[i]) || src[i] == '_') {
 			i++
 		}
 	} else {
-		for i < n && (isDigit(src[i]) || src[i] == '_') {
+		for i < n && (IsDigit(src[i]) || src[i] == '_') {
 			i++
 		}
-		if i+1 < n && src[i] == '.' && src[i+1] != '.' && isDigit(src[i+1]) {
+		if i+1 < n && src[i] == '.' && src[i+1] != '.' && IsDigit(src[i+1]) {
 			i++
-			for i < n && (isDigit(src[i]) || src[i] == '_') {
+			for i < n && (IsDigit(src[i]) || src[i] == '_') {
 				i++
 			}
 		}
@@ -346,26 +365,15 @@ func ScanNumber(src string, pos int) int {
 		if j < n && (src[j] == '+' || src[j] == '-') {
 			j++
 		}
-		if j < n && isDigit(src[j]) {
+		if j < n && IsDigit(src[j]) {
 			i = j
-			for i < n && (isDigit(src[i]) || src[i] == '_') {
+			for i < n && (IsDigit(src[i]) || src[i] == '_') {
 				i++
 			}
 		}
 	}
 
 	return scanNumSuffix(src, i)
-}
-
-func scanNumSuffix(src string, pos int) int {
-	n := len(src)
-	if pos < n && (src[pos] == 'n' || src[pos] == 'i' || src[pos] == 'u' || src[pos] == 'f' || src[pos] == 'l' || src[pos] == 'L') {
-		pos++
-		for pos < n && isDigit(src[pos]) {
-			pos++
-		}
-	}
-	return pos
 }
 
 // ScanEscape scans a backslash escape sequence starting at '\\' in src[pos:].
@@ -377,7 +385,7 @@ func ScanEscape(src string, pos int) int {
 	switch src[pos+1] {
 	case 'x':
 		end := pos + 2
-		for end < n && end < pos+4 && isHexDigit(src[end]) {
+		for end < n && end < pos+4 && IsHexDigit(src[end]) {
 			end++
 		}
 		return end
@@ -393,13 +401,13 @@ func ScanEscape(src string, pos int) int {
 			}
 			return end
 		}
-		for end < n && end < pos+6 && isHexDigit(src[end]) {
+		for end < n && end < pos+6 && IsHexDigit(src[end]) {
 			end++
 		}
 		return end
 	case 'U':
 		end := pos + 2
-		for end < n && end < pos+10 && isHexDigit(src[end]) {
+		for end < n && end < pos+10 && IsHexDigit(src[end]) {
 			end++
 		}
 		return end

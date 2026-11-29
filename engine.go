@@ -130,6 +130,11 @@ func (e *Emitter) Stopped() bool {
 	return e.s.stop
 }
 
+// CanStopEarly reports whether the active consumer supports early termination.
+func (e *Emitter) CanStopEarly() bool {
+	return e.s.fnSeq != nil
+}
+
 // Emit emits a token for byte range [start, end) relative to the current scanner slice.
 func (e *Emitter) Emit(start, end int, kind TokenKind) {
 	if start < end {

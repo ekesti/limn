@@ -17,7 +17,7 @@ Tiny, fast, zero-dependency, synchronous syntax highlighter.
 
 ### Go
 
-Pure standard-library Go (`CGO_ENABLED=0`) split into `limn`, `limn/lang`, `limn/theme`, and `limn/render`, with zero `init()` functions for dead-code elimination.
+Pure standard-library Go (`CGO_ENABLED=0`) split into `limn`, `limn/cursor`, `limn/lang`, `limn/theme`, and `limn/render`, with zero `init()` functions for dead-code elimination.
 
 ```sh
 go get github.com/ekesti/limn
@@ -114,7 +114,7 @@ Target-language identifier names are derived mechanically from the kebab-case th
 
 - `spec/` - theme specification (`themes.json`) and generator (`spec/gen`)
 - `fixtures/` - shared token, detection, and render golden suites
-- `*.go`, `lang/`, `theme/`, `render/` - Go implementation and CLI
+- `*.go`, `cursor/`, `lang/`, `theme/`, `render/` - Go implementation and CLI
 - `rust/` - Rust implementation (`limn-hl`)
 
 ```sh
