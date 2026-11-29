@@ -109,6 +109,19 @@ function scanPSSingleString(src: string, pos: number, e: Emitter): number {
   return n;
 }
 
+function isPSKeepCmdKeyword(w: string): boolean {
+  const lw = w.toLowerCase();
+  return (
+    lw === "else" ||
+    lw === "do" ||
+    lw === "try" ||
+    lw === "finally" ||
+    lw === "begin" ||
+    lw === "process" ||
+    lw === "end"
+  );
+}
+
 function scanPowerShell(
   src: string,
   psWords: WordTable,
@@ -118,6 +131,8 @@ function scanPowerShell(
 ): void {
   const n = src.length;
   let i = 0;
+  let cmdPos = true;
+  let expectIn = false;
   while (i < n && !e.stopped()) {
     const ch = src.charCodeAt(i);
     if (ch === 60 && i + 1 < n && src.charCodeAt(i + 1) === 35) {
@@ -129,8 +144,10 @@ function scanPowerShell(
       i = emitCommentEOL(src, i, e);
     } else if (ch === 34) {
       i = scanPSDoubleString(src, i, e);
+      cmdPos = false;
     } else if (ch === 39) {
       i = scanPSSingleString(src, i, e);
+      cmdPos = false;
     } else if (ch === 36) {
       if (i + 1 < n && src.charCodeAt(i + 1) === 123) {
         const cur = new Cursor(src, i + 2);
@@ -147,6 +164,7 @@ function scanPowerShell(
       } else {
         i++;
       }
+      cmdPos = false;
     } else if (
       ch === 45 &&
       (i === 0 || isPSDashParamBoundary(src.charCodeAt(i - 1))) &&
@@ -159,20 +177,33 @@ function scanPowerShell(
       if (kind === TokenKind.Plain) kind = TokenKind.Property;
       e.emit(i, end, kind);
       i = end;
+      cmdPos = false;
     } else if (
       isIdentStart(ch) &&
       (i === 0 || !isHyphenIdentCont(src.charCodeAt(i - 1)))
     ) {
       let end = i + 1;
       while (end < n && isHyphenIdentCont(src.charCodeAt(end))) end++;
-      let kind = psWords.lookupSpan(src, i, end);
-      if (kind === TokenKind.Plain) {
-        const dash = src.indexOf("-", i);
-        if ((dash >= i && dash < end) || hasCallParen(src, end)) {
-          kind = TokenKind.Func;
+      const w = src.slice(i, end);
+      if (cmdPos) {
+        if (psWords.lookup(w) === TokenKind.Keyword) {
+          e.emit(i, end, TokenKind.Keyword);
+          if (w.toLowerCase() === "foreach") {
+            cmdPos = false;
+            expectIn = true;
+          } else if (!isPSKeepCmdKeyword(w)) {
+            cmdPos = false;
+          }
+        } else {
+          e.emit(i, end, TokenKind.Func);
+          cmdPos = false;
         }
+      } else if (expectIn && w.toLowerCase() === "in") {
+        e.emit(i, end, TokenKind.Keyword);
+        expectIn = false;
+      } else if (hasCallParen(src, end)) {
+        e.emit(i, end, TokenKind.Func);
       }
-      if (kind !== TokenKind.Plain) e.emit(i, end, kind);
       i = end;
     } else if (
       isDigit(ch) &&
@@ -181,34 +212,59 @@ function scanPowerShell(
       const end = scanNumber(src, i);
       e.emit(i, end, TokenKind.Number);
       i = end;
+      cmdPos = false;
+    } else if (ch === 59 || ch === 123 || ch === 125) {
+      e.emit(i, i + 1, TokenKind.Punctuation);
+      i++;
+      cmdPos = true;
+      expectIn = false;
     } else if (
-      ch === 123 ||
-      ch === 125 ||
       ch === 40 ||
       ch === 41 ||
       ch === 91 ||
       ch === 93 ||
       ch === 46 ||
       ch === 44 ||
-      ch === 59 ||
       ch === 58
     ) {
       e.emit(i, i + 1, TokenKind.Punctuation);
       i++;
+      cmdPos = false;
+    } else if (ch === 38 || ch === 124) {
+      if (i + 1 < n && src.charCodeAt(i + 1) === ch) {
+        e.emit(i, i + 2, TokenKind.Operator);
+        i += 2;
+      } else {
+        e.emit(i, i + 1, TokenKind.Operator);
+        i++;
+      }
+      cmdPos = true;
+    } else if (ch === 61) {
+      if (i + 1 < n && src.charCodeAt(i + 1) === 61) {
+        e.emit(i, i + 2, TokenKind.Operator);
+        i += 2;
+        cmdPos = false;
+      } else {
+        e.emit(i, i + 1, TokenKind.Operator);
+        i++;
+        cmdPos = true;
+      }
     } else if (
       ch === 43 ||
       ch === 45 ||
       ch === 42 ||
       ch === 47 ||
       ch === 37 ||
-      ch === 61 ||
       ch === 60 ||
       ch === 62 ||
-      ch === 33 ||
-      ch === 38 ||
-      ch === 124
+      ch === 33
     ) {
       e.emit(i, i + 1, TokenKind.Operator);
+      i++;
+      cmdPos = false;
+    } else if (ch === 10) {
+      cmdPos = true;
+      expectIn = false;
       i++;
     } else {
       i++;
@@ -220,14 +276,40 @@ function isBatSpace(c: number): boolean {
   return c === 32 || c === 9 || c === 13 || c === 10;
 }
 
-function scanBat(src: string, batWords: WordTable, e: Emitter): void {
+function isBatEchoEnd(src: string, pos: number): boolean {
+  while (pos < src.length) {
+    const b = src.charCodeAt(pos);
+    if (b === 32 || b === 9) pos++;
+    else break;
+  }
+  if (pos === src.length) return true;
+  const c = src.charCodeAt(pos);
+  return c === 10 || c === 13 || c === 38 || c === 124;
+}
+
+function scanBat(
+  src: string,
+  cmdWords: WordTable,
+  condWords: WordTable,
+  e: Emitter,
+): void {
   const n = src.length;
   let i = 0;
   let lineStart = true;
+  let cmdPos = true;
+  let afterEcho = false;
+  let inIf = false;
+  let expectIn = false;
+  let expectDo = false;
   while (i < n && !e.stopped()) {
     const ch = src.charCodeAt(i);
     if (ch === 10) {
       lineStart = true;
+      cmdPos = true;
+      afterEcho = false;
+      inIf = false;
+      expectIn = false;
+      expectDo = false;
       i++;
       continue;
     }
@@ -239,6 +321,7 @@ function scanBat(src: string, batWords: WordTable, e: Emitter): void {
       if (i + 1 < n && src.charCodeAt(i + 1) === 58) {
         i = emitCommentEOL(src, i, e);
         lineStart = false;
+        cmdPos = false;
         continue;
       }
       if (i + 1 < n && !isBatSpace(src.charCodeAt(i + 1))) {
@@ -247,6 +330,7 @@ function scanBat(src: string, batWords: WordTable, e: Emitter): void {
         e.emit(i, end, TokenKind.Section);
         i = end;
         lineStart = false;
+        cmdPos = false;
         continue;
       }
     }
@@ -260,6 +344,7 @@ function scanBat(src: string, batWords: WordTable, e: Emitter): void {
     ) {
       i = emitCommentEOL(src, i, e);
       lineStart = false;
+      cmdPos = false;
       continue;
     }
 
@@ -274,6 +359,8 @@ function scanBat(src: string, batWords: WordTable, e: Emitter): void {
       if (end < n && src.charCodeAt(end) === 34) end++;
       e.emit(i, end, TokenKind.String);
       i = end;
+      cmdPos = false;
+      afterEcho = false;
     } else if (ch === 37) {
       if (
         i + 2 < n &&
@@ -310,6 +397,8 @@ function scanBat(src: string, batWords: WordTable, e: Emitter): void {
       } else {
         i++;
       }
+      cmdPos = false;
+      afterEcho = false;
     } else if (ch === 33 && i + 1 < n && isIdentStart(src.charCodeAt(i + 1))) {
       let end = i + 2;
       while (end < n && isIdentCont(src.charCodeAt(end))) end++;
@@ -320,31 +409,92 @@ function scanBat(src: string, batWords: WordTable, e: Emitter): void {
       } else {
         i++;
       }
+      cmdPos = false;
+      afterEcho = false;
     } else if (isIdentStart(ch)) {
       let end = i + 1;
       while (end < n && isIdentCont(src.charCodeAt(end))) end++;
-      const kind = batWords.lookupSpan(src, i, end);
-      if (kind !== TokenKind.Plain) e.emit(i, end, kind);
+      const w = src.slice(i, end);
+      const lw = w.toLowerCase();
+      if (cmdPos) {
+        if (cmdWords.lookup(w) === TokenKind.Keyword) {
+          e.emit(i, end, TokenKind.Keyword);
+          if (lw === "echo") {
+            cmdPos = false;
+            afterEcho = true;
+          } else if (lw === "if") {
+            cmdPos = false;
+            inIf = true;
+          } else if (lw === "for") {
+            cmdPos = false;
+            expectIn = true;
+          } else if (lw === "else" || lw === "call" || lw === "start") {
+            cmdPos = true;
+          } else {
+            cmdPos = false;
+          }
+        } else {
+          e.emit(i, end, TokenKind.Func);
+          cmdPos = false;
+        }
+      } else if (afterEcho) {
+        afterEcho = false;
+        if ((lw === "on" || lw === "off") && isBatEchoEnd(src, end)) {
+          e.emit(i, end, TokenKind.Keyword);
+        }
+      } else if (inIf && condWords.lookup(w) === TokenKind.Keyword) {
+        e.emit(i, end, TokenKind.Keyword);
+      } else if (expectIn && lw === "in") {
+        e.emit(i, end, TokenKind.Keyword);
+        expectIn = false;
+        expectDo = true;
+      } else if (expectDo && lw === "do") {
+        e.emit(i, end, TokenKind.Keyword);
+        expectDo = false;
+        cmdPos = true;
+      }
       i = end;
     } else if (isDigit(ch)) {
       const end = scanNumber(src, i);
       e.emit(i, end, TokenKind.Number);
       i = end;
-    } else if (
-      ch === 64 ||
-      ch === 124 ||
-      ch === 62 ||
-      ch === 60 ||
-      ch === 38 ||
-      ch === 61
-    ) {
+      cmdPos = false;
+      afterEcho = false;
+    } else if (ch === 38 || ch === 124) {
       e.emit(i, i + 1, TokenKind.Operator);
       i++;
-    } else if (ch === 40 || ch === 41 || ch === 46 || ch === 44) {
+      cmdPos = true;
+      afterEcho = false;
+      inIf = false;
+      expectIn = false;
+      expectDo = false;
+    } else if (ch === 64) {
+      e.emit(i, i + 1, TokenKind.Operator);
+      i++;
+      afterEcho = false;
+    } else if (ch === 62 || ch === 60 || ch === 61) {
+      e.emit(i, i + 1, TokenKind.Operator);
+      i++;
+      cmdPos = false;
+      afterEcho = false;
+    } else if (ch === 40) {
       e.emit(i, i + 1, TokenKind.Punctuation);
       i++;
+      cmdPos = !expectDo;
+      inIf = false;
+      afterEcho = false;
+    } else if (ch === 41) {
+      e.emit(i, i + 1, TokenKind.Punctuation);
+      i++;
+      cmdPos = false;
+      afterEcho = false;
+    } else if (ch === 46 || ch === 44) {
+      e.emit(i, i + 1, TokenKind.Punctuation);
+      i++;
+      afterEcho = false;
     } else {
       i++;
+      afterEcho = false;
     }
     lineStart = false;
   }
@@ -354,10 +504,12 @@ function scanAsm(src: string, asmWords: WordTable, e: Emitter): void {
   const n = src.length;
   let i = 0;
   let lineStart = true;
+  let expectInstr = true;
   while (i < n && !e.stopped()) {
     const ch = src.charCodeAt(i);
     if (ch === 10) {
       lineStart = true;
+      expectInstr = true;
       i++;
       continue;
     }
@@ -374,7 +526,12 @@ function scanAsm(src: string, asmWords: WordTable, e: Emitter): void {
       cur.scanUntil("*/");
       emitCommentWithTodo(src, i, cur.pos, e);
       i = cur.pos;
-      lineStart = i > 0 && src.charCodeAt(i - 1) === 10;
+      if (i > 0 && src.charCodeAt(i - 1) === 10) {
+        lineStart = true;
+        expectInstr = true;
+      } else {
+        lineStart = false;
+      }
       continue;
     } else if (ch === 35) {
       if (lineStart || i + 1 >= n || isBatSpace(src.charCodeAt(i + 1))) {
@@ -385,6 +542,7 @@ function scanAsm(src: string, asmWords: WordTable, e: Emitter): void {
       }
     } else if (ch === 34 || ch === 39) {
       i = scanQuotedEscaped(src, i, ch, false, e);
+      expectInstr = false;
     } else if (ch === 37) {
       if (i + 1 < n && isASCIIAlnum(src.charCodeAt(i + 1))) {
         let end = i + 2;
@@ -394,6 +552,7 @@ function scanAsm(src: string, asmWords: WordTable, e: Emitter): void {
       } else {
         i++;
       }
+      expectInstr = false;
     } else if (ch === 46) {
       if (i + 1 < n && isIdentStart(src.charCodeAt(i + 1))) {
         let end = i + 2;
@@ -405,13 +564,16 @@ function scanAsm(src: string, asmWords: WordTable, e: Emitter): void {
         if (end < n && src.charCodeAt(end) === 58) {
           end++;
           e.emit(i, end, TokenKind.Section);
+          expectInstr = true;
         } else {
           e.emit(i, end, TokenKind.Keyword);
+          expectInstr = false;
         }
         i = end;
       } else {
         e.emit(i, i + 1, TokenKind.Punctuation);
         i++;
+        expectInstr = false;
       }
     } else if (isIdentStart(ch)) {
       let end = i + 1;
@@ -419,9 +581,17 @@ function scanAsm(src: string, asmWords: WordTable, e: Emitter): void {
       if (end < n && src.charCodeAt(end) === 58) {
         end++;
         e.emit(i, end, TokenKind.Section);
+        expectInstr = true;
       } else {
         const kind = asmWords.lookupSpan(src, i, end);
-        if (kind !== TokenKind.Plain) e.emit(i, end, kind);
+        if (expectInstr) {
+          if (kind === TokenKind.Keyword || kind === TokenKind.Variable) {
+            e.emit(i, end, kind);
+          }
+          expectInstr = false;
+        } else if (kind === TokenKind.Variable) {
+          e.emit(i, end, kind);
+        }
       }
       i = end;
     } else if (isDigit(ch)) {
@@ -681,14 +851,18 @@ export const powershell: () => Grammar = /*@__PURE__*/ onceGrammar(() => {
 
 /** Returns the Windows batch script grammar. */
 export const bat: () => Grammar = /*@__PURE__*/ onceGrammar(() => {
-  const batWords = new WordTable(true, {
+  const cmdWords = new WordTable(true, {
     kind: TokenKind.Keyword,
     words:
-      "echo off on set setlocal endlocal if else not exist defined errorlevel equ neq lss leq gtr geq for in do goto call exit shift start title cd chdir dir copy xcopy move del erase md mkdir rd rmdir ren rename type cls pause pushd popd nul rem",
+      "echo if for else call start set setlocal endlocal goto exit shift rem",
+  });
+  const condWords = new WordTable(true, {
+    kind: TokenKind.Keyword,
+    words: "not exist defined errorlevel equ neq lss leq gtr geq",
   });
   return new Grammar(
     "bat",
-    (src, e) => scanBat(src, batWords, e),
+    (src, e) => scanBat(src, cmdWords, condWords, e),
     "cmd",
     "batch",
   );

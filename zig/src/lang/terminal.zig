@@ -22,8 +22,12 @@ const ps_consts: WordTable = WordTable.initComptime(true, &.{
     .{ .kind = .constant, .words = "true false null" },
 });
 
-const bat_words: WordTable = WordTable.initComptime(true, &.{
-    .{ .kind = .keyword, .words = "echo off on set setlocal endlocal if else not exist defined errorlevel equ neq lss leq gtr geq for in do goto call exit shift start title cd chdir dir copy xcopy move del erase md mkdir rd rmdir ren rename type cls pause pushd popd nul rem" },
+const bat_cmd_words: WordTable = WordTable.initComptime(true, &.{
+    .{ .kind = .keyword, .words = "echo if for else call start set setlocal endlocal goto exit shift rem" },
+});
+
+const bat_cond_words: WordTable = WordTable.initComptime(true, &.{
+    .{ .kind = .keyword, .words = "not exist defined errorlevel equ neq lss leq gtr geq" },
 });
 
 const asm_words: WordTable = WordTable.initComptime(true, &.{
@@ -110,9 +114,19 @@ fn scanPsSingleString(src: []const u8, pos: usize, e: *Emitter) usize {
     return n;
 }
 
+fn isPsKeepCmdKeyword(w: []const u8) bool {
+    const keep = [_][]const u8{ "else", "do", "try", "finally", "begin", "process", "end" };
+    for (keep) |k| {
+        if (std.ascii.eqlIgnoreCase(w, k)) return true;
+    }
+    return false;
+}
+
 fn scanPowerShell(src: []const u8, e: *Emitter) void {
     const n = src.len;
     var i: usize = 0;
+    var cmd_pos = true;
+    var expect_in = false;
     while (i < n and !e.stopped()) {
         const ch = src[i];
         if (ch == '<' and i + 1 < n and src[i + 1] == '#') {
@@ -124,8 +138,10 @@ fn scanPowerShell(src: []const u8, e: *Emitter) void {
             i = shared.emitCommentEol(src, i, e);
         } else if (ch == '"') {
             i = scanPsDoubleString(src, i, e);
+            cmd_pos = false;
         } else if (ch == '\'') {
             i = scanPsSingleString(src, i, e);
+            cmd_pos = false;
         } else if (ch == '$') {
             if (i + 1 < n and src[i + 1] == '{') {
                 var cur = cursor.Cursor.init(src, i + 2);
@@ -142,6 +158,7 @@ fn scanPowerShell(src: []const u8, e: *Emitter) void {
             } else {
                 i += 1;
             }
+            cmd_pos = false;
         } else if (ch == '-' and (i == 0 or isPsDashParamBoundary(src[i - 1])) and i + 1 < n and shared.isAsciiAlpha(src[i + 1])) {
             var end = i + 2;
             while (end < n and shared.isHyphenIdentCont(src[end])) end += 1;
@@ -149,25 +166,71 @@ fn scanPowerShell(src: []const u8, e: *Emitter) void {
             if (kind == .plain) kind = .property;
             e.emit(i, end, kind);
             i = end;
+            cmd_pos = false;
         } else if (cursor.isIdentStart(ch) and (i == 0 or !shared.isHyphenIdentCont(src[i - 1]))) {
             var end = i + 1;
             while (end < n and shared.isHyphenIdentCont(src[end])) end += 1;
             const w = src[i..end];
-            var kind = ps_words.lookup(w);
-            if (kind == .plain and (std.mem.indexOfScalar(u8, w, '-') != null or cursor.hasCallParen(src, end))) {
-                kind = .func;
+            if (cmd_pos) {
+                if (ps_words.lookup(w) == .keyword) {
+                    e.emit(i, end, .keyword);
+                    if (std.ascii.eqlIgnoreCase(w, "foreach")) {
+                        cmd_pos = false;
+                        expect_in = true;
+                    } else if (!isPsKeepCmdKeyword(w)) {
+                        cmd_pos = false;
+                    }
+                } else {
+                    e.emit(i, end, .func);
+                    cmd_pos = false;
+                }
+            } else if (expect_in and std.ascii.eqlIgnoreCase(w, "in")) {
+                e.emit(i, end, .keyword);
+                expect_in = false;
+            } else if (cursor.hasCallParen(src, end)) {
+                e.emit(i, end, .func);
             }
-            if (kind != .plain) e.emit(i, end, kind);
             i = end;
         } else if (cursor.isDigit(ch) and (i == 0 or !shared.isHyphenIdentCont(src[i - 1]))) {
             const end = cursor.scanNumber(src, i);
             e.emit(i, end, .number);
             i = end;
-        } else if (ch == '{' or ch == '}' or ch == '(' or ch == ')' or ch == '[' or ch == ']' or ch == '.' or ch == ',' or ch == ';' or ch == ':') {
+            cmd_pos = false;
+        } else if (ch == ';' or ch == '{' or ch == '}') {
             e.emit(i, i + 1, .punctuation);
             i += 1;
-        } else if (ch == '+' or ch == '-' or ch == '*' or ch == '/' or ch == '%' or ch == '=' or ch == '<' or ch == '>' or ch == '!' or ch == '&' or ch == '|') {
+            cmd_pos = true;
+            expect_in = false;
+        } else if (ch == '(' or ch == ')' or ch == '[' or ch == ']' or ch == '.' or ch == ',' or ch == ':') {
+            e.emit(i, i + 1, .punctuation);
+            i += 1;
+            cmd_pos = false;
+        } else if (ch == '&' or ch == '|') {
+            if (i + 1 < n and src[i + 1] == ch) {
+                e.emit(i, i + 2, .operator);
+                i += 2;
+            } else {
+                e.emit(i, i + 1, .operator);
+                i += 1;
+            }
+            cmd_pos = true;
+        } else if (ch == '=') {
+            if (i + 1 < n and src[i + 1] == '=') {
+                e.emit(i, i + 2, .operator);
+                i += 2;
+                cmd_pos = false;
+            } else {
+                e.emit(i, i + 1, .operator);
+                i += 1;
+                cmd_pos = true;
+            }
+        } else if (ch == '+' or ch == '-' or ch == '*' or ch == '/' or ch == '%' or ch == '<' or ch == '>' or ch == '!') {
             e.emit(i, i + 1, .operator);
+            i += 1;
+            cmd_pos = false;
+        } else if (ch == '\n') {
+            cmd_pos = true;
+            expect_in = false;
             i += 1;
         } else {
             i += 1;
@@ -179,14 +242,30 @@ inline fn isBatSpace(c: u8) bool {
     return c == ' ' or c == '\t' or c == '\r' or c == '\n';
 }
 
+fn isBatEchoEnd(src: []const u8, pos_in: usize) bool {
+    var pos = pos_in;
+    while (pos < src.len and (src[pos] == ' ' or src[pos] == '\t')) pos += 1;
+    return pos == src.len or src[pos] == '\n' or src[pos] == '\r' or src[pos] == '&' or src[pos] == '|';
+}
+
 fn scanBat(src: []const u8, e: *Emitter) void {
     const n = src.len;
     var i: usize = 0;
     var line_start = true;
+    var cmd_pos = true;
+    var after_echo = false;
+    var in_if = false;
+    var expect_in = false;
+    var expect_do = false;
     while (i < n and !e.stopped()) {
         const ch = src[i];
         if (ch == '\n') {
             line_start = true;
+            cmd_pos = true;
+            after_echo = false;
+            in_if = false;
+            expect_in = false;
+            expect_do = false;
             i += 1;
             continue;
         }
@@ -198,6 +277,7 @@ fn scanBat(src: []const u8, e: *Emitter) void {
             if (i + 1 < n and src[i + 1] == ':') {
                 i = shared.emitCommentEol(src, i, e);
                 line_start = false;
+                cmd_pos = false;
                 continue;
             }
             if (i + 1 < n and !isBatSpace(src[i + 1])) {
@@ -206,12 +286,14 @@ fn scanBat(src: []const u8, e: *Emitter) void {
                 e.emit(i, end, .section);
                 i = end;
                 line_start = false;
+                cmd_pos = false;
                 continue;
             }
         }
         if (line_start and i + 3 <= n and std.ascii.eqlIgnoreCase(src[i .. i + 3], "rem") and (i + 3 == n or isBatSpace(src[i + 3]))) {
             i = shared.emitCommentEol(src, i, e);
             line_start = false;
+            cmd_pos = false;
             continue;
         }
         if (ch == '"') {
@@ -220,6 +302,8 @@ fn scanBat(src: []const u8, e: *Emitter) void {
             if (end < n and src[end] == '"') end += 1;
             e.emit(i, end, .string);
             i = end;
+            cmd_pos = false;
+            after_echo = false;
         } else if (ch == '%') {
             if (i + 2 < n and src[i + 1] == '%' and shared.isAsciiAlpha(src[i + 2])) {
                 e.emit(i, i + 3, .variable);
@@ -245,6 +329,8 @@ fn scanBat(src: []const u8, e: *Emitter) void {
             } else {
                 i += 1;
             }
+            cmd_pos = false;
+            after_echo = false;
         } else if (ch == '!' and i + 1 < n and cursor.isIdentStart(src[i + 1])) {
             var end = i + 2;
             while (end < n and cursor.isIdentCont(src[end])) end += 1;
@@ -255,24 +341,91 @@ fn scanBat(src: []const u8, e: *Emitter) void {
             } else {
                 i += 1;
             }
+            cmd_pos = false;
+            after_echo = false;
         } else if (cursor.isIdentStart(ch)) {
             var end = i + 1;
             while (end < n and cursor.isIdentCont(src[end])) end += 1;
-            const kind = bat_words.lookup(src[i..end]);
-            if (kind != .plain) e.emit(i, end, kind);
+            const w = src[i..end];
+            if (cmd_pos) {
+                if (bat_cmd_words.lookup(w) == .keyword) {
+                    e.emit(i, end, .keyword);
+                    if (std.ascii.eqlIgnoreCase(w, "echo")) {
+                        cmd_pos = false;
+                        after_echo = true;
+                    } else if (std.ascii.eqlIgnoreCase(w, "if")) {
+                        cmd_pos = false;
+                        in_if = true;
+                    } else if (std.ascii.eqlIgnoreCase(w, "for")) {
+                        cmd_pos = false;
+                        expect_in = true;
+                    } else if (std.ascii.eqlIgnoreCase(w, "else") or std.ascii.eqlIgnoreCase(w, "call") or std.ascii.eqlIgnoreCase(w, "start")) {
+                        cmd_pos = true;
+                    } else {
+                        cmd_pos = false;
+                    }
+                } else {
+                    e.emit(i, end, .func);
+                    cmd_pos = false;
+                }
+            } else if (after_echo) {
+                after_echo = false;
+                if ((std.ascii.eqlIgnoreCase(w, "on") or std.ascii.eqlIgnoreCase(w, "off")) and isBatEchoEnd(src, end)) {
+                    e.emit(i, end, .keyword);
+                }
+            } else if (in_if and bat_cond_words.lookup(w) == .keyword) {
+                e.emit(i, end, .keyword);
+            } else if (expect_in and std.ascii.eqlIgnoreCase(w, "in")) {
+                e.emit(i, end, .keyword);
+                expect_in = false;
+                expect_do = true;
+            } else if (expect_do and std.ascii.eqlIgnoreCase(w, "do")) {
+                e.emit(i, end, .keyword);
+                expect_do = false;
+                cmd_pos = true;
+            }
             i = end;
         } else if (cursor.isDigit(ch)) {
             const end = cursor.scanNumber(src, i);
             e.emit(i, end, .number);
             i = end;
-        } else if (ch == '@' or ch == '|' or ch == '>' or ch == '<' or ch == '&' or ch == '=') {
+            cmd_pos = false;
+            after_echo = false;
+        } else if (ch == '&' or ch == '|') {
             e.emit(i, i + 1, .operator);
             i += 1;
-        } else if (ch == '(' or ch == ')' or ch == '.' or ch == ',') {
+            cmd_pos = true;
+            after_echo = false;
+            in_if = false;
+            expect_in = false;
+            expect_do = false;
+        } else if (ch == '@') {
+            e.emit(i, i + 1, .operator);
+            i += 1;
+            after_echo = false;
+        } else if (ch == '>' or ch == '<' or ch == '=') {
+            e.emit(i, i + 1, .operator);
+            i += 1;
+            cmd_pos = false;
+            after_echo = false;
+        } else if (ch == '(') {
             e.emit(i, i + 1, .punctuation);
             i += 1;
+            cmd_pos = !expect_do;
+            in_if = false;
+            after_echo = false;
+        } else if (ch == ')') {
+            e.emit(i, i + 1, .punctuation);
+            i += 1;
+            cmd_pos = false;
+            after_echo = false;
+        } else if (ch == '.' or ch == ',') {
+            e.emit(i, i + 1, .punctuation);
+            i += 1;
+            after_echo = false;
         } else {
             i += 1;
+            after_echo = false;
         }
         line_start = false;
     }
@@ -282,10 +435,12 @@ fn scanAsm(src: []const u8, e: *Emitter) void {
     const n = src.len;
     var i: usize = 0;
     var line_start = true;
+    var expect_instr = true;
     while (i < n and !e.stopped()) {
         const ch = src[i];
         if (ch == '\n') {
             line_start = true;
+            expect_instr = true;
             i += 1;
             continue;
         }
@@ -302,7 +457,12 @@ fn scanAsm(src: []const u8, e: *Emitter) void {
             _ = cur.scanUntil("*/");
             cursor.emitCommentWithTodo(src, i, cur.pos, e);
             i = cur.pos;
-            line_start = i > 0 and src[i - 1] == '\n';
+            if (i > 0 and src[i - 1] == '\n') {
+                line_start = true;
+                expect_instr = true;
+            } else {
+                line_start = false;
+            }
             continue;
         } else if (ch == '#') {
             if (line_start or i + 1 >= n or isBatSpace(src[i + 1])) {
@@ -313,6 +473,7 @@ fn scanAsm(src: []const u8, e: *Emitter) void {
             }
         } else if (ch == '"' or ch == '\'') {
             i = shared.scanQuotedEscaped(src, i, ch, false, e);
+            expect_instr = false;
         } else if (ch == '%') {
             if (i + 1 < n and shared.isAsciiAlnum(src[i + 1])) {
                 var end = i + 2;
@@ -322,6 +483,7 @@ fn scanAsm(src: []const u8, e: *Emitter) void {
             } else {
                 i += 1;
             }
+            expect_instr = false;
         } else if (ch == '.') {
             if (i + 1 < n and cursor.isIdentStart(src[i + 1])) {
                 var end = i + 2;
@@ -329,13 +491,16 @@ fn scanAsm(src: []const u8, e: *Emitter) void {
                 if (end < n and src[end] == ':') {
                     end += 1;
                     e.emit(i, end, .section);
+                    expect_instr = true;
                 } else {
                     e.emit(i, end, .keyword);
+                    expect_instr = false;
                 }
                 i = end;
             } else {
                 e.emit(i, i + 1, .punctuation);
                 i += 1;
+                expect_instr = false;
             }
         } else if (cursor.isIdentStart(ch)) {
             var end = i + 1;
@@ -343,9 +508,15 @@ fn scanAsm(src: []const u8, e: *Emitter) void {
             if (end < n and src[end] == ':') {
                 end += 1;
                 e.emit(i, end, .section);
+                expect_instr = true;
             } else {
                 const kind = asm_words.lookup(src[i..end]);
-                if (kind != .plain) e.emit(i, end, kind);
+                if (expect_instr) {
+                    if (kind == .keyword or kind == .variable) e.emit(i, end, kind);
+                    expect_instr = false;
+                } else if (kind == .variable) {
+                    e.emit(i, end, kind);
+                }
             }
             i = end;
         } else if (cursor.isDigit(ch)) {

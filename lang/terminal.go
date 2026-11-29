@@ -97,9 +97,16 @@ func scanPSSingleString(src string, pos int, e *limn.Emitter) int {
 	return n
 }
 
+func isPSKeepCmdKeyword(w string) bool {
+	return strings.EqualFold(w, "else") || strings.EqualFold(w, "do") || strings.EqualFold(w, "try") ||
+		strings.EqualFold(w, "finally") || strings.EqualFold(w, "begin") || strings.EqualFold(w, "process") || strings.EqualFold(w, "end")
+}
+
 func scanPowerShell(src string, words, ops, consts *limn.WordTable, e *limn.Emitter) {
 	n := len(src)
 	i := 0
+	cmdPos := true
+	expectIn := false
 	for i < n && !e.Stopped() {
 		ch := src[i]
 		switch {
@@ -112,8 +119,10 @@ func scanPowerShell(src string, words, ops, consts *limn.WordTable, e *limn.Emit
 			i = emitCommentEOL(src, i, e)
 		case ch == '"':
 			i = scanPSDoubleString(src, i, e)
+			cmdPos = false
 		case ch == '\'':
 			i = scanPSSingleString(src, i, e)
+			cmdPos = false
 		case ch == '$':
 			if i+1 < n && src[i+1] == '{' {
 				cur := cursor.Cursor{Src: src, Pos: i + 2}
@@ -134,6 +143,7 @@ func scanPowerShell(src string, words, ops, consts *limn.WordTable, e *limn.Emit
 			} else {
 				i++
 			}
+			cmdPos = false
 		case ch == '-' && (i == 0 || isPSDashParamBoundary(src[i-1])) && i+1 < n && isASCIIAlpha(src[i+1]):
 			end := i + 2
 			for end < n && isHyphenIdentCont(src[end]) {
@@ -145,29 +155,75 @@ func scanPowerShell(src string, words, ops, consts *limn.WordTable, e *limn.Emit
 			}
 			e.Emit(i, end, kind)
 			i = end
+			cmdPos = false
 		case cursor.IsIdentStart(ch) && (i == 0 || !isHyphenIdentCont(src[i-1])):
 			end := i + 1
 			for end < n && isHyphenIdentCont(src[end]) {
 				end++
 			}
 			w := src[i:end]
-			kind := words.Lookup(w)
-			if kind == limn.Plain && (strings.IndexByte(w, '-') >= 0 || cursor.HasCallParen(src, end)) {
-				kind = limn.Func
-			}
-			if kind != limn.Plain {
-				e.Emit(i, end, kind)
+			if cmdPos {
+				if kind := words.Lookup(w); kind == limn.Keyword {
+					e.Emit(i, end, kind)
+					if strings.EqualFold(w, "foreach") {
+						cmdPos = false
+						expectIn = true
+					} else if !isPSKeepCmdKeyword(w) {
+						cmdPos = false
+					}
+				} else {
+					e.Emit(i, end, limn.Func)
+					cmdPos = false
+				}
+			} else {
+				if expectIn && strings.EqualFold(w, "in") {
+					e.Emit(i, end, limn.Keyword)
+					expectIn = false
+				} else if cursor.HasCallParen(src, end) {
+					e.Emit(i, end, limn.Func)
+				}
 			}
 			i = end
 		case cursor.IsDigit(ch) && (i == 0 || !isHyphenIdentCont(src[i-1])):
 			end := cursor.ScanNumber(src, i)
 			e.Emit(i, end, limn.Number)
 			i = end
-		case ch == '{' || ch == '}' || ch == '(' || ch == ')' || ch == '[' || ch == ']' || ch == '.' || ch == ',' || ch == ';' || ch == ':':
+			cmdPos = false
+		case ch == ';' || ch == '{' || ch == '}':
 			e.Emit(i, i+1, limn.Punctuation)
 			i++
-		case ch == '+' || ch == '-' || ch == '*' || ch == '/' || ch == '%' || ch == '=' || ch == '<' || ch == '>' || ch == '!' || ch == '&' || ch == '|':
+			cmdPos = true
+			expectIn = false
+		case ch == '(' || ch == ')' || ch == '[' || ch == ']' || ch == '.' || ch == ',' || ch == ':':
+			e.Emit(i, i+1, limn.Punctuation)
+			i++
+			cmdPos = false
+		case ch == '&' || ch == '|':
+			if i+1 < n && src[i+1] == ch {
+				e.Emit(i, i+2, limn.Operator)
+				i += 2
+			} else {
+				e.Emit(i, i+1, limn.Operator)
+				i++
+			}
+			cmdPos = true
+		case ch == '=':
+			if i+1 < n && src[i+1] == '=' {
+				e.Emit(i, i+2, limn.Operator)
+				i += 2
+				cmdPos = false
+			} else {
+				e.Emit(i, i+1, limn.Operator)
+				i++
+				cmdPos = true
+			}
+		case ch == '+' || ch == '-' || ch == '*' || ch == '/' || ch == '%' || ch == '<' || ch == '>' || ch == '!':
 			e.Emit(i, i+1, limn.Operator)
+			i++
+			cmdPos = false
+		case ch == '\n':
+			cmdPos = true
+			expectIn = false
 			i++
 		default:
 			i++
@@ -179,14 +235,31 @@ func isBatSpace(c byte) bool {
 	return c == ' ' || c == '\t' || c == '\r' || c == '\n'
 }
 
-func scanBat(src string, words *limn.WordTable, e *limn.Emitter) {
+func isBatEchoEnd(src string, pos int) bool {
+	for pos < len(src) && (src[pos] == ' ' || src[pos] == '\t') {
+		pos++
+	}
+	return pos == len(src) || src[pos] == '\n' || src[pos] == '\r' || src[pos] == '&' || src[pos] == '|'
+}
+
+func scanBat(src string, cmdWords, condWords *limn.WordTable, e *limn.Emitter) {
 	n := len(src)
 	i := 0
 	lineStart := true
+	cmdPos := true
+	afterEcho := false
+	inIf := false
+	expectIn := false
+	expectDo := false
 	for i < n && !e.Stopped() {
 		ch := src[i]
 		if ch == '\n' {
 			lineStart = true
+			cmdPos = true
+			afterEcho = false
+			inIf = false
+			expectIn = false
+			expectDo = false
 			i++
 			continue
 		}
@@ -198,6 +271,7 @@ func scanBat(src string, words *limn.WordTable, e *limn.Emitter) {
 			if i+1 < n && src[i+1] == ':' {
 				i = emitCommentEOL(src, i, e)
 				lineStart = false
+				cmdPos = false
 				continue
 			}
 			if i+1 < n && !isBatSpace(src[i+1]) {
@@ -208,12 +282,14 @@ func scanBat(src string, words *limn.WordTable, e *limn.Emitter) {
 				e.Emit(i, end, limn.Section)
 				i = end
 				lineStart = false
+				cmdPos = false
 				continue
 			}
 		}
 		if lineStart && i+3 <= n && strings.EqualFold(src[i:i+3], "rem") && (i+3 == n || isBatSpace(src[i+3])) {
 			i = emitCommentEOL(src, i, e)
 			lineStart = false
+			cmdPos = false
 			continue
 		}
 		switch {
@@ -227,6 +303,8 @@ func scanBat(src string, words *limn.WordTable, e *limn.Emitter) {
 			}
 			e.Emit(i, end, limn.String)
 			i = end
+			cmdPos = false
+			afterEcho = false
 		case ch == '%':
 			switch {
 			case i+2 < n && src[i+1] == '%' && isASCIIAlpha(src[i+2]):
@@ -257,6 +335,8 @@ func scanBat(src string, words *limn.WordTable, e *limn.Emitter) {
 			default:
 				i++
 			}
+			cmdPos = false
+			afterEcho = false
 		case ch == '!' && i+1 < n && cursor.IsIdentStart(src[i+1]):
 			end := i + 2
 			for end < n && cursor.IsIdentCont(src[end]) {
@@ -269,27 +349,98 @@ func scanBat(src string, words *limn.WordTable, e *limn.Emitter) {
 			} else {
 				i++
 			}
+			cmdPos = false
+			afterEcho = false
 		case cursor.IsIdentStart(ch):
 			end := i + 1
 			for end < n && cursor.IsIdentCont(src[end]) {
 				end++
 			}
-			if kind := words.Lookup(src[i:end]); kind != limn.Plain {
-				e.Emit(i, end, kind)
+			w := src[i:end]
+			if cmdPos {
+				if cmdWords.Lookup(w) == limn.Keyword {
+					e.Emit(i, end, limn.Keyword)
+					switch {
+					case strings.EqualFold(w, "echo"):
+						cmdPos = false
+						afterEcho = true
+					case strings.EqualFold(w, "if"):
+						cmdPos = false
+						inIf = true
+					case strings.EqualFold(w, "for"):
+						cmdPos = false
+						expectIn = true
+					case strings.EqualFold(w, "else"), strings.EqualFold(w, "call"), strings.EqualFold(w, "start"):
+						cmdPos = true
+					default:
+						cmdPos = false
+					}
+				} else {
+					e.Emit(i, end, limn.Func)
+					cmdPos = false
+				}
+			} else if afterEcho {
+				afterEcho = false
+				if (strings.EqualFold(w, "on") || strings.EqualFold(w, "off")) && isBatEchoEnd(src, end) {
+					e.Emit(i, end, limn.Keyword)
+				}
+			} else if inIf && condWords.Lookup(w) == limn.Keyword {
+				e.Emit(i, end, limn.Keyword)
+			} else if expectIn && strings.EqualFold(w, "in") {
+				e.Emit(i, end, limn.Keyword)
+				expectIn = false
+				expectDo = true
+			} else if expectDo && strings.EqualFold(w, "do") {
+				e.Emit(i, end, limn.Keyword)
+				expectDo = false
+				cmdPos = true
 			}
 			i = end
 		case cursor.IsDigit(ch):
 			end := cursor.ScanNumber(src, i)
 			e.Emit(i, end, limn.Number)
 			i = end
-		case ch == '@' || ch == '|' || ch == '>' || ch == '<' || ch == '&' || ch == '=':
+			cmdPos = false
+			afterEcho = false
+		case ch == '&' || ch == '|':
 			e.Emit(i, i+1, limn.Operator)
 			i++
-		case ch == '(' || ch == ')' || ch == '.' || ch == ',':
+			cmdPos = true
+			afterEcho = false
+			inIf = false
+			expectIn = false
+			expectDo = false
+		case ch == '@':
+			e.Emit(i, i+1, limn.Operator)
+			i++
+			afterEcho = false
+		case ch == '>' || ch == '<' || ch == '=':
+			e.Emit(i, i+1, limn.Operator)
+			i++
+			cmdPos = false
+			afterEcho = false
+		case ch == '(':
 			e.Emit(i, i+1, limn.Punctuation)
 			i++
+			if expectDo {
+				cmdPos = false
+			} else {
+				cmdPos = true
+			}
+			inIf = false
+			afterEcho = false
+		case ch == ')':
+			e.Emit(i, i+1, limn.Punctuation)
+			i++
+			cmdPos = false
+			afterEcho = false
+		case ch == '.' || ch == ',':
+			e.Emit(i, i+1, limn.Punctuation)
+			i++
+			afterEcho = false
 		default:
 			i++
+			afterEcho = false
 		}
 		lineStart = false
 	}
@@ -299,10 +450,12 @@ func scanAsm(src string, words *limn.WordTable, e *limn.Emitter) {
 	n := len(src)
 	i := 0
 	lineStart := true
+	expectInstr := true
 	for i < n && !e.Stopped() {
 		ch := src[i]
 		if ch == '\n' {
 			lineStart = true
+			expectInstr = true
 			i++
 			continue
 		}
@@ -320,7 +473,12 @@ func scanAsm(src string, words *limn.WordTable, e *limn.Emitter) {
 			cur.ScanUntil("*/")
 			cursor.EmitCommentWithTodo(src, i, cur.Pos, e)
 			i = cur.Pos
-			lineStart = i > 0 && src[i-1] == '\n'
+			if i > 0 && src[i-1] == '\n' {
+				lineStart = true
+				expectInstr = true
+			} else {
+				lineStart = false
+			}
 			continue
 		case ch == '#':
 			if lineStart || i+1 >= n || isBatSpace(src[i+1]) {
@@ -331,6 +489,7 @@ func scanAsm(src string, words *limn.WordTable, e *limn.Emitter) {
 			}
 		case ch == '"' || ch == '\'':
 			i = scanQuotedEscaped(src, i, ch, false, e)
+			expectInstr = false
 		case ch == '%':
 			if i+1 < n && isASCIIAlnum(src[i+1]) {
 				end := i + 2
@@ -342,6 +501,7 @@ func scanAsm(src string, words *limn.WordTable, e *limn.Emitter) {
 			} else {
 				i++
 			}
+			expectInstr = false
 		case ch == '.':
 			if i+1 < n && cursor.IsIdentStart(src[i+1]) {
 				end := i + 2
@@ -351,13 +511,16 @@ func scanAsm(src string, words *limn.WordTable, e *limn.Emitter) {
 				if end < n && src[end] == ':' {
 					end++
 					e.Emit(i, end, limn.Section)
+					expectInstr = true
 				} else {
 					e.Emit(i, end, limn.Keyword)
+					expectInstr = false
 				}
 				i = end
 			} else {
 				e.Emit(i, i+1, limn.Punctuation)
 				i++
+				expectInstr = false
 			}
 		case cursor.IsIdentStart(ch):
 			end := i + 1
@@ -367,8 +530,17 @@ func scanAsm(src string, words *limn.WordTable, e *limn.Emitter) {
 			if end < n && src[end] == ':' {
 				end++
 				e.Emit(i, end, limn.Section)
-			} else if kind := words.Lookup(src[i:end]); kind != limn.Plain {
-				e.Emit(i, end, kind)
+				expectInstr = true
+			} else {
+				kind := words.Lookup(src[i:end])
+				if expectInstr {
+					if kind == limn.Keyword || kind == limn.Variable {
+						e.Emit(i, end, kind)
+					}
+					expectInstr = false
+				} else if kind == limn.Variable {
+					e.Emit(i, end, kind)
+				}
 			}
 			i = end
 		case cursor.IsDigit(ch):
@@ -556,12 +728,16 @@ func PowerShell() *limn.Grammar {
 // Bat returns the Windows batch script grammar.
 func Bat() *limn.Grammar {
 	return batGram.get(func() *limn.Grammar {
-		words := limn.NewWordTable(true, limn.WordGroup{
+		cmdWords := limn.NewWordTable(true, limn.WordGroup{
 			Kind:  limn.Keyword,
-			Words: "echo off on set setlocal endlocal if else not exist defined errorlevel equ neq lss leq gtr geq for in do goto call exit shift start title cd chdir dir copy xcopy move del erase md mkdir rd rmdir ren rename type cls pause pushd popd nul rem",
+			Words: "echo if for else call start set setlocal endlocal goto exit shift rem",
+		})
+		condWords := limn.NewWordTable(true, limn.WordGroup{
+			Kind:  limn.Keyword,
+			Words: "not exist defined errorlevel equ neq lss leq gtr geq",
 		})
 		return limn.NewGrammar("bat", func(src string, e *limn.Emitter) {
-			scanBat(src, &words, e)
+			scanBat(src, &cmdWords, &condWords, e)
 		}, "cmd", "batch")
 	})
 }

@@ -170,6 +170,16 @@ fn scan_ps_single_string(src: &str, pos: usize, e: &mut Emitter<'_>) -> usize {
     n
 }
 
+fn is_ps_keep_cmd_keyword(w: &str) -> bool {
+    w.eq_ignore_ascii_case("else")
+        || w.eq_ignore_ascii_case("do")
+        || w.eq_ignore_ascii_case("try")
+        || w.eq_ignore_ascii_case("finally")
+        || w.eq_ignore_ascii_case("begin")
+        || w.eq_ignore_ascii_case("process")
+        || w.eq_ignore_ascii_case("end")
+}
+
 fn scan_powershell(
     src: &str,
     words: &WordTable,
@@ -180,6 +190,8 @@ fn scan_powershell(
     let bytes = src.as_bytes();
     let n = bytes.len();
     let mut i = 0;
+    let mut cmd_pos = true;
+    let mut expect_in = false;
     while i < n && !e.stopped() {
         let ch = bytes[i];
         if ch == b'<' && i + 1 < n && bytes[i + 1] == b'#' {
@@ -191,8 +203,10 @@ fn scan_powershell(
             i = emit_comment_eol(src, i, e);
         } else if ch == b'"' {
             i = scan_ps_double_string(src, i, e);
+            cmd_pos = false;
         } else if ch == b'\'' {
             i = scan_ps_single_string(src, i, e);
+            cmd_pos = false;
         } else if ch == b'$' {
             if i + 1 < n && bytes[i + 1] == b'{' {
                 let mut cur = Cursor { src, pos: i + 2 };
@@ -213,6 +227,7 @@ fn scan_powershell(
             } else {
                 i += 1;
             }
+            cmd_pos = false;
         } else if ch == b'-'
             && (i == 0 || is_ps_dash_param_boundary(bytes[i - 1]))
             && i + 1 < n
@@ -228,35 +243,73 @@ fn scan_powershell(
             };
             e.emit(i, end, kind);
             i = end;
+            cmd_pos = false;
         } else if is_ident_start(ch) && (i == 0 || !is_hyphen_ident_cont(bytes[i - 1])) {
             let mut end = i + 1;
             while end < n && is_hyphen_ident_cont(bytes[end]) {
                 end += 1;
             }
             let w = &src[i..end];
-            let mut kind = words.lookup(w);
-            if kind == TokenKind::Plain && (w.contains('-') || has_call_paren(src, end)) {
-                kind = TokenKind::Func;
-            }
-            if kind != TokenKind::Plain {
-                e.emit(i, end, kind);
+            if cmd_pos {
+                if words.lookup(w) == TokenKind::Keyword {
+                    e.emit(i, end, TokenKind::Keyword);
+                    if w.eq_ignore_ascii_case("foreach") {
+                        cmd_pos = false;
+                        expect_in = true;
+                    } else if !is_ps_keep_cmd_keyword(w) {
+                        cmd_pos = false;
+                    }
+                } else {
+                    e.emit(i, end, TokenKind::Func);
+                    cmd_pos = false;
+                }
+            } else if expect_in && w.eq_ignore_ascii_case("in") {
+                e.emit(i, end, TokenKind::Keyword);
+                expect_in = false;
+            } else if has_call_paren(src, end) {
+                e.emit(i, end, TokenKind::Func);
             }
             i = end;
         } else if is_digit(ch) && (i == 0 || !is_hyphen_ident_cont(bytes[i - 1])) {
             let end = scan_number(src, i);
             e.emit(i, end, TokenKind::Number);
             i = end;
-        } else if matches!(
-            ch,
-            b'{' | b'}' | b'(' | b')' | b'[' | b']' | b'.' | b',' | b';' | b':'
-        ) {
+            cmd_pos = false;
+        } else if matches!(ch, b';' | b'{' | b'}') {
             e.emit(i, i + 1, TokenKind::Punctuation);
             i += 1;
-        } else if matches!(
-            ch,
-            b'+' | b'-' | b'*' | b'/' | b'%' | b'=' | b'<' | b'>' | b'!' | b'&' | b'|'
-        ) {
+            cmd_pos = true;
+            expect_in = false;
+        } else if matches!(ch, b'(' | b')' | b'[' | b']' | b'.' | b',' | b':') {
+            e.emit(i, i + 1, TokenKind::Punctuation);
+            i += 1;
+            cmd_pos = false;
+        } else if matches!(ch, b'&' | b'|') {
+            if i + 1 < n && bytes[i + 1] == ch {
+                e.emit(i, i + 2, TokenKind::Operator);
+                i += 2;
+            } else {
+                e.emit(i, i + 1, TokenKind::Operator);
+                i += 1;
+            }
+            cmd_pos = true;
+        } else if ch == b'=' {
+            if i + 1 < n && bytes[i + 1] == b'=' {
+                e.emit(i, i + 2, TokenKind::Operator);
+                i += 2;
+                cmd_pos = false;
+            } else {
+                e.emit(i, i + 1, TokenKind::Operator);
+                i += 1;
+                cmd_pos = true;
+            }
+        } else if matches!(ch, b'+' | b'-' | b'*' | b'/' | b'%' | b'<' | b'>' | b'!') {
             e.emit(i, i + 1, TokenKind::Operator);
+            i += 1;
+            cmd_pos = false;
+        } else if ch == b'\n' {
+            cmd_pos = true;
+            expect_in = false;
             i += 1;
         } else {
             i += 1;
@@ -264,15 +317,32 @@ fn scan_powershell(
     }
 }
 
-fn scan_bat(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
+fn is_bat_echo_end(bytes: &[u8], mut pos: usize) -> bool {
+    while pos < bytes.len() && matches!(bytes[pos], b' ' | b'\t') {
+        pos += 1;
+    }
+    pos == bytes.len() || matches!(bytes[pos], b'\n' | b'\r' | b'&' | b'|')
+}
+
+fn scan_bat(src: &str, cmd_words: &WordTable, cond_words: &WordTable, e: &mut Emitter<'_>) {
     let bytes = src.as_bytes();
     let n = bytes.len();
     let mut i = 0;
     let mut line_start = true;
+    let mut cmd_pos = true;
+    let mut after_echo = false;
+    let mut in_if = false;
+    let mut expect_in = false;
+    let mut expect_do = false;
     while i < n && !e.stopped() {
         let ch = bytes[i];
         if ch == b'\n' {
             line_start = true;
+            cmd_pos = true;
+            after_echo = false;
+            in_if = false;
+            expect_in = false;
+            expect_do = false;
             i += 1;
             continue;
         }
@@ -284,6 +354,7 @@ fn scan_bat(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
             if i + 1 < n && bytes[i + 1] == b':' {
                 i = emit_comment_eol(src, i, e);
                 line_start = false;
+                cmd_pos = false;
                 continue;
             }
             if i + 1 < n && !is_space_or_eol(bytes[i + 1]) {
@@ -294,6 +365,7 @@ fn scan_bat(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
                 e.emit(i, end, TokenKind::Section);
                 i = end;
                 line_start = false;
+                cmd_pos = false;
                 continue;
             }
         }
@@ -304,6 +376,7 @@ fn scan_bat(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
         {
             i = emit_comment_eol(src, i, e);
             line_start = false;
+            cmd_pos = false;
             continue;
         }
         if ch == b'"' {
@@ -316,6 +389,8 @@ fn scan_bat(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
             }
             e.emit(i, end, TokenKind::String);
             i = end;
+            cmd_pos = false;
+            after_echo = false;
         } else if ch == b'%' {
             if i + 2 < n && bytes[i + 1] == b'%' && bytes[i + 2].is_ascii_alphabetic() {
                 e.emit(i, i + 3, TokenKind::Variable);
@@ -345,6 +420,8 @@ fn scan_bat(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
             } else {
                 i += 1;
             }
+            cmd_pos = false;
+            after_echo = false;
         } else if ch == b'!' && i + 1 < n && is_ident_start(bytes[i + 1]) {
             let mut end = i + 2;
             while end < n && is_ident_cont(bytes[end]) {
@@ -357,28 +434,95 @@ fn scan_bat(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
             } else {
                 i += 1;
             }
+            cmd_pos = false;
+            after_echo = false;
         } else if is_ident_start(ch) {
             let mut end = i + 1;
             while end < n && is_ident_cont(bytes[end]) {
                 end += 1;
             }
-            let kind = words.lookup(&src[i..end]);
-            if kind != TokenKind::Plain {
-                e.emit(i, end, kind);
+            let w = &src[i..end];
+            if cmd_pos {
+                if cmd_words.lookup(w) == TokenKind::Keyword {
+                    e.emit(i, end, TokenKind::Keyword);
+                    if w.eq_ignore_ascii_case("echo") {
+                        cmd_pos = false;
+                        after_echo = true;
+                    } else if w.eq_ignore_ascii_case("if") {
+                        cmd_pos = false;
+                        in_if = true;
+                    } else if w.eq_ignore_ascii_case("for") {
+                        cmd_pos = false;
+                        expect_in = true;
+                    } else {
+                        cmd_pos = w.eq_ignore_ascii_case("else")
+                            || w.eq_ignore_ascii_case("call")
+                            || w.eq_ignore_ascii_case("start");
+                    }
+                } else {
+                    e.emit(i, end, TokenKind::Func);
+                    cmd_pos = false;
+                }
+            } else if after_echo {
+                after_echo = false;
+                if (w.eq_ignore_ascii_case("on") || w.eq_ignore_ascii_case("off"))
+                    && is_bat_echo_end(bytes, end)
+                {
+                    e.emit(i, end, TokenKind::Keyword);
+                }
+            } else if in_if && cond_words.lookup(w) == TokenKind::Keyword {
+                e.emit(i, end, TokenKind::Keyword);
+            } else if expect_in && w.eq_ignore_ascii_case("in") {
+                e.emit(i, end, TokenKind::Keyword);
+                expect_in = false;
+                expect_do = true;
+            } else if expect_do && w.eq_ignore_ascii_case("do") {
+                e.emit(i, end, TokenKind::Keyword);
+                expect_do = false;
+                cmd_pos = true;
             }
             i = end;
         } else if is_digit(ch) {
             let end = scan_number(src, i);
             e.emit(i, end, TokenKind::Number);
             i = end;
-        } else if matches!(ch, b'@' | b'|' | b'>' | b'<' | b'&' | b'=') {
+            cmd_pos = false;
+            after_echo = false;
+        } else if matches!(ch, b'&' | b'|') {
             e.emit(i, i + 1, TokenKind::Operator);
             i += 1;
-        } else if matches!(ch, b'(' | b')' | b'.' | b',') {
+            cmd_pos = true;
+            after_echo = false;
+            in_if = false;
+            expect_in = false;
+            expect_do = false;
+        } else if ch == b'@' {
+            e.emit(i, i + 1, TokenKind::Operator);
+            i += 1;
+            after_echo = false;
+        } else if matches!(ch, b'>' | b'<' | b'=') {
+            e.emit(i, i + 1, TokenKind::Operator);
+            i += 1;
+            cmd_pos = false;
+            after_echo = false;
+        } else if ch == b'(' {
             e.emit(i, i + 1, TokenKind::Punctuation);
             i += 1;
+            cmd_pos = !expect_do;
+            in_if = false;
+            after_echo = false;
+        } else if ch == b')' {
+            e.emit(i, i + 1, TokenKind::Punctuation);
+            i += 1;
+            cmd_pos = false;
+            after_echo = false;
+        } else if matches!(ch, b'.' | b',') {
+            e.emit(i, i + 1, TokenKind::Punctuation);
+            i += 1;
+            after_echo = false;
         } else {
             i += 1;
+            after_echo = false;
         }
         line_start = false;
     }
@@ -389,10 +533,12 @@ fn scan_asm(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
     let n = bytes.len();
     let mut i = 0;
     let mut line_start = true;
+    let mut expect_instr = true;
     while i < n && !e.stopped() {
         let ch = bytes[i];
         if ch == b'\n' {
             line_start = true;
+            expect_instr = true;
             i += 1;
             continue;
         }
@@ -407,7 +553,12 @@ fn scan_asm(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
             cur.scan_until("*/");
             emit_comment_with_todo(src, i, cur.pos, e);
             i = cur.pos;
-            line_start = i > 0 && bytes[i - 1] == b'\n';
+            if i > 0 && bytes[i - 1] == b'\n' {
+                line_start = true;
+                expect_instr = true;
+            } else {
+                line_start = false;
+            }
             continue;
         } else if ch == b'#' {
             if line_start || i + 1 >= n || is_space_or_eol(bytes[i + 1]) {
@@ -418,6 +569,7 @@ fn scan_asm(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
             }
         } else if ch == b'"' || ch == b'\'' {
             i = scan_quoted_escaped(src, i, ch, e);
+            expect_instr = false;
         } else if ch == b'%' {
             if i + 1 < n && bytes[i + 1].is_ascii_alphanumeric() {
                 let mut end = i + 2;
@@ -429,6 +581,7 @@ fn scan_asm(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
             } else {
                 i += 1;
             }
+            expect_instr = false;
         } else if ch == b'.' {
             if i + 1 < n && is_ident_start(bytes[i + 1]) {
                 let mut end = i + 2;
@@ -438,13 +591,16 @@ fn scan_asm(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
                 if end < n && bytes[end] == b':' {
                     end += 1;
                     e.emit(i, end, TokenKind::Section);
+                    expect_instr = true;
                 } else {
                     e.emit(i, end, TokenKind::Keyword);
+                    expect_instr = false;
                 }
                 i = end;
             } else {
                 e.emit(i, i + 1, TokenKind::Punctuation);
                 i += 1;
+                expect_instr = false;
             }
         } else if is_ident_start(ch) {
             let mut end = i + 1;
@@ -454,9 +610,15 @@ fn scan_asm(src: &str, words: &WordTable, e: &mut Emitter<'_>) {
             if end < n && bytes[end] == b':' {
                 end += 1;
                 e.emit(i, end, TokenKind::Section);
+                expect_instr = true;
             } else {
                 let kind = words.lookup(&src[i..end]);
-                if kind != TokenKind::Plain {
+                if expect_instr {
+                    if matches!(kind, TokenKind::Keyword | TokenKind::Variable) {
+                        e.emit(i, end, kind);
+                    }
+                    expect_instr = false;
+                } else if kind == TokenKind::Variable {
                     e.emit(i, end, kind);
                 }
             }
@@ -682,15 +844,22 @@ pub fn powershell() -> &'static Grammar {
 #[must_use]
 pub fn bat() -> &'static Grammar {
     BAT_GRAM.get_or_init(|| {
-        let words = WordTable::new(
+        let cmd_words = WordTable::new(
             true,
             &[WordGroup {
                 kind: TokenKind::Keyword,
-                words: "echo off on set setlocal endlocal if else not exist defined errorlevel equ neq lss leq gtr geq for in do goto call exit shift start title cd chdir dir copy xcopy move del erase md mkdir rd rmdir ren rename type cls pause pushd popd nul rem",
+                words: "echo if for else call start set setlocal endlocal goto exit shift rem",
+            }],
+        );
+        let cond_words = WordTable::new(
+            true,
+            &[WordGroup {
+                kind: TokenKind::Keyword,
+                words: "not exist defined errorlevel equ neq lss leq gtr geq",
             }],
         );
         Grammar::new("bat", &["cmd", "batch"], move |src, e| {
-            scan_bat(src, &words, e);
+            scan_bat(src, &cmd_words, &cond_words, e);
         })
     })
 }
