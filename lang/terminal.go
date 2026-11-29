@@ -7,47 +7,7 @@ import (
 	"github.com/ekesti/limn/cursor"
 )
 
-var (
-	psGram, batGram, asmGram, logGram onceGrammar
-
-	psWords = limn.NewWordTable(true, limn.WordGroup{
-		Kind:  limn.Keyword,
-		Words: "begin break catch class continue data do dynamicparam else elseif end enum exit filter finally for foreach from function if in param process return switch throw trap try until using while",
-	})
-
-	psOps = limn.NewWordTable(true, limn.WordGroup{
-		Kind:  limn.Operator,
-		Words: "eq ne gt lt ge le like notlike match notmatch contains notcontains in notin and or not xor band bor bxor bnot is isnot as f replace split join shl shr",
-	})
-
-	psConsts = limn.NewWordTable(true, limn.WordGroup{
-		Kind:  limn.Constant,
-		Words: "true false null",
-	})
-
-	batWords = limn.NewWordTable(true, limn.WordGroup{
-		Kind:  limn.Keyword,
-		Words: "echo off on set setlocal endlocal if else not exist defined errorlevel equ neq lss leq gtr geq for in do goto call exit shift start title cd chdir dir copy xcopy move del erase md mkdir rd rmdir ren rename type cls pause pushd popd nul rem",
-	})
-
-	asmWords = limn.NewWordTable(true,
-		limn.WordGroup{
-			Kind:  limn.Keyword,
-			Words: "mov movq movl movw movb movzx movsx movabs lea leaq push pushq pop popq add addq addl sub subq subl mul imul div idiv inc dec neg and or xor not shl shr sar sal rol ror cmp cmpq cmpl test jmp je jne jz jnz jg jge jl jle ja jae jb jbe call callq ret retq nop syscall sysenter int hlt ldr str stp ldp adrp adr b bl br blr cbz cbnz beq bne bgt blt svc addi ld sd lw sw jal jalr ecall section segment global extern bits db dw dd dq dt resb resw resd resq equ times",
-		},
-		limn.WordGroup{
-			Kind:  limn.Variable,
-			Words: "rax rbx rcx rdx rsi rdi rbp rsp r8 r9 r10 r11 r12 r13 r14 r15 rip eax ebx ecx edx esi edi ebp esp eip ax bx cx dx si di bp sp al bl cl dl ah bh ch dh xmm0 xmm1 xmm2 xmm3 xmm4 xmm5 xmm6 xmm7 x0 x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12 x13 x14 x15 x16 x17 x18 x19 x20 x21 x22 x23 x24 x25 x26 x27 x28 x29 x30 w0 w1 w2 w3 w4 w5 w6 w7 lr pc fp zero ra gp tp t0 t1 t2 t3 t4 t5 t6 s0 s1 s2 s3 s4 s5 s6 s7 a0 a1 a2 a3 a4 a5 a6 a7",
-		},
-	)
-
-	logWords = limn.NewWordTable(true,
-		limn.WordGroup{Kind: limn.Error, Words: "error err fatal panic crit critical alert emerg fail failed"},
-		limn.WordGroup{Kind: limn.Constant, Words: "warn warning deprecated true false null nil"},
-		limn.WordGroup{Kind: limn.Inserted, Words: "info ok success passed"},
-		limn.WordGroup{Kind: limn.Comment, Words: "debug trace verbose"},
-	)
-)
+var psGram, batGram, asmGram, logGram onceGrammar
 
 var logUnits = [...]string{"ms", "us", "ns", "kb", "mb", "gb", "s", "m", "h"}
 
@@ -137,7 +97,7 @@ func scanPSSingleString(src string, pos int, e *limn.Emitter) int {
 	return n
 }
 
-func scanPowerShell(src string, e *limn.Emitter) {
+func scanPowerShell(src string, words, ops, consts *limn.WordTable, e *limn.Emitter) {
 	n := len(src)
 	i := 0
 	for i < n && !e.Stopped() {
@@ -165,7 +125,7 @@ func scanPowerShell(src string, e *limn.Emitter) {
 				for end < n && isPSVarCont(src[end]) {
 					end++
 				}
-				kind := psConsts.Lookup(src[i+1 : end])
+				kind := consts.Lookup(src[i+1 : end])
 				if kind == limn.Plain {
 					kind = limn.Variable
 				}
@@ -179,7 +139,7 @@ func scanPowerShell(src string, e *limn.Emitter) {
 			for end < n && isHyphenIdentCont(src[end]) {
 				end++
 			}
-			kind := psOps.Lookup(src[i+1 : end])
+			kind := ops.Lookup(src[i+1 : end])
 			if kind == limn.Plain {
 				kind = limn.Property
 			}
@@ -191,7 +151,7 @@ func scanPowerShell(src string, e *limn.Emitter) {
 				end++
 			}
 			w := src[i:end]
-			kind := psWords.Lookup(w)
+			kind := words.Lookup(w)
 			if kind == limn.Plain && (strings.IndexByte(w, '-') >= 0 || cursor.HasCallParen(src, end)) {
 				kind = limn.Func
 			}
@@ -219,7 +179,7 @@ func isBatSpace(c byte) bool {
 	return c == ' ' || c == '\t' || c == '\r' || c == '\n'
 }
 
-func scanBat(src string, e *limn.Emitter) {
+func scanBat(src string, words *limn.WordTable, e *limn.Emitter) {
 	n := len(src)
 	i := 0
 	lineStart := true
@@ -314,7 +274,7 @@ func scanBat(src string, e *limn.Emitter) {
 			for end < n && cursor.IsIdentCont(src[end]) {
 				end++
 			}
-			if kind := batWords.Lookup(src[i:end]); kind != limn.Plain {
+			if kind := words.Lookup(src[i:end]); kind != limn.Plain {
 				e.Emit(i, end, kind)
 			}
 			i = end
@@ -335,7 +295,7 @@ func scanBat(src string, e *limn.Emitter) {
 	}
 }
 
-func scanAsm(src string, e *limn.Emitter) {
+func scanAsm(src string, words *limn.WordTable, e *limn.Emitter) {
 	n := len(src)
 	i := 0
 	lineStart := true
@@ -407,7 +367,7 @@ func scanAsm(src string, e *limn.Emitter) {
 			if end < n && src[end] == ':' {
 				end++
 				e.Emit(i, end, limn.Section)
-			} else if kind := asmWords.Lookup(src[i:end]); kind != limn.Plain {
+			} else if kind := words.Lookup(src[i:end]); kind != limn.Plain {
 				e.Emit(i, end, kind)
 			}
 			i = end
@@ -494,7 +454,7 @@ func isLogIdentCont(c byte) bool {
 	return cursor.IsIdentCont(c) || c == '.' || c == '-'
 }
 
-func scanLog(src string, e *limn.Emitter) {
+func scanLog(src string, words *limn.WordTable, e *limn.Emitter) {
 	n := len(src)
 	i := 0
 	for i < n && !e.Stopped() {
@@ -556,7 +516,7 @@ func scanLog(src string, e *limn.Emitter) {
 			}
 			if end < n && src[end] == '=' {
 				e.Emit(i, end, limn.Property)
-			} else if kind := logWords.Lookup(src[i:end]); kind != limn.Plain {
+			} else if kind := words.Lookup(src[i:end]); kind != limn.Plain {
 				e.Emit(i, end, kind)
 			}
 			i = end
@@ -575,27 +535,67 @@ func scanLog(src string, e *limn.Emitter) {
 // PowerShell returns the PowerShell grammar.
 func PowerShell() *limn.Grammar {
 	return psGram.get(func() *limn.Grammar {
-		return limn.NewGrammar("powershell", scanPowerShell, "ps1", "pwsh")
+		words := limn.NewWordTable(true, limn.WordGroup{
+			Kind:  limn.Keyword,
+			Words: "begin break catch class continue data do dynamicparam else elseif end enum exit filter finally for foreach from function if in param process return switch throw trap try until using while",
+		})
+		ops := limn.NewWordTable(true, limn.WordGroup{
+			Kind:  limn.Operator,
+			Words: "eq ne gt lt ge le like notlike match notmatch contains notcontains in notin and or not xor band bor bxor bnot is isnot as f replace split join shl shr",
+		})
+		consts := limn.NewWordTable(true, limn.WordGroup{
+			Kind:  limn.Constant,
+			Words: "true false null",
+		})
+		return limn.NewGrammar("powershell", func(src string, e *limn.Emitter) {
+			scanPowerShell(src, &words, &ops, &consts, e)
+		}, "ps1", "pwsh")
 	})
 }
 
 // Bat returns the Windows batch script grammar.
 func Bat() *limn.Grammar {
 	return batGram.get(func() *limn.Grammar {
-		return limn.NewGrammar("bat", scanBat, "cmd", "batch")
+		words := limn.NewWordTable(true, limn.WordGroup{
+			Kind:  limn.Keyword,
+			Words: "echo off on set setlocal endlocal if else not exist defined errorlevel equ neq lss leq gtr geq for in do goto call exit shift start title cd chdir dir copy xcopy move del erase md mkdir rd rmdir ren rename type cls pause pushd popd nul rem",
+		})
+		return limn.NewGrammar("bat", func(src string, e *limn.Emitter) {
+			scanBat(src, &words, e)
+		}, "cmd", "batch")
 	})
 }
 
 // Asm returns the Assembly grammar (x86-64, ARM64, RISC-V).
 func Asm() *limn.Grammar {
 	return asmGram.get(func() *limn.Grammar {
-		return limn.NewGrammar("asm", scanAsm, "s", "nasm", "assembly")
+		words := limn.NewWordTable(true,
+			limn.WordGroup{
+				Kind:  limn.Keyword,
+				Words: "mov movq movl movw movb movzx movsx movabs lea leaq push pushq pop popq add addq addl sub subq subl mul imul div idiv inc dec neg and or xor not shl shr sar sal rol ror cmp cmpq cmpl test jmp je jne jz jnz jg jge jl jle ja jae jb jbe call callq ret retq nop syscall sysenter int hlt ldr str stp ldp adrp adr b bl br blr cbz cbnz beq bne bgt blt svc addi ld sd lw sw jal jalr ecall section segment global extern bits db dw dd dq dt resb resw resd resq equ times",
+			},
+			limn.WordGroup{
+				Kind:  limn.Variable,
+				Words: "rax rbx rcx rdx rsi rdi rbp rsp r8 r9 r10 r11 r12 r13 r14 r15 rip eax ebx ecx edx esi edi ebp esp eip ax bx cx dx si di bp sp al bl cl dl ah bh ch dh xmm0 xmm1 xmm2 xmm3 xmm4 xmm5 xmm6 xmm7 x0 x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12 x13 x14 x15 x16 x17 x18 x19 x20 x21 x22 x23 x24 x25 x26 x27 x28 x29 x30 w0 w1 w2 w3 w4 w5 w6 w7 lr pc fp zero ra gp tp t0 t1 t2 t3 t4 t5 t6 s0 s1 s2 s3 s4 s5 s6 s7 a0 a1 a2 a3 a4 a5 a6 a7",
+			},
+		)
+		return limn.NewGrammar("asm", func(src string, e *limn.Emitter) {
+			scanAsm(src, &words, e)
+		}, "s", "nasm", "assembly")
 	})
 }
 
 // Log returns the structured/plain log grammar.
 func Log() *limn.Grammar {
 	return logGram.get(func() *limn.Grammar {
-		return limn.NewGrammar("log", scanLog, "logs")
+		words := limn.NewWordTable(true,
+			limn.WordGroup{Kind: limn.Error, Words: "error err fatal panic crit critical alert emerg fail failed"},
+			limn.WordGroup{Kind: limn.Constant, Words: "warn warning deprecated true false null nil"},
+			limn.WordGroup{Kind: limn.Inserted, Words: "info ok success passed"},
+			limn.WordGroup{Kind: limn.Comment, Words: "debug trace verbose"},
+		)
+		return limn.NewGrammar("log", func(src string, e *limn.Emitter) {
+			scanLog(src, &words, e)
+		}, "logs")
 	})
 }

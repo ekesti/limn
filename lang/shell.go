@@ -17,9 +17,8 @@ func scanBashDollar(src string, pos int, e *limn.Emitter) int {
 	switch src[pos+1] {
 	case '{':
 		cur := cursor.Cursor{Src: src, Pos: pos + 2}
-		closed := cur.ScanBalanced('{', '}', false)
+		cur.ScanBalanced('{', '}', false)
 		e.Emit(pos, cur.Pos, limn.Variable)
-		_ = closed
 		return cur.Pos
 	case '(':
 		e.Emit(pos, pos+2, limn.Punctuation)
@@ -196,13 +195,10 @@ func scanDocker(src string, instrs *limn.WordTable, e *limn.Emitter) {
 				}
 				if instrs.Lookup(src[ws:i]) == limn.Keyword {
 					e.Emit(ws, i, limn.Keyword)
-					kw := src[ws:i]
 					for i < end && (src[i] == ' ' || src[i] == '\t') {
 						i++
 					}
-					if strings.EqualFold(kw, "run") && i < end && src[i] != '[' {
-						e.Embed(src, i, end, Bash(), limn.Plain)
-					} else if i < end {
+					if i < end {
 						e.Embed(src, i, end, Bash(), limn.Plain)
 					}
 				}

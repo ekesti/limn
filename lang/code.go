@@ -209,10 +209,7 @@ type compiledCode struct {
 	hasTypeAfter   bool
 	typeAfterWords limn.WordTable
 	hooks          []compiledHook
-	hasCustom      bool
-	hasPrefixIdent bool
-	hasPrefixCont  bool
-	prefixCont     [256]bool
+	prefixCont     *[256]bool
 	dispatch       [256]uint8
 	charFlags      [256]uint8
 	quoteFlags     [256]uint8
@@ -238,12 +235,9 @@ type codeMode struct {
 
 func buildCodeGrammar(cfg codeConfig, hooks ...customHook) *limn.Grammar {
 	c := &compiledCode{
-		cfg:            cfg,
-		words:          buildWordTable(cfg.keywords, cfg.types, cfg.constants, cfg.caseInsensitive),
-		hasTypeAfter:   cfg.typeAfterKeywords != "",
-		hasCustom:      len(hooks) > 0,
-		hasPrefixIdent: cfg.prefixIdent.prefixes != "",
-		hasPrefixCont:  cfg.prefixIdent.contExtra != "",
+		cfg:          cfg,
+		words:        buildWordTable(cfg.keywords, cfg.types, cfg.constants, cfg.caseInsensitive),
+		hasTypeAfter: cfg.typeAfterKeywords != "",
 	}
 	if c.hasTypeAfter {
 		c.typeAfterWords = limn.NewWordTable(cfg.caseInsensitive, limn.WordGroup{
@@ -290,8 +284,11 @@ func buildCodeGrammar(cfg codeConfig, hooks ...customHook) *limn.Grammar {
 			c.dispatch[b] = ccOper
 		}
 	}
-	for i := 0; i < len(cfg.prefixIdent.contExtra); i++ {
-		c.prefixCont[cfg.prefixIdent.contExtra[i]] = true
+	if cfg.prefixIdent.contExtra != "" {
+		c.prefixCont = new([256]bool)
+		for i := 0; i < len(cfg.prefixIdent.contExtra); i++ {
+			c.prefixCont[cfg.prefixIdent.contExtra[i]] = true
+		}
 	}
 
 	for i := 0; i < len(cfg.multilineQuotes); i++ {
@@ -381,11 +378,6 @@ func scanCode(src string, c *compiledCode, e *limn.Emitter) {
 	i := 0
 	lineStart := true
 	cfg := &c.cfg
-	hasTypeExpect := c.hasTypeAfter || cfg.typeAfterArrow
-	var prefixCont *[256]bool
-	if c.hasPrefixCont {
-		prefixCont = &c.prefixCont
-	}
 
 	for i < n && !e.Stopped() {
 		switch mode.kind {
@@ -407,16 +399,10 @@ func scanCode(src string, c *compiledCode, e *limn.Emitter) {
 			}
 			if sp > 0 {
 				sp--
-				mode = stack[sp]
-			} else {
-				mode = codeMode{kind: cmRoot}
 			}
+			mode = stack[sp]
 
 		case cmTypeExpect:
-			if !hasTypeExpect {
-				mode = codeMode{kind: cmRoot}
-				continue
-			}
 			for i < n && (src[i] == ' ' || src[i] == '\t' || src[i] == '\n' || src[i] == '\r') {
 				lineStart = src[i] == '\n'
 				i++
@@ -439,17 +425,11 @@ func scanCode(src string, c *compiledCode, e *limn.Emitter) {
 			}
 			if sp > 0 {
 				sp--
-				mode = stack[sp]
-			} else {
-				mode = codeMode{kind: cmRoot}
 			}
+			mode = stack[sp]
 
 		case cmInterpStr:
 			ik := cfg.interpolation.kind
-			if ik == interpNone {
-				mode = codeMode{kind: cmRoot}
-				continue
-			}
 			ch := src[i]
 			if mode.triple && i+2 < n && ch == mode.quote && src[i+1] == mode.quote && src[i+2] == mode.quote {
 				e.Emit(i, i+3, limn.String)
@@ -457,8 +437,8 @@ func scanCode(src string, c *compiledCode, e *limn.Emitter) {
 				lineStart = false
 				if sp > 0 {
 					sp--
-					mode = stack[sp]
 				}
+				mode = stack[sp]
 				continue
 			}
 			if !mode.triple && ch == mode.quote {
@@ -467,8 +447,8 @@ func scanCode(src string, c *compiledCode, e *limn.Emitter) {
 				lineStart = false
 				if sp > 0 {
 					sp--
-					mode = stack[sp]
 				}
+				mode = stack[sp]
 				continue
 			}
 			if !mode.multiline && ch == '\n' {
@@ -476,8 +456,8 @@ func scanCode(src string, c *compiledCode, e *limn.Emitter) {
 				lineStart = true
 				if sp > 0 {
 					sp--
-					mode = stack[sp]
 				}
+				mode = stack[sp]
 				continue
 			}
 			matchedInterp := false
@@ -555,8 +535,8 @@ func scanCode(src string, c *compiledCode, e *limn.Emitter) {
 					lineStart = false
 					if sp > 0 {
 						sp--
-						mode = stack[sp]
 					}
+					mode = stack[sp]
 					continue
 				}
 			}
@@ -571,7 +551,7 @@ func scanCode(src string, c *compiledCode, e *limn.Emitter) {
 					lineStart = false
 					continue
 				}
-				if c.hasCustom && cf&cfCustom != 0 {
+				if cf&cfCustom != 0 {
 					matched := false
 					for hIdx := range c.hooks {
 						if !c.hooks[hIdx].leadMask[ch] {
@@ -588,8 +568,8 @@ func scanCode(src string, c *compiledCode, e *limn.Emitter) {
 						continue
 					}
 				}
-				if c.hasPrefixIdent && cf&cfPrefixIdent != 0 {
-					if next := tryPrefixIdent(src, i, prefixCont, limn.Variable, e); next > i {
+				if cf&cfPrefixIdent != 0 {
+					if next := tryPrefixIdent(src, i, c.prefixCont, limn.Variable, e); next > i {
 						i = next
 						lineStart = false
 						continue
@@ -616,7 +596,8 @@ func scanCode(src string, c *compiledCode, e *limn.Emitter) {
 					}
 				}
 				if cf&cfBlockComment != 0 {
-					if openS := cfg.blockComment[0]; openS != "" && strings.HasPrefix(src[i:], openS) {
+					openS := cfg.blockComment[0]
+					if strings.HasPrefix(src[i:], openS) {
 						cur := cursor.Cursor{Src: src, Pos: i + len(openS)}
 						if cfg.nestedBlockComments {
 							cur.ScanNestedComment(openS, cfg.blockComment[1])

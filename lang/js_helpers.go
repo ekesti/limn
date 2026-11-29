@@ -292,28 +292,26 @@ func tryJSXTag(src string, pos int, exprLang *limn.Grammar, e *limn.Emitter) int
 		e.Emit(pos, pos+3, limn.Punctuation)
 		return pos + 3
 	}
-	isClose := false
-	if next == '/' {
-		isClose = true
-		cur.Pos += 2
-		e.Emit(pos, pos+2, limn.Punctuation)
-	} else {
-		cur.Pos++
-		e.Emit(pos, pos+1, limn.Punctuation)
+	isClose := next == '/'
+	openEnd := pos + 1
+	if isClose {
+		openEnd = pos + 2
 	}
-	nameStart := cur.Pos
-	for cur.Pos < n && (cursor.IsIdentCont(src[cur.Pos]) || src[cur.Pos] == '.' || src[cur.Pos] == '-') {
-		cur.Pos++
+	nameStart := openEnd
+	nameEnd := nameStart
+	for nameEnd < n && (cursor.IsIdentCont(src[nameEnd]) || src[nameEnd] == '.' || src[nameEnd] == '-') {
+		nameEnd++
 	}
-	if cur.Pos == nameStart {
+	if nameEnd == nameStart {
 		return 0
 	}
-	name := src[nameStart:cur.Pos]
-	if name[0] >= 'A' && name[0] <= 'Z' {
-		e.Emit(nameStart, cur.Pos, limn.Type)
+	e.Emit(pos, openEnd, limn.Punctuation)
+	if src[nameStart] >= 'A' && src[nameStart] <= 'Z' {
+		e.Emit(nameStart, nameEnd, limn.Type)
 	} else {
-		e.Emit(nameStart, cur.Pos, limn.Variable)
+		e.Emit(nameStart, nameEnd, limn.Variable)
 	}
+	cur.Pos = nameEnd
 	if isClose {
 		cur.SkipWhitespace()
 		if cur.Peek() == '>' {

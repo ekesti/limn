@@ -8,41 +8,7 @@ import (
 	"github.com/ekesti/limn/cursor"
 )
 
-var (
-	texGram, typstGram, mermaidGram onceGrammar
-
-	texWords = limn.NewWordTable(false,
-		limn.WordGroup{
-			Kind:  limn.Section,
-			Words: "part chapter section subsection subsubsection paragraph subparagraph title",
-		},
-		limn.WordGroup{
-			Kind:  limn.Keyword,
-			Words: "documentclass documentstyle usepackage begin end newcommand renewcommand providecommand def let input include if else fi item label ref eqref pageref cite footnote caption author date maketitle",
-		},
-	)
-
-	typstWords = limn.NewWordTable(false,
-		limn.WordGroup{
-			Kind:  limn.Keyword,
-			Words: "let set show import include if else for in while break continue return and or not as context",
-		},
-		limn.WordGroup{
-			Kind:  limn.Constant,
-			Words: "true false none auto",
-		},
-	)
-
-	mermaidHeaderWords = limn.NewWordTable(false, limn.WordGroup{
-		Kind:  limn.Section,
-		Words: "graph flowchart sequenceDiagram classDiagram stateDiagram stateDiagram-v2 erDiagram gantt pie gitGraph journey mindmap timeline quadrantChart xychart-beta block-beta sankey-beta C4Context C4Container C4Component",
-	})
-
-	mermaidKeywords = limn.NewWordTable(false, limn.WordGroup{
-		Kind:  limn.Keyword,
-		Words: "subgraph end direction participant actor activate deactivate note loop alt else opt par and critical break rect state class style classDef linkStyle click title section dateFormat axisFormat accTitle accDescr TB TD BT RL LR over left right of as",
-	})
-)
+var texGram, typstGram, mermaidGram onceGrammar
 
 var mermaidArrows = [...]string{
 	"-.->", "<-->", "-->>", "o--o", "x--x",
@@ -100,10 +66,7 @@ func scanQuotedEscaped(src string, pos int, quote byte, multiline bool, e *limn.
 			if i > seg {
 				e.Emit(seg, i, limn.String)
 			}
-			escEnd := nextRuneEnd(src, i+1)
-			if i+1 < n && src[i+1] < 0x80 {
-				escEnd = cursor.ScanEscape(src, i)
-			}
+			escEnd := cursor.ScanEscape(src, i)
 			e.Emit(i, escEnd, limn.Escape)
 			i = escEnd
 			seg = i
@@ -178,7 +141,7 @@ func scanTexMath(src string, pos int, inline bool, e *limn.Emitter) int {
 	return i
 }
 
-func scanTex(src string, e *limn.Emitter) {
+func scanTex(src string, words *limn.WordTable, e *limn.Emitter) {
 	n := len(src)
 	i := 0
 	for i < n && !e.Stopped() {
@@ -192,7 +155,7 @@ func scanTex(src string, e *limn.Emitter) {
 				for end < n && isASCIIAlpha(src[end]) {
 					end++
 				}
-				kind := texWords.Lookup(src[i+1 : end])
+				kind := words.Lookup(src[i+1 : end])
 				if kind == limn.Plain {
 					kind = limn.Func
 				}
@@ -275,7 +238,7 @@ func scanTypstMath(src string, pos int, e *limn.Emitter) int {
 	return i
 }
 
-func scanTypst(src string, e *limn.Emitter) {
+func scanTypst(src string, words *limn.WordTable, e *limn.Emitter) {
 	n := len(src)
 	i := 0
 	lineStart := true
@@ -353,7 +316,7 @@ func scanTypst(src string, e *limn.Emitter) {
 				for end < n && isHyphenIdentCont(src[end]) {
 					end++
 				}
-				kind := typstWords.Lookup(src[i+1 : end])
+				kind := words.Lookup(src[i+1 : end])
 				if kind == limn.Plain {
 					kind = limn.Func
 				}
@@ -369,7 +332,7 @@ func scanTypst(src string, e *limn.Emitter) {
 			for end < n && isHyphenIdentCont(src[end]) {
 				end++
 			}
-			kind := typstWords.Lookup(src[i:end])
+			kind := words.Lookup(src[i:end])
 			if kind == limn.Plain && cursor.HasCallParen(src, end) {
 				kind = limn.Func
 			}
@@ -417,7 +380,7 @@ func matchMermaidArrow(s string) string {
 	return ""
 }
 
-func scanMermaid(src string, e *limn.Emitter) {
+func scanMermaid(src string, headerWords, keywords *limn.WordTable, e *limn.Emitter) {
 	n := len(src)
 	i := 0
 	lineStart := true
@@ -464,14 +427,14 @@ func scanMermaid(src string, e *limn.Emitter) {
 			}
 			w := src[i:end]
 			if lineStart {
-				if kind := mermaidHeaderWords.Lookup(w); kind != limn.Plain {
+				if kind := headerWords.Lookup(w); kind != limn.Plain {
 					e.Emit(i, end, kind)
 					i = end
 					lineStart = false
 					continue
 				}
 			}
-			if kind := mermaidKeywords.Lookup(w); kind != limn.Plain {
+			if kind := keywords.Lookup(w); kind != limn.Plain {
 				e.Emit(i, end, kind)
 			}
 			i = end
@@ -495,20 +458,54 @@ func scanMermaid(src string, e *limn.Emitter) {
 // Tex returns the TeX / LaTeX grammar.
 func Tex() *limn.Grammar {
 	return texGram.get(func() *limn.Grammar {
-		return limn.NewGrammar("tex", scanTex, "latex")
+		words := limn.NewWordTable(false,
+			limn.WordGroup{
+				Kind:  limn.Section,
+				Words: "part chapter section subsection subsubsection paragraph subparagraph title",
+			},
+			limn.WordGroup{
+				Kind:  limn.Keyword,
+				Words: "documentclass documentstyle usepackage begin end newcommand renewcommand providecommand def let input include if else fi item label ref eqref pageref cite footnote caption author date maketitle",
+			},
+		)
+		return limn.NewGrammar("tex", func(src string, e *limn.Emitter) {
+			scanTex(src, &words, e)
+		}, "latex")
 	})
 }
 
 // Typst returns the Typst markup grammar.
 func Typst() *limn.Grammar {
 	return typstGram.get(func() *limn.Grammar {
-		return limn.NewGrammar("typst", scanTypst, "typ")
+		words := limn.NewWordTable(false,
+			limn.WordGroup{
+				Kind:  limn.Keyword,
+				Words: "let set show import include if else for in while break continue return and or not as context",
+			},
+			limn.WordGroup{
+				Kind:  limn.Constant,
+				Words: "true false none auto",
+			},
+		)
+		return limn.NewGrammar("typst", func(src string, e *limn.Emitter) {
+			scanTypst(src, &words, e)
+		}, "typ")
 	})
 }
 
 // Mermaid returns the Mermaid diagram grammar.
 func Mermaid() *limn.Grammar {
 	return mermaidGram.get(func() *limn.Grammar {
-		return limn.NewGrammar("mermaid", scanMermaid, "mmd")
+		headerWords := limn.NewWordTable(false, limn.WordGroup{
+			Kind:  limn.Section,
+			Words: "graph flowchart sequenceDiagram classDiagram stateDiagram stateDiagram-v2 erDiagram gantt pie gitGraph journey mindmap timeline quadrantChart xychart-beta block-beta sankey-beta C4Context C4Container C4Component",
+		})
+		keywords := limn.NewWordTable(false, limn.WordGroup{
+			Kind:  limn.Keyword,
+			Words: "subgraph end direction participant actor activate deactivate note loop alt else opt par and critical break rect state class style classDef linkStyle click title section dateFormat axisFormat accTitle accDescr TB TD BT RL LR over left right of as",
+		})
+		return limn.NewGrammar("mermaid", func(src string, e *limn.Emitter) {
+			scanMermaid(src, &headerWords, &keywords, e)
+		}, "mmd")
 	})
 }

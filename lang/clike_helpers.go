@@ -66,7 +66,11 @@ func tryCPPRawString(src string, pos int, _ bool, e *limn.Emitter) int {
 	if strings.ContainsAny(delim, " \t\n\r\\)") {
 		return 0
 	}
-	closeSeq := ")" + delim + `"`
+	var closeBuf [18]byte
+	closeBuf[0] = ')'
+	copy(closeBuf[1:], delim)
+	closeBuf[1+paren] = '"'
+	closeSeq := string(closeBuf[:paren+2])
 	bodyStart := pos + 2 + paren + 1
 	if idx := strings.Index(src[bodyStart:], closeSeq); idx >= 0 {
 		end := bodyStart + idx + len(closeSeq)

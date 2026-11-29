@@ -30,9 +30,6 @@ func tryRubyCustom(src string, pos int, lineStart bool, e *limn.Emitter) int {
 		if pos > 0 && cursor.IsIdentCont(src[pos-1]) {
 			return 0
 		}
-		if src[pos+1] == ':' {
-			return 0
-		}
 		end := pos + 2
 		for end < n && (cursor.IsIdentCont(src[end]) || src[end] == '?' || src[end] == '!') {
 			end++
@@ -44,11 +41,29 @@ func tryRubyCustom(src string, pos int, lineStart bool, e *limn.Emitter) int {
 }
 
 func scanLuaLongBracket(src string, bodyStart, eq int) int {
-	closeSeq := "]" + strings.Repeat("=", eq) + "]"
-	if idx := strings.Index(src[bodyStart:], closeSeq); idx >= 0 {
-		return bodyStart + idx + len(closeSeq)
+	n := len(src)
+	i := bodyStart
+	for i < n {
+		rel := strings.IndexByte(src[i:], ']')
+		if rel < 0 {
+			return n
+		}
+		p := i + rel + 1
+		if p+eq < n && src[p+eq] == ']' {
+			match := true
+			for k := 0; k < eq; k++ {
+				if src[p+k] != '=' {
+					match = false
+					break
+				}
+			}
+			if match {
+				return p + eq + 1
+			}
+		}
+		i = p
 	}
-	return len(src)
+	return n
 }
 
 func tryLuaCustom(src string, pos int, _ bool, e *limn.Emitter) int {
