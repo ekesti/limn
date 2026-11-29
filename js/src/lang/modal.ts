@@ -4,8 +4,6 @@ import {
   hasCallParen,
   isDigit,
   isHexDigit,
-  isIdentCont,
-  isIdentStart,
   scanNumber,
 } from "../cursor.js";
 import { type Emitter, Grammar } from "../engine.js";
@@ -61,54 +59,85 @@ export const enum RuleKind {
   SpanToEol = 8,
 }
 
-export const enum BodyClass {
-  Ident = 0,
-  HyphenIdent = 1,
-  CssDotIdent = 2,
-  AsciiAlpha = 3,
-  AsciiAlnum = 4,
-  PsVar = 5,
-  PsVarIdent = 6,
-  DotIdent = 7,
-  NonSpace = 8,
-  NextRune = 9,
-  BatPercent = 10,
-}
-
-export const enum WordClass {
-  Ident = 0,
-  HyphenIdent = 1,
-  CssIdent = 2,
-  Bareword = 3,
-  TomlKey = 4,
-  ToEol = 5,
-}
-
-export const enum PrevNot {
-  None = 0,
-  IdentCont = 1,
-  HyphenIdentCont = 2,
-}
-
 export const enum NumStyle {
   Standard = 0,
   SimpleFloat = 1,
   TomlNum = 2,
-  TomlSignedNum = 3,
-  JsonNum = 4,
-  CssNum = 5,
-  AsmDollarNum = 6,
+  JsonNum = 3,
+  CssNum = 4,
+  AsmDollarNum = 5,
 }
 
-export const enum WordFallback {
-  None = 0,
-  Emit = 1,
-  StrictNumber = 2,
-  StrictNumberOrString = 3,
+export const enum CC {
+  Alpha = 1 << 0,
+  Digit = 1 << 1,
+  Under = 1 << 2,
+  NonASCII = 1 << 3,
+  Hyphen = 1 << 4,
+  Dot = 1 << 5,
+  Colon = 1 << 6,
+  NonSpace = 1 << 7,
+  IdentStart = Alpha | Under | NonASCII,
+  IdentCont = Alpha | Digit | Under | NonASCII,
+}
+
+export const enum RF {
+  AtLineStart = 1 << 0,
+  LineStartOrSpace = 1 << 1,
+  RequireSpaceOrEOF = 1 << 2,
+  CaseInsensitive = 1 << 3,
+  EmitTodo = 1 << 4,
+  Nested = 1 << 5,
+  Multiline = 1 << 6,
+  Raw = 1 << 7,
+  Escapes = 1 << 8,
+  DoubledQuote = 1 << 9,
+  Triple = 1 << 10,
+  ToEol = 1 << 11,
+  ReqNonEmptyUnclose = 1 << 12,
+  LookaheadColonProp = 1 << 13,
+  HexColorCheck = 1 << 14,
+  RequireDelim = 1 << 15,
+  RequireTableHit = 1 << 16,
+  TrimRight = 1 << 17,
+  CallParenNoSpace = 1 << 18,
+  CallParenSpaces = 1 << 19,
+  RepeatPrefix = 1 << 20,
+  RequireSpaceAfter = 1 << 21,
+  NextRune = 1 << 22,
+  BatPercent = 1 << 23,
+  Bareword = 1 << 24,
+  Signed = 1 << 25,
+  StrictNum = 1 << 26,
+}
+
+let byteCCTable: Uint8Array | null = null;
+
+function ensureByteCC(): Uint8Array {
+  if (byteCCTable) return byteCCTable;
+  const t = new Uint8Array(256);
+  for (let b = 0; b < 256; b++) {
+    let c = 0;
+    if ((b >= 97 && b <= 122) || (b >= 65 && b <= 90)) c |= CC.Alpha;
+    else if (b >= 48 && b <= 57) c |= CC.Digit;
+    else if (b === 95) c |= CC.Under;
+    else if (b >= 0x80) c |= CC.NonASCII;
+    else if (b === 45) c |= CC.Hyphen;
+    else if (b === 46) c |= CC.Dot;
+    else if (b === 58) c |= CC.Colon;
+    if (b !== 32 && b !== 9 && b !== 13 && b !== 10) c |= CC.NonSpace;
+    t[b] = c;
+  }
+  byteCCTable = t;
+  return t;
+}
+
+function byteCC(c: number): number {
+  return c < 256 ? byteCCTable![c]! : CC.NonASCII | CC.NonSpace;
 }
 
 export interface WordTableSpec {
-  readonly foldCase: boolean;
+  readonly foldCase?: boolean;
   readonly groups: readonly WordGroup[];
 }
 
@@ -129,39 +158,13 @@ export interface ModalRuleSpec {
   readonly suffixColonTrans?: ModalTrans;
   readonly wordTrans?: readonly WordTrans[];
   readonly tableIdx?: number;
-  readonly wordClass?: WordClass;
-  readonly bodyClass?: BodyClass;
-  readonly prevNot?: PrevNot;
   readonly numStyle?: NumStyle;
-  readonly fallback?: WordFallback;
   readonly quoteByte?: number;
   readonly closeByte?: number;
-  readonly atLineStart?: boolean;
-  readonly lineStartOrSpace?: boolean;
-  readonly requireSpaceOrEOF?: boolean;
-  readonly prevBoundary?: boolean;
-  readonly caseInsensitive?: boolean;
-  readonly emitTodo?: boolean;
-  readonly nested?: boolean;
-  readonly multiline?: boolean;
-  readonly raw?: boolean;
-  readonly escapes?: boolean;
-  readonly emitEscapes?: boolean;
-  readonly doubledQuote?: boolean;
-  readonly triple?: boolean;
-  readonly toEol?: boolean;
-  readonly reqNonEmptyUnclose?: boolean;
-  readonly lookaheadColonProp?: boolean;
-  readonly handleQuotes?: boolean;
-  readonly hexColorCheck?: boolean;
-  readonly requireDelim?: boolean;
-  readonly requireTableHit?: boolean;
-  readonly trimRight?: boolean;
-  readonly suffixColonConsume?: boolean;
-  readonly callParenNoSpace?: boolean;
-  readonly callParenSpaces?: boolean;
-  readonly repeatPrefix?: boolean;
-  readonly requireSpaceAfter?: boolean;
+  readonly startCC?: number;
+  readonly contCC?: number;
+  readonly prevNot?: number;
+  readonly flags?: number;
 }
 
 export interface ModalModeSpec {
@@ -169,92 +172,101 @@ export interface ModalModeSpec {
   readonly skipSpaces?: boolean;
   readonly newlineTrans?: ModalTrans;
   readonly defaultTrans?: ModalTrans;
-  readonly rules: readonly ModalRuleSpec[];
+  readonly rules: readonly number[];
 }
 
 export interface ModalConfig {
   readonly name: string;
   readonly aliases?: readonly string[];
-  readonly tables: readonly WordTableSpec[];
+  readonly tables?: readonly WordTableSpec[];
+  readonly rules: readonly ModalRuleSpec[];
   readonly modes: readonly ModalModeSpec[];
 }
 
 interface CompiledRule {
   readonly spec: ModalRuleSpec;
-  readonly litsLower?: readonly string[];
-  readonly boundaryMask?: Uint8Array;
-  readonly delimMask?: Uint8Array;
-  readonly stopMask?: Uint8Array;
+  readonly litsLower: readonly string[] | null;
+  readonly boundaryMask: Uint8Array | null;
+  readonly delimMask: Uint8Array | null;
+  readonly stopMask: Uint8Array | null;
   readonly unitSinglePct: boolean;
 }
 
 interface CompiledMode {
   readonly spec: ModalModeSpec;
-  readonly dispatch: Int32Array;
-  readonly rules: readonly CompiledRule[];
+  readonly dispatch: Uint32Array;
+  readonly ruleIdx: Uint8Array;
 }
 
 interface CompiledModal {
   readonly tables: readonly WordTable[];
+  readonly rules: readonly CompiledRule[];
   readonly modes: readonly CompiledMode[];
 }
 
-function makeByteMask(s: string | undefined): Uint8Array | undefined {
-  if (!s) return undefined;
+function makeByteMask(s: string | undefined): Uint8Array | null {
+  if (!s) return null;
   const m = new Uint8Array(256);
   for (let i = 0; i < s.length; i++) {
-    m[s.charCodeAt(i)] = 1;
+    m[s.charCodeAt(i) & 0xff] = 1;
   }
   return m;
 }
 
-function setLitLead(
-  m: Int32Array,
-  bit: number,
-  first: number,
-  fold: boolean | undefined,
-): void {
+function setLitLead(dispatch: Uint32Array, bit: number, first: number, fold: boolean): void {
   if (fold && ((first >= 97 && first <= 122) || (first >= 65 && first <= 90))) {
-    m[first | 32]! |= bit;
-    m[first & ~32]! |= bit;
-  } else {
-    m[first]! |= bit;
+    dispatch[first | 32]! |= bit;
+    dispatch[first & ~32]! |= bit;
+    return;
   }
+  dispatch[first]! |= bit;
 }
 
 function compileModal(cfg: ModalConfig): CompiledModal {
-  const tables = cfg.tables.map((ts) => new WordTable(ts.foldCase, ...ts.groups));
+  const ccTable = ensureByteCC();
+  const tables = (cfg.tables ?? []).map((ts) => new WordTable(!!ts.foldCase, ...ts.groups));
+  const rules: CompiledRule[] = cfg.rules.map((rs) => {
+    const flags = rs.flags ?? 0;
+    const litsLower =
+      (flags & RF.CaseInsensitive) !== 0 && rs.lits
+        ? rs.lits.map((s) => s.toLowerCase())
+        : null;
+    return {
+      spec: rs,
+      litsLower,
+      boundaryMask: makeByteMask(rs.boundaryBytes),
+      delimMask: makeByteMask(rs.delimBytes),
+      stopMask: makeByteMask(rs.stopBytes),
+      unitSinglePct: rs.units?.length === 1 && rs.units[0] === "%",
+    };
+  });
+
   const modes: CompiledMode[] = cfg.modes.map((ms) => {
-    const dispatch = new Int32Array(256);
-    const rules: CompiledRule[] = ms.rules.map((rs, ri) => {
-      const boundaryMask = makeByteMask(rs.boundaryBytes);
-      const delimMask = makeByteMask(rs.delimBytes);
-      const stopMask = makeByteMask(rs.stopBytes);
-      const unitSinglePct = rs.units?.includes("%") ?? false;
-      const litsLower = rs.caseInsensitive
-        ? rs.lits?.map((l) => l.toLowerCase())
-        : undefined;
-      const bit = 1 << ri;
+    const dispatch = new Uint32Array(256);
+    const ruleIdx = new Uint8Array(ms.rules);
+    for (let ri = 0; ri < ms.rules.length; ri++) {
+      const cr = rules[ms.rules[ri]!]!;
+      const rs = cr.spec;
+      const flags = rs.flags ?? 0;
+      const bit = (1 << ri) >>> 0;
 
       switch (rs.kind) {
         case RuleKind.Lit:
         case RuleKind.CommentEol:
           if (rs.lits) {
+            const fold = (flags & RF.CaseInsensitive) !== 0;
             for (const lit of rs.lits) {
               if (lit.length > 0) {
-                setLitLead(dispatch, bit, lit.charCodeAt(0), rs.caseInsensitive);
+                setLitLead(dispatch, bit, lit.charCodeAt(0) & 0xff, fold);
               }
             }
-          }
-          if (rs.kind === RuleKind.Lit && (!rs.lits || rs.lits.length === 0)) {
-            for (let b = 0; b < 256; b++) dispatch[b]! |= bit;
           }
           break;
         case RuleKind.CommentBlock:
         case RuleKind.Balanced:
         case RuleKind.SpanToEol:
           if (rs.open && rs.open.length > 0) {
-            dispatch[rs.open.charCodeAt(0)]! |= bit;
+            dispatch[rs.open.charCodeAt(0) & 0xff]! |= bit;
           }
           break;
         case RuleKind.Quoted:
@@ -263,38 +275,27 @@ function compileModal(cfg: ModalConfig): CompiledModal {
             dispatch[rs.quoteByte]! |= bit;
           }
           break;
-        case RuleKind.Word:
-          switch (rs.wordClass ?? WordClass.Ident) {
-            case WordClass.Ident:
-            case WordClass.HyphenIdent:
-              for (let b = 0; b < 256; b++) {
-                if (isIdentStart(b)) dispatch[b]! |= bit;
-              }
-              break;
-            case WordClass.CssIdent:
-              for (let b = 0; b < 256; b++) {
-                if (isIdentStart(b) || b === 45) dispatch[b]! |= bit;
-              }
-              break;
-            case WordClass.TomlKey:
-              for (let b = 0; b < 256; b++) {
-                if (isIdentStart(b) || isDigit(b)) dispatch[b]! |= bit;
-              }
-              break;
-            case WordClass.Bareword:
-            case WordClass.ToEol:
-              for (let b = 0; b < 256; b++) {
-                if (!stopMask || stopMask[b] === 0) dispatch[b]! |= bit;
-              }
-              break;
+        case RuleKind.Word: {
+          if ((flags & (RF.Bareword | RF.ToEol)) !== 0) {
+            for (let b = 0; b < 256; b++) {
+              if (!cr.stopMask || cr.stopMask[b] === 0) dispatch[b]! |= bit;
+            }
+          } else {
+            const startCC = rs.startCC ?? 0;
+            for (let b = 0; b < 256; b++) {
+              if ((ccTable[b]! & startCC) !== 0) dispatch[b]! |= bit;
+            }
           }
           break;
+        }
         case RuleKind.Number:
           for (let b = 48; b <= 57; b++) dispatch[b]! |= bit;
           switch (rs.numStyle ?? NumStyle.Standard) {
-            case NumStyle.TomlSignedNum:
-              dispatch[43]! |= bit;
-              dispatch[45]! |= bit;
+            case NumStyle.TomlNum:
+              if ((flags & RF.Signed) !== 0) {
+                dispatch[43]! |= bit;
+                dispatch[45]! |= bit;
+              }
               break;
             case NumStyle.JsonNum:
               dispatch[45]! |= bit;
@@ -308,19 +309,11 @@ function compileModal(cfg: ModalConfig): CompiledModal {
           }
           break;
       }
-
-      return {
-        spec: rs,
-        litsLower,
-        boundaryMask,
-        delimMask,
-        stopMask,
-        unitSinglePct,
-      };
-    });
-    return { spec: ms, dispatch, rules };
+    }
+    return { spec: ms, dispatch, ruleIdx };
   });
-  return { tables, modes };
+
+  return { tables, rules, modes };
 }
 
 /** Lazily compiles and caches a Grammar for a modal language config. */
@@ -337,10 +330,6 @@ export function buildModalGrammar(cfg: ModalConfig): () => Grammar {
 
 function isWordSpace(c: number): boolean {
   return c === 32 || c === 9 || c === 13 || c === 10;
-}
-
-function isPSVarCont(c: number): boolean {
-  return isASCIIAlnum(c) || c === 95 || c === 58;
 }
 
 function isHexColor(src: string, start: number, end: number): boolean {
@@ -360,127 +349,62 @@ function matchCloseByte(src: string, end: number, closeByte: number): number {
 function scanPrefixedBody(
   src: string,
   pos: number,
-  bc: BodyClass,
+  startCC: number,
+  contCC: number,
   closeByte: number,
+  flags: number,
 ): number {
   const n = src.length;
-  switch (bc) {
-    case BodyClass.NextRune:
-      return pos + 1 < n ? nextCodePointEnd(src, pos + 1) : 0;
-    case BodyClass.BatPercent: {
-      if (pos + 2 < n && src.charCodeAt(pos + 1) === 37 && isASCIIAlpha(src.charCodeAt(pos + 2))) {
-        return pos + 3;
-      }
-      if (pos + 2 < n && src.charCodeAt(pos + 1) === 126 && isASCIIAlnum(src.charCodeAt(pos + 2))) {
-        let end = pos + 3;
-        while (end < n && isASCIIAlnum(src.charCodeAt(end))) end++;
-        return end;
-      }
-      if (pos + 1 < n && (isDigit(src.charCodeAt(pos + 1)) || src.charCodeAt(pos + 1) === 42)) {
-        return pos + 2;
-      }
-      if (pos + 1 < n && isIdentStart(src.charCodeAt(pos + 1))) {
-        let end = pos + 2;
-        while (end < n && isIdentCont(src.charCodeAt(end))) end++;
-        if (end < n && src.charCodeAt(end) === 37) return end + 1;
-      }
-      return 0;
+  if ((flags & RF.NextRune) !== 0) {
+    return pos + 1 < n ? nextCodePointEnd(src, pos + 1) : 0;
+  }
+  if ((flags & RF.BatPercent) !== 0) {
+    if (pos + 2 < n && src.charCodeAt(pos + 1) === 37 && isASCIIAlpha(src.charCodeAt(pos + 2))) {
+      return pos + 3;
     }
-    case BodyClass.Ident: {
-      if (pos + 1 >= n || !isIdentStart(src.charCodeAt(pos + 1))) return 0;
-      let end = pos + 2;
-      while (end < n && isIdentCont(src.charCodeAt(end))) end++;
-      return matchCloseByte(src, end, closeByte);
-    }
-    case BodyClass.HyphenIdent: {
-      if (pos + 1 >= n || !isIdentStart(src.charCodeAt(pos + 1))) return 0;
-      let end = pos + 2;
-      while (end < n && isHyphenIdentCont(src.charCodeAt(end))) end++;
-      return matchCloseByte(src, end, closeByte);
-    }
-    case BodyClass.CssDotIdent: {
-      if (pos + 1 >= n) return 0;
-      const next = src.charCodeAt(pos + 1);
-      if (!isIdentStart(next) && next !== 45) return 0;
-      let end = pos + 2;
-      while (end < n && isHyphenIdentCont(src.charCodeAt(end))) end++;
-      return end;
-    }
-    case BodyClass.AsciiAlpha: {
-      if (pos + 1 >= n || !isASCIIAlpha(src.charCodeAt(pos + 1))) return 0;
-      let end = pos + 2;
-      while (end < n && isASCIIAlpha(src.charCodeAt(end))) end++;
-      return end;
-    }
-    case BodyClass.AsciiAlnum: {
-      if (pos + 1 >= n || !isASCIIAlnum(src.charCodeAt(pos + 1))) return 0;
-      let end = pos + 2;
+    if (pos + 2 < n && src.charCodeAt(pos + 1) === 126 && isASCIIAlnum(src.charCodeAt(pos + 2))) {
+      let end = pos + 3;
       while (end < n && isASCIIAlnum(src.charCodeAt(end))) end++;
       return end;
     }
-    case BodyClass.PsVar: {
-      if (pos + 1 >= n || !isPSVarCont(src.charCodeAt(pos + 1))) return 0;
-      let end = pos + 2;
-      while (end < n && isPSVarCont(src.charCodeAt(end))) end++;
-      return end;
+    if (pos + 1 < n && (isDigit(src.charCodeAt(pos + 1)) || src.charCodeAt(pos + 1) === 42)) {
+      return pos + 2;
     }
-    case BodyClass.PsVarIdent: {
-      if (pos + 1 >= n || !isIdentStart(src.charCodeAt(pos + 1))) return 0;
+    if (pos + 1 < n && (byteCC(src.charCodeAt(pos + 1)) & CC.IdentStart) !== 0) {
       let end = pos + 2;
-      while (end < n && isPSVarCont(src.charCodeAt(end))) end++;
-      return end;
+      while (end < n && (byteCC(src.charCodeAt(end)) & CC.IdentCont) !== 0) end++;
+      if (end < n && src.charCodeAt(end) === 37) return end + 1;
     }
-    case BodyClass.DotIdent: {
-      if (pos + 1 >= n || !isIdentStart(src.charCodeAt(pos + 1))) return 0;
-      let end = pos + 2;
-      while (end < n && (isIdentCont(src.charCodeAt(end)) || src.charCodeAt(end) === 46)) {
-        end++;
-      }
-      return end;
-    }
-    case BodyClass.NonSpace: {
-      if (pos + 1 >= n || isWordSpace(src.charCodeAt(pos + 1))) return 0;
-      let end = pos + 2;
-      while (end < n && !isWordSpace(src.charCodeAt(end))) end++;
-      return end;
-    }
+    return 0;
   }
+  if (pos + 1 >= n || (byteCC(src.charCodeAt(pos + 1)) & startCC) === 0) return 0;
+  let end = pos + 2;
+  while (end < n && (byteCC(src.charCodeAt(end)) & contCC) !== 0) end++;
+  return matchCloseByte(src, end, closeByte);
 }
 
-function matchLit(
+function matchPrefix(
   src: string,
   pos: number,
   pat: string,
-  patLower: string | undefined,
+  patLower: string | null,
 ): boolean {
-  if (pos + pat.length > src.length) return false;
-  if (patLower === undefined) return src.startsWith(pat, pos);
+  if (src.length - pos < pat.length) return false;
+  if (patLower === null) return src.startsWith(pat, pos);
   return src.slice(pos, pos + pat.length).toLowerCase() === patLower;
-}
-
-function scanTexDigits(src: string, pos: number): number {
-  const n = src.length;
-  let i = pos;
-  while (i < n && isDigit(src.charCodeAt(i))) i++;
-  if (i + 1 < n && src.charCodeAt(i) === 46 && isDigit(src.charCodeAt(i + 1))) {
-    i++;
-    while (i < n && isDigit(src.charCodeAt(i))) i++;
-  }
-  return i;
 }
 
 function scanTOMLNumber(src: string, pos: number, signed: boolean): number {
   const n = src.length;
   let i = pos;
-  if (signed) {
+  if (signed && i < n && (src.charCodeAt(i) === 43 || src.charCodeAt(i) === 45)) {
     if (i + 1 >= n || !isDigit(src.charCodeAt(i + 1))) return 0;
-    i += 2;
-    while (i < n) {
-      const c = src.charCodeAt(i);
-      if (isDigit(c) || c === 46 || c === 95 || c === 101 || c === 69) i++;
-      else break;
-    }
-    return i;
+    i++;
+  }
+  while (i < n) {
+    const c = src.charCodeAt(i);
+    if (isDigit(c) || c === 46 || c === 95 || c === 101 || c === 69) i++;
+    else break;
   }
   while (i < n) {
     const c = src.charCodeAt(i);
@@ -494,13 +418,21 @@ function scanTOMLNumber(src: string, pos: number, signed: boolean): number {
       c === 90 ||
       c === 43 ||
       c === 120 ||
-      c === 111 ||
-      c === 98
+      c === 111
     ) {
       i++;
-    } else {
-      break;
-    }
+    } else break;
+  }
+  return i;
+}
+
+function scanTexDigits(src: string, pos: number): number {
+  const n = src.length;
+  let i = pos;
+  while (i < n && isDigit(src.charCodeAt(i))) i++;
+  if (i + 1 < n && src.charCodeAt(i) === 46 && isDigit(src.charCodeAt(i + 1))) {
+    i++;
+    while (i < n && isDigit(src.charCodeAt(i))) i++;
   }
   return i;
 }
@@ -508,13 +440,12 @@ function scanTOMLNumber(src: string, pos: number, signed: boolean): number {
 function lookupWordTrans(
   w: string,
   list: readonly WordTrans[] | undefined,
-): ModalTrans | undefined {
-  if (!list) return undefined;
-  const low = w.toLowerCase();
+): ModalTrans | null {
+  if (!list) return null;
   for (const wt of list) {
-    if (low === wt.word) return wt.trans;
+    if (wt.word === w) return wt.trans;
   }
-  return undefined;
+  return null;
 }
 
 function execRule(
@@ -524,99 +455,115 @@ function execRule(
   cr: CompiledRule,
   tables: readonly WordTable[],
   e: Emitter,
-): [number, ModalTrans] | undefined {
-  const n = src.length;
+): [number, ModalTrans] | null {
   const rs = cr.spec;
+  const n = src.length;
+  const flags = rs.flags ?? 0;
 
-  if (rs.atLineStart && !lineStart) return undefined;
-  if (rs.lineStartOrSpace && !lineStart && pos + 1 < n && !isWordSpace(src.charCodeAt(pos + 1))) {
-    return undefined;
+  if ((flags & RF.AtLineStart) !== 0 && !lineStart) return null;
+  if ((flags & RF.LineStartOrSpace) !== 0 && !lineStart && !isWordSpace(src.charCodeAt(pos - 1))) {
+    return null;
   }
-  if (rs.prevBoundary && pos > 0 && cr.boundaryMask![src.charCodeAt(pos - 1)] === 0) {
-    return undefined;
+  if (rs.prevNot && pos > 0 && (byteCC(src.charCodeAt(pos - 1)) & rs.prevNot) !== 0) {
+    return null;
   }
-  if (rs.prevNot === PrevNot.IdentCont && pos > 0 && isIdentCont(src.charCodeAt(pos - 1))) {
-    return undefined;
-  }
-  if (rs.prevNot === PrevNot.HyphenIdentCont && pos > 0 && isHyphenIdentCont(src.charCodeAt(pos - 1))) {
-    return undefined;
+  if (cr.boundaryMask && pos > 0 && !cr.boundaryMask[src.charCodeAt(pos - 1)]) {
+    return null;
   }
 
-  const defTrans = rs.trans ?? TR_STAY;
+  const trDefault = rs.trans ?? TR_STAY;
   const emit = rs.emit ?? TokenKind.Plain;
 
   switch (rs.kind) {
     case RuleKind.Lit: {
-      if (!rs.lits) return undefined;
-      for (let li = 0; li < rs.lits.length; li++) {
-        const lit = rs.lits[li]!;
-        if (matchLit(src, pos, lit, cr.litsLower?.[li])) {
-          const end = pos + lit.length;
+      const lits = rs.lits!;
+      for (let i = 0; i < lits.length; i++) {
+        const pat = lits[i]!;
+        if (matchPrefix(src, pos, pat, cr.litsLower ? cr.litsLower[i]! : null)) {
+          const end = pos + pat.length;
+          if ((flags & RF.RequireSpaceAfter) !== 0 && end < n && !isWordSpace(src.charCodeAt(end))) {
+            continue;
+          }
           if (emit !== TokenKind.Plain) e.emit(pos, end, emit);
-          return [end, defTrans];
+          return [end, trDefault];
         }
       }
-      return undefined;
+      return null;
     }
+
     case RuleKind.CommentEol: {
-      if (!rs.lits) return undefined;
-      for (let li = 0; li < rs.lits.length; li++) {
-        const pat = rs.lits[li]!;
-        if (matchLit(src, pos, pat, cr.litsLower?.[li])) {
+      const lits = rs.lits!;
+      const reqSpace = (flags & RF.RequireSpaceOrEOF) !== 0;
+      for (let i = 0; i < lits.length; i++) {
+        const pat = lits[i]!;
+        if (matchPrefix(src, pos, pat, cr.litsLower ? cr.litsLower[i]! : null)) {
           const after = pos + pat.length;
-          if (rs.requireSpaceOrEOF && after < n && !isWordSpace(src.charCodeAt(after))) {
+          if (reqSpace && after < n && !isWordSpace(src.charCodeAt(after))) {
             continue;
           }
           const nl = src.indexOf("\n", after);
           const end = nl >= 0 ? nl : n;
-          if (rs.emitTodo) emitCommentWithTodo(src, pos, end, e);
-          else e.emit(pos, end, TokenKind.Comment);
-          return [end, defTrans];
+          if ((flags & RF.EmitTodo) !== 0) {
+            emitCommentWithTodo(src, pos, end, e);
+          } else {
+            e.emit(pos, end, TokenKind.Comment);
+          }
+          return [end, trDefault];
         }
       }
-      return undefined;
+      return null;
     }
+
     case RuleKind.CommentBlock: {
       const open = rs.open!;
-      if (!src.startsWith(open, pos)) return undefined;
+      if (!src.startsWith(open, pos)) return null;
       const cur = new Cursor(src, pos + open.length);
-      if (rs.nested) cur.scanNestedComment(open, rs.close!);
+      if ((flags & RF.Nested) !== 0) cur.scanNestedComment(open, rs.close!);
       else cur.scanUntil(rs.close!);
-      if (rs.emitTodo) emitCommentWithTodo(src, pos, cur.pos, e);
-      else e.emit(pos, cur.pos, TokenKind.Comment);
-      return [cur.pos, defTrans];
+      if ((flags & RF.EmitTodo) !== 0) {
+        emitCommentWithTodo(src, pos, cur.pos, e);
+      } else {
+        e.emit(pos, cur.pos, TokenKind.Comment);
+      }
+      return [cur.pos, trDefault];
     }
+
     case RuleKind.Quoted: {
       const q = rs.quoteByte!;
-      if (rs.toEol) {
+      if ((flags & RF.ToEol) !== 0) {
         const nl = src.indexOf("\n", pos + 1);
         let end = nl >= 0 ? nl : n;
-        if (rs.reqNonEmptyUnclose) {
+        if ((flags & RF.ReqNonEmptyUnclose) !== 0) {
           const closeIdx = src.indexOf(String.fromCharCode(q), pos + 1);
-          if (closeIdx >= 0 && closeIdx < end) end = closeIdx + 1;
-          else if (pos + 1 >= end) return undefined;
+          if (closeIdx >= 0 && closeIdx < end) {
+            end = closeIdx + 1;
+          } else if (pos + 1 >= end) {
+            return null;
+          }
         }
         e.emit(pos, end, emit);
-        return [end, defTrans];
+        return [end, trDefault];
       }
-      if (rs.triple) {
+      const multiline = (flags & RF.Multiline) !== 0;
+      const raw = (flags & RF.Raw) !== 0;
+      if ((flags & RF.Triple) !== 0) {
         if (pos + 2 >= n || src.charCodeAt(pos + 1) !== q || src.charCodeAt(pos + 2) !== q) {
-          return undefined;
+          return null;
         }
         const closeSeq = src.slice(pos, pos + 3);
         const end = scanStringKind(src, pos, pos + 3, closeSeq, true, true, false, false, emit, e);
-        return [end, defTrans];
+        return [end, trDefault];
       }
-      if (!rs.emitEscapes && !rs.doubledQuote && !rs.lookaheadColonProp) {
+      if ((flags & (RF.Escapes | RF.DoubledQuote | RF.LookaheadColonProp)) === 0) {
         const cur = new Cursor(src, pos);
-        cur.scanQuoted(q, !!rs.multiline, !!rs.raw);
+        cur.scanQuoted(q, multiline, raw);
         if (emit !== TokenKind.Plain) e.emit(pos, cur.pos, emit);
-        return [cur.pos, defTrans];
+        return [cur.pos, trDefault];
       }
       let kind = emit;
-      if (rs.lookaheadColonProp) {
+      if ((flags & RF.LookaheadColonProp) !== 0) {
         const cur = new Cursor(src, pos);
-        cur.scanQuoted(q, !!rs.multiline, !!rs.raw);
+        cur.scanQuoted(q, multiline, raw);
         let k = cur.pos;
         while (k < n && (src.charCodeAt(k) === 32 || src.charCodeAt(k) === 9)) k++;
         if (k < n && src.charCodeAt(k) === 58) kind = TokenKind.Property;
@@ -625,106 +572,110 @@ function execRule(
         src,
         pos,
         pos + 1,
-        String.fromCharCode(q),
-        !!rs.multiline,
-        !!rs.raw,
-        !!rs.escapes,
-        !!rs.doubledQuote,
+        src[pos]!,
+        multiline,
+        raw,
+        (flags & RF.Escapes) !== 0,
+        (flags & RF.DoubledQuote) !== 0,
         kind,
         e,
       );
-      return [end, defTrans];
+      return [end, trDefault];
     }
+
     case RuleKind.Balanced: {
       const open = rs.open!;
-      if (!src.startsWith(open, pos)) return undefined;
+      if (!src.startsWith(open, pos)) return null;
       const cur = new Cursor(src, pos + open.length);
-      cur.scanBalanced(open.charCodeAt(open.length - 1), rs.closeByte!, !!rs.handleQuotes);
+      cur.scanBalanced(open.charCodeAt(open.length - 1), rs.closeByte!, false);
       if (emit !== TokenKind.Plain) e.emit(pos, cur.pos, emit);
-      return [cur.pos, defTrans];
+      return [cur.pos, trDefault];
     }
+
     case RuleKind.Prefixed: {
-      const end = scanPrefixedBody(src, pos, rs.bodyClass ?? BodyClass.Ident, rs.closeByte ?? 0);
-      if (end === 0) return undefined;
-      if (rs.suffixColonConsume && end < n && src.charCodeAt(end) === 58) {
-        e.emit(pos, end + 1, rs.suffixColonKind!);
+      const end = scanPrefixedBody(
+        src,
+        pos,
+        rs.startCC ?? 0,
+        rs.contCC ?? 0,
+        rs.closeByte ?? 0,
+        flags,
+      );
+      if (end === 0) return null;
+      const suffixColonKind = rs.suffixColonKind ?? TokenKind.Plain;
+      if (suffixColonKind !== TokenKind.Plain && end < n && src.charCodeAt(end) === 58) {
+        e.emit(pos, end + 1, suffixColonKind);
         return [end + 1, rs.suffixColonTrans ?? TR_STAY];
       }
       const body = src.slice(pos + 1, end);
-      let tr = defTrans;
+      let tr = trDefault;
       let kind = emit;
       if (rs.tableIdx !== undefined && rs.tableIdx >= 0) {
         const k = tables[rs.tableIdx]!.lookup(body);
         if (k !== TokenKind.Plain) {
           kind = k;
-          tr = lookupWordTrans(body, rs.wordTrans) ?? defTrans;
+          const wt = lookupWordTrans(body, rs.wordTrans);
+          if (wt) tr = wt;
         }
-      } else if (rs.hexColorCheck && isHexColor(src, pos + 1, end)) {
+      } else if ((flags & RF.HexColorCheck) !== 0 && isHexColor(src, pos + 1, end)) {
         kind = TokenKind.Number;
       }
       if (kind !== TokenKind.Plain) e.emit(pos, end, kind);
       return [end, tr];
     }
+
     case RuleKind.Word: {
       let end = pos;
-      let valEnd = pos;
-      switch (rs.wordClass ?? WordClass.Ident) {
-        case WordClass.Ident:
-          end++;
-          while (end < n && isIdentCont(src.charCodeAt(end))) end++;
-          valEnd = end;
-          break;
-        case WordClass.HyphenIdent:
-        case WordClass.CssIdent:
-          end++;
-          while (end < n && isHyphenIdentCont(src.charCodeAt(end))) end++;
-          valEnd = end;
-          break;
-        case WordClass.TomlKey:
-          end++;
-          while (end < n && (isIdentCont(src.charCodeAt(end)) || src.charCodeAt(end) === 45)) {
-            end++;
+      let valEnd: number;
+      if ((flags & RF.Bareword) !== 0) {
+        const stop = cr.stopMask;
+        while (end < n && (!stop || !stop[src.charCodeAt(end)])) end++;
+        if (end === pos) return null;
+        valEnd = end;
+      } else if ((flags & RF.ToEol) !== 0) {
+        const reqDelim = (flags & RF.RequireDelim) !== 0;
+        let foundDelim = false;
+        while (end < n && src.charCodeAt(end) !== 10) {
+          if (reqDelim && cr.delimMask && cr.delimMask[src.charCodeAt(end)]) {
+            foundDelim = true;
+            break;
           }
-          valEnd = end;
-          break;
-        case WordClass.Bareword:
-          while (end < n && cr.stopMask![src.charCodeAt(end)] === 0) end++;
-          if (end === pos) return undefined;
-          valEnd = end;
-          break;
-        case WordClass.ToEol: {
-          let foundDelim = false;
-          while (end < n && src.charCodeAt(end) !== 10) {
-            if (rs.requireDelim && cr.delimMask![src.charCodeAt(end)] !== 0) {
-              foundDelim = true;
-              break;
-            }
-            end++;
-          }
-          if (rs.requireDelim && (!foundDelim || end === pos)) return undefined;
-          valEnd = end;
-          if (rs.trimRight) {
-            while (valEnd > pos && isWordSpace(src.charCodeAt(valEnd - 1))) valEnd--;
-            if (valEnd === pos) return undefined;
-          }
-          break;
+          end++;
         }
+        if (reqDelim && (!foundDelim || end === pos)) return null;
+        valEnd = end;
+        if ((flags & RF.TrimRight) !== 0) {
+          while (valEnd > pos) {
+            const b = src.charCodeAt(valEnd - 1);
+            if (b === 32 || b === 9 || b === 13) valEnd--;
+            else break;
+          }
+          if (valEnd === pos) return null;
+        }
+      } else {
+        const contCC = rs.contCC ?? 0;
+        end++;
+        while (end < n && (byteCC(src.charCodeAt(end)) & contCC) !== 0) end++;
+        valEnd = end;
       }
 
-      if (rs.suffixColonConsume && end < n && src.charCodeAt(end) === 58) {
-        e.emit(pos, end + 1, rs.suffixColonKind!);
+      const suffixColonKind = rs.suffixColonKind ?? TokenKind.Plain;
+      if (suffixColonKind !== TokenKind.Plain && end < n && src.charCodeAt(end) === 58) {
+        e.emit(pos, end + 1, suffixColonKind);
         return [end + 1, rs.suffixColonTrans ?? TR_STAY];
       }
-      if (rs.lookaheadColonKind !== undefined && rs.lookaheadColonKind !== TokenKind.Plain) {
+      const lookaheadColonKind = rs.lookaheadColonKind ?? TokenKind.Plain;
+      if (lookaheadColonKind !== TokenKind.Plain) {
         let k = end;
         while (k < n && (src.charCodeAt(k) === 32 || src.charCodeAt(k) === 9)) k++;
         if (k < n && src.charCodeAt(k) === 58 && (k + 1 >= n || src.charCodeAt(k + 1) !== 58)) {
-          e.emit(pos, valEnd, rs.lookaheadColonKind);
-          return [end, defTrans];
+          e.emit(pos, valEnd, lookaheadColonKind);
+          return [end, trDefault];
         }
       }
 
       const w = src.slice(pos, valEnd);
+      let tr = trDefault;
       if (rs.tableIdx !== undefined && rs.tableIdx >= 0) {
         const k = tables[rs.tableIdx]!.lookup(w);
         if (k !== TokenKind.Plain) {
@@ -732,42 +683,40 @@ function execRule(
           if (cr.delimMask) {
             let p = end;
             while (p < n && (src.charCodeAt(p) === 32 || src.charCodeAt(p) === 9)) p++;
-            matched = p === n || cr.delimMask[src.charCodeAt(p)] !== 0;
+            matched = p === n || !!cr.delimMask[src.charCodeAt(p)];
           }
           if (matched) {
             e.emit(pos, valEnd, k);
             const wt = lookupWordTrans(w, rs.wordTrans);
-            return [end, wt ?? defTrans];
+            if (wt) tr = wt;
+            return [end, tr];
           }
         }
-        if (rs.requireTableHit) return undefined;
+        if ((flags & RF.RequireTableHit) !== 0) return null;
       }
 
-      if (rs.callParenNoSpace && end < n && src.charCodeAt(end) === 40) {
+      if ((flags & RF.CallParenNoSpace) !== 0 && end < n && src.charCodeAt(end) === 40) {
         e.emit(pos, valEnd, TokenKind.Func);
-        return [end, defTrans];
+        return [end, tr];
       }
-      if (rs.callParenSpaces && hasCallParen(src, end)) {
+      if ((flags & RF.CallParenSpaces) !== 0 && hasCallParen(src, end)) {
         e.emit(pos, valEnd, TokenKind.Func);
-        return [end, defTrans];
+        return [end, tr];
       }
 
-      switch (rs.fallback ?? WordFallback.None) {
-        case WordFallback.Emit:
-          if (rs.fallbackKind !== undefined && rs.fallbackKind !== TokenKind.Plain) {
-            e.emit(pos, valEnd, rs.fallbackKind);
-          }
-          break;
-        case WordFallback.StrictNumber:
-          if (looksLikeNumber(w)) e.emit(pos, valEnd, TokenKind.Number);
-          break;
-        case WordFallback.StrictNumberOrString:
-          if (looksLikeNumber(w)) e.emit(pos, valEnd, TokenKind.Number);
-          else e.emit(pos, end, TokenKind.String);
-          break;
+      const fallbackKind = rs.fallbackKind ?? TokenKind.Plain;
+      if ((flags & RF.StrictNum) !== 0) {
+        if (looksLikeNumber(w)) {
+          e.emit(pos, valEnd, TokenKind.Number);
+        } else if (fallbackKind !== TokenKind.Plain) {
+          e.emit(pos, end, fallbackKind);
+        }
+      } else if (fallbackKind !== TokenKind.Plain) {
+        e.emit(pos, valEnd, fallbackKind);
       }
-      return [end, defTrans];
+      return [end, tr];
     }
+
     case RuleKind.Number: {
       let end = pos;
       switch (rs.numStyle ?? NumStyle.Standard) {
@@ -793,25 +742,20 @@ function execRule(
           end = scanTexDigits(src, pos);
           break;
         case NumStyle.TomlNum:
-          end = scanTOMLNumber(src, pos, false);
-          break;
-        case NumStyle.TomlSignedNum:
-          end = scanTOMLNumber(src, pos, true);
-          if (end === 0) return undefined;
+          end = scanTOMLNumber(src, pos, (flags & RF.Signed) !== 0);
+          if (end === 0) return null;
           break;
         case NumStyle.JsonNum: {
           if (src.charCodeAt(end) === 45) end++;
           while (end < n && isHexOrNumByte(src.charCodeAt(end))) end++;
           const kind =
-            end > pos + 1 || isDigit(src.charCodeAt(pos))
-              ? TokenKind.Number
-              : TokenKind.Operator;
+            end > pos + 1 || isDigit(src.charCodeAt(pos)) ? TokenKind.Number : TokenKind.Operator;
           e.emit(pos, end, kind);
-          return [end, defTrans];
+          return [end, trDefault];
         }
-        case NumStyle.CssNum: {
+        case NumStyle.CssNum:
           if (src.charCodeAt(end) === 46) {
-            if (end + 1 >= n || !isDigit(src.charCodeAt(end + 1))) return undefined;
+            if (end + 1 >= n || !isDigit(src.charCodeAt(end + 1))) return null;
             end++;
           }
           while (end < n && (isDigit(src.charCodeAt(end)) || src.charCodeAt(end) === 46)) end++;
@@ -821,7 +765,6 @@ function execRule(
             else break;
           }
           break;
-        }
         case NumStyle.AsmDollarNum:
           if (pos + 1 < n && isDigit(src.charCodeAt(pos + 1))) {
             end = scanNumber(src, pos + 1);
@@ -829,33 +772,40 @@ function execRule(
             end = pos + 2;
             while (end < n && isHexDigit(src.charCodeAt(end))) end++;
           } else {
-            return undefined;
+            return null;
           }
           break;
       }
       e.emit(pos, end, TokenKind.Number);
-      return [end, defTrans];
+      return [end, trDefault];
     }
+
     case RuleKind.SpanToEol: {
       const open = rs.open!;
-      if (!src.startsWith(open, pos)) return undefined;
+      if (!src.startsWith(open, pos)) return null;
       let j = pos + open.length;
-      if (rs.repeatPrefix && open.length === 1) {
+      if ((flags & RF.RepeatPrefix) !== 0 && open.length === 1) {
         const b = open.charCodeAt(0);
         while (j < n && src.charCodeAt(j) === b) j++;
       }
-      if (rs.requireSpaceAfter && (j >= n || (src.charCodeAt(j) !== 32 && src.charCodeAt(j) !== 9))) {
-        return undefined;
+      if (
+        (flags & RF.RequireSpaceAfter) !== 0 &&
+        (j >= n || (src.charCodeAt(j) !== 32 && src.charCodeAt(j) !== 9))
+      ) {
+        return null;
       }
       let end = j;
-      while (end < n && src.charCodeAt(end) !== 10 && (!cr.stopMask || cr.stopMask[src.charCodeAt(end)] === 0)) {
+      const stop = cr.stopMask;
+      while (end < n && src.charCodeAt(end) !== 10 && (!stop || !stop[src.charCodeAt(end)])) {
         end++;
       }
-      if (rs.trimRight) {
-        while (end > pos && (src.charCodeAt(end - 1) === 32 || src.charCodeAt(end - 1) === 9)) end--;
+      if ((flags & RF.TrimRight) !== 0) {
+        while (end > pos && (src.charCodeAt(end - 1) === 32 || src.charCodeAt(end - 1) === 9)) {
+          end--;
+        }
       }
       e.emit(pos, end, emit);
-      return [end, defTrans];
+      return [end, trDefault];
     }
   }
 }
@@ -865,14 +815,12 @@ function applyTrans(mode: number, sp: { v: number }, stack: Uint8Array, tr: Moda
     case TransOp.Set:
       return tr.mode;
     case TransOp.Push:
-      if (sp.v < 32) {
-        const ret = tr.retMode ?? 0xff;
-        stack[sp.v++] = ret === 0xff ? mode : ret;
+      if (sp.v < stack.length) {
+        stack[sp.v++] = tr.retMode === undefined || tr.retMode === 0xff ? mode : tr.retMode;
       }
       return tr.mode;
     case TransOp.Pop:
-      if (sp.v > 0) return stack[--sp.v]!;
-      return tr.mode;
+      return sp.v > 0 ? stack[--sp.v]! : tr.mode;
     case TransOp.Reset:
       sp.v = 0;
       return tr.mode;
@@ -899,10 +847,10 @@ function scanModal(src: string, cm: CompiledModal, e: Emitter): void {
     let matched = false;
     while (mask !== 0) {
       const lsb = mask & -mask;
-      const rIdx = 31 - Math.clz32(lsb);
       mask ^= lsb;
-      const res = execRule(src, i, lineStart, m.rules[rIdx]!, cm.tables, e);
-      if (res !== undefined) {
+      const rIdx = 31 - Math.clz32(lsb);
+      const res = execRule(src, i, lineStart, cm.rules[m.ruleIdx[rIdx]!]!, cm.tables, e);
+      if (res) {
         const next = res[0];
         lineStart = next > i && src.charCodeAt(next - 1) === 10;
         mode = applyTrans(mode, sp, stack, res[1]);
@@ -926,9 +874,8 @@ function scanModal(src: string, cm: CompiledModal, e: Emitter): void {
       i++;
       continue;
     }
-    if (m.spec.defaultKind !== undefined && m.spec.defaultKind !== TokenKind.Plain) {
-      e.emit(i, i + 1, m.spec.defaultKind);
-    }
+    const defKind = m.spec.defaultKind ?? TokenKind.Plain;
+    if (defKind !== TokenKind.Plain) e.emit(i, i + 1, defKind);
     i++;
     lineStart = false;
   }
