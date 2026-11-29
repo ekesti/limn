@@ -33,11 +33,6 @@ type Cursor struct {
 	Pos int
 }
 
-// NewCursor creates a Cursor positioned at the start of src.
-func NewCursor(src string) Cursor {
-	return Cursor{Src: src}
-}
-
 // EOF reports whether Pos has reached or passed the end of Src.
 func (c *Cursor) EOF() bool {
 	return c.Pos >= len(c.Src)
@@ -51,57 +46,9 @@ func (c *Cursor) Peek() byte {
 	return c.Src[c.Pos]
 }
 
-// PeekAt returns the byte at Pos+offset, or 0 if out of bounds.
-func (c *Cursor) PeekAt(offset int) byte {
-	idx := c.Pos + offset
-	if idx < 0 || idx >= len(c.Src) {
-		return 0
-	}
-	return c.Src[idx]
-}
-
-// Advance moves Pos forward by n bytes, clamped to len(Src).
-func (c *Cursor) Advance(n int) {
-	c.Pos += n
-	if c.Pos > len(c.Src) {
-		c.Pos = len(c.Src)
-	}
-}
-
 // HasPrefix reports whether Src[Pos:] starts with prefix.
 func (c *Cursor) HasPrefix(prefix string) bool {
 	return len(c.Src)-c.Pos >= len(prefix) && c.Src[c.Pos:c.Pos+len(prefix)] == prefix
-}
-
-// HasPrefixFold reports whether Src[Pos:] starts with ASCII case-insensitive prefix.
-func (c *Cursor) HasPrefixFold(prefix string) bool {
-	if len(c.Src)-c.Pos < len(prefix) {
-		return false
-	}
-	for i := 0; i < len(prefix); i++ {
-		a := c.Src[c.Pos+i]
-		b := prefix[i]
-		if a == b {
-			continue
-		}
-		if a >= 'A' && a <= 'Z' {
-			a += 'a' - 'A'
-		}
-		if b >= 'A' && b <= 'Z' {
-			b += 'a' - 'A'
-		}
-		if a != b {
-			return false
-		}
-	}
-	return true
-}
-
-// SkipSpaces skips horizontal whitespace (' ' and '\t').
-func (c *Cursor) SkipSpaces() {
-	for c.Pos < len(c.Src) && (c.Src[c.Pos] == ' ' || c.Src[c.Pos] == '\t') {
-		c.Pos++
-	}
 }
 
 // SkipWhitespace skips ASCII whitespace (' ', '\t', '\n', '\r').
@@ -114,18 +61,6 @@ func (c *Cursor) SkipWhitespace() {
 			return
 		}
 	}
-}
-
-// SkipLine advances Pos to the next '\n' (without consuming '\n') or EOF using SIMD IndexByte.
-func (c *Cursor) SkipLine() {
-	if c.Pos >= len(c.Src) {
-		return
-	}
-	if idx := strings.IndexByte(c.Src[c.Pos:], '\n'); idx >= 0 {
-		c.Pos += idx
-		return
-	}
-	c.Pos = len(c.Src)
 }
 
 // ScanUntil advances Pos past the next occurrence of delim, or to EOF if absent.
@@ -217,15 +152,6 @@ func (c *Cursor) ScanBalanced(open, close byte, handleQuotes bool) bool {
 		}
 	}
 	return depth == 0
-}
-
-// ScanIdent consumes a standard identifier [A-Za-z_][A-Za-z0-9_]* (including non-ASCII bytes >= 0x80).
-func (c *Cursor) ScanIdent() (start, end int) {
-	start = c.Pos
-	for c.Pos < len(c.Src) && IsIdentCont(c.Src[c.Pos]) {
-		c.Pos++
-	}
-	return start, c.Pos
 }
 
 // ScanNestedComment scans a nested block comment starting after the opening open delimiter.

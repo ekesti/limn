@@ -8,12 +8,6 @@ pub struct Cursor<'a> {
 }
 
 impl<'a> Cursor<'a> {
-    /// Creates a cursor positioned at the start of `src`.
-    #[must_use]
-    pub const fn new(src: &'a str) -> Self {
-        Self { src, pos: 0 }
-    }
-
     /// Returns `true` if `pos` has reached the end of `src`.
     #[must_use]
     pub const fn eof(&self) -> bool {
@@ -26,41 +20,10 @@ impl<'a> Cursor<'a> {
         self.src.as_bytes().get(self.pos).copied().unwrap_or(0)
     }
 
-    /// Returns the byte at `pos + offset`, or `0` if out of bounds.
-    #[must_use]
-    pub fn peek_at(&self, offset: isize) -> u8 {
-        let Some(idx) = self.pos.checked_add_signed(offset) else {
-            return 0;
-        };
-        self.src.as_bytes().get(idx).copied().unwrap_or(0)
-    }
-
-    /// Advances `pos` by `n` bytes, clamped to `src.len()`.
-    pub fn advance(&mut self, n: usize) {
-        self.pos = (self.pos + n).min(self.src.len());
-    }
-
     /// Returns `true` if `src[pos..]` starts with `prefix`.
     #[must_use]
     pub fn has_prefix(&self, prefix: &str) -> bool {
         self.src.as_bytes()[self.pos..].starts_with(prefix.as_bytes())
-    }
-
-    /// Returns `true` if `src[pos..]` starts with ASCII case-insensitive
-    /// `prefix`.
-    #[must_use]
-    pub fn has_prefix_fold(&self, prefix: &str) -> bool {
-        let rest = &self.src.as_bytes()[self.pos..];
-        let p = prefix.as_bytes();
-        rest.len() >= p.len() && rest[..p.len()].eq_ignore_ascii_case(p)
-    }
-
-    /// Skips horizontal ASCII whitespace (`' '` and `'\t'`).
-    pub const fn skip_spaces(&mut self) {
-        let bytes = self.src.as_bytes();
-        while self.pos < bytes.len() && matches!(bytes[self.pos], b' ' | b'\t') {
-            self.pos += 1;
-        }
     }
 
     /// Skips ASCII whitespace (`' '`, `'\t'`, `'\n'`, `'\r'`).
@@ -68,18 +31,6 @@ impl<'a> Cursor<'a> {
         let bytes = self.src.as_bytes();
         while self.pos < bytes.len() && matches!(bytes[self.pos], b' ' | b'\t' | b'\n' | b'\r') {
             self.pos += 1;
-        }
-    }
-
-    /// Advances `pos` to the next `'\n'` (without consuming `'\n'`) or EOF.
-    pub fn skip_line(&mut self) {
-        if self.pos >= self.src.len() {
-            return;
-        }
-        if let Some(idx) = find_byte(&self.src.as_bytes()[self.pos..], b'\n') {
-            self.pos += idx;
-        } else {
-            self.pos = self.src.len();
         }
     }
 
@@ -169,17 +120,6 @@ impl<'a> Cursor<'a> {
             }
         }
         depth == 0
-    }
-
-    /// Consumes a standard identifier `[A-Za-z_][A-Za-z0-9_]*` (including
-    /// non-ASCII UTF-8 bytes).
-    pub const fn scan_ident(&mut self) -> (usize, usize) {
-        let bytes = self.src.as_bytes();
-        let start = self.pos;
-        while self.pos < bytes.len() && is_ident_cont(bytes[self.pos]) {
-            self.pos += 1;
-        }
-        (start, self.pos)
     }
 
     /// Scans a nested block comment starting after the opening `open`

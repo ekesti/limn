@@ -55,18 +55,18 @@ fn custom_grammar_and_registry_ops() {
     );
     let mini = Grammar::new("mini", &["mn"], move |src, e| {
         let bytes = src.as_bytes();
-        let mut cur = Cursor::new(src);
+        let mut cur = Cursor { src, pos: 0 };
         while !cur.eof() {
             let start = cur.pos;
             let b = bytes[start];
-            if b == b'/' && cur.peek_at(1) == b'*' {
-                cur.advance(2);
+            if b == b'/' && start + 1 < bytes.len() && bytes[start + 1] == b'*' {
+                cur.pos += 2;
                 cur.scan_until("*/");
                 emit_comment_with_todo(src, start, cur.pos, e);
             } else if is_ident_start(b) {
-                cur.advance(1);
+                cur.pos += 1;
                 while cur.pos < bytes.len() && is_ident_cont(bytes[cur.pos]) {
-                    cur.advance(1);
+                    cur.pos += 1;
                 }
                 let kind = words.lookup(&src[start..cur.pos]);
                 if kind != TokenKind::Plain {
@@ -78,7 +78,7 @@ fn custom_grammar_and_registry_ops() {
                 cur.pos = scan_number(src, start);
                 e.emit(start, cur.pos, TokenKind::Number);
             } else {
-                cur.advance(1);
+                cur.pos += 1;
             }
         }
     });
