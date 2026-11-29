@@ -1,23 +1,21 @@
 # limn
 
-Tiny, fast, zero-dependency, synchronous syntax highlighter.
+[![CI](https://github.com/ekesti/limn/actions/workflows/ci.yml/badge.svg)](https://github.com/ekesti/limn/actions/workflows/ci.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/ekesti/limn.svg)](https://pkg.go.dev/github.com/ekesti/limn)
+[![crates.io](https://img.shields.io/crates/v/limn-hl.svg)](https://crates.io/crates/limn-hl)
+[![npm](https://img.shields.io/npm/v/limn-hl.svg)](https://www.npmjs.com/package/limn-hl)
 
-- **Zero runtime dependencies:** self-contained native libraries with no external parser toolchains or regex engines
-- **Built for throughput and low memory:** byte-dispatched state machines, 12-byte offset+kind `Token` values, open-addressed `WordTable` lookups, and zero-allocation token streaming into caller buffers or callbacks
-- **Complete, contiguous output:** adjacent same-kind tokens coalesce automatically and unmatched spans fill monotonically across the input
+An extremely fast, zero-dependency, synchronous syntax highlighter for multiple languages. Includes 59 languages, 25 built-in themes, language auto-detection, and HTML or 24-bit ANSI output.
 
-## Design & Scope
+| Target | Package | Highlights |
+| --- | --- | --- |
+| Go | `github.com/ekesti/limn` | Pure Go stdlib, CLI included |
+| Rust | `limn-hl` (imported as `limn`) | Zero dependencies, modular Cargo features |
+| JavaScript / TypeScript | `limn-hl` | Tree-shakeable ESM with TypeScript types |
 
-`limn` targets fast lexical highlighting for editors, terminals, CLIs, and static rendering.
-
-- **Guaranteed:** strict lexical boundaries (strings, escapes, raw and multiline quotes, nested comments, regex literals, string/template interpolations, markup tags and attributes), non-keyword member/key disambiguation, and single-token type-intro highlighting (`type`, `struct`, `class`, `interface`, `enum`, `trait`, `->`).
-- **Out of scope:** `limn` is not a parser, AST builder, or semantic highlighter. Arbitrary generic angle-bracket expressions and full type-annotation grammars are intentionally excluded so state machines stay small and predictable. Use Tree-sitter or Shiki when full syntactic or semantic accuracy is needed.
-
-## Implementations
+## Quick Start
 
 ### Go
-
-Pure standard-library Go (`CGO_ENABLED=0`) split into `limn`, `limn/cursor`, `limn/lang`, `limn/theme`, and `limn/render`, with zero `init()` functions for dead-code elimination.
 
 ```sh
 go get github.com/ekesti/limn
@@ -37,123 +35,209 @@ import (
 
 func main() {
 	src := "package main\nfunc main() { println(\"hi\") }\n"
-
-	// Stream tokens with zero heap allocations, or reuse a slice via TokenizeAppend.
-	limn.EachToken(src, lang.Go(), nil, func(tok limn.Token) {
-		fmt.Printf("[%d:%d] %-6s %q\n", tok.Start, tok.End, tok.Kind, tok.Text(src))
-	})
-
 	reg := lang.All()
+	detected := limn.Detect(src)
+
 	html := render.HTML(reg, src, render.HTMLOptions{
-		Lang:  limn.Detect(src),
+		Lang:  detected,
 		Theme: &theme.TokyoNight,
 	})
-	css := render.CSS(&theme.GithubDark, "")
-	ansi := render.ANSI(reg, src, "go", &theme.TokyoNight)
-	_, _, _ = html, css, ansi
+	ansi := render.ANSI(reg, src, detected, &theme.TokyoNight)
+
+	fmt.Println(html)
+	fmt.Print(ansi)
 }
-```
-
-CLI:
-
-```sh
-go run ./cmd/limn -theme tokyo-night path/to/file.go
-go run ./cmd/limn -html -lang ts < snippet.ts
 ```
 
 ### Rust
 
-Zero-dependency crate `limn-hl` (imported as `limn`) with `#![forbid(unsafe_code)]` and modular Cargo feature gates (`lang-clike`, `lang-js`, `lang-scripting`, `lang-data`, `lang-markup`, `lang-shell`, `themes`, `render`, `detect`).
-
-```toml
-[dependencies]
-limn-hl = "0.1" # use limn::{detect, lang, render, theme};
+```sh
+cargo add limn-hl
 ```
 
 ```rust
 use limn::render::{self, HtmlOptions};
-use limn::{Token, detect, each_token, lang, theme, tokenize_into};
+use limn::{detect, lang, theme};
 
 fn main() {
     let src = "fn main() { println!(\"hi\"); }\n";
-
-    each_token(src, Some(lang::rs()), None, |tok| {
-        println!("[{}:{}] {:?}", tok.start, tok.end, tok.kind);
-    });
-
-    let mut buf: Vec<Token> = Vec::new();
-    tokenize_into(&mut buf, src, Some(lang::rs()), None);
-
     let reg = lang::all();
+    let detected = detect(src);
+
     let html = render::html(
         reg,
         src,
         HtmlOptions {
-            lang: detect(src),
+            lang: detected,
             theme: Some(&theme::TOKYO_NIGHT),
             ..HtmlOptions::default()
         },
     );
-    let css = render::css(&theme::GITHUB_DARK, "");
-    let ansi = render::ansi(reg, src, "rs", &theme::TOKYO_NIGHT);
-    let _ = (buf, html, css, ansi);
+    let ansi = render::ansi(reg, src, detected, &theme::TOKYO_NIGHT);
+
+    println!("{html}");
+    print!("{ansi}");
 }
 ```
 
-### JavaScript / TypeScript
+To shrink binary size, disable default features and pick only the language group and output modules you need:
 
-Zero-dependency standalone ESM (`limn-hl`) with ES2022 standard JavaScript and `.d.ts` declarations, split cleanly by subpath (`limn-hl`, `limn-hl/cursor`, `limn-hl/detect`, `limn-hl/lang`, `limn-hl/render`, `limn-hl/theme`) for bundler tree-shaking. Token `start` / `end` offsets use native UTF-16 code units matching `String.prototype.slice`.
+```toml
+[dependencies]
+limn-hl = { version = "0.1", default-features = false, features = ["lang-js", "render"] }
+```
+
+Available Cargo features: `all-langs` (enables all six `lang-*` groups), `detect`, `themes`, and `render` (implies `themes`).
+
+### JavaScript / TypeScript
 
 ```sh
 npm install limn-hl
 ```
 
 ```ts
-import { eachToken, kindName } from "limn-hl";
 import { detect } from "limn-hl/detect";
-import { all, ts } from "limn-hl/lang";
-import { ansi, css, html } from "limn-hl/render";
+import { all } from "limn-hl/lang";
+import { ansi, html } from "limn-hl/render";
 import { githubDark, tokyoNight } from "limn-hl/theme";
 
 const src = "export function hello(name: string) { return `hi ${name}` }\n";
-
-// Stream tokens directly into a callback, or reuse an array via tokenizeInto.
-eachToken(src, ts(), undefined, (tok) => {
-  console.log(
-    `[${tok.start}:${tok.end}] ${kindName(tok.kind)} ${src.slice(tok.start, tok.end)}`,
-  );
-});
-
 const reg = all();
-const lang = detect(src);
-const outHtml = html(reg, src, { lang, theme: githubDark });
-const outCss = css(githubDark, "");
-const outAnsi = ansi(reg, src, lang, tokyoNight);
+const detected = detect(src);
+
+const outHtml = html(reg, src, { lang: detected, theme: githubDark });
+const outAnsi = ansi(reg, src, detected, tokyoNight);
+
+console.log(outHtml);
+process.stdout.write(outAnsi);
 ```
+
+### CLI
+
+```sh
+go install github.com/ekesti/limn/cmd/limn@latest
+```
+
+```sh
+limn -theme tokyo-night path/to/file.go
+limn -html -classes -lang ts < snippet.ts
+limn -list-langs
+limn -list-themes
+```
+
+## Rendering
+
+- **HTML:** Inline styles by default, or CSS classes (`Classes: true` / `classes: true`, prefix defaults to `limn`) paired with generated stylesheets (`CSS` / `css`) and CSS custom properties (`CSSVars` / `css_vars` / `cssVars`) for light/dark themes. Supports inline `<code>` snippets and toggling line numbers.
+- **ANSI:** 24-bit truecolor terminal output via `ANSI` / `WriteANSI` (`ansi` / `write_ansi` in Rust, `ansi` in JS/TS).
+- **Tokens:** Use `EachToken` / `Tokenize` and `SplitLines` (matching `snake_case` in Rust and `camelCase` in JS/TS) when building custom renderers.
+
+Token CSS class suffixes (`--limn-*` / `.limn-*`):
+
+| Category | CSS Suffixes |
+| --- | --- |
+| Syntax | `kwd`, `type`, `oper`, `punct`, `section` |
+| Literals | `const`, `num`, `str`, `esc`, `cmnt` |
+| Identifiers | `func`, `var`, `prop` |
+| Diff and Status | `ins`, `del`, `err` |
 
 ## Supported Languages (59)
 
-`asm` (`s`, `nasm`, `assembly`), `astro`, `bash` (`sh`, `shell`, `zsh`, `fish`, `console`), `bat` (`cmd`, `batch`), `c` (`h`), `cmake`, `cpp` (`c++`, `cc`, `cxx`, `hpp`), `cs` (`csharp`, `c#`), `css`, `dart`, `diff` (`patch`), `docker` (`dockerfile`), `gleam`, `glsl` (`vert`, `frag`), `go` (`golang`), `graphql` (`gql`), `groovy` (`gradle`), `hcl` (`terraform`, `tf`), `html` (`htm`), `http`, `ini` (`conf`, `cfg`, `properties`, `dotenv`, `env`), `java`, `js` (`javascript`, `mjs`, `cjs`), `json` (`jsonc`, `json5`, `jsonl`, `ndjson`), `jsx`, `kt` (`kotlin`, `kts`), `log` (`logs`), `lua`, `make` (`makefile`, `mk`), `md` (`markdown`), `mermaid` (`mmd`), `nginx` (`nginxconf`), `nix`, `php`, `plain` (`text`, `txt`), `powershell` (`ps1`, `pwsh`), `prisma`, `proto` (`protobuf`), `py` (`python`, `python3`), `r`, `rb` (`ruby`), `regex` (`regexp`), `rs` (`rust`), `scala` (`sc`), `scss` (`sass`, `less`), `solidity` (`sol`), `sql` (`postgres`, `postgresql`, `sqlite`, `mysql`), `svelte`, `swift`, `tex` (`latex`), `toml`, `ts` (`typescript`, `mts`, `cts`), `tsx`, `typst` (`typ`), `vue`, `wgsl`, `xml` (`svg`, `plist`), `yaml` (`yml`), `zig`.
+| Group | Cargo Feature | Languages |
+| --- | --- | --- |
+| Systems and C-like | `lang-clike` | c, cpp, cs, dart, gleam, glsl, go, groovy, java, kt, php, rs, scala, solidity, sql, swift, wgsl, zig |
+| JavaScript and TypeScript | `lang-js` | js, jsx, ts, tsx |
+| Scripting | `lang-scripting` | lua, nix, py, r, rb |
+| Markup and Docs | `lang-markup` | astro, css, html, md, mermaid, scss, svelte, tex, typst, vue, xml |
+| Data and Config | `lang-data` | cmake, graphql, hcl, ini, json, nginx, prisma, proto, toml, yaml |
+| Shell and Formats | `lang-shell` | asm, bash, bat, diff, docker, http, log, make, plain, powershell, regex |
+
+<details>
+<summary>All 59 canonical names and aliases</summary>
+
+| Language | Aliases | Group |
+| --- | --- | --- |
+| `asm` | `s`, `nasm`, `assembly` | Shell and Formats |
+| `astro` | - | Markup and Docs |
+| `bash` | `sh`, `shell`, `zsh`, `fish`, `console` | Shell and Formats |
+| `bat` | `cmd`, `batch` | Shell and Formats |
+| `c` | `h` | Systems and C-like |
+| `cmake` | - | Data and Config |
+| `cpp` | `c++`, `cc`, `cxx`, `hpp` | Systems and C-like |
+| `cs` | `csharp`, `c#` | Systems and C-like |
+| `css` | - | Markup and Docs |
+| `dart` | - | Systems and C-like |
+| `diff` | `patch` | Shell and Formats |
+| `docker` | `dockerfile` | Shell and Formats |
+| `gleam` | - | Systems and C-like |
+| `glsl` | `vert`, `frag` | Systems and C-like |
+| `go` | `golang` | Systems and C-like |
+| `graphql` | `gql` | Data and Config |
+| `groovy` | `gradle` | Systems and C-like |
+| `hcl` | `terraform`, `tf` | Data and Config |
+| `html` | `htm` | Markup and Docs |
+| `http` | - | Shell and Formats |
+| `ini` | `conf`, `cfg`, `properties`, `dotenv`, `env` | Data and Config |
+| `java` | - | Systems and C-like |
+| `js` | `javascript`, `mjs`, `cjs` | JavaScript and TypeScript |
+| `json` | `jsonc`, `json5`, `jsonl`, `ndjson` | Data and Config |
+| `jsx` | - | JavaScript and TypeScript |
+| `kt` | `kotlin`, `kts` | Systems and C-like |
+| `log` | `logs` | Shell and Formats |
+| `lua` | - | Scripting |
+| `make` | `makefile`, `mk` | Shell and Formats |
+| `md` | `markdown` | Markup and Docs |
+| `mermaid` | `mmd` | Markup and Docs |
+| `nginx` | `nginxconf` | Data and Config |
+| `nix` | - | Scripting |
+| `php` | - | Systems and C-like |
+| `plain` | `text`, `txt` | Shell and Formats |
+| `powershell` | `ps1`, `pwsh` | Shell and Formats |
+| `prisma` | - | Data and Config |
+| `proto` | `protobuf` | Data and Config |
+| `py` | `python`, `python3` | Scripting |
+| `r` | - | Scripting |
+| `rb` | `ruby` | Scripting |
+| `regex` | `regexp` | Shell and Formats |
+| `rs` | `rust` | Systems and C-like |
+| `scala` | `sc` | Systems and C-like |
+| `scss` | `sass`, `less` | Markup and Docs |
+| `solidity` | `sol` | Systems and C-like |
+| `sql` | `postgres`, `postgresql`, `sqlite`, `mysql` | Systems and C-like |
+| `svelte` | - | Markup and Docs |
+| `swift` | - | Systems and C-like |
+| `tex` | `latex` | Markup and Docs |
+| `toml` | - | Data and Config |
+| `ts` | `typescript`, `mts`, `cts` | JavaScript and TypeScript |
+| `tsx` | - | JavaScript and TypeScript |
+| `typst` | `typ` | Markup and Docs |
+| `vue` | - | Markup and Docs |
+| `wgsl` | - | Systems and C-like |
+| `xml` | `svg`, `plist` | Markup and Docs |
+| `yaml` | `yml` | Data and Config |
+| `zig` | - | Systems and C-like |
+
+</details>
 
 ## Built-in Themes (25)
 
-`default`, `dark`, `atom-dark`, `catppuccin-latte`, `catppuccin-mocha`, `dracula`, `everforest-dark`, `everforest-light`, `geist-dark`, `geist-light`, `github-dark`, `github-dim`, `github-light`, `gruvbox-dark`, `gruvbox-light`, `monokai`, `night-owl`, `nord`, `one-light`, `solarized-dark`, `solarized-light`, `tokyo-night`, `vesper`, `vscode-dark-modern`, `vscode-light-modern`.
+| Family | Light | Dark |
+| --- | --- | --- |
+| Built-in | default | dark |
+| Atom One | one-light | atom-dark |
+| Catppuccin | catppuccin-latte | catppuccin-mocha |
+| Everforest | everforest-light | everforest-dark |
+| Geist | geist-light | geist-dark |
+| GitHub | github-light | github-dark, github-dim |
+| Gruvbox | gruvbox-light | gruvbox-dark |
+| Solarized | solarized-light | solarized-dark |
+| VS Code Modern | vscode-light-modern | vscode-dark-modern |
+| Dark-only | - | dracula, monokai, night-owl, nord, tokyo-night, vesper |
 
-Target-language identifier names are derived mechanically from the kebab-case theme name (for example, `tokyo-night` becomes `TokyoNight` in Go, `TOKYO_NIGHT` in Rust, and `tokyoNight` in JavaScript / TypeScript; `default` becomes `defaultTheme` in JS/TS).
+Kebab-case theme names map mechanically to each target's naming convention (`tokyo-night` becomes `theme.TokyoNight` in Go, `theme::TOKYO_NIGHT` in Rust, and `tokyoNight` in JS/TS; `default` becomes `defaultTheme` in JS/TS).
 
-## Development
+## Scope
 
-- `spec/` - theme (`themes.ts`) and declarative language (`langs.ts`) specs plus Bun generator (`gen.ts`)
-- `fixtures/` - shared token, detection, and render golden suites
-- `*.go`, `cursor/`, `lang/`, `theme/`, `render/` - Go implementation and CLI
-- `rust/` - Rust implementation (`limn-hl`)
-- `js/` - JavaScript / TypeScript implementation (`limn-hl`)
-
-```sh
-just gen    # regenerate theme and language files from spec/
-just check  # verify generated files, formatting, linters, and test suites
-just bench  # run throughput benchmarks across implementations
-```
+`limn` handles lexical highlighting accurately: strings, escapes, comments, regexes, template interpolations, and embedded languages such as `<script>`/`<style>` in HTML or fenced code blocks in Markdown. It is not an AST parser or semantic highlighter, so use Tree-sitter or Shiki when full syntactic or semantic analysis is required.
 
 ## License
 
