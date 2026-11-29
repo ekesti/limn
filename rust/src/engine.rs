@@ -45,7 +45,7 @@ impl Grammar {
         &self.0.aliases
     }
 
-    pub(crate) fn scan_into(&self, src: &str, e: &mut Emitter<'_>) {
+    fn scan_into(&self, src: &str, e: &mut Emitter<'_>) {
         (self.0.scan)(src, e);
     }
 }

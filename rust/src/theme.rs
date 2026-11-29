@@ -96,10 +96,23 @@ pub struct Theme {
     pub tokens: Palette,
 }
 
-/// Returns all built-in theme names in sorted order.
-#[must_use]
-pub const fn names() -> &'static [&'static str] {
-    NAMES
+const fn parse_hex_nibble(c: u8) -> Option<u8> {
+    match c {
+        b'0'..=b'9' => Some(c - b'0'),
+        b'a'..=b'f' => Some(c - b'a' + 10),
+        b'A'..=b'F' => Some(c - b'A' + 10),
+        _ => None,
+    }
+}
+
+const fn parse_hex_byte(hi: u8, lo: u8) -> Option<u8> {
+    let Some(a) = parse_hex_nibble(hi) else {
+        return None;
+    };
+    let Some(b) = parse_hex_nibble(lo) else {
+        return None;
+    };
+    Some((a << 4) | b)
 }
 
 /// Parses a `#rgb`, `#rgba`, `#rrggbb`, or `#rrggbbaa` color string into 24-bit
@@ -140,21 +153,8 @@ pub const fn parse_hex_rgb(color: &str) -> Option<Rgb> {
     }
 }
 
-const fn parse_hex_nibble(c: u8) -> Option<u8> {
-    match c {
-        b'0'..=b'9' => Some(c - b'0'),
-        b'a'..=b'f' => Some(c - b'a' + 10),
-        b'A'..=b'F' => Some(c - b'A' + 10),
-        _ => None,
-    }
-}
-
-const fn parse_hex_byte(hi: u8, lo: u8) -> Option<u8> {
-    let Some(a) = parse_hex_nibble(hi) else {
-        return None;
-    };
-    let Some(b) = parse_hex_nibble(lo) else {
-        return None;
-    };
-    Some((a << 4) | b)
+/// Returns all built-in theme names in sorted order.
+#[must_use]
+pub const fn names() -> &'static [&'static str] {
+    NAMES
 }
