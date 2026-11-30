@@ -4,11 +4,8 @@
 //! arrays and pre-parsed RGB values so both HTML and ANSI renderers operate
 //! without allocations.
 
-mod generated;
-
-pub use generated::*;
-
 use crate::KIND_COUNT;
+pub use crate::generated::themes::*;
 
 /// Indicates whether a [`Theme`] targets light or dark backgrounds.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]

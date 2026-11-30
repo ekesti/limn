@@ -1,58 +1,84 @@
 use crate::cursor::{find_byte, find_bytes, is_ident_cont, is_ident_start};
+use crate::generated::detect::{
+    BOOSTS, DETECT_LANG_COUNT, DETECT_LANG_NAMES, DETECT_MAX_BYTES, DETECT_MIN_SCORE,
+    LINE_CONTAINS, LINE_KEY_SEP, LINE_PREFIX_IDX, LINE_PREFIXES, LINE_RULES, LINE_WRAP, LP_AT_COL0,
+    LP_NOT_REPEAT, LR_SPACE_OR_EOL, LR_TRIM_KEY, PREFIXES, SHEBANGS, SYMBOL_IDX, SYMBOLS, WORD_IDX,
+    WORDS, WRAPS,
+};
 
-const DETECT_MAX_BYTES: usize = 4096;
-
-#[allow(dead_code)]
-#[repr(usize)]
-#[derive(Copy, Clone)]
-enum Lang {
-    Go,
-    Js,
-    Ts,
-    Jsx,
-    Tsx,
-    Py,
-    Rs,
-    C,
-    Cpp,
-    Cs,
-    Java,
-    Kt,
-    Swift,
-    Zig,
-    Dart,
-    Php,
-    Sql,
-    Rb,
-    Lua,
-    Nix,
-    Json,
-    Yaml,
-    Toml,
-    Ini,
-    Html,
-    Xml,
-    Css,
-    Scss,
-    Vue,
-    Svelte,
-    Astro,
-    Md,
-    Bash,
-    Docker,
-    Make,
-    Diff,
+fn has_prefix_fold(s: &str, prefix: &str) -> bool {
+    let sb = s.as_bytes();
+    let pb = prefix.as_bytes();
+    sb.len() >= pb.len() && sb[..pb.len()].eq_ignore_ascii_case(pb)
 }
 
-const NAMES: [&str; 36] = [
-    "go", "js", "ts", "jsx", "tsx", "py", "rs", "c", "cpp", "cs", "java", "kt", "swift", "zig",
-    "dart", "php", "sql", "rb", "lua", "nix", "json", "yaml", "toml", "ini", "html", "xml", "css",
-    "scss", "vue", "svelte", "astro", "md", "bash", "docker", "make", "diff",
-];
+fn is_simple_key(s: &[u8]) -> bool {
+    !s.is_empty()
+        && s.iter()
+            .all(|&ch| is_ident_cont(ch) || ch == b'-' || ch == b'.')
+}
+
+fn contains_any_byte(hay: &[u8], chars: &[u8]) -> bool {
+    hay.iter().any(|b| chars.contains(b))
+}
+
+fn add_hits(scores: &mut [i32; DETECT_LANG_COUNT], hits: &[(usize, i32)]) {
+    for &(lang, pts) in hits {
+        scores[lang] += pts;
+    }
+}
+
+fn eval_line(scores: &mut [i32; DETECT_LANG_COUNT], line: &[u8]) {
+    for r in LINE_RULES {
+        match r.kind {
+            LINE_WRAP => {
+                if line.len() > 2 && line[0] == r.a[0] {
+                    let tl = trim_ascii(line);
+                    if tl.len() > 2
+                        && tl[tl.len() - 1] == r.b[0]
+                        && (r.forbid.is_empty() || !contains_any_byte(tl, r.forbid))
+                    {
+                        add_hits(scores, r.hits);
+                    }
+                }
+            }
+            LINE_KEY_SEP => {
+                if let Some(pos) = find_byte(line, r.a[0])
+                    && pos > 0
+                {
+                    let key = if r.flags & LR_TRIM_KEY != 0 {
+                        trim_ascii(&line[..pos])
+                    } else {
+                        &line[..pos]
+                    };
+                    if is_simple_key(key)
+                        && (r.flags & LR_SPACE_OR_EOL == 0
+                            || pos + 1 == line.len()
+                            || line[pos + 1] == b' ')
+                    {
+                        if !r.b.is_empty() && contains_any_byte(line, r.b) {
+                            add_hits(scores, r.alt_hits);
+                        } else {
+                            add_hits(scores, r.hits);
+                        }
+                    }
+                }
+            }
+            LINE_CONTAINS
+                if find_bytes(line, r.a).is_some()
+                    && (r.b.is_empty() || find_bytes(line, r.b).is_some())
+                    && (r.forbid.is_empty() || find_bytes(line, r.forbid).is_none()) =>
+            {
+                add_hits(scores, r.hits);
+            }
+            _ => {}
+        }
+    }
+}
 
 /// Guesses the canonical language name for `src` using O(1) prefix inspection
-/// and a single-pass structural/keyword scorer. Returns `"plain"` if confidence
-/// is low.
+/// and a single-pass table-driven scorer. Returns `"plain"` if confidence is
+/// low.
 #[must_use]
 pub fn detect(mut src: &str) -> &'static str {
     if src.len() > DETECT_MAX_BYTES {
@@ -67,62 +93,50 @@ pub fn detect(mut src: &str) -> &'static str {
         return "plain";
     }
 
-    // Strong O(1) header/shebang checks.
     if let Some(after_shebang) = trimmed.strip_prefix("#!") {
         let shebang = match after_shebang.find('\n') {
             Some(nl) => &after_shebang[..nl],
             None => after_shebang,
         };
-        if shebang.contains("bash") || shebang.contains("/sh") || shebang.contains("zsh") {
-            return "bash";
-        }
-        if shebang.contains("python") {
-            return "py";
-        }
-        if shebang.contains("node") || shebang.contains("deno") || shebang.contains("bun") {
-            return "js";
-        }
-        if shebang.contains("ruby") {
-            return "rb";
-        }
-        if shebang.contains("lua") {
-            return "lua";
-        }
-        if shebang.contains("php") {
-            return "php";
+        for r in SHEBANGS {
+            if shebang.contains(r.needle) {
+                return r.lang;
+            }
         }
     }
-    if trimmed.starts_with("<?php") {
-        return "php";
-    }
-    if trimmed.starts_with("<?xml") {
-        return "xml";
-    }
-    if has_prefix_fold(trimmed, "<!doctype html") {
-        return "html";
-    }
-    if starts_with_http_method(trimmed) {
-        return "http";
-    }
-    if let Some(rest) = trimmed.strip_prefix("---\n")
-        && rest.contains("\n---")
-        && (trimmed.contains("client:") || trimmed.contains("set:html") || trimmed.contains('<'))
-    {
-        return "astro";
+    for r in PREFIXES {
+        let matched = if r.fold {
+            has_prefix_fold(trimmed, r.prefix)
+        } else {
+            trimmed.starts_with(r.prefix)
+        };
+        if !matched {
+            continue;
+        }
+        if !r.contains.is_empty() && !trimmed[r.prefix.len()..].contains(r.contains) {
+            continue;
+        }
+        if !r.any_of.is_empty() && !r.any_of.iter().any(|needle| trimmed.contains(needle)) {
+            continue;
+        }
+        return r.lang;
     }
 
-    let mut scores = [0i32; 36];
-
+    let mut scores = [0i32; DETECT_LANG_COUNT];
     let tb = trimmed.as_bytes();
-    if (tb[0] == b'{' && tb[tb.len() - 1] == b'}') || (tb[0] == b'[' && tb[tb.len() - 1] == b']') {
-        scores[Lang::Json as usize] += 25;
+    let (first, last) = (tb[0], tb[tb.len() - 1]);
+    for r in WRAPS {
+        if first == r.open && last == r.close {
+            add_hits(&mut scores, r.hits);
+            break;
+        }
     }
 
     let bytes = src.as_bytes();
     let n = bytes.len();
-    let mut i = 0;
+    let mut i = 0usize;
     let mut at_line_start = true;
-    let mut has_jsx_tag = false;
+    let mut flags = 0u32;
 
     while i < n {
         if at_line_start {
@@ -139,114 +153,28 @@ pub fn detect(mut src: &str) -> &'static str {
                 Some(nl) => &rest[..nl],
                 None => rest,
             };
-            match bytes[i] {
-                b'#' => {
-                    if rest.starts_with(b"# ")
-                        || rest.starts_with(b"## ")
-                        || rest.starts_with(b"### ")
-                    {
-                        scores[Lang::Md as usize] += 35;
-                    } else if rest.starts_with(b"#include ") {
-                        scores[Lang::C as usize] += 80;
-                        scores[Lang::Cpp as usize] += 80;
+            let c0 = bytes[i];
+            if c0 < 128 {
+                let lo = usize::from(LINE_PREFIX_IDX[usize::from(c0)]);
+                let hi = usize::from(LINE_PREFIX_IDX[usize::from(c0) + 1]);
+                for r in &LINE_PREFIXES[lo..hi] {
+                    if r.flags & LP_AT_COL0 != 0 && i != line_start_pos {
+                        continue;
                     }
-                }
-                b'`' if rest.starts_with(b"```") => {
-                    scores[Lang::Md as usize] += 50;
-                }
-                b'@' => {
-                    if rest.starts_with(b"@import ")
-                        || rest.starts_with(b"@media ")
-                        || rest.starts_with(b"@layer ")
-                    {
-                        scores[Lang::Css as usize] += 45;
-                        scores[Lang::Scss as usize] += 45;
-                    } else if rest.starts_with(b"@mixin ")
-                        || rest.starts_with(b"@include ")
-                        || rest.starts_with(b"@use ")
-                    {
-                        scores[Lang::Scss as usize] += 90;
-                    } else if rest.starts_with(b"@@ ") {
-                        scores[Lang::Diff as usize] += 150;
+                    let pb = r.prefix.as_bytes();
+                    if !rest.starts_with(pb) {
+                        continue;
                     }
-                }
-                b'.' if rest.starts_with(b".PHONY:") => {
-                    scores[Lang::Make as usize] += 120;
-                }
-                b'+' | b'-' if i == line_start_pos && rest.len() > 1 && rest[1] != bytes[i] => {
-                    scores[Lang::Diff as usize] += 6;
-                }
-                b'$' => {
-                    scores[Lang::Scss as usize] += 35;
-                }
-                b'[' => {
-                    let tl = trim_ascii_bytes(line);
-                    if tl.len() > 2
-                        && tl[tl.len() - 1] == b']'
-                        && !tl.iter().any(|&b| matches!(b, b',' | b'"' | b'\''))
+                    if r.flags & LP_NOT_REPEAT != 0
+                        && (rest.len() <= pb.len() || rest[pb.len()] == c0)
                     {
-                        scores[Lang::Toml as usize] += 25;
-                        scores[Lang::Ini as usize] += 25;
+                        continue;
                     }
-                }
-                b'F' | b'R' | b'E' | b'W' => {
-                    if rest.starts_with(b"FROM ")
-                        || rest.starts_with(b"RUN ")
-                        || rest.starts_with(b"ENTRYPOINT ")
-                        || rest.starts_with(b"WORKDIR ")
-                    {
-                        scores[Lang::Docker as usize] += 120;
-                    }
-                }
-                b'd' if rest.starts_with(b"diff --git ") => {
-                    scores[Lang::Diff as usize] += 150;
-                }
-                b'i' => {
-                    if rest.starts_with(b"ifneq ") || rest.starts_with(b"ifeq ") {
-                        scores[Lang::Make as usize] += 120;
-                    } else if rest.starts_with(b"import java.")
-                        || rest.starts_with(b"import javax.")
-                    {
-                        scores[Lang::Java as usize] += 200;
-                    } else if rest.starts_with(b"import 'package:") {
-                        scores[Lang::Dart as usize] += 150;
-                    }
-                }
-                b'p' if rest.starts_with(b"package ") => {
-                    scores[Lang::Go as usize] += 70;
-                    scores[Lang::Java as usize] += 40;
-                    scores[Lang::Kt as usize] += 40;
-                }
-                b'u' if rest.starts_with(b"using System") => {
-                    scores[Lang::Cs as usize] += 180;
-                }
-                _ => {}
-            }
-
-            if let Some(colon) = find_byte(line, b':')
-                && colon > 0
-                && is_simple_key(&line[..colon])
-                && (colon + 1 == line.len() || line[colon + 1] == b' ')
-            {
-                scores[Lang::Yaml as usize] += 14;
-            }
-            let eq = find_byte(line, b'=');
-            if let Some(eq_pos) = eq
-                && eq_pos > 0
-                && is_simple_key(trim_ascii_bytes(&line[..eq_pos]))
-            {
-                if line.iter().any(|&b| matches!(b, b'"' | b'\'' | b'[')) {
-                    scores[Lang::Toml as usize] += 8;
-                } else {
-                    scores[Lang::Ini as usize] += 8;
+                    add_hits(&mut scores, r.hits);
+                    break;
                 }
             }
-            if find_bytes(line, b"\":").is_some() {
-                scores[Lang::Json as usize] += 8;
-            }
-            if eq.is_some() && find_byte(line, b';').is_some() && find_byte(line, b'{').is_none() {
-                scores[Lang::Nix as usize] += 8;
-            }
+            eval_line(&mut scores, line);
         }
 
         let ch = bytes[i];
@@ -262,238 +190,62 @@ pub fn detect(mut src: &str) -> &'static str {
             while i < n && is_ident_cont(bytes[i]) {
                 i += 1;
             }
-            let w = &bytes[start..i];
-            let rest = &bytes[i..];
-            match w {
-                b"func" => {
-                    scores[Lang::Go as usize] += 45;
-                    scores[Lang::Swift as usize] += 45;
+            if ch < 128 {
+                let w = &bytes[start..i];
+                let lo = usize::from(WORD_IDX[usize::from(ch)]);
+                let hi = usize::from(WORD_IDX[usize::from(ch) + 1]);
+                for r in &WORDS[lo..hi] {
+                    let wb = r.word.as_bytes();
+                    if wb.len() == w.len() && wb == w {
+                        let ab = r.after.as_bytes();
+                        if !ab.is_empty() && !bytes[i..].starts_with(ab) {
+                            continue;
+                        }
+                        let bb = r.before.as_bytes();
+                        if !bb.is_empty()
+                            && (start < bb.len() || &bytes[start - bb.len()..start] != bb)
+                        {
+                            continue;
+                        }
+                        add_hits(&mut scores, r.hits);
+                        break;
+                    }
                 }
-                b"fmt" if i < n && bytes[i] == b'.' => {
-                    scores[Lang::Go as usize] += 80;
-                }
-                b"chan" | b"defer" | b"fallthrough" | b"go" => {
-                    scores[Lang::Go as usize] += 40;
-                }
-                b"const" | b"let" | b"async" | b"await" | b"export" | b"import" => {
-                    scores[Lang::Js as usize] += 10;
-                    scores[Lang::Ts as usize] += 10;
-                }
-                b"function" | b"typeof" | b"undefined" => {
-                    scores[Lang::Js as usize] += 25;
-                    scores[Lang::Ts as usize] += 20;
-                }
-                b"console" if rest.starts_with(b".log") => {
-                    scores[Lang::Js as usize] += 40;
-                    scores[Lang::Ts as usize] += 30;
-                }
-                b"document" if i < n && bytes[i] == b'.' => {
-                    scores[Lang::Js as usize] += 25;
-                }
-                b"interface" => {
-                    scores[Lang::Ts as usize] += 45;
-                    scores[Lang::Tsx as usize] += 35;
-                }
-                b"satisfies" => {
-                    scores[Lang::Ts as usize] += 60;
-                }
-                b"className" if i < n && bytes[i] == b'=' => {
-                    scores[Lang::Jsx as usize] += 60;
-                    scores[Lang::Tsx as usize] += 65;
-                }
-                b"def" | b"None" | b"True" | b"False" => {
-                    scores[Lang::Py as usize] += 25;
-                }
-                b"__init__" => {
-                    scores[Lang::Py as usize] += 100;
-                }
-                b"elif" => {
-                    scores[Lang::Py as usize] += 30;
-                    scores[Lang::Bash as usize] += 30;
-                }
-                b"self" if i < n && bytes[i] == b'.' => {
-                    scores[Lang::Py as usize] += 35;
-                }
-                b"mut" | b"pub" | b"crate" | b"match" => {
-                    scores[Lang::Rs as usize] += 30;
-                }
-                b"println" if i < n && bytes[i] == b'!' => {
-                    scores[Lang::Rs as usize] += 90;
-                }
-                b"impl" => {
-                    scores[Lang::Rs as usize] += 45;
-                }
-                b"std" if rest.starts_with(b"::") => {
-                    scores[Lang::Cpp as usize] += 90;
-                }
-                b"iostream" | b"vector" => {
-                    scores[Lang::Cpp as usize] += 80;
-                }
-                b"template" if i < n && bytes[i] == b'<' => {
-                    scores[Lang::Cpp as usize] += 70;
-                }
-                b"nullptr" => {
-                    scores[Lang::Cpp as usize] += 60;
-                }
-                b"Console" if i < n && bytes[i] == b'.' => {
-                    scores[Lang::Cs as usize] += 90;
-                }
-                b"System" if rest.starts_with(b".out.") => {
-                    scores[Lang::Java as usize] += 100;
-                }
-                b"main" if start >= 19 && &bytes[start - 19..start] == b"public static void " => {
-                    scores[Lang::Java as usize] += 150;
-                }
-                b"companion" if rest.starts_with(b" object") => {
-                    scores[Lang::Kt as usize] += 120;
-                }
-                b"fun" => {
-                    scores[Lang::Kt as usize] += 40;
-                }
-                b"val" | b"when" | b"object" => {
-                    scores[Lang::Kt as usize] += 25;
-                }
-                b"guard" if rest.starts_with(b" let ") => {
-                    scores[Lang::Swift as usize] += 120;
-                }
-                b"comptime" => {
-                    scores[Lang::Zig as usize] += 120;
-                }
-                b"orelse" => {
-                    scores[Lang::Zig as usize] += 80;
-                }
-                b"BuildContext" => {
-                    scores[Lang::Dart as usize] += 120;
-                }
-                b"Widget" => {
-                    scores[Lang::Dart as usize] += 90;
-                }
-                b"SELECT" | b"select" => {
-                    scores[Lang::Sql as usize] += 60;
-                }
-                b"FROM" | b"WHERE" => {
-                    scores[Lang::Sql as usize] += 40;
-                }
-                b"pkgs" => {
-                    scores[Lang::Nix as usize] += 80;
-                }
-                b"mkDerivation" => {
-                    scores[Lang::Nix as usize] += 150;
-                }
-                b"nixpkgs" => {
-                    scores[Lang::Nix as usize] += 90;
-                }
-                b"local" => {
-                    scores[Lang::Lua as usize] += 35;
-                }
-                b"elseif" => {
-                    scores[Lang::Lua as usize] += 60;
-                }
-                b"attr_accessor" => {
-                    scores[Lang::Rb as usize] += 120;
-                }
-                b"end" if i < n && bytes[i] == b'\n' => {
-                    scores[Lang::Rb as usize] += 25;
-                }
-                b"echo" => {
-                    scores[Lang::Bash as usize] += 25;
-                }
-                b"then" | b"fi" | b"done" => {
-                    scores[Lang::Bash as usize] += 30;
-                }
-                b"esac" => {
-                    scores[Lang::Bash as usize] += 80;
-                }
-                b"struct" | b"enum" => {
-                    scores[Lang::Rs as usize] += 10;
-                    scores[Lang::Go as usize] += 10;
-                    scores[Lang::Zig as usize] += 15;
-                    scores[Lang::Swift as usize] += 10;
-                }
-                b"nil" => {
-                    scores[Lang::Go as usize] += 15;
-                    scores[Lang::Lua as usize] += 15;
-                    scores[Lang::Rb as usize] += 15;
-                    scores[Lang::Swift as usize] += 15;
-                }
-                b"xmlns" if i < n && bytes[i] == b'=' => {
-                    scores[Lang::Xml as usize] += 70;
-                }
-                b"v" if rest.starts_with(b"-for=") || rest.starts_with(b"-if=") => {
-                    scores[Lang::Vue as usize] += 90;
-                }
-                b"on" if rest.starts_with(b":click") => {
-                    scores[Lang::Svelte as usize] += 90;
-                }
-                _ => {}
             }
             continue;
         }
 
-        let rest = &bytes[i..];
-        match ch {
-            b':' => {
-                if i + 1 < n && bytes[i + 1] == b'=' {
-                    scores[Lang::Go as usize] += 40;
-                    i += 2;
-                    continue;
-                }
-                if rest.starts_with(b": string")
-                    || rest.starts_with(b": number")
-                    || rest.starts_with(b": boolean")
-                {
-                    scores[Lang::Ts as usize] += 40;
-                    scores[Lang::Tsx as usize] += 30;
+        let mut step = 1;
+        if ch < 128 {
+            let lo = usize::from(SYMBOL_IDX[usize::from(ch)]);
+            let hi = usize::from(SYMBOL_IDX[usize::from(ch) + 1]);
+            for r in &SYMBOLS[lo..hi] {
+                if bytes[i..].starts_with(r.token.as_bytes()) {
+                    flags |= r.flag;
+                    add_hits(&mut scores, r.hits);
+                    step = r.advance;
+                    break;
                 }
             }
-            b'/' => {
-                if i + 1 < n && bytes[i + 1] == b'>' {
-                    has_jsx_tag = true;
-                    i += 2;
-                    continue;
-                }
-            }
-            b'<' => {
-                if rest.starts_with(b"<template>") {
-                    scores[Lang::Vue as usize] += 120;
-                } else if rest.starts_with(b"<script setup") {
-                    scores[Lang::Vue as usize] += 150;
-                } else if rest.starts_with(b"<html") {
-                    scores[Lang::Html as usize] += 80;
-                } else if rest.starts_with(b"<div") || rest.starts_with(b"<span") {
-                    scores[Lang::Html as usize] += 35;
-                } else if rest.starts_with(b"<svg") {
-                    scores[Lang::Xml as usize] += 70;
-                }
-            }
-            b'{' if rest.starts_with(b"{#if ") || rest.starts_with(b"{#each ") => {
-                scores[Lang::Svelte as usize] += 140;
-            }
-            b'@' => {
-                if rest.starts_with(b"@import(") {
-                    scores[Lang::Zig as usize] += 120;
-                } else if rest.starts_with(b"@State ") {
-                    scores[Lang::Swift as usize] += 80;
-                }
-            }
-            b'&' if rest.starts_with(b"&mut ") => {
-                scores[Lang::Rs as usize] += 70;
-            }
-            _ => {}
         }
-        i += 1;
+        i += step;
     }
 
-    if (scores[Lang::Js as usize] > 0 || scores[Lang::Ts as usize] > 0) && has_jsx_tag {
-        if scores[Lang::Ts as usize] > scores[Lang::Js as usize] {
-            scores[Lang::Tsx as usize] += scores[Lang::Ts as usize] + 30;
-        } else {
-            scores[Lang::Jsx as usize] += scores[Lang::Js as usize] + 30;
+    if flags != 0 {
+        for r in BOOSTS {
+            if flags & r.req_flag == 0 {
+                continue;
+            }
+            let s = scores[r.src];
+            let rv = scores[r.rival];
+            if s > 0 && (s > rv || (r.win_tie && s == rv)) {
+                scores[r.dst] += s + r.bonus;
+            }
         }
     }
 
-    let mut best_idx = None;
-    let mut best_score = 24;
+    let mut best_idx: Option<usize> = None;
+    let mut best_score = DETECT_MIN_SCORE;
     for (idx, &s) in scores.iter().enumerate() {
         if s > best_score {
             best_score = s;
@@ -501,53 +253,21 @@ pub fn detect(mut src: &str) -> &'static str {
         }
     }
     match best_idx {
-        Some(idx) => NAMES[idx],
+        Some(idx) => DETECT_LANG_NAMES[idx],
         None => "plain",
     }
 }
 
-fn has_prefix_fold(s: &str, prefix: &str) -> bool {
-    let sb = s.as_bytes();
-    let pb = prefix.as_bytes();
-    sb.len() >= pb.len() && sb[..pb.len()].eq_ignore_ascii_case(pb)
-}
-
-fn starts_with_http_method(s: &str) -> bool {
-    const METHODS: [&str; 8] = [
-        "GET ", "POST ", "PUT ", "DELETE ", "PATCH ", "HEAD ", "OPTIONS ", "HTTP/",
-    ];
-    METHODS.iter().any(|m| s.starts_with(m))
-}
-
-const fn is_simple_key(bytes: &[u8]) -> bool {
-    if bytes.is_empty() {
-        return false;
+fn trim_ascii(mut b: &[u8]) -> &[u8] {
+    while let Some(&first) = b.first()
+        && matches!(first, b' ' | b'\t' | b'\r' | b'\n')
+    {
+        b = &b[1..];
     }
-    let mut i = 0;
-    while i < bytes.len() {
-        let ch = bytes[i];
-        if !(is_ident_cont(ch) || ch == b'-' || ch == b'.') {
-            return false;
-        }
-        i += 1;
+    while let Some(&last) = b.last()
+        && matches!(last, b' ' | b'\t' | b'\r' | b'\n')
+    {
+        b = &b[..b.len() - 1];
     }
-    true
-}
-
-const fn trim_ascii_bytes(mut bytes: &[u8]) -> &[u8] {
-    while let Some((&b, rest)) = bytes.split_first() {
-        if b.is_ascii_whitespace() {
-            bytes = rest;
-        } else {
-            break;
-        }
-    }
-    while let Some((&b, rest)) = bytes.split_last() {
-        if b.is_ascii_whitespace() {
-            bytes = rest;
-        } else {
-            break;
-        }
-    }
-    bytes
+    b
 }

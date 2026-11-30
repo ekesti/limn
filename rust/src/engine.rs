@@ -4,7 +4,7 @@ use std::sync::Arc;
 use crate::{Token, TokenKind};
 
 const MAX_EMBED_DEPTH: usize = 16;
-const SINK_BUF_SIZE: usize = 128;
+const SINK_BUF_SIZE: usize = 256;
 
 type ScanFn = Box<dyn Fn(&str, &mut Emitter<'_>) + Send + Sync>;
 
@@ -257,25 +257,34 @@ impl SinkCore {
             return;
         }
 
-        if self.n >= SINK_BUF_SIZE - 1 {
-            self.flush_keep_last(ops);
-            if self.stop {
+        let mut n = self.n;
+        if n >= SINK_BUF_SIZE - 1 {
+            if self.flush_keep_last(ops) {
                 return;
             }
+            n = 1;
         }
 
-        let mut n = self.n;
         if abs_start > self.last_end {
             let def = self.default_kind;
-            if n > 0 && self.buf[n - 1].kind == def && self.buf[n - 1].end == self.last_end {
-                self.buf[n - 1].end = abs_start;
+            if kind == def {
+                if n > 0 && self.buf[n - 1].kind == def {
+                    self.buf[n - 1].end = abs_end;
+                } else {
+                    self.buf[n] = Token::new(self.last_end, abs_end, def);
+                    n += 1;
+                }
             } else {
-                self.buf[n] = Token::new(self.last_end, abs_start, def);
+                if n > 0 && self.buf[n - 1].kind == def {
+                    self.buf[n - 1].end = abs_start;
+                } else {
+                    self.buf[n] = Token::new(self.last_end, abs_start, def);
+                    n += 1;
+                }
+                self.buf[n] = Token::new(abs_start, abs_end, kind);
                 n += 1;
             }
-        }
-
-        if n > 0 && self.buf[n - 1].kind == kind && self.buf[n - 1].end == abs_start {
+        } else if n > 0 && self.buf[n - 1].kind == kind {
             self.buf[n - 1].end = abs_end;
         } else {
             self.buf[n] = Token::new(abs_start, abs_end, kind);
@@ -303,11 +312,8 @@ impl SinkCore {
             self.buf[self.n - 1].end = tok.end;
             return;
         }
-        if self.n >= SINK_BUF_SIZE {
-            self.flush_keep_last(ops);
-            if self.stop {
-                return;
-            }
+        if self.n >= SINK_BUF_SIZE && self.flush_keep_last(ops) {
+            return;
         }
         self.buf[self.n] = tok;
         self.n += 1;
@@ -315,18 +321,19 @@ impl SinkCore {
 
     #[cold]
     #[inline(never)]
-    fn flush_keep_last(&mut self, ops: &mut dyn SinkOps) {
+    fn flush_keep_last(&mut self, ops: &mut dyn SinkOps) -> bool {
         if self.n <= 1 {
-            return;
+            return self.stop;
         }
         let last = self.buf[self.n - 1];
         if ops.flush(&self.buf[..self.n - 1]) {
             self.stop = true;
             self.n = 0;
-            return;
+            return true;
         }
         self.buf[0] = last;
         self.n = 1;
+        false
     }
 
     fn finish(&mut self, ops: &mut dyn SinkOps) {

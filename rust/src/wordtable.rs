@@ -9,8 +9,8 @@ pub struct WordGroup<'a> {
 
 #[derive(Copy, Clone, Debug, Default)]
 struct WordSlot {
+    tag: u32,
     off: u16,
-    len: u8,
     kind: TokenKind,
 }
 
@@ -88,13 +88,14 @@ impl WordTable {
                 }
             }
 
-            let mut idx = hash_word3(bytes, false) & mask;
-            while slots[idx as usize].len != 0 {
+            let tag = word_tag(bytes, false);
+            let mut idx = mix_word_tag(tag) & mask;
+            while slots[idx as usize].tag != 0 {
                 idx = (idx + 1) & mask;
             }
             slots[idx as usize] = WordSlot {
+                tag,
                 off,
-                len: n as u8,
                 kind: *kind,
             };
         }
@@ -118,7 +119,13 @@ impl WordTable {
     #[inline]
     #[must_use]
     pub fn lookup(&self, w: &str) -> TokenKind {
-        let bytes = w.as_bytes();
+        self.lookup_bytes(w.as_bytes())
+    }
+
+    /// Returns the [`TokenKind`] for `bytes`, avoiding UTF-8 boundary slicing.
+    #[inline]
+    #[must_use]
+    pub(crate) fn lookup_bytes(&self, bytes: &[u8]) -> TokenKind {
         let n = bytes.len();
         if n == 0
             || n > self.max_len
@@ -134,15 +141,18 @@ impl WordTable {
         let slots = &*self.slots;
         let n = bytes.len();
         let mask = slots.len() - 1;
-        let h = hash_word3(bytes, self.fold_case) as usize;
+        let tag = word_tag(bytes, self.fold_case);
         let blob = self.blob.as_bytes();
-        let mut idx = h & mask;
+        let mut idx = (mix_word_tag(tag) as usize) & mask;
         loop {
             let s = slots[idx & mask];
-            if s.len == 0 {
+            if s.tag == 0 {
                 return TokenKind::Plain;
             }
-            if s.len as usize == n {
+            if s.tag == tag {
+                if n <= 3 {
+                    return s.kind;
+                }
                 let off = s.off as usize;
                 let cand = &blob[off..off + n];
                 let eq = if self.fold_case {
@@ -160,7 +170,7 @@ impl WordTable {
 }
 
 #[inline]
-const fn hash_word3(bytes: &[u8], fold: bool) -> u32 {
+const fn word_tag(bytes: &[u8], fold: bool) -> u32 {
     let n = bytes.len();
     let mut c0 = bytes[0];
     let mut cm = bytes[n >> 1];
@@ -170,7 +180,11 @@ const fn hash_word3(bytes: &[u8], fold: bool) -> u32 {
         cm = cm.to_ascii_lowercase();
         cl = cl.to_ascii_lowercase();
     }
-    let mut h = (c0 as u32) | ((cm as u32) << 8) | ((cl as u32) << 16) | ((n as u32) << 24);
+    (c0 as u32) | ((cm as u32) << 8) | ((cl as u32) << 16) | ((n as u32) << 24)
+}
+
+#[inline]
+const fn mix_word_tag(mut h: u32) -> u32 {
     h ^= h >> 16;
     h = h.wrapping_mul(0x7feb_352d);
     h ^= h >> 15;

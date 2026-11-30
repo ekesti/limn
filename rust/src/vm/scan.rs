@@ -1,0 +1,510 @@
+use super::exec::exec_rule;
+use super::pat::exec_pat_match;
+use super::quoted::{
+    quoted_colon_kind, scan_quoted_esc_tail, scan_quoted_non_raw, scan_raw_quoted,
+};
+use super::{
+    ACT_CHAIN_BASE, ACT_DEFAULT_RUN, ACT_DIRECT_BASE, ACT_EMIT_SINGLE_BASE, ACT_EMIT_TRANS_BASE,
+    ACT_IDENT_FAST, ACT_IDENT_GUARD, ACT_IDENT_SIMPLE, ACT_LIT_GUARD, ACT_NEWLINE, ACT_NUMBER_FAST,
+    ACT_POP_RECONSUME, ACT_QUOTED_FAST0, ACT_QUOTED_FAST1, ACT_SKIP_WS, ACT_SKIP_WS_NL, CompiledVM,
+    TR_POP, TR_POP_RECONSUME, TR_PUSH, TR_RESET, TR_RESET_IF_EMPTY, TR_SET, TR_SET_RECONSUME,
+    TR_STAY, VMTrans, has_bit, lookup_word_trans, skip_hspace, token_kind,
+};
+use crate::cursor::scan_number;
+use crate::{Emitter, TokenKind};
+
+#[inline]
+fn apply_trans(mode: u8, stack: &mut [u8; 64], sp: &mut usize, tr: VMTrans) -> u8 {
+    match tr.op {
+        TR_SET => tr.mode,
+        TR_PUSH => {
+            if *sp < 64 {
+                stack[*sp] = if tr.ret_mode == 0xff {
+                    mode
+                } else {
+                    tr.ret_mode
+                };
+                *sp += 1;
+            }
+            tr.mode
+        }
+        TR_POP => {
+            if *sp > 0 {
+                *sp -= 1;
+                stack[*sp]
+            } else {
+                tr.mode
+            }
+        }
+        TR_RESET => {
+            *sp = 0;
+            tr.mode
+        }
+        TR_RESET_IF_EMPTY => {
+            if *sp == 0 {
+                tr.mode
+            } else {
+                mode
+            }
+        }
+        _ => mode,
+    }
+}
+
+#[allow(clippy::too_many_lines)]
+pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
+    let src = src_str.as_bytes();
+    let n = src.len();
+    if n == 0 {
+        return;
+    }
+    let mut stack = [0u8; 64];
+    let mut sp = 0usize;
+    let mut mode = 0u8;
+    let mut m = &cm.modes[0];
+    let mut i = 0usize;
+    let mut line_start = true;
+
+    while i < n {
+        let b = src[i];
+        let act = m.action[b as usize];
+
+        match act {
+            ACT_SKIP_WS => {
+                i += 1;
+                while i < n && src[i] <= b' ' && matches!(src[i], b' ' | b'\t' | b'\r') {
+                    i += 1;
+                }
+                continue;
+            }
+
+            ACT_SKIP_WS_NL => {
+                if b == b'\n' {
+                    line_start = true;
+                }
+                i += 1;
+                while i < n {
+                    let c = src[i];
+                    if c > b' ' {
+                        break;
+                    }
+                    if matches!(c, b' ' | b'\t' | b'\r') {
+                        i += 1;
+                    } else if c == b'\n' {
+                        line_start = true;
+                        i += 1;
+                    } else {
+                        break;
+                    }
+                }
+                continue;
+            }
+
+            ACT_DEFAULT_RUN => {
+                let start = i;
+                i += 1;
+                while i < n && m.action[src[i] as usize] == ACT_DEFAULT_RUN {
+                    i += 1;
+                }
+                if m.default_kind != TokenKind::Plain {
+                    e.emit(start, i, m.default_kind);
+                }
+                line_start = src[i - 1] == b'\n';
+                if m.default_tr.op != TR_STAY {
+                    mode = apply_trans(mode, &mut stack, &mut sp, m.default_tr);
+                    m = &cm.modes[mode as usize];
+                }
+                continue;
+            }
+
+            ACT_NEWLINE => {
+                i += 1;
+                line_start = true;
+                if m.newline_tr.op != TR_STAY {
+                    mode = apply_trans(mode, &mut stack, &mut sp, m.newline_tr);
+                    m = &cm.modes[mode as usize];
+                }
+                continue;
+            }
+
+            ACT_POP_RECONSUME => {
+                if m.default_tr.op == TR_SET_RECONSUME {
+                    mode = m.default_tr.mode;
+                } else if sp > 0 {
+                    sp -= 1;
+                    mode = stack[sp];
+                } else {
+                    mode = m.default_tr.mode;
+                }
+                m = &cm.modes[mode as usize];
+                continue;
+            }
+
+            ACT_IDENT_SIMPLE => {
+                let fi = &m.fast_ident;
+                let mut end = i + 1;
+                while end < n && fi.cont[src[end] as usize] != 0 {
+                    end += 1;
+                }
+                if end < n && src[end] == b'!' && fi.bang_macro {
+                    e.emit(i, end + 1, TokenKind::Func);
+                    i = end + 1;
+                    line_start = false;
+                    continue;
+                }
+                if fi.table_idx >= 0 {
+                    let w = &src[i..end];
+                    let k = cm.tables[fi.table_idx as usize].lookup_bytes(w);
+                    if k != TokenKind::Plain {
+                        e.emit(i, end, k);
+                        i = end;
+                        line_start = false;
+                        if !fi.word_trans.is_empty()
+                            && has_bit(&fi.wt_first_mask, b)
+                            && let Some(wt) = lookup_word_trans(w, &fi.word_trans)
+                        {
+                            mode = apply_trans(mode, &mut stack, &mut sp, wt.trans);
+                            m = &cm.modes[mode as usize];
+                        }
+                        continue;
+                    }
+                }
+                if fi.call_paren {
+                    let p = skip_hspace(src, end);
+                    if p < n && src[p] == b'(' {
+                        e.emit(i, end, TokenKind::Func);
+                    }
+                }
+                i = end;
+                line_start = false;
+                continue;
+            }
+
+            ACT_IDENT_GUARD | ACT_IDENT_FAST => {
+                if act == ACT_IDENT_GUARD && i + 1 < n && has_bit(&m.ident_guard_mask, src[i + 1]) {
+                    let mut matched = false;
+                    for &r_idx in m.chains[m.guard_chain[b as usize] as usize] {
+                        if let Some((end, tr)) =
+                            exec_rule(src_str, i, line_start, &cm.rules[r_idx as usize], cm, e)
+                        {
+                            i = end;
+                            line_start = false;
+                            if tr.op != TR_STAY {
+                                mode = apply_trans(mode, &mut stack, &mut sp, tr);
+                                m = &cm.modes[mode as usize];
+                            }
+                            matched = true;
+                            break;
+                        }
+                    }
+                    if matched {
+                        continue;
+                    }
+                }
+                let fi = &m.fast_ident;
+                let mut end = i + 1;
+                while end < n && fi.cont[src[end] as usize] != 0 {
+                    end += 1;
+                }
+                if fi.bang_macro && end < n && src[end] == b'!' {
+                    e.emit(i, end + 1, TokenKind::Func);
+                    i = end + 1;
+                    line_start = false;
+                    if fi.trans.op != TR_STAY {
+                        mode = apply_trans(mode, &mut stack, &mut sp, fi.trans);
+                        m = &cm.modes[mode as usize];
+                    }
+                    continue;
+                }
+
+                let w = &src[i..end];
+                let mut next_tr = fi.trans;
+                let mut kind = TokenKind::Plain;
+                let mut pre_matched = false;
+                if fi.has_pre_pat {
+                    let p = skip_hspace(src, end);
+                    if p < n
+                        && has_bit(&fi.pre_guard, src[p])
+                        && exec_pat_match(src_str, p, cm, fi.pre_pat_off)
+                    {
+                        pre_matched = true;
+                    }
+                }
+                if !pre_matched && fi.table_idx >= 0 {
+                    let k = cm.tables[fi.table_idx as usize].lookup_bytes(w);
+                    if k != TokenKind::Plain {
+                        if fi.has_kwd_call_pat {
+                            let p = skip_hspace(src, end);
+                            if p < n
+                                && has_bit(&fi.kwd_call_guard, src[p])
+                                && (fi.kwd_call_skip_table < 0
+                                    || cm.tables[fi.kwd_call_skip_table as usize].lookup_bytes(w)
+                                        == TokenKind::Plain)
+                                && exec_pat_match(src_str, p, cm, fi.kwd_call_pat_off)
+                            {
+                                kind = TokenKind::Func;
+                                pre_matched = true;
+                            }
+                        }
+                        if !pre_matched {
+                            kind = k;
+                            if k == TokenKind::Keyword && fi.kwd_trans.op != TR_STAY {
+                                next_tr = fi.kwd_trans;
+                            }
+                            if !fi.word_trans.is_empty()
+                                && has_bit(&fi.wt_first_mask, b)
+                                && let Some(wt) = lookup_word_trans(w, &fi.word_trans)
+                            {
+                                next_tr = wt.trans;
+                            }
+                            pre_matched = true;
+                        }
+                    }
+                }
+                if !pre_matched {
+                    if !fi.non_table_word_trans.is_empty()
+                        && has_bit(&fi.non_table_wt_mask, b)
+                        && let Some(wt) = lookup_word_trans(w, &fi.non_table_word_trans)
+                    {
+                        next_tr = wt.trans;
+                    }
+                    if fi.has_after_pat {
+                        let p = skip_hspace(src, end);
+                        if p < n
+                            && has_bit(&fi.after_guard, src[p])
+                            && exec_pat_match(src_str, p, cm, fi.after_pat_off)
+                        {
+                            kind = fi.after_kind;
+                        }
+                    }
+                    if kind == TokenKind::Plain && fi.call_paren {
+                        let p = skip_hspace(src, end);
+                        if p < n && src[p] == b'(' {
+                            kind = TokenKind::Func;
+                        }
+                    }
+                    if kind == TokenKind::Plain {
+                        kind = fi.fallback_kind;
+                    }
+                }
+                if kind != TokenKind::Plain {
+                    e.emit(i, end, kind);
+                }
+                i = end;
+                line_start = false;
+                if next_tr.op != TR_STAY {
+                    mode = apply_trans(mode, &mut stack, &mut sp, next_tr);
+                    m = &cm.modes[mode as usize];
+                }
+                continue;
+            }
+
+            ACT_NUMBER_FAST => {
+                let end = scan_number(src_str, i);
+                e.emit(i, end, TokenKind::Number);
+                i = end;
+                line_start = false;
+                if m.num_trans.op != TR_STAY {
+                    mode = apply_trans(mode, &mut stack, &mut sp, m.num_trans);
+                    m = &cm.modes[mode as usize];
+                }
+                continue;
+            }
+
+            ACT_QUOTED_FAST0 | ACT_QUOTED_FAST1 => {
+                let fq = &m.fast_quoted[(act - ACT_QUOTED_FAST0) as usize];
+                let end = if fq.raw {
+                    let fe = scan_raw_quoted(src, i + 1, fq.quote_byte, fq.multiline);
+                    let kind = if fq.colon_key {
+                        quoted_colon_kind(src, fe, fq.emit)
+                    } else {
+                        fq.emit
+                    };
+                    e.emit(i, fe, kind);
+                    fe
+                } else {
+                    let q = fq.quote_byte;
+                    let stop = &fq.stop;
+                    let mut j = i + 1;
+                    while j < n && stop[src[j] as usize] == 0 {
+                        j += 1;
+                    }
+                    if j < n && src[j] == b'\\' {
+                        if !fq.colon_key && fq.escapes {
+                            scan_quoted_esc_tail(src_str, i, j, q, fq.multiline, fq.emit, e)
+                        } else {
+                            scan_quoted_non_raw(
+                                src_str,
+                                i,
+                                j,
+                                q,
+                                fq.multiline,
+                                fq.escapes,
+                                fq.colon_key,
+                                fq.emit,
+                                e,
+                            )
+                        }
+                    } else {
+                        let fe = if j < n && src[j] == q { j + 1 } else { j };
+                        let kind = if fq.colon_key {
+                            quoted_colon_kind(src, fe, fq.emit)
+                        } else {
+                            fq.emit
+                        };
+                        e.emit(i, fe, kind);
+                        fe
+                    }
+                };
+                i = end;
+                line_start = false;
+                if fq.trans.op != TR_STAY {
+                    mode = apply_trans(mode, &mut stack, &mut sp, fq.trans);
+                    m = &cm.modes[mode as usize];
+                }
+                continue;
+            }
+
+            ACT_LIT_GUARD => {
+                let lg = m.lit_guards[m.guard_chain[b as usize] as usize];
+                if i + 1 < n && has_bit(&lg.mask, src[i + 1]) {
+                    let mut matched = false;
+                    for &r_idx in m.chains[lg.chain_idx as usize] {
+                        if let Some((end, tr)) =
+                            exec_rule(src_str, i, line_start, &cm.rules[r_idx as usize], cm, e)
+                        {
+                            if end > i {
+                                i = end;
+                                line_start = false;
+                            }
+                            if tr.op != TR_STAY {
+                                mode = apply_trans(mode, &mut stack, &mut sp, tr);
+                                m = &cm.modes[mode as usize];
+                            }
+                            matched = true;
+                            break;
+                        }
+                    }
+                    if matched {
+                        continue;
+                    }
+                }
+                if lg.emit != TokenKind::Plain {
+                    e.emit(i, i + 1, lg.emit);
+                }
+                i += 1;
+                line_start = false;
+                if lg.trans.op != TR_STAY {
+                    mode = apply_trans(mode, &mut stack, &mut sp, lg.trans);
+                    m = &cm.modes[mode as usize];
+                }
+                continue;
+            }
+
+            ACT_EMIT_SINGLE_BASE..ACT_EMIT_TRANS_BASE => {
+                let start = i;
+                i += 1;
+                while i < n && m.action[src[i] as usize] == act {
+                    i += 1;
+                }
+                e.emit(start, i, token_kind(act - ACT_EMIT_SINGLE_BASE));
+                line_start = false;
+                continue;
+            }
+
+            ACT_EMIT_TRANS_BASE..ACT_DIRECT_BASE => {
+                let sl = m.fast_single[(act - ACT_EMIT_TRANS_BASE) as usize];
+                if sl.emit != TokenKind::Plain {
+                    e.emit(i, i + 1, sl.emit);
+                }
+                i += 1;
+                line_start = false;
+                if sl.trans.op != TR_STAY {
+                    mode = apply_trans(mode, &mut stack, &mut sp, sl.trans);
+                    m = &cm.modes[mode as usize];
+                }
+                continue;
+            }
+
+            _ => {}
+        }
+
+        let mut matched = false;
+        if act < ACT_CHAIN_BASE {
+            if let Some((end, tr)) = exec_rule(
+                src_str,
+                i,
+                line_start,
+                &cm.rules[(act - ACT_DIRECT_BASE) as usize],
+                cm,
+                e,
+            ) {
+                if end > i {
+                    i = end;
+                    line_start = false;
+                }
+                if tr.op != TR_STAY {
+                    mode = apply_trans(mode, &mut stack, &mut sp, tr);
+                    m = &cm.modes[mode as usize];
+                }
+                matched = true;
+            }
+        } else {
+            for &r_idx in m.chains[(act - ACT_CHAIN_BASE) as usize] {
+                if let Some((end, tr)) =
+                    exec_rule(src_str, i, line_start, &cm.rules[r_idx as usize], cm, e)
+                {
+                    if end > i {
+                        i = end;
+                        line_start = false;
+                    }
+                    if tr.op != TR_STAY {
+                        mode = apply_trans(mode, &mut stack, &mut sp, tr);
+                        m = &cm.modes[mode as usize];
+                    }
+                    matched = true;
+                    break;
+                }
+            }
+        }
+        if matched {
+            continue;
+        }
+
+        if m.default_tr.op == TR_POP_RECONSUME || m.default_tr.op == TR_SET_RECONSUME {
+            if m.default_tr.op == TR_SET_RECONSUME {
+                mode = m.default_tr.mode;
+            } else if sp > 0 {
+                sp -= 1;
+                mode = stack[sp];
+            } else {
+                mode = m.default_tr.mode;
+            }
+            m = &cm.modes[mode as usize];
+            continue;
+        }
+
+        if b == b'\n' {
+            if m.default_kind != TokenKind::Plain {
+                e.emit(i, i + 1, m.default_kind);
+            }
+            i += 1;
+            line_start = true;
+            if m.newline_tr.op != TR_STAY {
+                mode = apply_trans(mode, &mut stack, &mut sp, m.newline_tr);
+                m = &cm.modes[mode as usize];
+            }
+            continue;
+        }
+
+        if m.default_kind != TokenKind::Plain {
+            e.emit(i, i + 1, m.default_kind);
+        }
+        i += 1;
+        line_start = false;
+        if m.default_tr.op != TR_STAY {
+            mode = apply_trans(mode, &mut stack, &mut sp, m.default_tr);
+            m = &cm.modes[mode as usize];
+        }
+    }
+}

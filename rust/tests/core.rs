@@ -158,3 +158,16 @@ fn adversarial_inputs_all_languages() {
         }
     }
 }
+
+#[cfg(feature = "lang-js")]
+#[test]
+fn js_regex_highlights_without_registry() {
+    let src = "const re = /abc\\d+/gi;";
+    let toks = limn::tokenize(src, Some(limn::lang::js()), None);
+    let kinds: Vec<(&str, limn::TokenKind)> = toks.iter().map(|t| (t.text(src), t.kind)).collect();
+    assert!(kinds.contains(&("/", limn::TokenKind::Punctuation)));
+    assert!(kinds.contains(&("abc", limn::TokenKind::String)));
+    assert!(kinds.contains(&("\\d", limn::TokenKind::Escape)));
+    assert!(kinds.contains(&("+", limn::TokenKind::Operator)));
+    assert!(kinds.contains(&("gi", limn::TokenKind::Keyword)));
+}
