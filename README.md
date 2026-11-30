@@ -280,6 +280,18 @@ Token CSS class suffixes (`--limn-*` / `.limn-*`):
 
 </details>
 
+### How Languages Work
+
+All 59 languages and all language-detection rules live once as declarative specs under [`grammars/`](grammars). The compiler in [`compiler/`](compiler) turns them into compact bytecodes and pre-compiled 256-byte dispatch tables for every target, executed by a uniform, zero-dependency scanner VM with no handwritten per-language parsers.
+
+Adding a new language requires no runtime changes:
+
+1. Define a declarative `LangSpec` in [`grammars/`](grammars) (and optional detection rules in [`grammars/detect.ts`](grammars/detect.ts)).
+2. Run `just gen` to regenerate bytecode tables and registries for all targets.
+3. Add a golden fixture in [`fixtures/tokens/`](fixtures/tokens) and run `just check`.
+
+See [`docs/vm.md`](docs/vm.md) for the VM instruction set and wire format.
+
 ## Built-in Themes (26)
 
 | Family | Light | Dark |
@@ -305,26 +317,26 @@ Measured on AMD Ryzen 7 PRO 8840HS (Linux `7.3.6` x86_64) across four ~3-4 KB so
 
 | Target | `sample.go` | `sample.js` | `sample.rs` | `sample.json` |
 | --- | ---: | ---: | ---: | ---: |
-| Zig (`0.17.1`, `ReleaseFast`) | 689.04 MB/s | 409.41 MB/s | 595.00 MB/s | 915.29 MB/s |
-| Rust (`1.102.0-nightly`, `--release`) | 581.56 MB/s | 369.93 MB/s | 571.53 MB/s | 955.30 MB/s |
-| Go (`go1.27.3`) | 501.12 MB/s | 350.58 MB/s | 451.02 MB/s | 769.45 MB/s |
-| JS / TS (`Node.js v24.22.2`) | 112.90 MB/s | 53.18 MB/s | 87.56 MB/s | 168.45 MB/s |
+| Zig (`0.17.1`, `ReleaseFast`) | 744.44 MB/s | 366.19 MB/s | 591.54 MB/s | 1042.47 MB/s |
+| Rust (`1.102.0-nightly`, `--release`) | 705.09 MB/s | 367.08 MB/s | 606.28 MB/s | 931.80 MB/s |
+| Go (`go1.27.3`) | 593.02 MB/s | 291.42 MB/s | 488.65 MB/s | 739.34 MB/s |
+| JS / TS (`Node.js v24.22.2`) | 155.66 MB/s | 66.94 MB/s | 111.19 MB/s | 158.43 MB/s |
 
 ### End-to-End HTML Highlighting vs. Ecosystem Libraries
 
 | Ecosystem | Library | `sample.go` | `sample.js` | `sample.rs` | `sample.json` | Speedup |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
-| Go | **limn** | **192.70 MB/s** | **154.47 MB/s** | **171.46 MB/s** | **222.62 MB/s** | baseline |
-| Go | Chroma (`v2.27.0`) | 0.91 MB/s | 1.03 MB/s | 0.82 MB/s | 2.59 MB/s | 86x to 212x slower |
-| Rust | **limn** | **258.65 MB/s** | **186.03 MB/s** | **236.60 MB/s** | **330.63 MB/s** | baseline |
-| Rust | syntect (`5.3.0`, `onig`) | 2.39 MB/s | 0.94 MB/s | 1.86 MB/s | 4.50 MB/s | 73x to 198x slower |
-| Node.js | **limn** | **70.08 MB/s** | **28.76 MB/s** | **61.48 MB/s** | **90.32 MB/s** | baseline |
-| Node.js | Prism (`1.30.0`) | 14.75 MB/s | 5.47 MB/s | 9.85 MB/s | 14.70 MB/s | 4.8x to 6.2x slower |
-| Node.js | highlight.js (`11.12.0`) | 13.50 MB/s | 3.26 MB/s | 9.42 MB/s | 3.54 MB/s | 5.2x to 25.5x slower |
-| Node.js | Shiki (`4.6.0`) | 0.58 MB/s | 0.43 MB/s | 0.63 MB/s | 1.40 MB/s | 65x to 121x slower |
+| Go | **limn** | **195.81 MB/s** | **140.61 MB/s** | **182.04 MB/s** | **223.23 MB/s** | baseline |
+| Go | Chroma (`v2.27.0`) | 1.02 MB/s | 1.20 MB/s | 0.95 MB/s | 2.99 MB/s | 75x to 192x slower |
+| Rust | **limn** | **282.16 MB/s** | **192.72 MB/s** | **242.79 MB/s** | **331.27 MB/s** | baseline |
+| Rust | syntect (`5.3.0`, `onig`) | 2.54 MB/s | 1.02 MB/s | 2.05 MB/s | 5.00 MB/s | 66x to 189x slower |
+| Node.js | **limn** | **87.28 MB/s** | **48.08 MB/s** | **70.28 MB/s** | **91.01 MB/s** | baseline |
+| Node.js | Prism (`1.30.0`) | 16.81 MB/s | 6.08 MB/s | 10.97 MB/s | 16.96 MB/s | 5.2x to 7.9x slower |
+| Node.js | highlight.js (`11.12.0`) | 15.08 MB/s | 3.40 MB/s | 10.39 MB/s | 4.19 MB/s | 5.8x to 21.7x slower |
+| Node.js | Shiki (`4.6.0`) | 0.68 MB/s | 0.49 MB/s | 0.72 MB/s | 1.56 MB/s | 58x to 128x slower |
 
 - **Methodology:** All grammars, themes, and highlighters are initialized once before warmup (`8` iterations) and timed over at least `500 ms` per case (`bench/go`, `bench/rust`, `bench/js`, `bench/zig`). `limn`, Chroma, syntect, and Shiki emit inline styles (no line numbers); Prism and highlight.js emit CSS class spans.
-- **Fairness note:** `limn` uses hand-written lexical scanners for speed and zero dependencies, whereas TextMate engines such as `syntect` and `Shiki` evaluate full TextMate scopes at higher startup and runtime cost.
+- **Fairness note:** `limn` compiles declarative language specs into compact bytecode tables executed by a zero-dependency lexical scanner VM (see [`docs/vm.md`](docs/vm.md)), whereas TextMate engines such as `syntect` and `Shiki` evaluate full TextMate scopes at higher startup and runtime cost.
 - **Reproduce:** Install the JS comparison dependencies (`cd bench/js && npm install`, or `bun install`) and run `just bench-compare`. Run `just bench` for per-target microbenchmarks.
 
 ## Scope
