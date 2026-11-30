@@ -3,9 +3,9 @@ use super::{
     PAT_OP_CHOICE, PAT_OP_CLASS, PAT_OP_COMMIT, PAT_OP_EMBED, PAT_OP_EMIT, PAT_OP_EMIT_TABLE,
     PAT_OP_JUMP, PAT_OP_LINE_CONT_LIMIT, PAT_OP_LIT, PAT_OP_LIT_FOLD, PAT_OP_LOOK, PAT_OP_MARK,
     PAT_OP_NOT_CLASS, PAT_OP_NOT_IN_LINE, PAT_OP_RET, PAT_OP_SCAN_CAP_CLOSE, PAT_OP_SCAN_ESCAPE,
-    PAT_OP_SET_LIMIT, PAT_OP_SKIP_TO_LIMIT, PAT_OP_SPAN, PAT_OP_SPAN_NOT, PAT_OP_STD_NUM,
-    PAT_OP_TABLE_BRANCH, PAT_OP_UNTIL, find_nl, has_bit, is_word_space, match_prefix,
-    skip_utf8_char, token_kind,
+    PAT_OP_SCAN_INDENT_BLOCK, PAT_OP_SET_LIMIT, PAT_OP_SKIP_TO_LIMIT, PAT_OP_SPAN, PAT_OP_SPAN_NOT,
+    PAT_OP_STD_NUM, PAT_OP_TABLE_BRANCH, PAT_OP_UNTIL, find_nl, has_bit, is_word_space,
+    match_prefix, skip_utf8_char, token_kind,
 };
 use crate::cursor::{
     Cursor, emit_comment_with_todo, find_byte, find_bytes, is_digit, scan_escape, scan_number,
@@ -754,6 +754,101 @@ pub(super) fn run_pat(
             }
 
             PAT_OP_SKIP_TO_LIMIT => cur = limit,
+
+            PAT_OP_SCAN_INDENT_BLOCK => {
+                let start_slot = code[pc] as usize;
+                let end_slot = code[pc + 1] as usize;
+                pc += 2;
+                let mut hdr_end = cur;
+                if hdr_end > 0 && src[hdr_end - 1] == b'\n' {
+                    hdr_end -= 1;
+                }
+                let mut hdr_start = hdr_end;
+                while hdr_start > 0 && src[hdr_start - 1] != b'\n' {
+                    hdr_start -= 1;
+                }
+                let mut parent_indent = 0usize;
+                while hdr_start + parent_indent < hdr_end && src[hdr_start + parent_indent] == b' '
+                {
+                    parent_indent += 1;
+                }
+                while hdr_start + parent_indent + 1 < hdr_end
+                    && src[hdr_start + parent_indent] == b'-'
+                    && src[hdr_start + parent_indent + 1] == b' '
+                {
+                    let mut q = hdr_start + parent_indent + 1;
+                    while q < hdr_end && src[q] == b' ' {
+                        q += 1;
+                    }
+                    if q < hdr_end && src[q] != b'|' && src[q] != b'>' {
+                        parent_indent = q - hdr_start;
+                    } else {
+                        break;
+                    }
+                }
+                let mut min_indent: Option<usize> = if cap_end == cap_start + 1
+                    && src[cap_start].is_ascii_digit()
+                    && src[cap_start] != b'0'
+                {
+                    Some(parent_indent + (src[cap_start] - b'0') as usize)
+                } else {
+                    None
+                };
+                let mut first_start: Option<usize> = None;
+                let mut last_content_end = cur;
+                let mut pos = cur;
+                while pos < limit {
+                    let le = find_nl(src, pos, limit);
+                    let mut indent = 0usize;
+                    while pos + indent < le && src[pos + indent] == b' ' {
+                        indent += 1;
+                    }
+                    let mut k = pos + indent;
+                    while k < le && matches!(src[k], b' ' | b'\t' | b'\r') {
+                        k += 1;
+                    }
+                    if k == le {
+                        if le == limit {
+                            break;
+                        }
+                        pos = le + 1;
+                        continue;
+                    }
+                    let req = match min_indent {
+                        Some(v) => v,
+                        None => {
+                            if indent <= parent_indent {
+                                break;
+                            }
+                            min_indent = Some(indent);
+                            indent
+                        }
+                    };
+                    if indent < req {
+                        break;
+                    }
+                    let mut content_end = le;
+                    if content_end > pos && src[content_end - 1] == b'\r' {
+                        content_end -= 1;
+                    }
+                    if first_start.is_none() {
+                        first_start = Some(pos + indent);
+                    }
+                    last_content_end = content_end;
+                    if le == limit {
+                        break;
+                    }
+                    pos = le + 1;
+                }
+                if let Some(fs) = first_start {
+                    marks[start_slot] = fs;
+                    marks[end_slot] = last_content_end;
+                    cur = last_content_end;
+                } else {
+                    marks[start_slot] = cur;
+                    marks[end_slot] = cur;
+                }
+            }
 
             _ => return None,
         }

@@ -60,6 +60,7 @@ const PAT_OP_NOT_IN_LINE: u8 = 24;
 const PAT_OP_SKIP_TO_LIMIT: u8 = 25;
 const PAT_OP_SCAN_ESCAPE: u8 = 26;
 const PAT_OP_EMIT_TABLE: u8 = 27;
+const PAT_OP_SCAN_INDENT_BLOCK: u8 = 28;
 
 const CC_ALPHA: u8 = 1 << 0;
 const CC_DIGIT: u8 = 1 << 1;

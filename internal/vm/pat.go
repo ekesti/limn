@@ -696,6 +696,91 @@ func runPat(src string, startPos, limit, capStart, capEnd int, startOff uint16, 
 		case patOpSkipToLimit:
 			cur = limit
 			continue
+
+		case patOpScanIndentBlock:
+			startSlot := code[pc]
+			endSlot := code[pc+1]
+			pc += 2
+			hdrEnd := cur
+			if hdrEnd > 0 && src[hdrEnd-1] == '\n' {
+				hdrEnd--
+			}
+			hdrStart := hdrEnd
+			for hdrStart > 0 && src[hdrStart-1] != '\n' {
+				hdrStart--
+			}
+			parentIndent := 0
+			for hdrStart+parentIndent < hdrEnd && src[hdrStart+parentIndent] == ' ' {
+				parentIndent++
+			}
+			for hdrStart+parentIndent+1 < hdrEnd && src[hdrStart+parentIndent] == '-' && src[hdrStart+parentIndent+1] == ' ' {
+				q := hdrStart + parentIndent + 1
+				for q < hdrEnd && src[q] == ' ' {
+					q++
+				}
+				if q < hdrEnd && src[q] != '|' && src[q] != '>' {
+					parentIndent = q - hdrStart
+				} else {
+					break
+				}
+			}
+			minIndent := -1
+			if capEnd == capStart+1 && src[capStart] >= '1' && src[capStart] <= '9' {
+				minIndent = parentIndent + int(src[capStart]-'0')
+			}
+			firstStart := -1
+			lastContentEnd := cur
+			pos := cur
+			for pos < limit {
+				le := limit
+				if nl := strings.IndexByte(src[pos:limit], '\n'); nl >= 0 {
+					le = pos + nl
+				}
+				indent := 0
+				for pos+indent < le && src[pos+indent] == ' ' {
+					indent++
+				}
+				k := pos + indent
+				for k < le && (src[k] == ' ' || src[k] == '\t' || src[k] == '\r') {
+					k++
+				}
+				if k == le {
+					if le == limit {
+						break
+					}
+					pos = le + 1
+					continue
+				}
+				if minIndent < 0 {
+					if indent <= parentIndent {
+						break
+					}
+					minIndent = indent
+				} else if indent < minIndent {
+					break
+				}
+				contentEnd := le
+				if contentEnd > pos && src[contentEnd-1] == '\r' {
+					contentEnd--
+				}
+				if firstStart < 0 {
+					firstStart = pos + indent
+				}
+				lastContentEnd = contentEnd
+				if le == limit {
+					break
+				}
+				pos = le + 1
+			}
+			if firstStart < 0 {
+				marks[startSlot] = cur
+				marks[endSlot] = cur
+			} else {
+				marks[startSlot] = firstStart
+				marks[endSlot] = lastContentEnd
+				cur = lastContentEnd
+			}
+			continue
 		}
 
 	doFail:

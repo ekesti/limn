@@ -81,8 +81,9 @@ const (
 	patOpStdNum        uint8 = 23
 	patOpNotInLine     uint8 = 24
 	patOpSkipToLimit   uint8 = 25
-	patOpScanEscape    uint8 = 26
-	patOpEmitTable     uint8 = 27
+	patOpScanEscape      uint8 = 26
+	patOpEmitTable       uint8 = 27
+	patOpScanIndentBlock uint8 = 28
 )
 
 const (

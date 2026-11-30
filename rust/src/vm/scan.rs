@@ -188,7 +188,7 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                             exec_rule(src_str, i, line_start, &cm.rules[r_idx as usize], cm, e)
                         {
                             i = end;
-                            line_start = false;
+                            line_start = end > 0 && src[end - 1] == b'\n';
                             if tr.op != TR_STAY {
                                 mode = apply_trans(mode, &mut stack, &mut sp, tr);
                                 m = &cm.modes[mode as usize];
@@ -375,7 +375,7 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                         {
                             if end > i {
                                 i = end;
-                                line_start = false;
+                                line_start = src[end - 1] == b'\n';
                             }
                             if tr.op != TR_STAY {
                                 mode = apply_trans(mode, &mut stack, &mut sp, tr);
@@ -441,7 +441,7 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
             ) {
                 if end > i {
                     i = end;
-                    line_start = false;
+                    line_start = src[end - 1] == b'\n';
                 }
                 if tr.op != TR_STAY {
                     mode = apply_trans(mode, &mut stack, &mut sp, tr);
@@ -456,7 +456,7 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                 {
                     if end > i {
                         i = end;
-                        line_start = false;
+                        line_start = src[end - 1] == b'\n';
                     }
                     if tr.op != TR_STAY {
                         mode = apply_trans(mode, &mut stack, &mut sp, tr);

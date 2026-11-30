@@ -66,6 +66,7 @@ export const PAT_OP_NOT_IN_LINE = 24;
 export const PAT_OP_SKIP_TO_LIMIT = 25;
 export const PAT_OP_SCAN_ESCAPE = 26;
 export const PAT_OP_EMIT_TABLE = 27;
+export const PAT_OP_SCAN_INDENT_BLOCK = 28;
 
 export const CC_ALPHA = 1 << 0;
 export const CC_DIGIT = 1 << 1;

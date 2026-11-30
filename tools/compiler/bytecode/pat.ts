@@ -218,6 +218,9 @@ function emitNode(node: PatNode, ctx: PatCompileCtx): void {
     case "skipToLimit":
       buf.push(PatOp.SkipToLimit);
       break;
+    case "scanIndentBlock":
+      buf.push(PatOp.ScanIndentBlock, node.bodyStartSlot, node.bodyEndSlot);
+      break;
   }
 }
 

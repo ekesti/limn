@@ -184,7 +184,7 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
                     for (m.chains[m.guard_chain[b]]) |r_idx| {
                         if (execRule(src, i, line_start, &cm.rules[r_idx], cm, e)) |res| {
                             i = res.end;
-                            line_start = false;
+                            line_start = res.end > 0 and src[res.end - 1] == '\n';
                             if (res.tr.op != tr_stay) {
                                 mode = applyTrans(mode, &stack, &sp, res.tr);
                                 m = &cm.modes[mode];
@@ -320,7 +320,7 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
                         if (execRule(src, i, line_start, &cm.rules[r_idx], cm, e)) |res| {
                             if (res.end > i) {
                                 i = res.end;
-                                line_start = false;
+                                line_start = src[res.end - 1] == '\n';
                             }
                             if (res.tr.op != tr_stay) {
                                 mode = applyTrans(mode, &stack, &sp, res.tr);
@@ -371,7 +371,7 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
             if (execRule(src, i, line_start, &cm.rules[act - act_direct_base], cm, e)) |res| {
                 if (res.end > i) {
                     i = res.end;
-                    line_start = false;
+                    line_start = src[res.end - 1] == '\n';
                 }
                 if (res.tr.op != tr_stay) {
                     mode = applyTrans(mode, &stack, &sp, res.tr);
@@ -384,7 +384,7 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
                 if (execRule(src, i, line_start, &cm.rules[r_idx], cm, e)) |res| {
                     if (res.end > i) {
                         i = res.end;
-                        line_start = false;
+                        line_start = src[res.end - 1] == '\n';
                     }
                     if (res.tr.op != tr_stay) {
                         mode = applyTrans(mode, &stack, &sp, res.tr);

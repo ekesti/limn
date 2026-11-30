@@ -430,8 +430,11 @@ export const CONFIG_LANGS: readonly LangSpec[] = [
             pat.seq(
               pat.mark(0),
               pat.bytes("|>"),
-              pat.opt(pat.bytes("-+123456789")),
-              pat.opt(pat.bytes("-+123456789")),
+              pat.choice(
+                pat.seq(pat.capRun("123456789", 1, 1), pat.opt(pat.bytes("-+"))),
+                pat.seq(pat.bytes("-+"), pat.opt(pat.capRun("123456789", 1, 1))),
+                pat.seq(),
+              ),
               pat.mark(1),
               pat.spanBytes(" \t"),
               pat.emit(0, 1, "oper"),
@@ -444,62 +447,17 @@ export const CONFIG_LANGS: readonly LangSpec[] = [
                   pat.emit(2, 3, "cmnt", { todo: true }),
                 ),
               ),
+              pat.opt(pat.lit("\r")),
               pat.lit("\n"),
+              pat.scanIndentBlock(4, 5),
+              pat.emit(4, 5, "str"),
             ),
-            { boundaryBytes: " \t\n:", trans: tr.set("blockStart") },
+            { boundaryBytes: " \t\n:", trans: tr.set("lineStart") },
           ),
           lit(["|", ">"], "oper", undefined, { boundaryBytes: " \t\n:" }),
           yamlValRule(" \t\n\r", ""),
         ],
       },
-      {
-        name: "blockStart",
-        defaultTrans: tr.setReconsume("lineStart"),
-        rules: [
-          patRule(
-            { firstBytes: " \t\r\n" },
-            pat.seq(pat.spanBytes(" \t\r"), pat.lit("\n")),
-          ),
-          ...[12, 10, 8, 7, 6, 5, 4, 3, 2, 1].map((k) =>
-            patRule(
-              { firstBytes: " " },
-              pat.seq(
-                pat.lit(" ".repeat(k)),
-                ...(k === 12
-                  ? [pat.spanBytes(" "), pat.notLook(pat.bytes("\r\n"))]
-                  : [pat.notLook(pat.bytes(" \r\n"))]),
-                pat.mark(0),
-                pat.spanNot("\n"),
-                pat.mark(1),
-                pat.opt(pat.lit("\n")),
-                pat.emit(0, 1, "str"),
-              ),
-              { trans: tr.set(`blockBody_${k}`) },
-            ),
-          ),
-        ],
-      },
-      ...[12, 10, 8, 7, 6, 5, 4, 3, 2, 1].map((k) => ({
-        name: `blockBody_${k}`,
-        defaultTrans: tr.setReconsume("lineStart"),
-        rules: [
-          patRule(
-            { firstBytes: " " },
-            pat.seq(
-              pat.lit(" ".repeat(k)),
-              pat.mark(0),
-              pat.spanNot("\n"),
-              pat.mark(1),
-              pat.opt(pat.lit("\n")),
-              pat.emit(0, 1, "str"),
-            ),
-          ),
-          patRule(
-            { firstBytes: " \t\r\n" },
-            pat.seq(pat.spanBytes(" \t\r"), pat.lit("\n")),
-          ),
-        ],
-      })),
       {
         name: "flow",
         skipSpaces: true,

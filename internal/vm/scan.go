@@ -174,7 +174,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 				for _, rIdx := range m.chains[m.guardChain[b]] {
 					if end, tr, ok := execRule(src, i, lineStart, &cm.rules[rIdx], cm, e); ok {
 						i = end
-						lineStart = false
+						lineStart = end > 0 && src[end-1] == '\n'
 						if tr.op != trStay {
 							mode = applyTrans(mode, &stack, &sp, tr)
 							m = &cm.modes[mode]
@@ -337,7 +337,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 					if end, tr, ok := execRule(src, i, lineStart, &cm.rules[rIdx], cm, e); ok {
 						if end > i {
 							i = end
-							lineStart = false
+							lineStart = src[end-1] == '\n'
 						}
 						if tr.op != trStay {
 							mode = applyTrans(mode, &stack, &sp, tr)
@@ -392,7 +392,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 			if end, tr, ok := execRule(src, i, lineStart, &cm.rules[act-actDirectBase], cm, e); ok {
 				if end > i {
 					i = end
-					lineStart = false
+					lineStart = src[end-1] == '\n'
 				}
 				if tr.op != trStay {
 					mode = applyTrans(mode, &stack, &sp, tr)
@@ -405,7 +405,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 				if end, tr, ok := execRule(src, i, lineStart, &cm.rules[rIdx], cm, e); ok {
 					if end > i {
 						i = end
-						lineStart = false
+						lineStart = src[end-1] == '\n'
 					}
 					if tr.op != trStay {
 						mode = applyTrans(mode, &stack, &sp, tr)

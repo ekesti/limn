@@ -32,6 +32,7 @@ const pat_op_not_in_line = fmt.pat_op_not_in_line;
 const pat_op_ret = fmt.pat_op_ret;
 const pat_op_scan_cap_close = fmt.pat_op_scan_cap_close;
 const pat_op_scan_escape = fmt.pat_op_scan_escape;
+const pat_op_scan_indent_block = fmt.pat_op_scan_indent_block;
 const pat_op_set_limit = fmt.pat_op_set_limit;
 const pat_op_skip_to_limit = fmt.pat_op_skip_to_limit;
 const pat_op_span = fmt.pat_op_span;
@@ -673,6 +674,71 @@ pub fn runPat(
             },
 
             pat_op_skip_to_limit => cur = limit,
+
+            pat_op_scan_indent_block => {
+                const start_slot = code[pc];
+                const end_slot = code[pc + 1];
+                pc += 2;
+                var hdr_end = cur;
+                if (hdr_end > 0 and src[hdr_end - 1] == '\n') hdr_end -= 1;
+                var hdr_start = hdr_end;
+                while (hdr_start > 0 and src[hdr_start - 1] != '\n') hdr_start -= 1;
+                var parent_indent: usize = 0;
+                while (hdr_start + parent_indent < hdr_end and src[hdr_start + parent_indent] == ' ') {
+                    parent_indent += 1;
+                }
+                while (hdr_start + parent_indent + 1 < hdr_end and
+                    src[hdr_start + parent_indent] == '-' and
+                    src[hdr_start + parent_indent + 1] == ' ')
+                {
+                    var q = hdr_start + parent_indent + 1;
+                    while (q < hdr_end and src[q] == ' ') q += 1;
+                    if (q < hdr_end and src[q] != '|' and src[q] != '>') {
+                        parent_indent = q - hdr_start;
+                    } else {
+                        break;
+                    }
+                }
+                var min_indent: ?usize = null;
+                if (cap_end == cap_start + 1 and src[cap_start] >= '1' and src[cap_start] <= '9') {
+                    min_indent = parent_indent + (src[cap_start] - '0');
+                }
+                var first_start: ?usize = null;
+                var last_content_end = cur;
+                var pos = cur;
+                while (pos < limit) {
+                    const le = findNL(src, pos, limit);
+                    var indent: usize = 0;
+                    while (pos + indent < le and src[pos + indent] == ' ') indent += 1;
+                    var k = pos + indent;
+                    while (k < le and (src[k] == ' ' or src[k] == '\t' or src[k] == '\r')) k += 1;
+                    if (k == le) {
+                        if (le == limit) break;
+                        pos = le + 1;
+                        continue;
+                    }
+                    if (min_indent == null) {
+                        if (indent <= parent_indent) break;
+                        min_indent = indent;
+                    } else if (indent < min_indent.?) {
+                        break;
+                    }
+                    var content_end = le;
+                    if (content_end > pos and src[content_end - 1] == '\r') content_end -= 1;
+                    if (first_start == null) first_start = pos + indent;
+                    last_content_end = content_end;
+                    if (le == limit) break;
+                    pos = le + 1;
+                }
+                if (first_start) |fs| {
+                    marks[start_slot] = fs;
+                    marks[end_slot] = last_content_end;
+                    cur = last_content_end;
+                } else {
+                    marks[start_slot] = cur;
+                    marks[end_slot] = cur;
+                }
+            },
 
             else => return null,
         }

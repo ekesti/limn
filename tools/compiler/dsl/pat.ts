@@ -31,6 +31,7 @@ export enum PatOp {
   SkipToLimit = 25, // cur = limit
   ScanEscape = 26, // cursor.ScanEscape
   EmitTable = 27, // slotA, slotB, lookupA, lookupB, tableIdx, fallbackKind, flags(1=trimRight, 2=requireHit)
+  ScanIndentBlock = 28, // bodyStartSlot, bodyEndSlot
 }
 
 export type PatAssertKind = 0 | 1 | 2 | 3 | 4 | 5;
@@ -130,7 +131,12 @@ export type PatNode =
   | { readonly p: "stdNum" }
   | { readonly p: "scanEscape" }
   | { readonly p: "notInLine"; readonly byte: string }
-  | { readonly p: "skipToLimit" };
+  | { readonly p: "skipToLimit" }
+  | {
+      readonly p: "scanIndentBlock";
+      readonly bodyStartSlot: number;
+      readonly bodyEndSlot: number;
+    };
 
 export const pat = {
   lit: (s: string, fold?: boolean): PatNode => ({ p: "lit", s, fold }),
@@ -307,6 +313,11 @@ export const pat = {
   scanEscape: (): PatNode => ({ p: "scanEscape" }),
   notInLine: (byte: string): PatNode => ({ p: "notInLine", byte }),
   skipToLimit: (): PatNode => ({ p: "skipToLimit" }),
+  scanIndentBlock: (bodyStartSlot: number, bodyEndSlot: number): PatNode => ({
+    p: "scanIndentBlock",
+    bodyStartSlot,
+    bodyEndSlot,
+  }),
   /** Match body and emit [0..1] as kind. */
   token: (
     body: PatNode,

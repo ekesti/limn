@@ -215,7 +215,7 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
           for (let ci = 0; ci < chain.length; ci++) {
             if (execRule(src, i, lineStart, cm.rules[chain[ci]!]!, cm, e)) {
               i = execRes.end;
-              lineStart = false;
+              lineStart = execRes.end > 0 && src.charCodeAt(execRes.end - 1) === 10;
               if (execRes.tr.op !== TR_STAY) {
                 const p = applyTransPacked(mode, stack, stackBase, sp, execRes.tr);
                 mode = p & 0xff;
@@ -397,7 +397,7 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
             if (execRule(src, i, lineStart, cm.rules[chain[ci]!]!, cm, e)) {
               if (execRes.end > i) {
                 i = execRes.end;
-                lineStart = false;
+                lineStart = src.charCodeAt(execRes.end - 1) === 10;
               }
               if (execRes.tr.op !== TR_STAY) {
                 const p = applyTransPacked(mode, stack, stackBase, sp, execRes.tr);
@@ -456,7 +456,7 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
       if (execRule(src, i, lineStart, cm.rules[act - ACT_DIRECT_BASE]!, cm, e)) {
         if (execRes.end > i) {
           i = execRes.end;
-          lineStart = false;
+          lineStart = src.charCodeAt(execRes.end - 1) === 10;
         }
         if (execRes.tr.op !== TR_STAY) {
           const p = applyTransPacked(mode, stack, stackBase, sp, execRes.tr);
@@ -472,7 +472,7 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
         if (execRule(src, i, lineStart, cm.rules[chain[ci]!]!, cm, e)) {
           if (execRes.end > i) {
             i = execRes.end;
-            lineStart = false;
+            lineStart = src.charCodeAt(execRes.end - 1) === 10;
           }
           if (execRes.tr.op !== TR_STAY) {
             const p = applyTransPacked(mode, stack, stackBase, sp, execRes.tr);

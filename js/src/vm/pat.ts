@@ -28,6 +28,7 @@ import {
   PAT_OP_RET,
   PAT_OP_SCAN_CAP_CLOSE,
   PAT_OP_SCAN_ESCAPE,
+  PAT_OP_SCAN_INDENT_BLOCK,
   PAT_OP_SET_LIMIT,
   PAT_OP_SKIP_TO_LIMIT,
   PAT_OP_SPAN,
@@ -693,6 +694,78 @@ export function runPat(
       case PAT_OP_SKIP_TO_LIMIT:
         cur = limit;
         break;
+
+      case PAT_OP_SCAN_INDENT_BLOCK: {
+        const startSlot = code[pc++]!;
+        const endSlot = code[pc++]!;
+        let hdrEnd = cur;
+        if (hdrEnd > 0 && src.charCodeAt(hdrEnd - 1) === 10) hdrEnd--;
+        let hdrStart = hdrEnd;
+        while (hdrStart > 0 && src.charCodeAt(hdrStart - 1) !== 10) hdrStart--;
+        let parentIndent = 0;
+        while (hdrStart + parentIndent < hdrEnd && src.charCodeAt(hdrStart + parentIndent) === 32) {
+          parentIndent++;
+        }
+        while (
+          hdrStart + parentIndent + 1 < hdrEnd &&
+          src.charCodeAt(hdrStart + parentIndent) === 45 &&
+          src.charCodeAt(hdrStart + parentIndent + 1) === 32
+        ) {
+          let q = hdrStart + parentIndent + 1;
+          while (q < hdrEnd && src.charCodeAt(q) === 32) q++;
+          if (q < hdrEnd && src.charCodeAt(q) !== 124 && src.charCodeAt(q) !== 62) {
+            parentIndent = q - hdrStart;
+          } else {
+            break;
+          }
+        }
+        let minIndent = -1;
+        if (capEnd === capStart + 1) {
+          const d = src.charCodeAt(capStart);
+          if (d >= 49 && d <= 57) minIndent = parentIndent + (d - 48);
+        }
+        let firstStart = -1;
+        let lastContentEnd = cur;
+        let pos = cur;
+        while (pos < limit) {
+          const nl = src.indexOf("\n", pos);
+          const le = nl >= 0 && nl < limit ? nl : limit;
+          let indent = 0;
+          while (pos + indent < le && src.charCodeAt(pos + indent) === 32) indent++;
+          let k = pos + indent;
+          while (k < le) {
+            const ch = src.charCodeAt(k);
+            if (ch !== 32 && ch !== 9 && ch !== 13) break;
+            k++;
+          }
+          if (k === le) {
+            if (le === limit) break;
+            pos = le + 1;
+            continue;
+          }
+          if (minIndent < 0) {
+            if (indent <= parentIndent) break;
+            minIndent = indent;
+          } else if (indent < minIndent) {
+            break;
+          }
+          let contentEnd = le;
+          if (contentEnd > pos && src.charCodeAt(contentEnd - 1) === 13) contentEnd--;
+          if (firstStart < 0) firstStart = pos + indent;
+          lastContentEnd = contentEnd;
+          if (le === limit) break;
+          pos = le + 1;
+        }
+        if (firstStart < 0) {
+          marks[base + startSlot] = cur;
+          marks[base + endSlot] = cur;
+        } else {
+          marks[base + startSlot] = firstStart;
+          marks[base + endSlot] = lastContentEnd;
+          cur = lastContentEnd;
+        }
+        break;
+      }
 
       default:
         if (usePool) patDepth--;

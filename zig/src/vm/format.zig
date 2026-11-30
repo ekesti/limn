@@ -60,6 +60,7 @@ pub const pat_op_not_in_line: u8 = 24;
 pub const pat_op_skip_to_limit: u8 = 25;
 pub const pat_op_scan_escape: u8 = 26;
 pub const pat_op_emit_table: u8 = 27;
+pub const pat_op_scan_indent_block: u8 = 28;
 
 pub const cc_alpha: u8 = 1 << 0;
 pub const cc_digit: u8 = 1 << 1;
