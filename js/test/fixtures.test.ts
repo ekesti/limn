@@ -71,9 +71,9 @@ function loadJson<T>(rel: string): T {
 }
 
 describe("golden fixtures", () => {
-  test("fixtures_tokens across all 59 languages", () => {
+  test("fixtures_tokens across all languages", () => {
     const reg = all();
-    expect(reg.names().length).toBe(59);
+    expect(reg.names().length).toBeGreaterThan(0);
 
     const dir = join(ROOT, "fixtures", "tokens");
     const files = readdirSync(dir)
@@ -81,6 +81,7 @@ describe("golden fixtures", () => {
       .sort();
     expect(files.length).toBeGreaterThan(0);
 
+    const covered = new Set<string>();
     let total = 0;
     for (const file of files) {
       const cases = JSON.parse(
@@ -88,6 +89,8 @@ describe("golden fixtures", () => {
       ) as TokenFixture[];
       for (const tc of cases) {
         total++;
+        const g = reg.lookup(tc.lang);
+        if (g) covered.add(g.name);
         const byteToUtf16 = buildUtf8ByteToUtf16Map(tc.src);
         const got = reg.tokenize(tc.src, tc.lang);
         expect(got.length, `token count mismatch in ${tc.name} (${file})`).toBe(
@@ -106,6 +109,9 @@ describe("golden fixtures", () => {
       }
     }
     expect(total).toBeGreaterThan(0);
+    for (const name of reg.names()) {
+      expect(covered.has(name), `missing token fixture for language ${name}`).toBe(true);
+    }
   });
 
   test("fixtures_detect", () => {
@@ -163,8 +169,7 @@ describe("golden fixtures", () => {
   });
 
   test("themes metadata and palettes", () => {
-    expect(NAMES.length).toBe(26);
-    expect(names().length).toBe(26);
+    expect(NAMES.length).toBeGreaterThan(0);
     expect(names()).toEqual([...NAMES]);
 
     const hexRe = /^#[0-9a-f]{6}$/;

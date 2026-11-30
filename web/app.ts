@@ -1015,6 +1015,8 @@ clearBtn.addEventListener("click", () => {
 
 /* Init */
 brandMeta.textContent = `${allLangs.length} langs / ${allThemes.length} themes`;
+langSearch.placeholder = `Search ${allLangs.length} languages...`;
+themeSearch.placeholder = `Search ${allThemes.length} themes...`;
 
 let initTheme = undefinedTheme;
 try {

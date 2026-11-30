@@ -11,8 +11,8 @@ import (
 
 func TestAllThemes(t *testing.T) {
 	names := theme.Names()
-	if len(names) != 26 {
-		t.Fatalf("len(theme.Names()) = %d, want 26", len(names))
+	if len(names) == 0 {
+		t.Fatal("theme.Names() returned empty list")
 	}
 	if !slices.IsSorted(names) {
 		t.Fatalf("theme.Names() is not sorted: %v", names)

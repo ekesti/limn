@@ -114,11 +114,11 @@ test "splitLines handles single multi-line and empty inputs" {
     try std.testing.expectEqual(@as(usize, 0), lines.lines[3].len);
 }
 
-test "adversarial inputs preserve contiguous coverage across all 59 languages" {
+test "adversarial inputs preserve contiguous coverage across all languages" {
     const alloc = std.testing.allocator;
     const reg = limn.lang.all();
-    try std.testing.expectEqual(@as(usize, 59), limn.lang.names.len);
-    try std.testing.expectEqual(@as(usize, 59), reg.names().len);
+    try std.testing.expect(limn.lang.names.len > 0);
+    try std.testing.expectEqual(limn.lang.names.len, reg.names().len);
 
     const inputs = [_][]const u8{
         "",

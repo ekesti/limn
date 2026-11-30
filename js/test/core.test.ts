@@ -214,7 +214,7 @@ describe("core runtime", () => {
     expect(tokenize("", undefined, undefined)).toEqual([]);
   });
 
-  test("adversarial inputs across all 59 languages", () => {
+  test("adversarial inputs across all languages", () => {
     const reg = all();
     const longNest = `${"${".repeat(40)}1${"}".repeat(40)}`;
     const adversarial = [

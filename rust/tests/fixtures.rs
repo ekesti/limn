@@ -256,9 +256,11 @@ fn opt_bool(obj: &HashMap<String, Json>, key: &str) -> bool {
 #[test]
 fn fixtures_tokens() {
     let reg = lang::all();
-    assert_eq!(reg.names().len(), 59);
+    assert!(!reg.names().is_empty());
 
     let files = list_token_fixture_files();
+    assert!(!files.is_empty());
+    let mut covered = std::collections::BTreeSet::new();
     let mut total = 0usize;
 
     for path in files {
@@ -270,6 +272,9 @@ fn fixtures_tokens() {
             let lang_name = obj["lang"].as_str();
             let src = obj["src"].as_str();
             let want_toks = obj["tokens"].as_arr();
+            if let Some(g) = reg.lookup(lang_name) {
+                covered.insert(g.name());
+            }
 
             let got = reg.tokenize(src, lang_name);
             assert_eq!(
@@ -296,6 +301,12 @@ fn fixtures_tokens() {
     }
 
     assert!(total > 0);
+    for lang_name in reg.names() {
+        assert!(
+            covered.contains(lang_name),
+            "missing token fixture for language {lang_name}"
+        );
+    }
 }
 
 #[test]
@@ -375,7 +386,7 @@ fn fixtures_render() {
 #[test]
 fn fixtures_themes_spec() {
     let names = theme::names();
-    assert_eq!(names.len(), 26);
+    assert!(!names.is_empty());
 
     for &name in names {
         let th = theme::by_name(name).unwrap_or_else(|| panic!("missing theme {name}"));

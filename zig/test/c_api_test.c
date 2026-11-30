@@ -24,16 +24,20 @@ int main(void) {
   assert(strcmp(limn_kind_name(LIMN_TOK_ERROR), "err") == 0);
   assert(limn_kind_name(LIMN_TOK_KIND_COUNT) == NULL);
 
-  assert(limn_lang_count() == 59);
+  size_t lang_count = limn_lang_count();
+  assert(lang_count > 0);
   assert(limn_lang_name(0) != NULL);
-  assert(limn_lang_name(59) == NULL);
+  assert(limn_lang_name(lang_count - 1) != NULL);
+  assert(limn_lang_name(lang_count) == NULL);
   assert(limn_has_lang("go", 2));
   assert(limn_has_lang("GOLANG", 6));
   assert(!limn_has_lang("no-such-lang", 12));
 
-  assert(limn_theme_count() == 26);
+  size_t theme_count = limn_theme_count();
+  assert(theme_count > 0);
   assert(limn_theme_name(0) != NULL);
-  assert(limn_theme_name(26) == NULL);
+  assert(limn_theme_name(theme_count - 1) != NULL);
+  assert(limn_theme_name(theme_count) == NULL);
   assert(limn_has_theme("tokyo-night", 11));
   assert(limn_has_theme("  TOKYO-NIGHT ", 14));
   assert(limn_has_theme("undefined-theme", 15));
