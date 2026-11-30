@@ -6,10 +6,10 @@ This is not a general-purpose exact language classifier. It is optimized for syn
 
 ## Results
 
-Evaluated on a strictly repo-disjoint held-out test set (29,826 samples across 85 languages including `plain`, sliced into `full <= 4 KB`, `med 10-32L`, and `short 1-8L`; 282,386 samples total):
+Evaluated on a strictly repo-disjoint held-out test set (29,865 samples across 85 languages including `plain`, sliced into `full <= 4 KB`, `med 10-32L`, and `short 1-8L`; 282,991 samples total):
 
-- **`detect_62kb` (shipped, auto-scaled for 85 languages)**: 89.2 KB binary (82.2 KB gz, 123 KB JS ESM), **89.8% exact**, **88.2% macro-F1**, **97.1% highlight-equiv** (`full` 95.6% / 98.7%, `med` 92.5% / 98.1%, `short` 73.5% / 92.6%, `plain` 98.6%).
-- **Parity**: 100% bit-exact across Python, Go, Rust, TypeScript, and Zig (19,933 / 19,933 on `val`), **0 B/op, 0 allocs/op** in Go.
+- **`detect_62kb` (shipped, auto-scaled for 85 languages)**: 89.2 KB binary (82.2 KB gz, 123.5 KB JS ESM), **89.1% exact**, **88.3% macro-F1**, **96.9% highlight-equiv** (`full` 95.5% / 98.5%, `med` 92.2% / 97.9%, `short` 71.4% / 92.3%, `plain` 98.6%).
+- **Parity**: 100% bit-exact across Python, Go, Rust, TypeScript, and Zig (19,971 / 19,971 on `val`), **0 B/op, 0 allocs/op** in Go.
 
 ## Usage
 
@@ -39,7 +39,7 @@ uv run --project tools/detect limn-detect predict detect.go rust/src/detect.rs
 
 ## Layout
 
-- `configs/languages.json`: Canonical language list and corpus sources.
+- `configs/languages.json`: Canonical language list, corpus sources, and 3-tier popularity priors (`core` / `niche` / default `standard`).
 - `scorer/`: Parallel Go highlight-equivalence scorer against `limn`'s own `lang.All()` tokenizer.
 - `src/limn_detect/`: Data collection, repo-disjoint splitting, feature extraction, 4-stage L2 `int8` QAT training, evaluation, and verification CLI.
 - `data/`, `artifacts/`, `.venv/`: Local untracked working directories (gitignored).

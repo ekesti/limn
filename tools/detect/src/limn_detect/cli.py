@@ -165,6 +165,7 @@ def cmd_train(args: argparse.Namespace) -> None:
         gamma=args.gamma,
         lbfgs_c=args.lbfgs_c,
         class_balance=args.class_balance,
+        prior_scale=args.prior_scale,
         auto_scale_budget=not args.no_auto_scale,
         workers=args.workers,
     )
@@ -251,6 +252,7 @@ def build_parser() -> argparse.ArgumentParser:
     t.add_argument("--gamma", type=float, default=6.0, help="Highlight-equivalence sharpening exponent")
     t.add_argument("--lbfgs-c", type=float, default=3.0, help="Stage 1 L-BFGS inverse regularization C")
     t.add_argument("--class-balance", type=float, default=0.45, help="Class frequency balance power")
+    t.add_argument("--prior-scale", type=float, default=1.0, help="Stage 4 popularity prior multiplier (0 disables)")
     t.add_argument("--no-auto-scale", action="store_true", help="Do not auto-scale budgets when num_langs > 59")
     t.add_argument("--workers", type=int, default=8)
     t.add_argument("--apply", action="store_true", help="Write tools/detect/model.json, run `just gen`, and verify Go parity")

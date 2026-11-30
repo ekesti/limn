@@ -34,6 +34,11 @@ def load_languages() -> list[str]:
     return list(load_config()["languages"])
 
 
+def load_popularity_tiers() -> tuple[set[str], set[str]]:
+    tiers = load_config().get("popularity_tiers", {})
+    return set(tiers.get("core", ())), set(tiers.get("niche", ()))
+
+
 def register_language(
     lang: str,
     *,

@@ -26,7 +26,7 @@ from sklearn.linear_model import LogisticRegression
 from .dataset import load_equiv_u8, load_jsonl
 from .export import pack_binary_blob
 from .features import check_fast_prefix, extract_all_parallel
-from .paths import ARTIFACTS_DIR, CACHE_DIR, PROCESSED_DIR, load_languages
+from .paths import ARTIFACTS_DIR, CACHE_DIR, PROCESSED_DIR, load_languages, load_popularity_tiers
 
 # Base (features, nnz) budgets calibrated for 59 languages; auto-scales gently as languages grow.
 SIZE_TIERS: dict[str, tuple[int, int]] = {
@@ -399,6 +399,55 @@ def _qat_finetune(
     return best_W, best_b
 
 
+CORE_PRIOR_LOGIT = 0.21
+NICHE_PRIOR_LOGIT = -0.42
+FEW_LINES_CORE_PRIOR = 1.05
+FEW_LINES_NICHE_PRIOR = -1.85
+SINGLE_LINE_CORE_PRIOR = 1.50
+SINGLE_LINE_NICHE_PRIOR = -2.45
+
+
+def _apply_popularity_prior(
+    Wq: np.ndarray,
+    bq16: np.ndarray,
+    scale: float,
+    langs: list[str],
+    *,
+    few_lines_idx: int = -1,
+    single_line_idx: int = -1,
+    prior_scale: float = 1.0,
+) -> tuple[np.ndarray, np.ndarray, tuple[int, int, int, int, int, int]]:
+    """Apply a gentle global bias prior plus short-snippet priors before plain calibration."""
+    if prior_scale == 0.0:
+        return Wq, bq16, (0, 0, 0, 0, 0, 0)
+    core, niche = load_popularity_tiers()
+    c_bias = int(round(CORE_PRIOR_LOGIT * prior_scale * scale * 16.0))
+    n_bias = int(round(NICHE_PRIOR_LOGIT * prior_scale * scale * 16.0))
+    c_fl = int(round(FEW_LINES_CORE_PRIOR * prior_scale * scale)) if few_lines_idx >= 0 else 0
+    n_fl = int(round(FEW_LINES_NICHE_PRIOR * prior_scale * scale)) if few_lines_idx >= 0 else 0
+    c_sl = int(round(SINGLE_LINE_CORE_PRIOR * prior_scale * scale)) if single_line_idx >= 0 else 0
+    n_sl = int(round(SINGLE_LINE_NICHE_PRIOR * prior_scale * scale)) if single_line_idx >= 0 else 0
+
+    W_out = Wq.copy()
+    b_out = bq16.astype(np.int64)
+    for i, lang in enumerate(langs):
+        if lang == "plain":
+            continue
+        if lang in core:
+            b_out[i] += c_bias
+            if few_lines_idx >= 0:
+                W_out[few_lines_idx, i] = np.clip(int(W_out[few_lines_idx, i]) + c_fl, -127, 127)
+            if single_line_idx >= 0:
+                W_out[single_line_idx, i] = np.clip(int(W_out[single_line_idx, i]) + c_sl, -127, 127)
+        elif lang in niche:
+            b_out[i] += n_bias
+            if few_lines_idx >= 0:
+                W_out[few_lines_idx, i] = np.clip(int(W_out[few_lines_idx, i]) + n_fl, -127, 127)
+            if single_line_idx >= 0:
+                W_out[single_line_idx, i] = np.clip(int(W_out[single_line_idx, i]) + n_sl, -127, 127)
+    return W_out, np.clip(b_out, -32767, 32767).astype(np.int16), (c_bias, n_bias, c_fl, n_fl, c_sl, n_sl)
+
+
 def _calibrate_plain_bias(
     X_va_bin: sparse.csr_matrix,
     Wq: np.ndarray,
@@ -460,6 +509,7 @@ def train_tiers(
     cost_margin: float = 0.50,
     lbfgs_c: float = 3.0,
     class_balance: float = 0.45,
+    prior_scale: float = 1.0,
     auto_scale_budget: bool = True,
     workers: int = 8,
 ) -> dict[str, Path]:
@@ -547,7 +597,13 @@ def train_tiers(
             tab_feat_idx=sub_map.get("F:tab_indent", -1),
         )
         Wq, bq16, scale = quantize_int8_l2(sub_W, sub_b)
-        bq16_cal, m_q, p_delta = _calibrate_plain_bias(X_va_sub_bin, Wq, bq16, y_va, equiv_va, regimes_va, langs, fast_va)
+        Wq, bq16_prior, (c_bias, n_bias, c_fl, n_fl, c_sl, n_sl) = _apply_popularity_prior(
+            Wq, bq16, scale, langs,
+            few_lines_idx=sub_map.get("F:few_lines", -1),
+            single_line_idx=sub_map.get("F:single_line", -1),
+            prior_scale=prior_scale,
+        )
+        bq16_cal, m_q, p_delta = _calibrate_plain_bias(X_va_sub_bin, Wq, bq16_prior, y_va, equiv_va, regimes_va, langs, fast_va)
 
         sparse_entries = []
         for fi, feat in enumerate(sub_vocab):
@@ -577,6 +633,7 @@ def train_tiers(
             f"exact={m_q['exact_acc']*100:5.2f}% mF1={m_q['macro_f1']*100:5.2f}% "
             f"equiv={m_q['equiv']*100:5.2f}% plain={m_q['plain_acc']*100:5.2f}% | "
             f"full={reg['full']['exact_acc']*100:5.2f}% med={reg['med']['exact_acc']*100:5.2f}% "
-            f"short={reg['short']['exact_acc']*100:5.2f}%/eq={reg['short']['equiv']*100:5.2f}% ({time.time()-ts:.1f}s)"
+            f"short={reg['short']['exact_acc']*100:5.2f}%/eq={reg['short']['equiv']*100:5.2f}% "
+            f"(prior={c_bias:+d}/{n_bias:+d} fl={c_fl:+d}/{n_fl:+d} sl={c_sl:+d}/{n_sl:+d}, plain={p_delta:+d}, scale={scale:.2f}, {time.time()-ts:.1f}s)"
         )
     return written
