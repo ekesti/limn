@@ -2,8 +2,9 @@
 
 ### limn
 
-Fast, lightweight, zero-dependency, synchronous syntax highlighter with native runtimes for Go, Rust, JS/TS, Zig, and C. Includes [59 languages and 26 themes](https://github.com/ekesti/limn/blob/main/docs/languages.md), built-in language detection, HTML output, and 24-bit ANSI output.
+Fast, lightweight, zero-dependency, synchronous syntax highlighter with native runtimes for Go, Rust, JS/TS, Zig, and C. Includes [59 languages and 26 themes](https://github.com/ekesti/limn/blob/main/docs/languages.md), built-in language detection, HTML output, and 24-bit ANSI output. Try it in the [online playground](https://ekesti.github.io/limn/).
 
+[![Playground](https://img.shields.io/badge/playground-live-5da994)](https://ekesti.github.io/limn/)
 [![CI](https://github.com/ekesti/limn/actions/workflows/ci.yml/badge.svg)](https://github.com/ekesti/limn/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/ekesti/limn.svg)](https://pkg.go.dev/github.com/ekesti/limn)
 [![crates.io](https://img.shields.io/crates/v/limn-hl.svg)](https://crates.io/crates/limn-hl)
