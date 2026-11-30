@@ -60,8 +60,8 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
     }
     let mut stack = [0u8; 64];
     let mut sp = 0usize;
-    let mut mode = 0u8;
-    let mut m = &cm.modes[0];
+    let mut mode = cm.start_mode;
+    let mut m = &cm.modes[mode as usize];
     let mut i = 0usize;
     let mut line_start = true;
 

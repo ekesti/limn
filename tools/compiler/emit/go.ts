@@ -173,6 +173,7 @@ function renderGoGrammars(encodedLangs: readonly EncodedLang[]): string {
   };
 
   for (const enc of encodedLangs) {
+    if (enc.baseLang) continue;
     const { spec, strings, masks, patCode, code } = enc;
     const id = `spec${pascalCase(spec.name)}`;
     lines.push("", `var ${id} = vm.Spec{`);
@@ -224,15 +225,27 @@ function renderGoGrammars(encodedLangs: readonly EncodedLang[]): string {
     lines.push("}");
   }
 
-  for (const { spec, embeds } of encodedLangs) {
+  for (const { spec, baseLang, startMode, embeds } of encodedLangs) {
     const p = pascalCase(spec.name);
-    const body = embeds.length
-      ? [
-          `		s := spec${p}`,
-          `		s.Embeds = []func() *limn.Grammar{${embeds.map(goEmbedRef).join(", ")}}`,
-          "		return vm.BuildGrammar(s)",
-        ]
-      : [`		return vm.BuildGrammar(spec${p})`];
+    const srcSpec = baseLang ? `spec${pascalCase(baseLang)}` : `spec${p}`;
+    const body =
+      baseLang || embeds.length
+        ? [
+            `		s := ${srcSpec}`,
+            ...(baseLang
+              ? [
+                  `		s.Name = ${JSON.stringify(spec.name)}`,
+                  ...(startMode ? [`		s.StartMode = ${startMode}`] : []),
+                ]
+              : []),
+            ...(embeds.length
+              ? [
+                  `		s.Embeds = []func() *limn.Grammar{${embeds.map(goEmbedRef).join(", ")}}`,
+                ]
+              : []),
+            "		return vm.BuildGrammar(s)",
+          ]
+        : [`		return vm.BuildGrammar(${srcSpec})`];
     if (spec.internal) {
       const fn = camelCase(spec.name);
       lines.push(

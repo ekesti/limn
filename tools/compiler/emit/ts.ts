@@ -77,25 +77,37 @@ function renderTSThemes(): string {
 }
 
 function renderTSGrammars(encodedLangs: readonly EncodedLang[]): string {
+  const referencedBases = new Set(
+    encodedLangs.map((e) => e.baseLang).filter((x): x is string => !!x),
+  );
   const lines: string[] = [
     HEADER,
     "",
     'import type { Grammar } from "../engine.js";',
-    'import { buildVMGrammar, onceGrammar } from "../vm/index.js";',
+    referencedBases.size > 0
+      ? 'import { buildVMGrammar, onceGrammar, type VMSpec } from "../vm/index.js";'
+      : 'import { buildVMGrammar, onceGrammar } from "../vm/index.js";',
   ];
 
   for (const enc of encodedLangs) {
-    const { spec, strings, masks, embeds, patCode, code } = enc;
+    const { spec, baseLang, startMode, strings, masks, embeds, patCode, code } = enc;
     const fnName = camelCase(spec.name);
     const vis = spec.internal ? "const" : "export const";
-    lines.push(
-      "",
-      ...(spec.internal ? [] : [`/** Returns the ${spec.name} grammar. */`]),
-      `${vis} ${fnName}: () => Grammar = /*@__PURE__*/ onceGrammar(() => buildVMGrammar({`,
-      `  name: ${JSON.stringify(spec.name)},`,
-    );
-    if (spec.aliases?.length) {
+    if (baseLang) {
+      const baseFn = `${camelCase(baseLang)}Spec`;
       lines.push(
+        "",
+        ...(spec.internal ? [] : [`/** Returns the ${spec.name} grammar. */`]),
+        `${vis} ${fnName}: () => Grammar = /*@__PURE__*/ onceGrammar(() => buildVMGrammar({ ...${baseFn}(), name: ${JSON.stringify(spec.name)}, startMode: ${startMode} }));`,
+      );
+      continue;
+    }
+    const isBase = referencedBases.has(spec.name);
+    const specLines: string[] = [
+      `  name: ${JSON.stringify(spec.name)},`,
+    ];
+    if (spec.aliases?.length) {
+      specLines.push(
         `  aliases: [${spec.aliases.map((a) => JSON.stringify(a)).join(", ")}],`,
       );
     }
@@ -111,21 +123,42 @@ function renderTSGrammars(encodedLangs: readonly EncodedLang[]): string {
           return `{ foldCase: ${!!tbl.foldCase}, groups: [${g}] }`;
         })
         .join(", ");
-      lines.push(`  tables: [${tbls}],`);
+      specLines.push(`  tables: [${tbls}],`);
     }
     if (strings.length) {
-      lines.push(`  strings: [${strings.map((s) => JSON.stringify(s)).join(", ")}],`);
+      specLines.push(`  strings: [${strings.map((s) => JSON.stringify(s)).join(", ")}],`);
     }
     if (masks.length) {
-      lines.push(`  masks: [${masks.map((m) => JSON.stringify(m)).join(", ")}],`);
+      specLines.push(`  masks: [${masks.map((m) => JSON.stringify(m)).join(", ")}],`);
     }
     if (embeds.length) {
-      lines.push(`  embeds: [${embeds.map((n) => camelCase(n)).join(", ")}],`);
+      specLines.push(`  embeds: [${embeds.map((n) => camelCase(n)).join(", ")}],`);
     }
     if (patCode.length) {
-      lines.push(`  patCode: [${patCode.join(",")}],`);
+      specLines.push(`  patCode: [${patCode.join(",")}],`);
     }
-    lines.push(`  code: [${code.join(",")}],`, "}));");
+    specLines.push(`  code: [${code.join(",")}],`);
+
+    if (isBase) {
+      lines.push(
+        "",
+        `function ${fnName}Spec(): VMSpec {`,
+        "  return {",
+        ...specLines.map((l) => `  ${l}`),
+        "  };",
+        "}",
+        ...(spec.internal ? [] : [`/** Returns the ${spec.name} grammar. */`]),
+        `${vis} ${fnName}: () => Grammar = /*@__PURE__*/ onceGrammar(() => buildVMGrammar(${fnName}Spec()));`,
+      );
+    } else {
+      lines.push(
+        "",
+        ...(spec.internal ? [] : [`/** Returns the ${spec.name} grammar. */`]),
+        `${vis} ${fnName}: () => Grammar = /*@__PURE__*/ onceGrammar(() => buildVMGrammar({`,
+        ...specLines,
+        "}));",
+      );
+    }
   }
 
   return lines.join("\n") + "\n";

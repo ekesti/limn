@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 import { DETECT_LANGS } from "../../grammars/detect.ts";
 import { ALL_LANGS, VM_LANGS } from "../../grammars/index.ts";
 import { THEMES, TOKEN_KEYS } from "../../themes/index.ts";
-import { encodeLang } from "./bytecode/encode.ts";
+import { encodeAllLangs } from "./bytecode/encode.ts";
 import { assertHex, assertUnique, type GeneratedFile } from "./emit/common.ts";
 import { generateGo } from "./emit/go.ts";
 import { generateRust } from "./emit/rust.ts";
@@ -39,7 +39,7 @@ async function main(): Promise<void> {
 
   checkSpecs();
 
-  const encodedLangs = VM_LANGS.map(encodeLang);
+  const encodedLangs = encodeAllLangs(VM_LANGS);
   const outputs: GeneratedFile[] = [
     ...generateGo(encodedLangs),
     ...generateRust(encodedLangs),

@@ -56,6 +56,7 @@ const wf_has_after_pat = fmt.wf_has_after_pat;
 const wf_has_extra_cont = fmt.wf_has_extra_cont;
 const wf_has_fallback = fmt.wf_has_fallback;
 const wf_has_kwd_call_pat = fmt.wf_has_kwd_call_pat;
+const wf_has_kwd_trans = fmt.wf_has_kwd_trans;
 const wf_has_pre_pat = fmt.wf_has_pre_pat;
 const wf_has_word_trans = fmt.wf_has_word_trans;
 
@@ -80,22 +81,17 @@ fn readWordTrans(
     comptime code: []const u8,
     comptime p: *usize,
     comptime strs: []const []const u8,
-) struct { []const VMWordTrans, VMTrans } {
+) []const VMWordTrans {
     const cnt: usize = code[p.*];
     p.* += 1;
-    comptime var out: []const VMWordTrans = &.{};
-    comptime var kwd_tr: VMTrans = .{};
-    inline for (0..cnt) |_| {
+    comptime var out: [cnt]VMWordTrans = undefined;
+    inline for (0..cnt) |i| {
         const w = strs[code[p.*]];
         p.* += 1;
-        const tr = readTrans(code, p);
-        if (w.len == 1 and w[0] == '*') {
-            kwd_tr = tr;
-        } else {
-            out = out ++ &[_]VMWordTrans{.{ .word = w, .trans = tr }};
-        }
+        out[i] = .{ .word = w, .trans = readTrans(code, p) };
     }
-    return .{ out, kwd_tr };
+    const final = out;
+    return &final;
 }
 
 fn readStrSlice(
@@ -179,9 +175,10 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                         p += 1;
                     }
                     if ((r.sub16 & wf_has_word_trans) != 0) {
-                        const res = readWordTrans(code, &p, spec.strings);
-                        r.word_trans = res[0];
-                        r.kwd_trans = res[1];
+                        r.word_trans = readWordTrans(code, &p, spec.strings);
+                    }
+                    if ((r.sub16 & wf_has_kwd_trans) != 0) {
+                        r.kwd_trans = readTrans(code, &p);
                     }
                     if ((r.sub16 & wf_has_pre_pat) != 0) {
                         r.pre_guard = final_masks[code[p]];
@@ -413,6 +410,7 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
             .rules = &final_rules,
             .modes = &final_modes,
             .embeds = spec.embeds,
+            .start_mode = spec.start_mode,
         };
     }
 }

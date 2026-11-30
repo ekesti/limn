@@ -13,7 +13,7 @@ func execQuoted(src string, pos int, r *vmRule, e *limn.Emitter) (int, vmTrans, 
 	q := r.quoteByte
 	bodyPos := pos + 1
 	if sub&qfHasPrefix != 0 {
-		if !strings.HasPrefix(src[pos:], r.open) {
+		if !matchPrefix(src, pos, r.open, sub&qfPrefixFold != 0) {
 			return 0, vmTrans{}, false
 		}
 		qPos := pos + len(r.open)
@@ -36,6 +36,11 @@ func execQuoted(src string, pos int, r *vmRule, e *limn.Emitter) (int, vmTrans, 
 		return end, r.trans, true
 	}
 
+	if sub&qfDoubledQuote != 0 {
+		end := scanDoubledQuoted(src, pos, bodyPos, q, multiline, escapes, r.emit, e)
+		return end, r.trans, true
+	}
+
 	if raw {
 		end := scanRawQuoted(src, bodyPos, q, multiline)
 		kind := r.emit
@@ -48,6 +53,43 @@ func execQuoted(src string, pos int, r *vmRule, e *limn.Emitter) (int, vmTrans, 
 
 	end := scanQuotedNonRaw(src, pos, bodyPos, q, multiline, escapes, sub&qfColonKey != 0, r.emit, e)
 	return end, r.trans, true
+}
+
+func scanDoubledQuoted(src string, start, bodyPos int, q byte, multiline, escapes bool, kind limn.TokenKind, e *limn.Emitter) int {
+	n := len(src)
+	segStart := start
+	i := bodyPos
+	for i < n {
+		c := src[i]
+		if c == q {
+			if i+1 < n && src[i+1] == q {
+				if escapes {
+					if i > segStart {
+						e.Emit(segStart, i, kind)
+					}
+					e.Emit(i, i+2, limn.Escape)
+					i += 2
+					segStart = i
+					continue
+				}
+				i += 2
+				continue
+			}
+			e.Emit(segStart, i+1, kind)
+			return i + 1
+		}
+		if c == '\n' && !multiline {
+			if i > segStart {
+				e.Emit(segStart, i, kind)
+			}
+			return i
+		}
+		i++
+	}
+	if n > segStart {
+		e.Emit(segStart, n, kind)
+	}
+	return n
 }
 
 func scanRawQuoted(src string, bodyPos int, q byte, multiline bool) int {

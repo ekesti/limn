@@ -29,45 +29,34 @@ const PY_TYPES =
 const PY_CONSTS = "True False None Ellipsis NotImplemented";
 
 function buildPythonLang(): LangSpec {
-  const fPrefixes = ["f", "F", "fr", "fR", "Fr", "FR", "rf", "rF", "Rf", "RF"];
-  const rawPrefixes = [
-    "r",
-    "R",
-    "rb",
-    "rB",
-    "Rb",
-    "RB",
-    "br",
-    "bR",
-    "Br",
-    "BR",
-  ];
-  const escPrefixes = ["b", "B", "u", "U"];
+  const fPrefixes = ["f", "fr", "rf"] as const;
+  const rawPrefixes = ["r", "rb", "br"] as const;
+  const escPrefixes = ["b", "u"] as const;
 
   const prefixRules: RuleDef[] = [];
   for (const p of fPrefixes) {
-    const raw = p.includes("r") || p.includes("R");
+    const raw = p.includes("r");
     prefixRules.push(
-      lit([`${p}"""`], "str", tr.push(raw ? "fstr_d3r" : "fstr_d3e")),
-      lit([`${p}'''`], "str", tr.push(raw ? "fstr_s3r" : "fstr_s3e")),
-      lit([`${p}"`], "str", tr.push(raw ? "fstr_d1r" : "fstr_d1e")),
-      lit([`${p}'`], "str", tr.push(raw ? "fstr_s1r" : "fstr_s1e")),
+      lit([`${p}"""`], "str", tr.push(raw ? "fstr_d3r" : "fstr_d3e"), { caseInsensitive: true }),
+      lit([`${p}'''`], "str", tr.push(raw ? "fstr_s3r" : "fstr_s3e"), { caseInsensitive: true }),
+      lit([`${p}"`], "str", tr.push(raw ? "fstr_d1r" : "fstr_d1e"), { caseInsensitive: true }),
+      lit([`${p}'`], "str", tr.push(raw ? "fstr_s1r" : "fstr_s1e"), { caseInsensitive: true }),
     );
   }
   for (const p of rawPrefixes) {
     prefixRules.push(
-      quoted('"', { prefix: p, triple: true, raw: true, multiline: true, emit: "str" }),
-      quoted("'", { prefix: p, triple: true, raw: true, multiline: true, emit: "str" }),
-      quoted('"', { prefix: p, raw: true, emit: "str" }),
-      quoted("'", { prefix: p, raw: true, emit: "str" }),
+      quoted('"', { prefix: p, prefixFold: true, triple: true, raw: true, multiline: true, emit: "str" }),
+      quoted("'", { prefix: p, prefixFold: true, triple: true, raw: true, multiline: true, emit: "str" }),
+      quoted('"', { prefix: p, prefixFold: true, raw: true, emit: "str" }),
+      quoted("'", { prefix: p, prefixFold: true, raw: true, emit: "str" }),
     );
   }
   for (const p of escPrefixes) {
     prefixRules.push(
-      quoted('"', { prefix: p, triple: true, escapes: true, multiline: true, emit: "str" }),
-      quoted("'", { prefix: p, triple: true, escapes: true, multiline: true, emit: "str" }),
-      quoted('"', { prefix: p, escapes: true, emit: "str" }),
-      quoted("'", { prefix: p, escapes: true, emit: "str" }),
+      quoted('"', { prefix: p, prefixFold: true, triple: true, escapes: true, multiline: true, emit: "str" }),
+      quoted("'", { prefix: p, prefixFold: true, triple: true, escapes: true, multiline: true, emit: "str" }),
+      quoted('"', { prefix: p, prefixFold: true, escapes: true, emit: "str" }),
+      quoted("'", { prefix: p, prefixFold: true, escapes: true, emit: "str" }),
     );
   }
 

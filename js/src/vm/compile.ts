@@ -39,6 +39,7 @@ import {
   QF_ESCAPES,
   QF_HAS_PREFIX,
   QF_MULTILINE,
+  QF_PREFIX_FOLD,
   QF_RAW,
   STAY_TRANS,
   TR_POP_RECONSUME,
@@ -55,6 +56,7 @@ import {
   WF_HAS_EXTRA_CONT,
   WF_HAS_FALLBACK,
   WF_HAS_KWD_CALL_PAT,
+  WF_HAS_KWD_TRANS,
   WF_HAS_PRE_PAT,
   WF_HAS_WORD_TRANS,
 } from "./format.js";
@@ -79,23 +81,15 @@ function readTrans(rd: Reader): VMTrans {
   return { op, mode, retMode };
 }
 
-function readWordTrans(
-  rd: Reader,
-  strs: readonly string[],
-): [VMWordTrans[], VMTrans] {
+function readWordTrans(rd: Reader, strs: readonly string[]): VMWordTrans[] {
   const cnt = rd.code[rd.p++]!;
   const wt: VMWordTrans[] = [];
-  let kwdTrans = STAY_TRANS;
   for (let i = 0; i < cnt; i++) {
     const word = strs[rd.code[rd.p++]!]!;
     const trans = readTrans(rd);
-    if (word === "*") {
-      kwdTrans = trans;
-    } else {
-      wt.push({ word, trans });
-    }
+    wt.push({ word, trans });
   }
-  return [wt, kwdTrans];
+  return wt;
 }
 
 function compileVM(spec: VMSpec): CompiledVM {
@@ -172,7 +166,10 @@ function compileVM(spec: VMSpec): CompiledVM {
         if (sub16 & WF_HAS_EXTRA_CONT) extraCont = masks[rd.code[rd.p++]!]!;
         if (sub16 & WF_HAS_FALLBACK) fallbackKind = rd.code[rd.p++]! as TokenKind;
         if (sub16 & WF_HAS_WORD_TRANS) {
-          [wordTrans, kwdTrans] = readWordTrans(rd, strings);
+          wordTrans = readWordTrans(rd, strings);
+        }
+        if (sub16 & WF_HAS_KWD_TRANS) {
+          kwdTrans = readTrans(rd);
         }
         if (sub16 & WF_HAS_PRE_PAT) {
           preGuard = masks[rd.code[rd.p++]!]!;
@@ -197,7 +194,10 @@ function compileVM(spec: VMSpec): CompiledVM {
         quoteByte = rd.code[rd.p++]!;
         emit = rd.code[rd.p++]! as TokenKind;
         sub8 = rd.code[rd.p++]!;
-        if (sub8 & QF_HAS_PREFIX) open = strings[rd.code[rd.p++]!]!;
+        if (sub8 & QF_HAS_PREFIX) {
+          const sIdx = rd.code[rd.p++]!;
+          open = (sub8 & QF_PREFIX_FOLD ? stringsLower[sIdx] : strings[sIdx])!;
+        }
         break;
       case OP_COMMENT:
         sub8 = rd.code[rd.p++]!;
@@ -422,6 +422,7 @@ function compileVM(spec: VMSpec): CompiledVM {
     rules,
     modes,
     embeds: spec.embeds ?? [],
+    startMode: spec.startMode ?? 0,
   };
 }
 

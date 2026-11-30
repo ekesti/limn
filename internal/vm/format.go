@@ -35,9 +35,10 @@ type WordTableSpec struct {
 
 // Spec holds precompiled bytecode and pools for a VM-driven language grammar.
 type Spec struct {
-	Name    string
-	Aliases []string
-	Tables  []WordTableSpec
+	Name      string
+	Aliases   []string
+	StartMode uint8
+	Tables    []WordTableSpec
 	Strings []string
 	Masks   []string
 	Embeds  []func() *limn.Grammar
@@ -148,6 +149,7 @@ const (
 	wfHasPrePat       uint16 = 1 << 6
 	wfHasAfterPat     uint16 = 1 << 7
 	wfHasKwdCallPat   uint16 = 1 << 8
+	wfHasKwdTrans     uint16 = 1 << 9
 )
 
 const (
@@ -155,12 +157,14 @@ const (
 )
 
 const (
-	qfMultiline uint8 = 1 << 0
-	qfRaw       uint8 = 1 << 1
-	qfEscapes   uint8 = 1 << 2
-	qfTriple    uint8 = 1 << 3
-	qfHasPrefix uint8 = 1 << 4
-	qfColonKey  uint8 = 1 << 5
+	qfMultiline    uint8 = 1 << 0
+	qfRaw          uint8 = 1 << 1
+	qfEscapes      uint8 = 1 << 2
+	qfTriple       uint8 = 1 << 3
+	qfHasPrefix    uint8 = 1 << 4
+	qfColonKey     uint8 = 1 << 5
+	qfDoubledQuote uint8 = 1 << 6
+	qfPrefixFold   uint8 = 1 << 7
 )
 
 const (
@@ -335,13 +339,14 @@ type compiledMode struct {
 }
 
 type compiledVM struct {
-	tables  []limn.WordTable
-	strings []string
-	masks   []bitMask
-	patCode []byte
-	rules   []vmRule
-	modes   []compiledMode
-	embeds  []func() *limn.Grammar
+	tables    []limn.WordTable
+	strings   []string
+	masks     []bitMask
+	patCode   []byte
+	rules     []vmRule
+	modes     []compiledMode
+	embeds    []func() *limn.Grammar
+	startMode uint8
 }
 
 func lookupWordTrans(w string, list []vmWordTrans) (vmWordTrans, bool) {

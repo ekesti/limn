@@ -77,18 +77,14 @@ const psCommon = (stayTrans: TransSpec, dblRet: string) =>
     commentBlock("<#", "#>", { emitTodo: true }),
     commentEol(["#"], { emitTodo: true }),
     lit(['"'], "str", tr.push("dblStr", dblRet)),
-    patRule(
-      { firstBytes: "'" },
-      pat.token(
-        pat.seq(
-          pat.lit("'"),
-          pat.repeat(pat.choice(pat.spanNot("'", 1), pat.lit("''"))),
-          pat.opt(pat.lit("'")),
-        ),
-        "str",
-      ),
-      { trans: stayTrans },
-    ),
+    quoted("'", {
+      multiline: true,
+      raw: true,
+      doubledQuote: true,
+      escapes: true,
+      emit: "str",
+      trans: stayTrans,
+    }),
     balanced("${", "}", "var", { trans: stayTrans }),
     prefixed("$", PS_VAR_CC, PS_VAR_CC, {
       emit: "var",

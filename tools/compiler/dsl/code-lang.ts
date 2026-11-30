@@ -36,6 +36,7 @@ export interface CodeLangInput extends LangMeta {
   readonly quotes?: string;
   readonly multilineQuotes?: string;
   readonly rawQuotes?: string;
+  readonly doubledQuotes?: string;
   readonly tripleQuotes?: boolean;
   readonly rawTripleQuotes?: boolean;
   readonly stringEscapes?: boolean;
@@ -140,6 +141,7 @@ export function codeLang(spec: CodeLangInput): LangSpec {
   const quotes = spec.quotes ?? "";
   const multi = spec.multilineQuotes ?? "";
   const raw = spec.rawQuotes ?? "";
+  const doubled = spec.doubledQuotes ?? "";
 
   const rules: RuleDef[] = [numberRule({ dotLeading: true })];
 
@@ -206,8 +208,9 @@ export function codeLang(spec: CodeLangInput): LangSpec {
     const q = quotes[i]!;
     const isMulti = multi.includes(q);
     const isRaw = raw.includes(q);
+    const isDoubled = doubled.includes(q);
     const isInterp =
-      interp !== undefined && !isRaw && interp.quotes.includes(q);
+      interp !== undefined && !isRaw && !isDoubled && interp.quotes.includes(q);
 
     if (spec.tripleQuotes) {
       const tripleRaw = isRaw || !!spec.rawTripleQuotes;
@@ -257,8 +260,9 @@ export function codeLang(spec: CodeLangInput): LangSpec {
         quoted(q, {
           emit: "str",
           multiline: isMulti,
-          raw: isRaw,
-          escapes: !isRaw && !!spec.stringEscapes,
+          raw: isRaw || isDoubled,
+          doubledQuote: isDoubled,
+          escapes: isDoubled || (!isRaw && !!spec.stringEscapes),
         }),
       );
     }

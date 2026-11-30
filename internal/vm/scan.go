@@ -50,8 +50,8 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 	}
 	var stack [64]uint8
 	sp := 0
-	mode := uint8(0)
-	m := &cm.modes[0]
+	mode := cm.startMode
+	m := &cm.modes[mode]
 	i := 0
 	lineStart := true
 

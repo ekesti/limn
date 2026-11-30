@@ -17,6 +17,7 @@ pub const WordTableSpec = struct {
 pub const VMSpec = struct {
     name: []const u8,
     aliases: []const []const u8 = &.{},
+    start_mode: u8 = 0,
     tables: []const WordTableSpec = &.{},
     strings: []const []const u8 = &.{},
     masks: []const []const u8 = &.{},
@@ -115,6 +116,7 @@ pub const wf_has_word_trans: u16 = 1 << 5;
 pub const wf_has_pre_pat: u16 = 1 << 6;
 pub const wf_has_after_pat: u16 = 1 << 7;
 pub const wf_has_kwd_call_pat: u16 = 1 << 8;
+pub const wf_has_kwd_trans: u16 = 1 << 9;
 
 pub const nf_dot_leading: u8 = 1 << 0;
 
@@ -124,6 +126,8 @@ pub const qf_escapes: u8 = 1 << 2;
 pub const qf_triple: u8 = 1 << 3;
 pub const qf_has_prefix: u8 = 1 << 4;
 pub const qf_colon_key: u8 = 1 << 5;
+pub const qf_doubled_quote: u8 = 1 << 6;
+pub const qf_prefix_fold: u8 = 1 << 7;
 
 pub const cf_block: u8 = 1 << 0;
 pub const cf_nested: u8 = 1 << 1;
@@ -295,6 +299,7 @@ pub const CompiledVM = struct {
     rules: []const VMRule,
     modes: []const CompiledMode,
     embeds: []const *const fn () *const Grammar,
+    start_mode: u8 = 0,
 };
 
 pub const ExecResult = struct {

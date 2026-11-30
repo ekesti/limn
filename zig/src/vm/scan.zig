@@ -73,8 +73,8 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
     if (n == 0) return;
     var stack: [64]u8 = undefined;
     var sp: usize = 0;
-    var mode: u8 = 0;
-    var m = &cm.modes[0];
+    var mode: u8 = cm.start_mode;
+    var m = &cm.modes[mode];
     var i: usize = 0;
     var line_start = true;
 

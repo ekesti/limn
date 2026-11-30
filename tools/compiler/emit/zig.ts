@@ -103,56 +103,85 @@ function renderZigGrammars(encodedLangs: readonly EncodedLang[]): string {
     'const vm = @import("../vm.zig");',
   ];
 
+  const referencedBases = new Set(
+    encodedLangs.map((e) => e.baseLang).filter((x): x is string => !!x),
+  );
+
   for (const enc of encodedLangs) {
-    const { spec, strings, masks, embeds, patCode, code } = enc;
+    const { spec, baseLang, startMode, strings, masks, embeds, patCode, code } = enc;
     const zVar = snakeCase(spec.name);
     const zId = zigIdent(zVar);
-    lines.push(
-      "",
-      `const ${zVar}_grammar: engine.Grammar = vm.makeVMGrammar(.{`,
-      `    .name = ${JSON.stringify(spec.name)},`,
-    );
-    if (spec.aliases?.length) {
+    if (baseLang) {
+      const baseVar = snakeCase(baseLang);
       lines.push(
-        `    .aliases = &.{ ${spec.aliases.map((a) => JSON.stringify(a)).join(", ")} },`,
+        "",
+        `const ${zVar}_grammar: engine.Grammar = vm.makeVMGrammar(.{`,
+        `    .name = ${JSON.stringify(spec.name)},`,
+        ...(startMode ? [`    .start_mode = ${startMode},`] : []),
+        `    .tables = ${baseVar}_spec.tables,`,
+        `    .strings = ${baseVar}_spec.strings,`,
+        `    .masks = ${baseVar}_spec.masks,`,
+        `    .embeds = ${baseVar}_spec.embeds,`,
+        `    .pat_code = ${baseVar}_spec.pat_code,`,
+        `    .code = ${baseVar}_spec.code,`,
+        "});",
       );
-    }
-    if (spec.tables.length) {
-      lines.push("    .tables = &.{");
-      for (const tbl of spec.tables) {
-        const grp = tbl.groups
-          .map(
-            ([k, w]) =>
-              `.{ .kind = @enumFromInt(${TOKEN_KIND_ID[k]}), .words = ${JSON.stringify(w)} }`,
-          )
-          .join(", ");
+    } else {
+      const isBase = referencedBases.has(spec.name);
+      lines.push(
+        "",
+        isBase
+          ? `const ${zVar}_spec: vm.VMSpec = .{`
+          : `const ${zVar}_grammar: engine.Grammar = vm.makeVMGrammar(.{`,
+        `    .name = ${JSON.stringify(spec.name)},`,
+      );
+      if (spec.aliases?.length) {
         lines.push(
-          `        .{ .fold_case = ${!!tbl.foldCase}, .groups = &.{ ${grp} } },`,
+          `    .aliases = &.{ ${spec.aliases.map((a) => JSON.stringify(a)).join(", ")} },`,
         );
       }
-      lines.push("    },");
-    }
-    if (strings.length) {
+      if (spec.tables.length) {
+        lines.push("    .tables = &.{");
+        for (const tbl of spec.tables) {
+          const grp = tbl.groups
+            .map(
+              ([k, w]) =>
+                `.{ .kind = @enumFromInt(${TOKEN_KIND_ID[k]}), .words = ${JSON.stringify(w)} }`,
+            )
+            .join(", ");
+          lines.push(
+            `        .{ .fold_case = ${!!tbl.foldCase}, .groups = &.{ ${grp} } },`,
+          );
+        }
+        lines.push("    },");
+      }
+      if (strings.length) {
+        lines.push(
+          `    .strings = &.{ ${strings.map((s) => escapeByteStr(s)).join(", ")} },`,
+        );
+      }
+      if (masks.length) {
+        lines.push(
+          `    .masks = &.{ ${masks.map((m) => escapeByteStr(m)).join(", ")} },`,
+        );
+      }
+      if (embeds.length) {
+        lines.push(
+          `    .embeds = &.{ ${embeds.map((n) => zigIdent(snakeCase(n))).join(", ")} },`,
+        );
+      }
+      if (patCode.length) {
+        lines.push(`    .pat_code = &.{ ${patCode.join(", ")} },`);
+      }
       lines.push(
-        `    .strings = &.{ ${strings.map((s) => escapeByteStr(s)).join(", ")} },`,
+        `    .code = &.{ ${code.join(", ")} },`,
+        isBase ? "};" : "});",
+        ...(isBase
+          ? [`const ${zVar}_grammar: engine.Grammar = vm.makeVMGrammar(${zVar}_spec);`]
+          : []),
       );
-    }
-    if (masks.length) {
-      lines.push(
-        `    .masks = &.{ ${masks.map((m) => escapeByteStr(m)).join(", ")} },`,
-      );
-    }
-    if (embeds.length) {
-      lines.push(
-        `    .embeds = &.{ ${embeds.map((n) => zigIdent(snakeCase(n))).join(", ")} },`,
-      );
-    }
-    if (patCode.length) {
-      lines.push(`    .pat_code = &.{ ${patCode.join(", ")} },`);
     }
     lines.push(
-      `    .code = &.{ ${code.join(", ")} },`,
-      "});",
       "",
       ...(spec.internal
         ? [`fn ${zId}() *const engine.Grammar {`]

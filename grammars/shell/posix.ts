@@ -88,10 +88,9 @@ function buildBashSpec(opts: {
   aliases?: readonly string[];
   extensions?: readonly string[];
   internal?: boolean;
-  startMode: "cmd" | "arg";
   makeMode: boolean;
 }): LangSpec {
-  const { name, aliases, extensions, internal, startMode, makeMode } = opts;
+  const { name, aliases, extensions, internal, makeMode } = opts;
   const cmdWordTrans: WordTransDef[] = [
     ...BASH_CMD_INTRO.map((w) => ({ word: w, trans: tr.set("cmd") })),
     ...BASH_EXPECT_IN.map((w) => ({ word: w, trans: tr.set("argExpectIn") })),
@@ -313,12 +312,9 @@ function buildBashSpec(opts: {
     };
   };
 
-  const orderedNames: Array<"cmd" | "assign" | "arg" | "argExpectIn" | "argInTest"> =
-    startMode === "arg"
-      ? ["arg", "cmd", "assign", "argExpectIn", "argInTest"]
-      : ["cmd", "assign", "arg", "argExpectIn", "argInTest"];
-
-  const modes: ModeDef[] = orderedNames.map(makeCodeMode);
+  const modes: ModeDef[] = (
+    ["cmd", "assign", "arg", "argExpectIn", "argInTest"] as const
+  ).map(makeCodeMode);
   modes.push({
     name: "dstr",
     defaultKind: "str",
@@ -365,19 +361,20 @@ function buildShellGroupLangs(): LangSpec[] {
       name: "bash",
       aliases: ["sh", "shell", "zsh", "fish", "console"],
       extensions: ["sh", "bash", "zsh", "fish"],
-      startMode: "cmd",
       makeMode: false,
     }),
-    buildBashSpec({
+    {
       name: "bash-args",
+      group: "shell",
       internal: true,
-      startMode: "arg",
-      makeMode: false,
-    }),
+      baseLang: "bash",
+      entryMode: "arg",
+      tables: [],
+      modes: [],
+    },
     buildBashSpec({
       name: "bash-make",
       internal: true,
-      startMode: "cmd",
       makeMode: true,
     }),
     {

@@ -17,6 +17,7 @@ pub struct Table {
 pub struct VMSpec {
     pub name: &'static str,
     pub aliases: &'static [&'static str],
+    pub start_mode: u8,
     pub tables: &'static [Table],
     pub strings: &'static [&'static str],
     pub masks: &'static [&'static [u8]],
@@ -120,6 +121,7 @@ const WF_HAS_WORD_TRANS: u16 = 1 << 5;
 const WF_HAS_PRE_PAT: u16 = 1 << 6;
 const WF_HAS_AFTER_PAT: u16 = 1 << 7;
 const WF_HAS_KWD_CALL_PAT: u16 = 1 << 8;
+const WF_HAS_KWD_TRANS: u16 = 1 << 9;
 
 const NF_DOT_LEADING: u8 = 1 << 0;
 
@@ -129,6 +131,8 @@ const QF_ESCAPES: u8 = 1 << 2;
 const QF_TRIPLE: u8 = 1 << 3;
 const QF_HAS_PREFIX: u8 = 1 << 4;
 const QF_COLON_KEY: u8 = 1 << 5;
+const QF_DOUBLED_QUOTE: u8 = 1 << 6;
+const QF_PREFIX_FOLD: u8 = 1 << 7;
 
 const CF_BLOCK: u8 = 1 << 0;
 const CF_NESTED: u8 = 1 << 1;
@@ -447,6 +451,7 @@ struct CompiledVM {
     rules: Vec<VMRule>,
     modes: Vec<CompiledMode>,
     embeds: &'static [fn() -> &'static Grammar],
+    start_mode: u8,
 }
 
 #[inline]

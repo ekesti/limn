@@ -125,6 +125,7 @@ export enum VMWordFlag {
   HasPrePat = 1 << 6,
   HasAfterPat = 1 << 7,
   HasKwdCallPat = 1 << 8,
+  HasKwdTrans = 1 << 9,
 }
 
 export enum VMNumFlag {
@@ -138,6 +139,8 @@ export enum VMQuotedFlag {
   Triple = 1 << 3,
   HasPrefix = 1 << 4,
   ColonKey = 1 << 5,
+  DoubledQuote = 1 << 6,
+  PrefixFold = 1 << 7,
 }
 
 export enum VMCommentFlag {
@@ -228,6 +231,7 @@ export type RuleDef = RuleCommon &
         readonly callParenSpaces?: boolean;
         readonly bangMacro?: boolean;
         readonly table?: number;
+        readonly kwdTrans?: TransSpec;
         readonly wordTrans?: readonly WordTransDef[];
         readonly fallbackKind?: TokenKey;
         readonly prePat?: { readonly guardBytes: string; readonly node: PatNode };
@@ -251,11 +255,13 @@ export type RuleDef = RuleCommon &
         readonly quoteByte: number;
         readonly emit?: TokenKey;
         readonly prefix?: string;
+        readonly prefixFold?: boolean;
         readonly multiline?: boolean;
         readonly raw?: boolean;
         readonly escapes?: boolean;
         readonly triple?: boolean;
         readonly colonKey?: boolean;
+        readonly doubledQuote?: boolean;
       }
     | {
         readonly op: VMOp.Comment;
@@ -289,6 +295,8 @@ export interface LangSpec extends LangMeta {
   readonly aliases?: readonly string[];
   readonly internal?: boolean;
   readonly rustCfg?: string;
+  readonly baseLang?: string;
+  readonly entryMode?: string;
   readonly tables: readonly WordTableDef[];
   readonly modes: readonly ModeDef[];
 }

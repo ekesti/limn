@@ -34,6 +34,8 @@ import { compilePat, type PatCompileCtx } from "./pat.ts";
 
 export interface EncodedLang {
   readonly spec: LangSpec;
+  readonly baseLang?: string;
+  readonly startMode: number;
   readonly strings: readonly string[];
   readonly masks: readonly string[];
   readonly embeds: readonly string[];
@@ -70,8 +72,16 @@ export function encodeLang(lang: LangSpec): EncodedLang {
     checkTrans(lang.name, modeIdx, m.defaultTrans);
     for (const r of m.rules) {
       checkTrans(lang.name, modeIdx, r.trans);
-      if (r.op === VMOp.Word && r.wordTrans) {
-        for (const wt of r.wordTrans) checkTrans(lang.name, modeIdx, wt.trans);
+      if (r.op === VMOp.Word) {
+        checkTrans(lang.name, modeIdx, r.kwdTrans);
+        if (r.wordTrans) {
+          for (const wt of r.wordTrans) {
+            if (wt.word === "*") {
+              throw new Error(`${lang.name}: use kwdTrans instead of wordTrans "*"`);
+            }
+            checkTrans(lang.name, modeIdx, wt.trans);
+          }
+        }
       }
       if ("table" in r && r.table !== undefined) {
         if (r.table < 0 || r.table >= lang.tables.length) {
@@ -219,6 +229,7 @@ export function encodeLang(lang: LangSpec): EncodedLang {
           !r.boundaryBytes &&
           !r.triple &&
           !r.prefix &&
+          !r.doubledQuote &&
           (fastQuoted.length < 2 || fastQuoted.includes(rIdx))
         ) {
           let slot = fastQuoted.indexOf(rIdx);
@@ -458,6 +469,7 @@ export function encodeLang(lang: LangSpec): EncodedLang {
           sub |= VMWordFlag.HasFallback;
         }
         if (r.wordTrans?.length) sub |= VMWordFlag.HasWordTrans;
+        if (r.kwdTrans && r.kwdTrans.op !== "stay") sub |= VMWordFlag.HasKwdTrans;
         if (r.prePat) sub |= VMWordFlag.HasPrePat;
         if (r.afterPat) sub |= VMWordFlag.HasAfterPat;
         if (r.kwdCallPat) sub |= VMWordFlag.HasKwdCallPat;
@@ -477,6 +489,9 @@ export function encodeLang(lang: LangSpec): EncodedLang {
           for (const wt of r.wordTrans) {
             code.push(strIdx(wt.word), ...encodeTrans(wt.trans, modeIdx));
           }
+        }
+        if (sub & VMWordFlag.HasKwdTrans) {
+          code.push(...encodeTrans(r.kwdTrans, modeIdx));
         }
         if (r.prePat) {
           const off = patOff(r.prePat.node);
@@ -514,6 +529,8 @@ export function encodeLang(lang: LangSpec): EncodedLang {
         if (r.triple) sub |= VMQuotedFlag.Triple;
         if (r.prefix) sub |= VMQuotedFlag.HasPrefix;
         if (r.colonKey) sub |= VMQuotedFlag.ColonKey;
+        if (r.doubledQuote) sub |= VMQuotedFlag.DoubledQuote;
+        if (r.prefixFold) sub |= VMQuotedFlag.PrefixFold;
         code.push(r.quoteByte, TOKEN_KIND_ID[r.emit ?? "plain"], sub);
         if (r.prefix) code.push(strIdx(r.prefix));
         break;
@@ -580,5 +597,45 @@ export function encodeLang(lang: LangSpec): EncodedLang {
     code.push(...rleEncode256(cm.action));
   }
 
-  return { spec: lang, strings, masks, embeds, patCode, code };
+  return { spec: lang, startMode: 0, strings, masks, embeds, patCode, code };
+}
+
+export function encodeAllLangs(langs: readonly LangSpec[]): EncodedLang[] {
+  const byName = new Map<string, EncodedLang>();
+  const out: EncodedLang[] = [];
+  for (const lang of langs) {
+    if (!lang.baseLang) {
+      const enc = encodeLang(lang);
+      byName.set(lang.name, enc);
+      out.push(enc);
+    }
+  }
+  const result: EncodedLang[] = [];
+  for (const lang of langs) {
+    if (!lang.baseLang) {
+      result.push(byName.get(lang.name)!);
+      continue;
+    }
+    const base = byName.get(lang.baseLang);
+    if (!base) {
+      throw new Error(`${lang.name}: unknown baseLang ${lang.baseLang}`);
+    }
+    const startMode = lang.entryMode
+      ? base.spec.modes.findIndex((m) => m.name === lang.entryMode)
+      : 0;
+    if (startMode < 0) {
+      throw new Error(`${lang.name}: unknown entryMode ${lang.entryMode} in ${lang.baseLang}`);
+    }
+    result.push({
+      spec: lang,
+      baseLang: lang.baseLang,
+      startMode,
+      strings: [],
+      masks: [],
+      embeds: base.embeds,
+      patCode: [],
+      code: [],
+    });
+  }
+  return result;
 }

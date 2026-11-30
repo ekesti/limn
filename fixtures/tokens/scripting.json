@@ -219,5 +219,26 @@
       { "start": 21, "end": 33, "kind": "str" },
       { "start": 33, "end": 34, "kind": "plain" }
     ]
+  },
+  {
+    "name": "py-prefix-fold",
+    "lang": "py",
+    "src": "a = FR\"hi {x}\"; b = RB'raw\\n'\n",
+    "tokens": [
+      { "start": 0, "end": 2, "kind": "plain" },
+      { "start": 2, "end": 3, "kind": "oper" },
+      { "start": 3, "end": 4, "kind": "plain" },
+      { "start": 4, "end": 10, "kind": "str" },
+      { "start": 10, "end": 11, "kind": "kwd" },
+      { "start": 11, "end": 12, "kind": "plain" },
+      { "start": 12, "end": 13, "kind": "kwd" },
+      { "start": 13, "end": 14, "kind": "str" },
+      { "start": 14, "end": 15, "kind": "punct" },
+      { "start": 15, "end": 18, "kind": "plain" },
+      { "start": 18, "end": 19, "kind": "oper" },
+      { "start": 19, "end": 20, "kind": "plain" },
+      { "start": 20, "end": 29, "kind": "str" },
+      { "start": 29, "end": 30, "kind": "plain" }
+    ]
   }
 ]

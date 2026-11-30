@@ -7,8 +7,8 @@ use super::{
     MF_HAS_NUM_TRANS, OP_COMMENT, OP_LIT, OP_NUMBER, OP_PAT, OP_QUOTED, OP_WORD, QF_COLON_KEY,
     QF_ESCAPES, QF_HAS_PREFIX, QF_MULTILINE, QF_RAW, TR_POP_RECONSUME, TR_PUSH, TR_PUSH_RET,
     TR_STAY, VMRule, VMSpec, VMTrans, VMWordTrans, WF_BANG_MACRO, WF_CALL_PAREN, WF_HAS_AFTER_PAT,
-    WF_HAS_EXTRA_CONT, WF_HAS_FALLBACK, WF_HAS_KWD_CALL_PAT, WF_HAS_PRE_PAT, WF_HAS_WORD_TRANS,
-    has_bit, make_bit_mask, token_kind,
+    WF_HAS_EXTRA_CONT, WF_HAS_FALLBACK, WF_HAS_KWD_CALL_PAT, WF_HAS_KWD_TRANS, WF_HAS_PRE_PAT,
+    WF_HAS_WORD_TRANS, has_bit, make_bit_mask, token_kind,
 };
 use crate::{Grammar, TokenKind, WordGroup, WordTable};
 
@@ -33,26 +33,17 @@ fn read_trans(code: &[u8], p: &mut usize) -> VMTrans {
     VMTrans { op, mode, ret_mode }
 }
 
-fn read_word_trans(
-    code: &[u8],
-    p: &mut usize,
-    strs: &'static [&'static str],
-) -> (Vec<VMWordTrans>, VMTrans) {
+fn read_word_trans(code: &[u8], p: &mut usize, strs: &'static [&'static str]) -> Vec<VMWordTrans> {
     let cnt = code[*p] as usize;
     *p += 1;
     let mut out = Vec::with_capacity(cnt);
-    let mut kwd_tr = VMTrans::default();
     for _ in 0..cnt {
         let w = strs[code[*p] as usize].as_bytes();
         *p += 1;
         let trans = read_trans(code, p);
-        if w == b"*" {
-            kwd_tr = trans;
-        } else {
-            out.push(VMWordTrans { word: w, trans });
-        }
+        out.push(VMWordTrans { word: w, trans });
     }
-    (out, kwd_tr)
+    out
 }
 
 #[allow(clippy::too_many_lines)]
@@ -134,9 +125,10 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
                     p += 1;
                 }
                 if r.sub16 & WF_HAS_WORD_TRANS != 0 {
-                    let (wt, kt) = read_word_trans(code, &mut p, spec.strings);
-                    r.word_trans = wt;
-                    r.kwd_trans = kt;
+                    r.word_trans = read_word_trans(code, &mut p, spec.strings);
+                }
+                if r.sub16 & WF_HAS_KWD_TRANS != 0 {
+                    r.kwd_trans = read_trans(code, &mut p);
                 }
                 if r.sub16 & WF_HAS_PRE_PAT != 0 {
                     r.pre_guard = masks[code[p] as usize];
@@ -369,6 +361,7 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
         rules,
         modes,
         embeds: spec.embeds,
+        start_mode: spec.start_mode,
     };
     Grammar::new(spec.name, spec.aliases, move |src, e| scan_vm(src, &cm, e))
 }

@@ -17,17 +17,14 @@ import {
 const CS_EXTRA_RULES: readonly RuleDef[] = [
   lit(['$@"', '@$"'], "str", tr.push("csInterpRaw")),
   lit(['$"'], "str", tr.push("csInterp")),
-  patRule(
-    { firstBytes: "@" },
-    pat.token(
-      pat.seq(
-        pat.lit('@"'),
-        pat.repeat(pat.choice(pat.spanNot('"', 1), pat.lit('""'))),
-        pat.opt(pat.lit('"')),
-      ),
-      "str",
-    ),
-  ),
+  quoted('"', {
+    prefix: "@",
+    multiline: true,
+    raw: true,
+    doubledQuote: true,
+    escapes: true,
+    emit: "str",
+  }),
 ];
 
 const CS_EXTRA_MODES: readonly ModeDef[] = [
@@ -409,7 +406,7 @@ export const CLIKE_LANGS: readonly LangSpec[] = [
     blockComment: ["/*", "*/"],
     quotes: "'\"",
     multilineQuotes: "'\"",
-    rawQuotes: "'\"",
+    doubledQuotes: "'\"",
   }),
   codeLang({
     name: "scala",

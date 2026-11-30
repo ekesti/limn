@@ -1,6 +1,6 @@
 use super::{
-    QF_COLON_KEY, QF_ESCAPES, QF_HAS_PREFIX, QF_MULTILINE, QF_RAW, QF_TRIPLE, VMRule, VMTrans,
-    find_nl, skip_hspace,
+    QF_COLON_KEY, QF_DOUBLED_QUOTE, QF_ESCAPES, QF_HAS_PREFIX, QF_MULTILINE, QF_PREFIX_FOLD,
+    QF_RAW, QF_TRIPLE, VMRule, VMTrans, find_nl, match_prefix, skip_hspace,
 };
 use crate::cursor::{find_byte, find_bytes, scan_escape};
 use crate::{Emitter, TokenKind};
@@ -27,7 +27,7 @@ pub(super) fn exec_quoted(
     let q = r.quote_byte;
     let mut body_pos = pos + 1;
     if sub & QF_HAS_PREFIX != 0 {
-        if !src[pos..].starts_with(r.open) {
+        if !match_prefix(src, pos, r.open, sub & QF_PREFIX_FOLD != 0) {
             return None;
         }
         let q_pos = pos + r.open.len();
@@ -59,6 +59,11 @@ pub(super) fn exec_quoted(
         return Some((end, r.trans));
     }
 
+    if sub & QF_DOUBLED_QUOTE != 0 {
+        let end = scan_doubled_quoted(src, pos, body_pos, q, multiline, escapes, r.emit, e);
+        return Some((end, r.trans));
+    }
+
     if raw {
         let end = scan_raw_quoted(src, body_pos, q, multiline);
         let kind = if sub & QF_COLON_KEY != 0 {
@@ -82,6 +87,53 @@ pub(super) fn exec_quoted(
         e,
     );
     Some((end, r.trans))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn scan_doubled_quoted(
+    src: &[u8],
+    start: usize,
+    body_pos: usize,
+    q: u8,
+    multiline: bool,
+    escapes: bool,
+    kind: TokenKind,
+    e: &mut Emitter<'_>,
+) -> usize {
+    let n = src.len();
+    let mut seg_start = start;
+    let mut i = body_pos;
+    while i < n {
+        let c = src[i];
+        if c == q {
+            if i + 1 < n && src[i + 1] == q {
+                if escapes {
+                    if i > seg_start {
+                        e.emit(seg_start, i, kind);
+                    }
+                    e.emit(i, i + 2, TokenKind::Escape);
+                    i += 2;
+                    seg_start = i;
+                    continue;
+                }
+                i += 2;
+                continue;
+            }
+            e.emit(seg_start, i + 1, kind);
+            return i + 1;
+        }
+        if c == b'\n' && !multiline {
+            if i > seg_start {
+                e.emit(seg_start, i, kind);
+            }
+            return i;
+        }
+        i += 1;
+    }
+    if n > seg_start {
+        e.emit(seg_start, n, kind);
+    }
+    n
 }
 
 #[inline]

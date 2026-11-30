@@ -87,8 +87,8 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
   const stack = usePool ? scanStackPool : new Uint8Array(SCAN_STACK_SLOTS);
   const modes = cm.modes;
   let sp = 0;
-  let mode = 0;
-  let m = modes[0]!;
+  let mode = cm.startMode;
+  let m = modes[mode]!;
   let i = 0;
   let lineStart = true;
 

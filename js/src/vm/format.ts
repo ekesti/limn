@@ -23,6 +23,7 @@ export interface VMWordTableSpec {
 export interface VMSpec {
   readonly name: string;
   readonly aliases?: readonly string[];
+  readonly startMode?: number;
   readonly tables?: readonly VMWordTableSpec[];
   readonly strings?: readonly string[];
   readonly masks?: readonly string[];
@@ -95,6 +96,7 @@ export const WF_HAS_WORD_TRANS = 1 << 5;
 export const WF_HAS_PRE_PAT = 1 << 6;
 export const WF_HAS_AFTER_PAT = 1 << 7;
 export const WF_HAS_KWD_CALL_PAT = 1 << 8;
+export const WF_HAS_KWD_TRANS = 1 << 9;
 
 export const NF_DOT_LEADING = 1 << 0;
 
@@ -104,6 +106,8 @@ export const QF_ESCAPES = 1 << 2;
 export const QF_TRIPLE = 1 << 3;
 export const QF_HAS_PREFIX = 1 << 4;
 export const QF_COLON_KEY = 1 << 5;
+export const QF_DOUBLED_QUOTE = 1 << 6;
+export const QF_PREFIX_FOLD = 1 << 7;
 
 export const CF_BLOCK = 1 << 0;
 export const CF_NESTED = 1 << 1;
@@ -351,6 +355,7 @@ export interface CompiledVM {
   readonly rules: readonly VMRule[];
   readonly modes: readonly CompiledMode[];
   readonly embeds: ReadonlyArray<() => Grammar>;
+  readonly startMode: number;
 }
 
 export interface ExecResult {

@@ -192,7 +192,6 @@ function optSet(cur: string, target: string): TransSpec | undefined {
 
 function buildJSWordTrans(
   typed: boolean,
-  exprState: JSModeName,
   valState: JSModeName,
 ): WordTransDef[] {
   const typeIntro = typed ? TS_TYPE_INTRO : JS_TYPE_INTRO;
@@ -205,7 +204,6 @@ function buildJSWordTrans(
   for (const w of NO_REGEX_KWDS) {
     out.push({ word: w, trans: tr.set(valState) });
   }
-  out.push({ word: "*", trans: tr.set(exprState) });
   return out;
 }
 
@@ -331,7 +329,7 @@ function buildJSLang(opts: {
         break;
     }
 
-    const wt = buildJSWordTrans(typed, mi.exprState, mi.valState);
+    const wt = buildJSWordTrans(typed, mi.valState);
     rules.push(
       word(CCBit.IdentStart, CCBit.IdentCont, {
         extraStartBytes: "$",
@@ -347,6 +345,7 @@ function buildJSLang(opts: {
           mi.name === "objKey"
             ? { skipTable: 1, guardBytes: "(?", node: jsCallParenPat }
             : undefined,
+        kwdTrans: tr.set(mi.exprState),
         wordTrans: wt,
         trans: toVal,
       }),

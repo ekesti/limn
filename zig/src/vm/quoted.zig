@@ -7,10 +7,13 @@ const ExecResult = fmt.ExecResult;
 const TokenKind = fmt.TokenKind;
 const VMRule = fmt.VMRule;
 const findNL = fmt.findNL;
+const matchPrefix = fmt.matchPrefix;
 const qf_colon_key = fmt.qf_colon_key;
+const qf_doubled_quote = fmt.qf_doubled_quote;
 const qf_escapes = fmt.qf_escapes;
 const qf_has_prefix = fmt.qf_has_prefix;
 const qf_multiline = fmt.qf_multiline;
+const qf_prefix_fold = fmt.qf_prefix_fold;
 const qf_raw = fmt.qf_raw;
 const qf_triple = fmt.qf_triple;
 const skipHSpace = fmt.skipHSpace;
@@ -27,7 +30,7 @@ pub fn execQuoted(src: []const u8, pos: usize, r: *const VMRule, e: *Emitter) ?E
     const q = r.quote_byte;
     var body_pos = pos + 1;
     if ((sub & qf_has_prefix) != 0) {
-        if (!std.mem.startsWith(u8, src[pos..], r.open)) return null;
+        if (!matchPrefix(src, pos, r.open, (sub & qf_prefix_fold) != 0)) return null;
         const q_pos = pos + r.open.len;
         if (q_pos >= n or src[q_pos] != q) return null;
         body_pos = q_pos + 1;
@@ -44,6 +47,11 @@ pub fn execQuoted(src: []const u8, pos: usize, r: *const VMRule, e: *Emitter) ?E
         return .{ .end = end, .tr = r.trans };
     }
 
+    if ((sub & qf_doubled_quote) != 0) {
+        const end = scanDoubledQuoted(src, pos, body_pos, q, multiline, escapes, r.emit, e);
+        return .{ .end = end, .tr = r.trans };
+    }
+
     if (raw) {
         const end = scanRawQuoted(src, body_pos, q, multiline);
         const kind = if ((sub & qf_colon_key) != 0) quotedColonKind(src, end, r.emit) else r.emit;
@@ -53,6 +61,46 @@ pub fn execQuoted(src: []const u8, pos: usize, r: *const VMRule, e: *Emitter) ?E
 
     const end = scanQuotedNonRaw(src, pos, body_pos, q, multiline, escapes, (sub & qf_colon_key) != 0, r.emit, e);
     return .{ .end = end, .tr = r.trans };
+}
+
+fn scanDoubledQuoted(
+    src: []const u8,
+    start: usize,
+    body_pos: usize,
+    q: u8,
+    multiline: bool,
+    escapes: bool,
+    kind: TokenKind,
+    e: *Emitter,
+) usize {
+    const n = src.len;
+    var seg_start = start;
+    var i = body_pos;
+    while (i < n) {
+        const c = src[i];
+        if (c == q) {
+            if (i + 1 < n and src[i + 1] == q) {
+                if (escapes) {
+                    if (i > seg_start) e.emit(seg_start, i, kind);
+                    e.emit(i, i + 2, .escape);
+                    i += 2;
+                    seg_start = i;
+                    continue;
+                }
+                i += 2;
+                continue;
+            }
+            e.emit(seg_start, i + 1, kind);
+            return i + 1;
+        }
+        if (c == '\n' and !multiline) {
+            if (i > seg_start) e.emit(seg_start, i, kind);
+            return i;
+        }
+        i += 1;
+    }
+    if (n > seg_start) e.emit(seg_start, n, kind);
+    return n;
 }
 
 pub inline fn scanRawQuoted(src: []const u8, body_pos: usize, q: u8, multiline: bool) usize {

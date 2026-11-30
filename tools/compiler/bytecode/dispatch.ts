@@ -110,7 +110,7 @@ export function registerRuleCands(cands: number[][], r: RuleDef, rIdx: number): 
       break;
     case VMOp.Quoted:
       if (r.prefix && r.prefix.length > 0) {
-        addCand(cands, r.prefix.charCodeAt(0) & 0xff, rIdx);
+        addLitCand(cands, r.prefix.charCodeAt(0) & 0xff, rIdx, !!r.prefixFold);
       } else {
         addCand(cands, r.quoteByte, rIdx);
       }
@@ -211,12 +211,25 @@ function patSecondBytes(node: PatNode, b: number): Set<number> | null {
 function ruleSecondBytes(r: RuleDef, b: number): Set<number> | null {
   if (r.atLineStart || r.prevNot || r.boundaryBytes) return null;
   const out = new Set<number>();
+  const addSecondByte = (c: number, fold: boolean): void => {
+    out.add(c);
+    if (fold) {
+      if (c >= 65 && c <= 90) out.add(c + 32);
+      else if (c >= 97 && c <= 122) out.add(c - 32);
+    }
+  };
+  const sameByte = (a: number, c: number, fold: boolean): boolean => {
+    if (a === c) return true;
+    if (!fold) return false;
+    return (a | 32) === (c | 32) && ((a | 32) >= 97 && (a | 32) <= 122);
+  };
   if (r.op === VMOp.Lit) {
-    if (r.caseInsensitive || r.requireSpaceAfter) return null;
+    if (r.requireSpaceAfter) return null;
+    const fold = !!r.caseInsensitive;
     for (const s of r.lits) {
-      if (s.length === 0 || (s.charCodeAt(0) & 0xff) !== b) continue;
+      if (s.length === 0 || !sameByte(s.charCodeAt(0) & 0xff, b, fold)) continue;
       if (s.length >= 2) {
-        out.add(s.charCodeAt(1) & 0xff);
+        addSecondByte(s.charCodeAt(1) & 0xff, fold);
       } else if (r.nextBytes) {
         for (const nb of byteSetOf(r.nextBytes)) out.add(nb);
       } else {
@@ -233,10 +246,15 @@ function ruleSecondBytes(r: RuleDef, b: number): Set<number> | null {
     return null;
   }
   if (r.op === VMOp.Quoted) {
-    if (!r.prefix || r.prefix.length === 0 || (r.prefix.charCodeAt(0) & 0xff) !== b) {
+    const fold = !!r.prefixFold;
+    if (!r.prefix || r.prefix.length === 0 || !sameByte(r.prefix.charCodeAt(0) & 0xff, b, fold)) {
       return null;
     }
-    out.add(r.prefix.length >= 2 ? r.prefix.charCodeAt(1) & 0xff : r.quoteByte);
+    if (r.prefix.length >= 2) {
+      addSecondByte(r.prefix.charCodeAt(1) & 0xff, fold);
+    } else {
+      out.add(r.quoteByte);
+    }
     return out;
   }
   if (r.op === VMOp.Comment) {

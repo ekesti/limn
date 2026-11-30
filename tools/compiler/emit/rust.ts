@@ -118,44 +118,66 @@ function renderRustGrammars(encodedLangs: readonly EncodedLang[]): string {
   ];
 
   for (const enc of encodedLangs) {
-    const { spec, strings, masks, embeds, patCode, code } = enc;
+    const { spec, baseLang, startMode, strings, masks, embeds, patCode, code } = enc;
     const cfg = spec.rustCfg
       ? `#[cfg(${spec.rustCfg})]`
       : `#[cfg(feature = "lang-${spec.group}")]`;
     const id = `SPEC_${screamingSnake(spec.name)}`;
     const fnName = snakeCase(spec.name);
-    lines.push(
-      "",
-      cfg,
-      `static ${id}: vm::VMSpec = vm::VMSpec {`,
-      `    name: ${JSON.stringify(spec.name)},`,
-      `    aliases: &[${(spec.aliases ?? []).map((a) => JSON.stringify(a)).join(", ")}],`,
-    );
-    if (spec.tables.length) {
-      lines.push("    tables: &[");
-      for (const tbl of spec.tables) {
-        const grp = tbl.groups
-          .map(([k, w]) => `(${TOKEN_KIND_ID[k]}, ${JSON.stringify(w)})`)
-          .join(", ");
-        lines.push(
-          `        vm::Table { fold_case: ${!!tbl.foldCase}, groups: &[${grp}] },`,
-        );
-      }
-      lines.push("    ],");
+    if (baseLang) {
+      const baseId = `SPEC_${screamingSnake(baseLang)}`;
+      lines.push(
+        "",
+        cfg,
+        `static ${id}: vm::VMSpec = vm::VMSpec {`,
+        `    name: ${JSON.stringify(spec.name)},`,
+        `    aliases: &[${(spec.aliases ?? []).map((a) => JSON.stringify(a)).join(", ")}],`,
+        `    start_mode: ${startMode},`,
+        `    tables: ${baseId}.tables,`,
+        `    strings: ${baseId}.strings,`,
+        `    masks: ${baseId}.masks,`,
+        `    embeds: ${baseId}.embeds,`,
+        `    pat_code: ${baseId}.pat_code,`,
+        `    code: ${baseId}.code,`,
+        "};",
+      );
     } else {
-      lines.push("    tables: &[],");
+      lines.push(
+        "",
+        cfg,
+        `static ${id}: vm::VMSpec = vm::VMSpec {`,
+        `    name: ${JSON.stringify(spec.name)},`,
+        `    aliases: &[${(spec.aliases ?? []).map((a) => JSON.stringify(a)).join(", ")}],`,
+        `    start_mode: ${startMode},`,
+      );
+      if (spec.tables.length) {
+        lines.push("    tables: &[");
+        for (const tbl of spec.tables) {
+          const grp = tbl.groups
+            .map(([k, w]) => `(${TOKEN_KIND_ID[k]}, ${JSON.stringify(w)})`)
+            .join(", ");
+          lines.push(
+            `        vm::Table { fold_case: ${!!tbl.foldCase}, groups: &[${grp}] },`,
+          );
+        }
+        lines.push("    ],");
+      } else {
+        lines.push("    tables: &[],");
+      }
+      lines.push(
+        `    strings: &[${strings.map((s) => escapeByteStr(s)).join(", ")}],`,
+        `    masks: &[${masks.map((m) => `b${escapeByteStr(m)}`).join(", ")}],`,
+        `    embeds: &[${embeds.map((n) => snakeCase(n)).join(", ")}],`,
+        "    pat_code: &[",
+        ...chunkNums(patCode, 24, "        "),
+        "    ],",
+        "    code: &[",
+        ...chunkNums(code, 24, "        "),
+        "    ],",
+        "};",
+      );
     }
     lines.push(
-      `    strings: &[${strings.map((s) => escapeByteStr(s)).join(", ")}],`,
-      `    masks: &[${masks.map((m) => `b${escapeByteStr(m)}`).join(", ")}],`,
-      `    embeds: &[${embeds.map((n) => snakeCase(n)).join(", ")}],`,
-      "    pat_code: &[",
-      ...chunkNums(patCode, 24, "        "),
-      "    ],",
-      "    code: &[",
-      ...chunkNums(code, 24, "        "),
-      "    ],",
-      "};",
       "",
       cfg,
       ...(spec.internal

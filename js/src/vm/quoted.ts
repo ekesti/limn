@@ -3,10 +3,13 @@ import type { Emitter } from "../engine.js";
 import { TokenKind } from "../token.js";
 import {
   execRes,
+  matchPrefixFold,
   QF_COLON_KEY,
+  QF_DOUBLED_QUOTE,
   QF_ESCAPES,
   QF_HAS_PREFIX,
   QF_MULTILINE,
+  QF_PREFIX_FOLD,
   QF_RAW,
   QF_TRIPLE,
   skipHSpace,
@@ -25,7 +28,9 @@ export function execQuoted(src: string, pos: number, r: VMRule, e: Emitter): boo
   const q = r.quoteByte;
   let bodyPos = pos + 1;
   if (sub & QF_HAS_PREFIX) {
-    if (!src.startsWith(r.open, pos)) return false;
+    if (sub & QF_PREFIX_FOLD ? !matchPrefixFold(src, pos, r.open) : !src.startsWith(r.open, pos)) {
+      return false;
+    }
     const qPos = pos + r.open.length;
     if (qPos >= n || src.charCodeAt(qPos) !== q) return false;
     bodyPos = qPos + 1;
@@ -41,6 +46,12 @@ export function execQuoted(src: string, pos: number, r: VMRule, e: Emitter): boo
     }
     const closeSeq = src.slice(bodyPos - 1, bodyPos + 2);
     execRes.end = scanTripleQuoted(src, pos, bodyPos + 2, closeSeq, raw, escapes, r.emit, e);
+    execRes.tr = r.trans;
+    return true;
+  }
+
+  if (sub & QF_DOUBLED_QUOTE) {
+    execRes.end = scanDoubledQuoted(src, pos, bodyPos, q, multiline, escapes, r.emit, e);
     execRes.tr = r.trans;
     return true;
   }
@@ -67,6 +78,46 @@ export function execQuoted(src: string, pos: number, r: VMRule, e: Emitter): boo
   );
   execRes.tr = r.trans;
   return true;
+}
+
+function scanDoubledQuoted(
+  src: string,
+  start: number,
+  bodyPos: number,
+  q: number,
+  multiline: boolean,
+  escapes: boolean,
+  kind: TokenKind,
+  e: Emitter,
+): number {
+  const n = src.length;
+  let segStart = start;
+  let i = bodyPos;
+  while (i < n) {
+    const c = src.charCodeAt(i);
+    if (c === q) {
+      if (i + 1 < n && src.charCodeAt(i + 1) === q) {
+        if (escapes) {
+          if (i > segStart) e.emit(segStart, i, kind);
+          e.emit(i, i + 2, TokenKind.Escape);
+          i += 2;
+          segStart = i;
+          continue;
+        }
+        i += 2;
+        continue;
+      }
+      e.emit(segStart, i + 1, kind);
+      return i + 1;
+    }
+    if (c === 10 && !multiline) {
+      if (i > segStart) e.emit(segStart, i, kind);
+      return i;
+    }
+    i++;
+  }
+  if (n > segStart) e.emit(segStart, n, kind);
+  return n;
 }
 
 export function scanRawQuoted(src: string, bodyPos: number, q: number, multiline: boolean): number {

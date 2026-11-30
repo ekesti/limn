@@ -19,22 +19,16 @@ func readTrans(code []byte, p *int) vmTrans {
 	return vmTrans{op: op, mode: mode, retMode: retMode}
 }
 
-func readWordTrans(code []byte, p *int, strs []string) ([]vmWordTrans, vmTrans) {
+func readWordTrans(code []byte, p *int, strs []string) []vmWordTrans {
 	cnt := int(code[*p])
 	*p++
-	wt := make([]vmWordTrans, 0, cnt)
-	var kwdTr vmTrans
+	wt := make([]vmWordTrans, cnt)
 	for i := 0; i < cnt; i++ {
 		w := strs[code[*p]]
 		*p++
-		tr := readTrans(code, p)
-		if w == "*" {
-			kwdTr = tr
-		} else {
-			wt = append(wt, vmWordTrans{word: w, trans: tr})
-		}
+		wt[i] = vmWordTrans{word: w, trans: readTrans(code, p)}
 	}
-	return wt, kwdTr
+	return wt
 }
 
 // BuildGrammar decodes a precompiled Spec into a reusable Grammar.
@@ -113,7 +107,10 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 				p++
 			}
 			if r.sub16&wfHasWordTrans != 0 {
-				r.wordTrans, r.kwdTrans = readWordTrans(code, &p, spec.Strings)
+				r.wordTrans = readWordTrans(code, &p, spec.Strings)
+			}
+			if r.sub16&wfHasKwdTrans != 0 {
+				r.kwdTrans = readTrans(code, &p)
 			}
 			if r.sub16&wfHasPrePat != 0 {
 				r.preGuard = compiledMasks[code[p]]
@@ -332,13 +329,14 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 	}
 
 	cm := &compiledVM{
-		tables:  tables,
-		strings: spec.Strings,
-		masks:   compiledMasks,
-		patCode: spec.PatCode,
-		rules:   rules,
-		modes:   modes,
-		embeds:  spec.Embeds,
+		tables:    tables,
+		strings:   spec.Strings,
+		masks:     compiledMasks,
+		patCode:   spec.PatCode,
+		rules:     rules,
+		modes:     modes,
+		embeds:    spec.Embeds,
+		startMode: spec.StartMode,
 	}
 	return limn.NewGrammar(spec.Name, func(src string, e *limn.Emitter) {
 		scanVM(src, cm, e)
