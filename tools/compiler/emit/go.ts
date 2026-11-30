@@ -204,8 +204,8 @@ function renderGoGrammars(encodedLangs: readonly EncodedLang[]): string {
     post.push(["Code", `[]byte{${code.join(", ")}},`]);
 
     if (spec.tables.length) {
-      pre.push(["Tables", "[]vm.WordTableSpec{"]);
       pushAligned(pre);
+      lines.push("	Tables: []vm.WordTableSpec{");
       for (const tbl of spec.tables) {
         const fold = tbl.foldCase ? "FoldCase: true, " : "";
         const grp = tbl.groups

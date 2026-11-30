@@ -74,7 +74,7 @@ var (
 var specAsm = vm.Spec{
 	Name:    "asm",
 	Aliases: []string{"s", "nasm", "assembly"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{FoldCase: true, Groups: []vm.WordGroupSpec{{Kind: 1, Words: "mov movq movl movw movb movzx movsx movabs lea leaq push pushq pop popq add addq addl sub subq subl mul imul div idiv inc dec neg and or xor not shl shr sar sal rol ror cmp cmpq cmpl test jmp je jne jz jnz jg jge jl jle ja jae jb jbe call callq ret retq nop syscall sysenter int hlt ldr str stp ldp adrp adr b bl br blr cbz cbnz beq bne bgt blt svc addi ld sd lw sw jal jalr ecall section segment global extern bits db dw dd dq dt resb resw resd resq equ times"}, {Kind: 9, Words: "rax rbx rcx rdx rsi rdi rbp rsp r8 r9 r10 r11 r12 r13 r14 r15 rip eax ebx ecx edx esi edi ebp esp eip ax bx cx dx si di bp sp al bl cl dl ah bh ch dh xmm0 xmm1 xmm2 xmm3 xmm4 xmm5 xmm6 xmm7 x0 x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12 x13 x14 x15 x16 x17 x18 x19 x20 x21 x22 x23 x24 x25 x26 x27 x28 x29 x30 w0 w1 w2 w3 w4 w5 w6 w7 lr pc fp zero ra gp tp t0 t1 t2 t3 t4 t5 t6 s0 s1 s2 s3 s4 s5 s6 s7 a0 a1 a2 a3 a4 a5 a6 a7"}}},
 		{FoldCase: true, Groups: []vm.WordGroupSpec{{Kind: 9, Words: "rax rbx rcx rdx rsi rdi rbp rsp r8 r9 r10 r11 r12 r13 r14 r15 rip eax ebx ecx edx esi edi ebp esp eip ax bx cx dx si di bp sp al bl cl dl ah bh ch dh xmm0 xmm1 xmm2 xmm3 xmm4 xmm5 xmm6 xmm7 x0 x1 x2 x3 x4 x5 x6 x7 x8 x9 x10 x11 x12 x13 x14 x15 x16 x17 x18 x19 x20 x21 x22 x23 x24 x25 x26 x27 x28 x29 x30 w0 w1 w2 w3 w4 w5 w6 w7 lr pc fp zero ra gp tp t0 t1 t2 t3 t4 t5 t6 s0 s1 s2 s3 s4 s5 s6 s7 a0 a1 a2 a3 a4 a5 a6 a7"}}},
 	},
@@ -95,7 +95,7 @@ var specAstro = vm.Spec{
 var specBash = vm.Spec{
 	Name:    "bash",
 	Aliases: []string{"sh", "shell", "zsh", "fish", "console"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "break case continue coproc declare do done elif else esac exit export fi for function if in local readonly return select set then time typeset unset until while"}, {Kind: 8, Words: "builtin command doas env exec nohup sudo"}, {Kind: 3, Words: "true false"}}},
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "in"}}},
 	},
@@ -106,7 +106,7 @@ var specBash = vm.Spec{
 }
 
 var specBashArgs = vm.Spec{
-	Name:   "bash-args",
+	Name: "bash-args",
 	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "break case continue coproc declare do done elif else esac exit export fi for function if in local readonly return select set then time typeset unset until while"}, {Kind: 8, Words: "builtin command doas env exec nohup sudo"}, {Kind: 3, Words: "true false"}}},
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "in"}}},
@@ -118,7 +118,7 @@ var specBashArgs = vm.Spec{
 }
 
 var specBashMake = vm.Spec{
-	Name:   "bash-make",
+	Name: "bash-make",
 	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "break case continue coproc declare do done elif else esac exit export fi for function if in local readonly return select set then time typeset unset until while"}, {Kind: 8, Words: "builtin command doas env exec nohup sudo"}, {Kind: 3, Words: "true false"}}},
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "in"}}},
@@ -132,7 +132,7 @@ var specBashMake = vm.Spec{
 var specBat = vm.Spec{
 	Name:    "bat",
 	Aliases: []string{"cmd", "batch"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{FoldCase: true, Groups: []vm.WordGroupSpec{{Kind: 1, Words: "echo if for else call start set setlocal endlocal goto exit shift rem"}}},
 		{FoldCase: true, Groups: []vm.WordGroupSpec{{Kind: 1, Words: "on off"}}},
 		{FoldCase: true, Groups: []vm.WordGroupSpec{{Kind: 1, Words: "not exist defined errorlevel equ neq lss leq gtr geq"}}},
@@ -148,7 +148,7 @@ var specBat = vm.Spec{
 var specC = vm.Spec{
 	Name:    "c",
 	Aliases: []string{"h"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "alignas alignof auto break case const constexpr continue default do else enum extern for goto if inline register restrict return sizeof static static_assert struct switch thread_local typedef typeof union volatile while"}, {Kind: 2, Words: "bool char double float int long short signed unsigned void size_t ssize_t ptrdiff_t int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t FILE"}, {Kind: 3, Words: "true false NULL nullptr"}}},
 	},
 	Strings: []string{"#", "include", "//", "/*", "*/", "...", "..", "struct", "enum", "union", "typedef", "\\\r\n", "\\\n", "<", ">"},
@@ -158,7 +158,7 @@ var specC = vm.Spec{
 }
 
 var specCmake = vm.Spec{
-	Name:   "cmake",
+	Name: "cmake",
 	Tables: []vm.WordTableSpec{
 		{FoldCase: true, Groups: []vm.WordGroupSpec{{Kind: 1, Words: "add_compile_definitions add_compile_options add_custom_command add_custom_target add_definitions add_dependencies add_executable add_library add_link_options add_subdirectory add_test block break cmake_minimum_required cmake_policy configure_file continue else elseif endblock endforeach endfunction endif endmacro endwhile execute_process fetchcontent_declare fetchcontent_makeavailable file find_library find_package find_path find_program foreach function get_property if include include_directories install list macro mark_as_advanced math message option project return set set_property set_target_properties string target_compile_definitions target_compile_features target_compile_options target_include_directories target_link_directories target_link_libraries target_link_options target_sources unset while"}}},
 		{Groups: []vm.WordGroupSpec{{Kind: 3, Words: "ON OFF TRUE FALSE YES NO NOTFOUND PUBLIC PRIVATE INTERFACE STATIC SHARED MODULE OBJECT IMPORTED REQUIRED QUIET CONFIG"}}},
@@ -172,7 +172,7 @@ var specCmake = vm.Spec{
 var specCpp = vm.Spec{
 	Name:    "cpp",
 	Aliases: []string{"c++", "cc", "cxx", "hpp"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "alignas alignof and and_eq asm auto bitand bitor break case catch class compl concept const consteval constexpr constinit const_cast continue co_await co_return co_yield decltype default delete do dynamic_cast else enum explicit export extern final for friend goto if inline mutable namespace new noexcept not not_eq operator or or_eq override private protected public register reinterpret_cast requires return sizeof static static_assert static_cast struct switch template this thread_local throw try typedef typeid typename union using virtual volatile while xor xor_eq"}, {Kind: 2, Words: "bool char char8_t char16_t char32_t double float int long short signed unsigned void wchar_t size_t int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t std string string_view vector map unordered_map optional variant span unique_ptr shared_ptr"}, {Kind: 3, Words: "true false NULL nullptr"}}},
 	},
 	Strings: []string{"#", "include", "R\"", "(", "//", "/*", "*/", "...", "..", "class", "struct", "enum", "union", "typename", "typedef", "concept", "new", "\\\r\n", "\\\n", "<", ">"},
@@ -184,7 +184,7 @@ var specCpp = vm.Spec{
 var specCs = vm.Spec{
 	Name:    "cs",
 	Aliases: []string{"csharp", "c#"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "abstract as async await base break case catch checked class const continue default delegate do else enum event explicit extern finally fixed for foreach get goto if implicit in interface internal is lock namespace new operator out override params private protected public readonly ref required return sealed set sizeof stackalloc static struct switch this throw try typeof unchecked unsafe using var virtual volatile when where while yield"}, {Kind: 2, Words: "bool byte char decimal double float int long nint nuint object sbyte short string uint ulong ushort void dynamic Task List Dictionary"}, {Kind: 3, Words: "true false null"}}},
 	},
 	Strings: []string{"#", "include", "//", "/*", "*/", "...", "..", "class", "struct", "interface", "enum", "record", "new", "as", "is", "\\\r\n", "\\\n", "<", ">"},
@@ -194,7 +194,7 @@ var specCs = vm.Spec{
 }
 
 var specCss = vm.Spec{
-	Name:   "css",
+	Name: "css",
 	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 3, Words: "inherit initial unset none auto"}}},
 	},
@@ -205,7 +205,7 @@ var specCss = vm.Spec{
 }
 
 var specDart = vm.Spec{
-	Name:   "dart",
+	Name: "dart",
 	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "abstract as assert async await base break case catch class const continue covariant default deferred do dynamic else enum export extends extension external factory final finally for get hide if implements import in interface is late library mixin new on operator part required rethrow return sealed set show static super switch sync this throw try typedef var void when while with yield"}, {Kind: 2, Words: "bool double int num String Object List Map Set Future Stream Iterable dynamic Never"}, {Kind: 3, Words: "true false null"}}},
 	},
@@ -227,7 +227,7 @@ var specDiff = vm.Spec{
 var specDocker = vm.Spec{
 	Name:    "docker",
 	Aliases: []string{"dockerfile"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{FoldCase: true, Groups: []vm.WordGroupSpec{{Kind: 1, Words: "run cmd entrypoint"}, {Kind: 8, Words: "add arg copy env expose from healthcheck label maintainer onbuild shell stopsignal user volume workdir as"}}},
 	},
 	Strings: []string{"#"},
@@ -237,7 +237,7 @@ var specDocker = vm.Spec{
 }
 
 var specGleam = vm.Spec{
-	Name:   "gleam",
+	Name: "gleam",
 	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "as assert case const echo else fn if import let opaque panic pub todo type use"}, {Kind: 2, Words: "BitArray Bool Float Int List Nil Option Result String UtfCodepoint"}, {Kind: 3, Words: "True False Ok Error Some None Nil"}}},
 	},
@@ -250,7 +250,7 @@ var specGleam = vm.Spec{
 var specGlsl = vm.Spec{
 	Name:    "glsl",
 	Aliases: []string{"vert", "frag"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "attribute break case centroid const continue default discard do else flat for highp if in inout invariant layout lowp mediump noperspective out patch precise return sample smooth struct subroutine switch uniform varying volatile while"}, {Kind: 2, Words: "void bool int uint float double vec2 vec3 vec4 dvec2 dvec3 dvec4 bvec2 bvec3 bvec4 ivec2 ivec3 ivec4 uvec2 uvec3 uvec4 mat2 mat3 mat4 mat2x2 mat2x3 mat2x4 mat3x2 mat3x3 mat3x4 mat4x2 mat4x3 mat4x4 sampler1D sampler2D sampler3D samplerCube sampler2DShadow samplerCubeShadow isampler2D usampler2D image2D"}, {Kind: 3, Words: "true false"}}},
 	},
 	Strings: []string{"#", "include", "//", "/*", "*/", "...", "..", "struct", "\\\r\n", "\\\n", "<", ">"},
@@ -262,7 +262,7 @@ var specGlsl = vm.Spec{
 var specGo = vm.Spec{
 	Name:    "go",
 	Aliases: []string{"golang"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var"}, {Kind: 2, Words: "any bool byte comparable complex64 complex128 error float32 float64 int int8 int16 int32 int64 rune string uint uint8 uint16 uint32 uint64 uintptr"}, {Kind: 3, Words: "true false nil iota"}}},
 	},
 	Strings: []string{"//", "/*", "*/", "...", "..", "type"},
@@ -273,7 +273,7 @@ var specGo = vm.Spec{
 var specGraphql = vm.Spec{
 	Name:    "graphql",
 	Aliases: []string{"gql"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "directive enum extend fragment implements input interface mutation on query repeatable schema subscription type union"}, {Kind: 2, Words: "Boolean Float ID Int String"}, {Kind: 3, Words: "true false null"}}},
 	},
 	Strings: []string{"$", "@", "#", "...", "..", "type", "interface", "input", "enum", "union", "implements"},
@@ -285,7 +285,7 @@ var specGraphql = vm.Spec{
 var specGroovy = vm.Spec{
 	Name:    "groovy",
 	Aliases: []string{"gradle"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "abstract as assert break case catch class const continue def default do else enum extends final finally for goto if implements import in instanceof interface native new non-sealed package permits private protected public record return sealed static strictfp super switch synchronized this throw throws trait transient try var volatile while yield"}, {Kind: 2, Words: "boolean byte char double float int long short void Boolean Byte Character Double Float Integer Long Short String Object List Map Set Closure Range"}, {Kind: 3, Words: "true false null"}}},
 	},
 	Strings: []string{"@", "//", "/*", "*/", "\"\"\"", "...", "..", "class", "interface", "trait", "enum", "record", "extends", "implements", "new", "instanceof", "{", "}", "${"},
@@ -297,7 +297,7 @@ var specGroovy = vm.Spec{
 var specHcl = vm.Spec{
 	Name:    "hcl",
 	Aliases: []string{"terraform", "tf"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "check data dynamic else for if in import locals module moved output provider removed resource terraform variable"}, {Kind: 2, Words: "any bool list map number object set string tuple"}, {Kind: 3, Words: "true false null"}}},
 	},
 	Strings: []string{"#", "//", "/*", "*/", "...", "..", "{", "}", "${"},
@@ -326,7 +326,7 @@ var specHttp = vm.Spec{
 var specIni = vm.Spec{
 	Name:    "ini",
 	Aliases: []string{"conf", "cfg", "properties", "dotenv", "env"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 3, Words: "true false yes no on off"}}},
 	},
 	Strings: []string{"#", ";", "[", "=", ":", "\"", "'", "0x", "0X", "_", "."},
@@ -336,7 +336,7 @@ var specIni = vm.Spec{
 }
 
 var specJava = vm.Spec{
-	Name:   "java",
+	Name: "java",
 	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "abstract assert break case catch class const continue default do else enum exports extends final finally for goto if implements import instanceof interface module native new non-sealed open opens package permits private protected public record requires return sealed static strictfp super switch synchronized this throw throws to transient transitive try uses var volatile when while with yield"}, {Kind: 2, Words: "boolean byte char double float int long short void Boolean Byte Character Double Float Integer Long Short String Object List Map Set Optional"}, {Kind: 3, Words: "true false null"}}},
 	},
@@ -349,7 +349,7 @@ var specJava = vm.Spec{
 var specJs = vm.Spec{
 	Name:    "js",
 	Aliases: []string{"javascript", "mjs", "cjs"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "as async await break case catch class const continue debugger default delete do else enum export extends finally for from function get if import in instanceof let new of return set static super switch this throw try typeof var void while with yield"}, {Kind: 3, Words: "true false null undefined NaN Infinity"}}},
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "if for while switch catch with return throw typeof await yield new super import case"}}},
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "function"}, {Kind: 3, Words: "async"}}},
@@ -363,7 +363,7 @@ var specJs = vm.Spec{
 var specJson = vm.Spec{
 	Name:    "json",
 	Aliases: []string{"jsonc", "json5", "jsonl", "ndjson"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 3, Words: "true false null Infinity NaN"}}},
 	},
 	Strings: []string{"//", "/*", "*/", "-", ":"},
@@ -373,7 +373,7 @@ var specJson = vm.Spec{
 }
 
 var specJsx = vm.Spec{
-	Name:   "jsx",
+	Name: "jsx",
 	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "as async await break case catch class const continue debugger default delete do else enum export extends finally for from function get if import in instanceof let new of return set static super switch this throw try typeof var void while with yield"}, {Kind: 3, Words: "true false null undefined NaN Infinity"}}},
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "if for while switch catch with return throw typeof await yield new super import case"}}},
@@ -388,7 +388,7 @@ var specJsx = vm.Spec{
 var specKt = vm.Spec{
 	Name:    "kt",
 	Aliases: []string{"kotlin", "kts"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "abstract actual annotation as break by catch class companion const constructor continue crossinline data delegate do dynamic else enum expect external final finally for fun get if import in infix init inline inner interface internal is lateinit noinline object open operator out override package private protected public reified return sealed set super suspend tailrec this throw try typealias val var vararg when where while"}, {Kind: 2, Words: "Any Boolean Byte Char Double Float Int Long Nothing Number Short String Unit Array List MutableList Map MutableMap Set Pair Result"}, {Kind: 3, Words: "true false null"}}},
 	},
 	Strings: []string{"@", "//", "/*", "*/", "\"\"\"", "...", "..", "class", "interface", "object", "enum", "typealias", "as", "is", "{", "}", "${"},
@@ -400,7 +400,7 @@ var specKt = vm.Spec{
 var specLog = vm.Spec{
 	Name:    "log",
 	Aliases: []string{"logs"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{FoldCase: true, Groups: []vm.WordGroupSpec{{Kind: 16, Words: "error err fatal panic crit critical alert emerg fail failed"}, {Kind: 3, Words: "warn warning deprecated true false null nil"}, {Kind: 14, Words: "info ok success passed"}, {Kind: 7, Words: "debug trace verbose"}}},
 	},
 	Strings: []string{"http://", "https://", "-", ":", ".", "Z", "0x", "%", "ms", "us", "ns", "kb", "mb", "gb", "s", "m", "h", "="},
@@ -410,7 +410,7 @@ var specLog = vm.Spec{
 }
 
 var specLua = vm.Spec{
-	Name:   "lua",
+	Name: "lua",
 	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "and break do else elseif end for function goto if in local not or repeat return then until while"}, {Kind: 3, Words: "true false nil"}}},
 	},
@@ -423,7 +423,7 @@ var specLua = vm.Spec{
 var specMake = vm.Spec{
 	Name:    "make",
 	Aliases: []string{"makefile", "mk"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "define endef else endif export ifdef ifeq ifndef ifneq include override sinclude unexport vpath .PHONY"}}},
 	},
 	Strings: []string{"\t", "#", ":", "$(", "${"},
@@ -444,7 +444,7 @@ var specMd = vm.Spec{
 var specMermaid = vm.Spec{
 	Name:    "mermaid",
 	Aliases: []string{"mmd"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 13, Words: "graph flowchart sequenceDiagram classDiagram stateDiagram stateDiagram-v2 erDiagram gantt pie gitGraph journey mindmap timeline quadrantChart xychart-beta block-beta sankey-beta C4Context C4Container C4Component"}}},
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "subgraph end direction participant actor activate deactivate note loop alt else opt par and critical break rect state class style classDef linkStyle click title section dateFormat axisFormat accTitle accDescr TB TD BT RL LR over left right of as"}}},
 	},
@@ -457,7 +457,7 @@ var specMermaid = vm.Spec{
 var specNginx = vm.Spec{
 	Name:    "nginx",
 	Aliases: []string{"nginxconf"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "access_log add_header alias auth_basic autoindex client_max_body_size default_type deny error_log error_page events expires fastcgi_pass fastcgi_param gzip gzip_types http if include index keepalive_timeout limit_req limit_req_zone listen location log_format map pid proxy_buffering proxy_cache proxy_http_version proxy_pass proxy_read_timeout proxy_redirect proxy_set_header return rewrite root sendfile server server_name set ssl_certificate ssl_certificate_key ssl_ciphers ssl_protocols tcp_nodelay tcp_nopush try_files types upstream user worker_connections worker_processes"}}},
 		{Groups: []vm.WordGroupSpec{{Kind: 3, Words: "on off permanent redirect last break"}}},
 	},
@@ -468,7 +468,7 @@ var specNginx = vm.Spec{
 }
 
 var specNix = vm.Spec{
-	Name:   "nix",
+	Name: "nix",
 	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "assert else if import in inherit let or rec then with"}, {Kind: 3, Words: "true false null"}}},
 	},
@@ -479,7 +479,7 @@ var specNix = vm.Spec{
 }
 
 var specPhp = vm.Spec{
-	Name:   "php",
+	Name: "php",
 	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "abstract and array as break callable case catch class clone const continue declare default die do echo else elseif empty enddeclare endfor endforeach endif endswitch endwhile enum eval exit extends final finally fn for foreach function global goto if implements include include_once instanceof insteadof interface isset list match namespace new or print private protected public readonly require require_once return static switch throw trait try unset use var while xor yield"}, {Kind: 2, Words: "bool float int iterable mixed never object string void self parent"}, {Kind: 3, Words: "true false null TRUE FALSE NULL"}}},
 	},
@@ -498,7 +498,7 @@ var specPlain = vm.Spec{
 var specPowershell = vm.Spec{
 	Name:    "powershell",
 	Aliases: []string{"ps1", "pwsh"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{FoldCase: true, Groups: []vm.WordGroupSpec{{Kind: 1, Words: "begin break catch class continue data do dynamicparam else elseif end enum exit filter finally for foreach from function if in param process return switch throw trap try until using while"}}},
 		{FoldCase: true, Groups: []vm.WordGroupSpec{{Kind: 11, Words: "eq ne gt lt ge le like notlike match notmatch contains notcontains in notin and or not xor band bor bxor bnot is isnot as f replace split join shl shr"}}},
 		{FoldCase: true, Groups: []vm.WordGroupSpec{{Kind: 3, Words: "true false null"}}},
@@ -511,7 +511,7 @@ var specPowershell = vm.Spec{
 }
 
 var specPrisma = vm.Spec{
-	Name:   "prisma",
+	Name: "prisma",
 	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "datasource enum generator model type view"}, {Kind: 2, Words: "BigInt Boolean Bytes DateTime Decimal Float Int Json String Unsupported"}, {Kind: 3, Words: "true false null"}}},
 	},
@@ -524,7 +524,7 @@ var specPrisma = vm.Spec{
 var specProto = vm.Spec{
 	Name:    "proto",
 	Aliases: []string{"protobuf"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "edition enum export extend extensions import map message oneof option optional package public repeated required reserved returns rpc service stream syntax to weak"}, {Kind: 2, Words: "bool bytes double fixed32 fixed64 float int32 int64 sfixed32 sfixed64 sint32 sint64 string uint32 uint64"}, {Kind: 3, Words: "true false"}}},
 	},
 	Strings: []string{"//", "/*", "*/", "...", "..", "message", "enum", "service", "extend", "oneof"},
@@ -535,7 +535,7 @@ var specProto = vm.Spec{
 var specPy = vm.Spec{
 	Name:    "py",
 	Aliases: []string{"python", "python3"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "and as assert async await break case class continue def del elif else except finally for from global if import in is lambda match nonlocal not or pass raise return try while with yield"}, {Kind: 2, Words: "bool bytearray bytes complex dict float frozenset int list memoryview object range set slice str tuple type"}, {Kind: 3, Words: "True False None Ellipsis NotImplemented"}}},
 	},
 	Strings: []string{"#", "f\"\"\"", "f'''", "f\"", "f'", "F\"\"\"", "F'''", "F\"", "F'", "fr\"\"\"", "fr'''", "fr\"", "fr'", "fR\"\"\"", "fR'''", "fR\"", "fR'", "Fr\"\"\"", "Fr'''", "Fr\"", "Fr'", "FR\"\"\"", "FR'''", "FR\"", "FR'", "rf\"\"\"", "rf'''", "rf\"", "rf'", "rF\"\"\"", "rF'''", "rF\"", "rF'", "Rf\"\"\"", "Rf'''", "Rf\"", "Rf'", "RF\"\"\"", "RF'''", "RF\"", "RF'", "r", "R", "rb", "rB", "Rb", "RB", "br", "bR", "Br", "BR", "b", "B", "u", "U", "@", "->", "...", "..", "class", "{{", "}}", "\"\"\"", "'''"},
@@ -545,7 +545,7 @@ var specPy = vm.Spec{
 }
 
 var specR = vm.Spec{
-	Name:   "r",
+	Name: "r",
 	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "break else for function if in next repeat return while library require source stop warning message"}, {Kind: 2, Words: "character complex data.frame factor integer list logical matrix numeric vector"}, {Kind: 3, Words: "TRUE FALSE NULL NA NaN Inf NA_integer_ NA_real_ NA_complex_ NA_character_"}}},
 	},
@@ -557,7 +557,7 @@ var specR = vm.Spec{
 var specRb = vm.Spec{
 	Name:    "rb",
 	Aliases: []string{"ruby"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "BEGIN END alias and begin break case class def defined? do else elsif end ensure false for if in module next nil not or redo rescue retry return self super then true undef unless until when while yield require require_relative attr_reader attr_writer attr_accessor include extend prepend raise"}, {Kind: 3, Words: "true false nil self __FILE__ __LINE__ __ENCODING__"}}},
 	},
 	Strings: []string{"=begin", "\n=end", ":", "/", "*", "\\", "[", "]", "$", "@", "#", "...", "..", "class", "module", "return", "when", "if", "unless", "while", "until", "and", "or", "not", "in", "then", "else", "elsif", "case", "do", "begin", "rescue", "ensure", "yield", "raise", "{", "=", "}", "#{"},
@@ -578,7 +578,7 @@ var specRegex = vm.Spec{
 var specRs = vm.Spec{
 	Name:    "rs",
 	Aliases: []string{"rust"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "as async await break const continue crate dyn else enum extern fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait type union unsafe use where while yield"}, {Kind: 2, Words: "bool char f32 f64 i8 i16 i32 i64 i128 isize str u8 u16 u32 u64 u128 usize Box Option Result String Vec Cow Arc Rc"}, {Kind: 3, Words: "true false None Some Ok Err"}}},
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "static"}}},
 	},
@@ -591,7 +591,7 @@ var specRs = vm.Spec{
 var specScala = vm.Spec{
 	Name:    "scala",
 	Aliases: []string{"sc"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "abstract case catch class def do else enum export extends final finally for forSome given if implicit import lazy match new object override package private protected return sealed super then this throw trait try type using val var while with yield"}, {Kind: 2, Words: "Any AnyRef AnyVal Boolean Byte Char Double Float Int Long Nothing Null Short String Unit Option Some None Either Left Right List Seq Set Map Vector Future Try"}, {Kind: 3, Words: "true false null"}}},
 	},
 	Strings: []string{"@", "//", "/*", "*/", "\"\"\"", "...", "..", "class", "trait", "object", "enum", "type", "extends", "with", "new", "{", "}", "${"},
@@ -603,7 +603,7 @@ var specScala = vm.Spec{
 var specScss = vm.Spec{
 	Name:    "scss",
 	Aliases: []string{"sass", "less"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 3, Words: "inherit initial unset none auto"}}},
 	},
 	Strings: []string{"/*", "*/", "//", "@", "$", "#", "::", ":", "~=", "~", "|=", "|", "^=", "$=", "*=", "*", "-", ".", "!important", "--", "("},
@@ -615,7 +615,7 @@ var specScss = vm.Spec{
 var specSolidity = vm.Spec{
 	Name:    "solidity",
 	Aliases: []string{"sol"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "abstract anonymous as assembly break calldata catch constant constructor continue contract delete do else emit enum error event external fallback for function if immutable import indexed interface internal is library mapping memory modifier new override payable pragma private public pure receive return returns revert storage struct super this throw try type unchecked using view virtual while"}, {Kind: 2, Words: "address bool byte bytes bytes1 bytes2 bytes4 bytes8 bytes16 bytes20 bytes32 int int8 int16 int32 int64 int128 int256 string uint uint8 uint16 uint32 uint64 uint128 uint256 fixed ufixed"}, {Kind: 3, Words: "true false wei gwei ether seconds minutes hours days weeks"}}},
 	},
 	Strings: []string{"//", "/*", "*/", "...", "..", "contract", "interface", "library", "struct", "enum", "error", "event", "is", "new"},
@@ -626,7 +626,7 @@ var specSolidity = vm.Spec{
 var specSql = vm.Spec{
 	Name:    "sql",
 	Aliases: []string{"postgres", "postgresql", "sqlite", "mysql"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{FoldCase: true, Groups: []vm.WordGroupSpec{{Kind: 1, Words: "add all alter and any as asc begin between by case check column commit constraint create cross default delete desc distinct drop else end except exists explain foreign from full group having if in index inner insert intersect into is join key left like limit not nullif offset on or order outer primary recursive references returning right rollback select set table then to transaction truncate union unique update using values view when where with"}, {Kind: 2, Words: "bigint binary bit blob boolean char clob date datetime decimal double float int integer json jsonb nchar numeric nvarchar real serial smallint text time timestamp uuid varbinary varchar"}, {Kind: 3, Words: "true false null"}}},
 	},
 	Strings: []string{"--", "#", "/*", "*/", "...", ".."},
@@ -643,7 +643,7 @@ var specSvelte = vm.Spec{
 }
 
 var specSwift = vm.Spec{
-	Name:   "swift",
+	Name: "swift",
 	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "actor any as associatedtype async await break case catch class continue default defer do else enum extension fallthrough fileprivate final for func guard if import in init inout internal is isolated lazy let mutating nonisolated nonmutating open operator optional override private protocol public repeat required rethrows return self Self some static struct subscript super switch throw throws try typealias unowned var weak where while"}, {Kind: 2, Words: "Any AnyObject Bool Character Double Float Int Int8 Int16 Int32 Int64 UInt String Void Array Dictionary Set Optional Result Never"}, {Kind: 3, Words: "true false nil"}}},
 	},
@@ -656,7 +656,7 @@ var specSwift = vm.Spec{
 var specTex = vm.Spec{
 	Name:    "tex",
 	Aliases: []string{"latex"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 13, Words: "part chapter section subsection subsubsection paragraph subparagraph title"}, {Kind: 1, Words: "documentclass documentstyle usepackage begin end newcommand renewcommand providecommand def let input include if else fi item label ref eqref pageref cite footnote caption author date maketitle"}}},
 	},
 	Strings: []string{"%", "\\", "$$", "."},
@@ -666,7 +666,7 @@ var specTex = vm.Spec{
 }
 
 var specToml = vm.Spec{
-	Name:   "toml",
+	Name: "toml",
 	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 3, Words: "true false"}, {Kind: 4, Words: "inf nan"}}},
 	},
@@ -679,7 +679,7 @@ var specToml = vm.Spec{
 var specTs = vm.Spec{
 	Name:    "ts",
 	Aliases: []string{"typescript", "mts", "cts"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "as async await break case catch class const continue debugger default delete do else enum export extends finally for from function get if import in instanceof let new of return set static super switch this throw try typeof var void while with yield abstract asserts declare implements infer interface is keyof module namespace override private protected public readonly satisfies type using"}, {Kind: 2, Words: "any bigint boolean never number object string symbol unknown void"}, {Kind: 3, Words: "true false null undefined NaN Infinity"}}},
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "if for while switch catch with return throw typeof await yield new super import case"}}},
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "function"}, {Kind: 3, Words: "async"}}},
@@ -691,7 +691,7 @@ var specTs = vm.Spec{
 }
 
 var specTsx = vm.Spec{
-	Name:   "tsx",
+	Name: "tsx",
 	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "as async await break case catch class const continue debugger default delete do else enum export extends finally for from function get if import in instanceof let new of return set static super switch this throw try typeof var void while with yield abstract asserts declare implements infer interface is keyof module namespace override private protected public readonly satisfies type using"}, {Kind: 2, Words: "any bigint boolean never number object string symbol unknown void"}, {Kind: 3, Words: "true false null undefined NaN Infinity"}}},
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "if for while switch catch with return throw typeof await yield new super import case"}}},
@@ -706,7 +706,7 @@ var specTsx = vm.Spec{
 var specTypst = vm.Spec{
 	Name:    "typst",
 	Aliases: []string{"typ"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "let set show import include if else for in while break continue return and or not as context"}, {Kind: 3, Words: "true false none auto"}}},
 	},
 	Strings: []string{"//", "/*", "*/", "@", "#", "let", "set", "show", "import", "include", "if", "else", "for", "in", "while", "break", "continue", "return", "and", "or", "not", "as", "context", "true", "false", "none", "auto", "pt", "mm", "cm", "em", "fr", "deg", "rad", "%", "=", "_"},
@@ -724,7 +724,7 @@ var specVue = vm.Spec{
 }
 
 var specWgsl = vm.Spec{
-	Name:   "wgsl",
+	Name: "wgsl",
 	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "alias break case const const_assert continue continuing default diagnostic discard else enable fallthrough fn for if let loop override requires return struct switch var while"}, {Kind: 2, Words: "bool f16 f32 i32 u32 vec2 vec3 vec4 vec2f vec3f vec4f vec2i vec3i vec4i vec2u vec3u vec4u mat2x2 mat2x3 mat2x4 mat3x2 mat3x3 mat3x4 mat4x2 mat4x3 mat4x4 mat2x2f mat3x3f mat4x4f array atomic ptr sampler sampler_comparison texture_1d texture_2d texture_2d_array texture_3d texture_cube texture_storage_2d"}, {Kind: 3, Words: "true false"}}},
 	},
@@ -746,7 +746,7 @@ var specXml = vm.Spec{
 var specYaml = vm.Spec{
 	Name:    "yaml",
 	Aliases: []string{"yml"},
-	Tables:  []vm.WordTableSpec{
+	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 3, Words: "true false yes no on off null ~ True False Null TRUE FALSE NULL"}}},
 	},
 	Strings: []string{"#", "---", "...", "-", ":", "\"", "\\", "'", "&", "*", "!", "[", "{", "]", "}", ",", "|", ">", "0x", "0X", "_", "."},
@@ -756,7 +756,7 @@ var specYaml = vm.Spec{
 }
 
 var specZig = vm.Spec{
-	Name:   "zig",
+	Name: "zig",
 	Tables: []vm.WordTableSpec{
 		{Groups: []vm.WordGroupSpec{{Kind: 1, Words: "addrspace align allowzero and anyframe anytype asm async await break callconv catch comptime const continue defer else enum errdefer error export extern fn for if inline linksection noalias noinline nosuspend or orelse packed pub resume return struct suspend switch test threadlocal try union unreachable usingnamespace var volatile while"}, {Kind: 2, Words: "bool comptime_float comptime_int f16 f32 f64 f80 f128 i8 i16 i32 i64 i128 isize noreturn type u8 u16 u32 u64 u128 usize void anyerror"}, {Kind: 3, Words: "true false null undefined"}}},
 	},
