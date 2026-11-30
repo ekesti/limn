@@ -78,6 +78,38 @@
     ]
   },
   {
+    "name": "rs-generic-fn-turbofish",
+    "lang": "rs",
+    "src": "fn foo<T>(x: T) { bar::<u32>(1); }\n",
+    "tokens": [
+      { "start": 0, "end": 2, "kind": "kwd" },
+      { "start": 2, "end": 3, "kind": "plain" },
+      { "start": 3, "end": 6, "kind": "func" },
+      { "start": 6, "end": 7, "kind": "oper" },
+      { "start": 7, "end": 8, "kind": "plain" },
+      { "start": 8, "end": 9, "kind": "oper" },
+      { "start": 9, "end": 10, "kind": "punct" },
+      { "start": 10, "end": 11, "kind": "plain" },
+      { "start": 11, "end": 12, "kind": "punct" },
+      { "start": 12, "end": 14, "kind": "plain" },
+      { "start": 14, "end": 15, "kind": "punct" },
+      { "start": 15, "end": 16, "kind": "plain" },
+      { "start": 16, "end": 17, "kind": "punct" },
+      { "start": 17, "end": 18, "kind": "plain" },
+      { "start": 18, "end": 21, "kind": "func" },
+      { "start": 21, "end": 23, "kind": "punct" },
+      { "start": 23, "end": 24, "kind": "oper" },
+      { "start": 24, "end": 27, "kind": "type" },
+      { "start": 27, "end": 28, "kind": "oper" },
+      { "start": 28, "end": 29, "kind": "punct" },
+      { "start": 29, "end": 30, "kind": "num" },
+      { "start": 30, "end": 32, "kind": "punct" },
+      { "start": 32, "end": 33, "kind": "plain" },
+      { "start": 33, "end": 34, "kind": "punct" },
+      { "start": 34, "end": 35, "kind": "plain" }
+    ]
+  },
+  {
     "name": "rs-bang-not-eq",
     "lang": "rs",
     "src": "if!(a!=b) { println!(\"ok\"); vec![1]; }\n",

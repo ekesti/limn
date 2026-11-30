@@ -75,3 +75,20 @@ const jsFuncRhsPat: Pattern = p.limit(
 );
 
 export const jsAfterIdentPat: Pattern = p.choice(jsOptCallPat, jsFuncRhsPat);
+
+const tsGenericCallPat: Pattern = p.limit(
+  128,
+  p.seq(
+    "<",
+    p.notLook(p.char(cs.of(" \t\r\n="))),
+    p.balanced("<", ">", { skipCode: true, stop: cs.of("\n;{}") }),
+    p.span(cs.ws),
+    "(",
+  ),
+);
+
+export const tsAfterIdentPat: Pattern = p.choice(
+  jsOptCallPat,
+  tsGenericCallPat,
+  jsFuncRhsPat,
+);

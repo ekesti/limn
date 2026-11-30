@@ -14,6 +14,7 @@ export default codeLang({
       "Any AnyRef AnyVal Boolean Byte Char Double Float Int Long Nothing Null Short String Unit Option Some None Either Left Right List Seq Set Map Vector Future Try",
     constants: "true false null",
     typeAfter: "class trait object enum type extends with new",
+    genericCall: "[]",
   },
   comments: { line: "//", block: ["/*", "*/"], nested: true },
   strings: [

@@ -16,6 +16,7 @@ export default codeLang({
       "class mixin enum interface extension typedef extends implements new as is",
     start: cs.identStart.union("$"),
     cont: cs.identCont.union("$"),
+    genericCall: "<>",
   },
   comments: { line: "//", block: ["/*", "*/"], nested: true },
   strings: [

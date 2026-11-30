@@ -695,6 +695,7 @@ export function delimEmbed(opts: {
   readonly direct?: string;
   readonly lookup?: string;
   readonly quotes?: boolean;
+  readonly stop?: CharSet;
   readonly trans?: Trans;
 }): SyntaxRule {
   const openByte = opts.open[opts.open.length - 1]!;
@@ -703,6 +704,7 @@ export function delimEmbed(opts: {
       p.lit(opts.open).emit("punct"),
       p.balanced(openByte, opts.close, {
         quotes: opts.quotes ?? true,
+        stop: opts.stop,
         body: opts.direct
           ? { embed: opts.direct }
           : { embedLookup: opts.lookup! },

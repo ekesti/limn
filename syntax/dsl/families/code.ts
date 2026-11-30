@@ -50,6 +50,7 @@ export interface CodeLangInput extends SyntaxLangMeta {
     readonly start?: CharSet;
     readonly cont?: CharSet;
     readonly bangMacros?: boolean;
+    readonly genericCall?: "<>" | "[]";
     readonly typeAfter?: string;
     readonly typeAfterArrow?: boolean;
   };
@@ -85,6 +86,32 @@ function interpOpener(kind: InterpolationKind): string {
   }
 }
 
+function genericCallPat(kind: "<>" | "[]") {
+  if (kind === "<>") {
+    return p.limit(
+      128,
+      p.seq(
+        p.opt("::"),
+        "<",
+        p.notLook(p.char(cs.of(" \t\r\n="))),
+        p.balanced("<", ">", { skipCode: true, stop: cs.of("\n;{}") }),
+        p.span(cs.ws),
+        "(",
+      ),
+    );
+  }
+  return p.limit(
+    128,
+    p.seq(
+      "[",
+      p.notLook(p.char(cs.of(" \t\r\n]"))),
+      p.balanced("[", "]", { skipCode: true, stop: cs.of("\n;{}") }),
+      p.span(cs.ws),
+      "(",
+    ),
+  );
+}
+
 export function codeLang(spec: CodeLangInput): SyntaxLang {
   const mainTable = words({
     foldCase: spec.words.foldCase,
@@ -117,9 +144,23 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       rustCfg: spec.rustCfg,
     },
     (g) => {
+      const genericChecks = spec.words.genericCall
+        ? [
+            {
+              when: "onFallback" as const,
+              match: genericCallPat(spec.words.genericCall),
+              emit: "func" as const,
+            },
+          ]
+        : undefined;
+
       // `root` is declared first so it is always mode 0 (startMode).
       const root = g.mode("root");
-      const afterDot = g.afterDot({ start: startSet, cont: contSet });
+      const afterDot = g.afterDot({
+        start: startSet,
+        cont: contSet,
+        checks: genericChecks,
+      });
       const typeExpect = g.typeExpect({
         start: startSet,
         cont: contSet,
@@ -228,6 +269,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
           table: mainTable,
           bangMacro: spec.words.bangMacros,
           callParen: true,
+          checks: genericChecks,
           wordTrans: wordTrans.length > 0 ? wordTrans : undefined,
           fallback: "plain",
         }),

@@ -68,6 +68,7 @@ export default codeLang({
     typeAfter: "struct enum trait type impl",
     typeAfterArrow: true,
     bangMacros: true,
+    genericCall: "<>",
   },
   comments: { line: "//", block: ["/*", "*/"], nested: true },
   strings: [{ quote: '"', multiline: true, escape: "backslash" }],

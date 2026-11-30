@@ -37,7 +37,7 @@ export default defineLang(
                               p.seq(
                                 p.span(cs.ws, { min: 1 }),
                                 p.litFold("as"),
-                                p.span(cs.ws, { min: 1 }),
+                                p.spaceOrEof(),
                               ),
                             ),
                             p.char(cs.not("\n#")),
@@ -47,8 +47,12 @@ export default defineLang(
                         .embed("bash-args"),
                       p.span(cs.ws, { min: 1 }),
                       p.litFold("as").emit("kwd"),
-                      p.span(cs.ws, { min: 1 }),
-                      p.span(cs.not(" \t#\n\r"), { min: 1 }).emit("type"),
+                      p.opt(
+                        p.seq(
+                          p.span(cs.ws, { min: 1 }),
+                          p.span(cs.not(" \t#\n\r"), { min: 1 }).emit("type"),
+                        ),
+                      ),
                       p.span(cs.ws),
                       p.opt(p.seq("#", p.toLimit()).emit("cmnt", { todo: true })),
                       p.toLimit(),

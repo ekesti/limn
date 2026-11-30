@@ -74,5 +74,30 @@
       { "start": 63, "end": 69, "kind": "punct" },
       { "start": 69, "end": 70, "kind": "plain" }
     ]
+  },
+  {
+    "name": "tsx-generic-component",
+    "lang": "tsx",
+    "src": "const el = <MyComp<string> a={1} />;\n",
+    "tokens": [
+      { "start": 0, "end": 5, "kind": "kwd" },
+      { "start": 5, "end": 9, "kind": "plain" },
+      { "start": 9, "end": 10, "kind": "oper" },
+      { "start": 10, "end": 11, "kind": "plain" },
+      { "start": 11, "end": 12, "kind": "punct" },
+      { "start": 12, "end": 18, "kind": "type" },
+      { "start": 18, "end": 19, "kind": "punct" },
+      { "start": 19, "end": 25, "kind": "type" },
+      { "start": 25, "end": 26, "kind": "punct" },
+      { "start": 26, "end": 27, "kind": "plain" },
+      { "start": 27, "end": 28, "kind": "prop" },
+      { "start": 28, "end": 29, "kind": "oper" },
+      { "start": 29, "end": 30, "kind": "punct" },
+      { "start": 30, "end": 31, "kind": "num" },
+      { "start": 31, "end": 32, "kind": "punct" },
+      { "start": 32, "end": 33, "kind": "plain" },
+      { "start": 33, "end": 36, "kind": "punct" },
+      { "start": 36, "end": 37, "kind": "plain" }
+    ]
   }
 ]

@@ -35,6 +35,7 @@ export default codeLang({
       "bool byte char decimal double float int long nint nuint object sbyte short string uint ulong ushort void dynamic Task List Dictionary",
     constants: "true false null",
     typeAfter: "class struct interface enum record new as is",
+    genericCall: "<>",
   },
   comments: { line: "//", block: ["/*", "*/"] },
   strings: [

@@ -74,6 +74,7 @@ export interface HeredocOpts {
   readonly restOfLine?: PatInput;
   readonly stripByte?: string;
   readonly bodyKind: TokenKey;
+  readonly bodyEmbed?: string;
   readonly closeKind?: TokenKey;
 }
 
@@ -185,6 +186,7 @@ export type PatternAST =
       readonly restOfLine?: Pattern;
       readonly stripByte: string;
       readonly bodyKind: TokenKey;
+      readonly bodyEmbed?: string;
       readonly closeKind: TokenKey;
     }
   | {
@@ -422,6 +424,7 @@ export const p = {
       restOfLine: opts.restOfLine !== undefined ? toPattern(opts.restOfLine) : undefined,
       stripByte: opts.stripByte ?? "",
       bodyKind: opts.bodyKind,
+      bodyEmbed: opts.bodyEmbed,
       closeKind: opts.closeKind ?? opts.delimKind,
     });
   },

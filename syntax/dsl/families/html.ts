@@ -16,7 +16,7 @@ import { p } from "../pattern.ts";
 
 const MARKUP_NAME_START = cs.alpha.union("_");
 const TAG_CONT = cs.identCont.union("-:.");
-const ATTR_STOP = cs.of(" \t\n\r=>/{");
+const ATTR_STOP = cs.of(" \t\n\r=>/{<");
 const DIRECTIVE_PREFIXES = [
   "v-",
   "on:",
@@ -214,9 +214,18 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
         }),
       );
 
-      tagAttrs
-        .skipSpaces()
-        .rules(lit(["/>", ">"], "punct", { trans: g.pop() }), ...attrRules);
+      tagAttrs.skipSpaces().rules(
+        lit(["/>", ">"], "punct", { trans: g.pop() }),
+        lit("</", "punct", {
+          nextIn: MARKUP_NAME_START,
+          trans: g.to(closeTagName),
+        }),
+        lit("<", "punct", {
+          nextIn: MARKUP_NAME_START,
+          trans: g.to(openTagName),
+        }),
+        ...attrRules,
+      );
 
       attrEq
         .skipSpaces()

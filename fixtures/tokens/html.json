@@ -66,5 +66,27 @@
       { "start": 55, "end": 56, "kind": "punct" },
       { "start": 56, "end": 57, "kind": "plain" }
     ]
+  },
+  {
+    "name": "html-unclosed-tag-recovery",
+    "lang": "html",
+    "src": "<div class=\"a\"\n<p>hi</p>\n",
+    "tokens": [
+      { "start": 0, "end": 1, "kind": "punct" },
+      { "start": 1, "end": 4, "kind": "kwd" },
+      { "start": 4, "end": 5, "kind": "plain" },
+      { "start": 5, "end": 10, "kind": "prop" },
+      { "start": 10, "end": 11, "kind": "oper" },
+      { "start": 11, "end": 14, "kind": "str" },
+      { "start": 14, "end": 15, "kind": "plain" },
+      { "start": 15, "end": 16, "kind": "punct" },
+      { "start": 16, "end": 17, "kind": "kwd" },
+      { "start": 17, "end": 18, "kind": "punct" },
+      { "start": 18, "end": 20, "kind": "plain" },
+      { "start": 20, "end": 22, "kind": "punct" },
+      { "start": 22, "end": 23, "kind": "kwd" },
+      { "start": 23, "end": 24, "kind": "punct" },
+      { "start": 24, "end": 25, "kind": "plain" }
+    ]
   }
 ]

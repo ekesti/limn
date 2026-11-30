@@ -40,6 +40,20 @@ export default defineLang(
       .onNewline(g.to(lineStart))
       .onDefault(g.toReconsume(lineAfterIndent))
       .rules(
+        rule(
+          p.seq(
+            p.atStart(),
+            p.lit("---").emit("section"),
+            p.choice(p.atLimit(), p.look(p.char(cs.of("\r\n")))),
+            p.opt("\r"),
+            "\n",
+            p.until("\n---", { body: { embedLookup: "yaml" } }),
+            "\n",
+            p.lit("---").emit("section"),
+            p.choice(p.atLimit(), p.look(p.char(cs.of("\r\n")))),
+          ),
+          { atLineStart: true },
+        ),
         rule(mdFence("`"), { atLineStart: true }),
         rule(mdFence("~"), { atLineStart: true }),
         lit(["   ", "  ", " "], "plain", { trans: g.to(lineAfterIndent) }),
@@ -72,11 +86,29 @@ export default defineLang(
             .emit("cmnt"),
         ),
         lineSpan(">", "cmnt"),
+        rule(
+          p.seq(
+            p.char(cs.of("-*+")).emit("oper"),
+            " ",
+            p.seq("[", p.char(cs.of(" xX")), "]").emit("const"),
+            p.look(p.choice(p.atEol(), " ")),
+          ),
+          { trans: g.to(inline) },
+        ),
         lit(["-", "*", "+"], "oper", { nextIn: cs.of(" "), trans: g.to(inline) }),
         rule(
           p.seq(
             p.seq(p.span(cs.digit, { min: 1 }), p.char(cs.of(".)"))).emit("oper"),
             " ",
+          ),
+          { trans: g.to(inline) },
+        ),
+        rule(
+          p.seq(
+            p.seq("[", p.span(cs.not("]\n"), { min: 1 }), "]").emit("func"),
+            p.lit(":").emit("punct"),
+            p.span(cs.ws, { min: 1 }),
+            p.span(cs.not(" \t\r\n"), { min: 1 }).emit("str"),
           ),
           { trans: g.to(inline) },
         ),
@@ -132,8 +164,16 @@ export default defineLang(
       ),
       rule(
         p
-          .seq("*", p.notLook(p.char(cs.of(" *\t\n"))), p.span(cs.not("*\n"), { min: 1 }), "*")
+          .seq(
+            "*",
+            p.choice(
+              p.seq(p.notLook(p.char(cs.of(" *\t\n"))), p.span(cs.not("*\n"), { min: 1 }), "*"),
+              // Streaming fallback: highlight unclosed *italic to EOL.
+              p.seq(p.char(cs.not(" *\t\n")), p.span(cs.not("\n"))),
+            ),
+          )
           .emit("type"),
+        { prevNot: cs.identCont },
       ),
       rule(
         p
@@ -150,11 +190,17 @@ export default defineLang(
       rule(
         p.seq(
           p.seq(p.opt("!"), "[", p.span(cs.not("]\n")), "]").emit("func"),
-          p.lit("(").emit("punct"),
-          p.span(cs.not(")\n")).emit("str"),
-          p.opt(p.lit(")").emit("punct")),
+          p.choice(
+            p.seq(
+              p.lit("(").emit("punct"),
+              p.span(cs.not(")\n")).emit("str"),
+              p.opt(p.lit(")").emit("punct")),
+            ),
+            p.seq("[", p.span(cs.not("]\n")), "]").emit("type"),
+          ),
         ),
       ),
+      lit("|", "punct"),
     );
   },
 );

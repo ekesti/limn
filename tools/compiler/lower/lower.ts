@@ -494,7 +494,9 @@ function lowerPatternNode(
           bodyEndSlot: bodyEnd,
           closeEndSlot: closeEnd,
         },
-        { p: "emit", a: bodyStart, b: bodyEnd, kind: ast.bodyKind },
+        ast.bodyEmbed
+          ? { p: "embed", a: bodyStart, b: bodyEnd, direct: ast.bodyEmbed, fallback: ast.bodyKind }
+          : { p: "emit", a: bodyStart, b: bodyEnd, kind: ast.bodyKind },
         { p: "emit", a: bodyEnd, b: closeEnd, kind: ast.closeKind },
       );
       return { p: "seq", items };

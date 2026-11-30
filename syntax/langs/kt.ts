@@ -14,6 +14,7 @@ export default codeLang({
       "Any Boolean Byte Char Double Float Int Long Nothing Number Short String Unit Array List MutableList Map MutableMap Set Pair Result",
     constants: "true false null",
     typeAfter: "class interface object enum typealias as is",
+    genericCall: "<>",
   },
   comments: { line: "//", block: ["/*", "*/"], nested: true },
   strings: [

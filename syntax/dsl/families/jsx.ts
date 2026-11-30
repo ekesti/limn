@@ -25,7 +25,11 @@ export interface JsxModes {
   readonly jsxCloseTag: ModeRef;
 }
 
-export function addJsxModes(g: GrammarBuilder, langName: string): JsxModes {
+export function addJsxModes(
+  g: GrammarBuilder,
+  langName: string,
+  typed = false,
+): JsxModes {
   const jsxCloseTag = g.mode("jsxCloseTag");
   const jsxCloseEnd = g.mode("jsxCloseEnd");
   const jsxOpenTag = g.mode("jsxOpenTag");
@@ -72,6 +76,16 @@ export function addJsxModes(g: GrammarBuilder, langName: string): JsxModes {
   jsxAttrs.skipSpaces().rules(
     lit("/>", "punct", { trans: g.pop() }),
     lit(">", "punct", { trans: g.to(jsxBody) }),
+    ...(typed
+      ? [
+          delimEmbed({
+            open: "<",
+            close: ">",
+            direct: langName,
+            stop: cs.of("\n;"),
+          }),
+        ]
+      : []),
     jsxBraceEmbed(langName),
     ident({
       start: JSX_ATTR_SET,

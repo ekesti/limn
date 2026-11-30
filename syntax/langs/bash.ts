@@ -103,6 +103,7 @@ function buildBashSpec(opts: {
       const argExpectIn = g.mode("argExpectIn");
       const argInTest = g.mode("argInTest");
       const dstr = g.mode("dstr");
+      const heredocStr = makeMode ? undefined : g.mode("heredocStr");
       const makeDollar = makeMode ? g.mode("makeDollar") : undefined;
 
       const cmdWordTrans: SyntaxWordTrans[] = [
@@ -158,26 +159,47 @@ function buildBashSpec(opts: {
             toArg ? { trans: toArg } : undefined,
           ),
           ...bashDollarRules(makeMode, "makeDollar", toArg),
-          ...([true, false] as const).map((stripTabs) =>
-            rule(
-              p.heredoc({
-                open: stripTabs ? "<<-" : "<<",
-                openKind: "oper",
-                stripByte: stripTabs ? "\t" : undefined,
-                delim: (cap) =>
-                  p.seq(
-                    p.opt(p.char(cs.of("'\""))),
-                    p.look(p.char(cs.identStart)),
-                    cap(p.span(cs.not(" \t\n\r'\"\\;|&<>()"), { min: 1, max: 32 })),
-                    p.opt(p.char(cs.of("'\""))),
-                  ),
-                delimKind: "kwd",
-                restOfLine: p.span(cs.not("\n")).embed("bash-args"),
-                bodyKind: "str",
-              }),
-              { trans: g.to(cmd) },
-            ),
-          ),
+          ...([true, false] as const).flatMap((stripTabs) => {
+            const open = stripTabs ? "<<-" : "<<";
+            const stripByte = stripTabs ? "\t" : undefined;
+            const restOfLine = p.span(cs.not("\n")).embed("bash-args");
+            const delimWord = p.span(cs.not(" \t\n\r'\"\\;|&<>()"), {
+              min: 1,
+              max: 32,
+            });
+            return [
+              rule(
+                p.heredoc({
+                  open,
+                  openKind: "oper",
+                  stripByte,
+                  delim: (cap) =>
+                    p.choice(
+                      p.seq("'", p.look(p.char(cs.identStart)), cap(delimWord), "'"),
+                      p.seq('"', p.look(p.char(cs.identStart)), cap(delimWord), '"'),
+                      p.seq("\\", p.look(p.char(cs.identStart)), cap(delimWord)),
+                    ),
+                  delimKind: "kwd",
+                  restOfLine,
+                  bodyKind: "str",
+                }),
+                { trans: g.to(cmd) },
+              ),
+              rule(
+                p.heredoc({
+                  open,
+                  openKind: "oper",
+                  stripByte,
+                  delim: (cap) => p.seq(p.look(p.char(cs.identStart)), cap(delimWord)),
+                  delimKind: "kwd",
+                  restOfLine,
+                  bodyKind: "str",
+                  bodyEmbed: makeMode ? undefined : "bash-heredoc",
+                }),
+                { trans: g.to(cmd) },
+              ),
+            ];
+          }),
           sigil("-", {
             start: cs.identStart.union("-"),
             cont: cs.hyphenIdent,
@@ -279,6 +301,16 @@ function buildBashSpec(opts: {
           ...bashDollarRules(makeMode, "makeDollar"),
         );
 
+      if (heredocStr) {
+        heredocStr
+          .defaultKind("str")
+          .onNewline(g.stay())
+          .rules(
+            nextRune("\\", "esc"),
+            ...bashDollarRules(false, "makeDollar"),
+          );
+      }
+
       if (makeDollar) {
         makeDollar
           .onDefault(g.popReconsume())
@@ -304,6 +336,13 @@ const BASH_LANGS: readonly SyntaxLang[] = [
     internal: true,
     baseLang: "bash",
     entryMode: "arg",
+  }),
+  defineDerivedLang({
+    name: "bash-heredoc",
+    group: "shell",
+    internal: true,
+    baseLang: "bash",
+    entryMode: "heredocStr",
   }),
   buildBashSpec({
     name: "bash-make",

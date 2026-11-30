@@ -116,7 +116,12 @@ export function stylesheetLang(
         prefixCss(":", { emit: "kwd" }),
         ...sharedTail,
         cssFuncCall,
-        cssIdent({ table: CSS_CONSTS }),
+        cssIdent({
+          table: CSS_CONSTS,
+          checks: [
+            { when: "onFallback", match: p.seq(":", p.char(cs.ws)), emit: "prop" },
+          ],
+        }),
       );
 
       block.skipSpaces().rules(

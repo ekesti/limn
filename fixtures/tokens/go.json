@@ -24,8 +24,7 @@
       { "start": 50, "end": 51, "kind": "plain" },
       { "start": 51, "end": 52, "kind": "punct" },
       { "start": 52, "end": 55, "kind": "plain" },
-      { "start": 55, "end": 56, "kind": "punct" },
-      { "start": 56, "end": 57, "kind": "oper" },
+      { "start": 55, "end": 57, "kind": "oper" },
       { "start": 57, "end": 58, "kind": "plain" },
       { "start": 58, "end": 65, "kind": "str" },
       { "start": 65, "end": 66, "kind": "punct" },
@@ -43,6 +42,33 @@
       { "start": 88, "end": 89, "kind": "plain" },
       { "start": 89, "end": 90, "kind": "punct" },
       { "start": 90, "end": 91, "kind": "plain" }
+    ]
+  },
+  {
+    "name": "go-generic-func",
+    "lang": "go",
+    "src": "func Foo[T any](x T) T { y := x; return y }\n",
+    "tokens": [
+      { "start": 0, "end": 4, "kind": "kwd" },
+      { "start": 4, "end": 5, "kind": "plain" },
+      { "start": 5, "end": 8, "kind": "func" },
+      { "start": 8, "end": 9, "kind": "punct" },
+      { "start": 9, "end": 11, "kind": "plain" },
+      { "start": 11, "end": 14, "kind": "type" },
+      { "start": 14, "end": 16, "kind": "punct" },
+      { "start": 16, "end": 19, "kind": "plain" },
+      { "start": 19, "end": 20, "kind": "punct" },
+      { "start": 20, "end": 23, "kind": "plain" },
+      { "start": 23, "end": 24, "kind": "punct" },
+      { "start": 24, "end": 27, "kind": "plain" },
+      { "start": 27, "end": 29, "kind": "oper" },
+      { "start": 29, "end": 31, "kind": "plain" },
+      { "start": 31, "end": 32, "kind": "punct" },
+      { "start": 32, "end": 33, "kind": "plain" },
+      { "start": 33, "end": 39, "kind": "kwd" },
+      { "start": 39, "end": 42, "kind": "plain" },
+      { "start": 42, "end": 43, "kind": "punct" },
+      { "start": 43, "end": 44, "kind": "plain" }
     ]
   }
 ]

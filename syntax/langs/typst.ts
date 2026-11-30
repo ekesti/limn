@@ -125,8 +125,34 @@ export default defineLang(
       lit(["+", "-", "*", "/", "=", "<", ">", "!", "&", "|"], "oper"),
     ] as const;
 
+    const markupEmphasis = [
+      rule(
+        p
+          .seq(
+            "*",
+            p.notLook(p.char(cs.of(" *\t\n"))),
+            p.span(cs.not("*\n"), { min: 1 }),
+            "*",
+          )
+          .emit("kwd"),
+      ),
+      rule(
+        p
+          .seq(
+            "_",
+            p.notLook(p.char(cs.of(" _\t\n"))),
+            p.span(cs.not("_\n"), { min: 1 }),
+            "_",
+            p.notLook(p.char(cs.identCont)),
+          )
+          .emit("type"),
+        { prevNot: cs.identCont },
+      ),
+    ] as const;
+
     markup.skipSpaces().rules(
       ...shared(true),
+      ...markupEmphasis,
       lit(["(", "{", "["], undefined, { trans: g.push(markupNested) }),
       lit([")", "}", "]"], undefined, { trans: g.pop(markup) }),
       hyphenIdent({ prevNot: cs.hyphenIdent }),
@@ -134,6 +160,7 @@ export default defineLang(
 
     markupNested.skipSpaces().rules(
       ...shared(false),
+      ...markupEmphasis,
       lit(["(", "{", "["], undefined, { trans: g.push(markupNested) }),
       lit([")", "}", "]"], undefined, { trans: g.pop(markup) }),
       hyphenIdent({ prevNot: cs.hyphenIdent }),
@@ -141,6 +168,7 @@ export default defineLang(
 
     markupArg.skipSpaces().rules(
       ...shared(false),
+      ...markupEmphasis,
       lit(["(", "{", "["], undefined, { trans: g.push(markupNested) }),
       lit([")", "}", "]"], "punct", { trans: g.pop(markup) }),
       hyphenIdent({ prevNot: cs.hyphenIdent }),

@@ -21,6 +21,7 @@ import {
   jsAfterIdentPat,
   jsCallParenPat,
   jsPropColonPat,
+  tsAfterIdentPat,
 } from "./js-patterns.ts";
 import { addJsxModes, JSX_TAG_START } from "./jsx.ts";
 
@@ -120,6 +121,8 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
         blockComment("/*", "*/"),
       ];
 
+      const afterIdentPat = typed ? tsAfterIdentPat : jsAfterIdentPat;
+
       const afterDot = g.afterDot({
         start: JS_START,
         cont: JS_CONT,
@@ -127,7 +130,7 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
           ...comments,
           sigilIdent("#", { cont: JS_CONT, emit: "prop", trans: g.pop() }),
         ],
-        checks: [{ when: "onFallback", match: jsAfterIdentPat, emit: "func" }],
+        checks: [{ when: "onFallback", match: afterIdentPat, emit: "func" }],
       });
 
       const typeName = g.typeExpect({
@@ -155,7 +158,7 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
         backslashEscapes: true,
       });
 
-      const jsxModes = jsx ? addJsxModes(g, name) : undefined;
+      const jsxModes = jsx ? addJsxModes(g, name, typed) : undefined;
 
       for (const mi of JS_CODE_MODES) {
         const cur = modeOf(mi.name);
@@ -283,9 +286,9 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
                   emit: "func" as const,
                   skipTable: JS_CONTROL_FLOW,
                 },
-                { when: "onFallback" as const, match: jsAfterIdentPat, emit: "func" as const },
+                { when: "onFallback" as const, match: afterIdentPat, emit: "func" as const },
               ]
-            : [{ when: "onFallback" as const, match: jsAfterIdentPat, emit: "func" as const }];
+            : [{ when: "onFallback" as const, match: afterIdentPat, emit: "func" as const }];
 
         rules.push(
           ident({
