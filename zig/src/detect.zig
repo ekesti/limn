@@ -162,8 +162,6 @@ fn scoreDetect(b: []const u8, s: *Scorer) void {
     var colon_eol_lines: usize = 0;
     var brace_eol_lines: usize = 0;
     var tab_indent_lines: usize = 0;
-    var space2_indent_lines: usize = 0;
-    var space4_indent_lines: usize = 0;
     var key_colon_lines: usize = 0;
     var key_eq_lines: usize = 0;
     var dot_key_eq_lines: usize = 0;
@@ -195,11 +193,8 @@ fn scoreDetect(b: []const u8, s: *Scorer) void {
 
         if (at_line_start) {
             const line_start_pos = i;
-            var indent_spaces: usize = 0;
             if (c == '\t') tab_indent_lines += 1;
-            while (i < n and (b[i] == ' ' or b[i] == '\t')) : (i += 1) {
-                if (b[i] == ' ') indent_spaces += 1;
-            }
+            while (i < n and (b[i] == ' ' or b[i] == '\t')) : (i += 1) {}
             if (i >= n) break;
             if (b[i] == '\n' or b[i] == '\r') {
                 i += 1;
@@ -207,11 +202,6 @@ fn scoreDetect(b: []const u8, s: *Scorer) void {
             }
             at_line_start = false;
             non_empty_lines += 1;
-            if (indent_spaces == 2) {
-                space2_indent_lines += 1;
-            } else if (indent_spaces == 4) {
-                space4_indent_lines += 1;
-            }
 
             const le = if (std.mem.indexOfScalar(u8, b[i..], '\n')) |nl| i + nl else n;
             var rle = le;
@@ -284,7 +274,9 @@ fn scoreDetect(b: []const u8, s: *Scorer) void {
                     } else {
                         s.addPrefixed("LP:", b[i..j]);
                     }
-                    if (i == line_start_pos and (c0 == '+' or c0 == '-') and j - i == 1) {
+                    if (i == line_start_pos and j - i == 1 and
+                        (c0 == '+' or (c0 == '-' and (j >= rle or b[j] != ' ' or (j + 1 < rle and b[j + 1] == ' ')))))
+                    {
                         col0_pm_lines += 1;
                     }
                 }
@@ -490,8 +482,6 @@ fn scoreDetect(b: []const u8, s: *Scorer) void {
         if (colon_eol_lines >= 2 or @as(f64, @floatFromInt(colon_eol_lines)) / nel >= 0.25) s.addKey("F:colon_eol");
         if (brace_eol_lines >= 2) s.addKey("F:brace_eol");
         if (tab_indent_lines >= 2) s.addKey("F:tab_indent");
-        if (space2_indent_lines >= 2 or (non_empty_lines <= 5 and space2_indent_lines >= 1)) s.addKey("F:space2_indent");
-        if (space4_indent_lines >= 2 or (non_empty_lines <= 5 and space4_indent_lines >= 1)) s.addKey("F:space4_indent");
         if (col0_pm_lines >= 1) s.addKey("F:col0_pm");
         if (col0_pm_lines >= 3) s.addKey("F:col0_pm_many");
         if (key_colon_lines >= 2 or (non_empty_lines <= 5 and key_colon_lines >= 1)) s.addKey("F:key_colon");

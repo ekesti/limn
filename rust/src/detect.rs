@@ -180,8 +180,6 @@ fn score_detect(b: &[u8], s: &mut Scorer) {
     let mut colon_eol_lines: usize = 0;
     let mut brace_eol_lines: usize = 0;
     let mut tab_indent_lines: usize = 0;
-    let mut space2_indent_lines: usize = 0;
-    let mut space4_indent_lines: usize = 0;
     let mut key_colon_lines: usize = 0;
     let mut key_eq_lines: usize = 0;
     let mut dot_key_eq_lines: usize = 0;
@@ -213,14 +211,10 @@ fn score_detect(b: &[u8], s: &mut Scorer) {
 
         if at_line_start {
             let line_start_pos = i;
-            let mut indent_spaces = 0usize;
             if c == b'\t' {
                 tab_indent_lines += 1;
             }
             while i < n && (b[i] == b' ' || b[i] == b'\t') {
-                if b[i] == b' ' {
-                    indent_spaces += 1;
-                }
                 i += 1;
             }
             if i >= n {
@@ -232,11 +226,6 @@ fn score_detect(b: &[u8], s: &mut Scorer) {
             }
             at_line_start = false;
             non_empty_lines += 1;
-            if indent_spaces == 2 {
-                space2_indent_lines += 1;
-            } else if indent_spaces == 4 {
-                space4_indent_lines += 1;
-            }
 
             let le = match find_byte(&b[i..], b'\n') {
                 Some(nl) => i + nl,
@@ -335,7 +324,12 @@ fn score_detect(b: &[u8], s: &mut Scorer) {
                     } else {
                         s.add_prefixed(b"LP:", &b[i..j]);
                     }
-                    if i == line_start_pos && (c0 == b'+' || c0 == b'-') && j - i == 1 {
+                    if i == line_start_pos
+                        && j - i == 1
+                        && (c0 == b'+'
+                            || (c0 == b'-'
+                                && (j >= rle || b[j] != b' ' || (j + 1 < rle && b[j + 1] == b' '))))
+                    {
                         col0_pm_lines += 1;
                     }
                 }
@@ -609,12 +603,6 @@ fn score_detect(b: &[u8], s: &mut Scorer) {
         }
         if tab_indent_lines >= 2 {
             s.add_key(b"F:tab_indent");
-        }
-        if space2_indent_lines >= 2 || (non_empty_lines <= 5 && space2_indent_lines >= 1) {
-            s.add_key(b"F:space2_indent");
-        }
-        if space4_indent_lines >= 2 || (non_empty_lines <= 5 && space4_indent_lines >= 1) {
-            s.add_key(b"F:space4_indent");
         }
         if col0_pm_lines >= 1 {
             s.add_key(b"F:col0_pm");

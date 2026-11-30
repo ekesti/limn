@@ -312,8 +312,6 @@ function detectImpl(src: string, reg: Registry | null): string {
   let colonEOLLines = 0;
   let braceEOLLines = 0;
   let tabIndentLines = 0;
-  let space2IndentLines = 0;
-  let space4IndentLines = 0;
   let keyColonLines = 0;
   let keyEqLines = 0;
   let dotKeyEqLines = 0;
@@ -345,10 +343,8 @@ function detectImpl(src: string, reg: Registry | null): string {
 
     if (atLineStart) {
       const lineStartPos = i;
-      let indentSpaces = 0;
       if (c === 9) tabIndentLines++;
       while (i < n && (b[i] === 32 || b[i] === 9)) {
-        if (b[i] === 32) indentSpaces++;
         i++;
       }
       if (i >= n) break;
@@ -358,8 +354,6 @@ function detectImpl(src: string, reg: Registry | null): string {
       }
       atLineStart = false;
       nonEmptyLines++;
-      if (indentSpaces === 2) space2IndentLines++;
-      else if (indentSpaces === 4) space4IndentLines++;
 
       const nl = indexOfByte(b, 10, i, n);
       const le = nl >= 0 ? nl : n;
@@ -441,7 +435,13 @@ function detectImpl(src: string, reg: Registry | null): string {
             h = fnv32Byte(h, 32);
           }
           addHash(h);
-          if (i === lineStartPos && (c0 === 43 || c0 === 45) && j - i === 1) {
+          if (
+            i === lineStartPos &&
+            j - i === 1 &&
+            (c0 === 43 ||
+              (c0 === 45 &&
+                (j >= rle || b[j]! !== 32 || (j + 1 < rle && b[j + 1]! === 32))))
+          ) {
             col0PMLines++;
           }
         }
@@ -678,8 +678,6 @@ function detectImpl(src: string, reg: Registry | null): string {
     if (colonEOLLines >= 2 || colonEOLLines / nonEmptyLines >= 0.25) addKey("F:colon_eol");
     if (braceEOLLines >= 2) addKey("F:brace_eol");
     if (tabIndentLines >= 2) addKey("F:tab_indent");
-    if (space2IndentLines >= 2 || (nonEmptyLines <= 5 && space2IndentLines >= 1)) addKey("F:space2_indent");
-    if (space4IndentLines >= 2 || (nonEmptyLines <= 5 && space4IndentLines >= 1)) addKey("F:space4_indent");
     if (col0PMLines >= 1) addKey("F:col0_pm");
     if (col0PMLines >= 3) addKey("F:col0_pm_many");
     if (keyColonLines >= 2 || (nonEmptyLines <= 5 && keyColonLines >= 1)) addKey("F:key_colon");

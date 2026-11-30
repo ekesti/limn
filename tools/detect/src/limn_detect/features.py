@@ -119,8 +119,6 @@ def extract_features(text: str) -> set[str]:
     colon_eol_lines = 0
     brace_eol_lines = 0
     tab_indent_lines = 0
-    space2_indent_lines = 0
-    space4_indent_lines = 0
     key_colon_lines = 0
     key_eq_lines = 0
     dot_key_eq_lines = 0
@@ -152,12 +150,9 @@ def extract_features(text: str) -> set[str]:
 
         if at_line_start:
             line_start_pos = i
-            indent_spaces = 0
             if c == 9:
                 tab_indent_lines += 1
             while i < n and (b[i] == 32 or b[i] == 9):
-                if b[i] == 32:
-                    indent_spaces += 1
                 i += 1
             if i >= n:
                 break
@@ -166,10 +161,6 @@ def extract_features(text: str) -> set[str]:
                 continue
             at_line_start = False
             non_empty_lines += 1
-            if indent_spaces == 2:
-                space2_indent_lines += 1
-            elif indent_spaces == 4:
-                space4_indent_lines += 1
 
             nl = b.find(10, i)
             le = n if nl < 0 else nl
@@ -241,7 +232,9 @@ def extract_features(text: str) -> set[str]:
                         feats.add("LP:" + b[i:j].decode("ascii") + " ")
                     else:
                         feats.add("LP:" + b[i:j].decode("ascii"))
-                    if i == line_start_pos and c0 in (43, 45) and j - i == 1:
+                    if i == line_start_pos and j - i == 1 and (
+                        c0 == 43 or (c0 == 45 and (j >= rle or b[j] != 32 or (j + 1 < rle and b[j + 1] == 32)))
+                    ):
                         col0_pm_lines += 1
             c = b[i]
 
@@ -445,10 +438,6 @@ def extract_features(text: str) -> set[str]:
             feats.add("F:brace_eol")
         if tab_indent_lines >= 2:
             feats.add("F:tab_indent")
-        if space2_indent_lines >= 2 or (non_empty_lines <= 5 and space2_indent_lines >= 1):
-            feats.add("F:space2_indent")
-        if space4_indent_lines >= 2 or (non_empty_lines <= 5 and space4_indent_lines >= 1):
-            feats.add("F:space4_indent")
         if col0_pm_lines >= 1:
             feats.add("F:col0_pm")
         if col0_pm_lines >= 3:

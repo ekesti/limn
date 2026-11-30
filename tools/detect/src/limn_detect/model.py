@@ -44,23 +44,37 @@ def build_vocab(
     y: np.ndarray,
     num_langs: int,
     *,
+    repos: list[str] | None = None,
     min_df: int = 4,
     max_vocab: int = 35000,
-) -> list[str]:
-    """Select candidate vocabulary by per-class specificity while preserving structural cues."""
+) -> tuple[list[str], dict[str, int]]:
+    """Select candidate vocabulary by per-class specificity with repo-diversity filtering."""
     df: Counter[str] = Counter()
-    for fs in feat_sets:
+    feat_repos: dict[str, set[str]] = {}
+    lang_repos: list[set[str]] = [set() for _ in range(num_langs)]
+    for si, fs in enumerate(feat_sets):
+        repo = repos[si] if repos is not None else ""
+        if repo:
+            lang_repos[int(y[si])].add(repo)
         for k in fs:
             df[k] += 1
+            if repo:
+                s = feat_repos.get(k)
+                if s is None:
+                    feat_repos[k] = {repo}
+                elif len(s) < 6:
+                    s.add(repo)
 
-    kept = [
-        k
-        for k, c in df.items()
-        if c >= min_df or (c >= 3 and k.startswith(("F:", "S:", "LP:")))
-    ]
-    if len(kept) <= max_vocab:
-        kept.sort()
-        return kept
+    lang_repo_cnt = np.array([len(s) for s in lang_repos], dtype=np.int32)
+    repo_counts = {k: len(s) for k, s in feat_repos.items()}
+
+    kept: list[str] = []
+    for k, c in df.items():
+        if k.startswith(("F:", "S:", "LP:")):
+            if c >= 3:
+                kept.append(k)
+        elif c >= min_df and (repos is None or repo_counts.get(k, 0) >= 2):
+            kept.append(k)
 
     feat_idx = {k: i for i, k in enumerate(kept)}
     n_f = len(kept)
@@ -81,13 +95,22 @@ def build_vocab(
     ).toarray()
     p_c_given_f = mat / (mat.sum(axis=1, keepdims=True) + 1e-6)
     p_f_given_c = mat / class_counts[None, :]
+    dom_cls = mat.argmax(axis=1)
     specificity = (p_c_given_f * np.sqrt(p_f_given_c)).max(axis=1)
+
+    scored: list[tuple[float, str]] = []
     for i, k in enumerate(kept):
         if k.startswith(("F:", "S:", "LP:")):
-            specificity[i] += 10.0
+            scored.append((float(specificity[i]) + 10.0, k))
+        elif repos is None:
+            scored.append((float(specificity[i]), k))
+        else:
+            req = 3 if lang_repo_cnt[dom_cls[i]] >= 8 else 2
+            if repo_counts.get(k, 0) >= req:
+                scored.append((float(specificity[i]), k))
 
-    top_idx = np.argsort(-specificity)[:max_vocab]
-    return sorted(kept[i] for i in top_idx)
+    scored.sort(key=lambda item: -item[0])
+    return sorted(k for _, k in scored[:max_vocab]), repo_counts
 
 
 def vectorize(feat_sets: list[set[str]], vocab_map: dict[str, int]) -> sparse.csr_matrix:
@@ -187,8 +210,9 @@ def prune_weights(
     *,
     max_features: int,
     max_nnz: int,
+    repo_counts: dict[str, int] | None = None,
 ) -> tuple[list[str], np.ndarray, np.ndarray]:
-    """Prune using class-normalized expected logit impact: |W[f,c]| * max(p(f|c), p(f))^0.25."""
+    """Prune using class-normalized expected logit impact with repo-diversity weighting."""
     n = X_bin.shape[0]
     X_b = (X_bin != 0).astype(np.float32)
     p_f = np.asarray(X_b.sum(axis=0)).ravel() / max(1, n)
@@ -201,6 +225,17 @@ def prune_weights(
     p_f_given_c = (X_b.T @ Y_oh).toarray() / cls_counts[None, :]
     p_feat_max = p_f_given_c.max(axis=1, keepdims=True)
     impact = np.abs(W) * (np.maximum(p_f_given_c, np.maximum(p_f[:, None], 0.15 * p_feat_max)) ** 0.25)
+    if repo_counts is not None:
+        repo_mult = np.array(
+            [
+                1.0
+                if (k.startswith(("F:", "S:", "LP:")) or repo_counts.get(k, 0) >= 5)
+                else (0.75 + 0.05 * repo_counts.get(k, 0))
+                for k in vocab
+            ],
+            dtype=np.float32,
+        )
+        impact *= repo_mult[:, None]
 
     feat_imp = np.max(impact, axis=1) + 0.25 * np.linalg.norm(impact, axis=1)
     keep = np.sort(np.argsort(-feat_imp)[:max_features])
@@ -255,14 +290,15 @@ def _qat_finetune(
     gamma: float = 6.0,
     cost_margin: float = 0.50,
     wd: float = 0.035,
-    bwd: float = 0.005,
+    bwd: float = 0.05,
     feat_drop: float = 0.22,
     short_weight: float = 1.15,
     ema_decay: float = 0.98,
     lr: float = 0.06,
     epochs: int = 60,
     batch_size: int = 2048,
-    class_balance: float = 0.60,
+    class_balance: float = 0.45,
+    tab_feat_idx: int = -1,
     seed: int = 42,
 ) -> tuple[np.ndarray, np.ndarray]:
     rng = np.random.default_rng(seed)
@@ -344,6 +380,8 @@ def _qat_finetune(
             W -= cur_lr * (mW / (1.0 - beta1**step)) / (np.sqrt(vW / (1.0 - beta2**step)) + eps)
             b -= cur_lr * (mb / (1.0 - beta1**step)) / (np.sqrt(vb / (1.0 - beta2**step)) + eps)
             W *= mask_W
+            if tab_feat_idx >= 0:
+                W[tab_feat_idx] = np.clip(W[tab_feat_idx], -12.0 / qat_scale, 28.0 / qat_scale)
             ema_W = ema_decay * ema_W + (1.0 - ema_decay) * W
             ema_b = ema_decay * ema_b + (1.0 - ema_decay) * b
 
@@ -421,20 +459,25 @@ def train_tiers(
     gamma: float = 6.0,
     cost_margin: float = 0.50,
     lbfgs_c: float = 3.0,
-    class_balance: float = 0.60,
+    class_balance: float = 0.45,
     auto_scale_budget: bool = True,
     workers: int = 8,
 ) -> dict[str, Path]:
     """Run the full 4-stage pipeline for one or more size tiers and save artifacts/detect_<tier>.json."""
     ARTIFACTS_DIR.mkdir(parents=True, exist_ok=True)
-    langs = load_languages()
-    lang_to_id = {l: i for i, l in enumerate(langs)}
-    num_langs = len(langs)
-
     train_rows = load_jsonl(PROCESSED_DIR / "train.jsonl")
     val_rows = load_jsonl(PROCESSED_DIR / "val.jsonl")
     equiv_tr = load_equiv_u8(PROCESSED_DIR / "train_equiv.u8")
     equiv_va = load_equiv_u8(PROCESSED_DIR / "val_equiv.u8")
+
+    present = {r["lang"] for r in train_rows}
+    langs = [l for l in load_languages() if l in present]
+    if len(langs) != equiv_tr.shape[1]:
+        raise ValueError(
+            f"dataset/equiv language count mismatch: {len(langs)} in train.jsonl vs {equiv_tr.shape[1]} in train_equiv.u8; run `limn-detect build`"
+        )
+    lang_to_id = {l: i for i, l in enumerate(langs)}
+    num_langs = len(langs)
 
     y_tr = np.array([lang_to_id[r["lang"]] for r in train_rows], dtype=np.int32)
     y_va = np.array([lang_to_id[r["lang"]] for r in val_rows], dtype=np.int32)
@@ -444,7 +487,8 @@ def train_tiers(
 
     t0 = time.time()
     tr_dicts, va_dicts = _load_or_extract_features(train_rows, val_rows, workers)
-    vocab = build_vocab(tr_dicts, y_tr, num_langs, min_df=5, max_vocab=40000)
+    repos_tr = [r["repo"] for r in train_rows]
+    vocab, repo_counts = build_vocab(tr_dicts, y_tr, num_langs, repos=repos_tr, min_df=5, max_vocab=40000)
     vmap = {k: i for i, k in enumerate(vocab)}
     X_tr_bin = vectorize(tr_dicts, vmap)
     X_va_bin = vectorize(va_dicts, vmap)
@@ -452,9 +496,18 @@ def train_tiers(
     X_va_l2 = row_normalize_l2(X_va_bin)
     print(f"Prepared features: langs={num_langs}, vocab={len(vocab)}, train={len(train_rows)}, val={len(val_rows)} ({time.time()-t0:.1f}s)")
 
-    # Stage 1: L-BFGS convex warm-start
+    # Stage 1: L-BFGS convex warm-start with damped class weights
     t1 = time.time()
-    clf = LogisticRegression(C=lbfgs_c, max_iter=200, solver="lbfgs", tol=5e-4, class_weight="balanced")
+    cls_counts = np.maximum(np.bincount(y_tr, minlength=num_langs).astype(np.float64), 1.0)
+    cw = (len(y_tr) / (num_langs * cls_counts)) ** class_balance
+    cw /= cw.mean()
+    clf = LogisticRegression(
+        C=lbfgs_c,
+        max_iter=200,
+        solver="lbfgs",
+        tol=5e-4,
+        class_weight={c: float(cw[c]) for c in range(num_langs)},
+    )
     clf.fit(X_tr_l2, y_tr)
     W_full = clf.coef_.T.astype(np.float32)
     b_full = clf.intercept_.astype(np.float32)
@@ -476,7 +529,10 @@ def train_tiers(
         pnnz = int(round(base_nnz * lang_scale))
 
         ts = time.time()
-        sub_vocab, sub_W, mask_W = prune_weights(W_full, vocab, X_tr_bin, y_tr, num_langs, max_features=pf, max_nnz=pnnz)
+        sub_vocab, sub_W, mask_W = prune_weights(
+            W_full, vocab, X_tr_bin, y_tr, num_langs,
+            max_features=pf, max_nnz=pnnz, repo_counts=repo_counts,
+        )
         sub_map = {k: i for i, k in enumerate(sub_vocab)}
         X_tr_sub_bin = vectorize(tr_dicts, sub_map)
         X_va_sub_bin = vectorize(va_dicts, sub_map)
@@ -488,6 +544,7 @@ def train_tiers(
             X_tr_sub_l2, y_tr, equiv_tr, regimes_tr, X_va_sub_l2, y_va, equiv_va, regimes_va, fast_va, langs,
             sub_W, b_full, mask_W, init_scale,
             alpha=alpha, gamma=gamma, cost_margin=cost_margin, class_balance=class_balance,
+            tab_feat_idx=sub_map.get("F:tab_indent", -1),
         )
         Wq, bq16, scale = quantize_int8_l2(sub_W, sub_b)
         bq16_cal, m_q, p_delta = _calibrate_plain_bias(X_va_sub_bin, Wq, bq16, y_va, equiv_va, regimes_va, langs, fast_va)

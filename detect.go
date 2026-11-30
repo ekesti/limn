@@ -205,8 +205,6 @@ func scoreDetect(b string, s *detectScorer) {
 	colonEOLLines := 0
 	braceEOLLines := 0
 	tabIndentLines := 0
-	space2IndentLines := 0
-	space4IndentLines := 0
 	keyColonLines := 0
 	keyEqLines := 0
 	dotKeyEqLines := 0
@@ -238,14 +236,10 @@ func scoreDetect(b string, s *detectScorer) {
 
 		if atLineStart {
 			lineStartPos := i
-			indentSpaces := 0
 			if c == '\t' {
 				tabIndentLines++
 			}
 			for i < n && (b[i] == ' ' || b[i] == '\t') {
-				if b[i] == ' ' {
-					indentSpaces++
-				}
 				i++
 			}
 			if i >= n {
@@ -257,12 +251,6 @@ func scoreDetect(b string, s *detectScorer) {
 			}
 			atLineStart = false
 			nonEmptyLines++
-			switch indentSpaces {
-			case 2:
-				space2IndentLines++
-			case 4:
-				space4IndentLines++
-			}
 
 			le := n
 			if nl := strings.IndexByte(b[i:], '\n'); nl >= 0 {
@@ -357,7 +345,8 @@ func scoreDetect(b string, s *detectScorer) {
 					} else {
 						s.addPrefixed("LP:", b[i:j])
 					}
-					if i == lineStartPos && (c0 == '+' || c0 == '-') && j-i == 1 {
+					if i == lineStartPos && j-i == 1 &&
+						(c0 == '+' || (c0 == '-' && (j >= rle || b[j] != ' ' || (j+1 < rle && b[j+1] == ' ')))) {
 						col0PMLines++
 					}
 				}
@@ -608,12 +597,6 @@ func scoreDetect(b string, s *detectScorer) {
 		}
 		if tabIndentLines >= 2 {
 			s.addKey("F:tab_indent")
-		}
-		if space2IndentLines >= 2 || (nonEmptyLines <= 5 && space2IndentLines >= 1) {
-			s.addKey("F:space2_indent")
-		}
-		if space4IndentLines >= 2 || (nonEmptyLines <= 5 && space4IndentLines >= 1) {
-			s.addKey("F:space4_indent")
 		}
 		if col0PMLines >= 1 {
 			s.addKey("F:col0_pm")
