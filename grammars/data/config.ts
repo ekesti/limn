@@ -32,9 +32,9 @@ const tomlNumberRule = patRule(
 
 const tomlValCommon = [
   commentEol(["#"], { emitTodo: true }),
-  quoted('"', { triple: true, emit: "str" }),
-  quoted("'", { triple: true, emit: "str" }),
-  quoted('"', { emit: "str" }),
+  quoted('"', { triple: true, escapes: true, emit: "str" }),
+  quoted("'", { triple: true, raw: true, emit: "str" }),
+  quoted('"', { escapes: true, emit: "str" }),
   quoted("'", { raw: true, emit: "str" }),
   lit(["."], "punct"),
   tomlNumberRule,
@@ -46,7 +46,7 @@ const jsonNegNum = (trans?: ReturnType<typeof tr.set>) =>
     { firstBytes: "-" },
     pat.choice(
       pat.token(
-        pat.seq(pat.lit("-"), pat.span(CCBit.Digit, ".eE+-xX" + HEX_BYTES, 1)),
+        pat.seq(pat.lit("-"), pat.look(pat.cls(CCBit.Digit, ".")), pat.stdNum()),
         "num",
       ),
       pat.token(pat.lit("-"), "oper"),
@@ -98,7 +98,7 @@ const yamlQuoted = (q: string, raw: boolean) => [
       pat.emit(0, 1, "prop"),
     ),
   ),
-  quoted(q, { emit: "str", raw }),
+  quoted(q, { emit: "str", raw, escapes: !raw }),
 ];
 
 const yamlKeyRule = (notFirst: string, stopExtra: string, trans?: TransSpec) =>
@@ -185,9 +185,9 @@ export const CONFIG_LANGS: readonly LangSpec[] = [
             stopBytes: "#",
             trimRight: true,
           }),
-          quoted('"', { triple: true, emit: "prop" }),
-          quoted("'", { triple: true, emit: "prop" }),
-          quoted('"', { emit: "prop" }),
+          quoted('"', { triple: true, escapes: true, emit: "prop" }),
+          quoted("'", { triple: true, raw: true, emit: "prop" }),
+          quoted('"', { escapes: true, emit: "prop" }),
           quoted("'", { raw: true, emit: "prop" }),
           lit(["="], "oper", tr.set("val")),
           lit(["["], "punct", tr.push("arr")),
@@ -212,9 +212,9 @@ export const CONFIG_LANGS: readonly LangSpec[] = [
         skipSpaces: true,
         rules: [
           commentEol(["#"], { emitTodo: true }),
-          quoted('"', { triple: true, emit: "prop" }),
-          quoted("'", { triple: true, emit: "prop" }),
-          quoted('"', { emit: "prop" }),
+          quoted('"', { triple: true, escapes: true, emit: "prop" }),
+          quoted("'", { triple: true, raw: true, emit: "prop" }),
+          quoted('"', { escapes: true, emit: "prop" }),
           quoted("'", { raw: true, emit: "prop" }),
           lit(["="], "oper", tr.set("inlineVal")),
           lit(["}"], "punct", tr.pop("key")),
@@ -425,10 +425,81 @@ export const CONFIG_LANGS: readonly LangSpec[] = [
           }),
           lit(["[", "{"], "punct", tr.push("flow")),
           lit(["]", "}", ",", ":"], "punct"),
+          patRule(
+            { firstBytes: "|>" },
+            pat.seq(
+              pat.mark(0),
+              pat.bytes("|>"),
+              pat.opt(pat.bytes("-+123456789")),
+              pat.opt(pat.bytes("-+123456789")),
+              pat.mark(1),
+              pat.spanBytes(" \t"),
+              pat.emit(0, 1, "oper"),
+              pat.opt(
+                pat.seq(
+                  pat.mark(2),
+                  pat.lit("#"),
+                  pat.spanNot("\n"),
+                  pat.mark(3),
+                  pat.emit(2, 3, "cmnt", { todo: true }),
+                ),
+              ),
+              pat.lit("\n"),
+            ),
+            { boundaryBytes: " \t\n:", trans: tr.set("blockStart") },
+          ),
           lit(["|", ">"], "oper", undefined, { boundaryBytes: " \t\n:" }),
           yamlValRule(" \t\n\r", ""),
         ],
       },
+      {
+        name: "blockStart",
+        defaultTrans: tr.setReconsume("lineStart"),
+        rules: [
+          patRule(
+            { firstBytes: " \t\r\n" },
+            pat.seq(pat.spanBytes(" \t\r"), pat.lit("\n")),
+          ),
+          ...[12, 10, 8, 7, 6, 5, 4, 3, 2, 1].map((k) =>
+            patRule(
+              { firstBytes: " " },
+              pat.seq(
+                pat.lit(" ".repeat(k)),
+                ...(k === 12
+                  ? [pat.spanBytes(" "), pat.notLook(pat.bytes("\r\n"))]
+                  : [pat.notLook(pat.bytes(" \r\n"))]),
+                pat.mark(0),
+                pat.spanNot("\n"),
+                pat.mark(1),
+                pat.opt(pat.lit("\n")),
+                pat.emit(0, 1, "str"),
+              ),
+              { trans: tr.set(`blockBody_${k}`) },
+            ),
+          ),
+        ],
+      },
+      ...[12, 10, 8, 7, 6, 5, 4, 3, 2, 1].map((k) => ({
+        name: `blockBody_${k}`,
+        defaultTrans: tr.setReconsume("lineStart"),
+        rules: [
+          patRule(
+            { firstBytes: " " },
+            pat.seq(
+              pat.lit(" ".repeat(k)),
+              pat.mark(0),
+              pat.spanNot("\n"),
+              pat.mark(1),
+              pat.opt(pat.lit("\n")),
+              pat.emit(0, 1, "str"),
+            ),
+          ),
+          patRule(
+            { firstBytes: " \t\r\n" },
+            pat.seq(pat.spanBytes(" \t\r"), pat.lit("\n")),
+          ),
+        ],
+      })),
       {
         name: "flow",
         skipSpaces: true,
