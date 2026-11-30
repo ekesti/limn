@@ -63,7 +63,7 @@ def write_limn_model(model_path: Path, out_path: Path = MODEL_PATH) -> Path:
 
 
 def run_limn_gen() -> None:
-    """Regenerate Go, Rust, TypeScript, and Zig tables from grammars/ and themes/."""
+    """Regenerate Go, Rust, TypeScript, and Zig tables from syntax/ and themes/."""
     run_repo_cmd(REPO_ROOT, "bun tools/compiler/index.ts")
 
 

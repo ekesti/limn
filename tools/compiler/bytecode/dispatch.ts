@@ -1,12 +1,12 @@
 import {
   CCBit,
+  type PatNode,
   type RuleDef,
   TOKEN_KIND_ID,
   type TransSpec,
   VMOp,
   VMTransOp,
-} from "../dsl/ir.ts";
-import type { PatNode } from "../dsl/pat.ts";
+} from "../ir.ts";
 
 export const BYTE_CC = new Uint8Array(256);
 for (let b = 0; b < 256; b++) {

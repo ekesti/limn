@@ -1,4 +1,4 @@
-import { TOKEN_KIND_ID } from "../dsl/ir.ts";
+import { TOKEN_KIND_ID } from "../ir.ts";
 import {
   DETECT_BIAS,
   DETECT_ENTRIES,

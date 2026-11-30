@@ -243,7 +243,7 @@ Token CSS class suffixes (`--limn-*` / `.limn-*`):
 
 ##### Grammar and VM
 
-Multi-target support does not rely on FFI bindings (other than the C library built from Zig) or maintaining separate per-language parsers for each ecosystem. To keep maintenance low and output identical across targets, all 59 language specs are written once in a small TypeScript DSL (inspired by [monogram](https://github.com/johnsoncodehk/monogram)) under [`grammars/`](grammars), alongside color palettes in [`themes/`](themes). [`tools/compiler/`](tools/compiler) compiles them into bytecode tables and 256-byte dispatch tables for Go, Rust, JS/TS, and Zig. Each target runtime is a small scanner VM that executes those tables directly over UTF-8 bytes without a regex engine.
+Multi-target support does not rely on FFI bindings (other than the C library built from Zig) or maintaining separate per-language parsers for each ecosystem. To keep maintenance low and output identical across targets, all 59 language specs are written once in a small TypeScript DSL (inspired by [monogram](https://github.com/johnsoncodehk/monogram)) under [`syntax/`](syntax), alongside color palettes in [`themes/`](themes). [`tools/compiler/`](tools/compiler) compiles them into bytecode tables and 256-byte dispatch tables for Go, Rust, JS/TS, and Zig. Each target runtime is a small scanner VM that executes those tables directly over UTF-8 bytes without a regex engine.
 
 See [`docs/vm.md`](docs/vm.md) for the VM instruction set, bytecode layout, and steps to add a language.
 

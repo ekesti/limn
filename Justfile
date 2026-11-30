@@ -1,6 +1,6 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
-# Regenerate theme and grammar files from grammars/, themes/, and tools/compiler/
+# Regenerate theme and grammar files from syntax/, themes/, and tools/compiler/
 gen:
     bun tools/compiler/index.ts
 

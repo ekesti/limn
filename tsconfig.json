@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "types": ["bun"]
   },
-  "include": ["grammars/**/*.ts", "themes/**/*.ts", "tools/compiler/**/*.ts", "tools/release.ts"]
+  "include": ["syntax/**/*.ts", "themes/**/*.ts", "tools/compiler/**/*.ts", "tools/release.ts"]
 }

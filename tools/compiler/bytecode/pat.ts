@@ -1,5 +1,4 @@
-import { TOKEN_KIND_ID } from "../dsl/ir.ts";
-import { type PatNode, PatOp } from "../dsl/pat.ts";
+import { type PatNode, PatOp, TOKEN_KIND_ID } from "../ir.ts";
 
 export interface PatCompileCtx {
   readonly strIdx: (s: string) => number;

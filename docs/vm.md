@@ -7,17 +7,19 @@ Limn compiles declarative specs for all 59 built-in languages (plus 2 internal s
 Dependencies flow strictly downward from declarative sources to the multi-target compiler, then into independent target runtimes:
 
 ```
-grammars/                   59 flat per-language specs (<lang>.ts, auto-discovered)
+syntax/                     Declarative language specs & authoring DSL (TypeScript)
+  langs/                    59 flat per-language files (<lang>.ts, auto-discovered)
+  dsl/                      Authoring helpers & language-family templates (pat.ts, rules.ts, helpers/, families/)
 
 themes/                     Declarative color palettes
   index.ts
 
 tools/
   compiler/                 Multi-target compiler (Bun / TypeScript)
-    index.ts                CLI entrypoint wiring grammars + themes -> bytecode -> emitters
-    grammars.ts             Auto-discovers grammars/*.ts
+    index.ts                CLI entrypoint wiring syntax + themes -> bytecode -> emitters
+    ir.ts                   Pure IR & VM/Pat opcode contract shared by syntax/dsl and compiler
+    grammars.ts             Auto-discovers syntax/langs/*.ts
     detect.ts               Detection rule compiler loading tools/detect/model.json
-    dsl/                    Authoring DSL (ir.ts, pat.ts, rules.ts, helpers/, families/)
     bytecode/               Pure compiler layer (pat.ts, dispatch.ts, encode.ts)
     emit/                   Target emitters (common.ts, go.ts, rust.ts, ts.ts, zig.ts)
   detect/                   Offline language-detection training toolchain, Go scorer, and model.json
@@ -109,7 +111,7 @@ Each mode carries a compiler-generated `action[256]` table dispatched by a singl
 
 ## Adding a New Language
 
-1. Add `grammars/<lang>.ts` exporting a default `LangSpec` (using `tools/compiler/dsl/index.ts`).
+1. Add `syntax/langs/<lang>.ts` exporting a default `LangSpec` (using `syntax/dsl/index.ts`).
 2. Add training data and retrain the detector via `uv run --project tools/detect limn-detect add-lang <lang> ...` (updates `tools/detect/model.json`).
 3. Run `just gen` to regenerate bytecode tables, registries, and detection tables across all 4 targets.
 4. Add `fixtures/tokens/<lang>.json` and run `just check`.

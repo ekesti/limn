@@ -2,6 +2,7 @@ import {
   type LangSpec,
   MAX_DIRECT_RULES,
   MAX_EMIT_TRANS_SLOTS,
+  type PatNode,
   type RuleDef,
   TOKEN_KIND_ID,
   VMAct,
@@ -14,8 +15,7 @@ import {
   VMQuotedFlag,
   VMTransOp,
   VMWordFlag,
-} from "../dsl/ir.ts";
-import type { PatNode } from "../dsl/pat.ts";
+} from "../ir.ts";
 import {
   canEmitSingle,
   checkTrans,

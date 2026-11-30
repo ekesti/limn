@@ -1,27 +1,27 @@
 import { readdirSync } from "node:fs";
-import type { LangMeta, LangSpec } from "./dsl/ir.ts";
+import type { LangMeta, LangSpec } from "./ir.ts";
 
-const GRAMMARS_DIR = new URL("../../grammars/", import.meta.url);
+const LANGS_DIR = new URL("../../syntax/langs/", import.meta.url);
 
 async function loadGrammars(): Promise<readonly LangSpec[]> {
-  const files = readdirSync(GRAMMARS_DIR)
+  const files = readdirSync(LANGS_DIR)
     .filter((f) => f.endsWith(".ts"))
     .sort();
 
   const specs: LangSpec[] = [];
   for (const file of files) {
-    const mod = (await import(new URL(file, GRAMMARS_DIR).href)) as {
+    const mod = (await import(new URL(file, LANGS_DIR).href)) as {
       default?: LangSpec | readonly LangSpec[];
     };
     const exported = mod.default;
     if (!exported) {
-      throw new Error(`grammars/${file}: missing default LangSpec export`);
+      throw new Error(`syntax/langs/${file}: missing default LangSpec export`);
     }
     const list = Array.isArray(exported) ? exported : [exported];
     const stem = file.slice(0, -3);
     if (list[0]!.name !== stem) {
       throw new Error(
-        `grammars/${file}: primary language name ${JSON.stringify(list[0]!.name)} does not match filename ${JSON.stringify(stem)}`,
+        `syntax/langs/${file}: primary language name ${JSON.stringify(list[0]!.name)} does not match filename ${JSON.stringify(stem)}`,
       );
     }
     specs.push(...list);
