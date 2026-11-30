@@ -10,7 +10,7 @@ Fast, lightweight, zero-dependency, synchronous syntax highlighter with native r
 [![npm](https://img.shields.io/npm/v/limn-hl.svg)](https://www.npmjs.com/package/limn-hl)
 
 > [!NOTE]
-> **Lexical highlighter, not an AST parser:** `limn` scans source text directly (keywords, types, strings, escapes, comments, numbers, regexes, template interpolations, and embedded blocks like `<script>`/`<style>` or Markdown fences) without building an AST or resolving symbols across scopes. Context-dependent constructs like complex generics, type vs. value disambiguation, and fine-grained TextMate scope hierarchies are intentionally out of scope in exchange for instant startup, zero dependencies, and high throughput. Likewise, `Detect` picks a language whose tokenizer highlights the snippet well rather than acting as a strict dialect classifier on short or ambiguous code. Use Tree-sitter or Shiki when you need AST/semantic highlighting or VS Code TextMate parity; `limn` fits editors, TUIs, CLIs, streaming output, and other latency-sensitive paths.
+> `limn` is a lexical highlighter. It does not build an AST or resolve symbols across scopes; use Tree-sitter or Shiki if you need semantic highlighting or TextMate scope parity.
 
 #### Performance
 
