@@ -34,6 +34,7 @@ SIZE_TIERS: dict[str, tuple[int, int]] = {
     "32kb": (1600, 11000),
     "41kb": (2000, 14000),
     "52kb": (2400, 18000),
+    "62kb": (2800, 22000),
     "80kb": (3300, 28000),
 }
 
@@ -238,6 +239,7 @@ def _qat_finetune(
     X_tr: sparse.csr_matrix,
     y_tr: np.ndarray,
     equiv_tr: np.ndarray,
+    regimes_tr: list[str],
     X_va: sparse.csr_matrix,
     y_va: np.ndarray,
     equiv_va: np.ndarray,
@@ -251,12 +253,14 @@ def _qat_finetune(
     *,
     alpha: float = 0.60,
     gamma: float = 6.0,
-    wd: float = 0.04,
+    wd: float = 0.035,
     bwd: float = 0.005,
-    feat_drop: float = 0.25,
-    lr: float = 0.10,
-    epochs: int = 45,
-    batch_size: int = 8192,
+    feat_drop: float = 0.22,
+    short_weight: float = 1.15,
+    ema_decay: float = 0.98,
+    lr: float = 0.06,
+    epochs: int = 60,
+    batch_size: int = 2048,
     class_balance: float = 0.60,
     seed: int = 42,
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -265,11 +269,15 @@ def _qat_finetune(
     num_langs = len(langs)
     W = (init_W.astype(np.float32) * mask_W).copy()
     b = init_b.astype(np.float32).copy()
+    ema_W = W.copy()
+    ema_b = b.copy()
 
     counts = np.maximum(np.bincount(y_tr, minlength=num_langs).astype(np.float64), 1.0)
     cls_w = (n / (num_langs * counts)) ** class_balance
     cls_w /= cls_w.mean()
-    sample_w = cls_w[y_tr].astype(np.float32)
+    reg_mult = np.array([short_weight if r == "short" else 1.0 for r in regimes_tr], dtype=np.float32)
+    reg_mult /= reg_mult.mean()
+    sample_w = cls_w[y_tr].astype(np.float32) * reg_mult
 
     plain_id = langs.index("plain") if "plain" in langs else -1
     equiv_w = (equiv_tr.astype(np.float32) / 255.0) ** gamma
@@ -329,15 +337,19 @@ def _qat_finetune(
             W -= cur_lr * (mW / (1.0 - beta1**step)) / (np.sqrt(vW / (1.0 - beta2**step)) + eps)
             b -= cur_lr * (mb / (1.0 - beta1**step)) / (np.sqrt(vb / (1.0 - beta2**step)) + eps)
             W *= mask_W
+            ema_W = ema_decay * ema_W + (1.0 - ema_decay) * W
+            ema_b = ema_decay * ema_b + (1.0 - ema_decay) * b
 
         if ep % 5 == 0 or ep == epochs:
-            W_ev = (np.clip(np.round(W * qat_scale), -127.0, 127.0) / qat_scale) * mask_W
-            b_ev = np.clip(np.round(b * qat_scale * 16.0), -32767.0, 32767.0) / (qat_scale * 16.0)
+            Wc = ema_W if ep >= 20 else W
+            bc = ema_b if ep >= 20 else b
+            W_ev = (np.clip(np.round(Wc * qat_scale), -127.0, 127.0) / qat_scale) * mask_W
+            b_ev = np.clip(np.round(bc * qat_scale * 16.0), -32767.0, 32767.0) / (qat_scale * 16.0)
             va_preds = (X_va @ W_ev + b_ev).argmax(axis=1)
             m = evaluate_arrays(va_preds, y_va, equiv_va, regimes_va, langs, fast_va)
             score = 0.5 * m["macro_f1"] + 0.5 * m["equiv"]
             if score > best_score:
-                best_score, best_W, best_b = score, W.copy(), b.copy()
+                best_score, best_W, best_b = score, Wc.copy(), bc.copy()
 
     return best_W, best_b
 
@@ -418,12 +430,13 @@ def train_tiers(
 
     y_tr = np.array([lang_to_id[r["lang"]] for r in train_rows], dtype=np.int32)
     y_va = np.array([lang_to_id[r["lang"]] for r in val_rows], dtype=np.int32)
+    regimes_tr = [r["regime"] for r in train_rows]
     regimes_va = [r["regime"] for r in val_rows]
     fast_va = [check_fast_prefix(r["text"]) for r in val_rows]
 
     t0 = time.time()
     tr_dicts, va_dicts = _load_or_extract_features(train_rows, val_rows, workers)
-    vocab = build_vocab(tr_dicts, y_tr, num_langs, min_df=4, max_vocab=35000)
+    vocab = build_vocab(tr_dicts, y_tr, num_langs, min_df=5, max_vocab=40000)
     vmap = {k: i for i, k in enumerate(vocab)}
     X_tr_bin = vectorize(tr_dicts, vmap)
     X_va_bin = vectorize(va_dicts, vmap)
@@ -443,7 +456,7 @@ def train_tiers(
         f"mF1={m_full['macro_f1']*100:.2f}% equiv={m_full['equiv']*100:.2f}%"
     )
 
-    selected = tiers or ["41kb"]
+    selected = tiers or ["62kb"]
     lang_scale = (num_langs / 59.0) if (auto_scale_budget and num_langs > 59) else 1.0
     written: dict[str, Path] = {}
 
@@ -464,7 +477,7 @@ def train_tiers(
 
         _, _, init_scale = quantize_int8_l2(sub_W, b_full)
         sub_W, sub_b = _qat_finetune(
-            X_tr_sub_l2, y_tr, equiv_tr, X_va_sub_l2, y_va, equiv_va, regimes_va, fast_va, langs,
+            X_tr_sub_l2, y_tr, equiv_tr, regimes_tr, X_va_sub_l2, y_va, equiv_va, regimes_va, fast_va, langs,
             sub_W, b_full, mask_W, init_scale,
             alpha=alpha, gamma=gamma, class_balance=class_balance,
         )

@@ -153,6 +153,9 @@ def _expand_split(
     max_raw: int,
     med_ratio: float,
     short_ratio: float,
+    *,
+    med_count: int = 0,
+    short_count: int = 0,
 ) -> list[dict[str, Any]]:
     rows = list(raw_rows)
     rng.shuffle(rows)
@@ -166,11 +169,24 @@ def _expand_split(
         if full is None:
             continue
         out.append({"lang": lang, "repo": repo, "regime": "full", "source": src, "text": full})
-        if rng.random() < med_ratio:
+        seen_local = {full}
+        if med_count > 0:
+            for _ in range(med_count):
+                m = _slice_text(r["text"], rng, "med", lang=lang)
+                if m is not None and m not in seen_local:
+                    seen_local.add(m)
+                    out.append({"lang": lang, "repo": repo, "regime": "med", "source": src, "text": m})
+        elif rng.random() < med_ratio:
             m = _slice_text(r["text"], rng, "med", lang=lang)
             if m is not None:
                 out.append({"lang": lang, "repo": repo, "regime": "med", "source": src, "text": m})
-        if rng.random() < short_ratio:
+        if short_count > 0:
+            for _ in range(short_count):
+                s = _slice_text(r["text"], rng, "short", lang=lang)
+                if s is not None and s not in seen_local:
+                    seen_local.add(s)
+                    out.append({"lang": lang, "repo": repo, "regime": "short", "source": src, "text": s})
+        elif rng.random() < short_ratio:
             s = _slice_text(r["text"], rng, "short", lang=lang)
             if s is not None:
                 out.append({"lang": lang, "repo": repo, "regime": "short", "source": src, "text": s})
@@ -241,7 +257,10 @@ def build_splits(
         med_r = 0.0 if lang == "regex" else 0.55
         short_r = 0.0 if lang == "regex" else 0.45
 
-        tr_exp = _expand_split(tr_raw, rng, cap_tr, med_r, short_r)
+        is_small = len(tr_raw) < 400
+        tr_med = 0 if lang == "regex" else (2 if is_small else 1)
+        tr_short = 0 if lang == "regex" else (3 if is_small else 2)
+        tr_exp = _expand_split(tr_raw, rng, cap_tr, 0.0, 0.0, med_count=tr_med, short_count=tr_short)
         va_exp = _expand_split(va_raw, rng, cap_va, med_r, short_r)
         te_exp = _expand_split(te_raw, rng, cap_te, med_r, short_r)
 

@@ -6,10 +6,10 @@ This is not a general-purpose exact language classifier. It is optimized for syn
 
 ## Results
 
-Evaluated on a strictly repo-disjoint held-out test set (18,910 samples across 59 languages including `plain`, sliced into `full <= 4 KB`, `med 10-32L`, and `short 1-8L`; 104,582 samples total):
+Evaluated on a strictly repo-disjoint held-out test set (18,987 samples across 59 languages including `plain`, sliced into `full <= 4 KB`, `med 10-32L`, and `short 1-8L`; 179,426 samples total):
 
-- **`detect_41kb` (shipped)**: 41.0 KB binary (37.7 KB gz, 57.4 KB JS ESM), **88.4% exact**, **86.9% macro-F1**, **96.3% highlight-equiv** (`full` 94.4% / 98.3%, `med` 90.3% / 96.9%, `short` 72.5% / 91.0%, `plain` 98.0%).
-- **Parity**: 100% bit-exact across Python, Go, Rust, TypeScript, and Zig (12,660 / 12,660 on `val`), **0 B/op, 0 allocs/op** in Go (~432 MB/s).
+- **`detect_62kb` (shipped)**: 61.9 KB binary (55.9 KB gz, 84 KB JS ESM), **89.2% exact**, **87.7% macro-F1**, **96.7% highlight-equiv** (`full` 94.5% / 98.5%, `med` 90.5% / 97.1%, `short` 75.6% / 92.1%, `plain` 98.2%).
+- **Parity**: 100% bit-exact across Python, Go, Rust, TypeScript, and Zig (12,576 / 12,576 on `val`), **0 B/op, 0 allocs/op** in Go.
 
 ## Usage
 
@@ -29,7 +29,7 @@ uv run --project tools/detect limn-detect add-lang ocaml --hf-stack ocaml --coll
 
 # Retrain after editing existing grammars
 uv run --project tools/detect limn-detect build
-uv run --project tools/detect limn-detect train --tiers 41kb --apply
+uv run --project tools/detect limn-detect train --tiers 62kb --apply
 
 # Evaluate, verify Go parity, or classify files directly
 uv run --project tools/detect limn-detect eval --split test
