@@ -9,7 +9,7 @@ import {
   DETECT_PREFIXES,
   DETECT_SHEBANGS,
 } from "../../../grammars/detect.ts";
-import { ALL_LANGS, VM_LANGS } from "../../../grammars/index.ts";
+import { ALL_LANGS, VM_LANGS } from "../grammars.ts";
 import { THEMES, TOKEN_KEYS } from "../../../themes/index.ts";
 import { type EncodedLang, escapeByteStr } from "../bytecode/encode.ts";
 import {

@@ -1,6 +1,6 @@
 import { parseArgs } from "node:util";
 import { DETECT_LANGS } from "../../grammars/detect.ts";
-import { ALL_LANGS, VM_LANGS } from "../../grammars/index.ts";
+import { ALL_LANGS, VM_LANGS } from "./grammars.ts";
 import { THEMES, TOKEN_KEYS } from "../../themes/index.ts";
 import { encodeAllLangs } from "./bytecode/encode.ts";
 import { assertHex, assertUnique, type GeneratedFile } from "./emit/common.ts";
