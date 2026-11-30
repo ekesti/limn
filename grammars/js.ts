@@ -2,20 +2,24 @@ import {
   CCBit,
   commentBlock,
   commentEol,
+  escapeRule,
   type LangSpec,
   lit,
   type ModeDef,
   numberRule,
+  pat,
+  type PatNode,
   patRule,
+  prefixed,
   quoted,
+  regexRule,
   type RuleDef,
   tr,
   type TransSpec,
   word,
   type WordTransDef,
-} from "../compiler/ir.ts";
-import { pat, type PatNode, WS_BYTES } from "../compiler/pat.ts";
-import { escapeRule, prefixed, regexRule } from "../compiler/wrappers.ts";
+  WS_BYTES,
+} from "../compiler/dsl/index.ts";
 
 const JS_KEYWORDS =
   "as async await break case catch class const continue debugger default delete do else enum export extends finally for from function get if import in instanceof let new of return set static super switch this throw try typeof var void while with yield";
@@ -518,7 +522,7 @@ function buildJSLang(opts: {
   };
 }
 
-export const JS_VM_LANGS: readonly LangSpec[] = [
+export const JS_LANGS: readonly LangSpec[] = [
   buildJSLang({
     name: "js",
     aliases: ["javascript", "mjs", "cjs"],

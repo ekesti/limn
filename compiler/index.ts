@@ -1,11 +1,12 @@
 import { parseArgs } from "node:util";
+import { ALL_LANGS, VM_LANGS } from "../grammars/index.ts";
 import { THEMES, TOKEN_KEYS } from "../themes/index.ts";
-import { ALL_LANGS } from "../grammars/index.ts";
-import { assertHex, assertUnique, type GeneratedFile } from "./common.ts";
-import { generateGo } from "./go.ts";
-import { generateRust } from "./rust.ts";
-import { generateTS } from "./ts.ts";
-import { generateZig } from "./zig.ts";
+import { encodeLang } from "./bytecode/encode.ts";
+import { assertHex, assertUnique, type GeneratedFile } from "./emit/common.ts";
+import { generateGo } from "./emit/go.ts";
+import { generateRust } from "./emit/rust.ts";
+import { generateTS } from "./emit/ts.ts";
+import { generateZig } from "./emit/zig.ts";
 
 function checkSpecs(): void {
   assertUnique(THEMES, "theme");
@@ -28,11 +29,12 @@ async function main(): Promise<void> {
 
   checkSpecs();
 
+  const encodedLangs = VM_LANGS.map(encodeLang);
   const outputs: GeneratedFile[] = [
-    ...generateGo(),
-    ...generateRust(),
-    ...generateTS(),
-    ...generateZig(),
+    ...generateGo(encodedLangs),
+    ...generateRust(encodedLangs),
+    ...generateTS(encodedLangs),
+    ...generateZig(encodedLangs),
   ];
 
   if (values.check) {

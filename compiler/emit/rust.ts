@@ -1,5 +1,5 @@
-import type { LangGroup } from "./ir.ts";
-import { TOKEN_KIND_ID } from "./ir.ts";
+import type { LangGroup } from "../dsl/ir.ts";
+import { TOKEN_KIND_ID } from "../dsl/ir.ts";
 import {
   COMPILED_DETECT,
   DETECT_BOOSTS,
@@ -14,10 +14,10 @@ import {
   DetectLineFlag,
   DetectLinePrefixFlag,
   type DetectHit,
-} from "../grammars/detect.ts";
-import { ALL_LANGS, VM_LANGS } from "../grammars/index.ts";
-import { THEMES, TOKEN_KEYS } from "../themes/index.ts";
-import { ENCODED_LANGS, escapeByteStr } from "./bytecode.ts";
+} from "../../grammars/detect.ts";
+import { ALL_LANGS, VM_LANGS } from "../../grammars/index.ts";
+import { THEMES, TOKEN_KEYS } from "../../themes/index.ts";
+import { type EncodedLang, escapeByteStr } from "../bytecode/encode.ts";
 import {
   type GeneratedFile,
   HEADER,
@@ -107,7 +107,7 @@ function chunkNums(
   return out;
 }
 
-function renderRustGrammars(): string {
+function renderRustGrammars(encodedLangs: readonly EncodedLang[]): string {
   const anyVMFeat = [...new Set(VM_LANGS.map((l) => l.group))]
     .sort()
     .map((g) => `feature = "lang-${g}"`)
@@ -124,7 +124,7 @@ function renderRustGrammars(): string {
     "use crate::vm;",
   ];
 
-  for (const enc of ENCODED_LANGS) {
+  for (const enc of encodedLangs) {
     const { spec, strings, masks, embeds, patCode, code } = enc;
     const cfg = spec.rustCfg
       ? `#[cfg(${spec.rustCfg})]`
@@ -439,11 +439,11 @@ function renderRustDetect(): string {
   );
 }
 
-export function generateRust(): GeneratedFile[] {
+export function generateRust(encodedLangs: readonly EncodedLang[]): GeneratedFile[] {
   return [
     ["rust/src/generated.rs", renderRustGeneratedMod()],
     ["rust/src/generated/themes.rs", renderRustThemes()],
-    ["rust/src/generated/grammars.rs", renderRustGrammars()],
+    ["rust/src/generated/grammars.rs", renderRustGrammars(encodedLangs)],
     ["rust/src/generated/lang.rs", renderRustRegistry()],
     ["rust/src/generated/detect.rs", renderRustDetect()],
   ];

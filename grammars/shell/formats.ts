@@ -1,20 +1,19 @@
 import {
-  CCBit,
-  type LangSpec,
-  lit,
-  patRule,
-  quoted,
-  tr,
-  word,
-} from "../compiler/ir.ts";
-import {
   ALL_WS_BYTES,
   ALPHA_BYTES,
+  CCBit,
   HEX_BYTES,
+  type LangSpec,
+  lit,
   pat,
   type PatNode,
-} from "../compiler/pat.ts";
-import { prefixed, spanToEol } from "../compiler/wrappers.ts";
+  patRule,
+  prefixed,
+  quoted,
+  spanToEol,
+  tr,
+  word,
+} from "../../compiler/dsl/index.ts";
 
 const LOG_URL_STOP = " \t\n\r\"'<>)]},";
 const LOG_UNITS = ["ms", "us", "ns", "kb", "mb", "gb", "s", "m", "h"];
@@ -207,7 +206,7 @@ const httpBodyPat: PatNode = pat.seq(
   ),
 );
 
-export const FORMAT_VM_LANGS: readonly LangSpec[] = [
+export const FORMAT_LANGS: readonly LangSpec[] = [
   {
     name: "plain",
     aliases: ["text", "txt"],

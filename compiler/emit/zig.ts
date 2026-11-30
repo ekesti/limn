@@ -1,4 +1,4 @@
-import { TOKEN_KIND_ID } from "./ir.ts";
+import { TOKEN_KIND_ID } from "../dsl/ir.ts";
 import {
   COMPILED_DETECT,
   DETECT_BOOSTS,
@@ -13,10 +13,10 @@ import {
   DetectLineFlag,
   DetectLinePrefixFlag,
   type DetectHit,
-} from "../grammars/detect.ts";
-import { ALL_LANGS } from "../grammars/index.ts";
-import { THEMES, TOKEN_KEYS } from "../themes/index.ts";
-import { ENCODED_LANGS, escapeByteStr } from "./bytecode.ts";
+} from "../../grammars/detect.ts";
+import { ALL_LANGS } from "../../grammars/index.ts";
+import { THEMES, TOKEN_KEYS } from "../../themes/index.ts";
+import { type EncodedLang, escapeByteStr } from "../bytecode/encode.ts";
 import {
   type GeneratedFile,
   HEADER,
@@ -99,7 +99,7 @@ function renderZigThemes(): string {
   return runFormatter(["zig", "fmt", "--stdin"], lines.join("\n") + "\n");
 }
 
-function renderZigGrammars(): string {
+function renderZigGrammars(encodedLangs: readonly EncodedLang[]): string {
   const lines: string[] = [
     HEADER,
     "",
@@ -107,7 +107,7 @@ function renderZigGrammars(): string {
     'const vm = @import("../vm.zig");',
   ];
 
-  for (const enc of ENCODED_LANGS) {
+  for (const enc of encodedLangs) {
     const { spec, strings, masks, embeds, patCode, code } = enc;
     const zVar = snakeCase(spec.name);
     const zId = zigIdent(zVar);
@@ -316,10 +316,10 @@ function renderZigDetect(): string {
   return runFormatter(["zig", "fmt", "--stdin"], lines.join("\n") + "\n");
 }
 
-export function generateZig(): GeneratedFile[] {
+export function generateZig(encodedLangs: readonly EncodedLang[]): GeneratedFile[] {
   return [
     ["zig/src/generated/themes.zig", renderZigThemes()],
-    ["zig/src/generated/grammars.zig", renderZigGrammars()],
+    ["zig/src/generated/grammars.zig", renderZigGrammars(encodedLangs)],
     ["zig/src/generated/lang.zig", renderZigRegistry()],
     ["zig/src/generated/detect.zig", renderZigDetect()],
   ];

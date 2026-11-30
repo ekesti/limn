@@ -8,22 +8,23 @@ Dependencies flow strictly downward from declarative sources to the multi-target
 
 ```
 grammars/                   Declarative language and detection sources (TypeScript)
-  clike.ts / data.ts /      All 59 language definitions (+ internal sub-grammars)
-  formats.ts / js.ts /
-  markup.ts / scripting.ts /
-  shell.ts / index.ts
-  detect.ts                 Single-source language detection tables (36 languages)
+  clike.ts / js.ts /        Systems/C-like, JS/TS/JSX/TSX, Scripting languages
+  scripting.ts
+  data/{config,schema}.ts   TOML, INI, JSON, YAML, GraphQL, Proto, HCL, Prisma, Nginx, CMake
+  markup/{html,markdown,    HTML/XML/Vue/Svelte/Astro, Markdown, CSS/SCSS, TeX/Typst/Mermaid
+          css,docs}.ts
+  shell/{posix,terminal,    Bash/Docker/Make, PowerShell/Bat/Asm, Plain/Diff/Regex/Log/HTTP
+         formats}.ts
+  detect.ts / index.ts      Single-source detection rules (36 languages) and grammar index
 
 themes/                     Declarative color palettes
   index.ts
 
 compiler/                   Multi-target compiler (Bun / TypeScript)
-  ir.ts                     6-opcode VM IR, flags, token kinds, mode transitions, VMAct tags
-  pat.ts                    Language-agnostic PEG pattern DSL and 29-op PatOp compiler
-  wrappers.ts               Authoring helpers (identWord, hyphenWord, codeLang, regexRule, ...)
-  bytecode.ts               Mode graph validator, static dispatch table compiler, rule/pattern deduplicator, RLE encoder
-  go.ts / rust.ts /         Emits per-target grammars, registries, themes, and
-  ts.ts / zig.ts            detection tables
+  index.ts                  CLI entrypoint wiring grammars + themes -> bytecode -> emitters
+  dsl/                      Pure authoring layer (ir.ts, pat.ts, rules.ts, code-lang.ts)
+  bytecode/                 Pure compiler layer (pat.ts, dispatch.ts, encode.ts)
+  emit/                     Target emitters (common.ts, go.ts, rust.ts, ts.ts, zig.ts)
 
 Runtime targets             Pure modular VM runtimes (format, compile, scan, exec, quoted, pat):
   Go:         internal/vm/*.go            -> detect_gen.go, lang/{grammars,lang}_gen.go, theme/themes_gen.go, cmd/limn/ext_gen.go
@@ -76,7 +77,7 @@ Every rule, per-word `wordTrans`, mode `newlineTrans`, and mode `defaultTrans` e
 
 ## Bytecode Wire Format
 
-`compiler/bytecode.ts` validates the mode graph, compiles each mode's 256-entry dispatch table and fast-path metadata at build time, prunes rules absorbed into fast actions, and encodes each language into dense pools (`strings`, `masks`, `embeds`, `patCode`, `code`) plus `tables`:
+`compiler/bytecode/` validates the mode graph, compiles each mode's 256-entry dispatch table and fast-path metadata at build time, prunes rules absorbed into fast actions, and encodes each language into dense pools (`strings`, `masks`, `embeds`, `patCode`, `code`) plus `tables`:
 
 1. Header: `[numRules, numModes]`.
 2. Rule records (`0..numRules - 1`): `[op, hdr, prevNot?, boundaryMaskIdx?, trans?, ...opPayload]`. Rule shapes and `PatNode` subtrees are structurally deduplicated across modes.
@@ -111,6 +112,6 @@ Each mode carries a compiler-generated `action[256]` table dispatched by a singl
 
 ## Adding a New Language
 
-1. Add a `LangSpec` (using `compiler/ir.ts`, `compiler/pat.ts`, or helpers in `compiler/wrappers.ts`) to the appropriate file under `grammars/`.
+1. Add a `LangSpec` (using `compiler/dsl/index.ts`) to the appropriate file under `grammars/`.
 2. Run `just gen` to regenerate bytecode tables, registries, and detection tables across all 4 targets.
 3. Add a golden fixture in `fixtures/tokens/` and run `just check`.

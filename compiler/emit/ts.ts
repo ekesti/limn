@@ -1,4 +1,4 @@
-import { TOKEN_KIND_ID } from "./ir.ts";
+import { TOKEN_KIND_ID } from "../dsl/ir.ts";
 import {
   COMPILED_DETECT,
   DETECT_BOOSTS,
@@ -13,10 +13,10 @@ import {
   DetectLineFlag,
   DetectLinePrefixFlag,
   type DetectHit,
-} from "../grammars/detect.ts";
-import { ALL_LANGS } from "../grammars/index.ts";
-import { THEMES, TOKEN_KEYS } from "../themes/index.ts";
-import { ENCODED_LANGS } from "./bytecode.ts";
+} from "../../grammars/detect.ts";
+import { ALL_LANGS } from "../../grammars/index.ts";
+import { THEMES, TOKEN_KEYS } from "../../themes/index.ts";
+import type { EncodedLang } from "../bytecode/encode.ts";
 import { camelCase, type GeneratedFile, HEADER } from "./common.ts";
 
 function tsThemeIdent(name: string): string {
@@ -82,7 +82,7 @@ function renderTSThemes(): string {
   return lines.join("\n") + "\n";
 }
 
-function renderTSGrammars(): string {
+function renderTSGrammars(encodedLangs: readonly EncodedLang[]): string {
   const lines: string[] = [
     HEADER,
     "",
@@ -90,7 +90,7 @@ function renderTSGrammars(): string {
     'import { buildVMGrammar, onceGrammar } from "../vm/index.js";',
   ];
 
-  for (const enc of ENCODED_LANGS) {
+  for (const enc of encodedLangs) {
     const { spec, strings, masks, embeds, patCode, code } = enc;
     const fnName = camelCase(spec.name);
     const vis = spec.internal ? "const" : "export const";
@@ -269,10 +269,10 @@ function renderTSDetect(): string {
   return lines.join("\n") + "\n";
 }
 
-export function generateTS(): GeneratedFile[] {
+export function generateTS(encodedLangs: readonly EncodedLang[]): GeneratedFile[] {
   return [
     ["js/src/generated/themes.ts", renderTSThemes()],
-    ["js/src/generated/grammars.ts", renderTSGrammars()],
+    ["js/src/generated/grammars.ts", renderTSGrammars(encodedLangs)],
     ["js/src/generated/lang.ts", renderTSRegistry()],
     ["js/src/generated/detect.ts", renderTSDetect()],
   ];

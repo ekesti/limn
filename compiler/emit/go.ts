@@ -1,4 +1,4 @@
-import { TOKEN_KIND_ID } from "./ir.ts";
+import { TOKEN_KIND_ID } from "../dsl/ir.ts";
 import {
   COMPILED_DETECT,
   DETECT_BOOSTS,
@@ -13,10 +13,10 @@ import {
   DetectLineFlag,
   DetectLinePrefixFlag,
   type DetectHit,
-} from "../grammars/detect.ts";
-import { ALL_LANGS } from "../grammars/index.ts";
-import { THEMES, TOKEN_KEYS, type TokenKey } from "../themes/index.ts";
-import { ENCODED_LANGS, escapeByteStr } from "./bytecode.ts";
+} from "../../grammars/detect.ts";
+import { ALL_LANGS } from "../../grammars/index.ts";
+import { THEMES, TOKEN_KEYS, type TokenKey } from "../../themes/index.ts";
+import { type EncodedLang, escapeByteStr } from "../bytecode/encode.ts";
 import {
   camelCase,
   type GeneratedFile,
@@ -141,7 +141,7 @@ function renderGoThemes(): string {
   return runFormatter(["gofumpt"], lines.join("\n") + "\n");
 }
 
-function renderGoGrammars(): string {
+function renderGoGrammars(encodedLangs: readonly EncodedLang[]): string {
   const lines: string[] = [
     HEADER,
     "",
@@ -154,18 +154,18 @@ function renderGoGrammars(): string {
   ];
 
   lines.push("", "var (");
-  for (const { spec } of ENCODED_LANGS) {
+  for (const { spec } of encodedLangs) {
     lines.push(`	gram${pascalCase(spec.name)} vm.OnceGrammar`);
   }
   lines.push(")");
 
   const internalNames = new Set(
-    ENCODED_LANGS.filter((e) => e.spec.internal).map((e) => e.spec.name),
+    encodedLangs.filter((e) => e.spec.internal).map((e) => e.spec.name),
   );
   const goEmbedRef = (name: string): string =>
     internalNames.has(name) ? camelCase(name) : goFuncName(name);
 
-  for (const enc of ENCODED_LANGS) {
+  for (const enc of encodedLangs) {
     const { spec, strings, masks, patCode, code } = enc;
     const id = `spec${pascalCase(spec.name)}`;
     lines.push("", `var ${id} = vm.Spec{`, `	Name: ${JSON.stringify(spec.name)},`);
@@ -204,7 +204,7 @@ function renderGoGrammars(): string {
     lines.push(`	Code: []byte{${code.join(", ")}},`, "}");
   }
 
-  for (const { spec, embeds } of ENCODED_LANGS) {
+  for (const { spec, embeds } of encodedLangs) {
     const p = pascalCase(spec.name);
     const body = embeds.length
       ? [
@@ -478,10 +478,10 @@ function renderGoDetect(): string {
   return runFormatter(["gofumpt"], lines.join("\n") + "\n");
 }
 
-export function generateGo(): GeneratedFile[] {
+export function generateGo(encodedLangs: readonly EncodedLang[]): GeneratedFile[] {
   return [
     ["theme/themes_gen.go", renderGoThemes()],
-    ["lang/grammars_gen.go", renderGoGrammars()],
+    ["lang/grammars_gen.go", renderGoGrammars(encodedLangs)],
     ["lang/lang_gen.go", renderGoRegistry()],
     ["cmd/limn/ext_gen.go", renderGoCLIExtensions()],
     ["detect_gen.go", renderGoDetect()],
