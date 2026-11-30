@@ -153,22 +153,6 @@ func (s *detectScorer) addPrefixed(pfx, val string) {
 	s.addKey(string(s.buf[:lp+lv]))
 }
 
-func (s *detectScorer) addPrefixedLower(pfx, val string) {
-	lp, lv := len(pfx), len(val)
-	if lp+lv > len(s.buf) {
-		return
-	}
-	copy(s.buf[:lp], pfx)
-	for idx := 0; idx < lv; idx++ {
-		c := val[idx]
-		if c >= 'A' && c <= 'Z' {
-			c += 32
-		}
-		s.buf[lp+idx] = c
-	}
-	s.addKey(string(s.buf[:lp+lv]))
-}
-
 func (s *detectScorer) addPrefixedSuffix(pfx, val, suf string) {
 	lp, lv, ls := len(pfx), len(val), len(suf)
 	if lp+lv+ls > len(s.buf) {
@@ -307,22 +291,12 @@ func scoreDetect(b string, s *detectScorer) {
 				digitBOLLines++
 			} else if isDetectIdentStart(c0) {
 				j := i + 1
-				hasUp := c0 >= 'A' && c0 <= 'Z'
-				hasLo := c0 >= 'a' && c0 <= 'z'
 				for j < le && isDetectIdentCont(b[j]) {
-					if b[j] >= 'A' && b[j] <= 'Z' {
-						hasUp = true
-					} else if b[j] >= 'a' && b[j] <= 'z' {
-						hasLo = true
-					}
 					j++
 				}
 				if j-i <= 24 {
 					lw := b[i:j]
 					s.addPrefixed("LW:", lw)
-					if hasUp && !hasLo {
-						s.addPrefixedLower("LWL:", lw)
-					}
 					k := j
 					hasDot := false
 					for k < le && (b[k] == '-' || b[k] == '.') {
@@ -454,9 +428,6 @@ func scoreDetect(b string, s *detectScorer) {
 			if wlen <= 24 {
 				w := b[i:j]
 				s.addPrefixed("W:", w)
-				if hasUpper && !hasLower {
-					s.addPrefixedLower("WL:", w)
-				}
 				if j < n {
 					nx := b[j]
 					if nx == '!' {
@@ -466,19 +437,6 @@ func scoreDetect(b string, s *detectScorer) {
 							s.addPrefixedSuffix("WA:", w, "::")
 						} else {
 							s.addPrefixedSuffix("WA:", w, ":")
-							t0 := j + 1
-							for t0 < n && (b[t0] == ' ' || b[t0] == '\t') {
-								t0++
-							}
-							if t0 < n && isDetectIdentStart(b[t0]) {
-								t1 := t0 + 1
-								for t1 < n && isDetectIdentCont(b[t1]) {
-									t1++
-								}
-								if t1-t0 <= 16 {
-									s.addPrefixed("TCOL:", b[t0:t1])
-								}
-							}
 						}
 					} else if nx == '(' {
 						s.addPrefixedSuffix("WA:", w, "(")
@@ -492,17 +450,8 @@ func scoreDetect(b string, s *detectScorer) {
 						s.addPrefixedSuffix("WA:", w, `"`)
 					} else if nx == '-' && j+1 < n && b[j+1] == '>' {
 						s.addPrefixedSuffix("WA:", w, "->")
-					} else if nx == '-' && j+1 < n && isASCIIAlpha(b[j+1]) {
-						k := j + 1
-						for k < n && (isDetectIdentCont(b[k]) || b[k] == '-') {
-							k++
-						}
-						if k-i <= 24 {
-							s.addPrefixed("WH:", b[i:k])
-							if wlen <= 6 {
-								s.addPrefixedSuffix("WA:", w, "-")
-							}
-						}
+					} else if nx == '-' && j+1 < n && isASCIIAlpha(b[j+1]) && wlen <= 6 {
+						s.addPrefixedSuffix("WA:", w, "-")
 					}
 				}
 			}
@@ -528,15 +477,6 @@ func scoreDetect(b string, s *detectScorer) {
 				tsHits++
 			} else if j-i == 6 && i+12 < n && b[i+6] == ' ' && isASCIIDigit(b[i+7]) && isASCIIDigit(b[i+8]) && isASCIIDigit(b[i+12]) {
 				tsHits++
-			}
-			if j < n && (isASCIIAlpha(b[j]) || b[j] == '%') {
-				u := j
-				for u < n && (isASCIIAlpha(b[u]) || b[u] == '%') && u-j < 5 {
-					u++
-				}
-				if u >= n || !isDetectIdentCont(b[u]) {
-					s.addPrefixed("U:", b[j:u])
-				}
 			}
 			nonWSChars += j - i - 1
 			i = j
@@ -603,10 +543,6 @@ func scoreDetect(b string, s *detectScorer) {
 				if j-i <= 24 {
 					s.addPrefixed("P:", b[i:j])
 					s.addPrefixed("S:", b[i:i+1])
-					s.addPrefixed("PFX:", b[i:i+1])
-					if j < n && b[j] == ':' {
-						s.addPrefixedSuffix("PFX:", b[i:i+1], ":")
-					}
 					i = j
 					continue
 				}
@@ -617,15 +553,8 @@ func scoreDetect(b string, s *detectScorer) {
 			nx := b[i+1]
 			if nx == '/' && i+2 < n && isASCIIAlpha(b[i+2]) {
 				closeTags++
-				j := i + 2
-				for j < n && (isDetectIdentCont(b[j]) || b[j] == '-' || b[j] == ':') {
-					j++
-				}
-				if j-i <= 24 {
-					s.addPrefixedLower("TC:", b[i+2:j])
-				}
 				s.addKey("S:</")
-				i = j
+				i += 2
 				continue
 			} else if isASCIIAlpha(nx) {
 				j := i + 1
@@ -638,9 +567,9 @@ func scoreDetect(b string, s *detectScorer) {
 						upperTags++
 					}
 					if len(tag) <= 20 {
-						s.addPrefixedLower("T:", tag)
+						s.addPrefixed("T:", tag)
 						if col := strings.IndexByte(tag, ':'); col > 0 {
-							s.addPrefixedLower("T:", tag[:col+1])
+							s.addPrefixed("T:", tag[:col+1])
 						}
 					}
 				}

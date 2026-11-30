@@ -26,9 +26,6 @@ export interface DetectFeat {
 
 interface RawDetectModel {
   readonly name: string;
-  readonly limn_commit?: string;
-  readonly feat_mode: "binary";
-  readonly norm_mode: "l2";
   readonly languages: readonly string[];
   readonly bias: readonly number[];
   readonly features: ReadonlyArray<
@@ -77,11 +74,6 @@ const rawModel = JSON.parse(
   readFileSync(new URL("./detect_model.json", import.meta.url), "utf8"),
 ) as RawDetectModel;
 
-if (rawModel.feat_mode !== "binary" || rawModel.norm_mode !== "l2") {
-  throw new Error(
-    `unsupported detect_model.json mode: feat=${rawModel.feat_mode}, norm=${rawModel.norm_mode}`,
-  );
-}
 if (rawModel.languages.length !== rawModel.bias.length) {
   throw new Error("detect_model.json languages/bias length mismatch");
 }

@@ -111,17 +111,6 @@ const Scorer = struct {
         self.addKey(buf[0..total]);
     }
 
-    fn addPrefixedLower(self: *Scorer, pfx: []const u8, val: []const u8) void {
-        const total = pfx.len + val.len;
-        if (total > 48) return;
-        var buf: [48]u8 = undefined;
-        @memcpy(buf[0..pfx.len], pfx);
-        for (val, 0..) |ch, idx| {
-            buf[pfx.len + idx] = if (ch >= 'A' and ch <= 'Z') ch + 32 else ch;
-        }
-        self.addKey(buf[0..total]);
-    }
-
     fn addPrefixedSuffix(self: *Scorer, pfx: []const u8, val: []const u8, suf: []const u8) void {
         const total = pfx.len + val.len + suf.len;
         if (total > 48) return;
@@ -239,19 +228,10 @@ fn scoreDetect(b: []const u8, s: *Scorer) void {
                 digit_bol_lines += 1;
             } else if (isIdentStart(c0)) {
                 var j = i + 1;
-                var has_up = c0 >= 'A' and c0 <= 'Z';
-                var has_lo = c0 >= 'a' and c0 <= 'z';
-                while (j < le and isIdentCont(b[j])) : (j += 1) {
-                    if (b[j] >= 'A' and b[j] <= 'Z') {
-                        has_up = true;
-                    } else if (b[j] >= 'a' and b[j] <= 'z') {
-                        has_lo = true;
-                    }
-                }
+                while (j < le and isIdentCont(b[j])) : (j += 1) {}
                 if (j - i <= 24) {
                     const lw = b[i..j];
                     s.addPrefixed("LW:", lw);
-                    if (has_up and !has_lo) s.addPrefixedLower("LWL:", lw);
                     var k = j;
                     var has_dot = false;
                     while (k < le and (b[k] == '-' or b[k] == '.')) {
@@ -357,7 +337,6 @@ fn scoreDetect(b: []const u8, s: *Scorer) void {
             if (wlen <= 24) {
                 const w = b[i..j];
                 s.addPrefixed("W:", w);
-                if (has_upper and !has_lower) s.addPrefixedLower("WL:", w);
                 if (j < n) {
                     const nx = b[j];
                     if (nx == '!') {
@@ -367,13 +346,6 @@ fn scoreDetect(b: []const u8, s: *Scorer) void {
                             s.addPrefixedSuffix("WA:", w, "::");
                         } else {
                             s.addPrefixedSuffix("WA:", w, ":");
-                            var t0 = j + 1;
-                            while (t0 < n and (b[t0] == ' ' or b[t0] == '\t')) : (t0 += 1) {}
-                            if (t0 < n and isIdentStart(b[t0])) {
-                                var t1 = t0 + 1;
-                                while (t1 < n and isIdentCont(b[t1])) : (t1 += 1) {}
-                                if (t1 - t0 <= 16) s.addPrefixed("TCOL:", b[t0..t1]);
-                            }
                         }
                     } else if (nx == '(') {
                         s.addPrefixedSuffix("WA:", w, "(");
@@ -387,13 +359,8 @@ fn scoreDetect(b: []const u8, s: *Scorer) void {
                         s.addPrefixedSuffix("WA:", w, "\"");
                     } else if (nx == '-' and j + 1 < n and b[j + 1] == '>') {
                         s.addPrefixedSuffix("WA:", w, "->");
-                    } else if (nx == '-' and j + 1 < n and isAlpha(b[j + 1])) {
-                        var k = j + 1;
-                        while (k < n and (isIdentCont(b[k]) or b[k] == '-')) : (k += 1) {}
-                        if (k - i <= 24) {
-                            s.addPrefixed("WH:", b[i..k]);
-                            if (wlen <= 6) s.addPrefixedSuffix("WA:", w, "-");
-                        }
+                    } else if (nx == '-' and j + 1 < n and isAlpha(b[j + 1]) and wlen <= 6) {
+                        s.addPrefixedSuffix("WA:", w, "-");
                     }
                 }
             }
@@ -414,13 +381,6 @@ fn scoreDetect(b: []const u8, s: *Scorer) void {
                 ts_hits += 1;
             } else if (j - i == 6 and i + 12 < n and b[i + 6] == ' ' and isDigit(b[i + 7]) and isDigit(b[i + 8]) and isDigit(b[i + 12])) {
                 ts_hits += 1;
-            }
-            if (j < n and (isAlpha(b[j]) or b[j] == '%')) {
-                var u = j;
-                while (u < n and (isAlpha(b[u]) or b[u] == '%') and u - j < 5) : (u += 1) {}
-                if (u >= n or !isIdentCont(b[u])) {
-                    s.addPrefixed("U:", b[j..u]);
-                }
             }
             non_ws_chars += j - i - 1;
             i = j;
@@ -474,10 +434,6 @@ fn scoreDetect(b: []const u8, s: *Scorer) void {
                 if (j - i <= 24) {
                     s.addPrefixed("P:", b[i..j]);
                     s.addPrefixed("S:", b[i .. i + 1]);
-                    s.addPrefixed("PFX:", b[i .. i + 1]);
-                    if (j < n and b[j] == ':') {
-                        s.addPrefixedSuffix("PFX:", b[i .. i + 1], ":");
-                    }
                     i = j;
                     continue;
                 }
@@ -488,11 +444,8 @@ fn scoreDetect(b: []const u8, s: *Scorer) void {
             const nx = b[i + 1];
             if (nx == '/' and i + 2 < n and isAlpha(b[i + 2])) {
                 close_tags += 1;
-                var j = i + 2;
-                while (j < n and (isIdentCont(b[j]) or b[j] == '-' or b[j] == ':')) : (j += 1) {}
-                if (j - i <= 24) s.addPrefixedLower("TC:", b[i + 2 .. j]);
                 s.addKey("S:</");
-                i = j;
+                i += 2;
                 continue;
             } else if (isAlpha(nx)) {
                 var j = i + 1;
@@ -501,9 +454,9 @@ fn scoreDetect(b: []const u8, s: *Scorer) void {
                     const tag = b[i + 1 .. j];
                     if (nx >= 'A' and nx <= 'Z') upper_tags += 1;
                     if (tag.len <= 20) {
-                        s.addPrefixedLower("T:", tag);
+                        s.addPrefixed("T:", tag);
                         if (std.mem.indexOfScalar(u8, tag, ':')) |col| {
-                            if (col > 0) s.addPrefixedLower("T:", tag[0 .. col + 1]);
+                            if (col > 0) s.addPrefixed("T:", tag[0 .. col + 1]);
                         }
                     }
                 }

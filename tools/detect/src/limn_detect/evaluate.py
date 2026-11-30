@@ -22,8 +22,6 @@ class Int8Detector:
     def __init__(self, model_path: Path) -> None:
         obj = json.loads(model_path.read_text(encoding="utf-8"))
         self.name: str = obj["name"]
-        self.feat_mode: str = obj["feat_mode"]
-        self.norm_mode: str = obj.get("norm_mode", "l2")
         self.langs: list[str] = obj["languages"]
         self.lang_to_id = {l: i for i, l in enumerate(self.langs)}
         self.bias = np.array(obj["bias"], dtype=np.int64)
@@ -31,35 +29,22 @@ class Int8Detector:
             feat: [(int(c), int(w)) for c, w in pairs]
             for feat, pairs in obj["features"]
         }
-        self.packed_bytes: int = (
-            obj["size_stats"]["packed_bytes"]
-            if "size_stats" in obj and "packed_bytes" in obj["size_stats"]
-            else len(pack_binary_blob(obj))
-        )
+        self.packed_bytes: int = len(pack_binary_blob(obj))
 
     def predict(self, text: str) -> str:
         fast = check_fast_prefix(text)
         if fast is not None and fast in self.lang_to_id:
             return fast
-        feats = extract_features(text, mode=self.feat_mode)
-        if self.norm_mode == "l2":
-            scores = np.zeros(len(self.langs), dtype=np.int64)
-            hits = 0
-            for k in feats:
-                hits_list = self.table.get(k)
-                if hits_list is not None:
-                    hits += 1
-                    for c, w in hits_list:
-                        scores[c] += w
-            mul = math.isqrt(hits * 256) if hits > 0 else 16
-            return self.langs[int((scores * 256 + self.bias * mul).argmax())]
-        scores_f = self.bias.astype(np.float32).copy()
-        for k, v in feats.items():
+        scores = np.zeros(len(self.langs), dtype=np.int64)
+        hits = 0
+        for k in extract_features(text):
             hits_list = self.table.get(k)
             if hits_list is not None:
+                hits += 1
                 for c, w in hits_list:
-                    scores_f[c] += v * w
-        return self.langs[int(scores_f.argmax())]
+                    scores[c] += w
+        mul = math.isqrt(hits * 256) if hits > 0 else 16
+        return self.langs[int((scores * 256 + self.bias * mul).argmax())]
 
 
 def summarize_predictions(

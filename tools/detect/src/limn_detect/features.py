@@ -1,4 +1,4 @@
-"""Single-pass, zero-alloc, language-agnostic feature extractor (v5) for limn-detect.
+"""Single-pass, zero-alloc, language-agnostic binary feature extractor for limn-detect.
 
 Contains zero hardcoded language names or keyword whitelists inside the scanner.
 Deterministic shebang/header fast paths live in configuration/generated tables.
@@ -6,7 +6,6 @@ Deterministic shebang/header fast paths live in configuration/generated tables.
 
 from __future__ import annotations
 
-from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 
 MAX_BYTES = 4096
@@ -88,11 +87,11 @@ def _is_ident_cont(c: int) -> bool:
     return _is_alpha(c) or _is_digit(c) or c == 95
 
 
-def extract_features(text: str, mode: str = "binary") -> dict[str, float]:
-    """Extract purely language-agnostic lexical & structural features from UTF-8 text[:4096]."""
+def extract_features(text: str) -> set[str]:
+    """Extract binary language-agnostic lexical & structural features from UTF-8 text[:4096]."""
     b = text[:MAX_BYTES].encode("utf-8", errors="ignore")[:MAX_BYTES]
     n = len(b)
-    counts: Counter[str] = Counter()
+    feats: set[str] = set()
 
     ts = 0
     while ts < n and b[ts] in (32, 9, 10, 13):
@@ -101,19 +100,18 @@ def extract_features(text: str, mode: str = "binary") -> dict[str, float]:
     while te > ts and b[te - 1] in (32, 9, 10, 13):
         te -= 1
     if ts >= te:
-        return {"F:empty": 1.0}
+        return {"F:empty"}
 
-    # Global envelope shapes.
     first_b, last_b = b[ts], b[te - 1]
     if first_b == 123 and last_b == 125:
-        counts["F:wrap_brace"] += 1
+        feats.add("F:wrap_brace")
     elif first_b == 91 and last_b == 93:
-        counts["F:wrap_bracket"] += 1
+        feats.add("F:wrap_bracket")
     elif first_b == 60 and last_b == 62:
-        counts["F:wrap_angle"] += 1
+        feats.add("F:wrap_angle")
 
     if b[ts : ts + 4] == b"---\n" and b"\n---" in b[ts + 4 :]:
-        counts["F:frontmatter"] += 1
+        feats.add("F:frontmatter")
 
     i = 0
     non_empty_lines = 0
@@ -192,20 +190,11 @@ def extract_features(text: str, mode: str = "binary") -> dict[str, float]:
                 digit_bol_lines += 1
             elif _is_ident_start(c0):
                 j = i + 1
-                lw_up = 65 <= c0 <= 90
-                lw_lo = 97 <= c0 <= 122
                 while j < le and _is_ident_cont(b[j]):
-                    cj = b[j]
-                    if 65 <= cj <= 90:
-                        lw_up = True
-                    elif 97 <= cj <= 122:
-                        lw_lo = True
                     j += 1
                 if j - i <= 24:
                     lw = b[i:j].decode("ascii")
-                    counts["LW:" + lw] += 1
-                    if lw_up and not lw_lo:
-                        counts["LWL:" + lw.lower()] += 1
+                    feats.add("LW:" + lw)
                     k = j
                     has_dot = False
                     while k < le and (b[k] == 45 or b[k] == 46):
@@ -234,11 +223,11 @@ def extract_features(text: str, mode: str = "binary") -> dict[str, float]:
                                 while k3 < le and _is_ident_cont(b[k3]):
                                     k3 += 1
                                 if k3 - k2 <= 14:
-                                    counts["LW2:" + lw + " " + b[k2:k3].decode("ascii")] += 1
+                                    feats.add("LW2:" + lw + " " + b[k2:k3].decode("ascii"))
                             elif c2 == 34:
-                                counts["LW2:" + lw + ' "'] += 1
+                                feats.add("LW2:" + lw + ' "')
                             elif c2 == 123:
-                                counts["LW2:" + lw + " {"] += 1
+                                feats.add("LW2:" + lw + " {")
             elif 33 <= c0 < 128:
                 if c0 == 91 and rle - i >= 3 and b[rle - 1] == 93:
                     inner = b[i + 1 : rle - 1]
@@ -249,9 +238,9 @@ def extract_features(text: str, mode: str = "binary") -> dict[str, float]:
                     j += 1
                 if j > i:
                     lp = b[i:j].decode("ascii")
-                    counts["LP:" + lp] += 1
+                    feats.add("LP:" + lp)
                     if len(lp) >= 2:
-                        counts["LP:" + lp[:1]] += 1
+                        feats.add("LP:" + lp[:1])
                     if i == line_start_pos and c0 in (43, 45) and j - i == 1:
                         col0_pm_lines += 1
             c = b[i]
@@ -266,7 +255,6 @@ def extract_features(text: str, mode: str = "binary") -> dict[str, float]:
 
         non_ws_chars += 1
 
-        # Non-ASCII UTF-8 bytes (counted as text, not punctuation).
         if c >= 128:
             j = i + 1
             while j < n and b[j] >= 128:
@@ -277,7 +265,6 @@ def extract_features(text: str, mode: str = "binary") -> dict[str, float]:
             i = j
             continue
 
-        # Identifiers and generic immediate-follower tokens.
         if _is_ident_start(c):
             j = i + 1
             has_upper = 65 <= c <= 90
@@ -307,51 +294,33 @@ def extract_features(text: str, mode: str = "binary") -> dict[str, float]:
 
             if wlen <= 24:
                 w = b[i:j].decode("ascii")
-                counts["W:" + w] += 1
-                if has_upper and not has_lower:
-                    counts["WL:" + w.lower()] += 1
+                feats.add("W:" + w)
                 if j < n:
                     nx = b[j]
                     if nx == 33:
-                        counts["WA:" + w + "!"] += 1
+                        feats.add("WA:" + w + "!")
                     elif nx == 58:
                         if j + 1 < n and b[j + 1] == 58:
-                            counts["WA:" + w + "::"] += 1
+                            feats.add("WA:" + w + "::")
                         else:
-                            counts["WA:" + w + ":"] += 1
-                            t0 = j + 1
-                            while t0 < n and (b[t0] == 32 or b[t0] == 9):
-                                t0 += 1
-                            if t0 < n and _is_ident_start(b[t0]):
-                                t1 = t0 + 1
-                                while t1 < n and _is_ident_cont(b[t1]):
-                                    t1 += 1
-                                if t1 - t0 <= 16:
-                                    counts["TCOL:" + b[t0:t1].decode("ascii")] += 1
+                            feats.add("WA:" + w + ":")
                     elif nx == 40:
-                        counts["WA:" + w + "("] += 1
+                        feats.add("WA:" + w + "(")
                     elif nx == 46 and j + 1 < n and _is_alpha(b[j + 1]):
-                        counts["WA:" + w + "."] += 1
+                        feats.add("WA:" + w + ".")
                     elif nx == 61 and (j + 1 >= n or b[j + 1] != 61):
-                        counts["WA:" + w + "="] += 1
+                        feats.add("WA:" + w + "=")
                     elif nx == 60 and j + 1 < n and _is_alpha(b[j + 1]):
-                        counts["WA:" + w + "<"] += 1
+                        feats.add("WA:" + w + "<")
                     elif (nx == 34 or nx == 39) and wlen == 1:
-                        counts["WA:" + w + '"'] += 1
+                        feats.add("WA:" + w + '"')
                     elif nx == 45 and j + 1 < n and b[j + 1] == 62:
-                        counts["WA:" + w + "->"] += 1
-                    elif nx == 45 and j + 1 < n and _is_alpha(b[j + 1]):
-                        k = j + 1
-                        while k < n and (_is_ident_cont(b[k]) or b[k] == 45):
-                            k += 1
-                        if k - i <= 24:
-                            counts["WH:" + b[i:k].decode("ascii")] += 1
-                            if wlen <= 6:
-                                counts["WA:" + w + "-"] += 1
+                        feats.add("WA:" + w + "->")
+                    elif nx == 45 and j + 1 < n and _is_alpha(b[j + 1]) and wlen <= 6:
+                        feats.add("WA:" + w + "-")
             i = j
             continue
 
-        # Numbers, generic numeric suffixes, and timestamp / dotted-quad shapes.
         if _is_digit(c):
             j = i + 1
             dots = 0
@@ -367,23 +336,16 @@ def extract_features(text: str, mode: str = "binary") -> dict[str, float]:
                 ts_hits += 1
             elif j - i == 6 and i + 12 < n and b[i + 6] == 32 and _is_digit(b[i + 7]) and _is_digit(b[i + 8]) and _is_digit(b[i + 12]):
                 ts_hits += 1
-            if j < n and (_is_alpha(b[j]) or b[j] == 37):
-                u = j
-                while u < n and (_is_alpha(b[u]) or b[u] == 37) and u - j < 5:
-                    u += 1
-                if u >= n or not _is_ident_cont(b[u]):
-                    counts["U:" + b[j:u].decode("ascii")] += 1
             non_ws_chars += j - i - 1
             i = j
             continue
 
-        # Quoted strings and quoted-key shape.
         if c == 34 or c == 39:
             q = c
             punct_chars += 1
-            counts["S:" + chr(q)] += 1
+            feats.add("S:" + chr(q))
             if i + 2 < n and b[i + 1] == q and b[i + 2] == q:
-                counts["S:" + chr(q) * 3] += 1
+                feats.add("S:" + chr(q) * 3)
                 i += 3
                 continue
             j = i + 1
@@ -403,7 +365,6 @@ def extract_features(text: str, mode: str = "binary") -> dict[str, float]:
             i += 1
             continue
 
-        # Punctuation, braces, sigil-prefixed identifiers, angle-bracket tags, symbol runs.
         punct_chars += 1
         if c == 123:
             brace_count += 1
@@ -425,12 +386,8 @@ def extract_features(text: str, mode: str = "binary") -> dict[str, float]:
                 while j < n and (_is_ident_cont(b[j]) or (c in (64, 35, 36) and b[j] == 45)):
                     j += 1
                 if j - i <= 24:
-                    pw = b[i:j].decode("ascii")
-                    counts["P:" + pw] += 1
-                    counts["S:" + chr(c)] += 1
-                    counts["PFX:" + chr(c)] += 1
-                    if j < n and b[j] == 58:
-                        counts["PFX:" + chr(c) + ":"] += 1
+                    feats.add("P:" + b[i:j].decode("ascii"))
+                    feats.add("S:" + chr(c))
                     i = j
                     continue
 
@@ -438,13 +395,8 @@ def extract_features(text: str, mode: str = "binary") -> dict[str, float]:
             nx = b[i + 1]
             if nx == 47 and i + 2 < n and _is_alpha(b[i + 2]):
                 close_tags += 1
-                j = i + 2
-                while j < n and (_is_ident_cont(b[j]) or b[j] in (45, 58)):
-                    j += 1
-                if j - i <= 24:
-                    counts["TC:" + b[i + 2 : j].decode("ascii").lower()] += 1
-                counts["S:</"] += 1
-                i = j
+                feats.add("S:</")
+                i += 2
                 continue
             elif _is_alpha(nx):
                 j = i + 1
@@ -455,11 +407,10 @@ def extract_features(text: str, mode: str = "binary") -> dict[str, float]:
                     if 65 <= nx <= 90:
                         upper_tags += 1
                     if len(tag) <= 20:
-                        tlow = tag.lower()
-                        counts["T:" + tlow] += 1
-                        col = tlow.find(":")
+                        feats.add("T:" + tag)
+                        col = tag.find(":")
                         if col > 0:
-                            counts["T:" + tlow[: col + 1]] += 1
+                            feats.add("T:" + tag[: col + 1])
 
         j = i + 1
         while (
@@ -472,126 +423,112 @@ def extract_features(text: str, mode: str = "binary") -> dict[str, float]:
             j += 1
         if 33 <= c < 128:
             sym = b[i:j].decode("ascii")
-            counts["S:" + sym] += 1
+            feats.add("S:" + sym)
             if len(sym) == 3:
-                counts["S:" + sym[:2]] += 1
+                feats.add("S:" + sym[:2])
             if len(sym) >= 2:
-                counts["S:" + sym[:1]] += 1
+                feats.add("S:" + sym[:1])
         non_ws_chars += j - i - 1
         i = j
 
-    # Generic structural summary bins.
     if non_empty_lines <= 1:
-        counts["F:single_line"] += 1
+        feats.add("F:single_line")
     elif non_empty_lines <= 4:
-        counts["F:few_lines"] += 1
+        feats.add("F:few_lines")
 
     if non_empty_lines > 0:
         if semi_eol_lines >= 2 or (semi_eol_lines / non_empty_lines) >= 0.35:
-            counts["F:semi_eol"] += 1
+            feats.add("F:semi_eol")
         if colon_eol_lines >= 2 or (colon_eol_lines / non_empty_lines) >= 0.25:
-            counts["F:colon_eol"] += 1
+            feats.add("F:colon_eol")
         if brace_eol_lines >= 2:
-            counts["F:brace_eol"] += 1
+            feats.add("F:brace_eol")
         if tab_indent_lines >= 2:
-            counts["F:tab_indent"] += 1
+            feats.add("F:tab_indent")
         if space2_indent_lines >= 2 or (non_empty_lines <= 5 and space2_indent_lines >= 1):
-            counts["F:space2_indent"] += 1
+            feats.add("F:space2_indent")
         if space4_indent_lines >= 2 or (non_empty_lines <= 5 and space4_indent_lines >= 1):
-            counts["F:space4_indent"] += 1
+            feats.add("F:space4_indent")
         if col0_pm_lines >= 1:
-            counts["F:col0_pm"] += 1
+            feats.add("F:col0_pm")
         if col0_pm_lines >= 3:
-            counts["F:col0_pm_many"] += 1
+            feats.add("F:col0_pm_many")
         if key_colon_lines >= 2 or (non_empty_lines <= 5 and key_colon_lines >= 1):
-            counts["F:key_colon"] += 1
+            feats.add("F:key_colon")
         if key_eq_lines >= 2 or (non_empty_lines <= 5 and key_eq_lines >= 1):
-            counts["F:key_eq"] += 1
+            feats.add("F:key_eq")
         if dot_key_eq_lines >= 2 or (non_empty_lines <= 5 and dot_key_eq_lines >= 1):
-            counts["F:dot_key_eq"] += 1
+            feats.add("F:dot_key_eq")
         if digit_bol_lines >= 2:
-            counts["F:digit_bol"] += 1
+            feats.add("F:digit_bol")
         if digit_bol_lines >= 2 and (digit_bol_lines / non_empty_lines) >= 0.5:
-            counts["F:digit_bol_most"] += 1
+            feats.add("F:digit_bol_most")
 
     if bracket_lines >= 1:
-        counts["F:bracket_line"] += 1
+        feats.add("F:bracket_line")
     if quoted_colon_hits >= 1:
-        counts["F:quoted_colon"] += 1
+        feats.add("F:quoted_colon")
     if quoted_colon_hits >= 3:
-        counts["F:quoted_colon_many"] += 1
+        feats.add("F:quoted_colon_many")
     if brace_count == 0:
-        counts["F:no_braces"] += 1
+        feats.add("F:no_braces")
     elif brace_count >= 4:
-        counts["F:many_braces"] += 1
+        feats.add("F:many_braces")
     if max_brace_depth >= 2:
-        counts["F:brace_depth_2"] += 1
+        feats.add("F:brace_depth_2")
     if max_brace_depth >= 3:
-        counts["F:brace_depth_3"] += 1
+        feats.add("F:brace_depth_3")
     if ts_hits >= 1:
-        counts["F:timestamp"] += 1
+        feats.add("F:timestamp")
     if ts_hits >= 3:
-        counts["F:timestamp_many"] += 1
+        feats.add("F:timestamp_many")
     if dotted_quad_hits >= 1:
-        counts["F:dotted_quad"] += 1
+        feats.add("F:dotted_quad")
     if upper_tags >= 1:
-        counts["F:upper_tag"] += 1
+        feats.add("F:upper_tag")
     if close_tags >= 1:
-        counts["F:close_tag"] += 1
+        feats.add("F:close_tag")
 
     if non_ws_chars > 0:
         punct_ratio = punct_chars / non_ws_chars
         text_ratio = (alpha_chars + non_ascii_bytes) / non_ws_chars
         if punct_ratio < 0.06:
-            counts["F:punct_very_low"] += 1
+            feats.add("F:punct_very_low")
         elif punct_ratio < 0.14:
-            counts["F:punct_low"] += 1
+            feats.add("F:punct_low")
         elif punct_ratio > 0.30:
-            counts["F:punct_high"] += 1
+            feats.add("F:punct_high")
         if text_ratio > 0.78 and punct_ratio < 0.08 and (prose_punct_hits >= 2 or non_ascii_bytes >= 12):
-            counts["F:prose_like"] += 1
+            feats.add("F:prose_like")
         if (
             word_count >= 4
             and lower_word_count / word_count >= 0.65
             and punct_ratio < 0.08
             and brace_count == 0
         ):
-            counts["F:prose_sentence"] += 1
+            feats.add("F:prose_sentence")
     if word_count >= 5:
         if camel_word_count / word_count >= 0.20:
-            counts["F:camel_case"] += 1
+            feats.add("F:camel_case")
         if snake_word_count / word_count >= 0.20:
-            counts["F:snake_case"] += 1
+            feats.add("F:snake_case")
         if upper_word_count / word_count >= 0.25:
-            counts["F:upper_words"] += 1
+            feats.add("F:upper_words")
 
-    if mode == "binary":
-        return {k: 1.0 for k in counts}
-    if mode == "count2":
-        return {k: float(min(v, 2)) for k, v in counts.items()}
-    out: dict[str, float] = {}
-    for k, v in counts.items():
-        if v == 1:
-            out[k] = 1.0
-        elif v <= 3:
-            out[k] = 1.5
-        else:
-            out[k] = 2.0
-    return out
+    return feats
 
 
-def _extract_chunk(args: tuple[list[str], str]) -> list[dict[str, float]]:
-    texts, mode = args
-    return [extract_features(t, mode=mode) for t in texts]
+def _extract_chunk(texts: list[str]) -> list[set[str]]:
+    return [extract_features(t) for t in texts]
 
 
-def extract_all_parallel(texts: list[str], mode: str = "binary", workers: int = 8) -> list[dict[str, float]]:
+def extract_all_parallel(texts: list[str], workers: int = 8) -> list[set[str]]:
     n = len(texts)
     if n < 2000 or workers <= 1:
-        return [extract_features(t, mode=mode) for t in texts]
+        return [extract_features(t) for t in texts]
     chunk_sz = max(500, (n + workers * 2 - 1) // (workers * 2))
-    chunks = [(texts[i : i + chunk_sz], mode) for i in range(0, n, chunk_sz)]
-    out: list[dict[str, float]] = []
+    chunks = [texts[i : i + chunk_sz] for i in range(0, n, chunk_sz)]
+    out: list[set[str]] = []
     with ProcessPoolExecutor(max_workers=workers) as ex:
         for res in ex.map(_extract_chunk, chunks):
             out.extend(res)

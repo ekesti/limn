@@ -16,12 +16,8 @@ from .paths import CONFIG_PATH, MODEL_PATH, PROCESSED_DIR, REPO_ROOT, SCORER_BIN
 def pack_binary_blob(model: dict[str, Any]) -> bytes:
     """Canonical compact binary format for exact raw & gzip size measurement."""
     out = bytearray()
-    bias: list[int] = model["bias"]
-    if model.get("norm_mode") == "l2":
-        for x in bias:
-            out.extend(struct.pack("<h", int(x)))
-    else:
-        out.extend(((x + 256) % 256) for x in bias)
+    for x in model["bias"]:
+        out.extend(struct.pack("<h", int(x)))
     for feat, pairs in model["features"]:
         kb = feat.encode("ascii")
         out.append(len(kb))
@@ -39,8 +35,6 @@ def write_limn_model(model_path: Path, out_path: Path = MODEL_PATH) -> Path:
     features = sorted(model["features"], key=lambda kv: kv[0])
     payload: dict[str, Any] = {
         "name": model["name"],
-        "feat_mode": model["feat_mode"],
-        "norm_mode": model.get("norm_mode", "l2"),
         "languages": model["languages"],
         "bias": [int(x) for x in model["bias"]],
         "features": [[k, [[int(c), int(w)] for c, w in pairs]] for k, pairs in features],

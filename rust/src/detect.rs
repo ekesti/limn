@@ -126,20 +126,6 @@ impl Scorer {
         self.add_key(&buf[..lp + lv]);
     }
 
-    fn add_prefixed_lower(&mut self, pfx: &[u8], val: &[u8]) {
-        let lp = pfx.len();
-        let lv = val.len();
-        if lp + lv > 48 {
-            return;
-        }
-        let mut buf = [0u8; 48];
-        buf[..lp].copy_from_slice(pfx);
-        for (dst, &c) in buf[lp..lp + lv].iter_mut().zip(val) {
-            *dst = c.to_ascii_lowercase();
-        }
-        self.add_key(&buf[..lp + lv]);
-    }
-
     fn add_prefixed_suffix(&mut self, pfx: &[u8], val: &[u8], suf: &[u8]) {
         let lp = pfx.len();
         let lv = val.len();
@@ -281,22 +267,12 @@ fn score_detect(b: &[u8], s: &mut Scorer) {
                 digit_bol_lines += 1;
             } else if is_ident_start(c0) {
                 let mut j = i + 1;
-                let mut has_up = c0.is_ascii_uppercase();
-                let mut has_lo = c0.is_ascii_lowercase();
                 while j < le && is_ident_cont(b[j]) {
-                    if b[j].is_ascii_uppercase() {
-                        has_up = true;
-                    } else if b[j].is_ascii_lowercase() {
-                        has_lo = true;
-                    }
                     j += 1;
                 }
                 if j - i <= 24 {
                     let lw = &b[i..j];
                     s.add_prefixed(b"LW:", lw);
-                    if has_up && !has_lo {
-                        s.add_prefixed_lower(b"LWL:", lw);
-                    }
                     let mut k = j;
                     let mut has_dot = false;
                     while k < le && (b[k] == b'-' || b[k] == b'.') {
@@ -434,9 +410,6 @@ fn score_detect(b: &[u8], s: &mut Scorer) {
             if wlen <= 24 {
                 let w = &b[i..j];
                 s.add_prefixed(b"W:", w);
-                if has_upper && !has_lower {
-                    s.add_prefixed_lower(b"WL:", w);
-                }
                 if j < n {
                     let nx = b[j];
                     if nx == b'!' {
@@ -446,19 +419,6 @@ fn score_detect(b: &[u8], s: &mut Scorer) {
                             s.add_prefixed_suffix(b"WA:", w, b"::");
                         } else {
                             s.add_prefixed_suffix(b"WA:", w, b":");
-                            let mut t0 = j + 1;
-                            while t0 < n && (b[t0] == b' ' || b[t0] == b'\t') {
-                                t0 += 1;
-                            }
-                            if t0 < n && is_ident_start(b[t0]) {
-                                let mut t1 = t0 + 1;
-                                while t1 < n && is_ident_cont(b[t1]) {
-                                    t1 += 1;
-                                }
-                                if t1 - t0 <= 16 {
-                                    s.add_prefixed(b"TCOL:", &b[t0..t1]);
-                                }
-                            }
                         }
                     } else if nx == b'(' {
                         s.add_prefixed_suffix(b"WA:", w, b"(");
@@ -472,17 +432,9 @@ fn score_detect(b: &[u8], s: &mut Scorer) {
                         s.add_prefixed_suffix(b"WA:", w, b"\"");
                     } else if nx == b'-' && j + 1 < n && b[j + 1] == b'>' {
                         s.add_prefixed_suffix(b"WA:", w, b"->");
-                    } else if nx == b'-' && j + 1 < n && b[j + 1].is_ascii_alphabetic() {
-                        let mut k = j + 1;
-                        while k < n && (is_ident_cont(b[k]) || b[k] == b'-') {
-                            k += 1;
-                        }
-                        if k - i <= 24 {
-                            s.add_prefixed(b"WH:", &b[i..k]);
-                            if wlen <= 6 {
-                                s.add_prefixed_suffix(b"WA:", w, b"-");
-                            }
-                        }
+                    } else if nx == b'-' && j + 1 < n && b[j + 1].is_ascii_alphabetic() && wlen <= 6
+                    {
+                        s.add_prefixed_suffix(b"WA:", w, b"-");
                     }
                 }
             }
@@ -522,15 +474,6 @@ fn score_detect(b: &[u8], s: &mut Scorer) {
                     && b[i + 12].is_ascii_digit());
             if is_ts {
                 ts_hits += 1;
-            }
-            if j < n && (b[j].is_ascii_alphabetic() || b[j] == b'%') {
-                let mut u = j;
-                while u < n && (b[u].is_ascii_alphabetic() || b[u] == b'%') && u - j < 5 {
-                    u += 1;
-                }
-                if u >= n || !is_ident_cont(b[u]) {
-                    s.add_prefixed(b"U:", &b[j..u]);
-                }
             }
             non_ws_chars += j - i - 1;
             i = j;
@@ -596,10 +539,6 @@ fn score_detect(b: &[u8], s: &mut Scorer) {
                 if j - i <= 24 {
                     s.add_prefixed(b"P:", &b[i..j]);
                     s.add_prefixed(b"S:", &b[i..i + 1]);
-                    s.add_prefixed(b"PFX:", &b[i..i + 1]);
-                    if j < n && b[j] == b':' {
-                        s.add_prefixed_suffix(b"PFX:", &b[i..i + 1], b":");
-                    }
                     i = j;
                     continue;
                 }
@@ -610,15 +549,8 @@ fn score_detect(b: &[u8], s: &mut Scorer) {
             let nx = b[i + 1];
             if nx == b'/' && i + 2 < n && b[i + 2].is_ascii_alphabetic() {
                 close_tags += 1;
-                let mut j = i + 2;
-                while j < n && (is_ident_cont(b[j]) || b[j] == b'-' || b[j] == b':') {
-                    j += 1;
-                }
-                if j - i <= 24 {
-                    s.add_prefixed_lower(b"TC:", &b[i + 2..j]);
-                }
                 s.add_key(b"S:</");
-                i = j;
+                i += 2;
                 continue;
             } else if nx.is_ascii_alphabetic() {
                 let mut j = i + 1;
@@ -631,11 +563,11 @@ fn score_detect(b: &[u8], s: &mut Scorer) {
                         upper_tags += 1;
                     }
                     if tag.len() <= 20 {
-                        s.add_prefixed_lower(b"T:", tag);
+                        s.add_prefixed(b"T:", tag);
                         if let Some(col) = find_byte(tag, b':')
                             && col > 0
                         {
-                            s.add_prefixed_lower(b"T:", &tag[..col + 1]);
+                            s.add_prefixed(b"T:", &tag[..col + 1]);
                         }
                     }
                 }

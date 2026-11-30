@@ -39,7 +39,7 @@ SIZE_TIERS: dict[str, tuple[int, int]] = {
 
 
 def build_vocab(
-    feat_dicts: list[dict[str, float]],
+    feat_sets: list[set[str]],
     y: np.ndarray,
     num_langs: int,
     *,
@@ -48,14 +48,14 @@ def build_vocab(
 ) -> list[str]:
     """Select candidate vocabulary by per-class specificity while preserving structural cues."""
     df: Counter[str] = Counter()
-    for d in feat_dicts:
-        for k in d:
+    for fs in feat_sets:
+        for k in fs:
             df[k] += 1
 
     kept = [
         k
         for k, c in df.items()
-        if c >= min_df or (c >= 3 and k.startswith(("F:", "S:", "LP:", "U:", "PFX:")))
+        if c >= min_df or (c >= 3 and k.startswith(("F:", "S:", "LP:")))
     ]
     if len(kept) <= max_vocab:
         kept.sort()
@@ -66,9 +66,9 @@ def build_vocab(
     class_counts = np.bincount(y, minlength=num_langs).astype(np.float64) + 1.0
     rows_i: list[int] = []
     cols_i: list[int] = []
-    for si, d in enumerate(feat_dicts):
+    for si, fs in enumerate(feat_sets):
         ci = int(y[si])
-        for k in d:
+        for k in fs:
             fi = feat_idx.get(k)
             if fi is not None:
                 rows_i.append(fi)
@@ -82,31 +82,29 @@ def build_vocab(
     p_f_given_c = mat / class_counts[None, :]
     specificity = (p_c_given_f * np.sqrt(p_f_given_c)).max(axis=1)
     for i, k in enumerate(kept):
-        if k.startswith(("F:", "S:", "LP:", "U:", "PFX:")):
+        if k.startswith(("F:", "S:", "LP:")):
             specificity[i] += 10.0
 
     top_idx = np.argsort(-specificity)[:max_vocab]
     return sorted(kept[i] for i in top_idx)
 
 
-def vectorize(feat_dicts: list[dict[str, float]], vocab_map: dict[str, int]) -> sparse.csr_matrix:
+def vectorize(feat_sets: list[set[str]], vocab_map: dict[str, int]) -> sparse.csr_matrix:
     indptr = [0]
     indices: list[int] = []
-    data: list[float] = []
-    for d in feat_dicts:
-        for k, v in d.items():
+    for fs in feat_sets:
+        for k in fs:
             idx = vocab_map.get(k)
             if idx is not None:
                 indices.append(idx)
-                data.append(v)
         indptr.append(len(indices))
     return sparse.csr_matrix(
         (
-            np.asarray(data, dtype=np.float32),
+            np.ones(len(indices), dtype=np.float32),
             np.asarray(indices, dtype=np.int32),
             np.asarray(indptr, dtype=np.int32),
         ),
-        shape=(len(feat_dicts), len(vocab_map)),
+        shape=(len(feat_sets), len(vocab_map)),
     )
 
 
@@ -374,22 +372,21 @@ def _load_or_extract_features(
     train_rows: list[dict[str, Any]],
     val_rows: list[dict[str, Any]],
     workers: int,
-) -> tuple[list[dict[str, float]], list[dict[str, float]]]:
+) -> tuple[list[set[str]], list[set[str]]]:
     feat_hash = hashlib.sha1((Path(__file__).resolve().parent / "features.py").read_bytes()).hexdigest()[:10]
     ds_sig = f"{(PROCESSED_DIR / 'train.jsonl').stat().st_size}_{len(train_rows)}_{len(val_rows)}"
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    cache_p = CACHE_DIR / f"feats_binary_{feat_hash}_{ds_sig}.pkl"
+    cache_p = CACHE_DIR / f"feats_{feat_hash}_{ds_sig}.pkl"
     if cache_p.exists():
         with cache_p.open("rb") as f:
             return pickle.load(f)
-    # Clean stale caches to keep disk footprint minimal.
     for old in CACHE_DIR.glob("feats_*.pkl"):
         old.unlink(missing_ok=True)
-    tr_dicts = extract_all_parallel([r["text"] for r in train_rows], "binary", workers)
-    va_dicts = extract_all_parallel([r["text"] for r in val_rows], "binary", workers)
+    tr_sets = extract_all_parallel([r["text"] for r in train_rows], workers)
+    va_sets = extract_all_parallel([r["text"] for r in val_rows], workers)
     with cache_p.open("wb") as f:
-        pickle.dump((tr_dicts, va_dicts), f, protocol=pickle.HIGHEST_PROTOCOL)
-    return tr_dicts, va_dicts
+        pickle.dump((tr_sets, va_sets), f, protocol=pickle.HIGHEST_PROTOCOL)
+    return tr_sets, va_sets
 
 
 def train_tiers(
@@ -477,44 +474,20 @@ def train_tiers(
             nz = np.nonzero(row)[0]
             if nz.size > 0:
                 sparse_entries.append([feat, [[int(c), int(row[c])] for c in nz]])
+        sparse_entries.sort(key=lambda kv: kv[0])
 
         name = f"detect_{tier}"
-        str_bytes = sum(len(s.encode("ascii", errors="ignore")) + 1 for s in sub_vocab)
-        nnz = int((Wq != 0).sum())
         model_obj: dict[str, Any] = {
             "name": name,
-            "feat_mode": "binary",
-            "norm_mode": "l2",
             "languages": langs,
             "bias": [int(x) for x in bq16_cal],
-            "scale": float(scale),
             "features": sparse_entries,
-            "size_stats": {
-                "features": len(sub_vocab),
-                "nnz": nnz,
-                "str_bytes": str_bytes,
-                "total_bytes": str_bytes + len(sub_vocab) * 2 + nnz * 2 + len(bq16_cal) * 2,
-            },
-            "val_metrics": {k: v for k, v in m_q.items() if k != "per_lang_f1"},
-            "val_per_lang_f1": m_q["per_lang_f1"],
-            "hyperparams": {
-                "tier": tier,
-                "lbfgs_C": lbfgs_c,
-                "alpha": alpha,
-                "gamma": gamma,
-                "class_balance": class_balance,
-                "prune_features": pf,
-                "prune_nnz": pnnz,
-                "plain_bias_delta": p_delta,
-            },
         }
         blob = pack_binary_blob(model_obj)
         gz = gzip.compress(blob, compresslevel=9)
-        model_obj["size_stats"]["packed_bytes"] = len(blob)
-        model_obj["size_stats"]["gzip_bytes"] = len(gz)
 
         out_p = ARTIFACTS_DIR / f"{name}.json"
-        out_p.write_text(json.dumps(model_obj, separators=(",", ":")), encoding="utf-8")
+        out_p.write_text(json.dumps(model_obj, separators=(",", ":"), ensure_ascii=True) + "\n", encoding="utf-8")
         written[tier] = out_p
 
         reg = m_q["by_regime"]

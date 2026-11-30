@@ -98,16 +98,6 @@ function sliceASCII(b: Uint8Array, start: number, end: number): string {
   return out;
 }
 
-function sliceASCIILower(b: Uint8Array, start: number, end: number): string {
-  let out = "";
-  for (let i = start; i < end; i++) {
-    let c = b[i]!;
-    if (c >= 65 && c <= 90) c += 32;
-    out += String.fromCharCode(c);
-  }
-  return out;
-}
-
 function indexOfByte(
   b: Uint8Array,
   needle: number,
@@ -319,18 +309,10 @@ function detectImpl(src: string, reg: Registry | null): string {
         digitBOLLines++;
       } else if (isIdentStart(c0)) {
         let j = i + 1;
-        let hasUp = c0 >= 65 && c0 <= 90;
-        let hasLo = c0 >= 97 && c0 <= 122;
-        while (j < le && isIdentCont(b[j]!)) {
-          const bj = b[j]!;
-          if (bj >= 65 && bj <= 90) hasUp = true;
-          else if (bj >= 97 && bj <= 122) hasLo = true;
-          j++;
-        }
+        while (j < le && isIdentCont(b[j]!)) j++;
         if (j - i <= 24) {
           const lw = sliceASCII(b, i, j);
           addKey("LW:" + lw);
-          if (hasUp && !hasLo) addKey("LWL:" + lw.toLowerCase());
           let k = j;
           let hasDot = false;
           while (k < le && (b[k] === 45 || b[k] === 46)) {
@@ -442,7 +424,6 @@ function detectImpl(src: string, reg: Registry | null): string {
       if (wlen <= 24) {
         const w = sliceASCII(b, i, j);
         addKey("W:" + w);
-        if (hasUpper && !hasLower) addKey("WL:" + w.toLowerCase());
         if (j < n) {
           const nx = b[j]!;
           if (nx === 33) {
@@ -452,13 +433,6 @@ function detectImpl(src: string, reg: Registry | null): string {
               addKey("WA:" + w + "::");
             } else {
               addKey("WA:" + w + ":");
-              let t0 = j + 1;
-              while (t0 < n && (b[t0] === 32 || b[t0] === 9)) t0++;
-              if (t0 < n && isIdentStart(b[t0]!)) {
-                let t1 = t0 + 1;
-                while (t1 < n && isIdentCont(b[t1]!)) t1++;
-                if (t1 - t0 <= 16) addKey("TCOL:" + sliceASCII(b, t0, t1));
-              }
             }
           } else if (nx === 40) {
             addKey("WA:" + w + "(");
@@ -472,13 +446,8 @@ function detectImpl(src: string, reg: Registry | null): string {
             addKey("WA:" + w + '"');
           } else if (nx === 45 && j + 1 < n && b[j + 1] === 62) {
             addKey("WA:" + w + "->");
-          } else if (nx === 45 && j + 1 < n && isAlpha(b[j + 1]!)) {
-            let k = j + 1;
-            while (k < n && (isIdentCont(b[k]!) || b[k] === 45)) k++;
-            if (k - i <= 24) {
-              addKey("WH:" + sliceASCII(b, i, k));
-              if (wlen <= 6) addKey("WA:" + w + "-");
-            }
+          } else if (nx === 45 && j + 1 < n && isAlpha(b[j + 1]!) && wlen <= 6) {
+            addKey("WA:" + w + "-");
           }
         }
       }
@@ -521,13 +490,6 @@ function detectImpl(src: string, reg: Registry | null): string {
         isDigit(b[i + 12]!)
       ) {
         tsHits++;
-      }
-      if (j < n && (isAlpha(b[j]!) || b[j] === 37)) {
-        let u = j;
-        while (u < n && (isAlpha(b[u]!) || b[u] === 37) && u - j < 5) u++;
-        if (u >= n || !isIdentCont(b[u]!)) {
-          addKey("U:" + sliceASCII(b, j, u));
-        }
       }
       nonWSChars += j - i - 1;
       i = j;
@@ -582,12 +544,8 @@ function detectImpl(src: string, reg: Registry | null): string {
           j++;
         }
         if (j - i <= 24) {
-          const pw = sliceASCII(b, i, j);
-          const sch = String.fromCharCode(c);
-          addKey("P:" + pw);
-          addKey("S:" + sch);
-          addKey("PFX:" + sch);
-          if (j < n && b[j] === 58) addKey("PFX:" + sch + ":");
+          addKey("P:" + sliceASCII(b, i, j));
+          addKey("S:" + String.fromCharCode(c));
           i = j;
           continue;
         }
@@ -598,11 +556,8 @@ function detectImpl(src: string, reg: Registry | null): string {
       const nx = b[i + 1]!;
       if (nx === 47 && i + 2 < n && isAlpha(b[i + 2]!)) {
         closeTags++;
-        let j = i + 2;
-        while (j < n && (isIdentCont(b[j]!) || b[j] === 45 || b[j] === 58)) j++;
-        if (j - i <= 24) addKey("TC:" + sliceASCIILower(b, i + 2, j));
         addKey("S:</");
-        i = j;
+        i += 2;
         continue;
       } else if (isAlpha(nx)) {
         let j = i + 1;
@@ -613,10 +568,10 @@ function detectImpl(src: string, reg: Registry | null): string {
         ) {
           if (nx >= 65 && nx <= 90) upperTags++;
           if (j - (i + 1) <= 20) {
-            const tlow = sliceASCIILower(b, i + 1, j);
-            addKey("T:" + tlow);
-            const col = tlow.indexOf(":");
-            if (col > 0) addKey("T:" + tlow.slice(0, col + 1));
+            const tag = sliceASCII(b, i + 1, j);
+            addKey("T:" + tag);
+            const col = tag.indexOf(":");
+            if (col > 0) addKey("T:" + tag.slice(0, col + 1));
           }
         }
       }
