@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/ekesti/limn"
+	"github.com/ekesti/limn/lang"
 )
 
 func TestDetect(t *testing.T) {
@@ -57,5 +58,60 @@ func TestDetect(t *testing.T) {
 	large := "package main\nfunc f() {}\n" + strings.Repeat("// filler comment\n", 1000)
 	if got := limn.Detect(large); got != "go" {
 		t.Errorf("Detect(large) = %q, want go", got)
+	}
+}
+
+func TestDetectIn(t *testing.T) {
+	all := lang.All()
+	sub := limn.NewRegistry(lang.Go(), lang.JS(), lang.C())
+
+	if got := limn.DetectIn("export interface User { id: string }\nconst x: number = 1;", sub); got != "js" {
+		t.Errorf("DetectIn(ts in {go,js,c}) = %q, want js", got)
+	}
+	if got := limn.DetectIn("#include <iostream>\nint main() { std::cout << 1; }\n", sub); got != "c" {
+		t.Errorf("DetectIn(cpp in {go,js,c}) = %q, want c", got)
+	}
+	if got := limn.DetectIn("package main\nfunc main() {}\n", sub); got != "go" {
+		t.Errorf("DetectIn(go in {go,js,c}) = %q, want go", got)
+	}
+	if got := limn.DetectIn("#!/usr/bin/env python3\ndef foo(x):\n    return x + 1\n", sub); got != "plain" && sub.Lookup(got) == nil {
+		t.Errorf("DetectIn(py shebang in {go,js,c}) returned unregistered %q", got)
+	}
+	if got := limn.DetectIn("just a plain sentence without code markers.", sub); got != "plain" {
+		t.Errorf("DetectIn(plain) = %q, want plain", got)
+	}
+	if got := limn.DetectIn("package main\nfunc main() {}\n", nil); got != "plain" {
+		t.Errorf("DetectIn(nil) = %q, want plain", got)
+	}
+	if got := limn.DetectIn("package main\nfunc main() {}\n", limn.NewRegistry()); got != "plain" {
+		t.Errorf("DetectIn(empty) = %q, want plain", got)
+	}
+	for _, sample := range []string{
+		"package main\nfunc main() {}\n",
+		"#!/usr/bin/env bash\necho ok\n",
+		"just a plain sentence without code markers.",
+	} {
+		if got, want := limn.DetectIn(sample, all), limn.Detect(sample); got != want {
+			t.Errorf("DetectIn(all) = %q, Detect = %q", got, want)
+		}
+	}
+}
+
+func TestDetectZeroAllocs(t *testing.T) {
+	reg := lang.All()
+	src := "package main\nimport \"fmt\"\nfunc main() { fmt.Println(\"hello world\") }\n"
+	if allocs := testing.AllocsPerRun(100, func() {
+		if got := limn.Detect(src); got != "go" {
+			t.Fatalf("Detect = %q, want go", got)
+		}
+	}); allocs != 0 {
+		t.Errorf("Detect allocs/op = %.1f, want 0", allocs)
+	}
+	if allocs := testing.AllocsPerRun(100, func() {
+		if got := limn.DetectIn(src, reg); got != "go" {
+			t.Fatalf("DetectIn = %q, want go", got)
+		}
+	}); allocs != 0 {
+		t.Errorf("DetectIn allocs/op = %.1f, want 0", allocs)
 	}
 }
