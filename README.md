@@ -1,23 +1,18 @@
-# limn
+<img width="2560" height="1280" alt="header" src="assets/og.png" />
+
+### limn
+
+Fast, lightweight, zero-dependency, synchronous syntax highlighter with native runtimes for Go, Rust, JS/TS, Zig, and C. Includes [59 languages and 26 themes](docs/languages.md), built-in language detection, HTML output, and 24-bit ANSI output.
 
 [![CI](https://github.com/ekesti/limn/actions/workflows/ci.yml/badge.svg)](https://github.com/ekesti/limn/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/ekesti/limn.svg)](https://pkg.go.dev/github.com/ekesti/limn)
 [![crates.io](https://img.shields.io/crates/v/limn-hl.svg)](https://crates.io/crates/limn-hl)
 [![npm](https://img.shields.io/npm/v/limn-hl.svg)](https://www.npmjs.com/package/limn-hl)
 
-Fast, lightweight, zero-dependency, synchronous syntax highlighter with native runtimes for Go, Rust, JS/TS, Zig, and C.
+> [!NOTE]
+> **Lexical highlighter, not an AST parser:** `limn` scans source text directly (keywords, types, strings, escapes, comments, numbers, regexes, template interpolations, and embedded blocks like `<script>`/`<style>` or Markdown fences) without building an AST or resolving symbols across scopes. Context-dependent constructs like complex generics, type vs. value disambiguation, and fine-grained TextMate scope hierarchies are intentionally out of scope in exchange for instant startup, zero dependencies, and high throughput. Likewise, `Detect` picks a language whose tokenizer highlights the snippet well rather than acting as a strict dialect classifier on short or ambiguous code. Use Tree-sitter or Shiki when you need AST/semantic highlighting or VS Code TextMate parity; `limn` fits editors, TUIs, CLIs, streaming output, and other latency-sensitive paths.
 
-Includes [59 languages and 26 themes](docs/languages.md), built-in language detection, HTML output, and 24-bit ANSI output.
-
-## Disclaimer
-
-`limn` is a lexical highlighter, not a parser or semantic analyzer. It classifies tokens by scanning source text directly (keywords, types, strings, escapes, comments, numbers, regexes, template interpolations, and embedded blocks like `<script>`/`<style>` or Markdown fences) without building an AST or resolving symbols across scopes.
-
-Because of that, its output differs from Tree-sitter or TextMate/Oniguruma highlighters (such as Shiki or syntect). Context-dependent constructs like complex generics, type vs. value disambiguation, and fine-grained TextMate scope hierarchies are intentionally out of scope in exchange for instant startup, zero dependencies, and high throughput. Likewise, `Detect` picks a language whose tokenizer highlights the snippet well rather than acting as a strict dialect classifier on short or ambiguous code.
-
-If you need AST/semantic highlighting or exact VS Code / TextMate scope parity, use Tree-sitter or Shiki instead. `limn` is a better fit for editors, TUIs, CLIs, streaming output, and other real-time or latency-sensitive paths where synchronous highlighting, instant startup, and small footprint matter most.
-
-## Performance
+#### Performance
 
 End-to-end HTML highlighting throughput on ~3-4 KB source files (higher is better; full tokenization numbers up to 1 GB/s and reproduction steps in [`docs/benchmarks.md`](docs/benchmarks.md)):
 
@@ -32,9 +27,9 @@ End-to-end HTML highlighting throughput on ~3-4 KB source files (higher is bette
 | Node.js | highlight.js (`11.12.0`) | 15.08 MB/s | 3.40 MB/s | 10.39 MB/s | 4.19 MB/s | 5.8x to 21.7x slower |
 | Node.js | Shiki (`4.6.0`) | 0.68 MB/s | 0.49 MB/s | 0.72 MB/s | 1.56 MB/s | 58x to 128x slower |
 
-## Usage
+#### Usage
 
-### Go
+##### Go
 
 ```sh
 go get github.com/ekesti/limn
@@ -77,7 +72,7 @@ func main() {
 }
 ```
 
-### Rust
+##### Rust
 
 ```sh
 cargo add limn-hl
@@ -116,7 +111,7 @@ To shrink binary size, disable default features and select only what you need (`
 limn-hl = { version = "0.1", default-features = false, features = ["lang-js", "render"] }
 ```
 
-### JavaScript / TypeScript
+##### JavaScript / TypeScript
 
 ```sh
 npm install limn-hl
@@ -148,7 +143,7 @@ eachToken(src, subset.lookup(scopedLang), subset, (tok) => {
 });
 ```
 
-### Zig
+##### Zig
 
 ```sh
 zig fetch --save git+https://github.com/ekesti/limn
@@ -173,7 +168,7 @@ pub fn highlight(alloc: std.mem.Allocator, src: []const u8) !void {
 }
 ```
 
-### C
+##### C
 
 Build the C99 static and shared libraries with Zig:
 
@@ -209,7 +204,7 @@ int main(void) {
 }
 ```
 
-### CLI
+##### CLI
 
 ```sh
 go install github.com/ekesti/limn/cmd/limn@latest
@@ -222,7 +217,7 @@ limn -list-langs
 limn -list-themes
 ```
 
-## API and HTML Styling
+#### API and HTML Styling
 
 | Operation | Go | Rust | JS / TS | Zig | C |
 | --- | --- | --- | --- | --- | --- |
@@ -244,15 +239,15 @@ Token CSS class suffixes (`--limn-*` / `.limn-*`):
 | Identifiers | `func`, `var`, `prop` |
 | Diff and Status | `ins`, `del`, `err` |
 
-## How It Works
+#### How It Works
 
-### Grammar and VM
+##### Grammar and VM
 
 Multi-target support does not rely on FFI bindings (other than the C library built from Zig) or maintaining separate per-language parsers for each ecosystem. To keep maintenance low and output identical across targets, all 59 language specs are written once in a small TypeScript DSL (inspired by [monogram](https://github.com/johnsoncodehk/monogram)) under [`grammars/`](grammars), alongside color palettes in [`themes/`](themes). [`tools/compiler/`](tools/compiler) compiles them into bytecode tables and 256-byte dispatch tables for Go, Rust, JS/TS, and Zig. Each target runtime is a small scanner VM that executes those tables directly over UTF-8 bytes without a regex engine.
 
 See [`docs/vm.md`](docs/vm.md) for the VM instruction set, bytecode layout, and steps to add a language.
 
-### Detector
+##### Detector
 
 Instead of hand-written keyword/regex heuristics or trial-highlighting against every grammar (as in `highlight.js`'s `highlightAuto`), [`tools/detect/`](tools/detect) trains a sparse `int8` linear classifier against `limn`'s own tokenizers and exports [`grammars/detect_model.json`](grammars/detect_model.json) (58.5 KB). [`tools/compiler/`](tools/compiler) emits sorted weight tables for every target.
 
@@ -260,13 +255,13 @@ At runtime, `Detect` checks shebangs and unambiguous headers first, then scores 
 
 See [`tools/detect/README.md`](tools/detect/README.md) for the training pipeline and Go highlight scorer.
 
-## Documentation
+#### Documentation
 
 - [`docs/languages.md`](docs/languages.md): Supported languages (59), aliases, Cargo groups, and built-in themes (26).
 - [`docs/benchmarks.md`](docs/benchmarks.md): Tokenization throughput, HTML comparison, and reproduction steps.
 - [`docs/vm.md`](docs/vm.md): Scanner VM instruction set, bytecode format, and adding a language.
 - [`tools/detect/README.md`](tools/detect/README.md): Offline detector training toolchain and Go highlight scorer.
 
-## License
+### License
 
 [MIT](LICENSE). Made by [Ray](https://github.com/so1ve) & [Ekesti Labs](https://github.com/ekesti) with ♥️
