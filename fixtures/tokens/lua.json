@@ -1,0 +1,32 @@
+[
+  {
+    "name": "sample-lua",
+    "lang": "lua",
+    "src": "--[[ multi ]]\nlocal s = [=[raw]=]\nfunction add(a, b) return a + b end\n",
+    "tokens": [
+      { "start": 0, "end": 13, "kind": "cmnt" },
+      { "start": 13, "end": 14, "kind": "plain" },
+      { "start": 14, "end": 19, "kind": "kwd" },
+      { "start": 19, "end": 22, "kind": "plain" },
+      { "start": 22, "end": 23, "kind": "oper" },
+      { "start": 23, "end": 24, "kind": "plain" },
+      { "start": 24, "end": 33, "kind": "str" },
+      { "start": 33, "end": 34, "kind": "plain" },
+      { "start": 34, "end": 42, "kind": "kwd" },
+      { "start": 42, "end": 43, "kind": "plain" },
+      { "start": 43, "end": 46, "kind": "func" },
+      { "start": 46, "end": 47, "kind": "punct" },
+      { "start": 47, "end": 48, "kind": "plain" },
+      { "start": 48, "end": 49, "kind": "punct" },
+      { "start": 49, "end": 51, "kind": "plain" },
+      { "start": 51, "end": 52, "kind": "punct" },
+      { "start": 52, "end": 53, "kind": "plain" },
+      { "start": 53, "end": 59, "kind": "kwd" },
+      { "start": 59, "end": 62, "kind": "plain" },
+      { "start": 62, "end": 63, "kind": "oper" },
+      { "start": 63, "end": 66, "kind": "plain" },
+      { "start": 66, "end": 69, "kind": "kwd" },
+      { "start": 69, "end": 70, "kind": "plain" }
+    ]
+  }
+]

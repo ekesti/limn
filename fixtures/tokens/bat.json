@@ -1,0 +1,57 @@
+[
+  {
+    "name": "sample-bat",
+    "lang": "bat",
+    "src": "@echo off\nREM build\nset NAME=limn\necho \"%NAME%\" %%i\ngoto :eof\n",
+    "tokens": [
+      { "start": 0, "end": 1, "kind": "oper" },
+      { "start": 1, "end": 5, "kind": "kwd" },
+      { "start": 5, "end": 6, "kind": "plain" },
+      { "start": 6, "end": 9, "kind": "kwd" },
+      { "start": 9, "end": 10, "kind": "plain" },
+      { "start": 10, "end": 19, "kind": "cmnt" },
+      { "start": 19, "end": 20, "kind": "plain" },
+      { "start": 20, "end": 23, "kind": "kwd" },
+      { "start": 23, "end": 28, "kind": "plain" },
+      { "start": 28, "end": 29, "kind": "oper" },
+      { "start": 29, "end": 34, "kind": "plain" },
+      { "start": 34, "end": 38, "kind": "kwd" },
+      { "start": 38, "end": 39, "kind": "plain" },
+      { "start": 39, "end": 47, "kind": "str" },
+      { "start": 47, "end": 48, "kind": "plain" },
+      { "start": 48, "end": 51, "kind": "var" },
+      { "start": 51, "end": 52, "kind": "plain" },
+      { "start": 52, "end": 56, "kind": "kwd" },
+      { "start": 56, "end": 62, "kind": "plain" }
+    ]
+  },
+  {
+    "name": "bat-command-position",
+    "lang": "bat",
+    "src": "firn pr del\necho turn on copy type\nfor %%i in (*.txt) do del %%i\n",
+    "tokens": [
+      { "start": 0, "end": 4, "kind": "func" },
+      { "start": 4, "end": 12, "kind": "plain" },
+      { "start": 12, "end": 16, "kind": "kwd" },
+      { "start": 16, "end": 35, "kind": "plain" },
+      { "start": 35, "end": 38, "kind": "kwd" },
+      { "start": 38, "end": 39, "kind": "plain" },
+      { "start": 39, "end": 42, "kind": "var" },
+      { "start": 42, "end": 43, "kind": "plain" },
+      { "start": 43, "end": 45, "kind": "kwd" },
+      { "start": 45, "end": 46, "kind": "plain" },
+      { "start": 46, "end": 47, "kind": "punct" },
+      { "start": 47, "end": 48, "kind": "plain" },
+      { "start": 48, "end": 49, "kind": "punct" },
+      { "start": 49, "end": 52, "kind": "plain" },
+      { "start": 52, "end": 53, "kind": "punct" },
+      { "start": 53, "end": 54, "kind": "plain" },
+      { "start": 54, "end": 56, "kind": "kwd" },
+      { "start": 56, "end": 57, "kind": "plain" },
+      { "start": 57, "end": 60, "kind": "func" },
+      { "start": 60, "end": 61, "kind": "plain" },
+      { "start": 61, "end": 64, "kind": "var" },
+      { "start": 64, "end": 65, "kind": "plain" }
+    ]
+  }
+]

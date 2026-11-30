@@ -1,0 +1,60 @@
+[
+  {
+    "name": "sample-md",
+    "lang": "md",
+    "src": "# Title\n> quote\n**bold** *em* `code` [link](https://example.com)\n```go\npackage main\n```\n",
+    "tokens": [
+      { "start": 0, "end": 7, "kind": "section" },
+      { "start": 7, "end": 8, "kind": "plain" },
+      { "start": 8, "end": 15, "kind": "cmnt" },
+      { "start": 15, "end": 16, "kind": "plain" },
+      { "start": 16, "end": 24, "kind": "kwd" },
+      { "start": 24, "end": 25, "kind": "plain" },
+      { "start": 25, "end": 29, "kind": "type" },
+      { "start": 29, "end": 30, "kind": "plain" },
+      { "start": 30, "end": 36, "kind": "str" },
+      { "start": 36, "end": 37, "kind": "plain" },
+      { "start": 37, "end": 43, "kind": "func" },
+      { "start": 43, "end": 44, "kind": "punct" },
+      { "start": 44, "end": 63, "kind": "str" },
+      { "start": 63, "end": 64, "kind": "punct" },
+      { "start": 64, "end": 65, "kind": "plain" },
+      { "start": 65, "end": 68, "kind": "kwd" },
+      { "start": 68, "end": 70, "kind": "type" },
+      { "start": 70, "end": 71, "kind": "plain" },
+      { "start": 71, "end": 78, "kind": "kwd" },
+      { "start": 78, "end": 84, "kind": "plain" },
+      { "start": 84, "end": 87, "kind": "kwd" },
+      { "start": 87, "end": 88, "kind": "plain" }
+    ]
+  },
+  {
+    "name": "md-emphasis-img-fence-attrs",
+    "lang": "md",
+    "src": "2 * 3 * 4 _em_ __strong__ foo_bar_baz ![alt](img.png)\n```rs,no_run\nfn main() {}\n```\n",
+    "tokens": [
+      { "start": 0, "end": 10, "kind": "plain" },
+      { "start": 10, "end": 14, "kind": "type" },
+      { "start": 14, "end": 15, "kind": "plain" },
+      { "start": 15, "end": 25, "kind": "kwd" },
+      { "start": 25, "end": 38, "kind": "plain" },
+      { "start": 38, "end": 44, "kind": "func" },
+      { "start": 44, "end": 45, "kind": "punct" },
+      { "start": 45, "end": 52, "kind": "str" },
+      { "start": 52, "end": 53, "kind": "punct" },
+      { "start": 53, "end": 54, "kind": "plain" },
+      { "start": 54, "end": 57, "kind": "kwd" },
+      { "start": 57, "end": 66, "kind": "type" },
+      { "start": 66, "end": 67, "kind": "plain" },
+      { "start": 67, "end": 69, "kind": "kwd" },
+      { "start": 69, "end": 70, "kind": "plain" },
+      { "start": 70, "end": 74, "kind": "func" },
+      { "start": 74, "end": 76, "kind": "punct" },
+      { "start": 76, "end": 77, "kind": "plain" },
+      { "start": 77, "end": 79, "kind": "punct" },
+      { "start": 79, "end": 80, "kind": "plain" },
+      { "start": 80, "end": 83, "kind": "kwd" },
+      { "start": 83, "end": 84, "kind": "plain" }
+    ]
+  }
+]

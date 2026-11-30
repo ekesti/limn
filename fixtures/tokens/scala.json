@@ -1,0 +1,36 @@
+[
+  {
+    "name": "sample-scala",
+    "lang": "scala",
+    "src": "/* /* nested */ */\n@main def run(): Unit = println(s\"n=${1 + 2}\")\n",
+    "tokens": [
+      { "start": 0, "end": 18, "kind": "cmnt" },
+      { "start": 18, "end": 19, "kind": "plain" },
+      { "start": 19, "end": 24, "kind": "var" },
+      { "start": 24, "end": 25, "kind": "plain" },
+      { "start": 25, "end": 28, "kind": "kwd" },
+      { "start": 28, "end": 29, "kind": "plain" },
+      { "start": 29, "end": 32, "kind": "func" },
+      { "start": 32, "end": 35, "kind": "punct" },
+      { "start": 35, "end": 36, "kind": "plain" },
+      { "start": 36, "end": 40, "kind": "type" },
+      { "start": 40, "end": 41, "kind": "plain" },
+      { "start": 41, "end": 42, "kind": "oper" },
+      { "start": 42, "end": 43, "kind": "plain" },
+      { "start": 43, "end": 50, "kind": "func" },
+      { "start": 50, "end": 51, "kind": "punct" },
+      { "start": 51, "end": 52, "kind": "plain" },
+      { "start": 52, "end": 55, "kind": "str" },
+      { "start": 55, "end": 57, "kind": "kwd" },
+      { "start": 57, "end": 58, "kind": "num" },
+      { "start": 58, "end": 59, "kind": "plain" },
+      { "start": 59, "end": 60, "kind": "oper" },
+      { "start": 60, "end": 61, "kind": "plain" },
+      { "start": 61, "end": 62, "kind": "num" },
+      { "start": 62, "end": 63, "kind": "kwd" },
+      { "start": 63, "end": 64, "kind": "str" },
+      { "start": 64, "end": 65, "kind": "punct" },
+      { "start": 65, "end": 66, "kind": "plain" }
+    ]
+  }
+]

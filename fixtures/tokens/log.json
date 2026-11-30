@@ -1,0 +1,29 @@
+[
+  {
+    "name": "sample-log",
+    "lang": "log",
+    "src": "2026-11-29T15:30:00Z ERROR failed host=127.0.0.1:8080 latency=12ms url=https://example.com \"timeout\"\n",
+    "tokens": [
+      { "start": 0, "end": 20, "kind": "cmnt" },
+      { "start": 20, "end": 21, "kind": "plain" },
+      { "start": 21, "end": 26, "kind": "err" },
+      { "start": 26, "end": 27, "kind": "plain" },
+      { "start": 27, "end": 33, "kind": "err" },
+      { "start": 33, "end": 34, "kind": "plain" },
+      { "start": 34, "end": 38, "kind": "prop" },
+      { "start": 38, "end": 39, "kind": "oper" },
+      { "start": 39, "end": 53, "kind": "num" },
+      { "start": 53, "end": 54, "kind": "plain" },
+      { "start": 54, "end": 61, "kind": "prop" },
+      { "start": 61, "end": 62, "kind": "oper" },
+      { "start": 62, "end": 66, "kind": "num" },
+      { "start": 66, "end": 67, "kind": "plain" },
+      { "start": 67, "end": 70, "kind": "prop" },
+      { "start": 70, "end": 71, "kind": "oper" },
+      { "start": 71, "end": 90, "kind": "str" },
+      { "start": 90, "end": 91, "kind": "plain" },
+      { "start": 91, "end": 100, "kind": "str" },
+      { "start": 100, "end": 101, "kind": "plain" }
+    ]
+  }
+]

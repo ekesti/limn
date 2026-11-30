@@ -1,0 +1,47 @@
+[
+  {
+    "name": "sample-sql",
+    "lang": "sql",
+    "src": "-- query\nSELECT id, name FROM users WHERE active = TRUE AND age >= 18;\n",
+    "tokens": [
+      { "start": 0, "end": 8, "kind": "cmnt" },
+      { "start": 8, "end": 9, "kind": "plain" },
+      { "start": 9, "end": 15, "kind": "kwd" },
+      { "start": 15, "end": 18, "kind": "plain" },
+      { "start": 18, "end": 19, "kind": "punct" },
+      { "start": 19, "end": 25, "kind": "plain" },
+      { "start": 25, "end": 29, "kind": "kwd" },
+      { "start": 29, "end": 36, "kind": "plain" },
+      { "start": 36, "end": 41, "kind": "kwd" },
+      { "start": 41, "end": 49, "kind": "plain" },
+      { "start": 49, "end": 50, "kind": "oper" },
+      { "start": 50, "end": 51, "kind": "plain" },
+      { "start": 51, "end": 55, "kind": "const" },
+      { "start": 55, "end": 56, "kind": "plain" },
+      { "start": 56, "end": 59, "kind": "kwd" },
+      { "start": 59, "end": 64, "kind": "plain" },
+      { "start": 64, "end": 66, "kind": "oper" },
+      { "start": 66, "end": 67, "kind": "plain" },
+      { "start": 67, "end": 69, "kind": "num" },
+      { "start": 69, "end": 70, "kind": "punct" },
+      { "start": 70, "end": 71, "kind": "plain" }
+    ]
+  },
+  {
+    "name": "sql-doubled-quote",
+    "lang": "sql",
+    "src": "SELECT 'it''s' FROM t;\n",
+    "tokens": [
+      { "start": 0, "end": 6, "kind": "kwd" },
+      { "start": 6, "end": 7, "kind": "plain" },
+      { "start": 7, "end": 10, "kind": "str" },
+      { "start": 10, "end": 12, "kind": "esc" },
+      { "start": 12, "end": 14, "kind": "str" },
+      { "start": 14, "end": 15, "kind": "plain" },
+      { "start": 15, "end": 19, "kind": "kwd" },
+      { "start": 19, "end": 21, "kind": "plain" },
+      { "start": 21, "end": 22, "kind": "punct" },
+      { "start": 22, "end": 23, "kind": "plain" }
+    ]
+  }
+]

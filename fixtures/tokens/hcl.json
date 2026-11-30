@@ -1,0 +1,35 @@
+[
+  {
+    "name": "sample-hcl",
+    "lang": "hcl",
+    "src": "# infra\nresource \"aws_s3_bucket\" \"b\" { bucket = \"limn-${var.env}\" count = 1 }\n",
+    "tokens": [
+      { "start": 0, "end": 7, "kind": "cmnt" },
+      { "start": 7, "end": 8, "kind": "plain" },
+      { "start": 8, "end": 16, "kind": "kwd" },
+      { "start": 16, "end": 17, "kind": "plain" },
+      { "start": 17, "end": 32, "kind": "str" },
+      { "start": 32, "end": 33, "kind": "plain" },
+      { "start": 33, "end": 36, "kind": "str" },
+      { "start": 36, "end": 37, "kind": "plain" },
+      { "start": 37, "end": 38, "kind": "punct" },
+      { "start": 38, "end": 46, "kind": "plain" },
+      { "start": 46, "end": 47, "kind": "oper" },
+      { "start": 47, "end": 48, "kind": "plain" },
+      { "start": 48, "end": 54, "kind": "str" },
+      { "start": 54, "end": 56, "kind": "kwd" },
+      { "start": 56, "end": 59, "kind": "plain" },
+      { "start": 59, "end": 60, "kind": "punct" },
+      { "start": 60, "end": 63, "kind": "plain" },
+      { "start": 63, "end": 64, "kind": "kwd" },
+      { "start": 64, "end": 65, "kind": "str" },
+      { "start": 65, "end": 72, "kind": "plain" },
+      { "start": 72, "end": 73, "kind": "oper" },
+      { "start": 73, "end": 74, "kind": "plain" },
+      { "start": 74, "end": 75, "kind": "num" },
+      { "start": 75, "end": 76, "kind": "plain" },
+      { "start": 76, "end": 77, "kind": "punct" },
+      { "start": 77, "end": 78, "kind": "plain" }
+    ]
+  }
+]

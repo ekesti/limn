@@ -1,0 +1,42 @@
+[
+  {
+    "name": "sample-scss",
+    "lang": "scss",
+    "src": "// sass\n$fg: #112233;\n.card { color: $fg; &:hover { padding: 8px; } }\n",
+    "tokens": [
+      { "start": 0, "end": 7, "kind": "cmnt" },
+      { "start": 7, "end": 8, "kind": "plain" },
+      { "start": 8, "end": 11, "kind": "var" },
+      { "start": 11, "end": 12, "kind": "punct" },
+      { "start": 12, "end": 13, "kind": "plain" },
+      { "start": 13, "end": 20, "kind": "type" },
+      { "start": 20, "end": 21, "kind": "punct" },
+      { "start": 21, "end": 22, "kind": "plain" },
+      { "start": 22, "end": 27, "kind": "type" },
+      { "start": 27, "end": 28, "kind": "plain" },
+      { "start": 28, "end": 29, "kind": "punct" },
+      { "start": 29, "end": 30, "kind": "plain" },
+      { "start": 30, "end": 35, "kind": "prop" },
+      { "start": 35, "end": 36, "kind": "punct" },
+      { "start": 36, "end": 37, "kind": "plain" },
+      { "start": 37, "end": 40, "kind": "var" },
+      { "start": 40, "end": 41, "kind": "punct" },
+      { "start": 41, "end": 42, "kind": "plain" },
+      { "start": 42, "end": 43, "kind": "oper" },
+      { "start": 43, "end": 49, "kind": "kwd" },
+      { "start": 49, "end": 50, "kind": "plain" },
+      { "start": 50, "end": 51, "kind": "punct" },
+      { "start": 51, "end": 52, "kind": "plain" },
+      { "start": 52, "end": 59, "kind": "prop" },
+      { "start": 59, "end": 60, "kind": "punct" },
+      { "start": 60, "end": 61, "kind": "plain" },
+      { "start": 61, "end": 64, "kind": "num" },
+      { "start": 64, "end": 65, "kind": "punct" },
+      { "start": 65, "end": 66, "kind": "plain" },
+      { "start": 66, "end": 67, "kind": "punct" },
+      { "start": 67, "end": 68, "kind": "plain" },
+      { "start": 68, "end": 69, "kind": "punct" },
+      { "start": 69, "end": 70, "kind": "plain" }
+    ]
+  }
+]

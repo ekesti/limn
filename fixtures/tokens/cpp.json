@@ -1,0 +1,37 @@
+[
+  {
+    "name": "sample-cpp",
+    "lang": "cpp",
+    "src": "#include <vector>\nconst char* s = R\"raw(hello)raw\";\nstd::vector<int> v{1, 2};\n",
+    "tokens": [
+      { "start": 0, "end": 8, "kind": "kwd" },
+      { "start": 8, "end": 9, "kind": "plain" },
+      { "start": 9, "end": 17, "kind": "str" },
+      { "start": 17, "end": 18, "kind": "plain" },
+      { "start": 18, "end": 23, "kind": "kwd" },
+      { "start": 23, "end": 24, "kind": "plain" },
+      { "start": 24, "end": 28, "kind": "type" },
+      { "start": 28, "end": 29, "kind": "oper" },
+      { "start": 29, "end": 32, "kind": "plain" },
+      { "start": 32, "end": 33, "kind": "oper" },
+      { "start": 33, "end": 34, "kind": "plain" },
+      { "start": 34, "end": 50, "kind": "str" },
+      { "start": 50, "end": 51, "kind": "punct" },
+      { "start": 51, "end": 52, "kind": "plain" },
+      { "start": 52, "end": 55, "kind": "type" },
+      { "start": 55, "end": 57, "kind": "punct" },
+      { "start": 57, "end": 63, "kind": "type" },
+      { "start": 63, "end": 64, "kind": "oper" },
+      { "start": 64, "end": 67, "kind": "type" },
+      { "start": 67, "end": 68, "kind": "oper" },
+      { "start": 68, "end": 70, "kind": "plain" },
+      { "start": 70, "end": 71, "kind": "punct" },
+      { "start": 71, "end": 72, "kind": "num" },
+      { "start": 72, "end": 73, "kind": "punct" },
+      { "start": 73, "end": 74, "kind": "plain" },
+      { "start": 74, "end": 75, "kind": "num" },
+      { "start": 75, "end": 77, "kind": "punct" },
+      { "start": 77, "end": 78, "kind": "plain" }
+    ]
+  }
+]

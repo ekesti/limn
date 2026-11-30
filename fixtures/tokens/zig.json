@@ -1,0 +1,43 @@
+[
+  {
+    "name": "sample-zig",
+    "lang": "zig",
+    "src": "const std = @import(\"std\");\npub fn main() void { const s = \\\\multiline\n; _ = s; }\n",
+    "tokens": [
+      { "start": 0, "end": 5, "kind": "kwd" },
+      { "start": 5, "end": 10, "kind": "plain" },
+      { "start": 10, "end": 11, "kind": "oper" },
+      { "start": 11, "end": 12, "kind": "plain" },
+      { "start": 12, "end": 19, "kind": "func" },
+      { "start": 19, "end": 20, "kind": "punct" },
+      { "start": 20, "end": 25, "kind": "str" },
+      { "start": 25, "end": 27, "kind": "punct" },
+      { "start": 27, "end": 28, "kind": "plain" },
+      { "start": 28, "end": 31, "kind": "kwd" },
+      { "start": 31, "end": 32, "kind": "plain" },
+      { "start": 32, "end": 34, "kind": "kwd" },
+      { "start": 34, "end": 35, "kind": "plain" },
+      { "start": 35, "end": 39, "kind": "func" },
+      { "start": 39, "end": 41, "kind": "punct" },
+      { "start": 41, "end": 42, "kind": "plain" },
+      { "start": 42, "end": 46, "kind": "type" },
+      { "start": 46, "end": 47, "kind": "plain" },
+      { "start": 47, "end": 48, "kind": "punct" },
+      { "start": 48, "end": 49, "kind": "plain" },
+      { "start": 49, "end": 54, "kind": "kwd" },
+      { "start": 54, "end": 57, "kind": "plain" },
+      { "start": 57, "end": 58, "kind": "oper" },
+      { "start": 58, "end": 59, "kind": "plain" },
+      { "start": 59, "end": 70, "kind": "str" },
+      { "start": 70, "end": 71, "kind": "plain" },
+      { "start": 71, "end": 72, "kind": "punct" },
+      { "start": 72, "end": 75, "kind": "plain" },
+      { "start": 75, "end": 76, "kind": "oper" },
+      { "start": 76, "end": 78, "kind": "plain" },
+      { "start": 78, "end": 79, "kind": "punct" },
+      { "start": 79, "end": 80, "kind": "plain" },
+      { "start": 80, "end": 81, "kind": "punct" },
+      { "start": 81, "end": 82, "kind": "plain" }
+    ]
+  }
+]
