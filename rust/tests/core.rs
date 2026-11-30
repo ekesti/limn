@@ -171,3 +171,49 @@ fn js_regex_highlights_without_registry() {
     assert!(kinds.contains(&("+", limn::TokenKind::Operator)));
     assert!(kinds.contains(&("gi", limn::TokenKind::Keyword)));
 }
+
+#[cfg(all(feature = "detect", feature = "all-langs"))]
+#[test]
+fn detect_in_restricts_to_registry() {
+    let sub = Registry::new([
+        limn::lang::go().clone(),
+        limn::lang::js().clone(),
+        limn::lang::c().clone(),
+    ]);
+    assert_eq!(
+        limn::detect_in(
+            "export interface User { id: string }\nconst x: number = 1;",
+            &sub
+        ),
+        "js"
+    );
+    assert_eq!(
+        limn::detect_in(
+            "#include <iostream>\nint main() { std::cout << 1; }\n",
+            &sub
+        ),
+        "c"
+    );
+    assert_eq!(
+        limn::detect_in("package main\nfunc main() {}\n", &sub),
+        "go"
+    );
+    let py = limn::detect_in(
+        "#!/usr/bin/env python3\ndef foo(x):\n    return x + 1\n",
+        &sub,
+    );
+    assert!(py == "plain" || sub.lookup(py).is_some());
+    assert_eq!(
+        limn::detect_in("just a plain sentence without code markers.", &sub),
+        "plain"
+    );
+    let empty = Registry::new([]);
+    assert_eq!(
+        limn::detect_in("package main\nfunc main() {}\n", &empty),
+        "plain"
+    );
+
+    let all = limn::lang::all();
+    let sample = "package main\nfunc main() {}\n";
+    assert_eq!(limn::detect_in(sample, all), limn::detect(sample));
+}

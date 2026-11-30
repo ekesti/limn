@@ -22,7 +22,7 @@ mod vm;
 mod wordtable;
 
 #[cfg(feature = "detect")]
-pub use detect::detect;
+pub use detect::{detect, detect_in};
 pub use engine::{
     Emitter, Grammar, Registry, each_token, each_token_while, tokenize, tokenize_into,
 };
