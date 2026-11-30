@@ -1,0 +1,204 @@
+[
+  {
+    "name": "sample-julia",
+    "lang": "julia",
+    "src": "#= Julia #= nested =# comment =#\nmodule Demo\n@inline function norm(A::Matrix{Float64})\n  return A' * A, 'x', :ok, 3.14\nend\nend\n",
+    "tokens": [
+      {
+        "start": 0,
+        "end": 32,
+        "kind": "cmnt"
+      },
+      {
+        "start": 32,
+        "end": 33,
+        "kind": "plain"
+      },
+      {
+        "start": 33,
+        "end": 39,
+        "kind": "kwd"
+      },
+      {
+        "start": 39,
+        "end": 40,
+        "kind": "plain"
+      },
+      {
+        "start": 40,
+        "end": 44,
+        "kind": "type"
+      },
+      {
+        "start": 44,
+        "end": 45,
+        "kind": "plain"
+      },
+      {
+        "start": 45,
+        "end": 52,
+        "kind": "var"
+      },
+      {
+        "start": 52,
+        "end": 53,
+        "kind": "plain"
+      },
+      {
+        "start": 53,
+        "end": 61,
+        "kind": "kwd"
+      },
+      {
+        "start": 61,
+        "end": 62,
+        "kind": "plain"
+      },
+      {
+        "start": 62,
+        "end": 66,
+        "kind": "func"
+      },
+      {
+        "start": 66,
+        "end": 67,
+        "kind": "punct"
+      },
+      {
+        "start": 67,
+        "end": 68,
+        "kind": "plain"
+      },
+      {
+        "start": 68,
+        "end": 70,
+        "kind": "punct"
+      },
+      {
+        "start": 70,
+        "end": 76,
+        "kind": "type"
+      },
+      {
+        "start": 76,
+        "end": 77,
+        "kind": "punct"
+      },
+      {
+        "start": 77,
+        "end": 84,
+        "kind": "type"
+      },
+      {
+        "start": 84,
+        "end": 86,
+        "kind": "punct"
+      },
+      {
+        "start": 86,
+        "end": 89,
+        "kind": "plain"
+      },
+      {
+        "start": 89,
+        "end": 95,
+        "kind": "kwd"
+      },
+      {
+        "start": 95,
+        "end": 97,
+        "kind": "plain"
+      },
+      {
+        "start": 97,
+        "end": 98,
+        "kind": "oper"
+      },
+      {
+        "start": 98,
+        "end": 99,
+        "kind": "plain"
+      },
+      {
+        "start": 99,
+        "end": 100,
+        "kind": "oper"
+      },
+      {
+        "start": 100,
+        "end": 102,
+        "kind": "plain"
+      },
+      {
+        "start": 102,
+        "end": 103,
+        "kind": "punct"
+      },
+      {
+        "start": 103,
+        "end": 104,
+        "kind": "plain"
+      },
+      {
+        "start": 104,
+        "end": 107,
+        "kind": "str"
+      },
+      {
+        "start": 107,
+        "end": 108,
+        "kind": "punct"
+      },
+      {
+        "start": 108,
+        "end": 109,
+        "kind": "plain"
+      },
+      {
+        "start": 109,
+        "end": 112,
+        "kind": "const"
+      },
+      {
+        "start": 112,
+        "end": 113,
+        "kind": "punct"
+      },
+      {
+        "start": 113,
+        "end": 114,
+        "kind": "plain"
+      },
+      {
+        "start": 114,
+        "end": 118,
+        "kind": "num"
+      },
+      {
+        "start": 118,
+        "end": 119,
+        "kind": "plain"
+      },
+      {
+        "start": 119,
+        "end": 122,
+        "kind": "kwd"
+      },
+      {
+        "start": 122,
+        "end": 123,
+        "kind": "plain"
+      },
+      {
+        "start": 123,
+        "end": 126,
+        "kind": "kwd"
+      },
+      {
+        "start": 126,
+        "end": 127,
+        "kind": "plain"
+      }
+    ]
+  }
+]

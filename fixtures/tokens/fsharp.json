@@ -1,0 +1,239 @@
+[
+  {
+    "name": "sample-fsharp",
+    "lang": "fsharp",
+    "src": "(* F# (* nested *) comment *)\nmodule Demo\ntype Box<'a> = { Value: 'a }\nlet greet (name: string) = @\"C:\\tmp\" + name\nlet ch = 'x'\n",
+    "tokens": [
+      {
+        "start": 0,
+        "end": 29,
+        "kind": "cmnt"
+      },
+      {
+        "start": 29,
+        "end": 30,
+        "kind": "plain"
+      },
+      {
+        "start": 30,
+        "end": 36,
+        "kind": "kwd"
+      },
+      {
+        "start": 36,
+        "end": 37,
+        "kind": "plain"
+      },
+      {
+        "start": 37,
+        "end": 41,
+        "kind": "type"
+      },
+      {
+        "start": 41,
+        "end": 42,
+        "kind": "plain"
+      },
+      {
+        "start": 42,
+        "end": 46,
+        "kind": "kwd"
+      },
+      {
+        "start": 46,
+        "end": 47,
+        "kind": "plain"
+      },
+      {
+        "start": 47,
+        "end": 50,
+        "kind": "type"
+      },
+      {
+        "start": 50,
+        "end": 51,
+        "kind": "oper"
+      },
+      {
+        "start": 51,
+        "end": 53,
+        "kind": "type"
+      },
+      {
+        "start": 53,
+        "end": 54,
+        "kind": "oper"
+      },
+      {
+        "start": 54,
+        "end": 55,
+        "kind": "plain"
+      },
+      {
+        "start": 55,
+        "end": 56,
+        "kind": "oper"
+      },
+      {
+        "start": 56,
+        "end": 57,
+        "kind": "plain"
+      },
+      {
+        "start": 57,
+        "end": 58,
+        "kind": "punct"
+      },
+      {
+        "start": 58,
+        "end": 64,
+        "kind": "plain"
+      },
+      {
+        "start": 64,
+        "end": 65,
+        "kind": "punct"
+      },
+      {
+        "start": 65,
+        "end": 66,
+        "kind": "plain"
+      },
+      {
+        "start": 66,
+        "end": 68,
+        "kind": "type"
+      },
+      {
+        "start": 68,
+        "end": 69,
+        "kind": "plain"
+      },
+      {
+        "start": 69,
+        "end": 70,
+        "kind": "punct"
+      },
+      {
+        "start": 70,
+        "end": 71,
+        "kind": "plain"
+      },
+      {
+        "start": 71,
+        "end": 74,
+        "kind": "kwd"
+      },
+      {
+        "start": 74,
+        "end": 75,
+        "kind": "plain"
+      },
+      {
+        "start": 75,
+        "end": 80,
+        "kind": "func"
+      },
+      {
+        "start": 80,
+        "end": 81,
+        "kind": "plain"
+      },
+      {
+        "start": 81,
+        "end": 82,
+        "kind": "punct"
+      },
+      {
+        "start": 82,
+        "end": 86,
+        "kind": "plain"
+      },
+      {
+        "start": 86,
+        "end": 87,
+        "kind": "punct"
+      },
+      {
+        "start": 87,
+        "end": 88,
+        "kind": "plain"
+      },
+      {
+        "start": 88,
+        "end": 94,
+        "kind": "type"
+      },
+      {
+        "start": 94,
+        "end": 95,
+        "kind": "punct"
+      },
+      {
+        "start": 95,
+        "end": 96,
+        "kind": "plain"
+      },
+      {
+        "start": 96,
+        "end": 97,
+        "kind": "oper"
+      },
+      {
+        "start": 97,
+        "end": 98,
+        "kind": "plain"
+      },
+      {
+        "start": 98,
+        "end": 107,
+        "kind": "str"
+      },
+      {
+        "start": 107,
+        "end": 108,
+        "kind": "plain"
+      },
+      {
+        "start": 108,
+        "end": 109,
+        "kind": "oper"
+      },
+      {
+        "start": 109,
+        "end": 115,
+        "kind": "plain"
+      },
+      {
+        "start": 115,
+        "end": 118,
+        "kind": "kwd"
+      },
+      {
+        "start": 118,
+        "end": 122,
+        "kind": "plain"
+      },
+      {
+        "start": 122,
+        "end": 123,
+        "kind": "oper"
+      },
+      {
+        "start": 123,
+        "end": 124,
+        "kind": "plain"
+      },
+      {
+        "start": 124,
+        "end": 127,
+        "kind": "str"
+      },
+      {
+        "start": 127,
+        "end": 128,
+        "kind": "plain"
+      }
+    ]
+  }
+]

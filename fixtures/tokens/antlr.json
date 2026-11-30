@@ -1,0 +1,224 @@
+[
+  {
+    "name": "sample-antlr",
+    "lang": "antlr",
+    "src": "// ANTLR4 sample\ngrammar Expr;\n@header { package expr; }\nexpr : expr '+' term #AddExpr\n     | ID ;\nID : [a-zA-Z_]+ ;\nWS : [ \\t]+ -> skip ;\n",
+    "tokens": [
+      {
+        "start": 0,
+        "end": 16,
+        "kind": "cmnt"
+      },
+      {
+        "start": 16,
+        "end": 17,
+        "kind": "plain"
+      },
+      {
+        "start": 17,
+        "end": 24,
+        "kind": "kwd"
+      },
+      {
+        "start": 24,
+        "end": 25,
+        "kind": "plain"
+      },
+      {
+        "start": 25,
+        "end": 29,
+        "kind": "type"
+      },
+      {
+        "start": 29,
+        "end": 30,
+        "kind": "punct"
+      },
+      {
+        "start": 30,
+        "end": 31,
+        "kind": "plain"
+      },
+      {
+        "start": 31,
+        "end": 38,
+        "kind": "var"
+      },
+      {
+        "start": 38,
+        "end": 39,
+        "kind": "plain"
+      },
+      {
+        "start": 39,
+        "end": 40,
+        "kind": "punct"
+      },
+      {
+        "start": 40,
+        "end": 53,
+        "kind": "plain"
+      },
+      {
+        "start": 53,
+        "end": 54,
+        "kind": "punct"
+      },
+      {
+        "start": 54,
+        "end": 55,
+        "kind": "plain"
+      },
+      {
+        "start": 55,
+        "end": 56,
+        "kind": "punct"
+      },
+      {
+        "start": 56,
+        "end": 62,
+        "kind": "plain"
+      },
+      {
+        "start": 62,
+        "end": 63,
+        "kind": "punct"
+      },
+      {
+        "start": 63,
+        "end": 69,
+        "kind": "plain"
+      },
+      {
+        "start": 69,
+        "end": 72,
+        "kind": "str"
+      },
+      {
+        "start": 72,
+        "end": 78,
+        "kind": "plain"
+      },
+      {
+        "start": 78,
+        "end": 86,
+        "kind": "section"
+      },
+      {
+        "start": 86,
+        "end": 92,
+        "kind": "plain"
+      },
+      {
+        "start": 92,
+        "end": 93,
+        "kind": "oper"
+      },
+      {
+        "start": 93,
+        "end": 97,
+        "kind": "plain"
+      },
+      {
+        "start": 97,
+        "end": 98,
+        "kind": "punct"
+      },
+      {
+        "start": 98,
+        "end": 102,
+        "kind": "plain"
+      },
+      {
+        "start": 102,
+        "end": 103,
+        "kind": "punct"
+      },
+      {
+        "start": 103,
+        "end": 104,
+        "kind": "plain"
+      },
+      {
+        "start": 104,
+        "end": 113,
+        "kind": "str"
+      },
+      {
+        "start": 113,
+        "end": 114,
+        "kind": "oper"
+      },
+      {
+        "start": 114,
+        "end": 115,
+        "kind": "plain"
+      },
+      {
+        "start": 115,
+        "end": 116,
+        "kind": "punct"
+      },
+      {
+        "start": 116,
+        "end": 120,
+        "kind": "plain"
+      },
+      {
+        "start": 120,
+        "end": 121,
+        "kind": "punct"
+      },
+      {
+        "start": 121,
+        "end": 122,
+        "kind": "plain"
+      },
+      {
+        "start": 122,
+        "end": 127,
+        "kind": "str"
+      },
+      {
+        "start": 127,
+        "end": 128,
+        "kind": "oper"
+      },
+      {
+        "start": 128,
+        "end": 129,
+        "kind": "plain"
+      },
+      {
+        "start": 129,
+        "end": 131,
+        "kind": "oper"
+      },
+      {
+        "start": 131,
+        "end": 132,
+        "kind": "plain"
+      },
+      {
+        "start": 132,
+        "end": 136,
+        "kind": "const"
+      },
+      {
+        "start": 136,
+        "end": 137,
+        "kind": "plain"
+      },
+      {
+        "start": 137,
+        "end": 138,
+        "kind": "punct"
+      },
+      {
+        "start": 138,
+        "end": 139,
+        "kind": "plain"
+      }
+    ]
+  }
+]

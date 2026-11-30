@@ -68,6 +68,32 @@ var languageSamples = map[string]string{
 	"tex":        "% intro\n\\section{Title}\n\\textbf{hi} $x^2 + \\alpha = 1$\n",
 	"typst":      "= Heading\n#let x = 10pt\n#set text(size: 12pt)\n$alpha + 1$\n",
 	"wgsl":       "@fragment fn fs_main() -> @location(0) vec4f { return vec4f(1.0); }\n",
+	"ada":        "-- hello\nprocedure Main is\n  N : Integer := 42;\nbegin\n  Put_Line(\"hi\");\nend Main;\n",
+	"antlr":      "grammar Expr;\n// rule\nexpr : INT ('+' INT)* ;\nINT : [0-9]+ ;\n",
+	"awk":        "BEGIN { total = 0 }\n/ok/ { total += $2 }\nEND { print total }\n",
+	"clojure":    "; sum\n(defn add [a b]\n  (let [k :ok]\n    (+ a b 1)))\n",
+	"elixir":     "# mod\ndefmodule App do\n  @doc \"hi\"\n  def run(x), do: {:ok, \"#{x}\"}\nend\n",
+	"elm":        "-- greet\nmodule Main exposing (greet)\ngreet : String -> String\ngreet name = \"hi \" ++ name\n",
+	"erlang":     "% mod\n-module(app).\n-export([run/1]).\nrun(X) -> {ok, X + 1}.\n",
+	"fortran":    "! sum\nprogram main\n  integer :: n = 42\n  print *, 'hi', n\nend program main\n",
+	"fsharp":     "// greet\nlet add (x: int) y = x + y\ntype Result = Ok of int | Error of string\n",
+	"haskell":    "-- fib\nmodule Main where\nfib :: Int -> Int\nfib 0 = 1\nfib n = n * fib (n - 1)\n",
+	"julia":      "# stats\nfunction norm(x::Vector{Float64})\n    return sqrt(sum(x .^ 2))\nend\n",
+	"lean":       "-- proof\ntheorem add_zero (n : Nat) : n + 0 = n := by\n  simp\n",
+	"lisp":       "; fact\n(defun fact (n)\n  (if (<= n 1) 1 (* n (fact (- n 1)))))\n",
+	"matlab":     "% vec\nfunction y = scale(x)\n  y = x' * 2.5;\nend\n",
+	"ocaml":      "(* sum *)\nlet rec sum = function\n  | [] -> 0\n  | x :: xs -> x + sum xs\n",
+	"pascal":     "{ demo }\nprogram Hello;\nvar n: Integer;\nbegin\n  n := 42;\n  WriteLn('hi');\nend.\n",
+	"perl":       "#!/usr/bin/env perl\nuse strict;\nmy $name = \"limn\";\nprint \"hi $name\\n\" if $name =~ /^l/i;\n",
+	"prolog":     "% family\nparent(tom, bob).\nancestor(X, Y) :- parent(X, Y).\n",
+	"rst":        "Title\n=====\n\n.. code-block:: py\n\n   x = 1\n\nSee :func:`run` and **bold**.\n",
+	"scheme":     "; square\n(define (square x)\n  (* x x))\n(display (square 7))\n",
+	"sparql":     "# query\nPREFIX foaf: <http://xmlns.com/foaf/0.1/>\nSELECT ?name WHERE { ?s foaf:name ?name } LIMIT 10\n",
+	"tcl":        "# greet\nproc greet {name} {\n    puts \"hi $name\"\n}\ngreet limn\n",
+	"thrift":     "// schema\nstruct User {\n  1: required i64 id,\n  2: optional string name,\n}\n",
+	"vb":         "' demo\nPublic Function Add(a As Integer, b As Integer) As Integer\n  Return a + b\nEnd Function\n",
+	"verilog":    "// counter\nmodule cnt(input logic clk, output logic [7:0] q);\n  always_ff @(posedge clk) q <= q + 8'd1;\nendmodule\n",
+	"vhdl":       "-- reg\nentity reg is\n  port (clk : in std_logic; q : out std_logic);\nend entity reg;\n",
 }
 
 func assertValidPartition(t *testing.T, langName, src string, toks []limn.Token) {
@@ -102,8 +128,11 @@ func assertValidPartition(t *testing.T, langName, src string, toks []limn.Token)
 func TestAllLanguagesCoverageAndInvariants(t *testing.T) {
 	reg := lang.All()
 	names := reg.Names()
-	if len(names) != 59 {
-		t.Fatalf("len(Names()) = %d, want 59: %v", len(names), names)
+	if len(names) == 0 {
+		t.Fatal("Names() returned empty list")
+	}
+	if len(names) != len(languageSamples) {
+		t.Fatalf("len(Names()) = %d, len(languageSamples) = %d", len(names), len(languageSamples))
 	}
 
 	adversarial := []string{

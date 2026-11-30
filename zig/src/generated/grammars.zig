@@ -4,6 +4,40 @@
 const engine = @import("../engine.zig");
 const vm = @import("../vm.zig");
 
+const ada_grammar: engine.Grammar = vm.makeVMGrammar(.{
+    .name = "ada",
+    .aliases = &.{ "adb", "ads" },
+    .tables = &.{
+        .{ .fold_case = true, .groups = &.{ .{ .kind = @enumFromInt(1), .words = "abort abs abstract accept access aliased all and array at begin body case constant declare delay delta digits do else elsif end entry exception exit for function generic goto if in interface is limited loop mod new not null of or others out overriding package pragma private procedure protected raise range record rem renames requeue return reverse select separate some subtype synchronized tagged task terminate then type until use when while with xor" }, .{ .kind = @enumFromInt(2), .words = "boolean character wide_character integer natural positive float long_float duration string access" }, .{ .kind = @enumFromInt(3), .words = "true false null" } } },
+    },
+    .strings = &.{ "'", "--", "...", "..", "type", "subtype", "package", "procedure", "function", "task", "protected" },
+    .masks = &.{ "))09AZ__az\x80\xff", "\x00\t\x0b&(\xff", "AZ__az\x80\xff", "09AZ__az\x80\xff", "--", "..09" },
+    .pat_code = &.{ 11, 0, 1, 0, 3, 1, 1, 0, 11, 1, 12, 0, 1, 5, 0, 0, 11, 0, 1, 0, 3, 2, 4, 3, 0, 0, 11, 1, 12, 0, 1, 10, 0, 0 },
+    .code = &.{ 10, 3, 2, 0, 1, 5, 6, 0, 0, 0, 5, 0, 16, 0, 0, 0, 12, 0, 1, 0, 4, 0, 4, 1, 1, 3, 0, 34, 5, 3, 0, 0, 12, 0, 2, 2, 3, 1, 0, 18, 3, 0, 7, 4, 2, 2, 5, 2, 2, 6, 2, 2, 7, 2, 2, 8, 2, 2, 9, 2, 2, 10, 2, 2, 1, 8, 3, 0, 2, 3, 255, 1, 8, 3, 0, 8, 3, 0, 2, 17, 7, 2, 45, 4, 1, 11, 0, 46, 5, 2, 12, 2, 1, 0, 3, 3, 1, 2, 3, 1, 4, 2, 0, 6, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 50, 2, 2, 2, 23, 1, 160, 2, 24, 2, 23, 1, 24, 2, 11, 1, 23, 10, 7, 2, 24, 4, 23, 1, 2, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 8, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 9, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5 },
+});
+
+/// Returns the ada grammar.
+pub fn ada() *const engine.Grammar {
+    return &ada_grammar;
+}
+
+const antlr_grammar: engine.Grammar = vm.makeVMGrammar(.{
+    .name = "antlr",
+    .aliases = &.{ "g4" },
+    .tables = &.{
+        .{ .fold_case = false, .groups = &.{ .{ .kind = @enumFromInt(1), .words = "catch channels finally fragment grammar import lexer locals mode options parser private protected public returns throws tokens" }, .{ .kind = @enumFromInt(3), .words = "EOF skip more popMode pushMode type channel" } } },
+    },
+    .strings = &.{ "@", "::", "#", "[", "\\", "]", "//", "/*", "*/", "...", "..", "grammar", "mode" },
+    .masks = &.{ "AZ__az\x80\xff", "09AZ__az\x80\xff", "\x00\t\x0b\\^\xff", "..09", "**//" },
+    .pat_code = &.{ 11, 0, 1, 0, 3, 0, 4, 1, 0, 0, 7, 24, 0, 1, 1, 3, 0, 4, 1, 0, 0, 8, 24, 0, 11, 1, 12, 0, 1, 9, 0, 0, 11, 0, 1, 2, 3, 0, 4, 1, 0, 0, 11, 1, 12, 0, 1, 13, 0, 0, 11, 0, 1, 3, 7, 71, 0, 7, 66, 0, 1, 4, 5, 8, 68, 0, 3, 2, 8, 54, 0, 1, 5, 11, 1, 12, 0, 1, 5, 0, 0 },
+    .code = &.{ 12, 3, 2, 0, 1, 5, 0, 0, 0, 5, 0, 32, 0, 5, 0, 50, 0, 4, 0, 4, 1, 6, 4, 0, 5, 7, 8, 3, 0, 39, 5, 2, 0, 0, 12, 0, 2, 9, 10, 1, 0, 18, 1, 0, 2, 11, 2, 2, 12, 2, 2, 0, 0, 12, 0, 1, 3, 1, 8, 3, 0, 2, 1, 255, 1, 8, 3, 0, 8, 1, 0, 2, 81, 8, 2, 46, 3, 0, 12, 2, 1, 47, 4, 1, 11, 0, 1, 6, 0, 3, 2, 0, 7, 2, 4, 5, 2, 3, 9, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 2, 1, 47, 1, 2, 2, 23, 1, 9, 2, 24, 2, 23, 1, 24, 1, 23, 2, 11, 10, 7, 2, 24, 4, 23, 1, 46, 26, 5, 1, 162, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 10, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 11, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5 },
+});
+
+/// Returns the antlr grammar.
+pub fn antlr() *const engine.Grammar {
+    return &antlr_grammar;
+}
+
 const asm_grammar: engine.Grammar = vm.makeVMGrammar(.{
     .name = "asm",
     .aliases = &.{ "s", "nasm", "assembly" },
@@ -33,6 +67,24 @@ const astro_grammar: engine.Grammar = vm.makeVMGrammar(.{
 /// Returns the astro grammar.
 pub fn astro() *const engine.Grammar {
     return &astro_grammar;
+}
+
+const awk_grammar: engine.Grammar = vm.makeVMGrammar(.{
+    .name = "awk",
+    .aliases = &.{ "gawk" },
+    .tables = &.{
+        .{ .fold_case = false, .groups = &.{ .{ .kind = @enumFromInt(1), .words = "BEGIN END BEGINFILE ENDFILE break continue delete do else exit for function getline if in next nextfile print printf return switch case default while" }, .{ .kind = @enumFromInt(3), .words = "ARGC ARGIND ARGV CONVFMT ENVIRON ERRNO FILENAME FNR FS IGNORECASE NF NR OFMT OFS ORS RLENGTH RS RSTART SUBSEP" } } },
+    },
+    .strings = &.{ "#", "/", "\\", "[", "]", "$" },
+    .masks = &.{ "**//", "\x00\t\x0b.0Z]\xff", "\x00\t\x0b\xff", "\x00\t\x0b[^\xff", "09", "AZ__az\x80\xff", "09AZ__az\x80\xff" },
+    .embeds = &.{ regex },
+    .pat_code = &.{ 11, 0, 1, 1, 11, 1, 12, 0, 1, 12, 0, 9, 17, 0, 3, 0, 0, 10, 1, 14, 0, 11, 0, 7, 73, 0, 7, 36, 0, 4, 1, 1, 0, 8, 70, 0, 7, 46, 0, 1, 2, 3, 2, 8, 70, 0, 1, 3, 7, 68, 0, 7, 61, 0, 4, 3, 1, 0, 8, 65, 0, 1, 2, 3, 2, 8, 48, 0, 1, 4, 8, 23, 0, 11, 1, 14, 0, 1, 0, 0, 5, 11, 0, 1, 1, 11, 1, 12, 0, 1, 12, 0, 0, 11, 0, 1, 5, 4, 4, 1, 0, 11, 1, 12, 0, 1, 9, 0, 0, 11, 0, 1, 5, 3, 5, 4, 6, 0, 0, 11, 1, 12, 0, 1, 9, 0, 0 },
+    .code = &.{ 11, 2, 4, 0, 4, 1, 0, 3, 8, 1, 1, 34, 5, 2, 5, 8, 1, 1, 0, 0, 5, 8, 1, 1, 93, 0, 5, 8, 1, 1, 109, 0, 1, 8, 1, 1, 2, 6, 0, 0, 0, 11, 0, 1, 1, 3, 0, 34, 5, 2, 5, 0, 93, 0, 5, 0, 109, 0, 1, 0, 2, 6, 0, 208, 5, 1, 1, 1, 1, 1, 12, 1, 1, 2, 2, 3, 4, 2, 2, 6, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 9, 1, 45, 1, 160, 2, 23, 1, 2, 1, 24, 1, 29, 2, 23, 1, 24, 1, 23, 1, 2, 1, 161, 10, 7, 2, 24, 4, 23, 1, 2, 26, 5, 1, 24, 1, 2, 1, 29, 1, 23, 1, 5, 1, 2, 26, 5, 1, 24, 1, 23, 1, 29, 1, 23, 1, 2, 128, 5, 84, 1, 0, 10, 1, 7, 2, 11, 1, 0, 12, 1, 0, 1, 2, 8, 9, 9, 2, 1, 0, 1, 3, 2, 2, 1, 0, 18, 2, 1, 0, 1, 29, 1, 9, 1, 45, 1, 160, 2, 29, 1, 2, 1, 30, 1, 24, 2, 29, 1, 30, 1, 29, 1, 2, 1, 29, 10, 7, 2, 30, 4, 29, 1, 2, 26, 5, 1, 30, 1, 2, 1, 24, 1, 29, 1, 5, 1, 2, 26, 5, 1, 30, 1, 29, 1, 24, 1, 29, 1, 2, 128, 5 },
+});
+
+/// Returns the awk grammar.
+pub fn awk() *const engine.Grammar {
+    return &awk_grammar;
 }
 
 const bash_spec: vm.VMSpec = .{
@@ -138,6 +190,23 @@ const c_grammar: engine.Grammar = vm.makeVMGrammar(.{
 /// Returns the c grammar.
 pub fn c() *const engine.Grammar {
     return &c_grammar;
+}
+
+const clojure_grammar: engine.Grammar = vm.makeVMGrammar(.{
+    .name = "clojure",
+    .aliases = &.{ "clj", "cljs", "cljc", "edn" },
+    .tables = &.{
+        .{ .fold_case = false, .groups = &.{ .{ .kind = @enumFromInt(1), .words = "def defn defn- defmacro defmulti defmethod defprotocol defrecord deftype defonce ns require import use refer fn let letfn loop recur do if if-let if-not when when-let when-not cond condp case try catch finally throw quote var set! new for doseq dotimes while with-open binding declare" }, .{ .kind = @enumFromInt(3), .words = "true false nil" } } },
+    },
+    .strings = &.{ ";", "#", "\\", "::", ":", "^", "#_", "#{", "#(", "#?@", "#?", "~@", "~" },
+    .masks = &.{ "09AZ__az\x80\xff", "AZ__az\x80\xff", "!!*+-9<?AZ__az\x80\xff" },
+    .pat_code = &.{ 11, 0, 1, 2, 7, 14, 0, 4, 0, 1, 0, 8, 15, 0, 5, 11, 1, 12, 0, 1, 5, 0, 0, 11, 0, 1, 3, 3, 1, 4, 2, 0, 0, 11, 1, 12, 0, 1, 3, 0, 0, 11, 0, 1, 4, 3, 1, 4, 2, 0, 0, 11, 1, 12, 0, 1, 3, 0, 0, 11, 0, 1, 5, 3, 1, 4, 2, 0, 0, 11, 1, 12, 0, 1, 9, 0, 0 },
+    .code = &.{ 11, 2, 4, 0, 4, 1, 0, 3, 0, 34, 5, 22, 1, 3, 0, 34, 5, 6, 5, 0, 0, 0, 5, 0, 23, 0, 5, 6, 2, 41, 0, 5, 0, 59, 0, 0, 0, 1, 0, 5, 6, 7, 8, 9, 10, 0, 0, 12, 0, 2, 11, 12, 1, 0, 0, 2, 0, 1, 8, 3, 0, 8, 2, 0, 8, 80, 9, 1, 2, 1, 12, 2, 1, 2, 2, 1, 7, 2, 4, 5, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 2, 1, 9, 1, 160, 3, 2, 1, 24, 1, 29, 1, 24, 6, 2, 10, 7, 1, 161, 1, 45, 4, 2, 1, 24, 26, 5, 1, 24, 1, 48, 1, 24, 1, 51, 1, 5, 1, 24, 26, 5, 1, 24, 1, 2, 1, 24, 1, 53, 1, 2, 128, 5, 24, 5, 10, 2, 12, 2, 1, 12, 3, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 1, 5, 6, 8, 1, 29, 1, 30, 2, 5, 1, 8, 1, 5, 1, 8, 1, 5, 12, 8, 4, 5, 1, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5 },
+});
+
+/// Returns the clojure grammar.
+pub fn clojure() *const engine.Grammar {
+    return &clojure_grammar;
 }
 
 const cmake_grammar: engine.Grammar = vm.makeVMGrammar(.{
@@ -256,6 +325,90 @@ pub fn docker() *const engine.Grammar {
     return &docker_grammar;
 }
 
+const elixir_grammar: engine.Grammar = vm.makeVMGrammar(.{
+    .name = "elixir",
+    .aliases = &.{ "ex", "exs" },
+    .tables = &.{
+        .{ .fold_case = false, .groups = &.{ .{ .kind = @enumFromInt(1), .words = "after alias and bc case catch cond def defdelegate defexception defguard defguardp defimpl defmacro defmacrop defmodule defoverridable defp defprotocol defstruct do else end fn for if import in not or quote raise receive require rescue super throw try unless unquote unquote_splicing use when with" }, .{ .kind = @enumFromInt(3), .words = "true false nil __MODULE__ __DIR__ __ENV__ __CALLER__ __STACKTRACE__" } } },
+    },
+    .strings = &.{ "~", "/", "\\", "\"", "(", "[", "{", ":", "@", "#", "\"\"\"", "'''", "...", "..", "defmodule", "defprotocol", "defimpl", "defstruct", "alias", "}", "#{" },
+    .masks = &.{ "AZaz", "\x00\t\x0b.0\xff", "\x00\t\x0b!#\xff", "0:AZ__az\x80\xff", "AZ__az\x80\xff", "!!09?Z__az\x80\xff", "09AZ__az\x80\xff", "!!09??AZ__az\x80\xff", "\"\"", "''", "..09" },
+    .pat_code = &.{ 11, 0, 1, 0, 3, 0, 7, 33, 0, 1, 1, 7, 28, 0, 7, 23, 0, 1, 2, 5, 8, 25, 0, 3, 1, 8, 11, 0, 1, 1, 8, 96, 0, 7, 60, 0, 1, 3, 7, 55, 0, 7, 50, 0, 1, 2, 5, 8, 52, 0, 3, 2, 8, 38, 0, 1, 3, 8, 96, 0, 7, 74, 0, 1, 4, 15, 40, 41, 0, 2, 3, 8, 96, 0, 7, 88, 0, 1, 5, 15, 91, 93, 0, 2, 3, 8, 96, 0, 1, 6, 15, 123, 125, 0, 2, 3, 4, 0, 0, 0, 11, 1, 12, 0, 1, 5, 0, 0, 11, 0, 1, 7, 3, 4, 4, 5, 0, 0, 11, 1, 12, 0, 1, 3, 0, 0, 11, 0, 1, 8, 3, 4, 4, 6, 0, 0, 11, 1, 12, 0, 1, 9, 0, 0, 11, 0, 27, 11, 1, 12, 0, 1, 6, 0, 0 },
+    .code = &.{ 21, 9, 2, 0, 1, 5, 0, 0, 0, 5, 6, 3, 108, 0, 5, 0, 126, 0, 4, 0, 4, 1, 9, 0, 8, 2, 5, 5, 0, 1, 10, 0, 8, 2, 6, 5, 0, 1, 11, 0, 0, 12, 0, 2, 12, 13, 1, 0, 18, 7, 0, 5, 14, 2, 2, 15, 2, 2, 16, 2, 2, 17, 2, 2, 18, 2, 2, 0, 0, 12, 0, 1, 6, 0, 0, 12, 0, 1, 19, 0, 0, 12, 0, 1, 7, 1, 8, 3, 0, 2, 7, 255, 1, 8, 3, 0, 8, 7, 0, 2, 0, 8, 2, 4, 12, 0, 1, 6, 0, 8, 3, 0, 1, 0, 1, 19, 0, 8, 3, 0, 12, 0, 1, 19, 0, 8, 3, 0, 5, 0, 1, 10, 0, 8, 2, 3, 1, 0, 1, 20, 5, 0, 144, 0, 0, 8, 3, 0, 5, 0, 1, 11, 17, 8, 4, 34, 8, 0, 5, 2, 7, 39, 9, 1, 5, 2, 8, 46, 10, 2, 12, 2, 1, 126, 0, 4, 11, 0, 0, 5, 1, 5, 1, 6, 2, 0, 7, 2, 2, 11, 1, 1, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 11, 1, 49, 1, 2, 2, 23, 1, 11, 2, 24, 2, 23, 1, 24, 1, 23, 1, 11, 1, 23, 10, 7, 1, 163, 1, 24, 4, 23, 1, 48, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 24, 1, 23, 1, 24, 1, 11, 1, 2, 128, 5, 24, 5, 12, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 13, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 17, 8, 4, 34, 8, 0, 5, 2, 7, 39, 9, 1, 5, 2, 8, 46, 10, 2, 12, 2, 1, 126, 0, 6, 11, 0, 0, 7, 1, 5, 1, 6, 2, 0, 7, 2, 2, 11, 2, 14, 9, 2, 15, 10, 1, 1, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 11, 1, 49, 1, 2, 2, 23, 1, 11, 2, 24, 2, 23, 1, 24, 1, 23, 1, 11, 1, 23, 10, 7, 1, 163, 1, 24, 4, 23, 1, 48, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 164, 1, 23, 1, 165, 1, 11, 1, 2, 128, 5, 17, 8, 4, 34, 8, 0, 5, 2, 7, 39, 9, 1, 5, 2, 8, 46, 10, 2, 12, 2, 1, 126, 0, 6, 11, 0, 0, 7, 1, 5, 1, 6, 2, 0, 7, 2, 2, 11, 2, 14, 9, 2, 16, 10, 1, 1, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 11, 1, 49, 1, 2, 2, 23, 1, 11, 2, 24, 2, 23, 1, 24, 1, 23, 1, 11, 1, 23, 10, 7, 1, 163, 1, 24, 4, 23, 1, 48, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 164, 1, 23, 1, 165, 1, 11, 1, 2, 128, 5, 2, 5, 0, 0, 34, 2, 1, 62, 1, 63, 56, 2, 1, 64, 163, 2, 2, 5, 0, 0, 35, 2, 1, 63, 3, 2, 1, 65, 52, 2, 1, 64, 163, 2, 2, 5, 1, 5, 3, 0, 0, 34, 2, 1, 29, 1, 63, 56, 2, 1, 64, 163, 2, 2, 5, 1, 5, 3, 0, 0, 35, 2, 1, 63, 3, 2, 1, 29, 52, 2, 1, 64, 163, 2 },
+});
+
+/// Returns the elixir grammar.
+pub fn elixir() *const engine.Grammar {
+    return &elixir_grammar;
+}
+
+const elm_grammar: engine.Grammar = vm.makeVMGrammar(.{
+    .name = "elm",
+    .tables = &.{
+        .{ .fold_case = false, .groups = &.{ .{ .kind = @enumFromInt(1), .words = "alias as case else exposing if import in infix infixl infixr let module of port then type where" }, .{ .kind = @enumFromInt(2), .words = "Bool Char Float Int String List Maybe Result Dict Set Array Tuple Order Never Cmd Sub Html Attribute Program" }, .{ .kind = @enumFromInt(3), .words = "True False Nothing Just Ok Err LT EQ GT" } } },
+    },
+    .strings = &.{ "'", "\\", "--", "{-", "-}", "->", "...", "..", "type", "alias" },
+    .masks = &.{ "09AZ__az\x80\xff", "\n\n''\\\\", "-->>", "..09", "--" },
+    .pat_code = &.{ 7, 48, 0, 11, 0, 1, 0, 11, 1, 12, 0, 1, 5, 0, 9, 20, 0, 1, 1, 0, 10, 0, 17, 0, 11, 0, 27, 11, 1, 12, 0, 1, 6, 0, 11, 0, 1, 0, 11, 1, 12, 0, 1, 5, 0, 8, 72, 0, 11, 0, 1, 0, 9, 58, 0, 3, 1, 0, 10, 1, 55, 0, 5, 1, 0, 11, 1, 12, 0, 1, 5, 0, 0 },
+    .code = &.{ 12, 3, 2, 0, 1, 5, 6, 0, 0, 0, 0, 0, 12, 0, 1, 0, 4, 0, 4, 1, 2, 4, 0, 7, 3, 4, 3, 0, 34, 5, 14, 3, 0, 34, 5, 2, 0, 8, 2, 2, 11, 0, 1, 5, 0, 0, 12, 0, 2, 6, 7, 1, 0, 18, 0, 0, 2, 8, 2, 2, 9, 2, 2, 1, 8, 3, 0, 2, 0, 255, 1, 8, 3, 0, 8, 0, 0, 2, 17, 9, 3, 45, 2, 2, 11, 0, 46, 3, 3, 12, 2, 1, 123, 4, 4, 12, 0, 0, 5, 2, 5, 6, 2, 1, 2, 2, 3, 7, 2, 0, 8, 1, 4, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 160, 2, 2, 2, 23, 1, 161, 2, 24, 2, 23, 1, 24, 2, 11, 1, 23, 10, 7, 2, 24, 4, 23, 1, 2, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 11, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 10, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 11, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5 },
+});
+
+/// Returns the elm grammar.
+pub fn elm() *const engine.Grammar {
+    return &elm_grammar;
+}
+
+const erlang_grammar: engine.Grammar = vm.makeVMGrammar(.{
+    .name = "erlang",
+    .aliases = &.{ "erl", "hrl" },
+    .tables = &.{
+        .{ .fold_case = false, .groups = &.{ .{ .kind = @enumFromInt(1), .words = "after and andalso band begin bnot bor bsl bsr bxor case catch cond div end fun if let maybe not of or orelse receive rem try when xor" }, .{ .kind = @enumFromInt(3), .words = "true false ok error undefined" } } },
+    },
+    .strings = &.{ "-", "$", "\\", "?", "#", "%", "...", ".." },
+    .masks = &.{ "AZ__az\x80\xff", "09AZ__az\x80\xff", "\x00\x08\x0b\x0c\x0e\x1f!\xff", "..09" },
+    .pat_code = &.{ 11, 0, 1, 0, 3, 0, 4, 1, 0, 0, 11, 1, 12, 0, 1, 1, 0, 0, 11, 0, 1, 1, 7, 31, 0, 1, 2, 5, 8, 33, 0, 3, 2, 11, 1, 12, 0, 1, 5, 0, 0, 11, 0, 1, 3, 3, 0, 4, 1, 0, 0, 11, 1, 12, 0, 1, 3, 0, 0, 11, 0, 1, 4, 3, 0, 4, 1, 0, 0, 11, 1, 12, 0, 1, 2, 0, 0 },
+    .code = &.{ 14, 3, 2, 0, 1, 5, 1, 0, 0, 5, 0, 18, 0, 5, 0, 41, 0, 5, 0, 59, 0, 3, 0, 39, 3, 2, 4, 0, 4, 1, 5, 3, 0, 34, 5, 6, 0, 0, 12, 0, 2, 6, 7, 1, 0, 2, 1, 0, 0, 0, 11, 0, 1, 0, 0, 0, 11, 0, 1, 5, 1, 8, 3, 0, 2, 1, 255, 1, 8, 3, 0, 8, 1, 0, 2, 81, 9, 2, 46, 3, 2, 12, 2, 1, 63, 0, 3, 11, 0, 2, 7, 5, 0, 4, 2, 6, 11, 2, 1, 10, 2, 0, 8, 1, 3, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 9, 1, 49, 1, 47, 1, 160, 1, 23, 1, 10, 2, 24, 2, 23, 1, 24, 1, 161, 1, 11, 1, 23, 10, 7, 2, 24, 3, 23, 1, 11, 1, 2, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 12, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 13, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5 },
+});
+
+/// Returns the erlang grammar.
+pub fn erlang() *const engine.Grammar {
+    return &erlang_grammar;
+}
+
+const fortran_grammar: engine.Grammar = vm.makeVMGrammar(.{
+    .name = "fortran",
+    .aliases = &.{ "f90", "f95", "f03", "f77" },
+    .tables = &.{
+        .{ .fold_case = true, .groups = &.{ .{ .kind = @enumFromInt(1), .words = "abstract allocatable allocate assign associate asynchronous backspace bind block call case class close common concurrent contains continue cycle data deallocate default deferred dimension do elemental else elseif elsewhere end endassociate endblock enddo endenum endforall endfunction endif endinterface endmodule endprogram endselect endsubroutine endtype endwhere entry enum enumerator equivalence error exit external final flush forall format function generic go goto if implicit import in include inout inquire intent interface intrinsic is module namelist none nopass null nullify only open operator optional out parameter pass pause pointer print private procedure program protected public pure read recursive result return rewind rewrite save select sequence stop submodule subroutine target then to type use value volatile wait where while write" }, .{ .kind = @enumFromInt(2), .words = "integer real double precision complex logical character" } } },
+    },
+    .strings = &.{ ".true.", ".false.", ".and.", ".or.", ".not.", ".eqv.", ".neqv.", ".eq.", ".ne.", ".lt.", ".le.", ".gt.", ".ge.", "!", "...", "..", "." },
+    .masks = &.{ "09AZ__az\x80\xff" },
+    .pat_code = &.{ 11, 0, 2, 0, 11, 1, 12, 0, 1, 3, 0, 0, 11, 0, 2, 1, 11, 1, 12, 0, 1, 3, 0, 0, 11, 0, 7, 34, 0, 2, 2, 8, 108, 0, 7, 42, 0, 2, 3, 8, 108, 0, 7, 50, 0, 2, 4, 8, 108, 0, 7, 58, 0, 2, 5, 8, 108, 0, 7, 66, 0, 2, 6, 8, 108, 0, 7, 74, 0, 2, 7, 8, 108, 0, 7, 82, 0, 2, 8, 8, 108, 0, 7, 90, 0, 2, 9, 8, 108, 0, 7, 98, 0, 2, 10, 8, 108, 0, 7, 106, 0, 2, 11, 8, 108, 0, 2, 12, 11, 1, 12, 0, 1, 11, 0, 0 },
+    .code = &.{ 13, 3, 2, 0, 1, 5, 0, 0, 0, 5, 0, 12, 0, 5, 0, 24, 0, 4, 0, 4, 1, 13, 3, 0, 34, 5, 3, 3, 0, 39, 5, 3, 0, 0, 12, 0, 2, 14, 15, 0, 8, 2, 1, 12, 0, 1, 16, 1, 0, 2, 0, 0, 0, 0, 11, 0, 1, 13, 1, 8, 3, 0, 2, 0, 255, 1, 8, 3, 0, 8, 0, 0, 2, 16, 9, 0, 2, 2, 4, 10, 6, 0, 1, 2, 3, 7, 8, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 160, 1, 50, 2, 2, 2, 23, 1, 51, 2, 24, 2, 23, 1, 24, 1, 23, 1, 161, 1, 23, 10, 7, 2, 24, 4, 23, 1, 2, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 11, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 12, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5 },
+});
+
+/// Returns the fortran grammar.
+pub fn fortran() *const engine.Grammar {
+    return &fortran_grammar;
+}
+
+const fsharp_grammar: engine.Grammar = vm.makeVMGrammar(.{
+    .name = "fsharp",
+    .aliases = &.{ "fs", "fsx", "fsi" },
+    .tables = &.{
+        .{ .fold_case = false, .groups = &.{ .{ .kind = @enumFromInt(1), .words = "abstract and as assert base begin class default delegate do done downcast downto elif else end exception extern finally for fun function global if in inherit inline interface internal lazy let match member module mutable namespace new not null of open or override private public rec return select static struct then to try type upcast use val void when while with yield async task seq" }, .{ .kind = @enumFromInt(2), .words = "bool byte sbyte int int16 int32 int64 uint uint16 uint32 uint64 float float32 decimal char string obj unit list array seq option result Result Option Async Task Map Set" }, .{ .kind = @enumFromInt(3), .words = "true false null None Some Ok Error" } } },
+    },
+    .strings = &.{ "@", "'", "\\", "//", "(*", "*)", "->", "...", "..", "type", "module", "namespace", "interface", "struct", "class" },
+    .masks = &.{ "09AZ__az\x80\xff", "\n\n''\\\\", "AZ__az\x80\xff", "''09AZ__az\x80\xff", "**", ">>", "..09", "//" },
+    .pat_code = &.{ 7, 48, 0, 11, 0, 1, 1, 11, 1, 12, 0, 1, 5, 0, 9, 20, 0, 1, 2, 0, 10, 0, 17, 0, 11, 0, 27, 11, 1, 12, 0, 1, 6, 0, 11, 0, 1, 1, 11, 1, 12, 0, 1, 5, 0, 8, 72, 0, 11, 0, 1, 1, 9, 58, 0, 3, 1, 0, 10, 1, 55, 0, 5, 1, 1, 11, 1, 12, 0, 1, 5, 0, 0, 11, 0, 1, 1, 3, 2, 4, 0, 0, 0, 11, 1, 12, 0, 1, 2, 0, 0 },
+    .code = &.{ 14, 3, 2, 0, 1, 3, 0, 34, 5, 23, 0, 5, 6, 0, 0, 0, 5, 6, 0, 73, 0, 0, 0, 12, 0, 1, 1, 4, 0, 4, 1, 3, 4, 0, 7, 4, 5, 3, 0, 34, 5, 12, 3, 0, 34, 5, 6, 0, 8, 2, 2, 11, 0, 1, 6, 0, 0, 12, 0, 2, 7, 8, 1, 0, 18, 3, 0, 6, 9, 2, 2, 10, 2, 2, 11, 2, 2, 12, 2, 2, 13, 2, 2, 14, 2, 2, 1, 8, 3, 0, 2, 3, 255, 1, 8, 3, 0, 8, 3, 0, 2, 17, 11, 4, 40, 4, 2, 12, 0, 45, 5, 3, 11, 0, 46, 6, 4, 12, 2, 1, 47, 7, 5, 11, 0, 0, 6, 2, 7, 8, 3, 2, 3, 4, 1, 6, 1, 9, 2, 0, 10, 1, 5, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 160, 2, 2, 2, 23, 1, 161, 1, 11, 1, 24, 2, 23, 1, 24, 3, 11, 10, 7, 2, 24, 4, 23, 1, 46, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 12, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 13, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5 },
+});
+
+/// Returns the fsharp grammar.
+pub fn fsharp() *const engine.Grammar {
+    return &fsharp_grammar;
+}
+
 const gleam_grammar: engine.Grammar = vm.makeVMGrammar(.{
     .name = "gleam",
     .tables = &.{
@@ -338,6 +491,23 @@ const groovy_grammar: engine.Grammar = vm.makeVMGrammar(.{
 /// Returns the groovy grammar.
 pub fn groovy() *const engine.Grammar {
     return &groovy_grammar;
+}
+
+const haskell_grammar: engine.Grammar = vm.makeVMGrammar(.{
+    .name = "haskell",
+    .aliases = &.{ "hs" },
+    .tables = &.{
+        .{ .fold_case = false, .groups = &.{ .{ .kind = @enumFromInt(1), .words = "as case class data default deriving do else forall foreign hiding if import in infix infixl infixr instance let mdo module newtype of proc qualified rec then type where" }, .{ .kind = @enumFromInt(2), .words = "Bool Char Double Either Float Int Integer IO Maybe Ordering Rational String Word Void Functor Applicative Monad Semigroup Monoid Foldable Traversable Eq Ord Show Read Enum Bounded Num Integral Fractional Floating" }, .{ .kind = @enumFromInt(3), .words = "True False Nothing Just Left Right LT EQ GT otherwise" } } },
+    },
+    .strings = &.{ "'", "\\", "--", "{-", "-}", "->", "...", "..", "data", "newtype", "type", "class", "instance" },
+    .masks = &.{ "09AZ__az\x80\xff", "\n\n''\\\\", "''09AZ__az\x80\xff", "-->>", "..09", "--" },
+    .pat_code = &.{ 7, 48, 0, 11, 0, 1, 0, 11, 1, 12, 0, 1, 5, 0, 9, 20, 0, 1, 1, 0, 10, 0, 17, 0, 11, 0, 27, 11, 1, 12, 0, 1, 6, 0, 11, 0, 1, 0, 11, 1, 12, 0, 1, 5, 0, 8, 72, 0, 11, 0, 1, 0, 9, 58, 0, 3, 1, 0, 10, 1, 55, 0, 5, 1, 0, 11, 1, 12, 0, 1, 5, 0, 0 },
+    .code = &.{ 11, 3, 2, 0, 1, 5, 6, 0, 0, 0, 0, 0, 12, 0, 1, 0, 4, 0, 4, 1, 2, 4, 0, 7, 3, 4, 3, 0, 34, 5, 2, 0, 8, 2, 2, 11, 0, 1, 5, 0, 0, 12, 0, 2, 6, 7, 1, 0, 18, 2, 0, 5, 8, 2, 2, 9, 2, 2, 10, 2, 2, 11, 2, 2, 12, 2, 2, 1, 8, 3, 0, 2, 2, 255, 1, 8, 3, 0, 8, 2, 0, 2, 81, 8, 3, 45, 3, 1, 11, 0, 46, 4, 2, 12, 2, 1, 123, 5, 3, 12, 0, 1, 5, 0, 4, 2, 1, 2, 2, 3, 6, 2, 0, 7, 1, 4, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 9, 2, 2, 2, 23, 1, 160, 2, 24, 2, 23, 1, 24, 2, 11, 1, 23, 10, 7, 2, 24, 4, 23, 1, 2, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 11, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 9, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 10, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5 },
+});
+
+/// Returns the haskell grammar.
+pub fn haskell() *const engine.Grammar {
+    return &haskell_grammar;
 }
 
 const hcl_grammar: engine.Grammar = vm.makeVMGrammar(.{
@@ -471,6 +641,23 @@ pub fn jsx() *const engine.Grammar {
     return &jsx_grammar;
 }
 
+const julia_grammar: engine.Grammar = vm.makeVMGrammar(.{
+    .name = "julia",
+    .aliases = &.{ "jl" },
+    .tables = &.{
+        .{ .fold_case = false, .groups = &.{ .{ .kind = @enumFromInt(1), .words = "abstract baremodule begin break catch const continue do else elseif end export finally for function global if import in isa let local macro module mutable outer primitive quote return struct try using where while" }, .{ .kind = @enumFromInt(2), .words = "Any Bool Char Float16 Float32 Float64 Int Int8 Int16 Int32 Int64 Int128 UInt UInt8 UInt16 UInt32 UInt64 UInt128 BigInt BigFloat Complex Rational String SubString Symbol Regex Vector Matrix Array Dict Set Tuple NamedTuple Pair Nothing Missing Number Real Integer AbstractFloat AbstractString AbstractArray Union Type Function Module" }, .{ .kind = @enumFromInt(3), .words = "true false nothing missing NaN Inf im pi" } } },
+    },
+    .strings = &.{ "'", "\\", ":", "@", "#", "#=", "=#", "...", "..", "struct", "module", "abstract", "primitive" },
+    .masks = &.{ "))09AZ]]__az}}\x80\xff", "\n\n''\\\\", "0:AZ__az\x80\xff", "AZ__az\x80\xff", "09AZ__az\x80\xff", "!!09AZ__az\x80\xff", "..09" },
+    .pat_code = &.{ 7, 48, 0, 11, 0, 1, 0, 11, 1, 12, 0, 1, 5, 0, 9, 20, 0, 1, 1, 0, 10, 0, 17, 0, 11, 0, 27, 11, 1, 12, 0, 1, 6, 0, 11, 0, 1, 0, 11, 1, 12, 0, 1, 5, 0, 8, 72, 0, 11, 0, 1, 0, 9, 58, 0, 3, 1, 0, 10, 1, 55, 0, 5, 1, 0, 11, 1, 12, 0, 1, 5, 0, 0, 11, 0, 1, 2, 3, 3, 4, 4, 0, 0, 11, 1, 12, 0, 1, 3, 0, 0, 11, 0, 1, 3, 3, 3, 4, 4, 0, 0, 11, 1, 12, 0, 1, 9, 0, 0 },
+    .code = &.{ 15, 3, 2, 0, 1, 5, 6, 0, 0, 0, 5, 6, 2, 73, 0, 0, 0, 11, 0, 1, 0, 5, 0, 91, 0, 4, 0, 4, 1, 4, 4, 0, 7, 5, 6, 3, 0, 34, 5, 14, 3, 0, 34, 5, 6, 3, 0, 96, 5, 6, 0, 0, 12, 0, 2, 7, 8, 1, 0, 18, 5, 0, 4, 9, 2, 2, 10, 2, 2, 11, 2, 2, 12, 2, 2, 0, 0, 12, 0, 1, 2, 1, 8, 3, 0, 2, 5, 255, 1, 8, 3, 0, 8, 5, 0, 2, 81, 11, 1, 46, 6, 3, 12, 2, 1, 1, 9, 0, 5, 2, 7, 8, 2, 5, 6, 2, 1, 3, 2, 0, 10, 2, 2, 12, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 160, 1, 161, 1, 2, 2, 23, 1, 162, 2, 24, 2, 23, 1, 24, 1, 23, 1, 11, 1, 23, 10, 7, 1, 164, 1, 24, 4, 23, 1, 49, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 9, 26, 5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 13, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 14, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5 },
+});
+
+/// Returns the julia grammar.
+pub fn julia() *const engine.Grammar {
+    return &julia_grammar;
+}
+
 const kt_grammar: engine.Grammar = vm.makeVMGrammar(.{
     .name = "kt",
     .aliases = &.{ "kotlin", "kts" },
@@ -486,6 +673,40 @@ const kt_grammar: engine.Grammar = vm.makeVMGrammar(.{
 /// Returns the kt grammar.
 pub fn kt() *const engine.Grammar {
     return &kt_grammar;
+}
+
+const lean_grammar: engine.Grammar = vm.makeVMGrammar(.{
+    .name = "lean",
+    .aliases = &.{ "lean4" },
+    .tables = &.{
+        .{ .fold_case = false, .groups = &.{ .{ .kind = @enumFromInt(1), .words = "abbrev attribute axiom by calc class coinductive def deriving do else end example extends for fun have if import in inductive infix infixl infixr instance lemma let macro match mutual namespace noncomputable notation open partial postfix prefix private protected rec return section set_option show structure syntax tactic theorem try universe variable where with" }, .{ .kind = @enumFromInt(2), .words = "Bool Char Float Int IO List Nat Option Prop Result Sort String Subtype Type Unit UInt8 UInt16 UInt32 UInt64 USize Fin Array Except StateM" }, .{ .kind = @enumFromInt(3), .words = "true false none some ok error sorry trivial rfl" } } },
+    },
+    .strings = &.{ "'", "\\", "--", "/-", "-/", "->", "...", "..", "structure", "inductive", "class" },
+    .masks = &.{ "09AZ__az\x80\xff", "\n\n''\\\\", "!!''09??AZ__az\x80\xff", "-->>", "..09", "--" },
+    .pat_code = &.{ 7, 48, 0, 11, 0, 1, 0, 11, 1, 12, 0, 1, 5, 0, 9, 20, 0, 1, 1, 0, 10, 0, 17, 0, 11, 0, 27, 11, 1, 12, 0, 1, 6, 0, 11, 0, 1, 0, 11, 1, 12, 0, 1, 5, 0, 8, 72, 0, 11, 0, 1, 0, 9, 58, 0, 3, 1, 0, 10, 1, 55, 0, 5, 1, 0, 11, 1, 12, 0, 1, 5, 0, 0 },
+    .code = &.{ 11, 3, 2, 0, 1, 5, 6, 0, 0, 0, 0, 0, 12, 0, 1, 0, 4, 0, 4, 1, 2, 4, 0, 7, 3, 4, 3, 0, 34, 5, 6, 0, 8, 2, 2, 11, 0, 1, 5, 0, 0, 12, 0, 2, 6, 7, 1, 0, 18, 2, 0, 3, 8, 2, 2, 9, 2, 2, 10, 2, 2, 1, 8, 3, 0, 2, 2, 255, 1, 8, 3, 0, 8, 2, 0, 2, 81, 8, 3, 45, 3, 1, 11, 0, 46, 4, 2, 12, 2, 1, 47, 5, 3, 11, 0, 1, 5, 0, 4, 2, 1, 2, 2, 3, 6, 2, 0, 7, 1, 4, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 9, 2, 2, 2, 23, 1, 160, 2, 24, 2, 23, 1, 24, 3, 11, 10, 7, 2, 24, 4, 23, 1, 2, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 9, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 10, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5 },
+});
+
+/// Returns the lean grammar.
+pub fn lean() *const engine.Grammar {
+    return &lean_grammar;
+}
+
+const lisp_grammar: engine.Grammar = vm.makeVMGrammar(.{
+    .name = "lisp",
+    .aliases = &.{ "common-lisp", "cl", "el", "elisp" },
+    .tables = &.{
+        .{ .fold_case = true, .groups = &.{ .{ .kind = @enumFromInt(1), .words = "defun defmacro defvar defparameter defconstant defstruct defclass defgeneric defmethod defpackage in-package lambda let let* flet labels macrolet if when unless cond case ecase typecase progn prog1 prog2 block return return-from tagbody go loop do do* dolist dotimes setq setf psetf quote function values multiple-value-bind handler-case unwind-protect eval-when declare require provide" }, .{ .kind = @enumFromInt(3), .words = "t nil" } } },
+    },
+    .strings = &.{ ";", "#|", "|#", "#\\", ":", "#'", "#(", ",@", "," },
+    .masks = &.{ "09AZ__az\x80\xff", "!!*+--/9<?AZ__az\x80\xff", "AZ__az\x80\xff" },
+    .pat_code = &.{ 11, 0, 1, 3, 7, 14, 0, 4, 0, 1, 0, 8, 15, 0, 5, 11, 1, 12, 0, 1, 5, 0, 0, 11, 0, 1, 4, 3, 2, 4, 1, 0, 0, 11, 1, 12, 0, 1, 3, 0, 0 },
+    .code = &.{ 9, 2, 4, 0, 4, 1, 0, 4, 0, 7, 1, 2, 3, 0, 34, 5, 6, 5, 0, 0, 0, 5, 6, 1, 23, 0, 0, 0, 12, 0, 3, 5, 6, 5, 0, 0, 12, 0, 2, 7, 8, 1, 0, 0, 1, 0, 1, 8, 3, 0, 8, 1, 0, 8, 80, 7, 1, 2, 1, 12, 2, 1, 1, 3, 1, 3, 5, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 2, 1, 9, 1, 160, 3, 2, 1, 24, 1, 29, 1, 24, 2, 2, 1, 51, 3, 2, 10, 7, 1, 49, 1, 45, 5, 2, 26, 5, 4, 2, 1, 5, 1, 24, 26, 5, 5, 2, 128, 5, 24, 5, 8, 2, 12, 2, 1, 12, 3, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 1, 5, 6, 8, 1, 29, 1, 30, 2, 5, 1, 8, 1, 5, 1, 8, 1, 5, 12, 8, 4, 5, 1, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5 },
+});
+
+/// Returns the lisp grammar.
+pub fn lisp() *const engine.Grammar {
+    return &lisp_grammar;
 }
 
 const log_grammar: engine.Grammar = vm.makeVMGrammar(.{
@@ -537,6 +758,22 @@ const make_grammar: engine.Grammar = vm.makeVMGrammar(.{
 /// Returns the make grammar.
 pub fn make() *const engine.Grammar {
     return &make_grammar;
+}
+
+const matlab_grammar: engine.Grammar = vm.makeVMGrammar(.{
+    .name = "matlab",
+    .aliases = &.{ "octave" },
+    .tables = &.{
+        .{ .fold_case = false, .groups = &.{ .{ .kind = @enumFromInt(1), .words = "arguments break case catch classdef continue else elseif end enumeration events for function global if methods otherwise parfor persistent properties return spmd switch try while" }, .{ .kind = @enumFromInt(2), .words = "double single int8 int16 int32 int64 uint8 uint16 uint32 uint64 logical char string cell struct table categorical function_handle" }, .{ .kind = @enumFromInt(3), .words = "true false pi inf Inf nan NaN eps i j" } } },
+    },
+    .strings = &.{ "'", "%", "%{", "%}", "...", "..", "classdef" },
+    .masks = &.{ "''))..09AZ]]__az}}\x80\xff", "09AZ__az\x80\xff", "..09" },
+    .code = &.{ 11, 3, 2, 0, 1, 3, 6, 0, 39, 5, 3, 0, 0, 11, 0, 1, 0, 4, 0, 4, 1, 1, 4, 0, 5, 2, 3, 3, 0, 34, 5, 3, 0, 0, 12, 0, 2, 4, 5, 1, 0, 18, 1, 0, 1, 6, 2, 2, 0, 0, 11, 0, 1, 1, 1, 8, 3, 0, 2, 1, 255, 1, 8, 3, 0, 8, 1, 0, 2, 17, 7, 1, 46, 2, 2, 12, 2, 1, 0, 3, 3, 3, 4, 8, 2, 1, 2, 2, 0, 6, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 50, 2, 2, 1, 160, 1, 23, 1, 161, 2, 24, 2, 23, 1, 24, 1, 23, 1, 11, 1, 23, 10, 7, 2, 24, 4, 23, 1, 2, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 9, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 10, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5 },
+});
+
+/// Returns the matlab grammar.
+pub fn matlab() *const engine.Grammar {
+    return &matlab_grammar;
 }
 
 const md_grammar: engine.Grammar = vm.makeVMGrammar(.{
@@ -605,6 +842,58 @@ pub fn nix() *const engine.Grammar {
     return &nix_grammar;
 }
 
+const ocaml_grammar: engine.Grammar = vm.makeVMGrammar(.{
+    .name = "ocaml",
+    .aliases = &.{ "ml", "mli" },
+    .tables = &.{
+        .{ .fold_case = false, .groups = &.{ .{ .kind = @enumFromInt(1), .words = "and as assert asr begin class constraint do done downto else end exception external for fun function functor if in include inherit initializer land lazy let lor lsl lsr lxor match method mod module mutable new nonrec object of open or private rec sig struct then to try type val virtual when while with" }, .{ .kind = @enumFromInt(2), .words = "int float bool char string bytes unit list array option result exn ref seq format" }, .{ .kind = @enumFromInt(3), .words = "true false None Some Ok Error" } } },
+    },
+    .strings = &.{ "'", "\\", "`", "(*", "*)", "->", "...", "..", "type", "module", "exception", "class" },
+    .masks = &.{ "09AZ__az\x80\xff", "\n\n''\\\\", "AZ__az\x80\xff", "''09AZ__az\x80\xff", "**", ">>", "..09" },
+    .pat_code = &.{ 7, 48, 0, 11, 0, 1, 0, 11, 1, 12, 0, 1, 5, 0, 9, 20, 0, 1, 1, 0, 10, 0, 17, 0, 11, 0, 27, 11, 1, 12, 0, 1, 6, 0, 11, 0, 1, 0, 11, 1, 12, 0, 1, 5, 0, 8, 72, 0, 11, 0, 1, 0, 9, 58, 0, 3, 1, 0, 10, 1, 55, 0, 5, 1, 0, 11, 1, 12, 0, 1, 5, 0, 0, 11, 0, 1, 0, 3, 2, 4, 0, 0, 0, 11, 1, 12, 0, 1, 2, 0, 0, 11, 0, 1, 2, 3, 2, 4, 0, 0, 0, 11, 1, 12, 0, 1, 3, 0, 0 },
+    .code = &.{ 12, 3, 2, 0, 1, 5, 6, 0, 0, 0, 5, 6, 0, 73, 0, 5, 0, 91, 0, 0, 0, 12, 0, 1, 0, 4, 0, 7, 3, 4, 3, 0, 34, 5, 6, 0, 8, 2, 2, 11, 0, 1, 5, 0, 0, 12, 0, 2, 6, 7, 1, 0, 18, 3, 0, 4, 8, 2, 2, 9, 2, 2, 10, 2, 2, 11, 2, 2, 1, 8, 3, 0, 2, 3, 255, 1, 8, 3, 0, 8, 3, 0, 2, 81, 9, 3, 40, 4, 1, 12, 0, 45, 5, 2, 11, 0, 46, 6, 3, 12, 2, 1, 1, 6, 0, 4, 3, 1, 2, 4, 1, 5, 1, 7, 2, 0, 8, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 9, 2, 2, 2, 23, 1, 160, 1, 11, 1, 24, 2, 23, 1, 24, 2, 11, 1, 23, 10, 7, 2, 24, 4, 23, 1, 2, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 48, 26, 5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 10, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 11, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5 },
+});
+
+/// Returns the ocaml grammar.
+pub fn ocaml() *const engine.Grammar {
+    return &ocaml_grammar;
+}
+
+const pascal_grammar: engine.Grammar = vm.makeVMGrammar(.{
+    .name = "pascal",
+    .aliases = &.{ "pas", "delphi", "dpr" },
+    .tables = &.{
+        .{ .fold_case = true, .groups = &.{ .{ .kind = @enumFromInt(1), .words = "and array as asm begin case class const constructor destructor dispinterface div do downto else end except exports file finalization finally for function goto if implementation in inherited initialization inline interface is label library mod nil not object of on or out packed procedure program property raise record repeat resourcestring set shl shr string then threadvar to try type unit until uses var while with xor private protected public published override virtual abstract static overload reintroduce external forward" }, .{ .kind = @enumFromInt(2), .words = "boolean byte shortint smallint integer longint int64 word cardinal uint64 single double extended currency char ansichar widechar string shortstring ansistring widestring pointer variant" }, .{ .kind = @enumFromInt(3), .words = "true false nil self result" } } },
+    },
+    .strings = &.{ "{$", "}", "{", "$", "#", "//", "(*", "*)", "...", "..", "program", "unit", "class", "record", "interface", "object" },
+    .masks = &.{ "09AFaf", "09", "09AZ__az\x80\xff", "**", "..09", "//" },
+    .pat_code = &.{ 11, 0, 1, 0, 16, 1, 4, 2, 11, 1, 12, 0, 1, 9, 0, 0, 11, 0, 1, 3, 4, 0, 1, 0, 11, 1, 12, 0, 1, 4, 0, 0, 11, 0, 1, 4, 4, 1, 1, 0, 11, 1, 12, 0, 1, 5, 0, 0 },
+    .code = &.{ 13, 3, 2, 0, 1, 5, 0, 0, 0, 4, 0, 5, 2, 1, 5, 0, 16, 0, 5, 0, 32, 0, 4, 0, 4, 1, 5, 4, 0, 5, 6, 7, 3, 0, 39, 5, 3, 0, 0, 12, 0, 2, 8, 9, 1, 0, 18, 2, 0, 6, 10, 2, 2, 11, 2, 2, 12, 2, 2, 13, 2, 2, 14, 2, 2, 15, 2, 2, 0, 0, 12, 0, 1, 2, 1, 8, 3, 0, 2, 2, 255, 1, 8, 3, 0, 8, 2, 0, 2, 17, 9, 3, 40, 3, 0, 12, 0, 46, 4, 1, 12, 2, 1, 47, 5, 2, 11, 0, 0, 4, 1, 6, 2, 0, 8, 1, 5, 3, 1, 2, 10, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 2, 1, 49, 1, 48, 2, 23, 1, 52, 1, 11, 1, 24, 2, 23, 1, 24, 1, 23, 2, 11, 10, 7, 2, 24, 4, 23, 1, 2, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 163, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 11, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 12, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5 },
+});
+
+/// Returns the pascal grammar.
+pub fn pascal() *const engine.Grammar {
+    return &pascal_grammar;
+}
+
+const perl_grammar: engine.Grammar = vm.makeVMGrammar(.{
+    .name = "perl",
+    .aliases = &.{ "pl", "pm" },
+    .tables = &.{
+        .{ .fold_case = false, .groups = &.{ .{ .kind = @enumFromInt(1), .words = "BEGIN CHECK END INIT UNITCHECK and cmp continue default do else elsif eq eval for foreach given goto grep gt ge if last le local lt map my ne next no or our package print redo ref require return say state sub unless until use wantarray when while xor die warn defined undef bless tie untie shift unshift push pop splice keys values each delete exists" }, .{ .kind = @enumFromInt(3), .words = "__FILE__ __LINE__ __PACKAGE__ __SUB__ __END__ __DATA__ ARGV STDIN STDOUT STDERR" } } },
+    },
+    .strings = &.{ "=", "\n=cut", "#", "/", "*", "\\", "[", "]", "$", "@", "%", "->", "::", "=>", "return", "if", "unless", "elsif", "while", "until", "and", "or", "not", "xor", "print", "say", "die", "warn", "grep", "map", "split" },
+    .masks = &.{ "AZaz", "\x00\t\x0b\xff", "\x00\t\x0b.0Z]\xff", "\x00\t\x0b[^\xff", "aacdggiilpssuuxx", "09", "!!$$&'++./?@\\\\^`", "AZ__az\x80\xff", "0:AZ__az\x80\xff", "09AZ__az\x80\xff", ">>", "::" },
+    .embeds = &.{ regex },
+    .pat_code = &.{ 11, 0, 1, 0, 3, 0, 16, 1, 4, 2, 4, 1, 0, 0, 11, 1, 12, 0, 1, 7, 0, 0, 11, 0, 1, 3, 11, 1, 12, 0, 1, 12, 0, 9, 39, 0, 1, 4, 0, 10, 1, 36, 0, 11, 0, 7, 95, 0, 7, 58, 0, 4, 2, 1, 0, 8, 92, 0, 7, 68, 0, 1, 5, 3, 1, 8, 92, 0, 1, 6, 7, 90, 0, 7, 83, 0, 4, 3, 1, 0, 8, 87, 0, 1, 5, 3, 1, 8, 70, 0, 1, 7, 8, 45, 0, 11, 1, 14, 0, 1, 0, 0, 5, 11, 0, 1, 3, 11, 1, 12, 0, 1, 12, 0, 11, 0, 4, 4, 0, 0, 11, 1, 12, 0, 1, 1, 0, 0, 11, 0, 1, 8, 7, 142, 0, 4, 5, 1, 0, 8, 144, 0, 3, 6, 11, 1, 12, 0, 1, 9, 0, 0, 11, 0, 1, 8, 3, 7, 4, 8, 0, 0, 11, 1, 12, 0, 1, 9, 0, 0, 11, 0, 1, 9, 3, 7, 4, 8, 0, 0, 11, 1, 12, 0, 1, 9, 0, 0, 11, 0, 1, 10, 3, 7, 4, 8, 0, 0, 11, 1, 12, 0, 1, 9, 0, 0 },
+    .code = &.{ 29, 2, 5, 9, 1, 1, 0, 0, 4, 0, 4, 1, 2, 3, 8, 1, 1, 34, 5, 6, 3, 8, 1, 1, 39, 5, 6, 3, 8, 1, 1, 96, 5, 6, 5, 8, 1, 1, 22, 0, 5, 8, 1, 1, 128, 0, 5, 8, 1, 1, 152, 0, 5, 8, 1, 1, 170, 0, 5, 8, 1, 1, 188, 0, 0, 0, 11, 0, 1, 11, 0, 0, 11, 0, 1, 12, 0, 0, 11, 0, 1, 13, 1, 8, 1, 1, 18, 9, 0, 17, 14, 0, 15, 0, 16, 0, 17, 0, 18, 0, 19, 0, 20, 0, 21, 0, 22, 0, 23, 0, 24, 0, 25, 0, 26, 0, 27, 0, 28, 0, 29, 0, 30, 0, 0, 0, 11, 0, 1, 3, 0, 0, 11, 0, 1, 0, 5, 1, 0, 0, 3, 0, 34, 5, 6, 3, 0, 39, 5, 6, 3, 0, 96, 5, 6, 5, 0, 128, 0, 5, 0, 152, 0, 5, 0, 170, 0, 5, 0, 188, 0, 0, 8, 1, 0, 11, 0, 1, 11, 0, 8, 1, 0, 11, 0, 1, 12, 0, 8, 1, 0, 11, 0, 1, 13, 1, 0, 18, 9, 0, 17, 14, 1, 0, 15, 1, 0, 16, 1, 0, 17, 1, 0, 18, 1, 0, 19, 1, 0, 20, 1, 0, 21, 1, 0, 22, 1, 0, 23, 1, 0, 24, 1, 0, 25, 1, 0, 26, 1, 0, 27, 1, 0, 28, 1, 0, 29, 1, 0, 30, 1, 0, 0, 8, 1, 0, 11, 0, 1, 0, 209, 13, 3, 37, 7, 1, 11, 0, 45, 10, 2, 11, 0, 58, 11, 4, 12, 0, 2, 2, 3, 1, 1, 1, 12, 1, 1, 6, 2, 6, 7, 1, 9, 1, 10, 2, 5, 14, 1, 11, 3, 0, 12, 15, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 9, 1, 46, 1, 160, 1, 11, 1, 23, 1, 10, 1, 24, 1, 29, 2, 23, 1, 24, 1, 11, 1, 2, 1, 163, 10, 7, 1, 11, 1, 24, 1, 23, 1, 165, 2, 23, 1, 53, 26, 5, 1, 24, 1, 2, 1, 29, 1, 23, 1, 5, 1, 49, 26, 5, 1, 24, 1, 23, 1, 29, 1, 23, 1, 2, 128, 5, 85, 1, 0, 27, 3, 37, 7, 1, 11, 1, 0, 45, 10, 2, 11, 1, 0, 58, 11, 3, 12, 1, 0, 2, 17, 18, 2, 11, 1, 0, 12, 1, 0, 5, 2, 20, 21, 1, 23, 1, 24, 1, 25, 3, 16, 26, 28, 9, 2, 1, 0, 1, 3, 2, 2, 1, 0, 18, 2, 1, 0, 1, 29, 1, 9, 1, 46, 1, 160, 1, 11, 1, 29, 1, 10, 1, 30, 1, 24, 2, 29, 1, 30, 1, 11, 1, 2, 1, 29, 10, 7, 1, 11, 1, 30, 1, 29, 1, 164, 2, 29, 1, 67, 26, 5, 1, 30, 1, 2, 1, 24, 1, 29, 1, 5, 1, 64, 26, 5, 1, 30, 1, 29, 1, 24, 1, 29, 1, 2, 128, 5 },
+});
+
+/// Returns the perl grammar.
+pub fn perl() *const engine.Grammar {
+    return &perl_grammar;
+}
+
 const php_grammar: engine.Grammar = vm.makeVMGrammar(.{
     .name = "php",
     .tables = &.{
@@ -666,6 +955,23 @@ const prisma_grammar: engine.Grammar = vm.makeVMGrammar(.{
 /// Returns the prisma grammar.
 pub fn prisma() *const engine.Grammar {
     return &prisma_grammar;
+}
+
+const prolog_grammar: engine.Grammar = vm.makeVMGrammar(.{
+    .name = "prolog",
+    .aliases = &.{ "plg", "pro" },
+    .tables = &.{
+        .{ .fold_case = false, .groups = &.{ .{ .kind = @enumFromInt(1), .words = "is mod rem div rdiv xor not dynamic multifile discontiguous module use_module ensure_loaded meta_predicate initialization op" }, .{ .kind = @enumFromInt(3), .words = "true false fail repeat nl" } } },
+    },
+    .strings = &.{ "%", "/*", "*/", ":-", "?-", "-->", "->", "\\+", "\\==", "\\=", "=@=", "=..", "=:=", "=\\=", "|", "!" },
+    .masks = &.{ "AZ__", "09AZ__az\x80\xff", "-->>", "**", "..::@@\\\\", "--" },
+    .pat_code = &.{ 11, 0, 3, 0, 4, 1, 0, 0, 11, 1, 12, 0, 1, 9, 0, 0 },
+    .code = &.{ 16, 1, 4, 0, 4, 1, 0, 4, 0, 5, 1, 2, 3, 0, 34, 5, 2, 3, 0, 39, 3, 2, 0, 0, 1, 0, 1, 3, 0, 0, 1, 0, 1, 4, 0, 0, 1, 0, 2, 5, 6, 0, 0, 1, 0, 3, 7, 8, 9, 0, 0, 1, 0, 4, 10, 11, 12, 13, 5, 0, 0, 0, 1, 0, 2, 1, 0, 0, 0, 12, 0, 1, 14, 0, 0, 12, 0, 1, 15, 0, 0, 11, 0, 1, 0, 0, 0, 11, 0, 1, 14, 0, 0, 11, 0, 1, 15, 81, 10, 4, 45, 2, 2, 11, 0, 47, 3, 3, 11, 0, 61, 4, 4, 11, 0, 63, 5, 5, 11, 0, 2, 2, 3, 0, 8, 2, 12, 15, 2, 0, 13, 1, 6, 1, 1, 1, 8, 1, 5, 2, 9, 10, 2, 11, 14, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 160, 1, 9, 2, 2, 1, 161, 1, 23, 1, 10, 2, 24, 2, 23, 1, 24, 1, 11, 1, 24, 1, 11, 10, 7, 1, 49, 1, 24, 1, 23, 1, 11, 1, 23, 1, 11, 1, 2, 26, 166, 1, 24, 1, 52, 1, 24, 1, 23, 1, 166, 1, 2, 26, 5, 1, 24, 1, 167, 1, 24, 1, 23, 1, 2, 128, 5 },
+});
+
+/// Returns the prolog grammar.
+pub fn prolog() *const engine.Grammar {
+    return &prolog_grammar;
 }
 
 const proto_grammar: engine.Grammar = vm.makeVMGrammar(.{
@@ -758,12 +1064,26 @@ const rs_grammar: engine.Grammar = vm.makeVMGrammar(.{
     .strings = &.{ "#", "!", "[", "br", "\"", "cr", "r", "b", "c", "r#", "b'", "\\", "'", "//", "/*", "*/", "->", "...", "..", "struct", "enum", "trait", "type", "impl", "::", "<", "(" },
     .masks = &.{ "##", "AZ__az\x80\xff", "09AZ__az\x80\xff", "\n\n''\\\\", "\t\n\r\r  ==", "\n\n;;{{}}", "\t\t  ", "::<<", "\"#''rr", ">>", "..09", "**//" },
     .pat_code = &.{ 11, 0, 1, 0, 7, 12, 0, 1, 1, 8, 12, 0, 1, 2, 15, 91, 93, 1, 2, 3, 11, 1, 12, 0, 1, 9, 0, 0, 11, 2, 1, 3, 11, 0, 4, 0, 1, 0, 11, 1, 1, 4, 18, 0, 1, 34, 0, 4, 5, 11, 3, 12, 2, 3, 5, 0, 0, 11, 2, 1, 5, 11, 0, 4, 0, 1, 0, 11, 1, 1, 4, 18, 0, 1, 34, 0, 4, 5, 11, 3, 12, 2, 3, 5, 0, 0, 11, 2, 1, 6, 11, 0, 4, 0, 1, 0, 11, 1, 1, 4, 18, 0, 1, 34, 0, 4, 5, 11, 3, 12, 2, 3, 5, 0, 0, 1, 9, 3, 1, 4, 2, 0, 0, 0, 7, 172, 0, 11, 0, 1, 10, 11, 1, 12, 0, 1, 5, 0, 9, 144, 0, 1, 11, 0, 10, 0, 141, 0, 11, 0, 27, 11, 1, 12, 0, 1, 6, 0, 11, 0, 1, 12, 11, 1, 12, 0, 1, 5, 0, 8, 196, 0, 11, 0, 1, 10, 9, 182, 0, 3, 3, 0, 10, 1, 179, 0, 5, 1, 12, 11, 1, 12, 0, 1, 5, 0, 0, 7, 245, 0, 11, 4, 1, 12, 11, 5, 12, 4, 5, 5, 0, 9, 217, 0, 1, 11, 0, 10, 0, 214, 0, 11, 4, 27, 11, 5, 12, 4, 5, 6, 0, 11, 4, 1, 12, 11, 5, 12, 4, 5, 5, 0, 8, 43, 1, 7, 19, 1, 11, 4, 1, 12, 9, 2, 1, 3, 3, 0, 10, 1, 255, 0, 5, 1, 12, 11, 5, 12, 4, 5, 5, 0, 8, 43, 1, 11, 0, 1, 12, 11, 1, 3, 1, 4, 2, 0, 0, 11, 2, 11, 3, 13, 0, 3, 1, 2, 0, 2, 0, 0, 23, 128, 0, 7, 55, 1, 1, 24, 8, 55, 1, 1, 25, 9, 63, 1, 3, 4, 0, 10, 1, 60, 1, 15, 60, 62, 6, 5, 0, 1, 4, 6, 0, 0, 1, 26, 0 },
-    .code = &.{ 22, 3, 2, 0, 1, 5, 0, 0, 0, 5, 0, 28, 0, 5, 0, 57, 0, 5, 0, 86, 0, 3, 0, 34, 5, 20, 3, 3, 0, 34, 5, 20, 5, 3, 0, 34, 5, 20, 6, 3, 0, 34, 5, 22, 7, 3, 0, 34, 5, 22, 8, 5, 0, 115, 0, 5, 0, 124, 0, 5, 0, 197, 0, 0, 0, 12, 0, 1, 12, 4, 0, 4, 1, 13, 4, 0, 7, 14, 15, 3, 0, 34, 5, 6, 0, 8, 2, 2, 11, 0, 1, 16, 0, 0, 12, 0, 2, 17, 18, 1, 0, 86, 2, 1, 5, 19, 2, 2, 20, 2, 2, 21, 2, 2, 22, 2, 2, 23, 2, 2, 34, 255, 7, 44, 1, 1, 8, 3, 0, 66, 2, 255, 34, 255, 7, 44, 1, 1, 8, 3, 0, 8, 2, 1, 2, 113, 19, 8, 3, 98, 4, 99, 5, 114, 6, 3, 45, 9, 1, 11, 0, 46, 10, 2, 12, 2, 1, 47, 11, 3, 11, 0, 1, 16, 0, 7, 2, 12, 13, 1, 17, 2, 0, 18, 2, 14, 15, 5, 2, 5, 8, 11, 19, 4, 3, 6, 9, 19, 4, 4, 7, 10, 19, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 9, 1, 46, 1, 2, 2, 23, 1, 160, 2, 24, 2, 23, 1, 24, 3, 11, 10, 7, 2, 24, 4, 23, 1, 2, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 1, 5, 2, 6, 14, 5, 1, 6, 8, 5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 20, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 21, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5 },
+    .code = &.{ 22, 3, 2, 0, 1, 5, 0, 0, 0, 5, 0, 28, 0, 5, 0, 57, 0, 5, 0, 86, 0, 3, 0, 34, 5, 20, 3, 3, 0, 34, 5, 20, 5, 3, 0, 34, 5, 20, 6, 3, 0, 34, 5, 22, 7, 3, 0, 34, 5, 22, 8, 5, 0, 115, 0, 5, 0, 124, 0, 5, 0, 197, 0, 0, 0, 12, 0, 1, 12, 4, 0, 4, 1, 13, 4, 0, 7, 14, 15, 3, 0, 34, 5, 6, 0, 8, 2, 2, 11, 0, 1, 16, 0, 0, 12, 0, 2, 17, 18, 1, 0, 86, 2, 1, 5, 19, 2, 2, 20, 2, 2, 21, 2, 2, 22, 2, 2, 23, 2, 2, 34, 255, 7, 44, 1, 1, 8, 3, 0, 66, 2, 255, 34, 255, 7, 44, 1, 1, 8, 3, 0, 8, 2, 1, 2, 113, 19, 8, 3, 98, 4, 99, 5, 114, 6, 3, 45, 9, 1, 11, 0, 46, 10, 2, 12, 2, 1, 47, 11, 3, 11, 0, 1, 16, 0, 7, 2, 12, 13, 1, 17, 2, 0, 18, 2, 14, 15, 5, 2, 5, 8, 11, 19, 4, 3, 6, 9, 19, 4, 4, 7, 10, 19, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 9, 1, 46, 1, 2, 2, 23, 1, 160, 2, 24, 2, 23, 1, 24, 3, 11, 10, 7, 2, 24, 5, 23, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 1, 5, 2, 6, 14, 5, 1, 6, 8, 5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 20, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 21, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5 },
 });
 
 /// Returns the rs grammar.
 pub fn rs() *const engine.Grammar {
     return &rs_grammar;
+}
+
+const rst_grammar: engine.Grammar = vm.makeVMGrammar(.{
+    .name = "rst",
+    .aliases = &.{ "restructuredtext" },
+    .strings = &.{ ".. ", "::", ":", "-", "*", "+", "\\", "``", "`", "**", "_", "|" },
+    .masks = &.{ "AZ__az\x80\xff", "--09AZ__az\x80\xff", "\t\t  ", "\x00\t\x0b\xff", "==", "--", "~~", "^^", "++", "##", "\"\"", "''", "``", "**", "..", "\x00\t\x0b9;\xff", "  ", "\x00\t\x0b_a\xff", "\t\n  **", "09AZ__az\x80\xff", "\x00\t\x0b)+\xff", "\x00\t\x0b{}\xff" },
+    .pat_code = &.{ 11, 0, 1, 0, 11, 1, 12, 0, 1, 12, 0, 11, 0, 3, 0, 4, 1, 0, 0, 11, 1, 12, 0, 1, 1, 0, 11, 0, 1, 1, 11, 1, 12, 0, 1, 12, 0, 7, 60, 0, 4, 2, 1, 0, 11, 0, 4, 3, 0, 0, 11, 1, 12, 0, 1, 2, 0, 8, 60, 0, 0, 11, 0, 7, 79, 0, 4, 4, 3, 0, 4, 2, 0, 0, 6, 1, 8, 233, 0, 7, 95, 0, 4, 5, 3, 0, 4, 2, 0, 0, 6, 1, 8, 233, 0, 7, 111, 0, 4, 6, 3, 0, 4, 2, 0, 0, 6, 1, 8, 233, 0, 7, 127, 0, 4, 7, 3, 0, 4, 2, 0, 0, 6, 1, 8, 233, 0, 7, 143, 0, 4, 8, 3, 0, 4, 2, 0, 0, 6, 1, 8, 233, 0, 7, 159, 0, 4, 9, 3, 0, 4, 2, 0, 0, 6, 1, 8, 233, 0, 7, 175, 0, 4, 10, 3, 0, 4, 2, 0, 0, 6, 1, 8, 233, 0, 7, 191, 0, 4, 11, 3, 0, 4, 2, 0, 0, 6, 1, 8, 233, 0, 7, 207, 0, 4, 12, 3, 0, 4, 2, 0, 0, 6, 1, 8, 233, 0, 7, 223, 0, 4, 13, 3, 0, 4, 2, 0, 0, 6, 1, 8, 233, 0, 4, 14, 3, 0, 4, 2, 0, 0, 6, 1, 11, 1, 12, 0, 1, 13, 0, 0, 4, 2, 0, 0, 11, 0, 1, 2, 4, 15, 1, 0, 1, 2, 11, 1, 12, 0, 1, 10, 0, 0, 11, 0, 1, 0, 4, 3, 0, 0, 11, 1, 12, 0, 1, 7, 0, 0, 11, 0, 1, 6, 5, 11, 1, 12, 0, 1, 6, 0, 0, 11, 0, 1, 7, 11, 1, 19, 0, 1, 2, 3, 12, 0, 2, 5, 0, 0, 11, 0, 1, 2, 3, 0, 4, 1, 0, 0, 7, 77, 1, 1, 2, 3, 0, 4, 1, 0, 0, 8, 77, 1, 1, 2, 11, 1, 12, 0, 1, 8, 0, 11, 0, 1, 8, 4, 17, 1, 0, 1, 8, 11, 1, 12, 0, 1, 5, 0, 0, 11, 0, 1, 9, 9, 114, 1, 3, 18, 0, 10, 1, 111, 1, 7, 145, 1, 7, 130, 1, 1, 6, 5, 8, 142, 1, 9, 136, 1, 1, 9, 0, 10, 1, 133, 1, 3, 3, 8, 118, 1, 1, 9, 11, 1, 12, 0, 1, 1, 0, 0, 11, 0, 1, 4, 9, 165, 1, 3, 18, 0, 10, 1, 162, 1, 7, 186, 1, 7, 181, 1, 1, 6, 5, 8, 183, 1, 3, 20, 8, 169, 1, 1, 4, 11, 1, 12, 0, 1, 2, 0, 0, 11, 0, 1, 8, 4, 17, 1, 0, 1, 8, 7, 214, 1, 1, 10, 8, 214, 1, 11, 1, 12, 0, 1, 8, 0, 0, 11, 0, 1, 11, 4, 21, 1, 0, 1, 11, 11, 1, 12, 0, 1, 9, 0, 0 },
+    .code = &.{ 14, 2, 5, 9, 1, 1, 0, 0, 5, 1, 61, 0, 5, 9, 1, 1, 241, 0, 5, 1, 7, 1, 0, 8, 1, 1, 11, 4, 1, 3, 16, 0, 8, 1, 1, 11, 4, 1, 4, 16, 0, 8, 1, 1, 11, 4, 1, 5, 16, 5, 0, 23, 1, 5, 0, 36, 1, 5, 0, 53, 1, 5, 0, 104, 1, 5, 6, 19, 155, 1, 5, 0, 196, 1, 5, 0, 222, 1, 12, 1, 0, 7, 1, 0, 4, 2, 1, 5, 2, 1, 6, 2, 1, 4, 3, 0, 1, 3, 9, 8, 1, 47, 1, 3, 21, 8, 1, 47, 1, 8, 2, 46, 3, 8, 1, 46, 2, 8, 1, 160, 1, 161, 1, 8, 1, 162, 1, 163, 11, 8, 1, 47, 2, 8, 1, 46, 32, 8, 1, 46, 1, 8, 1, 46, 29, 8, 1, 46, 129, 8, 4, 1, 0, 0, 2, 2, 10, 11, 2, 8, 12, 10, 2, 1, 3, 31, 2, 1, 160, 15, 2, 1, 54, 33, 2, 1, 52, 3, 2, 1, 161, 27, 2, 1, 58, 131, 2 },
+});
+
+/// Returns the rst grammar.
+pub fn rst() *const engine.Grammar {
+    return &rst_grammar;
 }
 
 const scala_grammar: engine.Grammar = vm.makeVMGrammar(.{
@@ -781,6 +1101,23 @@ const scala_grammar: engine.Grammar = vm.makeVMGrammar(.{
 /// Returns the scala grammar.
 pub fn scala() *const engine.Grammar {
     return &scala_grammar;
+}
+
+const scheme_grammar: engine.Grammar = vm.makeVMGrammar(.{
+    .name = "scheme",
+    .aliases = &.{ "scm", "racket", "rkt" },
+    .tables = &.{
+        .{ .fold_case = false, .groups = &.{ .{ .kind = @enumFromInt(1), .words = "define define-syntax define-values define-record-type define-library struct lambda let let* letrec letrec* let-values if when unless cond case match begin do set! quote quasiquote unquote unquote-splicing syntax-rules syntax-case import export library require provide module and or not delay force call-with-current-continuation call/cc values apply" }, .{ .kind = @enumFromInt(3), .words = "else" } } },
+    },
+    .strings = &.{ "[", ";", "#|", "|#", "#lang", "#\\", "#", "true", "false", "t", "f", "#:", "#(", "#'", ",@", "," },
+    .masks = &.{ "\x00\t\x0b\xff", "09AZ__az\x80\xff", "!!*+--/9<?AZ__az\x80\xff", "AZ__az\x80\xff" },
+    .pat_code = &.{ 11, 0, 1, 4, 4, 0, 0, 0, 11, 1, 12, 0, 1, 13, 0, 0, 11, 0, 1, 5, 7, 30, 0, 4, 1, 1, 0, 8, 31, 0, 5, 11, 1, 12, 0, 1, 5, 0, 0, 11, 0, 1, 6, 7, 51, 0, 1, 7, 8, 69, 0, 7, 59, 0, 1, 8, 8, 69, 0, 7, 67, 0, 1, 9, 8, 69, 0, 1, 10, 9, 75, 0, 3, 2, 0, 10, 1, 72, 0, 11, 1, 12, 0, 1, 3, 0, 0, 11, 0, 1, 11, 3, 3, 4, 2, 0, 0, 11, 1, 12, 0, 1, 3, 0, 0 },
+    .code = &.{ 13, 2, 0, 8, 2, 1, 12, 0, 1, 0, 4, 0, 4, 1, 1, 4, 0, 7, 2, 3, 5, 1, 0, 0, 3, 0, 34, 5, 6, 5, 0, 16, 0, 5, 0, 39, 0, 5, 0, 87, 0, 0, 0, 12, 0, 2, 12, 13, 0, 0, 12, 0, 2, 14, 15, 0, 0, 12, 0, 1, 0, 1, 0, 0, 2, 0, 1, 8, 3, 0, 8, 2, 0, 8, 80, 11, 1, 4, 1, 12, 2, 1, 2, 6, 2, 3, 5, 6, 7, 8, 2, 0, 10, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 2, 1, 9, 1, 160, 3, 2, 1, 24, 1, 29, 1, 24, 2, 2, 1, 54, 3, 2, 10, 7, 1, 2, 1, 46, 5, 2, 26, 5, 1, 161, 1, 2, 1, 24, 1, 2, 1, 5, 1, 24, 26, 5, 1, 24, 1, 2, 1, 24, 2, 2, 128, 5, 24, 5, 12, 2, 12, 2, 1, 12, 3, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 1, 5, 6, 8, 1, 29, 1, 30, 2, 5, 1, 8, 1, 5, 1, 8, 1, 5, 12, 8, 4, 5, 1, 8, 26, 5, 1, 29, 1, 8, 1, 30, 1, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5 },
+});
+
+/// Returns the scheme grammar.
+pub fn scheme() *const engine.Grammar {
+    return &scheme_grammar;
 }
 
 const scss_grammar: engine.Grammar = vm.makeVMGrammar(.{
@@ -814,6 +1151,23 @@ const solidity_grammar: engine.Grammar = vm.makeVMGrammar(.{
 /// Returns the solidity grammar.
 pub fn solidity() *const engine.Grammar {
     return &solidity_grammar;
+}
+
+const sparql_grammar: engine.Grammar = vm.makeVMGrammar(.{
+    .name = "sparql",
+    .aliases = &.{ "rq" },
+    .tables = &.{
+        .{ .fold_case = true, .groups = &.{ .{ .kind = @enumFromInt(1), .words = "add all as asc ask base bind by clear construct copy count create data default delete desc describe distinct drop exists filter from graph group having in insert limit load minus move named not offset optional order prefix reduced select service silent to undef union using values where with abs avg bound ceil coalesce concat contains datatype day encode_for_uri floor group_concat hours if isblank isiri isliteral isnumeric isuri lang langmatches lcase max md5 min minutes month now rand regex replace round sameTerm sample seconds sha1 sha256 sha384 sha512 str strafter strbefore strdt strends strlang strlen strstarts struuid substr sum timezone tz ucase uri uuid year" }, .{ .kind = @enumFromInt(3), .words = "true false a" } } },
+    },
+    .strings = &.{ "<", ">", "?", "$", "@", "#", "...", ".." },
+    .masks = &.{ "\x00\x08\x0b\x0c\x0e\x1f!!#;==?[]]__az~\xff", "AZ__az\x80\xff", "09AZ__az\x80\xff", "--09AZ__az\x80\xff", "..09" },
+    .pat_code = &.{ 11, 0, 1, 0, 4, 0, 1, 0, 1, 1, 11, 1, 12, 0, 1, 5, 0, 0, 11, 0, 1, 2, 3, 1, 4, 2, 0, 0, 11, 1, 12, 0, 1, 9, 0, 0, 11, 0, 1, 3, 3, 1, 4, 2, 0, 0, 11, 1, 12, 0, 1, 9, 0, 0, 11, 0, 1, 4, 3, 1, 4, 3, 0, 0, 11, 1, 12, 0, 1, 3, 0, 0 },
+    .code = &.{ 14, 3, 2, 0, 1, 5, 0, 0, 0, 5, 0, 18, 0, 5, 0, 36, 0, 5, 0, 54, 0, 4, 0, 4, 1, 5, 3, 0, 34, 5, 14, 3, 0, 39, 5, 14, 3, 0, 34, 5, 2, 3, 0, 39, 5, 2, 0, 0, 12, 0, 2, 6, 7, 1, 0, 2, 2, 0, 1, 8, 3, 0, 2, 2, 255, 1, 8, 3, 0, 8, 2, 0, 2, 17, 11, 3, 46, 4, 2, 12, 2, 1, 60, 0, 3, 11, 0, 63, 1, 4, 11, 0, 0, 5, 2, 6, 8, 2, 7, 9, 2, 0, 10, 1, 1, 1, 2, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 160, 1, 50, 1, 48, 2, 23, 1, 161, 2, 24, 2, 23, 1, 24, 1, 23, 1, 11, 1, 23, 10, 7, 2, 24, 1, 11, 2, 23, 1, 11, 1, 49, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 12, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 13, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5 },
+});
+
+/// Returns the sparql grammar.
+pub fn sparql() *const engine.Grammar {
+    return &sparql_grammar;
 }
 
 const sql_grammar: engine.Grammar = vm.makeVMGrammar(.{
@@ -861,6 +1215,22 @@ pub fn swift() *const engine.Grammar {
     return &swift_grammar;
 }
 
+const tcl_grammar: engine.Grammar = vm.makeVMGrammar(.{
+    .name = "tcl",
+    .tables = &.{
+        .{ .fold_case = false, .groups = &.{ .{ .kind = @enumFromInt(1), .words = "after append apply array auto_execok binary break catch cd chan clock close concat continue coroutine dict encoding eof error eval exec exit expr fblocked fconfigure fcopy file fileevent flush for foreach format gets glob global if elseif else incr info interp join lappend lassign lindex linsert list llength lmap load lrange lrepeat lreplace lreverse lsearch lset lsort namespace open package pid proc puts pwd read regexp regsub rename return scan seek set socket source split string subst switch tailcall tell throw time trace try unload unset update uplevel upvar variable vwait while yield" }, .{ .kind = @enumFromInt(3), .words = "true false yes no on off" } } },
+    },
+    .strings = &.{ "${", "}", "$", "#", "...", ".." },
+    .masks = &.{ "\x00\t\x0b|~\xff", "AZ__az\x80\xff", "0:AZ__az\x80\xff", "09AZ__az\x80\xff", "..09" },
+    .pat_code = &.{ 11, 0, 1, 0, 4, 0, 0, 0, 1, 1, 11, 1, 12, 0, 1, 9, 0, 0, 11, 0, 1, 2, 3, 1, 4, 2, 0, 0, 11, 1, 12, 0, 1, 9, 0, 0 },
+    .code = &.{ 9, 3, 2, 0, 1, 5, 0, 0, 0, 5, 0, 18, 0, 4, 0, 4, 1, 3, 3, 0, 34, 5, 6, 0, 0, 12, 0, 2, 4, 5, 1, 0, 2, 3, 0, 1, 8, 3, 0, 2, 3, 255, 1, 8, 3, 0, 8, 3, 0, 2, 81, 6, 1, 46, 4, 1, 12, 2, 1, 1, 4, 0, 2, 2, 1, 2, 2, 0, 5, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 9, 1, 48, 1, 160, 2, 23, 1, 2, 2, 24, 2, 23, 1, 24, 1, 23, 1, 11, 1, 23, 10, 7, 2, 24, 4, 23, 1, 2, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 7, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 8, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5 },
+});
+
+/// Returns the tcl grammar.
+pub fn tcl() *const engine.Grammar {
+    return &tcl_grammar;
+}
+
 const tex_grammar: engine.Grammar = vm.makeVMGrammar(.{
     .name = "tex",
     .aliases = &.{ "latex" },
@@ -876,6 +1246,21 @@ const tex_grammar: engine.Grammar = vm.makeVMGrammar(.{
 /// Returns the tex grammar.
 pub fn tex() *const engine.Grammar {
     return &tex_grammar;
+}
+
+const thrift_grammar: engine.Grammar = vm.makeVMGrammar(.{
+    .name = "thrift",
+    .tables = &.{
+        .{ .fold_case = false, .groups = &.{ .{ .kind = @enumFromInt(1), .words = "async const cpp_include enum exception extends include namespace oneway optional required senum service struct throws typedef union void" }, .{ .kind = @enumFromInt(2), .words = "binary bool byte double i16 i32 i64 list map set string uuid" }, .{ .kind = @enumFromInt(3), .words = "true false" } } },
+    },
+    .strings = &.{ "//", "#", "/*", "*/", "...", "..", "struct", "union", "exception", "enum", "service", "typedef" },
+    .masks = &.{ "09AZ__az\x80\xff", "..09", "**//" },
+    .code = &.{ 9, 3, 2, 0, 1, 4, 0, 4, 2, 0, 1, 4, 0, 5, 2, 3, 3, 0, 34, 5, 2, 3, 0, 39, 5, 2, 0, 0, 12, 0, 2, 4, 5, 1, 0, 18, 0, 0, 6, 6, 2, 2, 7, 2, 2, 8, 2, 2, 9, 2, 2, 10, 2, 2, 11, 2, 2, 1, 8, 3, 0, 2, 0, 255, 1, 8, 3, 0, 8, 0, 0, 2, 81, 6, 2, 46, 1, 0, 12, 2, 1, 47, 2, 1, 11, 0, 2, 3, 4, 0, 2, 2, 0, 5, 2, 1, 2, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 9, 1, 46, 1, 2, 2, 23, 1, 10, 2, 24, 2, 23, 1, 24, 1, 23, 2, 11, 10, 7, 2, 24, 4, 23, 1, 2, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 7, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 8, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5 },
+});
+
+/// Returns the thrift grammar.
+pub fn thrift() *const engine.Grammar {
+    return &thrift_grammar;
 }
 
 const toml_grammar: engine.Grammar = vm.makeVMGrammar(.{
@@ -946,6 +1331,57 @@ const typst_grammar: engine.Grammar = vm.makeVMGrammar(.{
 /// Returns the typst grammar.
 pub fn typst() *const engine.Grammar {
     return &typst_grammar;
+}
+
+const vb_grammar: engine.Grammar = vm.makeVMGrammar(.{
+    .name = "vb",
+    .aliases = &.{ "vbnet", "vba", "vbs" },
+    .tables = &.{
+        .{ .fold_case = true, .groups = &.{ .{ .kind = @enumFromInt(1), .words = "addhandler addressof alias and andalso as async await byref byval call case catch class const continue declare default delegate dim directcast do each else elseif end endif enum erase error event exit finally for friend function get gettype getxmlnamespace global gosub goto handles if implements imports in inherits interface is isnot let lib like loop me mod module mustinherit mustoverride mybase myclass namespace narrowing new next not nothing notinheritable notoverridable of on operator option optional or orelse out overloads overridable overrides paramarray partial private property protected public raiseevent readonly redim rem removehandler resume return select set shadows shared static step stop structure sub synclock then throw to try trycast typeof using variant wend when while widening with withevents writeonly xor yield" }, .{ .kind = @enumFromInt(2), .words = "boolean byte char date decimal double integer long object sbyte short single string uinteger ulong ushort" }, .{ .kind = @enumFromInt(3), .words = "true false nothing me" } } },
+    },
+    .strings = &.{ "#", "&", "'", "...", "..", "class", "module", "interface", "structure", "enum", "namespace", "as" },
+    .masks = &.{ "\x00\t\x0b\xff", "HHOOhhoo", "09AFaf", "09AZ__az\x80\xff", "..09" },
+    .pat_code = &.{ 11, 0, 1, 0, 4, 0, 0, 0, 11, 1, 12, 0, 1, 9, 0, 0, 11, 0, 1, 1, 3, 1, 4, 2, 1, 0, 11, 1, 12, 0, 1, 4, 0, 0 },
+    .code = &.{ 9, 3, 2, 0, 1, 5, 1, 0, 0, 5, 0, 16, 0, 4, 0, 4, 1, 2, 3, 0, 34, 5, 3, 0, 0, 12, 0, 2, 3, 4, 1, 0, 18, 3, 0, 7, 5, 2, 2, 6, 2, 2, 7, 2, 2, 8, 2, 2, 9, 2, 2, 10, 2, 2, 11, 2, 2, 1, 8, 3, 0, 2, 3, 255, 1, 8, 3, 0, 8, 3, 0, 2, 17, 6, 2, 38, 1, 0, 11, 0, 46, 4, 1, 12, 2, 1, 0, 2, 1, 2, 2, 0, 5, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 49, 1, 46, 1, 2, 1, 23, 1, 11, 1, 48, 2, 24, 2, 23, 1, 24, 1, 23, 1, 11, 1, 23, 10, 7, 2, 24, 4, 23, 1, 2, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 7, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 8, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5 },
+});
+
+/// Returns the vb grammar.
+pub fn vb() *const engine.Grammar {
+    return &vb_grammar;
+}
+
+const verilog_grammar: engine.Grammar = vm.makeVMGrammar(.{
+    .name = "verilog",
+    .aliases = &.{ "sv", "systemverilog" },
+    .tables = &.{
+        .{ .fold_case = false, .groups = &.{ .{ .kind = @enumFromInt(1), .words = "accept_on alias always always_comb always_ff always_latch and assert assign assume automatic before begin bind bins binsof break buf bufif0 bufif1 case casex casez cell checker class clocking cmos config const constraint context continue cover covergroup coverpoint cross deassign default defparam design disable dist do edge else end endcase endchecker endclass endclocking endconfig endfunction endgenerate endgroup endinterface endmodule endpackage endprimitive endprogram endproperty endsequence endspecify endtable endtask enum event eventually expect export extends extern final first_match for force foreach forever fork forkjoin function generate genvar global highz0 highz1 if iff ifnone ignore_bins illegal_bins implements implies import incdir include initial inout input inside instance intersect join join_any join_none large let liblist library local localparam macromodule matches medium modport module nand negedge nettype new nexttime nmos nor noshowcancelled not notif0 notif1 or output package packed parameter pmos posedge primitive priority program property protected pull0 pull1 pulldown pullup pulsestyle_ondetect pulsestyle_onevent pure rand randc randcase randsequence rcmos ref release repeat restrict return rnmos rpmos rtran rtranif0 rtranif1 s_always s_eventually s_nexttime s_until s_until_with scalared sequence showcancelled signed small soft solve specify specparam static strong strong0 strong1 struct super supply0 supply1 sync_accept_on sync_reject_on table tagged task this throughout timeprecision timeunit tran tranif0 tranif1 tri tri0 tri1 triand trior trireg type typedef union unique unique0 unsigned until until_with untyped use uwire var vectored virtual wait wait_order wand weak weak0 weak1 while wildcard with within wor xnor xor" }, .{ .kind = @enumFromInt(2), .words = "bit byte chandle int integer logic longint real realtime reg shortint shortreal string time void wire" }, .{ .kind = @enumFromInt(3), .words = "null" } } },
+    },
+    .strings = &.{ "'", "`", "$", "//", "/*", "*/", "...", "..", "module", "interface", "package", "class", "struct", "typedef", "enum" },
+    .masks = &.{ "09", "SSss", "BBDDHHOObbddhhoo", "09??AFXXZZ__afxxzz", "01XXZZxxzz", "AZ__az\x80\xff", "09AZ__az\x80\xff", "..09", "**//" },
+    .pat_code = &.{ 11, 0, 4, 0, 0, 0, 1, 0, 7, 28, 0, 7, 19, 0, 3, 1, 8, 19, 0, 3, 2, 4, 3, 1, 0, 8, 30, 0, 3, 4, 11, 1, 12, 0, 1, 4, 0, 0, 11, 0, 1, 1, 3, 5, 4, 6, 0, 0, 11, 1, 12, 0, 1, 9, 0, 0, 11, 0, 1, 2, 3, 5, 4, 6, 0, 0, 11, 1, 12, 0, 1, 8, 0, 0 },
+    .code = &.{ 12, 3, 2, 0, 1, 5, 0, 0, 0, 5, 0, 38, 0, 5, 0, 56, 0, 4, 0, 4, 1, 3, 4, 0, 5, 4, 5, 3, 0, 34, 5, 2, 0, 0, 12, 0, 2, 6, 7, 1, 0, 18, 6, 0, 7, 8, 2, 2, 9, 2, 2, 10, 2, 2, 11, 2, 2, 12, 2, 2, 13, 2, 2, 14, 2, 2, 2, 0, 0, 1, 8, 3, 0, 2, 6, 255, 1, 8, 3, 0, 8, 6, 0, 2, 81, 8, 2, 46, 7, 0, 12, 2, 1, 47, 8, 1, 11, 0, 1, 6, 0, 3, 2, 0, 7, 2, 4, 5, 2, 1, 9, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 9, 1, 2, 1, 48, 2, 23, 1, 46, 2, 24, 2, 23, 1, 24, 1, 23, 2, 11, 10, 162, 2, 24, 4, 23, 1, 2, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 47, 26, 5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 10, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 11, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5 },
+});
+
+/// Returns the verilog grammar.
+pub fn verilog() *const engine.Grammar {
+    return &verilog_grammar;
+}
+
+const vhdl_grammar: engine.Grammar = vm.makeVMGrammar(.{
+    .name = "vhdl",
+    .aliases = &.{ "vhd" },
+    .tables = &.{
+        .{ .fold_case = true, .groups = &.{ .{ .kind = @enumFromInt(1), .words = "abs access after alias all and architecture array assert attribute begin block body buffer bus case component configuration constant context disconnect downto else elsif end entity exit file for function generate generic group guarded if impure in inertial inout is label library linkage literal loop map mod nand new next nor not null of on open or others out package port postponed procedure process pure range record register reject rem report return rol ror select severity shared signal sla sll sra srl subtype then to transport type unaffected units until use variable wait when while with xnor xor" }, .{ .kind = @enumFromInt(2), .words = "bit bit_vector boolean character integer natural positive real std_logic std_logic_vector std_ulogic std_ulogic_vector signed unsigned string time" }, .{ .kind = @enumFromInt(3), .words = "true false null" } } },
+    },
+    .strings = &.{ "'", "--", "/*", "*/", "...", "..", "entity", "architecture", "package", "component", "type", "subtype" },
+    .masks = &.{ "\x00\t\x0b&(\xff", "AZ__az\x80\xff", "09AZ__az\x80\xff", "--", "..09", "**" },
+    .pat_code = &.{ 11, 0, 1, 0, 3, 0, 1, 0, 11, 1, 12, 0, 1, 5, 0, 0, 11, 0, 1, 0, 3, 1, 4, 2, 0, 0, 11, 1, 12, 0, 1, 10, 0, 0 },
+    .code = &.{ 10, 3, 2, 0, 1, 5, 0, 0, 0, 5, 0, 16, 0, 4, 0, 4, 1, 1, 4, 0, 5, 2, 3, 3, 0, 34, 5, 3, 0, 0, 12, 0, 2, 4, 5, 1, 0, 18, 2, 0, 6, 6, 2, 2, 7, 2, 2, 8, 2, 2, 9, 2, 2, 10, 2, 2, 11, 2, 2, 1, 8, 3, 0, 2, 2, 255, 1, 8, 3, 0, 8, 2, 0, 2, 17, 7, 4, 39, 0, 0, 12, 0, 45, 3, 1, 11, 0, 46, 4, 2, 12, 2, 1, 47, 5, 3, 11, 0, 0, 4, 2, 1, 2, 1, 3, 2, 0, 6, 1, 4, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 50, 2, 2, 2, 23, 1, 11, 2, 24, 2, 23, 1, 24, 3, 11, 10, 7, 2, 24, 4, 23, 1, 2, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 8, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 9, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5 },
+});
+
+/// Returns the vhdl grammar.
+pub fn vhdl() *const engine.Grammar {
+    return &vhdl_grammar;
 }
 
 const vue_grammar: engine.Grammar = vm.makeVMGrammar(.{

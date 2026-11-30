@@ -5,11 +5,15 @@ const engine = @import("../engine.zig");
 
 const grammars = @import("grammars.zig");
 
+pub const ada = grammars.ada;
+pub const antlr = grammars.antlr;
 pub const @"asm" = grammars.@"asm";
 pub const astro = grammars.astro;
+pub const awk = grammars.awk;
 pub const bash = grammars.bash;
 pub const bat = grammars.bat;
 pub const c = grammars.c;
+pub const clojure = grammars.clojure;
 pub const cmake = grammars.cmake;
 pub const cpp = grammars.cpp;
 pub const cs = grammars.cs;
@@ -17,11 +21,17 @@ pub const css = grammars.css;
 pub const dart = grammars.dart;
 pub const diff = grammars.diff;
 pub const docker = grammars.docker;
+pub const elixir = grammars.elixir;
+pub const elm = grammars.elm;
+pub const erlang = grammars.erlang;
+pub const fortran = grammars.fortran;
+pub const fsharp = grammars.fsharp;
 pub const gleam = grammars.gleam;
 pub const glsl = grammars.glsl;
 pub const go = grammars.go;
 pub const graphql = grammars.graphql;
 pub const groovy = grammars.groovy;
+pub const haskell = grammars.haskell;
 pub const hcl = grammars.hcl;
 pub const html = grammars.html;
 pub const http = grammars.http;
@@ -30,47 +40,67 @@ pub const java = grammars.java;
 pub const js = grammars.js;
 pub const json = grammars.json;
 pub const jsx = grammars.jsx;
+pub const julia = grammars.julia;
 pub const kt = grammars.kt;
+pub const lean = grammars.lean;
+pub const lisp = grammars.lisp;
 pub const log = grammars.log;
 pub const lua = grammars.lua;
 pub const make = grammars.make;
+pub const matlab = grammars.matlab;
 pub const md = grammars.md;
 pub const mermaid = grammars.mermaid;
 pub const nginx = grammars.nginx;
 pub const nix = grammars.nix;
+pub const ocaml = grammars.ocaml;
+pub const pascal = grammars.pascal;
+pub const perl = grammars.perl;
 pub const php = grammars.php;
 pub const plain = grammars.plain;
 pub const powershell = grammars.powershell;
 pub const prisma = grammars.prisma;
+pub const prolog = grammars.prolog;
 pub const proto = grammars.proto;
 pub const py = grammars.py;
 pub const r = grammars.r;
 pub const rb = grammars.rb;
 pub const regex = grammars.regex;
 pub const rs = grammars.rs;
+pub const rst = grammars.rst;
 pub const scala = grammars.scala;
+pub const scheme = grammars.scheme;
 pub const scss = grammars.scss;
 pub const solidity = grammars.solidity;
+pub const sparql = grammars.sparql;
 pub const sql = grammars.sql;
 pub const svelte = grammars.svelte;
 pub const swift = grammars.swift;
+pub const tcl = grammars.tcl;
 pub const tex = grammars.tex;
+pub const thrift = grammars.thrift;
 pub const toml = grammars.toml;
 pub const ts = grammars.ts;
 pub const tsx = grammars.tsx;
 pub const typst = grammars.typst;
+pub const vb = grammars.vb;
+pub const verilog = grammars.verilog;
+pub const vhdl = grammars.vhdl;
 pub const vue = grammars.vue;
 pub const wgsl = grammars.wgsl;
 pub const xml = grammars.xml;
 pub const yaml = grammars.yaml;
 pub const zig = grammars.zig;
 
-const all_grammars = [59]engine.Grammar{
+const all_grammars = [85]engine.Grammar{
+    ada().*,
+    antlr().*,
     @"asm"().*,
     astro().*,
+    awk().*,
     bash().*,
     bat().*,
     c().*,
+    clojure().*,
     cmake().*,
     cpp().*,
     cs().*,
@@ -78,11 +108,17 @@ const all_grammars = [59]engine.Grammar{
     dart().*,
     diff().*,
     docker().*,
+    elixir().*,
+    elm().*,
+    erlang().*,
+    fortran().*,
+    fsharp().*,
     gleam().*,
     glsl().*,
     go().*,
     graphql().*,
     groovy().*,
+    haskell().*,
     hcl().*,
     html().*,
     http().*,
@@ -91,35 +127,51 @@ const all_grammars = [59]engine.Grammar{
     js().*,
     json().*,
     jsx().*,
+    julia().*,
     kt().*,
+    lean().*,
+    lisp().*,
     log().*,
     lua().*,
     make().*,
+    matlab().*,
     md().*,
     mermaid().*,
     nginx().*,
     nix().*,
+    ocaml().*,
+    pascal().*,
+    perl().*,
     php().*,
     plain().*,
     powershell().*,
     prisma().*,
+    prolog().*,
     proto().*,
     py().*,
     r().*,
     rb().*,
     regex().*,
     rs().*,
+    rst().*,
     scala().*,
+    scheme().*,
     scss().*,
     solidity().*,
+    sparql().*,
     sql().*,
     svelte().*,
     swift().*,
+    tcl().*,
     tex().*,
+    thrift().*,
     toml().*,
     ts().*,
     tsx().*,
     typst().*,
+    vb().*,
+    verilog().*,
+    vhdl().*,
     vue().*,
     wgsl().*,
     xml().*,
@@ -136,11 +188,15 @@ pub fn all() *const engine.Registry {
 
 /// Sorted canonical names of all built-in languages.
 pub const names: []const [:0]const u8 = &.{
+    "ada",
+    "antlr",
     "asm",
     "astro",
+    "awk",
     "bash",
     "bat",
     "c",
+    "clojure",
     "cmake",
     "cpp",
     "cs",
@@ -148,11 +204,17 @@ pub const names: []const [:0]const u8 = &.{
     "dart",
     "diff",
     "docker",
+    "elixir",
+    "elm",
+    "erlang",
+    "fortran",
+    "fsharp",
     "gleam",
     "glsl",
     "go",
     "graphql",
     "groovy",
+    "haskell",
     "hcl",
     "html",
     "http",
@@ -161,35 +223,51 @@ pub const names: []const [:0]const u8 = &.{
     "js",
     "json",
     "jsx",
+    "julia",
     "kt",
+    "lean",
+    "lisp",
     "log",
     "lua",
     "make",
+    "matlab",
     "md",
     "mermaid",
     "nginx",
     "nix",
+    "ocaml",
+    "pascal",
+    "perl",
     "php",
     "plain",
     "powershell",
     "prisma",
+    "prolog",
     "proto",
     "py",
     "r",
     "rb",
     "regex",
     "rs",
+    "rst",
     "scala",
+    "scheme",
     "scss",
     "solidity",
+    "sparql",
     "sql",
     "svelte",
     "swift",
+    "tcl",
     "tex",
+    "thrift",
     "toml",
     "ts",
     "tsx",
     "typst",
+    "vb",
+    "verilog",
+    "vhdl",
     "vue",
     "wgsl",
     "xml",

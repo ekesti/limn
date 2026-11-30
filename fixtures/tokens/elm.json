@@ -1,0 +1,159 @@
+[
+  {
+    "name": "sample-elm",
+    "lang": "elm",
+    "src": "{- Elm {- nested -} comment -}\nmodule Main exposing (greet)\ntype Msg = Reset\ngreet : String -> String\ngreet name = \"hi \" ++ name\n",
+    "tokens": [
+      {
+        "start": 0,
+        "end": 30,
+        "kind": "cmnt"
+      },
+      {
+        "start": 30,
+        "end": 31,
+        "kind": "plain"
+      },
+      {
+        "start": 31,
+        "end": 37,
+        "kind": "kwd"
+      },
+      {
+        "start": 37,
+        "end": 43,
+        "kind": "plain"
+      },
+      {
+        "start": 43,
+        "end": 51,
+        "kind": "kwd"
+      },
+      {
+        "start": 51,
+        "end": 52,
+        "kind": "plain"
+      },
+      {
+        "start": 52,
+        "end": 53,
+        "kind": "punct"
+      },
+      {
+        "start": 53,
+        "end": 58,
+        "kind": "plain"
+      },
+      {
+        "start": 58,
+        "end": 59,
+        "kind": "punct"
+      },
+      {
+        "start": 59,
+        "end": 60,
+        "kind": "plain"
+      },
+      {
+        "start": 60,
+        "end": 64,
+        "kind": "kwd"
+      },
+      {
+        "start": 64,
+        "end": 65,
+        "kind": "plain"
+      },
+      {
+        "start": 65,
+        "end": 68,
+        "kind": "type"
+      },
+      {
+        "start": 68,
+        "end": 69,
+        "kind": "plain"
+      },
+      {
+        "start": 69,
+        "end": 70,
+        "kind": "oper"
+      },
+      {
+        "start": 70,
+        "end": 83,
+        "kind": "plain"
+      },
+      {
+        "start": 83,
+        "end": 84,
+        "kind": "punct"
+      },
+      {
+        "start": 84,
+        "end": 85,
+        "kind": "plain"
+      },
+      {
+        "start": 85,
+        "end": 91,
+        "kind": "type"
+      },
+      {
+        "start": 91,
+        "end": 92,
+        "kind": "plain"
+      },
+      {
+        "start": 92,
+        "end": 94,
+        "kind": "oper"
+      },
+      {
+        "start": 94,
+        "end": 95,
+        "kind": "plain"
+      },
+      {
+        "start": 95,
+        "end": 101,
+        "kind": "type"
+      },
+      {
+        "start": 101,
+        "end": 113,
+        "kind": "plain"
+      },
+      {
+        "start": 113,
+        "end": 114,
+        "kind": "oper"
+      },
+      {
+        "start": 114,
+        "end": 115,
+        "kind": "plain"
+      },
+      {
+        "start": 115,
+        "end": 120,
+        "kind": "str"
+      },
+      {
+        "start": 120,
+        "end": 121,
+        "kind": "plain"
+      },
+      {
+        "start": 121,
+        "end": 123,
+        "kind": "oper"
+      },
+      {
+        "start": 123,
+        "end": 129,
+        "kind": "plain"
+      }
+    ]
+  }
+]

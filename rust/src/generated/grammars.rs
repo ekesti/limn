@@ -8,6 +8,82 @@ use crate::Grammar;
 #[cfg(any(feature = "lang-clike", feature = "lang-data", feature = "lang-js", feature = "lang-markup", feature = "lang-scripting", feature = "lang-shell"))]
 use crate::vm;
 
+#[cfg(feature = "lang-clike")]
+static SPEC_ADA: vm::VMSpec = vm::VMSpec {
+    name: "ada",
+    aliases: &["adb", "ads"],
+    start_mode: 0,
+    tables: &[
+        vm::Table { fold_case: true, groups: &[(1, "abort abs abstract accept access aliased all and array at begin body case constant declare delay delta digits do else elsif end entry exception exit for function generic goto if in interface is limited loop mod new not null of or others out overriding package pragma private procedure protected raise range record rem renames requeue return reverse select separate some subtype synchronized tagged task terminate then type until use when while with xor"), (2, "boolean character wide_character integer natural positive float long_float duration string access"), (3, "true false null")] },
+    ],
+    strings: &["'", "--", "...", "..", "type", "subtype", "package", "procedure", "function", "task", "protected"],
+    masks: &[b"))09AZ__az\x80\xff", b"\x00\t\x0b&(\xff", b"AZ__az\x80\xff", b"09AZ__az\x80\xff", b"--", b"..09"],
+    embeds: &[],
+    pat_code: &[
+        11, 0, 1, 0, 3, 1, 1, 0, 11, 1, 12, 0, 1, 5, 0, 0, 11, 0, 1, 0, 3, 2, 4, 3,
+        0, 0, 11, 1, 12, 0, 1, 10, 0, 0,
+    ],
+    code: &[
+        10, 3, 2, 0, 1, 5, 6, 0, 0, 0, 5, 0, 16, 0, 0, 0, 12, 0, 1, 0, 4, 0, 4, 1,
+        1, 3, 0, 34, 5, 3, 0, 0, 12, 0, 2, 2, 3, 1, 0, 18, 3, 0, 7, 4, 2, 2, 5, 2,
+        2, 6, 2, 2, 7, 2, 2, 8, 2, 2, 9, 2, 2, 10, 2, 2, 1, 8, 3, 0, 2, 3, 255, 1,
+        8, 3, 0, 8, 3, 0, 2, 17, 7, 2, 45, 4, 1, 11, 0, 46, 5, 2, 12, 2, 1, 0, 3, 3,
+        1, 2, 3, 1, 4, 2, 0, 6, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 50,
+        2, 2, 2, 23, 1, 160, 2, 24, 2, 23, 1, 24, 2, 11, 1, 23, 10, 7, 2, 24, 4, 23, 1, 2,
+        26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 24, 1, 23, 1, 24, 1, 23,
+        1, 2, 128, 5, 24, 5, 8, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26,
+        5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 9, 0, 0, 9, 8, 2, 1, 2, 8,
+        1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5,
+    ],
+};
+
+#[cfg(feature = "lang-clike")]
+/// Returns the ada grammar.
+#[must_use]
+pub fn ada() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_ADA))
+}
+
+#[cfg(feature = "lang-data")]
+static SPEC_ANTLR: vm::VMSpec = vm::VMSpec {
+    name: "antlr",
+    aliases: &["g4"],
+    start_mode: 0,
+    tables: &[
+        vm::Table { fold_case: false, groups: &[(1, "catch channels finally fragment grammar import lexer locals mode options parser private protected public returns throws tokens"), (3, "EOF skip more popMode pushMode type channel")] },
+    ],
+    strings: &["@", "::", "#", "[", "\\", "]", "//", "/*", "*/", "...", "..", "grammar", "mode"],
+    masks: &[b"AZ__az\x80\xff", b"09AZ__az\x80\xff", b"\x00\t\x0b\\^\xff", b"..09", b"**//"],
+    embeds: &[],
+    pat_code: &[
+        11, 0, 1, 0, 3, 0, 4, 1, 0, 0, 7, 24, 0, 1, 1, 3, 0, 4, 1, 0, 0, 8, 24, 0,
+        11, 1, 12, 0, 1, 9, 0, 0, 11, 0, 1, 2, 3, 0, 4, 1, 0, 0, 11, 1, 12, 0, 1, 13,
+        0, 0, 11, 0, 1, 3, 7, 71, 0, 7, 66, 0, 1, 4, 5, 8, 68, 0, 3, 2, 8, 54, 0, 1,
+        5, 11, 1, 12, 0, 1, 5, 0, 0,
+    ],
+    code: &[
+        12, 3, 2, 0, 1, 5, 0, 0, 0, 5, 0, 32, 0, 5, 0, 50, 0, 4, 0, 4, 1, 6, 4, 0,
+        5, 7, 8, 3, 0, 39, 5, 2, 0, 0, 12, 0, 2, 9, 10, 1, 0, 18, 1, 0, 2, 11, 2, 2,
+        12, 2, 2, 0, 0, 12, 0, 1, 3, 1, 8, 3, 0, 2, 1, 255, 1, 8, 3, 0, 8, 1, 0, 2,
+        81, 8, 2, 46, 3, 0, 12, 2, 1, 47, 4, 1, 11, 0, 1, 6, 0, 3, 2, 0, 7, 2, 4, 5,
+        2, 3, 9, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 2, 1, 47, 1, 2, 2,
+        23, 1, 9, 2, 24, 2, 23, 1, 24, 1, 23, 2, 11, 10, 7, 2, 24, 4, 23, 1, 46, 26, 5, 1,
+        162, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128,
+        5, 24, 5, 10, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8,
+        1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 11, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18,
+        8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5,
+    ],
+};
+
+#[cfg(feature = "lang-data")]
+/// Returns the antlr grammar.
+#[must_use]
+pub fn antlr() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_ANTLR))
+}
+
 #[cfg(feature = "lang-shell")]
 static SPEC_ASM: vm::VMSpec = vm::VMSpec {
     name: "asm",
@@ -142,6 +218,48 @@ static SPEC_ASTRO: vm::VMSpec = vm::VMSpec {
 pub fn astro() -> &'static Grammar {
     static GRAM: OnceLock<Grammar> = OnceLock::new();
     GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_ASTRO))
+}
+
+#[cfg(feature = "lang-shell")]
+static SPEC_AWK: vm::VMSpec = vm::VMSpec {
+    name: "awk",
+    aliases: &["gawk"],
+    start_mode: 0,
+    tables: &[
+        vm::Table { fold_case: false, groups: &[(1, "BEGIN END BEGINFILE ENDFILE break continue delete do else exit for function getline if in next nextfile print printf return switch case default while"), (3, "ARGC ARGIND ARGV CONVFMT ENVIRON ERRNO FILENAME FNR FS IGNORECASE NF NR OFMT OFS ORS RLENGTH RS RSTART SUBSEP")] },
+    ],
+    strings: &["#", "/", "\\", "[", "]", "$"],
+    masks: &[b"**//", b"\x00\t\x0b.0Z]\xff", b"\x00\t\x0b\xff", b"\x00\t\x0b[^\xff", b"09", b"AZ__az\x80\xff", b"09AZ__az\x80\xff"],
+    embeds: &[regex],
+    pat_code: &[
+        11, 0, 1, 1, 11, 1, 12, 0, 1, 12, 0, 9, 17, 0, 3, 0, 0, 10, 1, 14, 0, 11, 0, 7,
+        73, 0, 7, 36, 0, 4, 1, 1, 0, 8, 70, 0, 7, 46, 0, 1, 2, 3, 2, 8, 70, 0, 1, 3,
+        7, 68, 0, 7, 61, 0, 4, 3, 1, 0, 8, 65, 0, 1, 2, 3, 2, 8, 48, 0, 1, 4, 8, 23,
+        0, 11, 1, 14, 0, 1, 0, 0, 5, 11, 0, 1, 1, 11, 1, 12, 0, 1, 12, 0, 0, 11, 0, 1,
+        5, 4, 4, 1, 0, 11, 1, 12, 0, 1, 9, 0, 0, 11, 0, 1, 5, 3, 5, 4, 6, 0, 0, 11,
+        1, 12, 0, 1, 9, 0, 0,
+    ],
+    code: &[
+        11, 2, 4, 0, 4, 1, 0, 3, 8, 1, 1, 34, 5, 2, 5, 8, 1, 1, 0, 0, 5, 8, 1, 1,
+        93, 0, 5, 8, 1, 1, 109, 0, 1, 8, 1, 1, 2, 6, 0, 0, 0, 11, 0, 1, 1, 3, 0, 34,
+        5, 2, 5, 0, 93, 0, 5, 0, 109, 0, 1, 0, 2, 6, 0, 208, 5, 1, 1, 1, 1, 1, 12, 1,
+        1, 2, 2, 3, 4, 2, 2, 6, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 9,
+        1, 45, 1, 160, 2, 23, 1, 2, 1, 24, 1, 29, 2, 23, 1, 24, 1, 23, 1, 2, 1, 161, 10, 7,
+        2, 24, 4, 23, 1, 2, 26, 5, 1, 24, 1, 2, 1, 29, 1, 23, 1, 5, 1, 2, 26, 5, 1, 24,
+        1, 23, 1, 29, 1, 23, 1, 2, 128, 5, 84, 1, 0, 10, 1, 7, 2, 11, 1, 0, 12, 1, 0, 1,
+        2, 8, 9, 9, 2, 1, 0, 1, 3, 2, 2, 1, 0, 18, 2, 1, 0, 1, 29, 1, 9, 1, 45, 1,
+        160, 2, 29, 1, 2, 1, 30, 1, 24, 2, 29, 1, 30, 1, 29, 1, 2, 1, 29, 10, 7, 2, 30, 4,
+        29, 1, 2, 26, 5, 1, 30, 1, 2, 1, 24, 1, 29, 1, 5, 1, 2, 26, 5, 1, 30, 1, 29, 1,
+        24, 1, 29, 1, 2, 128, 5,
+    ],
+};
+
+#[cfg(feature = "lang-shell")]
+/// Returns the awk grammar.
+#[must_use]
+pub fn awk() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_AWK))
 }
 
 #[cfg(feature = "lang-shell")]
@@ -512,6 +630,44 @@ pub fn c() -> &'static Grammar {
     GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_C))
 }
 
+#[cfg(feature = "lang-scripting")]
+static SPEC_CLOJURE: vm::VMSpec = vm::VMSpec {
+    name: "clojure",
+    aliases: &["clj", "cljs", "cljc", "edn"],
+    start_mode: 0,
+    tables: &[
+        vm::Table { fold_case: false, groups: &[(1, "def defn defn- defmacro defmulti defmethod defprotocol defrecord deftype defonce ns require import use refer fn let letfn loop recur do if if-let if-not when when-let when-not cond condp case try catch finally throw quote var set! new for doseq dotimes while with-open binding declare"), (3, "true false nil")] },
+    ],
+    strings: &[";", "#", "\\", "::", ":", "^", "#_", "#{", "#(", "#?@", "#?", "~@", "~"],
+    masks: &[b"09AZ__az\x80\xff", b"AZ__az\x80\xff", b"!!*+-9<?AZ__az\x80\xff"],
+    embeds: &[],
+    pat_code: &[
+        11, 0, 1, 2, 7, 14, 0, 4, 0, 1, 0, 8, 15, 0, 5, 11, 1, 12, 0, 1, 5, 0, 0, 11,
+        0, 1, 3, 3, 1, 4, 2, 0, 0, 11, 1, 12, 0, 1, 3, 0, 0, 11, 0, 1, 4, 3, 1, 4,
+        2, 0, 0, 11, 1, 12, 0, 1, 3, 0, 0, 11, 0, 1, 5, 3, 1, 4, 2, 0, 0, 11, 1, 12,
+        0, 1, 9, 0, 0,
+    ],
+    code: &[
+        11, 2, 4, 0, 4, 1, 0, 3, 0, 34, 5, 22, 1, 3, 0, 34, 5, 6, 5, 0, 0, 0, 5, 0,
+        23, 0, 5, 6, 2, 41, 0, 5, 0, 59, 0, 0, 0, 1, 0, 5, 6, 7, 8, 9, 10, 0, 0, 12,
+        0, 2, 11, 12, 1, 0, 0, 2, 0, 1, 8, 3, 0, 8, 2, 0, 8, 80, 9, 1, 2, 1, 12, 2,
+        1, 2, 2, 1, 7, 2, 4, 5, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 2, 1, 9,
+        1, 160, 3, 2, 1, 24, 1, 29, 1, 24, 6, 2, 10, 7, 1, 161, 1, 45, 4, 2, 1, 24, 26, 5,
+        1, 24, 1, 48, 1, 24, 1, 51, 1, 5, 1, 24, 26, 5, 1, 24, 1, 2, 1, 24, 1, 53, 1, 2,
+        128, 5, 24, 5, 10, 2, 12, 2, 1, 12, 3, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1,
+        1, 1, 5, 6, 8, 1, 29, 1, 30, 2, 5, 1, 8, 1, 5, 1, 8, 1, 5, 12, 8, 4, 5, 1,
+        8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5,
+    ],
+};
+
+#[cfg(feature = "lang-scripting")]
+/// Returns the clojure grammar.
+#[must_use]
+pub fn clojure() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_CLOJURE))
+}
+
 #[cfg(feature = "lang-data")]
 static SPEC_CMAKE: vm::VMSpec = vm::VMSpec {
     name: "cmake",
@@ -853,6 +1009,226 @@ pub fn docker() -> &'static Grammar {
     GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_DOCKER))
 }
 
+#[cfg(feature = "lang-scripting")]
+static SPEC_ELIXIR: vm::VMSpec = vm::VMSpec {
+    name: "elixir",
+    aliases: &["ex", "exs"],
+    start_mode: 0,
+    tables: &[
+        vm::Table { fold_case: false, groups: &[(1, "after alias and bc case catch cond def defdelegate defexception defguard defguardp defimpl defmacro defmacrop defmodule defoverridable defp defprotocol defstruct do else end fn for if import in not or quote raise receive require rescue super throw try unless unquote unquote_splicing use when with"), (3, "true false nil __MODULE__ __DIR__ __ENV__ __CALLER__ __STACKTRACE__")] },
+    ],
+    strings: &["~", "/", "\\", "\"", "(", "[", "{", ":", "@", "#", "\"\"\"", "'''", "...", "..", "defmodule", "defprotocol", "defimpl", "defstruct", "alias", "}", "#{"],
+    masks: &[b"AZaz", b"\x00\t\x0b.0\xff", b"\x00\t\x0b!#\xff", b"0:AZ__az\x80\xff", b"AZ__az\x80\xff", b"!!09?Z__az\x80\xff", b"09AZ__az\x80\xff", b"!!09??AZ__az\x80\xff", b"\"\"", b"''", b"..09"],
+    embeds: &[],
+    pat_code: &[
+        11, 0, 1, 0, 3, 0, 7, 33, 0, 1, 1, 7, 28, 0, 7, 23, 0, 1, 2, 5, 8, 25, 0, 3,
+        1, 8, 11, 0, 1, 1, 8, 96, 0, 7, 60, 0, 1, 3, 7, 55, 0, 7, 50, 0, 1, 2, 5, 8,
+        52, 0, 3, 2, 8, 38, 0, 1, 3, 8, 96, 0, 7, 74, 0, 1, 4, 15, 40, 41, 0, 2, 3, 8,
+        96, 0, 7, 88, 0, 1, 5, 15, 91, 93, 0, 2, 3, 8, 96, 0, 1, 6, 15, 123, 125, 0, 2, 3,
+        4, 0, 0, 0, 11, 1, 12, 0, 1, 5, 0, 0, 11, 0, 1, 7, 3, 4, 4, 5, 0, 0, 11, 1,
+        12, 0, 1, 3, 0, 0, 11, 0, 1, 8, 3, 4, 4, 6, 0, 0, 11, 1, 12, 0, 1, 9, 0, 0,
+        11, 0, 27, 11, 1, 12, 0, 1, 6, 0, 0,
+    ],
+    code: &[
+        21, 9, 2, 0, 1, 5, 0, 0, 0, 5, 6, 3, 108, 0, 5, 0, 126, 0, 4, 0, 4, 1, 9, 0,
+        8, 2, 5, 5, 0, 1, 10, 0, 8, 2, 6, 5, 0, 1, 11, 0, 0, 12, 0, 2, 12, 13, 1, 0,
+        18, 7, 0, 5, 14, 2, 2, 15, 2, 2, 16, 2, 2, 17, 2, 2, 18, 2, 2, 0, 0, 12, 0, 1,
+        6, 0, 0, 12, 0, 1, 19, 0, 0, 12, 0, 1, 7, 1, 8, 3, 0, 2, 7, 255, 1, 8, 3, 0,
+        8, 7, 0, 2, 0, 8, 2, 4, 12, 0, 1, 6, 0, 8, 3, 0, 1, 0, 1, 19, 0, 8, 3, 0,
+        12, 0, 1, 19, 0, 8, 3, 0, 5, 0, 1, 10, 0, 8, 2, 3, 1, 0, 1, 20, 5, 0, 144, 0,
+        0, 8, 3, 0, 5, 0, 1, 11, 17, 8, 4, 34, 8, 0, 5, 2, 7, 39, 9, 1, 5, 2, 8, 46,
+        10, 2, 12, 2, 1, 126, 0, 4, 11, 0, 0, 5, 1, 5, 1, 6, 2, 0, 7, 2, 2, 11, 1, 1,
+        9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 11, 1, 49, 1, 2, 2, 23, 1, 11,
+        2, 24, 2, 23, 1, 24, 1, 23, 1, 11, 1, 23, 10, 7, 1, 163, 1, 24, 4, 23, 1, 48, 26, 5,
+        1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 24, 1, 23, 1, 24, 1, 11, 1, 2,
+        128, 5, 24, 5, 12, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4,
+        8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 13, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1,
+        18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 17, 8, 4, 34,
+        8, 0, 5, 2, 7, 39, 9, 1, 5, 2, 8, 46, 10, 2, 12, 2, 1, 126, 0, 6, 11, 0, 0, 7,
+        1, 5, 1, 6, 2, 0, 7, 2, 2, 11, 2, 14, 9, 2, 15, 10, 1, 1, 9, 2, 2, 1, 2, 2,
+        1, 1, 18, 2, 1, 1, 1, 23, 1, 11, 1, 49, 1, 2, 2, 23, 1, 11, 2, 24, 2, 23, 1, 24,
+        1, 23, 1, 11, 1, 23, 10, 7, 1, 163, 1, 24, 4, 23, 1, 48, 26, 5, 1, 24, 1, 2, 1, 24,
+        1, 23, 1, 5, 1, 2, 26, 5, 1, 164, 1, 23, 1, 165, 1, 11, 1, 2, 128, 5, 17, 8, 4, 34,
+        8, 0, 5, 2, 7, 39, 9, 1, 5, 2, 8, 46, 10, 2, 12, 2, 1, 126, 0, 6, 11, 0, 0, 7,
+        1, 5, 1, 6, 2, 0, 7, 2, 2, 11, 2, 14, 9, 2, 16, 10, 1, 1, 9, 2, 2, 1, 2, 2,
+        1, 1, 18, 2, 1, 1, 1, 23, 1, 11, 1, 49, 1, 2, 2, 23, 1, 11, 2, 24, 2, 23, 1, 24,
+        1, 23, 1, 11, 1, 23, 10, 7, 1, 163, 1, 24, 4, 23, 1, 48, 26, 5, 1, 24, 1, 2, 1, 24,
+        1, 23, 1, 5, 1, 2, 26, 5, 1, 164, 1, 23, 1, 165, 1, 11, 1, 2, 128, 5, 2, 5, 0, 0,
+        34, 2, 1, 62, 1, 63, 56, 2, 1, 64, 163, 2, 2, 5, 0, 0, 35, 2, 1, 63, 3, 2, 1, 65,
+        52, 2, 1, 64, 163, 2, 2, 5, 1, 5, 3, 0, 0, 34, 2, 1, 29, 1, 63, 56, 2, 1, 64, 163,
+        2, 2, 5, 1, 5, 3, 0, 0, 35, 2, 1, 63, 3, 2, 1, 29, 52, 2, 1, 64, 163, 2,
+    ],
+};
+
+#[cfg(feature = "lang-scripting")]
+/// Returns the elixir grammar.
+#[must_use]
+pub fn elixir() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_ELIXIR))
+}
+
+#[cfg(feature = "lang-clike")]
+static SPEC_ELM: vm::VMSpec = vm::VMSpec {
+    name: "elm",
+    aliases: &[],
+    start_mode: 0,
+    tables: &[
+        vm::Table { fold_case: false, groups: &[(1, "alias as case else exposing if import in infix infixl infixr let module of port then type where"), (2, "Bool Char Float Int String List Maybe Result Dict Set Array Tuple Order Never Cmd Sub Html Attribute Program"), (3, "True False Nothing Just Ok Err LT EQ GT")] },
+    ],
+    strings: &["'", "\\", "--", "{-", "-}", "->", "...", "..", "type", "alias"],
+    masks: &[b"09AZ__az\x80\xff", b"\n\n''\\\\", b"-->>", b"..09", b"--"],
+    embeds: &[],
+    pat_code: &[
+        7, 48, 0, 11, 0, 1, 0, 11, 1, 12, 0, 1, 5, 0, 9, 20, 0, 1, 1, 0, 10, 0, 17, 0,
+        11, 0, 27, 11, 1, 12, 0, 1, 6, 0, 11, 0, 1, 0, 11, 1, 12, 0, 1, 5, 0, 8, 72, 0,
+        11, 0, 1, 0, 9, 58, 0, 3, 1, 0, 10, 1, 55, 0, 5, 1, 0, 11, 1, 12, 0, 1, 5, 0,
+        0,
+    ],
+    code: &[
+        12, 3, 2, 0, 1, 5, 6, 0, 0, 0, 0, 0, 12, 0, 1, 0, 4, 0, 4, 1, 2, 4, 0, 7,
+        3, 4, 3, 0, 34, 5, 14, 3, 0, 34, 5, 2, 0, 8, 2, 2, 11, 0, 1, 5, 0, 0, 12, 0,
+        2, 6, 7, 1, 0, 18, 0, 0, 2, 8, 2, 2, 9, 2, 2, 1, 8, 3, 0, 2, 0, 255, 1, 8,
+        3, 0, 8, 0, 0, 2, 17, 9, 3, 45, 2, 2, 11, 0, 46, 3, 3, 12, 2, 1, 123, 4, 4, 12,
+        0, 0, 5, 2, 5, 6, 2, 1, 2, 2, 3, 7, 2, 0, 8, 1, 4, 9, 2, 2, 1, 2, 2, 1,
+        1, 18, 2, 1, 1, 1, 23, 1, 160, 2, 2, 2, 23, 1, 161, 2, 24, 2, 23, 1, 24, 2, 11, 1,
+        23, 10, 7, 2, 24, 4, 23, 1, 2, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26,
+        5, 1, 11, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 10, 0, 0, 9, 8, 2, 1, 2, 8,
+        1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5,
+        11, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1,
+        8, 26, 5, 5, 8, 128, 5,
+    ],
+};
+
+#[cfg(feature = "lang-clike")]
+/// Returns the elm grammar.
+#[must_use]
+pub fn elm() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_ELM))
+}
+
+#[cfg(feature = "lang-scripting")]
+static SPEC_ERLANG: vm::VMSpec = vm::VMSpec {
+    name: "erlang",
+    aliases: &["erl", "hrl"],
+    start_mode: 0,
+    tables: &[
+        vm::Table { fold_case: false, groups: &[(1, "after and andalso band begin bnot bor bsl bsr bxor case catch cond div end fun if let maybe not of or orelse receive rem try when xor"), (3, "true false ok error undefined")] },
+    ],
+    strings: &["-", "$", "\\", "?", "#", "%", "...", ".."],
+    masks: &[b"AZ__az\x80\xff", b"09AZ__az\x80\xff", b"\x00\x08\x0b\x0c\x0e\x1f!\xff", b"..09"],
+    embeds: &[],
+    pat_code: &[
+        11, 0, 1, 0, 3, 0, 4, 1, 0, 0, 11, 1, 12, 0, 1, 1, 0, 0, 11, 0, 1, 1, 7, 31,
+        0, 1, 2, 5, 8, 33, 0, 3, 2, 11, 1, 12, 0, 1, 5, 0, 0, 11, 0, 1, 3, 3, 0, 4,
+        1, 0, 0, 11, 1, 12, 0, 1, 3, 0, 0, 11, 0, 1, 4, 3, 0, 4, 1, 0, 0, 11, 1, 12,
+        0, 1, 2, 0, 0,
+    ],
+    code: &[
+        14, 3, 2, 0, 1, 5, 1, 0, 0, 5, 0, 18, 0, 5, 0, 41, 0, 5, 0, 59, 0, 3, 0, 39,
+        3, 2, 4, 0, 4, 1, 5, 3, 0, 34, 5, 6, 0, 0, 12, 0, 2, 6, 7, 1, 0, 2, 1, 0,
+        0, 0, 11, 0, 1, 0, 0, 0, 11, 0, 1, 5, 1, 8, 3, 0, 2, 1, 255, 1, 8, 3, 0, 8,
+        1, 0, 2, 81, 9, 2, 46, 3, 2, 12, 2, 1, 63, 0, 3, 11, 0, 2, 7, 5, 0, 4, 2, 6,
+        11, 2, 1, 10, 2, 0, 8, 1, 3, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1,
+        9, 1, 49, 1, 47, 1, 160, 1, 23, 1, 10, 2, 24, 2, 23, 1, 24, 1, 161, 1, 11, 1, 23, 10,
+        7, 2, 24, 3, 23, 1, 11, 1, 2, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26,
+        5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 12, 0, 0, 9, 8, 2, 1, 2, 8,
+        1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5,
+        13, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1,
+        8, 26, 5, 5, 8, 128, 5,
+    ],
+};
+
+#[cfg(feature = "lang-scripting")]
+/// Returns the erlang grammar.
+#[must_use]
+pub fn erlang() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_ERLANG))
+}
+
+#[cfg(feature = "lang-clike")]
+static SPEC_FORTRAN: vm::VMSpec = vm::VMSpec {
+    name: "fortran",
+    aliases: &["f90", "f95", "f03", "f77"],
+    start_mode: 0,
+    tables: &[
+        vm::Table { fold_case: true, groups: &[(1, "abstract allocatable allocate assign associate asynchronous backspace bind block call case class close common concurrent contains continue cycle data deallocate default deferred dimension do elemental else elseif elsewhere end endassociate endblock enddo endenum endforall endfunction endif endinterface endmodule endprogram endselect endsubroutine endtype endwhere entry enum enumerator equivalence error exit external final flush forall format function generic go goto if implicit import in include inout inquire intent interface intrinsic is module namelist none nopass null nullify only open operator optional out parameter pass pause pointer print private procedure program protected public pure read recursive result return rewind rewrite save select sequence stop submodule subroutine target then to type use value volatile wait where while write"), (2, "integer real double precision complex logical character")] },
+    ],
+    strings: &[".true.", ".false.", ".and.", ".or.", ".not.", ".eqv.", ".neqv.", ".eq.", ".ne.", ".lt.", ".le.", ".gt.", ".ge.", "!", "...", "..", "."],
+    masks: &[b"09AZ__az\x80\xff"],
+    embeds: &[],
+    pat_code: &[
+        11, 0, 2, 0, 11, 1, 12, 0, 1, 3, 0, 0, 11, 0, 2, 1, 11, 1, 12, 0, 1, 3, 0, 0,
+        11, 0, 7, 34, 0, 2, 2, 8, 108, 0, 7, 42, 0, 2, 3, 8, 108, 0, 7, 50, 0, 2, 4, 8,
+        108, 0, 7, 58, 0, 2, 5, 8, 108, 0, 7, 66, 0, 2, 6, 8, 108, 0, 7, 74, 0, 2, 7, 8,
+        108, 0, 7, 82, 0, 2, 8, 8, 108, 0, 7, 90, 0, 2, 9, 8, 108, 0, 7, 98, 0, 2, 10, 8,
+        108, 0, 7, 106, 0, 2, 11, 8, 108, 0, 2, 12, 11, 1, 12, 0, 1, 11, 0, 0,
+    ],
+    code: &[
+        13, 3, 2, 0, 1, 5, 0, 0, 0, 5, 0, 12, 0, 5, 0, 24, 0, 4, 0, 4, 1, 13, 3, 0,
+        34, 5, 3, 3, 0, 39, 5, 3, 0, 0, 12, 0, 2, 14, 15, 0, 8, 2, 1, 12, 0, 1, 16, 1,
+        0, 2, 0, 0, 0, 0, 11, 0, 1, 13, 1, 8, 3, 0, 2, 0, 255, 1, 8, 3, 0, 8, 0, 0,
+        2, 16, 9, 0, 2, 2, 4, 10, 6, 0, 1, 2, 3, 7, 8, 9, 2, 2, 1, 2, 2, 1, 1, 18,
+        2, 1, 1, 1, 160, 1, 50, 2, 2, 2, 23, 1, 51, 2, 24, 2, 23, 1, 24, 1, 23, 1, 161, 1,
+        23, 10, 7, 2, 24, 4, 23, 1, 2, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26,
+        5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 11, 0, 0, 9, 8, 2, 1, 2, 8,
+        1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5,
+        12, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1,
+        8, 26, 5, 5, 8, 128, 5,
+    ],
+};
+
+#[cfg(feature = "lang-clike")]
+/// Returns the fortran grammar.
+#[must_use]
+pub fn fortran() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_FORTRAN))
+}
+
+#[cfg(feature = "lang-clike")]
+static SPEC_FSHARP: vm::VMSpec = vm::VMSpec {
+    name: "fsharp",
+    aliases: &["fs", "fsx", "fsi"],
+    start_mode: 0,
+    tables: &[
+        vm::Table { fold_case: false, groups: &[(1, "abstract and as assert base begin class default delegate do done downcast downto elif else end exception extern finally for fun function global if in inherit inline interface internal lazy let match member module mutable namespace new not null of open or override private public rec return select static struct then to try type upcast use val void when while with yield async task seq"), (2, "bool byte sbyte int int16 int32 int64 uint uint16 uint32 uint64 float float32 decimal char string obj unit list array seq option result Result Option Async Task Map Set"), (3, "true false null None Some Ok Error")] },
+    ],
+    strings: &["@", "'", "\\", "//", "(*", "*)", "->", "...", "..", "type", "module", "namespace", "interface", "struct", "class"],
+    masks: &[b"09AZ__az\x80\xff", b"\n\n''\\\\", b"AZ__az\x80\xff", b"''09AZ__az\x80\xff", b"**", b">>", b"..09", b"//"],
+    embeds: &[],
+    pat_code: &[
+        7, 48, 0, 11, 0, 1, 1, 11, 1, 12, 0, 1, 5, 0, 9, 20, 0, 1, 2, 0, 10, 0, 17, 0,
+        11, 0, 27, 11, 1, 12, 0, 1, 6, 0, 11, 0, 1, 1, 11, 1, 12, 0, 1, 5, 0, 8, 72, 0,
+        11, 0, 1, 1, 9, 58, 0, 3, 1, 0, 10, 1, 55, 0, 5, 1, 1, 11, 1, 12, 0, 1, 5, 0,
+        0, 11, 0, 1, 1, 3, 2, 4, 0, 0, 0, 11, 1, 12, 0, 1, 2, 0, 0,
+    ],
+    code: &[
+        14, 3, 2, 0, 1, 3, 0, 34, 5, 23, 0, 5, 6, 0, 0, 0, 5, 6, 0, 73, 0, 0, 0, 12,
+        0, 1, 1, 4, 0, 4, 1, 3, 4, 0, 7, 4, 5, 3, 0, 34, 5, 12, 3, 0, 34, 5, 6, 0,
+        8, 2, 2, 11, 0, 1, 6, 0, 0, 12, 0, 2, 7, 8, 1, 0, 18, 3, 0, 6, 9, 2, 2, 10,
+        2, 2, 11, 2, 2, 12, 2, 2, 13, 2, 2, 14, 2, 2, 1, 8, 3, 0, 2, 3, 255, 1, 8, 3,
+        0, 8, 3, 0, 2, 17, 11, 4, 40, 4, 2, 12, 0, 45, 5, 3, 11, 0, 46, 6, 4, 12, 2, 1,
+        47, 7, 5, 11, 0, 0, 6, 2, 7, 8, 3, 2, 3, 4, 1, 6, 1, 9, 2, 0, 10, 1, 5, 9,
+        2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 160, 2, 2, 2, 23, 1, 161, 1, 11, 1,
+        24, 2, 23, 1, 24, 3, 11, 10, 7, 2, 24, 4, 23, 1, 46, 26, 5, 1, 24, 1, 2, 1, 24, 1,
+        23, 1, 5, 1, 2, 26, 5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 12, 0, 0,
+        9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5,
+        5, 8, 128, 5, 24, 5, 13, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26,
+        5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5,
+    ],
+};
+
+#[cfg(feature = "lang-clike")]
+/// Returns the fsharp grammar.
+#[must_use]
+pub fn fsharp() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_FSHARP))
+}
+
 #[cfg(feature = "lang-clike")]
 static SPEC_GLEAM: vm::VMSpec = vm::VMSpec {
     name: "gleam",
@@ -1059,6 +1435,46 @@ static SPEC_GROOVY: vm::VMSpec = vm::VMSpec {
 pub fn groovy() -> &'static Grammar {
     static GRAM: OnceLock<Grammar> = OnceLock::new();
     GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_GROOVY))
+}
+
+#[cfg(feature = "lang-clike")]
+static SPEC_HASKELL: vm::VMSpec = vm::VMSpec {
+    name: "haskell",
+    aliases: &["hs"],
+    start_mode: 0,
+    tables: &[
+        vm::Table { fold_case: false, groups: &[(1, "as case class data default deriving do else forall foreign hiding if import in infix infixl infixr instance let mdo module newtype of proc qualified rec then type where"), (2, "Bool Char Double Either Float Int Integer IO Maybe Ordering Rational String Word Void Functor Applicative Monad Semigroup Monoid Foldable Traversable Eq Ord Show Read Enum Bounded Num Integral Fractional Floating"), (3, "True False Nothing Just Left Right LT EQ GT otherwise")] },
+    ],
+    strings: &["'", "\\", "--", "{-", "-}", "->", "...", "..", "data", "newtype", "type", "class", "instance"],
+    masks: &[b"09AZ__az\x80\xff", b"\n\n''\\\\", b"''09AZ__az\x80\xff", b"-->>", b"..09", b"--"],
+    embeds: &[],
+    pat_code: &[
+        7, 48, 0, 11, 0, 1, 0, 11, 1, 12, 0, 1, 5, 0, 9, 20, 0, 1, 1, 0, 10, 0, 17, 0,
+        11, 0, 27, 11, 1, 12, 0, 1, 6, 0, 11, 0, 1, 0, 11, 1, 12, 0, 1, 5, 0, 8, 72, 0,
+        11, 0, 1, 0, 9, 58, 0, 3, 1, 0, 10, 1, 55, 0, 5, 1, 0, 11, 1, 12, 0, 1, 5, 0,
+        0,
+    ],
+    code: &[
+        11, 3, 2, 0, 1, 5, 6, 0, 0, 0, 0, 0, 12, 0, 1, 0, 4, 0, 4, 1, 2, 4, 0, 7,
+        3, 4, 3, 0, 34, 5, 2, 0, 8, 2, 2, 11, 0, 1, 5, 0, 0, 12, 0, 2, 6, 7, 1, 0,
+        18, 2, 0, 5, 8, 2, 2, 9, 2, 2, 10, 2, 2, 11, 2, 2, 12, 2, 2, 1, 8, 3, 0, 2,
+        2, 255, 1, 8, 3, 0, 8, 2, 0, 2, 81, 8, 3, 45, 3, 1, 11, 0, 46, 4, 2, 12, 2, 1,
+        123, 5, 3, 12, 0, 1, 5, 0, 4, 2, 1, 2, 2, 3, 6, 2, 0, 7, 1, 4, 9, 2, 2, 1,
+        2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 9, 2, 2, 2, 23, 1, 160, 2, 24, 2, 23, 1, 24,
+        2, 11, 1, 23, 10, 7, 2, 24, 4, 23, 1, 2, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5,
+        1, 2, 26, 5, 1, 11, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 9, 0, 0, 9, 8, 2,
+        1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128,
+        5, 24, 5, 10, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8,
+        1, 5, 1, 8, 26, 5, 5, 8, 128, 5,
+    ],
+};
+
+#[cfg(feature = "lang-clike")]
+/// Returns the haskell grammar.
+#[must_use]
+pub fn haskell() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_HASKELL))
 }
 
 #[cfg(feature = "lang-data")]
@@ -1646,6 +2062,47 @@ pub fn jsx() -> &'static Grammar {
     GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_JSX))
 }
 
+#[cfg(feature = "lang-scripting")]
+static SPEC_JULIA: vm::VMSpec = vm::VMSpec {
+    name: "julia",
+    aliases: &["jl"],
+    start_mode: 0,
+    tables: &[
+        vm::Table { fold_case: false, groups: &[(1, "abstract baremodule begin break catch const continue do else elseif end export finally for function global if import in isa let local macro module mutable outer primitive quote return struct try using where while"), (2, "Any Bool Char Float16 Float32 Float64 Int Int8 Int16 Int32 Int64 Int128 UInt UInt8 UInt16 UInt32 UInt64 UInt128 BigInt BigFloat Complex Rational String SubString Symbol Regex Vector Matrix Array Dict Set Tuple NamedTuple Pair Nothing Missing Number Real Integer AbstractFloat AbstractString AbstractArray Union Type Function Module"), (3, "true false nothing missing NaN Inf im pi")] },
+    ],
+    strings: &["'", "\\", ":", "@", "#", "#=", "=#", "...", "..", "struct", "module", "abstract", "primitive"],
+    masks: &[b"))09AZ]]__az}}\x80\xff", b"\n\n''\\\\", b"0:AZ__az\x80\xff", b"AZ__az\x80\xff", b"09AZ__az\x80\xff", b"!!09AZ__az\x80\xff", b"..09"],
+    embeds: &[],
+    pat_code: &[
+        7, 48, 0, 11, 0, 1, 0, 11, 1, 12, 0, 1, 5, 0, 9, 20, 0, 1, 1, 0, 10, 0, 17, 0,
+        11, 0, 27, 11, 1, 12, 0, 1, 6, 0, 11, 0, 1, 0, 11, 1, 12, 0, 1, 5, 0, 8, 72, 0,
+        11, 0, 1, 0, 9, 58, 0, 3, 1, 0, 10, 1, 55, 0, 5, 1, 0, 11, 1, 12, 0, 1, 5, 0,
+        0, 11, 0, 1, 2, 3, 3, 4, 4, 0, 0, 11, 1, 12, 0, 1, 3, 0, 0, 11, 0, 1, 3, 3,
+        3, 4, 4, 0, 0, 11, 1, 12, 0, 1, 9, 0, 0,
+    ],
+    code: &[
+        15, 3, 2, 0, 1, 5, 6, 0, 0, 0, 5, 6, 2, 73, 0, 0, 0, 11, 0, 1, 0, 5, 0, 91,
+        0, 4, 0, 4, 1, 4, 4, 0, 7, 5, 6, 3, 0, 34, 5, 14, 3, 0, 34, 5, 6, 3, 0, 96,
+        5, 6, 0, 0, 12, 0, 2, 7, 8, 1, 0, 18, 5, 0, 4, 9, 2, 2, 10, 2, 2, 11, 2, 2,
+        12, 2, 2, 0, 0, 12, 0, 1, 2, 1, 8, 3, 0, 2, 5, 255, 1, 8, 3, 0, 8, 5, 0, 2,
+        81, 11, 1, 46, 6, 3, 12, 2, 1, 1, 9, 0, 5, 2, 7, 8, 2, 5, 6, 2, 1, 3, 2, 0,
+        10, 2, 2, 12, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 160, 1, 161, 1, 2,
+        2, 23, 1, 162, 2, 24, 2, 23, 1, 24, 1, 23, 1, 11, 1, 23, 10, 7, 1, 164, 1, 24, 4, 23,
+        1, 49, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 9, 26, 5, 1, 24, 1, 23, 1, 24,
+        1, 23, 1, 2, 128, 5, 24, 5, 13, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32,
+        8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 14, 0, 0, 9, 8, 2, 1,
+        2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5,
+    ],
+};
+
+#[cfg(feature = "lang-scripting")]
+/// Returns the julia grammar.
+#[must_use]
+pub fn julia() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_JULIA))
+}
+
 #[cfg(feature = "lang-clike")]
 static SPEC_KT: vm::VMSpec = vm::VMSpec {
     name: "kt",
@@ -1697,6 +2154,81 @@ static SPEC_KT: vm::VMSpec = vm::VMSpec {
 pub fn kt() -> &'static Grammar {
     static GRAM: OnceLock<Grammar> = OnceLock::new();
     GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_KT))
+}
+
+#[cfg(feature = "lang-clike")]
+static SPEC_LEAN: vm::VMSpec = vm::VMSpec {
+    name: "lean",
+    aliases: &["lean4"],
+    start_mode: 0,
+    tables: &[
+        vm::Table { fold_case: false, groups: &[(1, "abbrev attribute axiom by calc class coinductive def deriving do else end example extends for fun have if import in inductive infix infixl infixr instance lemma let macro match mutual namespace noncomputable notation open partial postfix prefix private protected rec return section set_option show structure syntax tactic theorem try universe variable where with"), (2, "Bool Char Float Int IO List Nat Option Prop Result Sort String Subtype Type Unit UInt8 UInt16 UInt32 UInt64 USize Fin Array Except StateM"), (3, "true false none some ok error sorry trivial rfl")] },
+    ],
+    strings: &["'", "\\", "--", "/-", "-/", "->", "...", "..", "structure", "inductive", "class"],
+    masks: &[b"09AZ__az\x80\xff", b"\n\n''\\\\", b"!!''09??AZ__az\x80\xff", b"-->>", b"..09", b"--"],
+    embeds: &[],
+    pat_code: &[
+        7, 48, 0, 11, 0, 1, 0, 11, 1, 12, 0, 1, 5, 0, 9, 20, 0, 1, 1, 0, 10, 0, 17, 0,
+        11, 0, 27, 11, 1, 12, 0, 1, 6, 0, 11, 0, 1, 0, 11, 1, 12, 0, 1, 5, 0, 8, 72, 0,
+        11, 0, 1, 0, 9, 58, 0, 3, 1, 0, 10, 1, 55, 0, 5, 1, 0, 11, 1, 12, 0, 1, 5, 0,
+        0,
+    ],
+    code: &[
+        11, 3, 2, 0, 1, 5, 6, 0, 0, 0, 0, 0, 12, 0, 1, 0, 4, 0, 4, 1, 2, 4, 0, 7,
+        3, 4, 3, 0, 34, 5, 6, 0, 8, 2, 2, 11, 0, 1, 5, 0, 0, 12, 0, 2, 6, 7, 1, 0,
+        18, 2, 0, 3, 8, 2, 2, 9, 2, 2, 10, 2, 2, 1, 8, 3, 0, 2, 2, 255, 1, 8, 3, 0,
+        8, 2, 0, 2, 81, 8, 3, 45, 3, 1, 11, 0, 46, 4, 2, 12, 2, 1, 47, 5, 3, 11, 0, 1,
+        5, 0, 4, 2, 1, 2, 2, 3, 6, 2, 0, 7, 1, 4, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2,
+        1, 1, 1, 23, 1, 9, 2, 2, 2, 23, 1, 160, 2, 24, 2, 23, 1, 24, 3, 11, 10, 7, 2, 24,
+        4, 23, 1, 2, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 24, 1, 23,
+        1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 9, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1,
+        1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 10, 0, 0, 9, 8,
+        2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8,
+        128, 5,
+    ],
+};
+
+#[cfg(feature = "lang-clike")]
+/// Returns the lean grammar.
+#[must_use]
+pub fn lean() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_LEAN))
+}
+
+#[cfg(feature = "lang-scripting")]
+static SPEC_LISP: vm::VMSpec = vm::VMSpec {
+    name: "lisp",
+    aliases: &["common-lisp", "cl", "el", "elisp"],
+    start_mode: 0,
+    tables: &[
+        vm::Table { fold_case: true, groups: &[(1, "defun defmacro defvar defparameter defconstant defstruct defclass defgeneric defmethod defpackage in-package lambda let let* flet labels macrolet if when unless cond case ecase typecase progn prog1 prog2 block return return-from tagbody go loop do do* dolist dotimes setq setf psetf quote function values multiple-value-bind handler-case unwind-protect eval-when declare require provide"), (3, "t nil")] },
+    ],
+    strings: &[";", "#|", "|#", "#\\", ":", "#'", "#(", ",@", ","],
+    masks: &[b"09AZ__az\x80\xff", b"!!*+--/9<?AZ__az\x80\xff", b"AZ__az\x80\xff"],
+    embeds: &[],
+    pat_code: &[
+        11, 0, 1, 3, 7, 14, 0, 4, 0, 1, 0, 8, 15, 0, 5, 11, 1, 12, 0, 1, 5, 0, 0, 11,
+        0, 1, 4, 3, 2, 4, 1, 0, 0, 11, 1, 12, 0, 1, 3, 0, 0,
+    ],
+    code: &[
+        9, 2, 4, 0, 4, 1, 0, 4, 0, 7, 1, 2, 3, 0, 34, 5, 6, 5, 0, 0, 0, 5, 6, 1,
+        23, 0, 0, 0, 12, 0, 3, 5, 6, 5, 0, 0, 12, 0, 2, 7, 8, 1, 0, 0, 1, 0, 1, 8,
+        3, 0, 8, 1, 0, 8, 80, 7, 1, 2, 1, 12, 2, 1, 1, 3, 1, 3, 5, 9, 2, 2, 1, 2,
+        2, 1, 1, 18, 2, 1, 1, 1, 2, 1, 9, 1, 160, 3, 2, 1, 24, 1, 29, 1, 24, 2, 2, 1,
+        51, 3, 2, 10, 7, 1, 49, 1, 45, 5, 2, 26, 5, 4, 2, 1, 5, 1, 24, 26, 5, 5, 2, 128,
+        5, 24, 5, 8, 2, 12, 2, 1, 12, 3, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1,
+        1, 5, 6, 8, 1, 29, 1, 30, 2, 5, 1, 8, 1, 5, 1, 8, 1, 5, 12, 8, 4, 5, 1, 8,
+        26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5,
+    ],
+};
+
+#[cfg(feature = "lang-scripting")]
+/// Returns the lisp grammar.
+#[must_use]
+pub fn lisp() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_LISP))
 }
 
 #[cfg(feature = "lang-shell")]
@@ -1820,6 +2352,41 @@ static SPEC_MAKE: vm::VMSpec = vm::VMSpec {
 pub fn make() -> &'static Grammar {
     static GRAM: OnceLock<Grammar> = OnceLock::new();
     GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_MAKE))
+}
+
+#[cfg(feature = "lang-scripting")]
+static SPEC_MATLAB: vm::VMSpec = vm::VMSpec {
+    name: "matlab",
+    aliases: &["octave"],
+    start_mode: 0,
+    tables: &[
+        vm::Table { fold_case: false, groups: &[(1, "arguments break case catch classdef continue else elseif end enumeration events for function global if methods otherwise parfor persistent properties return spmd switch try while"), (2, "double single int8 int16 int32 int64 uint8 uint16 uint32 uint64 logical char string cell struct table categorical function_handle"), (3, "true false pi inf Inf nan NaN eps i j")] },
+    ],
+    strings: &["'", "%", "%{", "%}", "...", "..", "classdef"],
+    masks: &[b"''))..09AZ]]__az}}\x80\xff", b"09AZ__az\x80\xff", b"..09"],
+    embeds: &[],
+    pat_code: &[
+    ],
+    code: &[
+        11, 3, 2, 0, 1, 3, 6, 0, 39, 5, 3, 0, 0, 11, 0, 1, 0, 4, 0, 4, 1, 1, 4, 0,
+        5, 2, 3, 3, 0, 34, 5, 3, 0, 0, 12, 0, 2, 4, 5, 1, 0, 18, 1, 0, 1, 6, 2, 2,
+        0, 0, 11, 0, 1, 1, 1, 8, 3, 0, 2, 1, 255, 1, 8, 3, 0, 8, 1, 0, 2, 17, 7, 1,
+        46, 2, 2, 12, 2, 1, 0, 3, 3, 3, 4, 8, 2, 1, 2, 2, 0, 6, 9, 2, 2, 1, 2, 2,
+        1, 1, 18, 2, 1, 1, 1, 23, 1, 50, 2, 2, 1, 160, 1, 23, 1, 161, 2, 24, 2, 23, 1, 24,
+        1, 23, 1, 11, 1, 23, 10, 7, 2, 24, 4, 23, 1, 2, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23,
+        1, 5, 1, 2, 26, 5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 9, 0, 0, 9,
+        8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5,
+        8, 128, 5, 24, 5, 10, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5,
+        4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5,
+    ],
+};
+
+#[cfg(feature = "lang-scripting")]
+/// Returns the matlab grammar.
+#[must_use]
+pub fn matlab() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_MATLAB))
 }
 
 #[cfg(feature = "lang-markup")]
@@ -2036,6 +2603,141 @@ pub fn nix() -> &'static Grammar {
 }
 
 #[cfg(feature = "lang-clike")]
+static SPEC_OCAML: vm::VMSpec = vm::VMSpec {
+    name: "ocaml",
+    aliases: &["ml", "mli"],
+    start_mode: 0,
+    tables: &[
+        vm::Table { fold_case: false, groups: &[(1, "and as assert asr begin class constraint do done downto else end exception external for fun function functor if in include inherit initializer land lazy let lor lsl lsr lxor match method mod module mutable new nonrec object of open or private rec sig struct then to try type val virtual when while with"), (2, "int float bool char string bytes unit list array option result exn ref seq format"), (3, "true false None Some Ok Error")] },
+    ],
+    strings: &["'", "\\", "`", "(*", "*)", "->", "...", "..", "type", "module", "exception", "class"],
+    masks: &[b"09AZ__az\x80\xff", b"\n\n''\\\\", b"AZ__az\x80\xff", b"''09AZ__az\x80\xff", b"**", b">>", b"..09"],
+    embeds: &[],
+    pat_code: &[
+        7, 48, 0, 11, 0, 1, 0, 11, 1, 12, 0, 1, 5, 0, 9, 20, 0, 1, 1, 0, 10, 0, 17, 0,
+        11, 0, 27, 11, 1, 12, 0, 1, 6, 0, 11, 0, 1, 0, 11, 1, 12, 0, 1, 5, 0, 8, 72, 0,
+        11, 0, 1, 0, 9, 58, 0, 3, 1, 0, 10, 1, 55, 0, 5, 1, 0, 11, 1, 12, 0, 1, 5, 0,
+        0, 11, 0, 1, 0, 3, 2, 4, 0, 0, 0, 11, 1, 12, 0, 1, 2, 0, 0, 11, 0, 1, 2, 3,
+        2, 4, 0, 0, 0, 11, 1, 12, 0, 1, 3, 0, 0,
+    ],
+    code: &[
+        12, 3, 2, 0, 1, 5, 6, 0, 0, 0, 5, 6, 0, 73, 0, 5, 0, 91, 0, 0, 0, 12, 0, 1,
+        0, 4, 0, 7, 3, 4, 3, 0, 34, 5, 6, 0, 8, 2, 2, 11, 0, 1, 5, 0, 0, 12, 0, 2,
+        6, 7, 1, 0, 18, 3, 0, 4, 8, 2, 2, 9, 2, 2, 10, 2, 2, 11, 2, 2, 1, 8, 3, 0,
+        2, 3, 255, 1, 8, 3, 0, 8, 3, 0, 2, 81, 9, 3, 40, 4, 1, 12, 0, 45, 5, 2, 11, 0,
+        46, 6, 3, 12, 2, 1, 1, 6, 0, 4, 3, 1, 2, 4, 1, 5, 1, 7, 2, 0, 8, 9, 2, 2,
+        1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 9, 2, 2, 2, 23, 1, 160, 1, 11, 1, 24, 2,
+        23, 1, 24, 2, 11, 1, 23, 10, 7, 2, 24, 4, 23, 1, 2, 26, 5, 1, 24, 1, 2, 1, 24, 1,
+        23, 1, 5, 1, 48, 26, 5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 10, 0, 0,
+        9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5,
+        5, 8, 128, 5, 24, 5, 11, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26,
+        5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5,
+    ],
+};
+
+#[cfg(feature = "lang-clike")]
+/// Returns the ocaml grammar.
+#[must_use]
+pub fn ocaml() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_OCAML))
+}
+
+#[cfg(feature = "lang-clike")]
+static SPEC_PASCAL: vm::VMSpec = vm::VMSpec {
+    name: "pascal",
+    aliases: &["pas", "delphi", "dpr"],
+    start_mode: 0,
+    tables: &[
+        vm::Table { fold_case: true, groups: &[(1, "and array as asm begin case class const constructor destructor dispinterface div do downto else end except exports file finalization finally for function goto if implementation in inherited initialization inline interface is label library mod nil not object of on or out packed procedure program property raise record repeat resourcestring set shl shr string then threadvar to try type unit until uses var while with xor private protected public published override virtual abstract static overload reintroduce external forward"), (2, "boolean byte shortint smallint integer longint int64 word cardinal uint64 single double extended currency char ansichar widechar string shortstring ansistring widestring pointer variant"), (3, "true false nil self result")] },
+    ],
+    strings: &["{$", "}", "{", "$", "#", "//", "(*", "*)", "...", "..", "program", "unit", "class", "record", "interface", "object"],
+    masks: &[b"09AFaf", b"09", b"09AZ__az\x80\xff", b"**", b"..09", b"//"],
+    embeds: &[],
+    pat_code: &[
+        11, 0, 1, 0, 16, 1, 4, 2, 11, 1, 12, 0, 1, 9, 0, 0, 11, 0, 1, 3, 4, 0, 1, 0,
+        11, 1, 12, 0, 1, 4, 0, 0, 11, 0, 1, 4, 4, 1, 1, 0, 11, 1, 12, 0, 1, 5, 0, 0,
+    ],
+    code: &[
+        13, 3, 2, 0, 1, 5, 0, 0, 0, 4, 0, 5, 2, 1, 5, 0, 16, 0, 5, 0, 32, 0, 4, 0,
+        4, 1, 5, 4, 0, 5, 6, 7, 3, 0, 39, 5, 3, 0, 0, 12, 0, 2, 8, 9, 1, 0, 18, 2,
+        0, 6, 10, 2, 2, 11, 2, 2, 12, 2, 2, 13, 2, 2, 14, 2, 2, 15, 2, 2, 0, 0, 12, 0,
+        1, 2, 1, 8, 3, 0, 2, 2, 255, 1, 8, 3, 0, 8, 2, 0, 2, 17, 9, 3, 40, 3, 0, 12,
+        0, 46, 4, 1, 12, 2, 1, 47, 5, 2, 11, 0, 0, 4, 1, 6, 2, 0, 8, 1, 5, 3, 1, 2,
+        10, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 2, 1, 49, 1, 48, 2, 23, 1,
+        52, 1, 11, 1, 24, 2, 23, 1, 24, 1, 23, 2, 11, 10, 7, 2, 24, 4, 23, 1, 2, 26, 5, 1,
+        24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 163, 1, 23, 1, 24, 1, 23, 1, 2, 128,
+        5, 24, 5, 11, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8,
+        1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 12, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18,
+        8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5,
+    ],
+};
+
+#[cfg(feature = "lang-clike")]
+/// Returns the pascal grammar.
+#[must_use]
+pub fn pascal() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_PASCAL))
+}
+
+#[cfg(feature = "lang-scripting")]
+static SPEC_PERL: vm::VMSpec = vm::VMSpec {
+    name: "perl",
+    aliases: &["pl", "pm"],
+    start_mode: 0,
+    tables: &[
+        vm::Table { fold_case: false, groups: &[(1, "BEGIN CHECK END INIT UNITCHECK and cmp continue default do else elsif eq eval for foreach given goto grep gt ge if last le local lt map my ne next no or our package print redo ref require return say state sub unless until use wantarray when while xor die warn defined undef bless tie untie shift unshift push pop splice keys values each delete exists"), (3, "__FILE__ __LINE__ __PACKAGE__ __SUB__ __END__ __DATA__ ARGV STDIN STDOUT STDERR")] },
+    ],
+    strings: &["=", "\n=cut", "#", "/", "*", "\\", "[", "]", "$", "@", "%", "->", "::", "=>", "return", "if", "unless", "elsif", "while", "until", "and", "or", "not", "xor", "print", "say", "die", "warn", "grep", "map", "split"],
+    masks: &[b"AZaz", b"\x00\t\x0b\xff", b"\x00\t\x0b.0Z]\xff", b"\x00\t\x0b[^\xff", b"aacdggiilpssuuxx", b"09", b"!!$$&'++./?@\\\\^`", b"AZ__az\x80\xff", b"0:AZ__az\x80\xff", b"09AZ__az\x80\xff", b">>", b"::"],
+    embeds: &[regex],
+    pat_code: &[
+        11, 0, 1, 0, 3, 0, 16, 1, 4, 2, 4, 1, 0, 0, 11, 1, 12, 0, 1, 7, 0, 0, 11, 0,
+        1, 3, 11, 1, 12, 0, 1, 12, 0, 9, 39, 0, 1, 4, 0, 10, 1, 36, 0, 11, 0, 7, 95, 0,
+        7, 58, 0, 4, 2, 1, 0, 8, 92, 0, 7, 68, 0, 1, 5, 3, 1, 8, 92, 0, 1, 6, 7, 90,
+        0, 7, 83, 0, 4, 3, 1, 0, 8, 87, 0, 1, 5, 3, 1, 8, 70, 0, 1, 7, 8, 45, 0, 11,
+        1, 14, 0, 1, 0, 0, 5, 11, 0, 1, 3, 11, 1, 12, 0, 1, 12, 0, 11, 0, 4, 4, 0, 0,
+        11, 1, 12, 0, 1, 1, 0, 0, 11, 0, 1, 8, 7, 142, 0, 4, 5, 1, 0, 8, 144, 0, 3, 6,
+        11, 1, 12, 0, 1, 9, 0, 0, 11, 0, 1, 8, 3, 7, 4, 8, 0, 0, 11, 1, 12, 0, 1, 9,
+        0, 0, 11, 0, 1, 9, 3, 7, 4, 8, 0, 0, 11, 1, 12, 0, 1, 9, 0, 0, 11, 0, 1, 10,
+        3, 7, 4, 8, 0, 0, 11, 1, 12, 0, 1, 9, 0, 0,
+    ],
+    code: &[
+        29, 2, 5, 9, 1, 1, 0, 0, 4, 0, 4, 1, 2, 3, 8, 1, 1, 34, 5, 6, 3, 8, 1, 1,
+        39, 5, 6, 3, 8, 1, 1, 96, 5, 6, 5, 8, 1, 1, 22, 0, 5, 8, 1, 1, 128, 0, 5, 8,
+        1, 1, 152, 0, 5, 8, 1, 1, 170, 0, 5, 8, 1, 1, 188, 0, 0, 0, 11, 0, 1, 11, 0, 0,
+        11, 0, 1, 12, 0, 0, 11, 0, 1, 13, 1, 8, 1, 1, 18, 9, 0, 17, 14, 0, 15, 0, 16, 0,
+        17, 0, 18, 0, 19, 0, 20, 0, 21, 0, 22, 0, 23, 0, 24, 0, 25, 0, 26, 0, 27, 0, 28, 0,
+        29, 0, 30, 0, 0, 0, 11, 0, 1, 3, 0, 0, 11, 0, 1, 0, 5, 1, 0, 0, 3, 0, 34, 5,
+        6, 3, 0, 39, 5, 6, 3, 0, 96, 5, 6, 5, 0, 128, 0, 5, 0, 152, 0, 5, 0, 170, 0, 5,
+        0, 188, 0, 0, 8, 1, 0, 11, 0, 1, 11, 0, 8, 1, 0, 11, 0, 1, 12, 0, 8, 1, 0, 11,
+        0, 1, 13, 1, 0, 18, 9, 0, 17, 14, 1, 0, 15, 1, 0, 16, 1, 0, 17, 1, 0, 18, 1, 0,
+        19, 1, 0, 20, 1, 0, 21, 1, 0, 22, 1, 0, 23, 1, 0, 24, 1, 0, 25, 1, 0, 26, 1, 0,
+        27, 1, 0, 28, 1, 0, 29, 1, 0, 30, 1, 0, 0, 8, 1, 0, 11, 0, 1, 0, 209, 13, 3, 37,
+        7, 1, 11, 0, 45, 10, 2, 11, 0, 58, 11, 4, 12, 0, 2, 2, 3, 1, 1, 1, 12, 1, 1, 6,
+        2, 6, 7, 1, 9, 1, 10, 2, 5, 14, 1, 11, 3, 0, 12, 15, 9, 2, 2, 1, 2, 2, 1, 1,
+        18, 2, 1, 1, 1, 23, 1, 9, 1, 46, 1, 160, 1, 11, 1, 23, 1, 10, 1, 24, 1, 29, 2, 23,
+        1, 24, 1, 11, 1, 2, 1, 163, 10, 7, 1, 11, 1, 24, 1, 23, 1, 165, 2, 23, 1, 53, 26, 5,
+        1, 24, 1, 2, 1, 29, 1, 23, 1, 5, 1, 49, 26, 5, 1, 24, 1, 23, 1, 29, 1, 23, 1, 2,
+        128, 5, 85, 1, 0, 27, 3, 37, 7, 1, 11, 1, 0, 45, 10, 2, 11, 1, 0, 58, 11, 3, 12, 1,
+        0, 2, 17, 18, 2, 11, 1, 0, 12, 1, 0, 5, 2, 20, 21, 1, 23, 1, 24, 1, 25, 3, 16, 26,
+        28, 9, 2, 1, 0, 1, 3, 2, 2, 1, 0, 18, 2, 1, 0, 1, 29, 1, 9, 1, 46, 1, 160, 1,
+        11, 1, 29, 1, 10, 1, 30, 1, 24, 2, 29, 1, 30, 1, 11, 1, 2, 1, 29, 10, 7, 1, 11, 1,
+        30, 1, 29, 1, 164, 2, 29, 1, 67, 26, 5, 1, 30, 1, 2, 1, 24, 1, 29, 1, 5, 1, 64, 26,
+        5, 1, 30, 1, 29, 1, 24, 1, 29, 1, 2, 128, 5,
+    ],
+};
+
+#[cfg(feature = "lang-scripting")]
+/// Returns the perl grammar.
+#[must_use]
+pub fn perl() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_PERL))
+}
+
+#[cfg(feature = "lang-clike")]
 static SPEC_PHP: vm::VMSpec = vm::VMSpec {
     name: "php",
     aliases: &[],
@@ -2202,6 +2904,42 @@ static SPEC_PRISMA: vm::VMSpec = vm::VMSpec {
 pub fn prisma() -> &'static Grammar {
     static GRAM: OnceLock<Grammar> = OnceLock::new();
     GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_PRISMA))
+}
+
+#[cfg(feature = "lang-scripting")]
+static SPEC_PROLOG: vm::VMSpec = vm::VMSpec {
+    name: "prolog",
+    aliases: &["plg", "pro"],
+    start_mode: 0,
+    tables: &[
+        vm::Table { fold_case: false, groups: &[(1, "is mod rem div rdiv xor not dynamic multifile discontiguous module use_module ensure_loaded meta_predicate initialization op"), (3, "true false fail repeat nl")] },
+    ],
+    strings: &["%", "/*", "*/", ":-", "?-", "-->", "->", "\\+", "\\==", "\\=", "=@=", "=..", "=:=", "=\\=", "|", "!"],
+    masks: &[b"AZ__", b"09AZ__az\x80\xff", b"-->>", b"**", b"..::@@\\\\", b"--"],
+    embeds: &[],
+    pat_code: &[
+        11, 0, 3, 0, 4, 1, 0, 0, 11, 1, 12, 0, 1, 9, 0, 0,
+    ],
+    code: &[
+        16, 1, 4, 0, 4, 1, 0, 4, 0, 5, 1, 2, 3, 0, 34, 5, 2, 3, 0, 39, 3, 2, 0, 0,
+        1, 0, 1, 3, 0, 0, 1, 0, 1, 4, 0, 0, 1, 0, 2, 5, 6, 0, 0, 1, 0, 3, 7, 8,
+        9, 0, 0, 1, 0, 4, 10, 11, 12, 13, 5, 0, 0, 0, 1, 0, 2, 1, 0, 0, 0, 12, 0, 1,
+        14, 0, 0, 12, 0, 1, 15, 0, 0, 11, 0, 1, 0, 0, 0, 11, 0, 1, 14, 0, 0, 11, 0, 1,
+        15, 81, 10, 4, 45, 2, 2, 11, 0, 47, 3, 3, 11, 0, 61, 4, 4, 11, 0, 63, 5, 5, 11, 0,
+        2, 2, 3, 0, 8, 2, 12, 15, 2, 0, 13, 1, 6, 1, 1, 1, 8, 1, 5, 2, 9, 10, 2, 11,
+        14, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 160, 1, 9, 2, 2, 1, 161, 1, 23, 1,
+        10, 2, 24, 2, 23, 1, 24, 1, 11, 1, 24, 1, 11, 10, 7, 1, 49, 1, 24, 1, 23, 1, 11, 1,
+        23, 1, 11, 1, 2, 26, 166, 1, 24, 1, 52, 1, 24, 1, 23, 1, 166, 1, 2, 26, 5, 1, 24, 1,
+        167, 1, 24, 1, 23, 1, 2, 128, 5,
+    ],
+};
+
+#[cfg(feature = "lang-scripting")]
+/// Returns the prolog grammar.
+#[must_use]
+pub fn prolog() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_PROLOG))
 }
 
 #[cfg(feature = "lang-data")]
@@ -2535,12 +3273,12 @@ static SPEC_RS: vm::VMSpec = vm::VMSpec {
         2, 113, 19, 8, 3, 98, 4, 99, 5, 114, 6, 3, 45, 9, 1, 11, 0, 46, 10, 2, 12, 2, 1, 47,
         11, 3, 11, 0, 1, 16, 0, 7, 2, 12, 13, 1, 17, 2, 0, 18, 2, 14, 15, 5, 2, 5, 8, 11,
         19, 4, 3, 6, 9, 19, 4, 4, 7, 10, 19, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1,
-        23, 1, 9, 1, 46, 1, 2, 2, 23, 1, 160, 2, 24, 2, 23, 1, 24, 3, 11, 10, 7, 2, 24, 4,
-        23, 1, 2, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 1, 5, 2, 6, 14, 5, 1,
-        6, 8, 5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 20, 0, 0, 9, 8, 2, 1,
-        2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5,
-        24, 5, 21, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1,
-        5, 1, 8, 26, 5, 5, 8, 128, 5,
+        23, 1, 9, 1, 46, 1, 2, 2, 23, 1, 160, 2, 24, 2, 23, 1, 24, 3, 11, 10, 7, 2, 24, 5,
+        23, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 1, 5, 2, 6, 14, 5, 1, 6, 8,
+        5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 20, 0, 0, 9, 8, 2, 1, 2, 8,
+        1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5,
+        21, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1,
+        8, 26, 5, 5, 8, 128, 5,
     ],
 };
 
@@ -2550,6 +3288,58 @@ static SPEC_RS: vm::VMSpec = vm::VMSpec {
 pub fn rs() -> &'static Grammar {
     static GRAM: OnceLock<Grammar> = OnceLock::new();
     GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_RS))
+}
+
+#[cfg(feature = "lang-markup")]
+static SPEC_RST: vm::VMSpec = vm::VMSpec {
+    name: "rst",
+    aliases: &["restructuredtext"],
+    start_mode: 0,
+    tables: &[],
+    strings: &[".. ", "::", ":", "-", "*", "+", "\\", "``", "`", "**", "_", "|"],
+    masks: &[b"AZ__az\x80\xff", b"--09AZ__az\x80\xff", b"\t\t  ", b"\x00\t\x0b\xff", b"==", b"--", b"~~", b"^^", b"++", b"##", b"\"\"", b"''", b"``", b"**", b"..", b"\x00\t\x0b9;\xff", b"  ", b"\x00\t\x0b_a\xff", b"\t\n  **", b"09AZ__az\x80\xff", b"\x00\t\x0b)+\xff", b"\x00\t\x0b{}\xff"],
+    embeds: &[],
+    pat_code: &[
+        11, 0, 1, 0, 11, 1, 12, 0, 1, 12, 0, 11, 0, 3, 0, 4, 1, 0, 0, 11, 1, 12, 0, 1,
+        1, 0, 11, 0, 1, 1, 11, 1, 12, 0, 1, 12, 0, 7, 60, 0, 4, 2, 1, 0, 11, 0, 4, 3,
+        0, 0, 11, 1, 12, 0, 1, 2, 0, 8, 60, 0, 0, 11, 0, 7, 79, 0, 4, 4, 3, 0, 4, 2,
+        0, 0, 6, 1, 8, 233, 0, 7, 95, 0, 4, 5, 3, 0, 4, 2, 0, 0, 6, 1, 8, 233, 0, 7,
+        111, 0, 4, 6, 3, 0, 4, 2, 0, 0, 6, 1, 8, 233, 0, 7, 127, 0, 4, 7, 3, 0, 4, 2,
+        0, 0, 6, 1, 8, 233, 0, 7, 143, 0, 4, 8, 3, 0, 4, 2, 0, 0, 6, 1, 8, 233, 0, 7,
+        159, 0, 4, 9, 3, 0, 4, 2, 0, 0, 6, 1, 8, 233, 0, 7, 175, 0, 4, 10, 3, 0, 4, 2,
+        0, 0, 6, 1, 8, 233, 0, 7, 191, 0, 4, 11, 3, 0, 4, 2, 0, 0, 6, 1, 8, 233, 0, 7,
+        207, 0, 4, 12, 3, 0, 4, 2, 0, 0, 6, 1, 8, 233, 0, 7, 223, 0, 4, 13, 3, 0, 4, 2,
+        0, 0, 6, 1, 8, 233, 0, 4, 14, 3, 0, 4, 2, 0, 0, 6, 1, 11, 1, 12, 0, 1, 13, 0,
+        0, 4, 2, 0, 0, 11, 0, 1, 2, 4, 15, 1, 0, 1, 2, 11, 1, 12, 0, 1, 10, 0, 0, 11,
+        0, 1, 0, 4, 3, 0, 0, 11, 1, 12, 0, 1, 7, 0, 0, 11, 0, 1, 6, 5, 11, 1, 12, 0,
+        1, 6, 0, 0, 11, 0, 1, 7, 11, 1, 19, 0, 1, 2, 3, 12, 0, 2, 5, 0, 0, 11, 0, 1,
+        2, 3, 0, 4, 1, 0, 0, 7, 77, 1, 1, 2, 3, 0, 4, 1, 0, 0, 8, 77, 1, 1, 2, 11,
+        1, 12, 0, 1, 8, 0, 11, 0, 1, 8, 4, 17, 1, 0, 1, 8, 11, 1, 12, 0, 1, 5, 0, 0,
+        11, 0, 1, 9, 9, 114, 1, 3, 18, 0, 10, 1, 111, 1, 7, 145, 1, 7, 130, 1, 1, 6, 5, 8,
+        142, 1, 9, 136, 1, 1, 9, 0, 10, 1, 133, 1, 3, 3, 8, 118, 1, 1, 9, 11, 1, 12, 0, 1,
+        1, 0, 0, 11, 0, 1, 4, 9, 165, 1, 3, 18, 0, 10, 1, 162, 1, 7, 186, 1, 7, 181, 1, 1,
+        6, 5, 8, 183, 1, 3, 20, 8, 169, 1, 1, 4, 11, 1, 12, 0, 1, 2, 0, 0, 11, 0, 1, 8,
+        4, 17, 1, 0, 1, 8, 7, 214, 1, 1, 10, 8, 214, 1, 11, 1, 12, 0, 1, 8, 0, 0, 11, 0,
+        1, 11, 4, 21, 1, 0, 1, 11, 11, 1, 12, 0, 1, 9, 0, 0,
+    ],
+    code: &[
+        14, 2, 5, 9, 1, 1, 0, 0, 5, 1, 61, 0, 5, 9, 1, 1, 241, 0, 5, 1, 7, 1, 0, 8,
+        1, 1, 11, 4, 1, 3, 16, 0, 8, 1, 1, 11, 4, 1, 4, 16, 0, 8, 1, 1, 11, 4, 1, 5,
+        16, 5, 0, 23, 1, 5, 0, 36, 1, 5, 0, 53, 1, 5, 0, 104, 1, 5, 6, 19, 155, 1, 5, 0,
+        196, 1, 5, 0, 222, 1, 12, 1, 0, 7, 1, 0, 4, 2, 1, 5, 2, 1, 6, 2, 1, 4, 3, 0,
+        1, 3, 9, 8, 1, 47, 1, 3, 21, 8, 1, 47, 1, 8, 2, 46, 3, 8, 1, 46, 2, 8, 1, 160,
+        1, 161, 1, 8, 1, 162, 1, 163, 11, 8, 1, 47, 2, 8, 1, 46, 32, 8, 1, 46, 1, 8, 1, 46,
+        29, 8, 1, 46, 129, 8, 4, 1, 0, 0, 2, 2, 10, 11, 2, 8, 12, 10, 2, 1, 3, 31, 2, 1,
+        160, 15, 2, 1, 54, 33, 2, 1, 52, 3, 2, 1, 161, 27, 2, 1, 58, 131, 2,
+    ],
+};
+
+#[cfg(feature = "lang-markup")]
+/// Returns the rst grammar.
+#[must_use]
+pub fn rst() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_RST))
 }
 
 #[cfg(feature = "lang-clike")]
@@ -2604,6 +3394,46 @@ static SPEC_SCALA: vm::VMSpec = vm::VMSpec {
 pub fn scala() -> &'static Grammar {
     static GRAM: OnceLock<Grammar> = OnceLock::new();
     GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_SCALA))
+}
+
+#[cfg(feature = "lang-scripting")]
+static SPEC_SCHEME: vm::VMSpec = vm::VMSpec {
+    name: "scheme",
+    aliases: &["scm", "racket", "rkt"],
+    start_mode: 0,
+    tables: &[
+        vm::Table { fold_case: false, groups: &[(1, "define define-syntax define-values define-record-type define-library struct lambda let let* letrec letrec* let-values if when unless cond case match begin do set! quote quasiquote unquote unquote-splicing syntax-rules syntax-case import export library require provide module and or not delay force call-with-current-continuation call/cc values apply"), (3, "else")] },
+    ],
+    strings: &["[", ";", "#|", "|#", "#lang", "#\\", "#", "true", "false", "t", "f", "#:", "#(", "#'", ",@", ","],
+    masks: &[b"\x00\t\x0b\xff", b"09AZ__az\x80\xff", b"!!*+--/9<?AZ__az\x80\xff", b"AZ__az\x80\xff"],
+    embeds: &[],
+    pat_code: &[
+        11, 0, 1, 4, 4, 0, 0, 0, 11, 1, 12, 0, 1, 13, 0, 0, 11, 0, 1, 5, 7, 30, 0, 4,
+        1, 1, 0, 8, 31, 0, 5, 11, 1, 12, 0, 1, 5, 0, 0, 11, 0, 1, 6, 7, 51, 0, 1, 7,
+        8, 69, 0, 7, 59, 0, 1, 8, 8, 69, 0, 7, 67, 0, 1, 9, 8, 69, 0, 1, 10, 9, 75, 0,
+        3, 2, 0, 10, 1, 72, 0, 11, 1, 12, 0, 1, 3, 0, 0, 11, 0, 1, 11, 3, 3, 4, 2, 0,
+        0, 11, 1, 12, 0, 1, 3, 0, 0,
+    ],
+    code: &[
+        13, 2, 0, 8, 2, 1, 12, 0, 1, 0, 4, 0, 4, 1, 1, 4, 0, 7, 2, 3, 5, 1, 0, 0,
+        3, 0, 34, 5, 6, 5, 0, 16, 0, 5, 0, 39, 0, 5, 0, 87, 0, 0, 0, 12, 0, 2, 12, 13,
+        0, 0, 12, 0, 2, 14, 15, 0, 0, 12, 0, 1, 0, 1, 0, 0, 2, 0, 1, 8, 3, 0, 8, 2,
+        0, 8, 80, 11, 1, 4, 1, 12, 2, 1, 2, 6, 2, 3, 5, 6, 7, 8, 2, 0, 10, 9, 2, 2,
+        1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 2, 1, 9, 1, 160, 3, 2, 1, 24, 1, 29, 1, 24, 2,
+        2, 1, 54, 3, 2, 10, 7, 1, 2, 1, 46, 5, 2, 26, 5, 1, 161, 1, 2, 1, 24, 1, 2, 1,
+        5, 1, 24, 26, 5, 1, 24, 1, 2, 1, 24, 2, 2, 128, 5, 24, 5, 12, 2, 12, 2, 1, 12, 3,
+        0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 1, 5, 6, 8, 1, 29, 1, 30, 2, 5,
+        1, 8, 1, 5, 1, 8, 1, 5, 12, 8, 4, 5, 1, 8, 26, 5, 1, 29, 1, 8, 1, 30, 1, 8,
+        1, 5, 1, 8, 26, 5, 5, 8, 128, 5,
+    ],
+};
+
+#[cfg(feature = "lang-scripting")]
+/// Returns the scheme grammar.
+#[must_use]
+pub fn scheme() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_SCHEME))
 }
 
 #[cfg(feature = "lang-markup")]
@@ -2693,6 +3523,45 @@ static SPEC_SOLIDITY: vm::VMSpec = vm::VMSpec {
 pub fn solidity() -> &'static Grammar {
     static GRAM: OnceLock<Grammar> = OnceLock::new();
     GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_SOLIDITY))
+}
+
+#[cfg(feature = "lang-data")]
+static SPEC_SPARQL: vm::VMSpec = vm::VMSpec {
+    name: "sparql",
+    aliases: &["rq"],
+    start_mode: 0,
+    tables: &[
+        vm::Table { fold_case: true, groups: &[(1, "add all as asc ask base bind by clear construct copy count create data default delete desc describe distinct drop exists filter from graph group having in insert limit load minus move named not offset optional order prefix reduced select service silent to undef union using values where with abs avg bound ceil coalesce concat contains datatype day encode_for_uri floor group_concat hours if isblank isiri isliteral isnumeric isuri lang langmatches lcase max md5 min minutes month now rand regex replace round sameTerm sample seconds sha1 sha256 sha384 sha512 str strafter strbefore strdt strends strlang strlen strstarts struuid substr sum timezone tz ucase uri uuid year"), (3, "true false a")] },
+    ],
+    strings: &["<", ">", "?", "$", "@", "#", "...", ".."],
+    masks: &[b"\x00\x08\x0b\x0c\x0e\x1f!!#;==?[]]__az~\xff", b"AZ__az\x80\xff", b"09AZ__az\x80\xff", b"--09AZ__az\x80\xff", b"..09"],
+    embeds: &[],
+    pat_code: &[
+        11, 0, 1, 0, 4, 0, 1, 0, 1, 1, 11, 1, 12, 0, 1, 5, 0, 0, 11, 0, 1, 2, 3, 1,
+        4, 2, 0, 0, 11, 1, 12, 0, 1, 9, 0, 0, 11, 0, 1, 3, 3, 1, 4, 2, 0, 0, 11, 1,
+        12, 0, 1, 9, 0, 0, 11, 0, 1, 4, 3, 1, 4, 3, 0, 0, 11, 1, 12, 0, 1, 3, 0, 0,
+    ],
+    code: &[
+        14, 3, 2, 0, 1, 5, 0, 0, 0, 5, 0, 18, 0, 5, 0, 36, 0, 5, 0, 54, 0, 4, 0, 4,
+        1, 5, 3, 0, 34, 5, 14, 3, 0, 39, 5, 14, 3, 0, 34, 5, 2, 3, 0, 39, 5, 2, 0, 0,
+        12, 0, 2, 6, 7, 1, 0, 2, 2, 0, 1, 8, 3, 0, 2, 2, 255, 1, 8, 3, 0, 8, 2, 0,
+        2, 17, 11, 3, 46, 4, 2, 12, 2, 1, 60, 0, 3, 11, 0, 63, 1, 4, 11, 0, 0, 5, 2, 6,
+        8, 2, 7, 9, 2, 0, 10, 1, 1, 1, 2, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1,
+        23, 1, 160, 1, 50, 1, 48, 2, 23, 1, 161, 2, 24, 2, 23, 1, 24, 1, 23, 1, 11, 1, 23, 10,
+        7, 2, 24, 1, 11, 2, 23, 1, 11, 1, 49, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1,
+        2, 26, 5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 12, 0, 0, 9, 8, 2, 1,
+        2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5,
+        24, 5, 13, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1,
+        5, 1, 8, 26, 5, 5, 8, 128, 5,
+    ],
+};
+
+#[cfg(feature = "lang-data")]
+/// Returns the sparql grammar.
+#[must_use]
+pub fn sparql() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_SPARQL))
 }
 
 #[cfg(feature = "lang-clike")]
@@ -2875,6 +3744,42 @@ pub fn swift() -> &'static Grammar {
     GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_SWIFT))
 }
 
+#[cfg(feature = "lang-scripting")]
+static SPEC_TCL: vm::VMSpec = vm::VMSpec {
+    name: "tcl",
+    aliases: &[],
+    start_mode: 0,
+    tables: &[
+        vm::Table { fold_case: false, groups: &[(1, "after append apply array auto_execok binary break catch cd chan clock close concat continue coroutine dict encoding eof error eval exec exit expr fblocked fconfigure fcopy file fileevent flush for foreach format gets glob global if elseif else incr info interp join lappend lassign lindex linsert list llength lmap load lrange lrepeat lreplace lreverse lsearch lset lsort namespace open package pid proc puts pwd read regexp regsub rename return scan seek set socket source split string subst switch tailcall tell throw time trace try unload unset update uplevel upvar variable vwait while yield"), (3, "true false yes no on off")] },
+    ],
+    strings: &["${", "}", "$", "#", "...", ".."],
+    masks: &[b"\x00\t\x0b|~\xff", b"AZ__az\x80\xff", b"0:AZ__az\x80\xff", b"09AZ__az\x80\xff", b"..09"],
+    embeds: &[],
+    pat_code: &[
+        11, 0, 1, 0, 4, 0, 0, 0, 1, 1, 11, 1, 12, 0, 1, 9, 0, 0, 11, 0, 1, 2, 3, 1,
+        4, 2, 0, 0, 11, 1, 12, 0, 1, 9, 0, 0,
+    ],
+    code: &[
+        9, 3, 2, 0, 1, 5, 0, 0, 0, 5, 0, 18, 0, 4, 0, 4, 1, 3, 3, 0, 34, 5, 6, 0,
+        0, 12, 0, 2, 4, 5, 1, 0, 2, 3, 0, 1, 8, 3, 0, 2, 3, 255, 1, 8, 3, 0, 8, 3,
+        0, 2, 81, 6, 1, 46, 4, 1, 12, 2, 1, 1, 4, 0, 2, 2, 1, 2, 2, 0, 5, 9, 2, 2,
+        1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 9, 1, 48, 1, 160, 2, 23, 1, 2, 2, 24, 2,
+        23, 1, 24, 1, 23, 1, 11, 1, 23, 10, 7, 2, 24, 4, 23, 1, 2, 26, 5, 1, 24, 1, 2, 1,
+        24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 7,
+        0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8,
+        26, 5, 5, 8, 128, 5, 24, 5, 8, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32,
+        8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5,
+    ],
+};
+
+#[cfg(feature = "lang-scripting")]
+/// Returns the tcl grammar.
+#[must_use]
+pub fn tcl() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_TCL))
+}
+
 #[cfg(feature = "lang-markup")]
 static SPEC_TEX: vm::VMSpec = vm::VMSpec {
     name: "tex",
@@ -2912,6 +3817,41 @@ static SPEC_TEX: vm::VMSpec = vm::VMSpec {
 pub fn tex() -> &'static Grammar {
     static GRAM: OnceLock<Grammar> = OnceLock::new();
     GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_TEX))
+}
+
+#[cfg(feature = "lang-data")]
+static SPEC_THRIFT: vm::VMSpec = vm::VMSpec {
+    name: "thrift",
+    aliases: &[],
+    start_mode: 0,
+    tables: &[
+        vm::Table { fold_case: false, groups: &[(1, "async const cpp_include enum exception extends include namespace oneway optional required senum service struct throws typedef union void"), (2, "binary bool byte double i16 i32 i64 list map set string uuid"), (3, "true false")] },
+    ],
+    strings: &["//", "#", "/*", "*/", "...", "..", "struct", "union", "exception", "enum", "service", "typedef"],
+    masks: &[b"09AZ__az\x80\xff", b"..09", b"**//"],
+    embeds: &[],
+    pat_code: &[
+    ],
+    code: &[
+        9, 3, 2, 0, 1, 4, 0, 4, 2, 0, 1, 4, 0, 5, 2, 3, 3, 0, 34, 5, 2, 3, 0, 39,
+        5, 2, 0, 0, 12, 0, 2, 4, 5, 1, 0, 18, 0, 0, 6, 6, 2, 2, 7, 2, 2, 8, 2, 2,
+        9, 2, 2, 10, 2, 2, 11, 2, 2, 1, 8, 3, 0, 2, 0, 255, 1, 8, 3, 0, 8, 0, 0, 2,
+        81, 6, 2, 46, 1, 0, 12, 2, 1, 47, 2, 1, 11, 0, 2, 3, 4, 0, 2, 2, 0, 5, 2, 1,
+        2, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 9, 1, 46, 1, 2, 2, 23, 1,
+        10, 2, 24, 2, 23, 1, 24, 1, 23, 2, 11, 10, 7, 2, 24, 4, 23, 1, 2, 26, 5, 1, 24, 1,
+        2, 1, 24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24,
+        5, 7, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5,
+        1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 8, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1,
+        1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5,
+    ],
+};
+
+#[cfg(feature = "lang-data")]
+/// Returns the thrift grammar.
+#[must_use]
+pub fn thrift() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_THRIFT))
 }
 
 #[cfg(feature = "lang-data")]
@@ -3374,6 +4314,121 @@ static SPEC_TYPST: vm::VMSpec = vm::VMSpec {
 pub fn typst() -> &'static Grammar {
     static GRAM: OnceLock<Grammar> = OnceLock::new();
     GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_TYPST))
+}
+
+#[cfg(feature = "lang-clike")]
+static SPEC_VB: vm::VMSpec = vm::VMSpec {
+    name: "vb",
+    aliases: &["vbnet", "vba", "vbs"],
+    start_mode: 0,
+    tables: &[
+        vm::Table { fold_case: true, groups: &[(1, "addhandler addressof alias and andalso as async await byref byval call case catch class const continue declare default delegate dim directcast do each else elseif end endif enum erase error event exit finally for friend function get gettype getxmlnamespace global gosub goto handles if implements imports in inherits interface is isnot let lib like loop me mod module mustinherit mustoverride mybase myclass namespace narrowing new next not nothing notinheritable notoverridable of on operator option optional or orelse out overloads overridable overrides paramarray partial private property protected public raiseevent readonly redim rem removehandler resume return select set shadows shared static step stop structure sub synclock then throw to try trycast typeof using variant wend when while widening with withevents writeonly xor yield"), (2, "boolean byte char date decimal double integer long object sbyte short single string uinteger ulong ushort"), (3, "true false nothing me")] },
+    ],
+    strings: &["#", "&", "'", "...", "..", "class", "module", "interface", "structure", "enum", "namespace", "as"],
+    masks: &[b"\x00\t\x0b\xff", b"HHOOhhoo", b"09AFaf", b"09AZ__az\x80\xff", b"..09"],
+    embeds: &[],
+    pat_code: &[
+        11, 0, 1, 0, 4, 0, 0, 0, 11, 1, 12, 0, 1, 9, 0, 0, 11, 0, 1, 1, 3, 1, 4, 2,
+        1, 0, 11, 1, 12, 0, 1, 4, 0, 0,
+    ],
+    code: &[
+        9, 3, 2, 0, 1, 5, 1, 0, 0, 5, 0, 16, 0, 4, 0, 4, 1, 2, 3, 0, 34, 5, 3, 0,
+        0, 12, 0, 2, 3, 4, 1, 0, 18, 3, 0, 7, 5, 2, 2, 6, 2, 2, 7, 2, 2, 8, 2, 2,
+        9, 2, 2, 10, 2, 2, 11, 2, 2, 1, 8, 3, 0, 2, 3, 255, 1, 8, 3, 0, 8, 3, 0, 2,
+        17, 6, 2, 38, 1, 0, 11, 0, 46, 4, 1, 12, 2, 1, 0, 2, 1, 2, 2, 0, 5, 9, 2, 2,
+        1, 2, 2, 1, 1, 18, 2, 1, 1, 1, 23, 1, 49, 1, 46, 1, 2, 1, 23, 1, 11, 1, 48, 2,
+        24, 2, 23, 1, 24, 1, 23, 1, 11, 1, 23, 10, 7, 2, 24, 4, 23, 1, 2, 26, 5, 1, 24, 1,
+        2, 1, 24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24,
+        5, 7, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5,
+        1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 8, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1,
+        1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5,
+    ],
+};
+
+#[cfg(feature = "lang-clike")]
+/// Returns the vb grammar.
+#[must_use]
+pub fn vb() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_VB))
+}
+
+#[cfg(feature = "lang-clike")]
+static SPEC_VERILOG: vm::VMSpec = vm::VMSpec {
+    name: "verilog",
+    aliases: &["sv", "systemverilog"],
+    start_mode: 0,
+    tables: &[
+        vm::Table { fold_case: false, groups: &[(1, "accept_on alias always always_comb always_ff always_latch and assert assign assume automatic before begin bind bins binsof break buf bufif0 bufif1 case casex casez cell checker class clocking cmos config const constraint context continue cover covergroup coverpoint cross deassign default defparam design disable dist do edge else end endcase endchecker endclass endclocking endconfig endfunction endgenerate endgroup endinterface endmodule endpackage endprimitive endprogram endproperty endsequence endspecify endtable endtask enum event eventually expect export extends extern final first_match for force foreach forever fork forkjoin function generate genvar global highz0 highz1 if iff ifnone ignore_bins illegal_bins implements implies import incdir include initial inout input inside instance intersect join join_any join_none large let liblist library local localparam macromodule matches medium modport module nand negedge nettype new nexttime nmos nor noshowcancelled not notif0 notif1 or output package packed parameter pmos posedge primitive priority program property protected pull0 pull1 pulldown pullup pulsestyle_ondetect pulsestyle_onevent pure rand randc randcase randsequence rcmos ref release repeat restrict return rnmos rpmos rtran rtranif0 rtranif1 s_always s_eventually s_nexttime s_until s_until_with scalared sequence showcancelled signed small soft solve specify specparam static strong strong0 strong1 struct super supply0 supply1 sync_accept_on sync_reject_on table tagged task this throughout timeprecision timeunit tran tranif0 tranif1 tri tri0 tri1 triand trior trireg type typedef union unique unique0 unsigned until until_with untyped use uwire var vectored virtual wait wait_order wand weak weak0 weak1 while wildcard with within wor xnor xor"), (2, "bit byte chandle int integer logic longint real realtime reg shortint shortreal string time void wire"), (3, "null")] },
+    ],
+    strings: &["'", "`", "$", "//", "/*", "*/", "...", "..", "module", "interface", "package", "class", "struct", "typedef", "enum"],
+    masks: &[b"09", b"SSss", b"BBDDHHOObbddhhoo", b"09??AFXXZZ__afxxzz", b"01XXZZxxzz", b"AZ__az\x80\xff", b"09AZ__az\x80\xff", b"..09", b"**//"],
+    embeds: &[],
+    pat_code: &[
+        11, 0, 4, 0, 0, 0, 1, 0, 7, 28, 0, 7, 19, 0, 3, 1, 8, 19, 0, 3, 2, 4, 3, 1,
+        0, 8, 30, 0, 3, 4, 11, 1, 12, 0, 1, 4, 0, 0, 11, 0, 1, 1, 3, 5, 4, 6, 0, 0,
+        11, 1, 12, 0, 1, 9, 0, 0, 11, 0, 1, 2, 3, 5, 4, 6, 0, 0, 11, 1, 12, 0, 1, 8,
+        0, 0,
+    ],
+    code: &[
+        12, 3, 2, 0, 1, 5, 0, 0, 0, 5, 0, 38, 0, 5, 0, 56, 0, 4, 0, 4, 1, 3, 4, 0,
+        5, 4, 5, 3, 0, 34, 5, 2, 0, 0, 12, 0, 2, 6, 7, 1, 0, 18, 6, 0, 7, 8, 2, 2,
+        9, 2, 2, 10, 2, 2, 11, 2, 2, 12, 2, 2, 13, 2, 2, 14, 2, 2, 2, 0, 0, 1, 8, 3,
+        0, 2, 6, 255, 1, 8, 3, 0, 8, 6, 0, 2, 81, 8, 2, 46, 7, 0, 12, 2, 1, 47, 8, 1,
+        11, 0, 1, 6, 0, 3, 2, 0, 7, 2, 4, 5, 2, 1, 9, 9, 2, 2, 1, 2, 2, 1, 1, 18,
+        2, 1, 1, 1, 23, 1, 9, 1, 2, 1, 48, 2, 23, 1, 46, 2, 24, 2, 23, 1, 24, 1, 23, 2,
+        11, 10, 162, 2, 24, 4, 23, 1, 2, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 47, 26,
+        5, 1, 24, 1, 23, 1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 10, 0, 0, 9, 8, 2, 1, 2, 8,
+        1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5,
+        11, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1,
+        8, 26, 5, 5, 8, 128, 5,
+    ],
+};
+
+#[cfg(feature = "lang-clike")]
+/// Returns the verilog grammar.
+#[must_use]
+pub fn verilog() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_VERILOG))
+}
+
+#[cfg(feature = "lang-clike")]
+static SPEC_VHDL: vm::VMSpec = vm::VMSpec {
+    name: "vhdl",
+    aliases: &["vhd"],
+    start_mode: 0,
+    tables: &[
+        vm::Table { fold_case: true, groups: &[(1, "abs access after alias all and architecture array assert attribute begin block body buffer bus case component configuration constant context disconnect downto else elsif end entity exit file for function generate generic group guarded if impure in inertial inout is label library linkage literal loop map mod nand new next nor not null of on open or others out package port postponed procedure process pure range record register reject rem report return rol ror select severity shared signal sla sll sra srl subtype then to transport type unaffected units until use variable wait when while with xnor xor"), (2, "bit bit_vector boolean character integer natural positive real std_logic std_logic_vector std_ulogic std_ulogic_vector signed unsigned string time"), (3, "true false null")] },
+    ],
+    strings: &["'", "--", "/*", "*/", "...", "..", "entity", "architecture", "package", "component", "type", "subtype"],
+    masks: &[b"\x00\t\x0b&(\xff", b"AZ__az\x80\xff", b"09AZ__az\x80\xff", b"--", b"..09", b"**"],
+    embeds: &[],
+    pat_code: &[
+        11, 0, 1, 0, 3, 0, 1, 0, 11, 1, 12, 0, 1, 5, 0, 0, 11, 0, 1, 0, 3, 1, 4, 2,
+        0, 0, 11, 1, 12, 0, 1, 10, 0, 0,
+    ],
+    code: &[
+        10, 3, 2, 0, 1, 5, 0, 0, 0, 5, 0, 16, 0, 4, 0, 4, 1, 1, 4, 0, 5, 2, 3, 3,
+        0, 34, 5, 3, 0, 0, 12, 0, 2, 4, 5, 1, 0, 18, 2, 0, 6, 6, 2, 2, 7, 2, 2, 8,
+        2, 2, 9, 2, 2, 10, 2, 2, 11, 2, 2, 1, 8, 3, 0, 2, 2, 255, 1, 8, 3, 0, 8, 2,
+        0, 2, 17, 7, 4, 39, 0, 0, 12, 0, 45, 3, 1, 11, 0, 46, 4, 2, 12, 2, 1, 47, 5, 3,
+        11, 0, 0, 4, 2, 1, 2, 1, 3, 2, 0, 6, 1, 4, 9, 2, 2, 1, 2, 2, 1, 1, 18, 2,
+        1, 1, 1, 23, 1, 50, 2, 2, 2, 23, 1, 11, 2, 24, 2, 23, 1, 24, 3, 11, 10, 7, 2, 24,
+        4, 23, 1, 2, 26, 5, 1, 24, 1, 2, 1, 24, 1, 23, 1, 5, 1, 2, 26, 5, 1, 24, 1, 23,
+        1, 24, 1, 23, 1, 2, 128, 5, 24, 5, 8, 0, 0, 9, 8, 2, 1, 2, 8, 1, 1, 18, 8, 1,
+        1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8, 128, 5, 24, 5, 9, 0, 0, 9, 8,
+        2, 1, 2, 8, 1, 1, 18, 8, 1, 1, 32, 8, 26, 5, 4, 8, 1, 5, 1, 8, 26, 5, 5, 8,
+        128, 5,
+    ],
+};
+
+#[cfg(feature = "lang-clike")]
+/// Returns the vhdl grammar.
+#[must_use]
+pub fn vhdl() -> &'static Grammar {
+    static GRAM: OnceLock<Grammar> = OnceLock::new();
+    GRAM.get_or_init(|| vm::build_vm_grammar(&SPEC_VHDL))
 }
 
 #[cfg(feature = "lang-markup")]

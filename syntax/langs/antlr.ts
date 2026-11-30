@@ -1,0 +1,41 @@
+import { codeLang, cs, p, rule, sigilIdent } from "../dsl/index.ts";
+
+export default codeLang({
+  name: "antlr",
+  aliases: ["g4"],
+  group: "data",
+  extensions: ["g4"],
+  words: {
+    keywords:
+      "catch channels finally fragment grammar import lexer locals mode options parser private protected public returns throws tokens",
+    constants: "EOF skip more popMode pushMode type channel",
+    typeAfter: "grammar mode",
+  },
+  comments: { line: "//", block: ["/*", "*/"] },
+  strings: [{ quote: "'", escape: "backslash" }],
+  extraRules: [
+    // Named action (@header, @members, @lexer::members)
+    rule(
+      p
+        .seq(
+          "@",
+          p.char(cs.identStart),
+          p.span(cs.identCont),
+          p.opt(p.seq("::", p.char(cs.identStart), p.span(cs.identCont))),
+        )
+        .emit("var"),
+    ),
+    // Rule label (#AddExpr)
+    sigilIdent("#", { emit: "section" }),
+    // Lexer character set ([a-zA-Z0-9_]+)
+    rule(
+      p
+        .seq(
+          "[",
+          p.repeat(p.choice(p.seq("\\", p.anyUtf8()), p.char(cs.not("]\n")))),
+          "]",
+        )
+        .emit("str"),
+    ),
+  ],
+});

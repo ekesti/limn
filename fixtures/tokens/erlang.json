@@ -1,0 +1,254 @@
+[
+  {
+    "name": "sample-erlang",
+    "lang": "erlang",
+    "src": "% Erlang sample\n-module(demo).\n-export([hi/1]).\n-define(TAG, 'ok-tag').\nhi(Name) when is_list(Name) ->\n  {?TAG, \"hi\", $A, #state{}}.\n",
+    "tokens": [
+      {
+        "start": 0,
+        "end": 15,
+        "kind": "cmnt"
+      },
+      {
+        "start": 15,
+        "end": 16,
+        "kind": "plain"
+      },
+      {
+        "start": 16,
+        "end": 23,
+        "kind": "kwd"
+      },
+      {
+        "start": 23,
+        "end": 24,
+        "kind": "punct"
+      },
+      {
+        "start": 24,
+        "end": 28,
+        "kind": "plain"
+      },
+      {
+        "start": 28,
+        "end": 30,
+        "kind": "punct"
+      },
+      {
+        "start": 30,
+        "end": 31,
+        "kind": "plain"
+      },
+      {
+        "start": 31,
+        "end": 38,
+        "kind": "kwd"
+      },
+      {
+        "start": 38,
+        "end": 40,
+        "kind": "punct"
+      },
+      {
+        "start": 40,
+        "end": 42,
+        "kind": "plain"
+      },
+      {
+        "start": 42,
+        "end": 43,
+        "kind": "oper"
+      },
+      {
+        "start": 43,
+        "end": 44,
+        "kind": "num"
+      },
+      {
+        "start": 44,
+        "end": 47,
+        "kind": "punct"
+      },
+      {
+        "start": 47,
+        "end": 48,
+        "kind": "plain"
+      },
+      {
+        "start": 48,
+        "end": 55,
+        "kind": "kwd"
+      },
+      {
+        "start": 55,
+        "end": 56,
+        "kind": "punct"
+      },
+      {
+        "start": 56,
+        "end": 59,
+        "kind": "plain"
+      },
+      {
+        "start": 59,
+        "end": 60,
+        "kind": "punct"
+      },
+      {
+        "start": 60,
+        "end": 61,
+        "kind": "plain"
+      },
+      {
+        "start": 61,
+        "end": 69,
+        "kind": "const"
+      },
+      {
+        "start": 69,
+        "end": 71,
+        "kind": "punct"
+      },
+      {
+        "start": 71,
+        "end": 72,
+        "kind": "plain"
+      },
+      {
+        "start": 72,
+        "end": 74,
+        "kind": "func"
+      },
+      {
+        "start": 74,
+        "end": 75,
+        "kind": "punct"
+      },
+      {
+        "start": 75,
+        "end": 79,
+        "kind": "plain"
+      },
+      {
+        "start": 79,
+        "end": 80,
+        "kind": "punct"
+      },
+      {
+        "start": 80,
+        "end": 81,
+        "kind": "plain"
+      },
+      {
+        "start": 81,
+        "end": 85,
+        "kind": "kwd"
+      },
+      {
+        "start": 85,
+        "end": 86,
+        "kind": "plain"
+      },
+      {
+        "start": 86,
+        "end": 93,
+        "kind": "func"
+      },
+      {
+        "start": 93,
+        "end": 94,
+        "kind": "punct"
+      },
+      {
+        "start": 94,
+        "end": 98,
+        "kind": "plain"
+      },
+      {
+        "start": 98,
+        "end": 99,
+        "kind": "punct"
+      },
+      {
+        "start": 99,
+        "end": 100,
+        "kind": "plain"
+      },
+      {
+        "start": 100,
+        "end": 102,
+        "kind": "oper"
+      },
+      {
+        "start": 102,
+        "end": 105,
+        "kind": "plain"
+      },
+      {
+        "start": 105,
+        "end": 106,
+        "kind": "punct"
+      },
+      {
+        "start": 106,
+        "end": 110,
+        "kind": "const"
+      },
+      {
+        "start": 110,
+        "end": 111,
+        "kind": "punct"
+      },
+      {
+        "start": 111,
+        "end": 112,
+        "kind": "plain"
+      },
+      {
+        "start": 112,
+        "end": 116,
+        "kind": "str"
+      },
+      {
+        "start": 116,
+        "end": 117,
+        "kind": "punct"
+      },
+      {
+        "start": 117,
+        "end": 118,
+        "kind": "plain"
+      },
+      {
+        "start": 118,
+        "end": 120,
+        "kind": "str"
+      },
+      {
+        "start": 120,
+        "end": 121,
+        "kind": "punct"
+      },
+      {
+        "start": 121,
+        "end": 122,
+        "kind": "plain"
+      },
+      {
+        "start": 122,
+        "end": 128,
+        "kind": "type"
+      },
+      {
+        "start": 128,
+        "end": 132,
+        "kind": "punct"
+      },
+      {
+        "start": 132,
+        "end": 133,
+        "kind": "plain"
+      }
+    ]
+  }
+]

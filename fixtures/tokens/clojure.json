@@ -1,0 +1,194 @@
+[
+  {
+    "name": "sample-clojure",
+    "lang": "clojure",
+    "src": "; Clojure sample\n(ns demo.core)\n(defn greet [name]\n  (let [msg (str \"hi \" name) tag :ok]\n    (println msg tag true 42)))\n",
+    "tokens": [
+      {
+        "start": 0,
+        "end": 16,
+        "kind": "cmnt"
+      },
+      {
+        "start": 16,
+        "end": 17,
+        "kind": "plain"
+      },
+      {
+        "start": 17,
+        "end": 18,
+        "kind": "punct"
+      },
+      {
+        "start": 18,
+        "end": 20,
+        "kind": "kwd"
+      },
+      {
+        "start": 20,
+        "end": 30,
+        "kind": "plain"
+      },
+      {
+        "start": 30,
+        "end": 31,
+        "kind": "punct"
+      },
+      {
+        "start": 31,
+        "end": 32,
+        "kind": "plain"
+      },
+      {
+        "start": 32,
+        "end": 33,
+        "kind": "punct"
+      },
+      {
+        "start": 33,
+        "end": 37,
+        "kind": "kwd"
+      },
+      {
+        "start": 37,
+        "end": 44,
+        "kind": "plain"
+      },
+      {
+        "start": 44,
+        "end": 45,
+        "kind": "punct"
+      },
+      {
+        "start": 45,
+        "end": 49,
+        "kind": "plain"
+      },
+      {
+        "start": 49,
+        "end": 50,
+        "kind": "punct"
+      },
+      {
+        "start": 50,
+        "end": 53,
+        "kind": "plain"
+      },
+      {
+        "start": 53,
+        "end": 54,
+        "kind": "punct"
+      },
+      {
+        "start": 54,
+        "end": 57,
+        "kind": "kwd"
+      },
+      {
+        "start": 57,
+        "end": 58,
+        "kind": "plain"
+      },
+      {
+        "start": 58,
+        "end": 59,
+        "kind": "punct"
+      },
+      {
+        "start": 59,
+        "end": 63,
+        "kind": "plain"
+      },
+      {
+        "start": 63,
+        "end": 64,
+        "kind": "punct"
+      },
+      {
+        "start": 64,
+        "end": 67,
+        "kind": "func"
+      },
+      {
+        "start": 67,
+        "end": 68,
+        "kind": "plain"
+      },
+      {
+        "start": 68,
+        "end": 73,
+        "kind": "str"
+      },
+      {
+        "start": 73,
+        "end": 78,
+        "kind": "plain"
+      },
+      {
+        "start": 78,
+        "end": 79,
+        "kind": "punct"
+      },
+      {
+        "start": 79,
+        "end": 84,
+        "kind": "plain"
+      },
+      {
+        "start": 84,
+        "end": 87,
+        "kind": "const"
+      },
+      {
+        "start": 87,
+        "end": 88,
+        "kind": "punct"
+      },
+      {
+        "start": 88,
+        "end": 93,
+        "kind": "plain"
+      },
+      {
+        "start": 93,
+        "end": 94,
+        "kind": "punct"
+      },
+      {
+        "start": 94,
+        "end": 101,
+        "kind": "func"
+      },
+      {
+        "start": 101,
+        "end": 110,
+        "kind": "plain"
+      },
+      {
+        "start": 110,
+        "end": 114,
+        "kind": "const"
+      },
+      {
+        "start": 114,
+        "end": 115,
+        "kind": "plain"
+      },
+      {
+        "start": 115,
+        "end": 117,
+        "kind": "num"
+      },
+      {
+        "start": 117,
+        "end": 120,
+        "kind": "punct"
+      },
+      {
+        "start": 120,
+        "end": 121,
+        "kind": "plain"
+      }
+    ]
+  }
+]

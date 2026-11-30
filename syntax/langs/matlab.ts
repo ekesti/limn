@@ -1,0 +1,26 @@
+import { codeLang, cs, lit, string } from "../dsl/index.ts";
+
+export default codeLang({
+  name: "matlab",
+  aliases: ["octave"],
+  group: "scripting",
+  extensions: ["m"],
+  words: {
+    keywords:
+      "arguments break case catch classdef continue else elseif end enumeration events for function global if methods otherwise parfor persistent properties return spmd switch try while",
+    types:
+      "double single int8 int16 int32 int64 uint8 uint16 uint32 uint64 logical char string cell struct table categorical function_handle",
+    constants: "true false pi inf Inf nan NaN eps i j",
+    typeAfter: "classdef",
+  },
+  comments: { line: "%", block: ["%{", "%}"] },
+  strings: [{ quote: '"', escape: "doubled" }],
+  extraRules: [
+    // Single-quoted char vector only when not following a value (where ' is matrix transpose).
+    string("'", {
+      escape: "doubled",
+      prevNot: cs.identCont.union(")]}.'"),
+    }),
+    lit("'", "oper"),
+  ],
+});

@@ -1,0 +1,234 @@
+[
+  {
+    "name": "sample-sparql",
+    "lang": "sparql",
+    "src": "# SPARQL sample\nPREFIX ex: <http://example.org/>\nSELECT DISTINCT ?name WHERE {\n  ?s ex:name ?name .\n  FILTER (LANG(?name) = \"en\")\n} LIMIT 10\n",
+    "tokens": [
+      {
+        "start": 0,
+        "end": 15,
+        "kind": "cmnt"
+      },
+      {
+        "start": 15,
+        "end": 16,
+        "kind": "plain"
+      },
+      {
+        "start": 16,
+        "end": 22,
+        "kind": "kwd"
+      },
+      {
+        "start": 22,
+        "end": 25,
+        "kind": "plain"
+      },
+      {
+        "start": 25,
+        "end": 26,
+        "kind": "punct"
+      },
+      {
+        "start": 26,
+        "end": 27,
+        "kind": "plain"
+      },
+      {
+        "start": 27,
+        "end": 48,
+        "kind": "str"
+      },
+      {
+        "start": 48,
+        "end": 49,
+        "kind": "plain"
+      },
+      {
+        "start": 49,
+        "end": 55,
+        "kind": "kwd"
+      },
+      {
+        "start": 55,
+        "end": 56,
+        "kind": "plain"
+      },
+      {
+        "start": 56,
+        "end": 64,
+        "kind": "kwd"
+      },
+      {
+        "start": 64,
+        "end": 65,
+        "kind": "plain"
+      },
+      {
+        "start": 65,
+        "end": 70,
+        "kind": "var"
+      },
+      {
+        "start": 70,
+        "end": 71,
+        "kind": "plain"
+      },
+      {
+        "start": 71,
+        "end": 76,
+        "kind": "kwd"
+      },
+      {
+        "start": 76,
+        "end": 77,
+        "kind": "plain"
+      },
+      {
+        "start": 77,
+        "end": 78,
+        "kind": "punct"
+      },
+      {
+        "start": 78,
+        "end": 81,
+        "kind": "plain"
+      },
+      {
+        "start": 81,
+        "end": 83,
+        "kind": "var"
+      },
+      {
+        "start": 83,
+        "end": 86,
+        "kind": "plain"
+      },
+      {
+        "start": 86,
+        "end": 87,
+        "kind": "punct"
+      },
+      {
+        "start": 87,
+        "end": 92,
+        "kind": "plain"
+      },
+      {
+        "start": 92,
+        "end": 97,
+        "kind": "var"
+      },
+      {
+        "start": 97,
+        "end": 98,
+        "kind": "plain"
+      },
+      {
+        "start": 98,
+        "end": 99,
+        "kind": "punct"
+      },
+      {
+        "start": 99,
+        "end": 102,
+        "kind": "plain"
+      },
+      {
+        "start": 102,
+        "end": 108,
+        "kind": "func"
+      },
+      {
+        "start": 108,
+        "end": 109,
+        "kind": "plain"
+      },
+      {
+        "start": 109,
+        "end": 110,
+        "kind": "punct"
+      },
+      {
+        "start": 110,
+        "end": 114,
+        "kind": "kwd"
+      },
+      {
+        "start": 114,
+        "end": 115,
+        "kind": "punct"
+      },
+      {
+        "start": 115,
+        "end": 120,
+        "kind": "var"
+      },
+      {
+        "start": 120,
+        "end": 121,
+        "kind": "punct"
+      },
+      {
+        "start": 121,
+        "end": 122,
+        "kind": "plain"
+      },
+      {
+        "start": 122,
+        "end": 123,
+        "kind": "oper"
+      },
+      {
+        "start": 123,
+        "end": 124,
+        "kind": "plain"
+      },
+      {
+        "start": 124,
+        "end": 128,
+        "kind": "str"
+      },
+      {
+        "start": 128,
+        "end": 129,
+        "kind": "punct"
+      },
+      {
+        "start": 129,
+        "end": 130,
+        "kind": "plain"
+      },
+      {
+        "start": 130,
+        "end": 131,
+        "kind": "punct"
+      },
+      {
+        "start": 131,
+        "end": 132,
+        "kind": "plain"
+      },
+      {
+        "start": 132,
+        "end": 137,
+        "kind": "kwd"
+      },
+      {
+        "start": 137,
+        "end": 138,
+        "kind": "plain"
+      },
+      {
+        "start": 138,
+        "end": 140,
+        "kind": "num"
+      },
+      {
+        "start": 140,
+        "end": 141,
+        "kind": "plain"
+      }
+    ]
+  }
+]
