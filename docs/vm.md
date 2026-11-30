@@ -1,6 +1,6 @@
 # Limn Bytecode VM Architecture
 
-Limn compiles declarative specs for all 59 built-in languages (plus 2 internal sub-grammars for shell argument and Makefile recipe contexts) and all language-detection rules into compact bytecodes and pre-compiled dispatch tables executed by a uniform, allocation-free scanner VM across Go, Rust, TypeScript, and Zig. There are zero handwritten language parsers in any target runtime.
+Limn compiles declarative specs for all built-in languages (plus 2 internal sub-grammars for shell argument and Makefile recipe contexts) and all language-detection rules into compact bytecodes and pre-compiled dispatch tables executed by a uniform, allocation-free scanner VM across Go, Rust, TypeScript, and Zig. There are zero handwritten language parsers in any target runtime.
 
 ## Three-Layer Compiler Pipeline and Directory Layout
 
@@ -8,7 +8,7 @@ Dependencies flow strictly downward from the declarative Frontend DSL, through s
 
 ```
 syntax/                     Declarative Frontend DSL v2 (TypeScript)
-  langs/                    59 flat per-language files (<lang>.ts, auto-discovered)
+  langs/                    Flat per-language files (<lang>.ts, auto-discovered)
   dsl/                      Declarative authoring primitives & language-family templates
     charset.ts              256-byte CharSet algebra (cs.*)
     words.ts                Named WordTable declarations (words(...))
@@ -128,7 +128,7 @@ Each mode carries a compiler-generated `action[256]` table dispatched by a singl
 
 ## Unified Language Detection
 
-`tools/compiler/detect.ts` loads `tools/detect/model.json` (trained offline via `tools/detect/`) along with shebang and unambiguous header fast paths across all 59 languages. `tools/compiler/` hashes feature keys with FNV-1a (`u32`, verified collision-free at compile time), sorts them ascending, and emits static `u32`/`u16`/`u8` + packed `int8` tables (`detect_gen.go`, `rust/src/generated/detect.rs`, Base64-encoded `js/src/generated/detect.ts`, and `zig/src/generated/detect.zig`). All four runtimes share the same single-pass `<= 4 KB` scanner and pure-integer L2 scoring formula (`Detect` and `DetectIn`) with zero heap allocations in Go, Rust, and Zig.
+`tools/compiler/detect.ts` loads `tools/detect/model.json` (trained offline via `tools/detect/`) along with shebang and unambiguous header fast paths across all built-in languages. `tools/compiler/` hashes feature keys with FNV-1a (`u32`, verified collision-free at compile time), sorts them ascending, and emits static `u32`/`u16`/`u8` + packed `int8` tables (`detect_gen.go`, `rust/src/generated/detect.rs`, Base64-encoded `js/src/generated/detect.ts`, and `zig/src/generated/detect.zig`). All four runtimes share the same single-pass `<= 4 KB` scanner and pure-integer L2 scoring formula (`Detect` and `DetectIn`) with zero heap allocations in Go, Rust, and Zig.
 
 ## Adding a New Language
 

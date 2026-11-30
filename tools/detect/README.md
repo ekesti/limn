@@ -6,10 +6,10 @@ This is not a general-purpose exact language classifier. It is optimized for syn
 
 ## Results
 
-Evaluated on a strictly repo-disjoint held-out test set (18,947 samples across 59 languages including `plain`, sliced into `full <= 4 KB`, `med 10-32L`, and `short 1-8L`; 180,456 samples total):
+Evaluated on a strictly repo-disjoint held-out test set (29,826 samples across 85 languages including `plain`, sliced into `full <= 4 KB`, `med 10-32L`, and `short 1-8L`; 282,386 samples total):
 
-- **`detect_62kb` (shipped)**: 62.0 KB binary (56.6 KB gz, 84 KB JS ESM), **89.3% exact**, **88.0% macro-F1**, **97.3% highlight-equiv** (`full` 94.6% / 98.6%, `med` 91.3% / 97.8%, `short` 75.2% / 93.5%, `plain` 98.1%).
-- **Parity**: 100% bit-exact across Python, Go, Rust, TypeScript, and Zig (12,595 / 12,595 on `val`), **0 B/op, 0 allocs/op** in Go.
+- **`detect_62kb` (shipped, auto-scaled for 85 languages)**: 89.2 KB binary (82.2 KB gz, 123 KB JS ESM), **89.8% exact**, **88.2% macro-F1**, **97.1% highlight-equiv** (`full` 95.6% / 98.7%, `med` 92.5% / 98.1%, `short` 73.5% / 92.6%, `plain` 98.6%).
+- **Parity**: 100% bit-exact across Python, Go, Rust, TypeScript, and Zig (19,933 / 19,933 on `val`), **0 B/op, 0 allocs/op** in Go.
 
 ## Usage
 
