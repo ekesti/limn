@@ -19,7 +19,7 @@ import {
   tomlKeyWord,
   tr,
   type TransSpec,
-} from "../../compiler/dsl/index.ts";
+} from "../../tools/compiler/dsl/index.ts";
 
 const tomlNumberRule = patRule(
   { firstBytes: "0123456789+-" },

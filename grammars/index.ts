@@ -1,4 +1,4 @@
-import type { LangMeta, LangSpec } from "../compiler/dsl/ir.ts";
+import type { LangMeta, LangSpec } from "../tools/compiler/dsl/ir.ts";
 import { CLIKE_LANGS } from "./clike.ts";
 import { CONFIG_LANGS } from "./data/config.ts";
 import { SCHEMA_LANGS } from "./data/schema.ts";

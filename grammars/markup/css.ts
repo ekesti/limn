@@ -14,7 +14,7 @@ import {
   quoted,
   type RuleDef,
   tr,
-} from "../../compiler/dsl/index.ts";
+} from "../../tools/compiler/dsl/index.ts";
 
 function stylesheetLang(
   meta: LangMeta & { readonly aliases?: readonly string[] },

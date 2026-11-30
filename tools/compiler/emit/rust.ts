@@ -1,22 +1,16 @@
 import type { LangGroup } from "../dsl/ir.ts";
 import { TOKEN_KIND_ID } from "../dsl/ir.ts";
 import {
-  COMPILED_DETECT,
-  DETECT_BOOSTS,
-  DETECT_LANG_ID,
+  DETECT_BIAS,
+  DETECT_ENTRIES,
+  DETECT_FEATS,
   DETECT_LANGS,
-  DETECT_LINE_RULES,
   DETECT_MAX_BYTES,
-  DETECT_MIN_SCORE,
   DETECT_PREFIXES,
   DETECT_SHEBANGS,
-  DETECT_WRAPS,
-  DetectLineFlag,
-  DetectLinePrefixFlag,
-  type DetectHit,
-} from "../../grammars/detect.ts";
-import { ALL_LANGS, VM_LANGS } from "../../grammars/index.ts";
-import { THEMES, TOKEN_KEYS } from "../../themes/index.ts";
+} from "../../../grammars/detect.ts";
+import { ALL_LANGS, VM_LANGS } from "../../../grammars/index.ts";
+import { THEMES, TOKEN_KEYS } from "../../../themes/index.ts";
 import { type EncodedLang, escapeByteStr } from "../bytecode/encode.ts";
 import {
   type GeneratedFile,
@@ -289,29 +283,16 @@ function renderRustRegistry(): string {
 }
 
 function renderRustDetect(): string {
-  const fmtHits = (hits: readonly DetectHit[] | undefined): string =>
-    `&[${(hits ?? []).map(([l, p]) => `(${DETECT_LANG_ID[l]}, ${p})`).join(", ")}]`;
-  const fmtStrSlice = (arr: readonly string[] | undefined): string =>
-    `&[${(arr ?? []).map((s) => JSON.stringify(s)).join(", ")}]`;
-  const fmtIdx = (idx: readonly number[]): string => `[${idx.join(", ")}]`;
   const lines: string[] = [
     HEADER,
     "",
     `pub const DETECT_MAX_BYTES: usize = ${DETECT_MAX_BYTES};`,
-    `pub const DETECT_MIN_SCORE: i32 = ${DETECT_MIN_SCORE};`,
     `pub const DETECT_LANG_COUNT: usize = ${DETECT_LANGS.length};`,
-    "",
-    `pub const LP_AT_COL0: u8 = ${DetectLinePrefixFlag.AtCol0};`,
-    `pub const LP_NOT_REPEAT: u8 = ${DetectLinePrefixFlag.NotRepeat};`,
-    "",
-    "pub const LINE_WRAP: u8 = 0;",
-    "pub const LINE_KEY_SEP: u8 = 1;",
-    "pub const LINE_CONTAINS: u8 = 2;",
-    "",
-    `pub const LR_TRIM_KEY: u8 = ${DetectLineFlag.TrimKey};`,
-    `pub const LR_SPACE_OR_EOL: u8 = ${DetectLineFlag.SpaceOrEol};`,
+    `pub const DETECT_FEAT_COUNT: usize = ${DETECT_FEATS.length};`,
     "",
     `pub const DETECT_LANG_NAMES: [&str; ${DETECT_LANGS.length}] = [${DETECT_LANGS.map((n) => JSON.stringify(n)).join(", ")}];`,
+    "",
+    `pub const DETECT_LANG_BIAS: [i16; ${DETECT_BIAS.length}] = [${DETECT_BIAS.join(", ")}];`,
     "",
     "pub struct ShebangRule {",
     "    pub needle: &'static str,",
@@ -322,53 +303,17 @@ function renderRustDetect(): string {
     "    pub prefix: &'static str,",
     "    pub lang: &'static str,",
     "    pub fold: bool,",
-    "    pub contains: &'static str,",
-    "    pub any_of: &'static [&'static str],",
     "}",
     "",
-    "pub struct WrapRule {",
-    "    pub open: u8,",
-    "    pub close: u8,",
-    "    pub hits: &'static [(usize, i32)],",
+    "pub struct Weight {",
+    "    pub lang: u8,",
+    "    pub weight: i8,",
     "}",
     "",
-    "pub struct LinePrefixRule {",
-    "    pub prefix: &'static str,",
-    "    pub flags: u8,",
-    "    pub hits: &'static [(usize, i32)],",
-    "}",
-    "",
-    "pub struct LineRule {",
-    "    pub kind: u8,",
-    "    pub flags: u8,",
-    "    pub a: &'static [u8],",
-    "    pub b: &'static [u8],",
-    "    pub forbid: &'static [u8],",
-    "    pub hits: &'static [(usize, i32)],",
-    "    pub alt_hits: &'static [(usize, i32)],",
-    "}",
-    "",
-    "pub struct WordRule {",
-    "    pub word: &'static str,",
-    "    pub after: &'static str,",
-    "    pub before: &'static str,",
-    "    pub hits: &'static [(usize, i32)],",
-    "}",
-    "",
-    "pub struct SymbolRule {",
-    "    pub token: &'static str,",
-    "    pub advance: usize,",
-    "    pub flag: u32,",
-    "    pub hits: &'static [(usize, i32)],",
-    "}",
-    "",
-    "pub struct BoostRule {",
-    "    pub req_flag: u32,",
-    "    pub src: usize,",
-    "    pub rival: usize,",
-    "    pub dst: usize,",
-    "    pub bonus: i32,",
-    "    pub win_tie: bool,",
+    "pub struct Feat {",
+    "    pub key: &'static str,",
+    "    pub off: u32,",
+    "    pub cnt: u8,",
     "}",
     "",
     "pub const SHEBANGS: &[ShebangRule] = &[",
@@ -381,58 +326,25 @@ function renderRustDetect(): string {
     "pub const PREFIXES: &[PrefixRule] = &[",
     ...DETECT_PREFIXES.map(
       (r) =>
-        `    PrefixRule { prefix: ${JSON.stringify(r.prefix)}, lang: ${JSON.stringify(r.lang)}, fold: ${Boolean(r.fold)}, contains: ${JSON.stringify(r.contains ?? "")}, any_of: ${fmtStrSlice(r.anyOf)} },`,
+        `    PrefixRule { prefix: ${JSON.stringify(r.prefix)}, lang: ${JSON.stringify(r.lang)}, fold: ${Boolean(r.fold)} },`,
     ),
     "];",
     "",
-    "pub const WRAPS: &[WrapRule] = &[",
-    ...DETECT_WRAPS.map(
-      (r) => `    WrapRule { open: ${r.open}, close: ${r.close}, hits: ${fmtHits(r.hits)} },`,
-    ),
-    "];",
-    "",
-    `pub const LINE_PREFIX_IDX: [u8; 129] = ${fmtIdx(COMPILED_DETECT.linePrefixes.idx)};`,
-    "pub const LINE_PREFIXES: &[LinePrefixRule] = &[",
-    ...COMPILED_DETECT.linePrefixes.items.map((r) => {
-      const flags =
-        (r.atCol0 ? DetectLinePrefixFlag.AtCol0 : 0) |
-        (r.notRepeat ? DetectLinePrefixFlag.NotRepeat : 0);
-      return `    LinePrefixRule { prefix: ${JSON.stringify(r.prefix)}, flags: ${flags}, hits: ${fmtHits(r.hits)} },`;
-    }),
-    "];",
-    "",
-    "pub const LINE_RULES: &[LineRule] = &[",
-    ...DETECT_LINE_RULES.map((r) => {
-      const flags =
-        (r.trimKey ? DetectLineFlag.TrimKey : 0) |
-        (r.spaceOrEol ? DetectLineFlag.SpaceOrEol : 0);
-      return `    LineRule { kind: ${r.kind}, flags: ${flags}, a: b${JSON.stringify(r.a)}, b: b${JSON.stringify(r.b ?? "")}, forbid: b${JSON.stringify(r.forbid ?? "")}, hits: ${fmtHits(r.hits)}, alt_hits: ${fmtHits(r.altHits)} },`;
-    }),
-    "];",
-    "",
-    `pub const WORD_IDX: [u8; 129] = ${fmtIdx(COMPILED_DETECT.words.idx)};`,
-    "pub const WORDS: &[WordRule] = &[",
-    ...COMPILED_DETECT.words.items.map(
-      (r) =>
-        `    WordRule { word: ${JSON.stringify(r.word)}, after: ${JSON.stringify(r.after ?? "")}, before: ${JSON.stringify(r.before ?? "")}, hits: ${fmtHits(r.hits)} },`,
-    ),
-    "];",
-    "",
-    `pub const SYMBOL_IDX: [u8; 129] = ${fmtIdx(COMPILED_DETECT.symbols.idx)};`,
-    "pub const SYMBOLS: &[SymbolRule] = &[",
-    ...COMPILED_DETECT.symbols.items.map(
-      (r) =>
-        `    SymbolRule { token: ${JSON.stringify(r.token)}, advance: ${r.advance ?? 1}, flag: ${r.flag ?? 0}, hits: ${fmtHits(r.hits)} },`,
-    ),
-    "];",
-    "",
-    "pub const BOOSTS: &[BoostRule] = &[",
-    ...DETECT_BOOSTS.map(
-      (r) =>
-        `    BoostRule { req_flag: ${r.reqFlag}, src: ${DETECT_LANG_ID[r.src]}, rival: ${DETECT_LANG_ID[r.rival]}, dst: ${DETECT_LANG_ID[r.dst]}, bonus: ${r.bonus}, win_tie: ${Boolean(r.winTie)} },`,
-    ),
-    "];",
+    "pub const ENTRIES: &[Weight] = &[",
   ];
+  for (let i = 0; i < DETECT_ENTRIES.length; i += 8) {
+    const chunk = DETECT_ENTRIES.slice(i, i + 8)
+      .map((e) => `Weight { lang: ${e.lang}, weight: ${e.weight} }`)
+      .join(", ");
+    lines.push(`    ${chunk},`);
+  }
+  lines.push("];", "", "pub const FEATS: &[Feat] = &[");
+  for (const f of DETECT_FEATS) {
+    lines.push(
+      `    Feat { key: ${JSON.stringify(f.key)}, off: ${f.off}, cnt: ${f.cnt} },`,
+    );
+  }
+  lines.push("];");
   return runFormatter(
     ["rustfmt", "--edition", "2024", "--config-path", "rust/rustfmt.toml"],
     lines.join("\n") + "\n",

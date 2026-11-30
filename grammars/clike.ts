@@ -1,4 +1,4 @@
-import { codeLang, type LangSpec } from "../compiler/dsl/index.ts";
+import { codeLang, type LangSpec } from "../tools/compiler/dsl/index.ts";
 
 export const CLIKE_LANGS: readonly LangSpec[] = [
   codeLang({

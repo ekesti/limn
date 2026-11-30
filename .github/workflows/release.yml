@@ -41,15 +41,15 @@ jobs:
       - name: Verify manifest versions
         run: |
           if [ "${{ github.ref_type }}" = "tag" ]; then
-            bun scripts/release.ts check "${GITHUB_REF_NAME}"
+            bun tools/release.ts check "${GITHUB_REF_NAME}"
           else
-            bun scripts/release.ts check
+            bun tools/release.ts check
           fi
 
       - name: Check grammars and compiler
         run: |
           bunx -p typescript tsc --noEmit
-          bun compiler/index.ts --check
+          bun tools/compiler/index.ts --check
 
       - name: Verify Go
         run: |

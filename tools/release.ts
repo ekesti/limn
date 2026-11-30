@@ -229,7 +229,7 @@ async function runRelease(rawVersion: string | undefined): Promise<void> {
 
 function usageAndExit(): never {
   console.error(
-    "usage: bun scripts/release.ts <check [version]|bump <version>|release <version>>",
+    "usage: bun tools/release.ts <check [version]|bump <version>|release <version>>",
   );
   process.exit(1);
 }

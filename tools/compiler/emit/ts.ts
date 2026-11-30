@@ -1,21 +1,15 @@
 import { TOKEN_KIND_ID } from "../dsl/ir.ts";
 import {
-  COMPILED_DETECT,
-  DETECT_BOOSTS,
-  DETECT_LANG_ID,
+  DETECT_BIAS,
+  DETECT_ENTRIES,
+  DETECT_FEATS,
   DETECT_LANGS,
-  DETECT_LINE_RULES,
   DETECT_MAX_BYTES,
-  DETECT_MIN_SCORE,
   DETECT_PREFIXES,
   DETECT_SHEBANGS,
-  DETECT_WRAPS,
-  DetectLineFlag,
-  DetectLinePrefixFlag,
-  type DetectHit,
-} from "../../grammars/detect.ts";
-import { ALL_LANGS } from "../../grammars/index.ts";
-import { THEMES, TOKEN_KEYS } from "../../themes/index.ts";
+} from "../../../grammars/detect.ts";
+import { ALL_LANGS } from "../../../grammars/index.ts";
+import { THEMES, TOKEN_KEYS } from "../../../themes/index.ts";
 import type { EncodedLang } from "../bytecode/encode.ts";
 import { camelCase, type GeneratedFile, HEADER } from "./common.ts";
 
@@ -180,30 +174,19 @@ function renderTSRegistry(): string {
 }
 
 function renderTSDetect(): string {
-  const fmtHits = (hits: readonly DetectHit[] | undefined): string =>
-    `[${(hits ?? []).map(([l, p]) => `[${DETECT_LANG_ID[l]}, ${p}]`).join(", ")}]`;
-  const fmtStrSlice = (arr: readonly string[] | undefined): string =>
-    `[${(arr ?? []).map((s) => JSON.stringify(s)).join(", ")}]`;
+  const keys = DETECT_FEATS.map((f) => f.key).join("\n");
+  const counts = DETECT_FEATS.map((f) => f.cnt);
+  const entryLangs = DETECT_ENTRIES.map((e) => e.lang);
+  const entryWeights = DETECT_ENTRIES.map((e) => e.weight);
   const lines: string[] = [
     HEADER,
     "",
     `export const DETECT_MAX_BYTES = ${DETECT_MAX_BYTES};`,
-    `export const DETECT_MIN_SCORE = ${DETECT_MIN_SCORE};`,
     `export const DETECT_LANG_COUNT = ${DETECT_LANGS.length};`,
-    "",
-    `export const LP_AT_COL0 = ${DetectLinePrefixFlag.AtCol0};`,
-    `export const LP_NOT_REPEAT = ${DetectLinePrefixFlag.NotRepeat};`,
-    "",
-    "export const LINE_WRAP = 0;",
-    "export const LINE_KEY_SEP = 1;",
-    "export const LINE_CONTAINS = 2;",
-    "",
-    `export const LR_TRIM_KEY = ${DetectLineFlag.TrimKey};`,
-    `export const LR_SPACE_OR_EOL = ${DetectLineFlag.SpaceOrEol};`,
+    `export const DETECT_FEAT_COUNT = ${DETECT_FEATS.length};`,
     "",
     `export const DETECT_LANG_NAMES: readonly string[] = [${DETECT_LANGS.map((n) => JSON.stringify(n)).join(", ")}];`,
-    "",
-    "export type DetectHits = ReadonlyArray<readonly [number, number]>;",
+    `export const DETECT_LANG_BIAS = new Int16Array([${DETECT_BIAS.join(", ")}]);`,
     "",
     "export const DETECT_SHEBANGS: ReadonlyArray<readonly [string, string]> = [",
     ...DETECT_SHEBANGS.map(
@@ -211,60 +194,17 @@ function renderTSDetect(): string {
     ),
     "];",
     "",
-    "export const DETECT_PREFIXES: ReadonlyArray<readonly [string, string, boolean, string, readonly string[]]> = [",
+    "export const DETECT_PREFIXES: ReadonlyArray<readonly [string, string, boolean]> = [",
     ...DETECT_PREFIXES.map(
       (r) =>
-        `  [${JSON.stringify(r.prefix)}, ${JSON.stringify(r.lang)}, ${Boolean(r.fold)}, ${JSON.stringify(r.contains ?? "")}, ${fmtStrSlice(r.anyOf)}],`,
+        `  [${JSON.stringify(r.prefix)}, ${JSON.stringify(r.lang)}, ${Boolean(r.fold)}],`,
     ),
     "];",
     "",
-    "export const DETECT_WRAPS: ReadonlyArray<readonly [number, number, DetectHits]> = [",
-    ...DETECT_WRAPS.map(
-      (r) => `  [${r.open}, ${r.close}, ${fmtHits(r.hits)}],`,
-    ),
-    "];",
-    "",
-    `export const DETECT_LINE_PREFIX_IDX = new Uint8Array([${COMPILED_DETECT.linePrefixes.idx.join(", ")}]);`,
-    "export const DETECT_LINE_PREFIXES: ReadonlyArray<readonly [string, number, DetectHits]> = [",
-    ...COMPILED_DETECT.linePrefixes.items.map((r) => {
-      const flags =
-        (r.atCol0 ? DetectLinePrefixFlag.AtCol0 : 0) |
-        (r.notRepeat ? DetectLinePrefixFlag.NotRepeat : 0);
-      return `  [${JSON.stringify(r.prefix)}, ${flags}, ${fmtHits(r.hits)}],`;
-    }),
-    "];",
-    "",
-    "export const DETECT_LINE_RULES: ReadonlyArray<readonly [number, number, string, string, string, DetectHits, DetectHits]> = [",
-    ...DETECT_LINE_RULES.map((r) => {
-      const flags =
-        (r.trimKey ? DetectLineFlag.TrimKey : 0) |
-        (r.spaceOrEol ? DetectLineFlag.SpaceOrEol : 0);
-      return `  [${r.kind}, ${flags}, ${JSON.stringify(r.a)}, ${JSON.stringify(r.b ?? "")}, ${JSON.stringify(r.forbid ?? "")}, ${fmtHits(r.hits)}, ${fmtHits(r.altHits)}],`;
-    }),
-    "];",
-    "",
-    `export const DETECT_WORD_IDX = new Uint8Array([${COMPILED_DETECT.words.idx.join(", ")}]);`,
-    "export const DETECT_WORDS: ReadonlyArray<readonly [string, string, string, DetectHits]> = [",
-    ...COMPILED_DETECT.words.items.map(
-      (r) =>
-        `  [${JSON.stringify(r.word)}, ${JSON.stringify(r.after ?? "")}, ${JSON.stringify(r.before ?? "")}, ${fmtHits(r.hits)}],`,
-    ),
-    "];",
-    "",
-    `export const DETECT_SYMBOL_IDX = new Uint8Array([${COMPILED_DETECT.symbols.idx.join(", ")}]);`,
-    "export const DETECT_SYMBOLS: ReadonlyArray<readonly [string, number, number, DetectHits]> = [",
-    ...COMPILED_DETECT.symbols.items.map(
-      (r) =>
-        `  [${JSON.stringify(r.token)}, ${r.advance ?? 1}, ${r.flag ?? 0}, ${fmtHits(r.hits)}],`,
-    ),
-    "];",
-    "",
-    "export const DETECT_BOOSTS: ReadonlyArray<readonly [number, number, number, number, number, boolean]> = [",
-    ...DETECT_BOOSTS.map(
-      (r) =>
-        `  [${r.reqFlag}, ${DETECT_LANG_ID[r.src]}, ${DETECT_LANG_ID[r.rival]}, ${DETECT_LANG_ID[r.dst]}, ${r.bonus}, ${Boolean(r.winTie)}],`,
-    ),
-    "];",
+    `export const DETECT_FEAT_KEYS: readonly string[] = ${JSON.stringify(keys)}.split("\\n");`,
+    `export const DETECT_FEAT_COUNTS = new Uint8Array([${counts.join(",")}]);`,
+    `export const DETECT_ENTRY_LANGS = new Uint8Array([${entryLangs.join(",")}]);`,
+    `export const DETECT_ENTRY_WEIGHTS = new Int8Array([${entryWeights.join(",")}]);`,
   ];
   return lines.join("\n") + "\n";
 }

@@ -1,21 +1,15 @@
 import { TOKEN_KIND_ID } from "../dsl/ir.ts";
 import {
-  COMPILED_DETECT,
-  DETECT_BOOSTS,
-  DETECT_LANG_ID,
+  DETECT_BIAS,
+  DETECT_ENTRIES,
+  DETECT_FEATS,
   DETECT_LANGS,
-  DETECT_LINE_RULES,
   DETECT_MAX_BYTES,
-  DETECT_MIN_SCORE,
   DETECT_PREFIXES,
   DETECT_SHEBANGS,
-  DETECT_WRAPS,
-  DetectLineFlag,
-  DetectLinePrefixFlag,
-  type DetectHit,
-} from "../../grammars/detect.ts";
-import { ALL_LANGS } from "../../grammars/index.ts";
-import { THEMES, TOKEN_KEYS } from "../../themes/index.ts";
+} from "../../../grammars/detect.ts";
+import { ALL_LANGS } from "../../../grammars/index.ts";
+import { THEMES, TOKEN_KEYS } from "../../../themes/index.ts";
 import { type EncodedLang, escapeByteStr } from "../bytecode/encode.ts";
 import {
   type GeneratedFile,
@@ -216,40 +210,20 @@ function renderZigRegistry(): string {
 }
 
 function renderZigDetect(): string {
-  const fmtHits = (hits: readonly DetectHit[] | undefined): string =>
-    `&.{ ${(hits ?? []).map(([l, p]) => `.{ .lang = ${DETECT_LANG_ID[l]}, .pts = ${p} }`).join(", ")} }`;
-  const fmtStrSlice = (arr: readonly string[] | undefined): string =>
-    `&.{ ${(arr ?? []).map((s) => JSON.stringify(s)).join(", ")} }`;
-  const fmtIdx = (idx: readonly number[]): string =>
-    `[129]u8{ ${idx.join(", ")} }`;
   const lines: string[] = [
     HEADER,
     "",
     `pub const max_bytes: usize = ${DETECT_MAX_BYTES};`,
-    `pub const min_score: i32 = ${DETECT_MIN_SCORE};`,
     `pub const lang_count: usize = ${DETECT_LANGS.length};`,
-    "",
-    `pub const lp_at_col0: u8 = ${DetectLinePrefixFlag.AtCol0};`,
-    `pub const lp_not_repeat: u8 = ${DetectLinePrefixFlag.NotRepeat};`,
-    "",
-    "pub const line_wrap: u8 = 0;",
-    "pub const line_key_sep: u8 = 1;",
-    "pub const line_contains: u8 = 2;",
-    "",
-    `pub const lr_trim_key: u8 = ${DetectLineFlag.TrimKey};`,
-    `pub const lr_space_or_eol: u8 = ${DetectLineFlag.SpaceOrEol};`,
+    `pub const feat_count: usize = ${DETECT_FEATS.length};`,
     "",
     `pub const lang_names = [${DETECT_LANGS.length}][:0]const u8{ ${DETECT_LANGS.map((n) => JSON.stringify(n)).join(", ")} };`,
+    `pub const lang_bias = [${DETECT_BIAS.length}]i16{ ${DETECT_BIAS.join(", ")} };`,
     "",
-    "pub const Hit = struct { lang: usize, pts: i32 };",
     "pub const ShebangRule = struct { needle: []const u8, lang: [:0]const u8 };",
-    "pub const PrefixRule = struct { prefix: []const u8, lang: [:0]const u8, fold: bool, contains: []const u8, any_of: []const []const u8 };",
-    "pub const WrapRule = struct { open: u8, close: u8, hits: []const Hit };",
-    "pub const LinePrefixRule = struct { prefix: []const u8, flags: u8, hits: []const Hit };",
-    "pub const LineRule = struct { kind: u8, flags: u8, a: []const u8, b: []const u8, forbid: []const u8, hits: []const Hit, alt_hits: []const Hit };",
-    "pub const WordRule = struct { word: []const u8, after: []const u8, before: []const u8, hits: []const Hit };",
-    "pub const SymbolRule = struct { token: []const u8, advance: usize, flag: u32, hits: []const Hit };",
-    "pub const BoostRule = struct { req_flag: u32, src: usize, rival: usize, dst: usize, bonus: i32, win_tie: bool };",
+    "pub const PrefixRule = struct { prefix: []const u8, lang: [:0]const u8, fold: bool };",
+    "pub const Weight = struct { lang: u8, weight: i8 };",
+    "pub const Feat = struct { key: []const u8, off: u32, cnt: u8 };",
     "",
     "pub const shebangs: []const ShebangRule = &.{",
     ...DETECT_SHEBANGS.map(
@@ -261,58 +235,25 @@ function renderZigDetect(): string {
     "pub const prefixes: []const PrefixRule = &.{",
     ...DETECT_PREFIXES.map(
       (r) =>
-        `    .{ .prefix = ${JSON.stringify(r.prefix)}, .lang = ${JSON.stringify(r.lang)}, .fold = ${Boolean(r.fold)}, .contains = ${JSON.stringify(r.contains ?? "")}, .any_of = ${fmtStrSlice(r.anyOf)} },`,
+        `    .{ .prefix = ${JSON.stringify(r.prefix)}, .lang = ${JSON.stringify(r.lang)}, .fold = ${Boolean(r.fold)} },`,
     ),
     "};",
     "",
-    "pub const wraps: []const WrapRule = &.{",
-    ...DETECT_WRAPS.map(
-      (r) => `    .{ .open = ${r.open}, .close = ${r.close}, .hits = ${fmtHits(r.hits)} },`,
-    ),
-    "};",
-    "",
-    `pub const line_prefix_idx = ${fmtIdx(COMPILED_DETECT.linePrefixes.idx)};`,
-    "pub const line_prefixes: []const LinePrefixRule = &.{",
-    ...COMPILED_DETECT.linePrefixes.items.map((r) => {
-      const flags =
-        (r.atCol0 ? DetectLinePrefixFlag.AtCol0 : 0) |
-        (r.notRepeat ? DetectLinePrefixFlag.NotRepeat : 0);
-      return `    .{ .prefix = ${JSON.stringify(r.prefix)}, .flags = ${flags}, .hits = ${fmtHits(r.hits)} },`;
-    }),
-    "};",
-    "",
-    "pub const line_rules: []const LineRule = &.{",
-    ...DETECT_LINE_RULES.map((r) => {
-      const flags =
-        (r.trimKey ? DetectLineFlag.TrimKey : 0) |
-        (r.spaceOrEol ? DetectLineFlag.SpaceOrEol : 0);
-      return `    .{ .kind = ${r.kind}, .flags = ${flags}, .a = ${JSON.stringify(r.a)}, .b = ${JSON.stringify(r.b ?? "")}, .forbid = ${JSON.stringify(r.forbid ?? "")}, .hits = ${fmtHits(r.hits)}, .alt_hits = ${fmtHits(r.altHits)} },`;
-    }),
-    "};",
-    "",
-    `pub const word_idx = ${fmtIdx(COMPILED_DETECT.words.idx)};`,
-    "pub const words: []const WordRule = &.{",
-    ...COMPILED_DETECT.words.items.map(
-      (r) =>
-        `    .{ .word = ${JSON.stringify(r.word)}, .after = ${JSON.stringify(r.after ?? "")}, .before = ${JSON.stringify(r.before ?? "")}, .hits = ${fmtHits(r.hits)} },`,
-    ),
-    "};",
-    "",
-    `pub const symbol_idx = ${fmtIdx(COMPILED_DETECT.symbols.idx)};`,
-    "pub const symbols: []const SymbolRule = &.{",
-    ...COMPILED_DETECT.symbols.items.map(
-      (r) =>
-        `    .{ .token = ${JSON.stringify(r.token)}, .advance = ${r.advance ?? 1}, .flag = ${r.flag ?? 0}, .hits = ${fmtHits(r.hits)} },`,
-    ),
-    "};",
-    "",
-    "pub const boosts: []const BoostRule = &.{",
-    ...DETECT_BOOSTS.map(
-      (r) =>
-        `    .{ .req_flag = ${r.reqFlag}, .src = ${DETECT_LANG_ID[r.src]}, .rival = ${DETECT_LANG_ID[r.rival]}, .dst = ${DETECT_LANG_ID[r.dst]}, .bonus = ${r.bonus}, .win_tie = ${Boolean(r.winTie)} },`,
-    ),
-    "};",
+    `pub const entries = [${DETECT_ENTRIES.length}]Weight{`,
   ];
+  for (let i = 0; i < DETECT_ENTRIES.length; i += 8) {
+    const chunk = DETECT_ENTRIES.slice(i, i + 8)
+      .map((e) => `.{ .lang = ${e.lang}, .weight = ${e.weight} }`)
+      .join(", ");
+    lines.push(`    ${chunk},`);
+  }
+  lines.push("};", "", `pub const feats = [${DETECT_FEATS.length}]Feat{`);
+  for (const f of DETECT_FEATS) {
+    lines.push(
+      `    .{ .key = ${JSON.stringify(f.key)}, .off = ${f.off}, .cnt = ${f.cnt} },`,
+    );
+  }
+  lines.push("};");
   return runFormatter(["zig", "fmt", "--stdin"], lines.join("\n") + "\n");
 }
 

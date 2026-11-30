@@ -13,7 +13,7 @@ import {
   spanToEol,
   tr,
   word,
-} from "../../compiler/dsl/index.ts";
+} from "../../tools/compiler/dsl/index.ts";
 
 const LOG_URL_STOP = " \t\n\r\"'<>)]},";
 const LOG_UNITS = ["ms", "us", "ns", "kb", "mb", "gb", "s", "m", "h"];

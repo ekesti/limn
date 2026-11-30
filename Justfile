@@ -1,12 +1,12 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
-# Regenerate theme and grammar files from grammars/, themes/, and compiler/
+# Regenerate theme and grammar files from grammars/, themes/, and tools/compiler/
 gen:
-    bun compiler/index.ts
+    bun tools/compiler/index.ts
 
 # Check generated files are up to date
 gen-check:
-    bun compiler/index.ts --check
+    bun tools/compiler/index.ts --check
 
 # Format sources across all implementations
 fmt:
@@ -68,12 +68,12 @@ check: gen-check lint test
 
 # Verify manifest versions match (and optionally match a tag or version)
 release-check version="":
-    bun scripts/release.ts check "{{version}}"
+    bun tools/release.ts check "{{version}}"
 
 # Update version across Rust, JS/TS, and Zig manifests
 bump version:
-    bun scripts/release.ts bump "{{version}}"
+    bun tools/release.ts bump "{{version}}"
 
 # Bump versions, run full checks, and create a local release commit and tag (does not push)
 release version:
-    bun scripts/release.ts release "{{version}}"
+    bun tools/release.ts release "{{version}}"

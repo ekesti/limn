@@ -18,7 +18,7 @@ import {
   word,
   type WordTransDef,
   WS_BYTES,
-} from "../../compiler/dsl/index.ts";
+} from "../../tools/compiler/dsl/index.ts";
 
 const HYPHEN_IDENT_CONT = CCBit.IdentCont | CCBit.Hyphen;
 const BASH_KEYWORDS =

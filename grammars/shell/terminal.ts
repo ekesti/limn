@@ -26,7 +26,7 @@ import {
   tr,
   type TransSpec,
   word,
-} from "../../compiler/dsl/index.ts";
+} from "../../tools/compiler/dsl/index.ts";
 
 const HYPHEN_IDENT_CONT = CCBit.IdentCont | CCBit.Hyphen;
 const PS_VAR_CC = CCBit.Alpha | CCBit.Digit | CCBit.Under | CCBit.Colon;

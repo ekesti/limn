@@ -12,7 +12,7 @@ import {
   type RuleDef,
   tr,
   word,
-} from "../compiler/dsl/index.ts";
+} from "../tools/compiler/dsl/index.ts";
 
 const PY_KEYWORDS =
   "and as assert async await break case class continue def del elif else except finally for from global if import in is lambda match nonlocal not or pass raise return try while with yield";

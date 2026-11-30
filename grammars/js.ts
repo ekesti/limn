@@ -19,7 +19,7 @@ import {
   word,
   type WordTransDef,
   WS_BYTES,
-} from "../compiler/dsl/index.ts";
+} from "../tools/compiler/dsl/index.ts";
 
 const JS_KEYWORDS =
   "as async await break case catch class const continue debugger default delete do else enum export extends finally for from function get if import in instanceof let new of return set static super switch this throw try typeof var void while with yield";

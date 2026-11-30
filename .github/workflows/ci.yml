@@ -47,7 +47,7 @@ jobs:
         run: bunx -p typescript tsc --noEmit
 
       - name: Check generated files
-        run: bun compiler/index.ts --check
+        run: bun tools/compiler/index.ts --check
 
   go:
     name: Go

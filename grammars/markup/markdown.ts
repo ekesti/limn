@@ -11,7 +11,7 @@ import {
   type TokenKey,
   tr,
   WS_BYTES,
-} from "../../compiler/dsl/index.ts";
+} from "../../tools/compiler/dsl/index.ts";
 
 export const MARKDOWN_LANGS: readonly LangSpec[] = [
     {

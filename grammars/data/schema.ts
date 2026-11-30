@@ -8,7 +8,7 @@ import {
   prefixIdent,
   quoted,
   tr,
-} from "../../compiler/dsl/index.ts";
+} from "../../tools/compiler/dsl/index.ts";
 
 const nginxShared = [
   commentEol(["#"], { emitTodo: true }),

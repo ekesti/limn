@@ -1,21 +1,15 @@
 import { TOKEN_KIND_ID } from "../dsl/ir.ts";
 import {
-  COMPILED_DETECT,
-  DETECT_BOOSTS,
-  DETECT_LANG_ID,
+  DETECT_BIAS,
+  DETECT_ENTRIES,
+  DETECT_FEATS,
   DETECT_LANGS,
-  DETECT_LINE_RULES,
   DETECT_MAX_BYTES,
-  DETECT_MIN_SCORE,
   DETECT_PREFIXES,
   DETECT_SHEBANGS,
-  DETECT_WRAPS,
-  DetectLineFlag,
-  DetectLinePrefixFlag,
-  type DetectHit,
-} from "../../grammars/detect.ts";
-import { ALL_LANGS } from "../../grammars/index.ts";
-import { THEMES, TOKEN_KEYS, type TokenKey } from "../../themes/index.ts";
+} from "../../../grammars/detect.ts";
+import { ALL_LANGS } from "../../../grammars/index.ts";
+import { THEMES, TOKEN_KEYS, type TokenKey } from "../../../themes/index.ts";
 import { type EncodedLang, escapeByteStr } from "../bytecode/encode.ts";
 import {
   camelCase,
@@ -318,16 +312,6 @@ function renderGoCLIExtensions(): string {
 }
 
 function renderGoDetect(): string {
-  const fmtHits = (hits: readonly DetectHit[] | undefined): string =>
-    hits && hits.length > 0
-      ? `[]detectHit{${hits.map(([l, p]) => `{${DETECT_LANG_ID[l]}, ${p}}`).join(", ")}}`
-      : "nil";
-  const fmtStrSlice = (arr: readonly string[] | undefined): string =>
-    arr && arr.length > 0
-      ? `[]string{${arr.map((s) => JSON.stringify(s)).join(", ")}}`
-      : "nil";
-  const fmtIdx = (idx: readonly number[]): string =>
-    `[129]uint8{${idx.join(", ")}}`;
   const lines: string[] = [
     HEADER,
     "",
@@ -335,24 +319,9 @@ function renderGoDetect(): string {
     "",
     "const (",
     `	detectMaxBytes  = ${DETECT_MAX_BYTES}`,
-    `	detectMinScore  = ${DETECT_MIN_SCORE}`,
     `	detectLangCount = ${DETECT_LANGS.length}`,
-    "",
-    `	detectLPAtCol0    = ${DetectLinePrefixFlag.AtCol0}`,
-    `	detectLPNotRepeat = ${DetectLinePrefixFlag.NotRepeat}`,
-    "",
-    "	detectLineWrap     = 0",
-    "	detectLineKeySep   = 1",
-    "	detectLineContains = 2",
-    "",
-    `	detectLRTrimKey    = ${DetectLineFlag.TrimKey}`,
-    `	detectLRSpaceOrEol = ${DetectLineFlag.SpaceOrEol}`,
+    `	detectFeatCount = ${DETECT_FEATS.length}`,
     ")",
-    "",
-    "type detectHit struct {",
-    "	lang uint8",
-    "	pts  int16",
-    "}",
     "",
     "type detectShebangRule struct {",
     "	needle string",
@@ -360,121 +329,52 @@ function renderGoDetect(): string {
     "}",
     "",
     "type detectPrefixRule struct {",
-    "	prefix   string",
-    "	lang     string",
-    "	fold     bool",
-    "	contains string",
-    "	anyOf    []string",
-    "}",
-    "",
-    "type detectWrapRule struct {",
-    "	open  byte",
-    "	close byte",
-    "	hits  []detectHit",
-    "}",
-    "",
-    "type detectLinePrefixRule struct {",
     "	prefix string",
-    "	flags  uint8",
-    "	hits   []detectHit",
+    "	lang   string",
+    "	fold   bool",
     "}",
     "",
-    "type detectLineRule struct {",
-    "	kind    uint8",
-    "	flags   uint8",
-    "	a       string",
-    "	b       string",
-    "	forbid  string",
-    "	hits    []detectHit",
-    "	altHits []detectHit",
+    "type detectWeight struct {",
+    "	lang   uint8",
+    "	weight int8",
     "}",
     "",
-    "type detectWordRule struct {",
-    "	word   string",
-    "	after  string",
-    "	before string",
-    "	hits   []detectHit",
-    "}",
-    "",
-    "type detectSymbolRule struct {",
-    "	token   string",
-    "	advance uint8",
-    "	flag    uint32",
-    "	hits    []detectHit",
-    "}",
-    "",
-    "type detectBoostRule struct {",
-    "	reqFlag uint32",
-    "	src     uint8",
-    "	rival   uint8",
-    "	dst     uint8",
-    "	bonus   int16",
-    "	winTie  bool",
+    "type detectFeat struct {",
+    "	key string",
+    "	off uint32",
+    "	cnt uint8",
     "}",
     "",
     `var detectLangNames = [${DETECT_LANGS.length}]string{${DETECT_LANGS.map((n) => JSON.stringify(n)).join(", ")}}`,
     "",
-    "var detectShebangs = []detectShebangRule{",
+    `var detectLangBias = [${DETECT_BIAS.length}]int16{${DETECT_BIAS.join(", ")}}`,
+    "",
+    "var detectShebangs = [...]detectShebangRule{",
     ...DETECT_SHEBANGS.map(
       (r) => `	{needle: ${JSON.stringify(r.needle)}, lang: ${JSON.stringify(r.lang)}},`,
     ),
     "}",
     "",
-    "var detectPrefixes = []detectPrefixRule{",
+    "var detectPrefixes = [...]detectPrefixRule{",
     ...DETECT_PREFIXES.map(
       (r) =>
-        `	{prefix: ${JSON.stringify(r.prefix)}, lang: ${JSON.stringify(r.lang)}, fold: ${Boolean(r.fold)}, contains: ${JSON.stringify(r.contains ?? "")}, anyOf: ${fmtStrSlice(r.anyOf)}},`,
+        `	{prefix: ${JSON.stringify(r.prefix)}, lang: ${JSON.stringify(r.lang)}, fold: ${Boolean(r.fold)}},`,
     ),
     "}",
     "",
-    "var detectWraps = []detectWrapRule{",
-    ...DETECT_WRAPS.map(
-      (r) => `	{open: ${r.open}, close: ${r.close}, hits: ${fmtHits(r.hits)}},`,
-    ),
-    "}",
-    "",
-    `var detectLinePrefixIdx = ${fmtIdx(COMPILED_DETECT.linePrefixes.idx)}`,
-    "var detectLinePrefixes = []detectLinePrefixRule{",
-    ...COMPILED_DETECT.linePrefixes.items.map((r) => {
-      const flags =
-        (r.atCol0 ? DetectLinePrefixFlag.AtCol0 : 0) |
-        (r.notRepeat ? DetectLinePrefixFlag.NotRepeat : 0);
-      return `	{prefix: ${JSON.stringify(r.prefix)}, flags: ${flags}, hits: ${fmtHits(r.hits)}},`;
-    }),
-    "}",
-    "",
-    "var detectLineRules = []detectLineRule{",
-    ...DETECT_LINE_RULES.map((r) => {
-      const flags =
-        (r.trimKey ? DetectLineFlag.TrimKey : 0) |
-        (r.spaceOrEol ? DetectLineFlag.SpaceOrEol : 0);
-      return `	{kind: ${r.kind}, flags: ${flags}, a: ${JSON.stringify(r.a)}, b: ${JSON.stringify(r.b ?? "")}, forbid: ${JSON.stringify(r.forbid ?? "")}, hits: ${fmtHits(r.hits)}, altHits: ${fmtHits(r.altHits)}},`;
-    }),
-    "}",
-    "",
-    `var detectWordIdx = ${fmtIdx(COMPILED_DETECT.words.idx)}`,
-    "var detectWords = []detectWordRule{",
-    ...COMPILED_DETECT.words.items.map(
-      (r) =>
-        `	{word: ${JSON.stringify(r.word)}, after: ${JSON.stringify(r.after ?? "")}, before: ${JSON.stringify(r.before ?? "")}, hits: ${fmtHits(r.hits)}},`,
-    ),
-    "}",
-    "",
-    `var detectSymbolIdx = ${fmtIdx(COMPILED_DETECT.symbols.idx)}`,
-    "var detectSymbols = []detectSymbolRule{",
-    ...COMPILED_DETECT.symbols.items.map(
-      (r) =>
-        `	{token: ${JSON.stringify(r.token)}, advance: ${r.advance ?? 1}, flag: ${r.flag ?? 0}, hits: ${fmtHits(r.hits)}},`,
-    ),
-    "}",
-    "",
-    "var detectBoosts = []detectBoostRule{",
-    ...DETECT_BOOSTS.map(
-      (r) =>
-        `	{reqFlag: ${r.reqFlag}, src: ${DETECT_LANG_ID[r.src]}, rival: ${DETECT_LANG_ID[r.rival]}, dst: ${DETECT_LANG_ID[r.dst]}, bonus: ${r.bonus}, winTie: ${Boolean(r.winTie)}},`,
-    ),
-    "}",
+    `var detectEntries = [${DETECT_ENTRIES.length}]detectWeight{`,
   ];
+  for (let i = 0; i < DETECT_ENTRIES.length; i += 12) {
+    const chunk = DETECT_ENTRIES.slice(i, i + 12)
+      .map((e) => `{${e.lang}, ${e.weight}}`)
+      .join(", ");
+    lines.push(`	${chunk},`);
+  }
+  lines.push("}", "", `var detectFeats = [${DETECT_FEATS.length}]detectFeat{`);
+  for (const f of DETECT_FEATS) {
+    lines.push(`	{${JSON.stringify(f.key)}, ${f.off}, ${f.cnt}},`);
+  }
+  lines.push("}");
   return runFormatter(["gofumpt"], lines.join("\n") + "\n");
 }
 
