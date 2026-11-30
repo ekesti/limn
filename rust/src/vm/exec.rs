@@ -202,7 +202,7 @@ pub(super) fn exec_rule(
         }
 
         OP_PAT => {
-            let mut acts = [PatAction::default(); 8];
+            let mut acts = [PatAction::default(); 16];
             run_pat(
                 src_str,
                 pos,

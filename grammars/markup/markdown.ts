@@ -30,9 +30,14 @@ export const MARKDOWN_LANGS: readonly LangSpec[] = [
               pat.seq(
                 pat.mark(0),
                 pat.spanBytes(" ", 0, 3),
-                pat.capRun("`~", 3),
-                pat.mark(1),
-                pat.notInLine("`"),
+                pat.choice(
+                  pat.seq(
+                    pat.capRun("`", 3),
+                    pat.mark(1),
+                    pat.notLook(pat.seq(pat.spanNot("\n`"), pat.lit("`"))),
+                  ),
+                  pat.seq(pat.capRun("~", 3), pat.mark(1)),
+                ),
                 pat.spanBytes(" \t"),
                 pat.mark(6),
                 pat.spanNot(" \t,\n{"),

@@ -470,11 +470,39 @@
       { "start": 25, "end": 26, "kind": "plain" },
       { "start": 26, "end": 28, "kind": "oper" },
       { "start": 28, "end": 33, "kind": "kwd" },
-      { "start": 33, "end": 45, "kind": "str" },
-      { "start": 45, "end": 49, "kind": "kwd" },
+      { "start": 33, "end": 34, "kind": "plain" },
+      { "start": 34, "end": 46, "kind": "str" },
+      { "start": 46, "end": 49, "kind": "kwd" },
       { "start": 49, "end": 50, "kind": "plain" },
       { "start": 50, "end": 54, "kind": "func" },
       { "start": 54, "end": 58, "kind": "plain" }
+    ]
+  },
+  {
+    "name": "bash-heredoc-line-close",
+    "lang": "bash",
+    "src": "cat <<EOF | grep hi\nEOF_not\nhi\nEOF\ncat <<-END\n\thello\n\tEND\n",
+    "tokens": [
+      { "start": 0, "end": 3, "kind": "func" },
+      { "start": 3, "end": 4, "kind": "plain" },
+      { "start": 4, "end": 6, "kind": "oper" },
+      { "start": 6, "end": 9, "kind": "kwd" },
+      { "start": 9, "end": 10, "kind": "plain" },
+      { "start": 10, "end": 11, "kind": "oper" },
+      { "start": 11, "end": 12, "kind": "plain" },
+      { "start": 12, "end": 16, "kind": "func" },
+      { "start": 16, "end": 20, "kind": "plain" },
+      { "start": 20, "end": 31, "kind": "str" },
+      { "start": 31, "end": 34, "kind": "kwd" },
+      { "start": 34, "end": 35, "kind": "plain" },
+      { "start": 35, "end": 38, "kind": "func" },
+      { "start": 38, "end": 39, "kind": "plain" },
+      { "start": 39, "end": 42, "kind": "oper" },
+      { "start": 42, "end": 45, "kind": "kwd" },
+      { "start": 45, "end": 46, "kind": "plain" },
+      { "start": 46, "end": 53, "kind": "str" },
+      { "start": 53, "end": 57, "kind": "kwd" },
+      { "start": 57, "end": 58, "kind": "plain" }
     ]
   },
   {

@@ -24,7 +24,6 @@ import {
   PAT_OP_LOOK,
   PAT_OP_MARK,
   PAT_OP_NOT_CLASS,
-  PAT_OP_NOT_IN_LINE,
   PAT_OP_RET,
   PAT_OP_SCAN_CAP_CLOSE,
   PAT_OP_SCAN_ESCAPE,
@@ -34,7 +33,7 @@ import {
   PAT_OP_SPAN,
   PAT_OP_SPAN_NOT,
   PAT_OP_STD_NUM,
-  PAT_OP_TABLE_BRANCH,
+  PAT_OP_TABLE_HAS,
   PAT_OP_UNTIL,
   skipCodePoint,
 } from "./format.js";
@@ -115,7 +114,7 @@ function trimRightHSpace(src: string, a: number, b: number): number {
   return b;
 }
 
-const PAT_SLOTS = 8;
+const PAT_SLOTS = 16;
 const PAT_MAX_DEPTH = 32;
 const PAT_POOL = PAT_SLOTS * PAT_MAX_DEPTH;
 
@@ -156,22 +155,22 @@ export function runPat(
   const usePool = patDepth < PAT_MAX_DEPTH;
   const base = usePool ? patDepth * PAT_SLOTS : 0;
   if (usePool) patDepth++;
-  const marks = usePool ? poolMarks : new Int32Array(8);
-  const actA = e !== undefined ? (usePool ? poolActA : new Int32Array(8)) : undefined;
-  const actB = e !== undefined ? (usePool ? poolActB : new Int32Array(8)) : undefined;
-  const actKind = e !== undefined ? (usePool ? poolActKind : new Uint8Array(8)) : undefined;
-  const actMode = e !== undefined ? (usePool ? poolActMode : new Uint8Array(8)) : undefined;
-  const actArg1 = e !== undefined ? (usePool ? poolActArg1 : new Uint8Array(8)) : undefined;
-  const actArg2 = e !== undefined ? (usePool ? poolActArg2 : new Uint8Array(8)) : undefined;
-  const actFlags = e !== undefined ? (usePool ? poolActFlags : new Uint8Array(8)) : undefined;
+  const marks = usePool ? poolMarks : new Int32Array(PAT_SLOTS);
+  const actA = e !== undefined ? (usePool ? poolActA : new Int32Array(PAT_SLOTS)) : undefined;
+  const actB = e !== undefined ? (usePool ? poolActB : new Int32Array(PAT_SLOTS)) : undefined;
+  const actKind = e !== undefined ? (usePool ? poolActKind : new Uint8Array(PAT_SLOTS)) : undefined;
+  const actMode = e !== undefined ? (usePool ? poolActMode : new Uint8Array(PAT_SLOTS)) : undefined;
+  const actArg1 = e !== undefined ? (usePool ? poolActArg1 : new Uint8Array(PAT_SLOTS)) : undefined;
+  const actArg2 = e !== undefined ? (usePool ? poolActArg2 : new Uint8Array(PAT_SLOTS)) : undefined;
+  const actFlags = e !== undefined ? (usePool ? poolActFlags : new Uint8Array(PAT_SLOTS)) : undefined;
   let nActs = 0;
 
-  const btCur = usePool ? poolBtCur : new Int32Array(8);
-  const btLim = usePool ? poolBtLim : new Int32Array(8);
-  const btCS = usePool ? poolBtCS : new Int32Array(8);
-  const btCE = usePool ? poolBtCE : new Int32Array(8);
-  const btPC = usePool ? poolBtPC : new Uint16Array(8);
-  const btNA = usePool ? poolBtNA : new Uint8Array(8);
+  const btCur = usePool ? poolBtCur : new Int32Array(PAT_SLOTS);
+  const btLim = usePool ? poolBtLim : new Int32Array(PAT_SLOTS);
+  const btCS = usePool ? poolBtCS : new Int32Array(PAT_SLOTS);
+  const btCE = usePool ? poolBtCE : new Int32Array(PAT_SLOTS);
+  const btPC = usePool ? poolBtPC : new Uint16Array(PAT_SLOTS);
+  const btNA = usePool ? poolBtNA : new Uint8Array(PAT_SLOTS);
   let sp = 0;
 
   while (true) {
@@ -181,6 +180,38 @@ export function runPat(
     switch (op) {
       case PAT_OP_RET:
         if (e !== undefined && actA !== undefined) {
+          for (let i = 1; i < nActs; i++) {
+            const bi = base + i;
+            const a = actA[bi]!;
+            if (actA[bi - 1]! <= a) continue;
+            const b = actB![bi]!;
+            const k = actKind![bi]!;
+            const mo = actMode![bi]!;
+            const a1 = actArg1![bi]!;
+            const a2 = actArg2![bi]!;
+            const fl = actFlags![bi]!;
+            let j = i - 1;
+            while (j >= 0 && actA[base + j]! > a) {
+              const dst = base + j + 1;
+              const srcIdx = base + j;
+              actA[dst] = actA[srcIdx]!;
+              actB![dst] = actB![srcIdx]!;
+              actKind![dst] = actKind![srcIdx]!;
+              actMode![dst] = actMode![srcIdx]!;
+              actArg1![dst] = actArg1![srcIdx]!;
+              actArg2![dst] = actArg2![srcIdx]!;
+              actFlags![dst] = actFlags![srcIdx]!;
+              j--;
+            }
+            const dst = base + j + 1;
+            actA[dst] = a;
+            actB![dst] = b;
+            actKind![dst] = k;
+            actMode![dst] = mo;
+            actArg1![dst] = a1;
+            actArg2![dst] = a2;
+            actFlags![dst] = fl;
+          }
           for (let i = 0; i < nActs; i++) {
             const idx = base + i;
             const a = actA[idx]!;
@@ -310,14 +341,7 @@ export function runPat(
         if (kind === 0) ok = cur >= limit;
         else if (kind === 1) ok = cur >= limit || src.charCodeAt(cur) === 10;
         else if (kind === 2) ok = cur === 0;
-        else if (kind === 3) ok = cur === 0 || !isDigit(src.charCodeAt(cur - 1));
-        else if (kind === 4) {
-          if (cur === 0) ok = true;
-          else {
-            const p = src.charCodeAt(cur - 1);
-            ok = p === 10 || p === 32 || p === 9;
-          }
-        } else if (kind === 5) ok = cur >= limit || isWordSpace(src.charCodeAt(cur));
+        else if (kind === 3) ok = cur >= limit || isWordSpace(src.charCodeAt(cur));
         if (!ok) failed = true;
         break;
       }
@@ -331,7 +355,7 @@ export function runPat(
             break;
           }
         }
-        if (sp < 8) {
+        if (sp < PAT_SLOTS) {
           const idx = base + sp;
           btCur[idx] = cur;
           btLim[idx] = limit;
@@ -392,7 +416,7 @@ export function runPat(
           b = trimRightHSpace(src, a, b);
           if (b <= a) failed = true;
         }
-        if (!failed && actA !== undefined && nActs < 8) {
+        if (!failed && actA !== undefined && nActs < PAT_SLOTS) {
           const idx = base + nActs;
           actA[idx] = a;
           actB![idx] = b;
@@ -422,7 +446,7 @@ export function runPat(
             if (flags & 2) failed = true;
             else k = fb as TokenKind;
           }
-          if (!failed && actA !== undefined && nActs < 8) {
+          if (!failed && actA !== undefined && nActs < PAT_SLOTS) {
             const idx = base + nActs;
             actA[idx] = a;
             actB![idx] = b;
@@ -440,7 +464,7 @@ export function runPat(
         const mode = code[pc++]!;
         const arg1 = code[pc++]!;
         const arg2 = code[pc++]!;
-        if (actA !== undefined && nActs < 8) {
+        if (actA !== undefined && nActs < PAT_SLOTS) {
           const idx = base + nActs;
           actA[idx] = a;
           actB![idx] = b;
@@ -606,7 +630,7 @@ export function runPat(
           marks[base + bodyEndSlot] = bodyEnd;
           marks[base + closeEndSlot] = closeEnd;
           cur = closeEnd;
-        } else {
+        } else if (mode === 2) {
           const nl = src.indexOf("\n", cur);
           const le = nl >= 0 && nl < limit ? nl : limit;
           const idx = src.indexOf(capStr, cur);
@@ -623,6 +647,31 @@ export function runPat(
             marks[base + bodyEndSlot] = marks[base]!;
             marks[base + closeEndSlot] = cur;
           }
+        } else {
+          const stripB = arg0;
+          let bodyEnd = limit;
+          let closeEnd = limit;
+          let pos = cur;
+          while (pos < limit) {
+            const nl = src.indexOf("\n", pos);
+            const le = nl >= 0 && nl < limit ? nl : limit;
+            let j = pos;
+            if (stripB !== 0) {
+              while (j < le && src.charCodeAt(j) === stripB) j++;
+            }
+            let contentEnd = le;
+            if (contentEnd > j && src.charCodeAt(contentEnd - 1) === 13) contentEnd--;
+            if (contentEnd - j === capLen && src.startsWith(capStr, j)) {
+              bodyEnd = pos;
+              closeEnd = le;
+              break;
+            }
+            if (le === limit) break;
+            pos = le + 1;
+          }
+          marks[base + bodyEndSlot] = bodyEnd;
+          marks[base + closeEndSlot] = closeEnd;
+          cur = closeEnd;
         }
         break;
       }
@@ -645,15 +694,11 @@ export function runPat(
         break;
       }
 
-      case PAT_OP_TABLE_BRANCH: {
+      case PAT_OP_TABLE_HAS: {
         const tIdx = code[pc++]!;
         const a = marks[base + code[pc++]!]!;
         const b = marks[base + code[pc++]!]!;
-        const kwdOff = code[pc++]! | (code[pc++]! << 8);
-        const otherOff = code[pc++]! | (code[pc++]! << 8);
-        const k = cm.tables[tIdx]!.lookupSpan(src, a, b);
-        if (k === TokenKind.Plain) failed = true;
-        else pc = k === TokenKind.Keyword ? kwdOff : otherOff;
+        if (cm.tables[tIdx]!.lookupSpan(src, a, b) === TokenKind.Plain) failed = true;
         break;
       }
 
@@ -679,17 +724,6 @@ export function runPat(
           cur = end > limit ? limit : end;
         }
         break;
-
-      case PAT_OP_NOT_IN_LINE: {
-        const target = code[pc++]!;
-        if (capEnd > capStart && src.charCodeAt(capStart) === target) {
-          const nl = src.indexOf("\n", cur);
-          const le = nl >= 0 && nl < limit ? nl : limit;
-          const idx = src.indexOf(String.fromCharCode(target), cur);
-          if (idx >= 0 && idx < le) failed = true;
-        }
-        break;
-      }
 
       case PAT_OP_SKIP_TO_LIMIT:
         cur = limit;

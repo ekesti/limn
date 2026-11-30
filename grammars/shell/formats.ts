@@ -29,32 +29,29 @@ const logTimePat: PatNode = pat.seq(
   pat.opt(pat.seq(pat.lit("."), pat.span(CCBit.Digit, undefined, 1))),
 );
 const logTimestampPat: PatNode = pat.token(
-  pat.seq(
-    pat.prevNotDigit(),
-    pat.choice(
-      pat.seq(
-        twoDigits,
-        twoDigits,
-        pat.lit("-"),
-        twoDigits,
-        pat.lit("-"),
-        twoDigits,
-        pat.notLook(pat.cls(CCBit.Digit, "-")),
-        pat.opt(
-          pat.seq(
-            pat.bytes("T "),
-            logTimePat,
-            pat.opt(
-              pat.choice(
-                pat.lit("Z"),
-                pat.seq(pat.bytes("+-"), twoDigits, pat.lit(":"), twoDigits),
-              ),
+  pat.choice(
+    pat.seq(
+      twoDigits,
+      twoDigits,
+      pat.lit("-"),
+      twoDigits,
+      pat.lit("-"),
+      twoDigits,
+      pat.notLook(pat.cls(CCBit.Digit, "-")),
+      pat.opt(
+        pat.seq(
+          pat.bytes("T "),
+          logTimePat,
+          pat.opt(
+            pat.choice(
+              pat.lit("Z"),
+              pat.seq(pat.bytes("+-"), twoDigits, pat.lit(":"), twoDigits),
             ),
           ),
         ),
       ),
-      logTimePat,
     ),
+    logTimePat,
   ),
   "cmnt",
 );
@@ -300,7 +297,7 @@ export const FORMAT_LANGS: readonly LangSpec[] = [
           }),
           quoted('"', { emit: "str", escapes: true }),
           quoted("'", { emit: "str", escapes: true }),
-          patRule({ firstCC: CCBit.Digit }, logTimestampPat),
+          patRule({ firstCC: CCBit.Digit }, logTimestampPat, { prevNot: CCBit.Digit }),
           patRule({ firstCC: CCBit.Digit }, logNumberPat),
           patRule(
             { firstCC: CCBit.IdentStart },

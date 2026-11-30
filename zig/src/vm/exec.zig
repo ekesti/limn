@@ -182,7 +182,7 @@ pub fn execRule(
         },
 
         op_pat => {
-            var acts: [8]PatAction = undefined;
+            var acts: [16]PatAction = undefined;
             if (runPat(src, pos, n, 0, 0, r.pat_off, cm, e, &acts)) |end| {
                 return .{ .end = end, .tr = r.trans };
             }

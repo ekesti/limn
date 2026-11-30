@@ -170,7 +170,7 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 		return 0, vmTrans{}, false
 
 	case opPat:
-		var acts [8]patAction
+		var acts [16]patAction
 		if end, ok := runPat(src, pos, n, 0, 0, r.patOff, cm, e, &acts); ok {
 			return end, r.trans, true
 		}

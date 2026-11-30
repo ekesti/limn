@@ -10,31 +10,30 @@ export enum PatOp {
   Span = 5,
   SpanNot = 6,
   AnyUtf8 = 7,
-  // 0=atLimit, 1=atEol, 2=atByte0, 3=prevNotDigit, 4=lineStartOrSpace, 5=spaceOrEof
+  // 0=atLimit, 1=atEol, 2=atByte0, 3=spaceOrEof
   Assert = 8,
   Choice = 9, // u16 failOff
   Commit = 10, // u16 jumpOff
   Jump = 11, // u16 off
   Look = 12, // neg(0/1), u16 patOff
-  Mark = 13, // slot(0..7)
+  Mark = 13, // slot(0..15)
   Emit = 14, // slotA, slotB, kind, flags(1=todo, 2=trimRight)
   Embed = 15, // slotA, slotB, mode(0=direct,1=lookup,2=firstWordSlice), arg1, arg2
   Balanced = 16, // openB, closeB, flags(1=quotes,2=skipCode,4=stopMask), stopMaskIdx?, innerEndSlot, outerEndSlot
   Until = 17, // closeStrIdx, flags(1=fold,2=tagBoundary,4=consumeClose,8=hasFb), fbStrIdx?, endSlot
   CapRun = 18, // mode(0=repeatCharInMask,1=runNotInMask), maskIdx, minLen, maxLen
-  ScanCapClose = 19, // mode(0=fence,1=enclosed,2=inlineLine), arg0, arg1, bodyEndSlot, closeEndSlot
+  ScanCapClose = 19, // mode(0=fence,1=enclosed,2=inlineLine,3=line), arg0, arg1, bodyEndSlot, closeEndSlot
   LineContLimit = 20, // contByte
   SetLimit = 21, // maxBytes (u16)
-  TableBranch = 22, // tableIdx, slotA, slotB, u16 kwdOff, u16 otherOff
+  TableHas = 22, // tableIdx, slotA, slotB
   StdNum = 23, // cursor.ScanNumber
-  NotInLine = 24, // byte (checked when capChar == byte)
-  SkipToLimit = 25, // cur = limit
-  ScanEscape = 26, // cursor.ScanEscape
-  EmitTable = 27, // slotA, slotB, lookupA, lookupB, tableIdx, fallbackKind, flags(1=trimRight, 2=requireHit)
-  ScanIndentBlock = 28, // bodyStartSlot, bodyEndSlot
+  SkipToLimit = 24, // cur = limit
+  ScanEscape = 25, // cursor.ScanEscape
+  EmitTable = 26, // slotA, slotB, lookupA, lookupB, tableIdx, fallbackKind, flags(1=trimRight, 2=requireHit)
+  ScanIndentBlock = 27, // bodyStartSlot, bodyEndSlot
 }
 
-export type PatAssertKind = 0 | 1 | 2 | 3 | 4 | 5;
+export type PatAssertKind = 0 | 1 | 2 | 3;
 
 export type PatNode =
   | { readonly p: "lit"; readonly s: string; readonly fold?: boolean }
@@ -112,7 +111,7 @@ export type PatNode =
     }
   | {
       readonly p: "scanCapClose";
-      readonly mode: 0 | 1 | 2;
+      readonly mode: 0 | 1 | 2 | 3;
       readonly arg0: number;
       readonly arg1: number;
       readonly bodyEndSlot: number;
@@ -121,16 +120,13 @@ export type PatNode =
   | { readonly p: "lineContLimit"; readonly contByte: string }
   | { readonly p: "setLimit"; readonly maxBytes: number }
   | {
-      readonly p: "tableBranch";
+      readonly p: "tableHas";
       readonly table: number;
       readonly a: number;
       readonly b: number;
-      readonly onKwd: PatNode;
-      readonly onOther: PatNode;
     }
   | { readonly p: "stdNum" }
   | { readonly p: "scanEscape" }
-  | { readonly p: "notInLine"; readonly byte: string }
   | { readonly p: "skipToLimit" }
   | {
       readonly p: "scanIndentBlock";
@@ -161,9 +157,7 @@ export const pat = {
   atLimit: (): PatNode => ({ p: "assert", kind: 0 }),
   atEol: (): PatNode => ({ p: "assert", kind: 1 }),
   atByte0: (): PatNode => ({ p: "assert", kind: 2 }),
-  prevNotDigit: (): PatNode => ({ p: "assert", kind: 3 }),
-  lineStartOrSpace: (): PatNode => ({ p: "assert", kind: 4 }),
-  spaceOrEof: (): PatNode => ({ p: "assert", kind: 5 }),
+  spaceOrEof: (): PatNode => ({ p: "assert", kind: 3 }),
   seq: (...items: PatNode[]): PatNode => ({ p: "seq", items }),
   choice: (...alts: PatNode[]): PatNode => ({ p: "choice", alts }),
   opt: (item: PatNode): PatNode => ({ p: "opt", item }),
@@ -300,18 +294,28 @@ export const pat = {
     bodyEndSlot,
     closeEndSlot,
   }),
+  scanCapLine: (
+    stripByte: string,
+    bodyEndSlot: number,
+    closeEndSlot: number,
+  ): PatNode => ({
+    p: "scanCapClose",
+    mode: 3,
+    arg0: stripByte ? stripByte.charCodeAt(0) & 0xff : 0,
+    arg1: 0,
+    bodyEndSlot,
+    closeEndSlot,
+  }),
   lineContLimit: (contByte: string): PatNode => ({ p: "lineContLimit", contByte }),
   setLimit: (maxBytes: number): PatNode => ({ p: "setLimit", maxBytes }),
-  tableBranch: (
-    table: number,
-    a: number,
-    b: number,
-    onKwd: PatNode,
-    onOther: PatNode,
-  ): PatNode => ({ p: "tableBranch", table, a, b, onKwd, onOther }),
+  tableHas: (table: number, a: number, b: number): PatNode => ({
+    p: "tableHas",
+    table,
+    a,
+    b,
+  }),
   stdNum: (): PatNode => ({ p: "stdNum" }),
   scanEscape: (): PatNode => ({ p: "scanEscape" }),
-  notInLine: (byte: string): PatNode => ({ p: "notInLine", byte }),
   skipToLimit: (): PatNode => ({ p: "skipToLimit" }),
   scanIndentBlock: (bodyStartSlot: number, bodyEndSlot: number): PatNode => ({
     p: "scanIndentBlock",

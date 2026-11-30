@@ -109,25 +109,15 @@ const jsIdentArrowPat: PatNode = pat.seq(
   pat.lit("=>"),
 );
 
-const jsIdentRhsPat: PatNode = pat.seq(
-  pat.mark(0),
-  pat.cls(CCBit.IdentStart, "$"),
-  pat.span(CCBit.IdentCont, "$"),
-  pat.mark(1),
-  pat.choice(
-    pat.seq(pat.spanBytes(WS_BYTES), pat.lit("=>")),
-    pat.tableBranch(
-      2,
-      0,
-      1,
-      pat.seq(),
-      pat.seq(
-        pat.bytes(WS_BYTES),
-        pat.spanBytes(WS_BYTES),
-        pat.choice(jsParenArrowPat, jsGenericArrowPat, jsFuncKwPat, jsIdentArrowPat),
-      ),
-    ),
+const jsIdentRhsPat: PatNode = pat.choice(
+  jsFuncKwPat,
+  pat.seq(
+    pat.lit("async"),
+    pat.notLook(pat.cls(CCBit.IdentCont, "$")),
+    pat.spanBytes(WS_BYTES, 1),
+    pat.choice(jsParenArrowPat, jsGenericArrowPat, jsFuncKwPat, jsIdentArrowPat),
   ),
+  jsIdentArrowPat,
 );
 
 const jsFuncRhsPat: PatNode = pat.seq(
@@ -532,12 +522,6 @@ function buildJSLang(opts: {
             ],
       },
       { groups: [["kwd", JS_CONTROL_FLOW]] },
-      {
-        groups: [
-          ["kwd", "function"],
-          ["const", "async"],
-        ],
-      },
     ],
     modes,
   };

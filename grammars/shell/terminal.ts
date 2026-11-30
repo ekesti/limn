@@ -35,12 +35,7 @@ const asmRegs =
 const asmShared = [
   commentEol([";", "//"], { emitTodo: true }),
   commentBlock("/*", "*/", { emitTodo: true }),
-  patRule(
-    { firstBytes: "#" },
-    pat.token(pat.seq(pat.lineStartOrSpace(), pat.lit("#"), pat.spanNot("\n")), "cmnt", {
-      todo: true,
-    }),
-  ),
+  commentEol(["#"], { boundaryBytes: " \t\n", emitTodo: true }),
   lit(["#"], "oper"),
   quoted('"', { escapes: true, emit: "str", trans: tr.set("operand") }),
   quoted("'", { escapes: true, emit: "str", trans: tr.set("operand") }),

@@ -114,13 +114,13 @@ func trimRightHSpace(src string, a, b int) int {
 	return b
 }
 
-func runPat(src string, startPos, limit, capStart, capEnd int, startOff uint16, cm *compiledVM, e *limn.Emitter, acts *[8]patAction) (int, bool) {
+func runPat(src string, startPos, limit, capStart, capEnd int, startOff uint16, cm *compiledVM, e *limn.Emitter, acts *[16]patAction) (int, bool) {
 	code := cm.patCode
 	pc := int(startOff)
 	cur := startPos
-	var marks [8]int
+	var marks [16]int
 	nActs := 0
-	var bt [8]patBT
+	var bt [16]patBT
 	sp := 0
 
 	for {
@@ -129,6 +129,15 @@ func runPat(src string, startPos, limit, capStart, capEnd int, startOff uint16, 
 		switch op {
 		case patOpRet:
 			if e != nil && acts != nil {
+				for i := 1; i < nActs; i++ {
+					act := acts[i]
+					j := i - 1
+					for j >= 0 && acts[j].a > act.a {
+						acts[j+1] = acts[j]
+						j--
+					}
+					acts[j+1] = act
+				}
 				for i := 0; i < nActs; i++ {
 					act := acts[i]
 					if act.b <= act.a {
@@ -265,10 +274,6 @@ func runPat(src string, startPos, limit, capStart, capEnd int, startOff uint16, 
 			case 2:
 				ok = cur == 0
 			case 3:
-				ok = cur == 0 || !cursor.IsDigit(src[cur-1])
-			case 4:
-				ok = cur == 0 || src[cur-1] == '\n' || src[cur-1] == ' ' || src[cur-1] == '\t'
-			case 5:
 				ok = cur >= limit || isWordSpace(src[cur])
 			}
 			if !ok {
@@ -611,6 +616,40 @@ func runPat(src string, startPos, limit, capStart, capEnd int, startOff uint16, 
 					marks[bodyEndSlot] = marks[0]
 					marks[closeEndSlot] = cur
 				}
+
+			case 3:
+				stripB := arg0
+				bodyEnd := limit
+				closeEnd := limit
+				pos := cur
+				for pos < limit {
+					le := limit
+					if nl := strings.IndexByte(src[pos:limit], '\n'); nl >= 0 {
+						le = pos + nl
+					}
+					j := pos
+					if stripB != 0 {
+						for j < le && src[j] == stripB {
+							j++
+						}
+					}
+					contentEnd := le
+					if contentEnd > j && src[contentEnd-1] == '\r' {
+						contentEnd--
+					}
+					if contentEnd-j == capLen && src[j:contentEnd] == capStr {
+						bodyEnd = pos
+						closeEnd = le
+						break
+					}
+					if le == limit {
+						break
+					}
+					pos = le + 1
+				}
+				marks[bodyEndSlot] = bodyEnd
+				marks[closeEndSlot] = closeEnd
+				cur = closeEnd
 			}
 			continue
 
@@ -640,20 +679,13 @@ func runPat(src string, startPos, limit, capStart, capEnd int, startOff uint16, 
 			}
 			continue
 
-		case patOpTableBranch:
+		case patOpTableHas:
 			tIdx := code[pc]
 			a := marks[code[pc+1]]
 			b := marks[code[pc+2]]
-			kwdOff := int(uint16(code[pc+3]) | (uint16(code[pc+4]) << 8))
-			otherOff := int(uint16(code[pc+5]) | (uint16(code[pc+6]) << 8))
-			k := cm.tables[tIdx].Lookup(src[a:b])
-			if k == limn.Plain {
+			pc += 3
+			if cm.tables[tIdx].Lookup(src[a:b]) == limn.Plain {
 				goto doFail
-			}
-			if k == limn.Keyword {
-				pc = kwdOff
-			} else {
-				pc = otherOff
 			}
 			continue
 
@@ -677,20 +709,6 @@ func runPat(src string, startPos, limit, capStart, capEnd int, startOff uint16, 
 				end = limit
 			}
 			cur = end
-			continue
-
-		case patOpNotInLine:
-			target := code[pc]
-			pc++
-			if capEnd > capStart && src[capStart] == target {
-				le := limit
-				if nl := strings.IndexByte(src[cur:limit], '\n'); nl >= 0 {
-					le = cur + nl
-				}
-				if strings.IndexByte(src[cur:le], target) >= 0 {
-					goto doFail
-				}
-			}
 			continue
 
 		case patOpSkipToLimit:

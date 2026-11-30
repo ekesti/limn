@@ -144,30 +144,33 @@ function buildBashSpec(opts: {
         toArg ? { trans: toArg } : undefined,
       ),
       ...bashDollarRules(makeMode, toArg),
-      patRule(
-        { firstBytes: "<" },
-        pat.seq(
-          pat.mark(0),
-          pat.lit("<<"),
-          pat.opt(pat.lit("-")),
-          pat.mark(1),
-          pat.spanBytes(" \t"),
-          pat.mark(2),
-          pat.opt(pat.bytes("'\"")),
-          pat.look(pat.cls(CCBit.IdentStart)),
-          pat.capDelim(" \t\n\r'\"\\;|&<>()", 1, 32),
-          pat.opt(pat.bytes("'\"")),
-          pat.mark(3),
-          pat.spanNot("\n"),
-          pat.look(pat.lit("\n")),
-          pat.mark(4),
-          pat.scanCapEnclosed("\n", "", 5, 6),
-          pat.emit(0, 1, "oper"),
-          pat.emit(2, 3, "kwd"),
-          pat.emit(4, 5, "str"),
-          pat.emit(5, 6, "kwd"),
+      ...([true, false] as const).map((stripTabs) =>
+        patRule(
+          { firstBytes: "<" },
+          pat.seq(
+            pat.mark(0),
+            pat.lit(stripTabs ? "<<-" : "<<"),
+            pat.mark(1),
+            pat.spanBytes(" \t"),
+            pat.mark(2),
+            pat.opt(pat.bytes("'\"")),
+            pat.look(pat.cls(CCBit.IdentStart)),
+            pat.capDelim(" \t\n\r'\"\\;|&<>()", 1, 32),
+            pat.opt(pat.bytes("'\"")),
+            pat.mark(3),
+            pat.spanNot("\n"),
+            pat.mark(4),
+            pat.lit("\n"),
+            pat.mark(5),
+            pat.scanCapLine(stripTabs ? "\t" : "", 6, 7),
+            pat.emit(0, 1, "oper"),
+            pat.emit(2, 3, "kwd"),
+            pat.embedDirect(3, 4, "bash-args"),
+            pat.emit(5, 6, "str"),
+            pat.emit(6, 7, "kwd"),
+          ),
+          { trans: tr.set("cmd") },
         ),
-        { trans: tr.set("cmd") },
       ),
       prefixed("-", CCBit.IdentStart | CCBit.Hyphen, HYPHEN_IDENT_CONT, {
         boundaryBytes: " \t",
@@ -383,12 +386,12 @@ function buildShellGroupLangs(): LangSpec[] {
       group: "shell",
       filenames: ["dockerfile"],
       tables: [
+        { foldCase: true, groups: [["kwd", "run cmd entrypoint"]] },
         {
           foldCase: true,
           groups: [
-            ["kwd", "run cmd entrypoint"],
             [
-              "func",
+              "kwd",
               "add arg copy env expose from healthcheck label maintainer onbuild shell stopsignal user volume workdir",
             ],
           ],
@@ -446,11 +449,9 @@ function buildShellGroupLangs(): LangSpec[] {
                     pat.mark(0),
                     pat.span(CCBit.IdentCont, undefined, 1),
                     pat.mark(1),
-                    pat.tableBranch(
-                      0,
-                      0,
-                      1,
+                    pat.choice(
                       pat.seq(
+                        pat.tableHas(0, 0, 1),
                         pat.emit(0, 1, "kwd"),
                         pat.spanBytes(WS_BYTES),
                         pat.mark(2),
@@ -459,6 +460,7 @@ function buildShellGroupLangs(): LangSpec[] {
                         pat.embedDirect(2, 3, "bash"),
                       ),
                       pat.seq(
+                        pat.tableHas(1, 0, 1),
                         pat.emit(0, 1, "kwd"),
                         pat.spanBytes(WS_BYTES),
                         pat.mark(2),

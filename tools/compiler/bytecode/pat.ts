@@ -8,6 +8,13 @@ export interface PatCompileCtx {
   readonly buf: number[];
 }
 
+function checkSlot(slot: number): number {
+  if (!Number.isInteger(slot) || slot < 0 || slot >= 16) {
+    throw new Error(`pat mark slot ${slot} out of range 0..15`);
+  }
+  return slot;
+}
+
 function patchU16(buf: number[], at: number, target: number): void {
   if (target > 0xffff) throw new Error(`pat bytecode offset ${target} > 65535`);
   buf[at] = target & 0xff;
@@ -100,13 +107,13 @@ function emitNode(node: PatNode, ctx: PatCompileCtx): void {
       break;
     }
     case "mark":
-      buf.push(PatOp.Mark, node.slot);
+      buf.push(PatOp.Mark, checkSlot(node.slot));
       break;
     case "emit": {
       let flags = 0;
       if (node.todo) flags |= 1;
       if (node.trimRight) flags |= 2;
-      buf.push(PatOp.Emit, node.a, node.b, TOKEN_KIND_ID[node.kind], flags);
+      buf.push(PatOp.Emit, checkSlot(node.a), checkSlot(node.b), TOKEN_KIND_ID[node.kind], flags);
       break;
     }
     case "emitTable": {
@@ -115,10 +122,10 @@ function emitNode(node: PatNode, ctx: PatCompileCtx): void {
       if (node.requireHit) flags |= 2;
       buf.push(
         PatOp.EmitTable,
-        node.a,
-        node.b,
-        node.lookupA,
-        node.lookupB,
+        checkSlot(node.a),
+        checkSlot(node.b),
+        checkSlot(node.lookupA),
+        checkSlot(node.lookupB),
         node.table,
         TOKEN_KIND_ID[node.fallback],
         flags,
@@ -129,22 +136,22 @@ function emitNode(node: PatNode, ctx: PatCompileCtx): void {
       if (node.direct) {
         buf.push(
           PatOp.Embed,
-          node.a,
-          node.b,
+          checkSlot(node.a),
+          checkSlot(node.b),
           0,
           ctx.embedIdx(node.direct),
           TOKEN_KIND_ID[node.fallback ?? "plain"],
         );
       } else if (node.lookup) {
-        buf.push(PatOp.Embed, node.a, node.b, 1, ctx.strIdx(node.lookup), 0);
+        buf.push(PatOp.Embed, checkSlot(node.a), checkSlot(node.b), 1, ctx.strIdx(node.lookup), 0);
       } else if (node.firstWordSlots) {
         buf.push(
           PatOp.Embed,
-          node.a,
-          node.b,
+          checkSlot(node.a),
+          checkSlot(node.b),
           2,
-          node.firstWordSlots[0],
-          node.firstWordSlots[1],
+          checkSlot(node.firstWordSlots[0]),
+          checkSlot(node.firstWordSlots[1]),
         );
       }
       break;
@@ -160,7 +167,7 @@ function emitNode(node: PatNode, ctx: PatCompileCtx): void {
         flags,
       );
       if (node.stopBytes) buf.push(ctx.maskIdx(node.stopBytes));
-      buf.push(node.innerEndSlot, node.outerEndSlot);
+      buf.push(checkSlot(node.innerEndSlot), checkSlot(node.outerEndSlot));
       break;
     }
     case "until": {
@@ -171,7 +178,7 @@ function emitNode(node: PatNode, ctx: PatCompileCtx): void {
       if (node.fallbackStop) flags |= 8;
       buf.push(PatOp.Until, ctx.strIdx(node.close), flags);
       if (node.fallbackStop) buf.push(ctx.strIdx(node.fallbackStop));
-      buf.push(node.endSlot);
+      buf.push(checkSlot(node.endSlot));
       break;
     }
     case "capRun":
@@ -183,8 +190,8 @@ function emitNode(node: PatNode, ctx: PatCompileCtx): void {
         node.mode,
         node.arg0,
         node.arg1,
-        node.bodyEndSlot,
-        node.closeEndSlot,
+        checkSlot(node.bodyEndSlot),
+        checkSlot(node.closeEndSlot),
       );
       break;
     case "lineContLimit":
@@ -193,33 +200,20 @@ function emitNode(node: PatNode, ctx: PatCompileCtx): void {
     case "setLimit":
       buf.push(PatOp.SetLimit, node.maxBytes & 0xff, (node.maxBytes >>> 8) & 0xff);
       break;
-    case "tableBranch": {
-      buf.push(PatOp.TableBranch, node.table, node.a, node.b, 0, 0, 0, 0);
-      const kwdPatch = buf.length - 4;
-      const otherPatch = buf.length - 2;
-      patchU16(buf, kwdPatch, buf.length);
-      emitNode(node.onKwd, ctx);
-      buf.push(PatOp.Jump, 0, 0);
-      const endPatch = buf.length - 2;
-      patchU16(buf, otherPatch, buf.length);
-      emitNode(node.onOther, ctx);
-      patchU16(buf, endPatch, buf.length);
+    case "tableHas":
+      buf.push(PatOp.TableHas, node.table, checkSlot(node.a), checkSlot(node.b));
       break;
-    }
     case "stdNum":
       buf.push(PatOp.StdNum);
       break;
     case "scanEscape":
       buf.push(PatOp.ScanEscape);
       break;
-    case "notInLine":
-      buf.push(PatOp.NotInLine, node.byte.charCodeAt(0) & 0xff);
-      break;
     case "skipToLimit":
       buf.push(PatOp.SkipToLimit);
       break;
     case "scanIndentBlock":
-      buf.push(PatOp.ScanIndentBlock, node.bodyStartSlot, node.bodyEndSlot);
+      buf.push(PatOp.ScanIndentBlock, checkSlot(node.bodyStartSlot), checkSlot(node.bodyEndSlot));
       break;
   }
 }

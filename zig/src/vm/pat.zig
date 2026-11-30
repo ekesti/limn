@@ -28,7 +28,6 @@ const pat_op_lit_fold = fmt.pat_op_lit_fold;
 const pat_op_look = fmt.pat_op_look;
 const pat_op_mark = fmt.pat_op_mark;
 const pat_op_not_class = fmt.pat_op_not_class;
-const pat_op_not_in_line = fmt.pat_op_not_in_line;
 const pat_op_ret = fmt.pat_op_ret;
 const pat_op_scan_cap_close = fmt.pat_op_scan_cap_close;
 const pat_op_scan_escape = fmt.pat_op_scan_escape;
@@ -38,7 +37,7 @@ const pat_op_skip_to_limit = fmt.pat_op_skip_to_limit;
 const pat_op_span = fmt.pat_op_span;
 const pat_op_span_not = fmt.pat_op_span_not;
 const pat_op_std_num = fmt.pat_op_std_num;
-const pat_op_table_branch = fmt.pat_op_table_branch;
+const pat_op_table_has = fmt.pat_op_table_has;
 const pat_op_until = fmt.pat_op_until;
 const skipUTF8Char = fmt.skipUTF8Char;
 
@@ -144,7 +143,7 @@ pub fn runPat(
     start_off: u16,
     cm: *const CompiledVM,
     e: ?*Emitter,
-    acts: ?*[8]PatAction,
+    acts: ?*[16]PatAction,
 ) ?usize {
     const code = cm.pat_code;
     var pc: usize = start_off;
@@ -152,9 +151,9 @@ pub fn runPat(
     var limit = limit_in;
     var cap_start = cap_start_in;
     var cap_end = cap_end_in;
-    var marks: [8]usize = @splat(0);
+    var marks: [16]usize = @splat(0);
     var n_acts: usize = 0;
-    var bt: [8]PatBT = undefined;
+    var bt: [16]PatBT = undefined;
     var sp: usize = 0;
 
     while (true) {
@@ -166,6 +165,15 @@ pub fn runPat(
             pat_op_ret => {
                 if (e) |em| {
                     if (acts) |ab| {
+                        var si: usize = 1;
+                        while (si < n_acts) : (si += 1) {
+                            const act = ab[si];
+                            var sj = si;
+                            while (sj > 0 and ab[sj - 1].a > act.a) : (sj -= 1) {
+                                ab[sj] = ab[sj - 1];
+                            }
+                            ab[sj] = act;
+                        }
                         for (ab[0..n_acts]) |act| {
                             if (act.b <= act.a) continue;
                             if (act.is_embed) {
@@ -292,9 +300,7 @@ pub fn runPat(
                     0 => cur >= limit,
                     1 => cur >= limit or src[cur] == '\n',
                     2 => cur == 0,
-                    3 => cur == 0 or !cursor.isDigit(src[cur - 1]),
-                    4 => cur == 0 or src[cur - 1] == '\n' or src[cur - 1] == ' ' or src[cur - 1] == '\t',
-                    5 => cur >= limit or isWordSpace(src[cur]),
+                    3 => cur >= limit or isWordSpace(src[cur]),
                     else => false,
                 };
                 if (!ok) failed = true;
@@ -597,7 +603,7 @@ pub fn runPat(
                         marks[close_end_slot] = close_end;
                         cur = close_end;
                     },
-                    else => {
+                    2 => {
                         const le = findNL(src, cur, limit);
                         if (std.mem.indexOf(u8, src[cur..le], cap_str)) |idx| {
                             const end = cur + idx + cap_len;
@@ -612,6 +618,31 @@ pub fn runPat(
                             marks[body_end_slot] = marks[0];
                             marks[close_end_slot] = cur;
                         }
+                    },
+                    else => {
+                        const strip_b = arg0;
+                        var body_end = limit;
+                        var close_end = limit;
+                        var pos = cur;
+                        while (pos < limit) {
+                            const le = findNL(src, pos, limit);
+                            var j = pos;
+                            if (strip_b != 0) {
+                                while (j < le and src[j] == strip_b) j += 1;
+                            }
+                            var content_end = le;
+                            if (content_end > j and src[content_end - 1] == '\r') content_end -= 1;
+                            if (content_end - j == cap_len and std.mem.eql(u8, src[j..content_end], cap_str)) {
+                                body_end = pos;
+                                close_end = le;
+                                break;
+                            }
+                            if (le == limit) break;
+                            pos = le + 1;
+                        }
+                        marks[body_end_slot] = body_end;
+                        marks[close_end_slot] = close_end;
+                        cur = close_end;
                     },
                 }
             },
@@ -632,20 +663,12 @@ pub fn runPat(
                 if (cur + max_bytes < limit) limit = cur + max_bytes;
             },
 
-            pat_op_table_branch => {
+            pat_op_table_has => {
                 const t_idx = code[pc];
                 const a = marks[code[pc + 1]];
                 const b = marks[code[pc + 2]];
-                const kwd_off: usize = @as(u16, code[pc + 3]) | (@as(u16, code[pc + 4]) << 8);
-                const other_off: usize = @as(u16, code[pc + 5]) | (@as(u16, code[pc + 6]) << 8);
-                const k = cm.tables[t_idx].lookup(src[a..b]);
-                if (k == .plain) {
-                    failed = true;
-                } else if (k == .keyword) {
-                    pc = kwd_off;
-                } else {
-                    pc = other_off;
-                }
+                pc += 3;
+                if (cm.tables[t_idx].lookup(src[a..b]) == .plain) failed = true;
             },
 
             pat_op_std_num => {
@@ -661,15 +684,6 @@ pub fn runPat(
                     failed = true;
                 } else {
                     cur = @min(cursor.scanEscape(src, cur), limit);
-                }
-            },
-
-            pat_op_not_in_line => {
-                const target = code[pc];
-                pc += 1;
-                if (cap_end > cap_start and src[cap_start] == target) {
-                    const le = findNL(src, cur, limit);
-                    if (std.mem.indexOfScalar(u8, src[cur..le], target) != null) failed = true;
                 }
             },
 

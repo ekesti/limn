@@ -2,10 +2,10 @@ use super::{
     BYTE_CC, CompiledVM, PAT_OP_ANY_UTF8, PAT_OP_ASSERT, PAT_OP_BALANCED, PAT_OP_CAP_RUN,
     PAT_OP_CHOICE, PAT_OP_CLASS, PAT_OP_COMMIT, PAT_OP_EMBED, PAT_OP_EMIT, PAT_OP_EMIT_TABLE,
     PAT_OP_JUMP, PAT_OP_LINE_CONT_LIMIT, PAT_OP_LIT, PAT_OP_LIT_FOLD, PAT_OP_LOOK, PAT_OP_MARK,
-    PAT_OP_NOT_CLASS, PAT_OP_NOT_IN_LINE, PAT_OP_RET, PAT_OP_SCAN_CAP_CLOSE, PAT_OP_SCAN_ESCAPE,
+    PAT_OP_NOT_CLASS, PAT_OP_RET, PAT_OP_SCAN_CAP_CLOSE, PAT_OP_SCAN_ESCAPE,
     PAT_OP_SCAN_INDENT_BLOCK, PAT_OP_SET_LIMIT, PAT_OP_SKIP_TO_LIMIT, PAT_OP_SPAN, PAT_OP_SPAN_NOT,
-    PAT_OP_STD_NUM, PAT_OP_TABLE_BRANCH, PAT_OP_UNTIL, find_nl, has_bit, is_word_space,
-    match_prefix, skip_utf8_char, token_kind,
+    PAT_OP_STD_NUM, PAT_OP_TABLE_HAS, PAT_OP_UNTIL, find_nl, has_bit, is_word_space, match_prefix,
+    skip_utf8_char, token_kind,
 };
 use crate::cursor::{
     Cursor, emit_comment_with_todo, find_byte, find_bytes, is_digit, scan_escape, scan_number,
@@ -129,15 +129,15 @@ pub(super) fn run_pat(
     start_off: u16,
     cm: &CompiledVM,
     mut e: Option<&mut Emitter<'_>>,
-    mut acts: Option<&mut [PatAction; 8]>,
+    mut acts: Option<&mut [PatAction; 16]>,
 ) -> Option<usize> {
     let src = src_str.as_bytes();
     let code = cm.pat_code;
     let mut pc = start_off as usize;
     let mut cur = start_pos;
-    let mut marks = [0usize; 8];
+    let mut marks = [0usize; 16];
     let mut n_acts = 0usize;
-    let mut bt = [PatBT::default(); 8];
+    let mut bt = [PatBT::default(); 16];
     let mut sp = 0usize;
 
     loop {
@@ -147,7 +147,16 @@ pub(super) fn run_pat(
 
         match op {
             PAT_OP_RET => {
-                if let (Some(em), Some(act_buf)) = (e.as_deref_mut(), acts.as_deref()) {
+                if let (Some(em), Some(act_buf)) = (e.as_deref_mut(), acts.as_deref_mut()) {
+                    for i in 1..n_acts {
+                        let act = act_buf[i];
+                        let mut j = i;
+                        while j > 0 && act_buf[j - 1].a > act.a {
+                            act_buf[j] = act_buf[j - 1];
+                            j -= 1;
+                        }
+                        act_buf[j] = act;
+                    }
                     for act in &act_buf[..n_acts] {
                         if act.b <= act.a {
                             continue;
@@ -306,9 +315,7 @@ pub(super) fn run_pat(
                     0 => cur >= limit,
                     1 => cur >= limit || src[cur] == b'\n',
                     2 => cur == 0,
-                    3 => cur == 0 || !is_digit(src[cur - 1]),
-                    4 => cur == 0 || matches!(src[cur - 1], b'\n' | b' ' | b'\t'),
-                    5 => cur >= limit || is_word_space(src[cur]),
+                    3 => cur >= limit || is_word_space(src[cur]),
                     _ => false,
                 };
                 if !ok {
@@ -670,7 +677,7 @@ pub(super) fn run_pat(
                         marks[close_end_slot] = close_end;
                         cur = close_end;
                     }
-                    _ => {
+                    2 => {
                         let le = find_nl(src, cur, limit);
                         if let Some(idx) = find_bytes(&src[cur..le], cap_str) {
                             let end = cur + idx + cap_len;
@@ -685,6 +692,37 @@ pub(super) fn run_pat(
                             marks[body_end_slot] = marks[0];
                             marks[close_end_slot] = cur;
                         }
+                    }
+                    _ => {
+                        let strip_b = arg0;
+                        let mut body_end = limit;
+                        let mut close_end = limit;
+                        let mut pos = cur;
+                        while pos < limit {
+                            let le = find_nl(src, pos, limit);
+                            let mut j = pos;
+                            if strip_b != 0 {
+                                while j < le && src[j] == strip_b {
+                                    j += 1;
+                                }
+                            }
+                            let mut content_end = le;
+                            if content_end > j && src[content_end - 1] == b'\r' {
+                                content_end -= 1;
+                            }
+                            if content_end - j == cap_len && &src[j..content_end] == cap_str {
+                                body_end = pos;
+                                close_end = le;
+                                break;
+                            }
+                            if le == limit {
+                                break;
+                            }
+                            pos = le + 1;
+                        }
+                        marks[body_end_slot] = body_end;
+                        marks[close_end_slot] = close_end;
+                        cur = close_end;
                     }
                 }
             }
@@ -707,19 +745,13 @@ pub(super) fn run_pat(
                 }
             }
 
-            PAT_OP_TABLE_BRANCH => {
+            PAT_OP_TABLE_HAS => {
                 let t_idx = code[pc] as usize;
                 let a = marks[code[pc + 1] as usize];
                 let b = marks[code[pc + 2] as usize];
-                let kwd_off = u16::from_le_bytes([code[pc + 3], code[pc + 4]]) as usize;
-                let other_off = u16::from_le_bytes([code[pc + 5], code[pc + 6]]) as usize;
-                let k = cm.tables[t_idx].lookup_bytes(&src[a..b]);
-                if k == TokenKind::Plain {
+                pc += 3;
+                if cm.tables[t_idx].lookup_bytes(&src[a..b]) == TokenKind::Plain {
                     failed = true;
-                } else if k == TokenKind::Keyword {
-                    pc = kwd_off;
-                } else {
-                    pc = other_off;
                 }
             }
 
@@ -739,17 +771,6 @@ pub(super) fn run_pat(
                     failed = true;
                 } else {
                     cur = scan_escape(src_str, cur).min(limit);
-                }
-            }
-
-            PAT_OP_NOT_IN_LINE => {
-                let target = code[pc];
-                pc += 1;
-                if cap_end > cap_start && src[cap_start] == target {
-                    let le = find_nl(src, cur, limit);
-                    if find_byte(&src[cur..le], target).is_some() {
-                        failed = true;
-                    }
                 }
             }
 
