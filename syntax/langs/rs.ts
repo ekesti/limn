@@ -58,6 +58,7 @@ export default codeLang({
       ),
     ]),
     lit("'", "punct"),
+    lit("@", "oper"),
   ],
   words: {
     keywords:
