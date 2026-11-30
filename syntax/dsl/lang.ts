@@ -1,0 +1,592 @@
+import type { LangMeta, TokenKey } from "../../tools/compiler/ir.ts";
+import { type CharSet, cs } from "./charset.ts";
+import { p, type PatInput, Pattern, STRICT_NUM, toPattern } from "./pattern.ts";
+import type { WordTable } from "./words.ts";
+
+/** Typed handle to a mode declared inside `defineLang`. */
+export interface ModeRef {
+  readonly __brand: "ModeRef";
+  readonly name: string;
+}
+
+export type ModeTarget = ModeRef | string;
+
+export type Trans =
+  | { readonly op: "stay" }
+  | { readonly op: "set"; readonly mode: ModeTarget }
+  | { readonly op: "push"; readonly mode: ModeTarget; readonly retMode?: ModeTarget }
+  | { readonly op: "pop"; readonly mode?: ModeTarget }
+  | { readonly op: "reset"; readonly mode: ModeTarget }
+  | { readonly op: "popReconsume" }
+  | { readonly op: "setReconsume"; readonly mode: ModeTarget };
+
+/** Mode transition constructors (work with typed `ModeRef` handles). */
+export const trans = {
+  stay: (): Trans => ({ op: "stay" }),
+  to: (mode: ModeTarget): Trans => ({ op: "set", mode }),
+  push: (mode: ModeTarget, opts?: { readonly returnTo?: ModeTarget }): Trans => ({
+    op: "push",
+    mode,
+    retMode: opts?.returnTo,
+  }),
+  pop: (fallback?: ModeTarget): Trans => ({ op: "pop", mode: fallback }),
+  reset: (mode: ModeTarget): Trans => ({ op: "reset", mode }),
+  popReconsume: (): Trans => ({ op: "popReconsume" }),
+  toReconsume: (mode: ModeTarget): Trans => ({ op: "setReconsume", mode }),
+} as const;
+
+export interface SyntaxRuleCommon {
+  readonly atLineStart?: boolean;
+  /** Previous byte (when pos > 0) must belong to this set. */
+  readonly prevIn?: CharSet;
+  /** Previous byte (when pos > 0) must NOT belong to this set. */
+  readonly prevNot?: CharSet;
+  readonly trans?: Trans;
+}
+
+export interface SyntaxWordTrans {
+  readonly word: string;
+  readonly trans?: Trans;
+}
+
+export interface SyntaxWordCheck {
+  readonly when: "beforeTable" | "onTableHit" | "onFallback";
+  readonly match: Pattern;
+  readonly emit: TokenKey;
+  readonly skipTable?: WordTable;
+}
+
+export type EscapeMode = "none" | "backslash-skip" | "backslash" | "doubled";
+
+export type SyntaxRule = SyntaxRuleCommon &
+  (
+    | {
+        readonly r: "lit";
+        readonly lits: readonly string[];
+        readonly emit?: TokenKey;
+        readonly foldCase?: boolean;
+        readonly requireSpaceAfter?: boolean;
+        readonly nextIn?: CharSet;
+      }
+    | {
+        readonly r: "ident";
+        readonly start: CharSet;
+        readonly cont: CharSet;
+        readonly table?: WordTable;
+        readonly requireTableHit?: boolean;
+        readonly callParen?: boolean;
+        readonly bangMacro?: boolean;
+        readonly fallback?: TokenKey;
+        readonly kwdTrans?: Trans;
+        readonly wordTrans?: readonly SyntaxWordTrans[];
+        readonly checks?: readonly SyntaxWordCheck[];
+      }
+    | {
+        readonly r: "number";
+        readonly dotLeading?: boolean;
+      }
+    | {
+        readonly r: "string";
+        readonly quote: string;
+        readonly emit: TokenKey;
+        readonly escape: EscapeMode;
+        readonly prefix?: string;
+        readonly prefixFold?: boolean;
+        readonly multiline?: boolean;
+        readonly triple?: boolean;
+        readonly colonKey?: boolean;
+      }
+    | {
+        readonly r: "comment";
+        readonly block: boolean;
+        readonly lits?: readonly string[];
+        readonly open?: string;
+        readonly close?: string;
+        readonly nested?: boolean;
+        readonly todo: boolean;
+      }
+    | {
+        readonly r: "pat";
+        readonly pattern: Pattern;
+      }
+  );
+
+export interface SyntaxModeDef {
+  readonly name: string;
+  readonly defaultKind?: TokenKey;
+  readonly skipSpaces?: boolean;
+  readonly newlineTrans?: Trans;
+  readonly defaultTrans?: Trans;
+  readonly rules: readonly SyntaxRule[];
+}
+
+export interface SyntaxLangMeta extends LangMeta {
+  readonly aliases?: readonly string[];
+  readonly internal?: boolean;
+  readonly rustCfg?: string;
+}
+
+/** High-level declarative language specification lowered to Backend VM IR v2. */
+export interface SyntaxLang extends SyntaxLangMeta {
+  readonly __syntaxV2: true;
+  readonly baseLang?: string;
+  readonly entryMode?: string;
+  readonly modes: readonly SyntaxModeDef[];
+}
+
+/** Mutable fluent mode builder exposed inside `defineLang`. */
+export class ModeBuilder implements ModeRef {
+  readonly __brand = "ModeRef" as const;
+  readonly name: string;
+  private _defaultKind?: TokenKey;
+  private _skipSpaces = false;
+  private _newlineTrans?: Trans;
+  private _defaultTrans?: Trans;
+  private _rules: SyntaxRule[] = [];
+
+  constructor(name: string) {
+    this.name = name;
+  }
+
+  skipSpaces(enabled = true): this {
+    this._skipSpaces = enabled;
+    return this;
+  }
+
+  defaultKind(kind: TokenKey): this {
+    this._defaultKind = kind;
+    return this;
+  }
+
+  onNewline(t: Trans): this {
+    this._newlineTrans = t;
+    return this;
+  }
+
+  onDefault(t: Trans): this {
+    this._defaultTrans = t;
+    return this;
+  }
+
+  rules(...items: readonly SyntaxRule[]): this {
+    this._rules.push(...items);
+    return this;
+  }
+
+  toDef(): SyntaxModeDef {
+    return {
+      name: this.name,
+      defaultKind: this._defaultKind,
+      skipSpaces: this._skipSpaces || undefined,
+      newlineTrans: this._newlineTrans,
+      defaultTrans: this._defaultTrans,
+      rules: this._rules,
+    };
+  }
+}
+
+export class GrammarBuilder {
+  private readonly _modes: ModeBuilder[] = [];
+  private readonly _seen = new Set<string>();
+
+  readonly stay = trans.stay;
+  readonly to = trans.to;
+  readonly push = trans.push;
+  readonly pop = trans.pop;
+  readonly reset = trans.reset;
+  readonly popReconsume = trans.popReconsume;
+  readonly toReconsume = trans.toReconsume;
+
+  /** Declares a mode in order; the first declared mode is the start mode. */
+  mode(name: string): ModeBuilder {
+    if (this._seen.has(name)) {
+      throw new Error(`duplicate mode ${JSON.stringify(name)}`);
+    }
+    this._seen.add(name);
+    const m = new ModeBuilder(name);
+    this._modes.push(m);
+    return m;
+  }
+
+  /** Declares a one-shot lookahead mode (`skipSpaces` + `popReconsume` on non-match). */
+  expect(name: string, ...items: readonly SyntaxRule[]): ModeBuilder {
+    return this.mode(name)
+      .skipSpaces()
+      .onDefault(trans.popReconsume())
+      .rules(...items);
+  }
+
+  buildModes(): readonly SyntaxModeDef[] {
+    return this._modes.map((m) => m.toDef());
+  }
+}
+
+/** Defines a declarative v2 language grammar with typed mode handles. */
+export function defineLang(
+  meta: SyntaxLangMeta,
+  build: (g: GrammarBuilder) => void,
+): SyntaxLang {
+  const g = new GrammarBuilder();
+  build(g);
+  return {
+    __syntaxV2: true,
+    ...meta,
+    modes: g.buildModes(),
+  };
+}
+
+/** Defines a derived language sharing bytecode with `baseLang` from a different `entryMode`. */
+export function defineDerivedLang(
+  meta: SyntaxLangMeta & { readonly baseLang: string; readonly entryMode: string },
+): SyntaxLang {
+  return {
+    __syntaxV2: true,
+    ...meta,
+    modes: [],
+  };
+}
+
+// --- Core rule constructors ---
+
+export function lit(
+  lits: string | readonly string[],
+  emit?: TokenKey,
+  opts?: SyntaxRuleCommon & {
+    readonly foldCase?: boolean;
+    readonly requireSpaceAfter?: boolean;
+    readonly nextIn?: CharSet;
+  },
+): SyntaxRule {
+  return {
+    r: "lit",
+    lits: typeof lits === "string" ? [lits] : lits,
+    emit,
+    foldCase: opts?.foldCase,
+    requireSpaceAfter: opts?.requireSpaceAfter,
+    nextIn: opts?.nextIn,
+    atLineStart: opts?.atLineStart,
+    prevIn: opts?.prevIn,
+    prevNot: opts?.prevNot,
+    trans: opts?.trans,
+  };
+}
+
+export interface IdentOpts extends SyntaxRuleCommon {
+  readonly start?: CharSet;
+  readonly cont?: CharSet;
+  readonly table?: WordTable;
+  readonly requireTableHit?: boolean;
+  readonly callParen?: boolean;
+  readonly bangMacro?: boolean;
+  readonly fallback?: TokenKey;
+  readonly kwdTrans?: Trans;
+  readonly wordTrans?: readonly SyntaxWordTrans[];
+  readonly checks?: ReadonlyArray<{
+    readonly when: "beforeTable" | "onTableHit" | "onFallback";
+    readonly match: PatInput;
+    readonly emit?: TokenKey;
+    readonly skipTable?: WordTable;
+  }>;
+}
+
+export function ident(opts?: IdentOpts): SyntaxRule {
+  return {
+    r: "ident",
+    start: opts?.start ?? cs.identStart,
+    cont: opts?.cont ?? cs.identCont,
+    table: opts?.table,
+    requireTableHit: opts?.requireTableHit,
+    callParen: opts?.callParen,
+    bangMacro: opts?.bangMacro,
+    fallback: opts?.fallback,
+    kwdTrans: opts?.kwdTrans,
+    wordTrans: opts?.wordTrans,
+    checks: opts?.checks?.map((c) => ({
+      when: c.when,
+      match: toPattern(c.match),
+      emit: c.emit ?? "plain",
+      skipTable: c.skipTable,
+    })),
+    atLineStart: opts?.atLineStart,
+    prevIn: opts?.prevIn,
+    prevNot: opts?.prevNot,
+    trans: opts?.trans,
+  };
+}
+
+export function hyphenIdent(opts?: IdentOpts): SyntaxRule {
+  return ident({
+    ...opts,
+    cont: opts?.cont ?? cs.hyphenIdent,
+  });
+}
+
+export function number(
+  opts?: SyntaxRuleCommon & { readonly dotLeading?: boolean },
+): SyntaxRule {
+  return {
+    r: "number",
+    dotLeading: opts?.dotLeading,
+    atLineStart: opts?.atLineStart,
+    prevIn: opts?.prevIn,
+    prevNot: opts?.prevNot,
+    trans: opts?.trans,
+  };
+}
+
+export interface StringRuleOpts extends SyntaxRuleCommon {
+  readonly escape?: EscapeMode;
+  readonly emit?: TokenKey;
+  readonly multiline?: boolean;
+  readonly triple?: boolean;
+  readonly prefix?: string | { readonly text: string; readonly fold?: boolean };
+  readonly colonKey?: boolean;
+}
+
+export function string(quote: string, opts?: StringRuleOpts): SyntaxRule {
+  const prefix =
+    typeof opts?.prefix === "string" ? opts.prefix : opts?.prefix?.text;
+  const prefixFold =
+    typeof opts?.prefix === "object" ? opts.prefix.fold : undefined;
+  return {
+    r: "string",
+    quote,
+    emit: opts?.emit ?? "str",
+    escape: opts?.escape ?? "none",
+    prefix,
+    prefixFold,
+    multiline: opts?.multiline,
+    triple: opts?.triple,
+    colonKey: opts?.colonKey,
+    atLineStart: opts?.atLineStart,
+    prevIn: opts?.prevIn,
+    prevNot: opts?.prevNot,
+    trans: opts?.trans,
+  };
+}
+
+export function lineComment(
+  prefixes: string | readonly string[],
+  opts?: SyntaxRuleCommon & { readonly todo?: boolean },
+): SyntaxRule {
+  return {
+    r: "comment",
+    block: false,
+    lits: typeof prefixes === "string" ? [prefixes] : prefixes,
+    todo: opts?.todo ?? true,
+    atLineStart: opts?.atLineStart,
+    prevIn: opts?.prevIn,
+    prevNot: opts?.prevNot,
+    trans: opts?.trans,
+  };
+}
+
+export function blockComment(
+  open: string,
+  close: string,
+  opts?: SyntaxRuleCommon & { readonly nested?: boolean; readonly todo?: boolean },
+): SyntaxRule {
+  return {
+    r: "comment",
+    block: true,
+    open,
+    close,
+    nested: opts?.nested,
+    todo: opts?.todo ?? true,
+    atLineStart: opts?.atLineStart,
+    prevIn: opts?.prevIn,
+    prevNot: opts?.prevNot,
+    trans: opts?.trans,
+  };
+}
+
+/** Creates a pattern rule whose FIRST trigger bytes are inferred automatically at compile time. */
+export function rule(pattern: PatInput, opts?: SyntaxRuleCommon): SyntaxRule {
+  return {
+    r: "pat",
+    pattern: toPattern(pattern),
+    atLineStart: opts?.atLineStart,
+    prevIn: opts?.prevIn,
+    prevNot: opts?.prevNot,
+    trans: opts?.trans,
+  };
+}
+
+// --- Common high-level declarative rule helpers ---
+
+/** Matches `prefix` followed by a single UTF-8 code point (e.g. `\.`, `\$`). */
+export function nextRune(
+  prefix: string,
+  emit: TokenKey = "esc",
+  opts?: SyntaxRuleCommon,
+): SyntaxRule {
+  const body = p.seq(prefix, p.anyUtf8());
+  return rule(emit !== "plain" ? body.emit(emit) : body, opts);
+}
+
+/** Matches a balanced delimiter span (`${...}`, `#[...]`, etc.) as a single token. */
+export function balancedRule(
+  open: string,
+  close: string,
+  emit: TokenKey,
+  opts?: SyntaxRuleCommon & { readonly quotes?: boolean },
+): SyntaxRule {
+  const body = p.seq(
+    open,
+    p.balanced(open[open.length - 1]!, close, { quotes: opts?.quotes }),
+  );
+  return rule(emit !== "plain" ? body.emit(emit) : body, opts);
+}
+
+/** Matches an escape sequence (`\...` via `p.escape()`, or custom prefix + 1 optional byte). */
+export function escapeSeq(prefix = "\\", emit: TokenKey = "esc"): SyntaxRule {
+  return prefix === "\\"
+    ? rule(p.escape().emit(emit))
+    : rule(p.seq(prefix, p.opt(p.char(cs.any))).emit(emit));
+}
+
+/** Matches a prefix-to-EOL span (Markdown headings/quotes, diff lines, preprocessor, etc.). */
+export function lineSpan(
+  open: string,
+  emit: TokenKey,
+  opts?: SyntaxRuleCommon & {
+    readonly stop?: CharSet;
+    readonly repeatPrefix?: boolean;
+    readonly requireSpaceAfter?: boolean;
+    readonly trimRight?: boolean;
+    readonly maxRepeat?: number;
+  },
+): SyntaxRule {
+  const stopSet = opts?.stop ? opts.stop.union("\n") : cs.of("\n");
+  const head = opts?.repeatPrefix
+    ? p.span(cs.of(open), { min: 1, max: opts.maxRepeat ?? 0 })
+    : p.lit(open);
+  const items: PatInput[] = [head];
+  if (opts?.requireSpaceAfter) items.push(p.spaceOrEof());
+  items.push(p.span(stopSet.invert()));
+  return rule(p.seq(...items).emit(emit, { trimRight: opts?.trimRight }), opts);
+}
+
+/** Matches an inline `/regex/flags` literal embedding the `regex` grammar. */
+export function regexLiteral(
+  flags: string,
+  opts?: SyntaxRuleCommon & { readonly allowDoubleSlash?: boolean },
+): SyntaxRule {
+  const body = p.repeat(
+    p.choice(
+      p.span(cs.not("/[\\\n"), { min: 1 }),
+      p.seq("\\", p.char(cs.not("\n"))),
+      p.seq(
+        "[",
+        p.repeat(
+          p.choice(
+            p.span(cs.not("]\\\n"), { min: 1 }),
+            p.seq("\\", p.char(cs.not("\n"))),
+          ),
+        ),
+        "]",
+      ),
+    ),
+  );
+  return rule(
+    p.seq(
+      p.lit("/").emit("punct"),
+      opts?.allowDoubleSlash ? p.notLook("*") : p.notLook(p.char(cs.of("/*"))),
+      body.embed("regex", "str"),
+      p.lit("/").emit("punct"),
+      ...(flags ? [p.span(cs.of(flags)).emit("kwd")] : []),
+    ),
+    opts,
+  );
+}
+
+export interface SigilOpts extends SyntaxRuleCommon {
+  readonly start?: CharSet;
+  readonly cont?: CharSet;
+  readonly stop?: CharSet;
+  readonly close?: string;
+  readonly maxLen?: number;
+  readonly requireBody?: boolean;
+  readonly emit?: TokenKey;
+  readonly table?: WordTable;
+}
+
+/** Matches a sigil-prefixed identifier or span (`@attr`, `$var`, `#id`, `&anchor`, etc.). */
+export function sigil(prefix: string, opts?: SigilOpts): SyntaxRule {
+  const emit = opts?.emit ?? "plain";
+  const maxBody =
+    opts?.maxLen !== undefined ? Math.max(0, opts.maxLen - prefix.length) : 0;
+
+  let body: Pattern;
+  if (opts?.stop) {
+    body = p.span(opts.stop.invert(), { min: opts.requireBody ? 1 : 0 });
+  } else if (opts?.start) {
+    const cont = opts.cont ?? opts.start;
+    body = p.seq(
+      p.char(opts.start),
+      p.span(cont, { max: maxBody > 0 ? maxBody - 1 : 0 }),
+    );
+  } else {
+    const cont = opts?.cont ?? cs.identCont;
+    body = p.span(cont, { min: opts?.requireBody ? 1 : 0, max: maxBody });
+  }
+
+  const close = opts?.close ? [p.lit(opts.close)] : [];
+
+  if (opts?.table) {
+    return rule(
+      p.classifySpan(
+        (key) => p.seq(prefix, key(body), ...close),
+        opts.table,
+        emit,
+      ),
+      opts,
+    );
+  }
+
+  const full = p.seq(prefix, body, ...close);
+  return rule(emit !== "plain" ? full.emit(emit) : full, opts);
+}
+
+/** Matches a sigil followed by a standard identifier (`@foo`, `$bar`). */
+export function sigilIdent(prefix: string, opts?: Omit<SigilOpts, "start">): SyntaxRule {
+  return sigil(prefix, { start: cs.identStart, cont: cs.identCont, ...opts });
+}
+
+/** Matches a sigil followed by a hyphenated identifier (`@foo-bar`, `#let-x`). */
+export function sigilHyphen(prefix: string, opts?: Omit<SigilOpts, "start">): SyntaxRule {
+  return sigil(prefix, { start: cs.identStart, cont: cs.hyphenIdent, ...opts });
+}
+
+/** Matches a bareword (maximal run of bytes outside `stop`), with optional number/table/call checks. */
+export function barewordRule(
+  stop: CharSet,
+  opts?: SyntaxRuleCommon & {
+    readonly table?: WordTable;
+    readonly fallback?: TokenKey;
+    readonly strictNum?: boolean;
+    readonly callParen?: boolean;
+  },
+): SyntaxRule {
+  const fb = opts?.fallback ?? "plain";
+  const run = p.span(stop.invert(), { min: 1 });
+  const wordEnd = p.look(p.choice(p.atLimit(), p.char(stop)));
+  const alts: Pattern[] = [];
+  if (opts?.strictNum) {
+    alts.push(p.seq(STRICT_NUM, wordEnd).emit("num"));
+  }
+  if (opts?.table) {
+    if (opts.callParen) {
+      alts.push(
+        run.classify(opts.table, "plain", { requireHit: true }),
+        p.seq(run.emit("func"), p.look(p.seq(p.span(cs.ws), "("))),
+        run,
+      );
+    } else {
+      alts.push(run.classify(opts.table, fb));
+    }
+  } else {
+    alts.push(fb !== "plain" ? run.emit(fb) : run);
+  }
+  return rule(alts.length === 1 ? alts[0]! : p.choice(...alts), opts);
+}

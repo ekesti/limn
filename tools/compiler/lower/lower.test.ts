@@ -1,0 +1,302 @@
+import { describe, expect, test } from "bun:test";
+import { cs } from "../../../syntax/dsl/charset.ts";
+import {
+  barewordRule,
+  defineLang,
+  ident,
+  lit,
+  rule,
+  sigil,
+  string,
+} from "../../../syntax/dsl/lang.ts";
+import { p, STRICT_NUM } from "../../../syntax/dsl/pattern.ts";
+import { words } from "../../../syntax/dsl/words.ts";
+import { encodeLang } from "../bytecode/encode.ts";
+import { bytesFromRangeMask, VMOp, VMQuotedEsc, VMWordCheckWhen } from "../ir.ts";
+import { inferFirstMask, isSyntaxLang, lowerLang } from "./index.ts";
+
+function maskStr(mask: string): string {
+  return [...bytesFromRangeMask(mask)]
+    .sort((a, b) => a - b)
+    .map((b) => String.fromCharCode(b))
+    .join("");
+}
+
+describe("CharSet algebra", () => {
+  test("union, exclude, invert, and range produce canonical masks", () => {
+    const digits = cs.range("0", "9");
+    expect(maskStr(digits.mask)).toBe("0123456789");
+
+    const signed = digits.union("+-").exclude("0");
+    expect(maskStr(signed.mask)).toBe("+-123456789");
+
+    const notNl = cs.not("\n\r");
+    const s = bytesFromRangeMask(notNl.mask);
+    expect(s.size).toBe(254);
+    expect(s.has(10)).toBe(false);
+    expect(s.has(13)).toBe(false);
+    expect(s.has(65)).toBe(true);
+    expect(s.has(0xff)).toBe(true);
+    expect(notNl.invert().mask).toBe(cs.of("\n\r").mask);
+  });
+});
+
+describe("FIRST-byte static analysis", () => {
+  test("infers exact FIRST bytes for literals, folds, options, spans, and anchors", () => {
+    const lang = defineLang(
+      { name: "first-test", group: "data" },
+      (g) => {
+        g.mode("root").rules(
+          rule(p.seq(p.opt("!"), "[", p.span(cs.not("]\n")), "]").emit("func")),
+          rule(
+            p.seq(
+              p.span(cs.of(" "), { max: 3 }),
+              p.choice(p.span(cs.of("`"), { min: 3 }), p.span(cs.of("~"), { min: 3 })),
+            ),
+          ),
+          rule(p.seq(p.atStart(), p.lit("---"))),
+          rule(p.litFold("select")),
+          rule(p.escape().emit("esc")),
+          rule(STRICT_NUM.emit("num")),
+        );
+      },
+    );
+
+    const ir = lowerLang(lang);
+    const rules = ir.modes[0]!.rules;
+    const firstOf = (idx: number) => {
+      const r = rules[idx]!;
+      if (r.op !== VMOp.Pat) throw new Error("expected pat rule");
+      return maskStr(r.firstMask);
+    };
+
+    expect(firstOf(0)).toBe("![");
+    expect(firstOf(1)).toBe(" `~");
+    expect(firstOf(2)).toBe("-");
+    expect(firstOf(3)).toBe("Ss");
+    expect(firstOf(4)).toBe("\\");
+    expect(firstOf(5)).toBe("+-0123456789");
+  });
+
+  test("narrowing via look() and single-byte notLook() is sound", () => {
+    const lang = defineLang(
+      { name: "look-test", group: "data" },
+      (g) => {
+        g.mode("root").rules(
+          // Single-byte notLook narrows following cs.any accurately (YAML-style key).
+          rule(
+            p.seq(
+              p.notLook(p.char(cs.of(" \t\n\r\"'[{"))),
+              p.repeat(
+                p.seq(
+                  p.notLook(p.choice(p.char(cs.of("\n\r")), p.seq(p.char(cs.ws), "#"))),
+                  p.char(cs.any),
+                ),
+                1,
+              ),
+            ),
+          ),
+          // Multi-byte notLook must NOT exclude '/' from cs.any.
+          rule(p.seq(p.notLook("//"), p.char(cs.of("/+-")))),
+          // Positive look intersects with following set.
+          rule(p.seq(p.look(p.char(cs.digit)), p.char(cs.alnum))),
+        );
+      },
+    );
+
+    const ir = lowerLang(lang);
+    const r0 = ir.modes[0]!.rules[0]!;
+    const r1 = ir.modes[0]!.rules[1]!;
+    const r2 = ir.modes[0]!.rules[2]!;
+    if (r0.op !== VMOp.Pat || r1.op !== VMOp.Pat || r2.op !== VMOp.Pat) {
+      throw new Error("expected pat rules");
+    }
+
+    const s0 = bytesFromRangeMask(r0.firstMask);
+    expect(s0.has(" ".charCodeAt(0))).toBe(false);
+    expect(s0.has('"'.charCodeAt(0))).toBe(false);
+    expect(s0.has("[".charCodeAt(0))).toBe(false);
+    expect(s0.has("a".charCodeAt(0))).toBe(true);
+
+    expect(maskStr(r1.firstMask)).toBe("+-/");
+    expect(maskStr(r2.firstMask)).toBe("0123456789");
+  });
+
+  test("auto-infers WordCheck guardMask", () => {
+    const kwds = words({ kwd: "async function" });
+    const skip = words({ kwd: "if for" });
+    const lang = defineLang(
+      { name: "wc-test", group: "js" },
+      (g) => {
+        g.mode("root").rules(
+          ident({
+            table: kwds,
+            checks: [
+              {
+                when: "beforeTable",
+                match: p.choice(p.seq(":", p.notLook(":")), "?:"),
+                emit: "plain",
+              },
+              {
+                when: "onTableHit",
+                match: p.choice("(", p.seq("?.", p.span(cs.ws), "(")),
+                emit: "func",
+                skipTable: skip,
+              },
+              {
+                when: "onFallback",
+                match: p.limit(64, p.seq("=", p.span(cs.ws), "=>")),
+                emit: "func",
+              },
+            ],
+          }),
+        );
+      },
+    );
+
+    const ir = lowerLang(lang);
+    expect(ir.tables.length).toBe(2);
+    const r = ir.modes[0]!.rules[0]!;
+    if (r.op !== VMOp.Word || !r.checks) throw new Error("expected word rule with checks");
+    expect(r.checks[0]!.when).toBe(VMWordCheckWhen.BeforeTable);
+    expect(maskStr(r.checks[0]!.guardMask)).toBe(":?");
+    expect(r.checks[1]!.when).toBe(VMWordCheckWhen.OnTableHit);
+    expect(r.checks[1]!.skipTable).toBe(1);
+    expect(maskStr(r.checks[1]!.guardMask)).toBe("(?");
+    expect(r.checks[2]!.when).toBe(VMWordCheckWhen.OnFallback);
+    expect(maskStr(r.checks[2]!.guardMask)).toBe("=");
+  });
+});
+
+describe("lowerLang + encodeLang integration", () => {
+  test("lowers all structural patterns and encodes to valid IR v2 bytecode", () => {
+    const kwds = words({ kwd: "if else", const: "true false" });
+    const lang = defineLang(
+      { name: "full-v2-test", group: "scripting", extensions: ["v2t"] },
+      (g) => {
+        const root = g.mode("root");
+        const afterDot = g.expect("afterDot", ident({ fallback: "prop", trans: g.pop() }));
+
+        root.skipSpaces().rules(
+          // Delimited (Lua-style)
+          rule(
+            p
+              .delimited({
+                open: "--[",
+                capture: p.span(cs.of("=")),
+                openAfter: "[",
+                closePre: "]",
+                closePost: "]",
+              })
+              .emit("cmnt", { todo: true }),
+          ),
+          // Fenced (Markdown-style)
+          rule(
+            p.fenced({
+              indent: p.span(cs.of(" "), { max: 3 }),
+              fence: p.span(cs.of("`"), { min: 3 }),
+              info: (lang) =>
+                p.seq(p.span(cs.ws), lang(p.span(cs.not(" \t,\n{"))), p.span(cs.not("\n"))),
+              infoKind: "type",
+              maxLead: 3,
+              fenceKind: "kwd",
+              trailingNewline: true,
+            }),
+            { atLineStart: true },
+          ),
+          // InlineDelim
+          rule(p.inlineDelim({ delim: p.span(cs.of("`"), { min: 1 }), emit: "str" })),
+          // Heredoc
+          rule(
+            p.heredoc({
+              open: "<<-",
+              openKind: "oper",
+              stripByte: "\t",
+              delim: (cap) =>
+                p.seq(
+                  p.opt(p.char(cs.of("'\""))),
+                  cap(p.span(cs.identCont, { min: 1, max: 32 })),
+                  p.opt(p.char(cs.of("'\""))),
+                ),
+              delimKind: "kwd",
+              bodyKind: "str",
+            }),
+          ),
+          // IndentBlock
+          rule(
+            p.indentBlock({
+              header: (indentDigit) =>
+                p.seq(
+                  p.seq("|", p.opt(indentDigit(p.char(cs.range("1", "9"))))).emit("oper"),
+                  "\n",
+                ),
+              emit: "str",
+            }),
+            { prevIn: cs.of(" \t\n:") },
+          ),
+          // Balanced with body embed + closeKind
+          rule(
+            p.seq(
+              p.lit("{").emit("punct"),
+              p.balanced("{", "}", {
+                quotes: true,
+                body: { embedLookup: "js" },
+                closeKind: "punct",
+              }),
+            ),
+          ),
+          // Until with body embed
+          rule(
+            p.seq(
+              p.lit("{{").emit("punct"),
+              p.until("}}", { fallbackStop: "</", body: { embedLookup: "js" } }),
+              p.opt(p.lit("}}").emit("punct")),
+            ),
+          ),
+          // Sigil with table lookup (classifySpan) + table deduplication
+          sigil("#", { start: cs.identStart, cont: cs.identCont, table: kwds, emit: "func" }),
+          // String with all escape modes
+          string('"', { escape: "backslash", colonKey: true }),
+          string("'", { escape: "doubled" }),
+          lit(".", "punct", { trans: g.push(afterDot) }),
+          ident({ table: kwds, callParen: true }),
+          barewordRule(cs.of(" \t\n;"), { table: kwds, strictNum: true }),
+        );
+      },
+    );
+
+    expect(isSyntaxLang(lang)).toBe(true);
+    const ir = lowerLang(lang);
+    // `kwds` referenced 3 times must deduplicate to a single WordTable.
+    expect(ir.tables.length).toBe(1);
+    const strRule = ir.modes[0]!.rules.find((r) => r.op === VMOp.Quoted);
+    if (!strRule || strRule.op !== VMOp.Quoted) throw new Error("missing quoted rule");
+    expect(strRule.escape).toBe(VMQuotedEsc.Backslash);
+
+    const encoded = encodeLang(ir);
+    expect(encoded.code.length).toBeGreaterThan(0);
+    expect(encoded.patCode.length).toBeGreaterThan(0);
+  });
+
+  test("rejects unknown mode references and conflicting prevIn/prevNot", () => {
+    expect(() =>
+      lowerLang(
+        defineLang({ name: "bad-mode", group: "data" }, (g) => {
+          g.mode("root").rules(lit("x", "kwd", { trans: g.to("nonexistent") }));
+        }),
+      ),
+    ).toThrow(/unknown mode/);
+
+    expect(() =>
+      lowerLang(
+        defineLang({ name: "bad-prev", group: "data" }, (g) => {
+          g.mode("root").rules(
+            lit("x", "kwd", { prevIn: cs.ws, prevNot: cs.identCont }),
+          );
+        }),
+      ),
+    ).toThrow(/prevIn and prevNot/);
+
+    expect(inferFirstMask({ p: "lit", s: "" })).toBe("");
+  });
+});

@@ -1,7 +1,11 @@
 import { readdirSync } from "node:fs";
+import type { SyntaxLang } from "../../syntax/dsl/lang.ts";
 import type { LangMeta, LangSpec } from "./ir.ts";
+import { isSyntaxLang, lowerLang } from "./lower/index.ts";
 
 const LANGS_DIR = new URL("../../syntax/langs/", import.meta.url);
+
+type ExportedLang = LangSpec | SyntaxLang;
 
 async function loadGrammars(): Promise<readonly LangSpec[]> {
   const files = readdirSync(LANGS_DIR)
@@ -11,7 +15,7 @@ async function loadGrammars(): Promise<readonly LangSpec[]> {
   const specs: LangSpec[] = [];
   for (const file of files) {
     const mod = (await import(new URL(file, LANGS_DIR).href)) as {
-      default?: LangSpec | readonly LangSpec[];
+      default?: ExportedLang | readonly ExportedLang[];
     };
     const exported = mod.default;
     if (!exported) {
@@ -24,7 +28,9 @@ async function loadGrammars(): Promise<readonly LangSpec[]> {
         `syntax/langs/${file}: primary language name ${JSON.stringify(list[0]!.name)} does not match filename ${JSON.stringify(stem)}`,
       );
     }
-    specs.push(...list);
+    for (const item of list) {
+      specs.push(isSyntaxLang(item) ? lowerLang(item) : item);
+    }
   }
   return specs.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
