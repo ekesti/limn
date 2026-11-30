@@ -14,26 +14,22 @@ function rustCharRule(open: string, extraAlts: readonly PatNode[] = []): RuleDef
   return patRule(
     { firstBytes: open[0]! },
     pat.seq(
-      pat.mark(0),
+      pat.mark("start"),
       pat.lit(open),
-      pat.mark(1),
+      pat.mark("bodyStart"),
       pat.choice(
         pat.seq(
           pat.look(pat.lit("\\")),
-          pat.scanEscape(),
-          pat.mark(2),
-          pat.lit("'"),
-          pat.mark(3),
-          pat.emit(0, 1, "str"),
-          pat.emit(1, 2, "esc"),
-          pat.emit(2, 3, "str"),
+          pat.emit("start", "bodyStart", "str"),
+          pat.token(pat.scanEscape(), "esc"),
+          pat.token(pat.lit("'"), "str"),
         ),
         pat.seq(
           pat.notLook(pat.bytes("'\n\\")),
           pat.anyUtf8(),
           pat.lit("'"),
-          pat.mark(2),
-          pat.emit(0, 2, "str"),
+          pat.mark("end"),
+          pat.emit("start", "end", "str"),
         ),
         ...extraAlts,
       ),
@@ -44,25 +40,27 @@ function rustCharRule(open: string, extraAlts: readonly PatNode[] = []): RuleDef
 const RUST_EXTRA_RULES: readonly RuleDef[] = [
   patRule(
     { firstBytes: "#" },
-    pat.seq(
-      pat.mark(0),
-      pat.lit("#"),
-      pat.opt(pat.lit("!")),
-      pat.lit("["),
-      pat.balanced("[", "]", 1, 2, { quotes: true }),
-      pat.emit(0, 2, "var"),
+    pat.token(
+      pat.seq(
+        pat.lit("#"),
+        pat.opt(pat.lit("!")),
+        pat.lit("["),
+        pat.balanced("[", "]", { quotes: true }),
+      ),
+      "var",
     ),
   ),
   ...(["br", "cr", "r"] as const).map((pfx) =>
     patRule(
       { firstBytes: pfx[0]! },
-      pat.seq(
-        pat.mark(0),
-        pat.lit(pfx),
-        pat.capRun("#", 1),
-        pat.lit('"'),
-        pat.scanCapEnclosed('"', "", 1, 2),
-        pat.emit(0, 2, "str"),
+      pat.token(
+        pat.seq(
+          pat.lit(pfx),
+          pat.capRun("#", 1),
+          pat.lit('"'),
+          pat.scanCapEnclosed('"', ""),
+        ),
+        "str",
       ),
     ),
   ),
@@ -86,8 +84,8 @@ const RUST_EXTRA_RULES: readonly RuleDef[] = [
     pat.seq(
       pat.cls(CCBit.IdentStart),
       pat.span(CCBit.IdentCont),
-      pat.mark(2),
-      pat.emitTable(0, 2, 1, 2, 1, "type"),
+      pat.mark("end"),
+      pat.emitTable("start", "end", "bodyStart", "end", 1, "type"),
     ),
   ]),
   lit(["'"], "punct"),

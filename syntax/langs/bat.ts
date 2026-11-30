@@ -140,10 +140,10 @@ const batSpec: LangSpec = {
         patRule(
           { firstCC: CCBit.IdentStart },
           pat.seq(
-            pat.mark(0),
+            pat.mark("wordStart"),
             pat.cls(CCBit.IdentStart),
             pat.span(CCBit.IdentCont),
-            pat.mark(1),
+            pat.mark("wordEnd"),
             pat.opt(
               pat.seq(
                 pat.look(
@@ -152,7 +152,14 @@ const batSpec: LangSpec = {
                     pat.choice(pat.atLimit(), pat.bytes("\n\r&|")),
                   ),
                 ),
-                pat.emitTable(0, 1, 0, 1, 1, "plain"),
+                pat.emitTable(
+                  "wordStart",
+                  "wordEnd",
+                  "wordStart",
+                  "wordEnd",
+                  1,
+                  "plain",
+                ),
               ),
             ),
           ),

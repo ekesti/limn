@@ -7,11 +7,115 @@ export interface PatCompileCtx {
   readonly buf: number[];
 }
 
-function checkSlot(slot: number): number {
-  if (!Number.isInteger(slot) || slot < 0 || slot >= 16) {
-    throw new Error(`pat mark slot ${slot} out of range 0..15`);
+const MAX_MARK_SLOTS = 16;
+
+interface SlotAlloc {
+  readonly named: ReadonlyMap<string, number>;
+  readonly tempBase: number;
+  tempDepth: number;
+}
+
+function buildSlotAlloc(root: PatNode): SlotAlloc {
+  const named = new Map<string, number>();
+  const reads = new Set<string>();
+
+  const write = (name: string): void => {
+    if (!name) throw new Error("pat mark slot name must be non-empty");
+    if (!named.has(name)) {
+      const idx = named.size;
+      if (idx >= MAX_MARK_SLOTS) {
+        throw new Error(`pat uses >${MAX_MARK_SLOTS} named mark slots (at ${JSON.stringify(name)})`);
+      }
+      named.set(name, idx);
+    }
+  };
+
+  const walk = (node: PatNode): void => {
+    switch (node.p) {
+      case "seq":
+        for (const it of node.items) walk(it);
+        break;
+      case "choice":
+        for (const alt of node.alts) walk(alt);
+        break;
+      case "opt":
+      case "repeat":
+      case "look":
+        walk(node.item);
+        break;
+      case "token":
+      case "embedBody":
+        walk(node.body);
+        break;
+      case "mark":
+        write(node.slot);
+        break;
+      case "balanced":
+        if (node.innerEndSlot !== undefined) write(node.innerEndSlot);
+        if (node.outerEndSlot !== undefined) write(node.outerEndSlot);
+        break;
+      case "until":
+        if (node.endSlot !== undefined) write(node.endSlot);
+        break;
+      case "scanCapClose":
+        if (node.bodyEndSlot !== undefined) write(node.bodyEndSlot);
+        if (node.closeEndSlot !== undefined) write(node.closeEndSlot);
+        break;
+      case "scanIndentBlock":
+        write(node.bodyStartSlot);
+        write(node.bodyEndSlot);
+        break;
+      case "emit":
+        reads.add(node.a);
+        reads.add(node.b);
+        break;
+      case "emitTable":
+        reads.add(node.a);
+        reads.add(node.b);
+        reads.add(node.lookupA);
+        reads.add(node.lookupB);
+        break;
+      case "embed":
+        reads.add(node.a);
+        reads.add(node.b);
+        if (node.firstWordSlots) {
+          reads.add(node.firstWordSlots[0]);
+          reads.add(node.firstWordSlots[1]);
+        }
+        break;
+      case "tableHas":
+        reads.add(node.a);
+        reads.add(node.b);
+        break;
+    }
+  };
+
+  walk(root);
+
+  for (const name of reads) {
+    if (!named.has(name)) {
+      throw new Error(`pat mark slot ${JSON.stringify(name)} is read but never written`);
+    }
   }
-  return slot;
+
+  return { named, tempBase: named.size, tempDepth: 0 };
+}
+
+function getSlot(alloc: SlotAlloc, name: string): number {
+  const idx = alloc.named.get(name);
+  if (idx === undefined) {
+    throw new Error(`pat mark slot ${JSON.stringify(name)} is not allocated`);
+  }
+  return idx;
+}
+
+function allocTemp(alloc: SlotAlloc): number {
+  const idx = alloc.tempBase + alloc.tempDepth;
+  if (idx >= MAX_MARK_SLOTS) {
+    throw new Error(`pat exceeded ${MAX_MARK_SLOTS} mark slots (including scoped temp slots)`);
+  }
+  alloc.tempDepth++;
+  return idx;
 }
 
 function patchU16(buf: number[], at: number, target: number): void {
@@ -20,7 +124,7 @@ function patchU16(buf: number[], at: number, target: number): void {
   buf[at + 1] = (target >>> 8) & 0xff;
 }
 
-function emitNode(node: PatNode, ctx: PatCompileCtx): void {
+function emitNode(node: PatNode, ctx: PatCompileCtx, alloc: SlotAlloc): void {
   const { buf } = ctx;
   switch (node.p) {
     case "lit":
@@ -55,7 +159,7 @@ function emitNode(node: PatNode, ctx: PatCompileCtx): void {
       buf.push(PatOp.Assert, node.kind);
       break;
     case "seq":
-      for (const it of node.items) emitNode(it, ctx);
+      for (const it of node.items) emitNode(it, ctx, alloc);
       break;
     case "choice": {
       if (node.alts.length === 0) {
@@ -65,19 +169,19 @@ function emitNode(node: PatNode, ctx: PatCompileCtx): void {
       for (let i = 0; i < node.alts.length - 1; i++) {
         buf.push(PatOp.Choice, 0, 0);
         const failPatch = buf.length - 2;
-        emitNode(node.alts[i]!, ctx);
+        emitNode(node.alts[i]!, ctx, alloc);
         buf.push(PatOp.Commit, 0, 0);
         endPatches.push(buf.length - 2);
         patchU16(buf, failPatch, buf.length);
       }
-      emitNode(node.alts[node.alts.length - 1]!, ctx);
+      emitNode(node.alts[node.alts.length - 1]!, ctx, alloc);
       for (const p of endPatches) patchU16(buf, p, buf.length);
       break;
     }
     case "opt": {
       buf.push(PatOp.Choice, 0, 0);
       const failPatch = buf.length - 2;
-      emitNode(node.item, ctx);
+      emitNode(node.item, ctx, alloc);
       buf.push(PatOp.Commit, 0, 0);
       const endPatch = buf.length - 2;
       patchU16(buf, failPatch, buf.length);
@@ -86,11 +190,11 @@ function emitNode(node: PatNode, ctx: PatCompileCtx): void {
     }
     case "repeat": {
       const min = node.min ?? 0;
-      for (let i = 0; i < min; i++) emitNode(node.item, ctx);
+      for (let i = 0; i < min; i++) emitNode(node.item, ctx, alloc);
       const loopStart = buf.length;
       buf.push(PatOp.Choice, 0, 0);
       const failPatch = buf.length - 2;
-      emitNode(node.item, ctx);
+      emitNode(node.item, ctx, alloc);
       buf.push(PatOp.Commit, loopStart & 0xff, (loopStart >>> 8) & 0xff);
       patchU16(buf, failPatch, buf.length);
       break;
@@ -99,20 +203,44 @@ function emitNode(node: PatNode, ctx: PatCompileCtx): void {
       buf.push(PatOp.Jump, 0, 0);
       const skipPatch = buf.length - 2;
       const subStart = buf.length;
-      emitNode(node.item, ctx);
+      emitNode(node.item, ctx, alloc);
       buf.push(PatOp.Ret);
       patchU16(buf, skipPatch, buf.length);
-      buf.push(PatOp.Look, node.neg ? 1 : 0, subStart & 0xff, (subStart >>> 8) & 0xff);
+      buf.push(
+        PatOp.Look,
+        node.neg ? 1 : 0,
+        subStart & 0xff,
+        (subStart >>> 8) & 0xff,
+      );
       break;
     }
     case "mark":
-      buf.push(PatOp.Mark, checkSlot(node.slot));
+      buf.push(PatOp.Mark, getSlot(alloc, node.slot));
       break;
     case "emit": {
       let flags = 0;
       if (node.todo) flags |= 1;
       if (node.trimRight) flags |= 2;
-      buf.push(PatOp.Emit, checkSlot(node.a), checkSlot(node.b), TOKEN_KIND_ID[node.kind], flags);
+      buf.push(
+        PatOp.Emit,
+        getSlot(alloc, node.a),
+        getSlot(alloc, node.b),
+        TOKEN_KIND_ID[node.kind],
+        flags,
+      );
+      break;
+    }
+    case "token": {
+      const s0 = allocTemp(alloc);
+      const s1 = allocTemp(alloc);
+      buf.push(PatOp.Mark, s0);
+      emitNode(node.body, ctx, alloc);
+      buf.push(PatOp.Mark, s1);
+      let flags = 0;
+      if (node.todo) flags |= 1;
+      if (node.trimRight) flags |= 2;
+      buf.push(PatOp.Emit, s0, s1, TOKEN_KIND_ID[node.kind], flags);
+      alloc.tempDepth -= 2;
       break;
     }
     case "emitTable": {
@@ -121,10 +249,10 @@ function emitNode(node: PatNode, ctx: PatCompileCtx): void {
       if (node.requireHit) flags |= 2;
       buf.push(
         PatOp.EmitTable,
-        checkSlot(node.a),
-        checkSlot(node.b),
-        checkSlot(node.lookupA),
-        checkSlot(node.lookupB),
+        getSlot(alloc, node.a),
+        getSlot(alloc, node.b),
+        getSlot(alloc, node.lookupA),
+        getSlot(alloc, node.lookupB),
         node.table,
         TOKEN_KIND_ID[node.fallback],
         flags,
@@ -135,25 +263,55 @@ function emitNode(node: PatNode, ctx: PatCompileCtx): void {
       if (node.direct) {
         buf.push(
           PatOp.Embed,
-          checkSlot(node.a),
-          checkSlot(node.b),
+          getSlot(alloc, node.a),
+          getSlot(alloc, node.b),
           0,
           ctx.embedIdx(node.direct),
           TOKEN_KIND_ID[node.fallback ?? "plain"],
         );
       } else if (node.lookup) {
-        buf.push(PatOp.Embed, checkSlot(node.a), checkSlot(node.b), 1, ctx.strIdx(node.lookup), 0);
+        buf.push(
+          PatOp.Embed,
+          getSlot(alloc, node.a),
+          getSlot(alloc, node.b),
+          1,
+          ctx.strIdx(node.lookup),
+          0,
+        );
       } else if (node.firstWordSlots) {
         buf.push(
           PatOp.Embed,
-          checkSlot(node.a),
-          checkSlot(node.b),
+          getSlot(alloc, node.a),
+          getSlot(alloc, node.b),
           2,
-          checkSlot(node.firstWordSlots[0]),
-          checkSlot(node.firstWordSlots[1]),
+          getSlot(alloc, node.firstWordSlots[0]),
+          getSlot(alloc, node.firstWordSlots[1]),
         );
       }
       break;
+    case "embedBody": {
+      const s0 = allocTemp(alloc);
+      const s1 = allocTemp(alloc);
+      buf.push(PatOp.Mark, s0);
+      emitNode(node.body, ctx, alloc);
+      buf.push(PatOp.Mark, s1);
+      if (node.direct) {
+        buf.push(
+          PatOp.Embed,
+          s0,
+          s1,
+          0,
+          ctx.embedIdx(node.direct),
+          TOKEN_KIND_ID[node.fallback ?? "plain"],
+        );
+      } else if (node.lookup) {
+        buf.push(PatOp.Embed, s0, s1, 1, ctx.strIdx(node.lookup), 0);
+      } else {
+        throw new Error("pat.embed() requires direct or lookup target");
+      }
+      alloc.tempDepth -= 2;
+      break;
+    }
     case "balanced": {
       let flags = 0;
       if (node.quotes) flags |= 1;
@@ -166,7 +324,17 @@ function emitNode(node: PatNode, ctx: PatCompileCtx): void {
         flags,
       );
       if (node.stopBytes) buf.push(ctx.maskIdx(node.stopBytes));
-      buf.push(checkSlot(node.innerEndSlot), checkSlot(node.outerEndSlot));
+      let temps = 0;
+      const inner =
+        node.innerEndSlot !== undefined
+          ? getSlot(alloc, node.innerEndSlot)
+          : (temps++, allocTemp(alloc));
+      const outer =
+        node.outerEndSlot !== undefined
+          ? getSlot(alloc, node.outerEndSlot)
+          : (temps++, allocTemp(alloc));
+      buf.push(inner, outer);
+      alloc.tempDepth -= temps;
       break;
     }
     case "until": {
@@ -177,30 +345,61 @@ function emitNode(node: PatNode, ctx: PatCompileCtx): void {
       if (node.fallbackStop) flags |= 8;
       buf.push(PatOp.Until, ctx.strIdx(node.close), flags);
       if (node.fallbackStop) buf.push(ctx.strIdx(node.fallbackStop));
-      buf.push(checkSlot(node.endSlot));
+      if (node.endSlot !== undefined) {
+        buf.push(getSlot(alloc, node.endSlot));
+      } else {
+        buf.push(allocTemp(alloc));
+        alloc.tempDepth--;
+      }
       break;
     }
     case "capRun":
-      buf.push(PatOp.CapRun, node.mode, ctx.maskIdx(node.bytes), node.min, node.max ?? 0);
+      buf.push(
+        PatOp.CapRun,
+        node.mode,
+        ctx.maskIdx(node.bytes),
+        node.min,
+        node.max ?? 0,
+      );
       break;
-    case "scanCapClose":
+    case "scanCapClose": {
+      let temps = 0;
+      const bodyEnd =
+        node.bodyEndSlot !== undefined
+          ? getSlot(alloc, node.bodyEndSlot)
+          : (temps++, allocTemp(alloc));
+      const closeEnd =
+        node.closeEndSlot !== undefined
+          ? getSlot(alloc, node.closeEndSlot)
+          : (temps++, allocTemp(alloc));
       buf.push(
         PatOp.ScanCapClose,
         node.mode,
         node.arg0,
         node.arg1,
-        checkSlot(node.bodyEndSlot),
-        checkSlot(node.closeEndSlot),
+        bodyEnd,
+        closeEnd,
       );
+      alloc.tempDepth -= temps;
       break;
+    }
     case "lineContLimit":
       buf.push(PatOp.LineContLimit, node.contByte.charCodeAt(0) & 0xff);
       break;
     case "setLimit":
-      buf.push(PatOp.SetLimit, node.maxBytes & 0xff, (node.maxBytes >>> 8) & 0xff);
+      buf.push(
+        PatOp.SetLimit,
+        node.maxBytes & 0xff,
+        (node.maxBytes >>> 8) & 0xff,
+      );
       break;
     case "tableHas":
-      buf.push(PatOp.TableHas, node.table, checkSlot(node.a), checkSlot(node.b));
+      buf.push(
+        PatOp.TableHas,
+        node.table,
+        getSlot(alloc, node.a),
+        getSlot(alloc, node.b),
+      );
       break;
     case "stdNum":
       buf.push(PatOp.StdNum);
@@ -212,14 +411,19 @@ function emitNode(node: PatNode, ctx: PatCompileCtx): void {
       buf.push(PatOp.SkipToLimit);
       break;
     case "scanIndentBlock":
-      buf.push(PatOp.ScanIndentBlock, checkSlot(node.bodyStartSlot), checkSlot(node.bodyEndSlot));
+      buf.push(
+        PatOp.ScanIndentBlock,
+        getSlot(alloc, node.bodyStartSlot),
+        getSlot(alloc, node.bodyEndSlot),
+      );
       break;
   }
 }
 
 export function compilePat(node: PatNode, ctx: PatCompileCtx): number {
   const start = ctx.buf.length;
-  emitNode(node, ctx);
+  const alloc = buildSlotAlloc(node);
+  emitNode(node, ctx, alloc);
   ctx.buf.push(PatOp.Ret);
   return start;
 }

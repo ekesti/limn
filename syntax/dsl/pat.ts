@@ -38,10 +38,10 @@ export const pat = {
   repeat: (item: PatNode, min = 0): PatNode => ({ p: "repeat", item, min }),
   look: (item: PatNode): PatNode => ({ p: "look", item, neg: false }),
   notLook: (item: PatNode): PatNode => ({ p: "look", item, neg: true }),
-  mark: (slot: number): PatNode => ({ p: "mark", slot }),
+  mark: (slot: string): PatNode => ({ p: "mark", slot }),
   emit: (
-    a: number,
-    b: number,
+    a: string,
+    b: string,
     kind: TokenKey,
     opts?: boolean | { todo?: boolean; trimRight?: boolean },
   ): PatNode => ({
@@ -52,11 +52,23 @@ export const pat = {
     todo: typeof opts === "boolean" ? opts : opts?.todo,
     trimRight: typeof opts === "object" ? opts.trimRight : undefined,
   }),
+  /** Match body and emit its span as kind using scoped temporary slots. */
+  token: (
+    body: PatNode,
+    kind: TokenKey,
+    opts?: boolean | { todo?: boolean; trimRight?: boolean },
+  ): PatNode => ({
+    p: "token",
+    body,
+    kind,
+    todo: typeof opts === "boolean" ? opts : opts?.todo,
+    trimRight: typeof opts === "object" ? opts.trimRight : undefined,
+  }),
   emitTable: (
-    a: number,
-    b: number,
-    lookupA: number,
-    lookupB: number,
+    a: string,
+    b: string,
+    lookupA: string,
+    lookupB: string,
     table: number,
     fallback: TokenKey,
     opts?: { trimRight?: boolean; requireHit?: boolean },
@@ -70,47 +82,69 @@ export const pat = {
     fallback,
     ...opts,
   }),
-  embedDirect: (a: number, b: number, direct: string, fallback?: TokenKey): PatNode => ({
+  embedDirect: (
+    a: string,
+    b: string,
+    direct: string,
+    fallback?: TokenKey,
+  ): PatNode => ({
     p: "embed",
     a,
     b,
     direct,
     fallback,
   }),
-  embedLookup: (a: number, b: number, lookup: string): PatNode => ({
+  embedLookup: (a: string, b: string, lookup: string): PatNode => ({
     p: "embed",
     a,
     b,
     lookup,
   }),
   embedFirstWord: (
-    a: number,
-    b: number,
-    nameA: number,
-    nameB: number,
+    a: string,
+    b: string,
+    nameA: string,
+    nameB: string,
   ): PatNode => ({
     p: "embed",
     a,
     b,
     firstWordSlots: [nameA, nameB],
   }),
+  /** Match body and embed its span using scoped temporary slots. */
+  embed: (
+    body: PatNode,
+    target:
+      | { readonly direct: string; readonly fallback?: TokenKey }
+      | { readonly lookup: string },
+  ): PatNode => ({
+    p: "embedBody",
+    body,
+    ...target,
+  }),
   balanced: (
     open: string,
     close: string,
-    innerEndSlot: number,
-    outerEndSlot: number,
-    opts?: { quotes?: boolean; skipCode?: boolean; stopBytes?: string },
+    opts?: {
+      innerEnd?: string;
+      outerEnd?: string;
+      quotes?: boolean;
+      skipCode?: boolean;
+      stopBytes?: string;
+    },
   ): PatNode => ({
     p: "balanced",
     open,
     close,
-    innerEndSlot,
-    outerEndSlot,
-    ...opts,
+    quotes: opts?.quotes,
+    skipCode: opts?.skipCode,
+    stopBytes: opts?.stopBytes,
+    innerEndSlot: opts?.innerEnd,
+    outerEndSlot: opts?.outerEnd,
   }),
   until: (
     close: string,
-    endSlot: number,
+    endSlot?: string,
     opts?: {
       fold?: boolean;
       tagBoundary?: boolean;
@@ -134,8 +168,8 @@ export const pat = {
   }),
   scanCapClose: (
     maxLead: number,
-    bodyEndSlot: number,
-    closeEndSlot: number,
+    bodyEndSlot: string,
+    closeEndSlot: string,
   ): PatNode => ({
     p: "scanCapClose",
     mode: 0,
@@ -147,8 +181,8 @@ export const pat = {
   scanCapEnclosed: (
     preByte: string,
     postByte: string,
-    bodyEndSlot: number,
-    closeEndSlot: number,
+    bodyEndSlot?: string,
+    closeEndSlot?: string,
   ): PatNode => ({
     p: "scanCapClose",
     mode: 1,
@@ -158,8 +192,8 @@ export const pat = {
     closeEndSlot,
   }),
   scanCapInline: (
-    bodyEndSlot: number,
-    closeEndSlot: number,
+    bodyEndSlot: string,
+    closeEndSlot: string,
   ): PatNode => ({
     p: "scanCapClose",
     mode: 2,
@@ -170,8 +204,8 @@ export const pat = {
   }),
   scanCapLine: (
     stripByte: string,
-    bodyEndSlot: number,
-    closeEndSlot: number,
+    bodyEndSlot: string,
+    closeEndSlot: string,
   ): PatNode => ({
     p: "scanCapClose",
     mode: 3,
@@ -180,9 +214,12 @@ export const pat = {
     bodyEndSlot,
     closeEndSlot,
   }),
-  lineContLimit: (contByte: string): PatNode => ({ p: "lineContLimit", contByte }),
+  lineContLimit: (contByte: string): PatNode => ({
+    p: "lineContLimit",
+    contByte,
+  }),
   setLimit: (maxBytes: number): PatNode => ({ p: "setLimit", maxBytes }),
-  tableHas: (table: number, a: number, b: number): PatNode => ({
+  tableHas: (table: number, a: string, b: string): PatNode => ({
     p: "tableHas",
     table,
     a,
@@ -191,17 +228,14 @@ export const pat = {
   stdNum: (): PatNode => ({ p: "stdNum" }),
   scanEscape: (): PatNode => ({ p: "scanEscape" }),
   skipToLimit: (): PatNode => ({ p: "skipToLimit" }),
-  scanIndentBlock: (bodyStartSlot: number, bodyEndSlot: number): PatNode => ({
+  scanIndentBlock: (
+    bodyStartSlot: string,
+    bodyEndSlot: string,
+  ): PatNode => ({
     p: "scanIndentBlock",
     bodyStartSlot,
     bodyEndSlot,
   }),
-  /** Match body and emit [0..1] as kind. */
-  token: (
-    body: PatNode,
-    kind: TokenKey,
-    opts?: boolean | { todo?: boolean; trimRight?: boolean },
-  ): PatNode => pat.seq(pat.mark(0), body, pat.mark(1), pat.emit(0, 1, kind, opts)),
 } as const;
 
 export const ASCII_UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -217,7 +251,9 @@ export const HYPHEN_IDENT_CONT = CCBit.IdentCont | CCBit.Hyphen;
 function digitRun(cc: number, extra?: string): PatNode {
   return pat.seq(
     pat.cls(cc, extra),
-    pat.repeat(pat.choice(pat.cls(cc, extra), pat.seq(pat.lit("_"), pat.cls(cc, extra)))),
+    pat.repeat(
+      pat.choice(pat.cls(cc, extra), pat.seq(pat.lit("_"), pat.cls(cc, extra))),
+    ),
   );
 }
 
@@ -225,12 +261,20 @@ function digitRun(cc: number, extra?: string): PatNode {
 export const PAT_STRICT_NUM: PatNode = pat.seq(
   pat.opt(pat.bytes("+-")),
   pat.choice(
-    pat.seq(pat.choice(pat.lit("0x"), pat.lit("0X")), digitRun(CCBit.Digit, "abcdefABCDEF")),
+    pat.seq(
+      pat.choice(pat.lit("0x"), pat.lit("0X")),
+      digitRun(CCBit.Digit, "abcdefABCDEF"),
+    ),
     pat.seq(
       digitRun(CCBit.Digit),
       pat.opt(pat.seq(pat.lit("."), digitRun(CCBit.Digit))),
-      pat.opt(pat.seq(pat.bytes("eE"), pat.opt(pat.bytes("+-")), digitRun(CCBit.Digit))),
+      pat.opt(
+        pat.seq(
+          pat.bytes("eE"),
+          pat.opt(pat.bytes("+-")),
+          digitRun(CCBit.Digit),
+        ),
+      ),
     ),
   ),
 );
-

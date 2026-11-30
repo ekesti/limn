@@ -36,18 +36,14 @@ export const nextRuneRule = (
   prefix: string,
   emit: TokenKey = "esc",
   opts?: RuleCommon,
-): RuleDef =>
-  patRule(
+): RuleDef => {
+  const body = pat.seq(pat.lit(prefix), pat.anyUtf8());
+  return patRule(
     { firstBytes: prefix[0]! },
-    pat.seq(
-      pat.mark(0),
-      pat.lit(prefix),
-      pat.anyUtf8(),
-      pat.mark(1),
-      ...(emit !== "plain" ? [pat.emit(0, 1, emit)] : []),
-    ),
+    emit !== "plain" ? pat.token(body, emit) : body,
     opts,
   );
+};
 
 /** Compiles a balanced delimiter span (`${...}`, `#[...]`, etc.) into VMOp.Pat. */
 export const balanced = (
@@ -55,19 +51,19 @@ export const balanced = (
   close: string,
   emit: TokenKey,
   opts?: RuleCommon & { readonly handleQuotes?: boolean },
-): RuleDef =>
-  patRule(
+): RuleDef => {
+  const body = pat.seq(
+    pat.lit(open),
+    pat.balanced(open[open.length - 1]!, close, {
+      quotes: opts?.handleQuotes,
+    }),
+  );
+  return patRule(
     { firstBytes: open[0]! },
-    pat.seq(
-      pat.mark(0),
-      pat.lit(open),
-      pat.balanced(open[open.length - 1]!, close, 1, 2, {
-        quotes: opts?.handleQuotes,
-      }),
-      ...(emit !== "plain" ? [pat.emit(0, 2, emit)] : []),
-    ),
+    emit !== "plain" ? pat.token(body, emit) : body,
     opts,
   );
+};
 
 /** Compiles an escape sequence rule into VMOp.Pat. */
 export const escapeRule = (prefix: string, emit: TokenKey = "esc"): RuleDef =>
@@ -117,35 +113,31 @@ export const regexRule = (
   patRule(
     { firstBytes: "/" },
     pat.seq(
-      pat.mark(0),
-      pat.lit("/"),
-      opts?.allowDoubleSlash ? pat.notLook(pat.lit("*")) : pat.notLook(pat.bytes("/*")),
-      pat.mark(1),
-      pat.repeat(
-        pat.choice(
-          pat.spanNot("/[\\\n", 1),
-          pat.seq(pat.lit("\\"), pat.notCls("\n")),
-          pat.seq(
-            pat.lit("["),
-            pat.repeat(
-              pat.choice(
-                pat.spanNot("]\\\n", 1),
-                pat.seq(pat.lit("\\"), pat.notCls("\n")),
+      pat.token(pat.lit("/"), "punct"),
+      opts?.allowDoubleSlash
+        ? pat.notLook(pat.lit("*"))
+        : pat.notLook(pat.bytes("/*")),
+      pat.embed(
+        pat.repeat(
+          pat.choice(
+            pat.spanNot("/[\\\n", 1),
+            pat.seq(pat.lit("\\"), pat.notCls("\n")),
+            pat.seq(
+              pat.lit("["),
+              pat.repeat(
+                pat.choice(
+                  pat.spanNot("]\\\n", 1),
+                  pat.seq(pat.lit("\\"), pat.notCls("\n")),
+                ),
               ),
+              pat.lit("]"),
             ),
-            pat.lit("]"),
           ),
         ),
+        { direct: "regex", fallback: "str" },
       ),
-      pat.mark(2),
-      pat.lit("/"),
-      pat.mark(3),
-      ...(flags ? [pat.spanBytes(flags)] : []),
-      pat.mark(4),
-      pat.emit(0, 1, "punct"),
-      pat.embedDirect(1, 2, "regex", "str"),
-      pat.emit(2, 3, "punct"),
-      pat.emit(3, 4, "kwd"),
+      pat.token(pat.lit("/"), "punct"),
+      ...(flags ? [pat.token(pat.spanBytes(flags), "kwd")] : []),
     ),
     opts,
   );
@@ -167,11 +159,14 @@ export const prefixed = (
     trans: opts?.trans,
   };
 
-  const maxBody = opts?.maxLen !== undefined ? Math.max(0, opts.maxLen - open.length) : 0;
+  const maxBody =
+    opts?.maxLen !== undefined ? Math.max(0, opts.maxLen - open.length) : 0;
 
   const bodyItems: PatNode[] = [];
   if (opts?.stopBytes) {
-    bodyItems.push(pat.spanNot(opts.stopBytes, opts.requireNonEmptyBody ? 1 : 0));
+    bodyItems.push(
+      pat.spanNot(opts.stopBytes, opts.requireNonEmptyBody ? 1 : 0),
+    );
   } else if (startCC !== 0) {
     bodyItems.push(
       pat.cls(startCC),
@@ -179,27 +174,42 @@ export const prefixed = (
     );
   } else {
     bodyItems.push(
-      pat.span(contCC, opts?.extraContBytes, opts?.requireNonEmptyBody ? 1 : 0, maxBody),
+      pat.span(
+        contCC,
+        opts?.extraContBytes,
+        opts?.requireNonEmptyBody ? 1 : 0,
+        maxBody,
+      ),
     );
   }
 
-  const seqItems: PatNode[] = [
-    pat.mark(0),
-    pat.lit(open),
-    pat.mark(1),
-    ...bodyItems,
-    pat.mark(2),
-  ];
-  if (opts?.closeByte) {
-    seqItems.push(pat.lit(String.fromCharCode(opts.closeByte)));
-  }
-  seqItems.push(pat.mark(3));
+  const closeItems: PatNode[] = opts?.closeByte
+    ? [pat.lit(String.fromCharCode(opts.closeByte))]
+    : [];
+
   if (opts?.table !== undefined) {
-    seqItems.push(pat.emitTable(0, 3, 1, 2, opts.table, emit));
-  } else if (emit !== "plain") {
-    seqItems.push(pat.emit(0, 3, emit));
+    return patRule(
+      { firstBytes },
+      pat.seq(
+        pat.mark("start"),
+        pat.lit(open),
+        pat.mark("bodyStart"),
+        ...bodyItems,
+        pat.mark("bodyEnd"),
+        ...closeItems,
+        pat.mark("end"),
+        pat.emitTable("start", "end", "bodyStart", "bodyEnd", opts.table, emit),
+      ),
+      common,
+    );
   }
-  return patRule({ firstBytes }, pat.seq(...seqItems), common);
+
+  const full = pat.seq(pat.lit(open), ...bodyItems, ...closeItems);
+  return patRule(
+    { firstBytes },
+    emit !== "plain" ? pat.token(full, emit) : full,
+    common,
+  );
 };
 
 export const prefixIdent = (ch: string, opts?: PrefixedOpts): RuleDef =>
@@ -234,27 +244,39 @@ export const bareword = (
     if (opts.callParenSpaces) {
       alts.push(
         pat.seq(
-          pat.mark(0),
+          pat.mark("wordStart"),
           pat.spanNot(stopBytes, 1),
-          pat.mark(1),
-          pat.emitTable(0, 1, 0, 1, opts.table, "plain", { requireHit: true }),
+          pat.mark("wordEnd"),
+          pat.emitTable(
+            "wordStart",
+            "wordEnd",
+            "wordStart",
+            "wordEnd",
+            opts.table,
+            "plain",
+            { requireHit: true },
+          ),
         ),
         pat.seq(
-          pat.mark(0),
-          pat.spanNot(stopBytes, 1),
-          pat.mark(1),
+          pat.token(pat.spanNot(stopBytes, 1), "func"),
           pat.look(pat.seq(pat.spanBytes(" \t"), pat.lit("("))),
-          pat.emit(0, 1, "func"),
         ),
         pat.spanNot(stopBytes, 1),
       );
     } else {
       alts.push(
         pat.seq(
-          pat.mark(0),
+          pat.mark("wordStart"),
           pat.spanNot(stopBytes, 1),
-          pat.mark(1),
-          pat.emitTable(0, 1, 0, 1, opts.table, fb),
+          pat.mark("wordEnd"),
+          pat.emitTable(
+            "wordStart",
+            "wordEnd",
+            "wordStart",
+            "wordEnd",
+            opts.table,
+            fb,
+          ),
         ),
       );
     }

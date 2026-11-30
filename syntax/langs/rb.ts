@@ -59,14 +59,14 @@ function buildRubyLang(): LangSpec {
       numberRule({ dotLeading: true, trans: toVal }),
       patRule(
         { firstBytes: "=" },
-        pat.seq(
-          pat.mark(0),
-          pat.lit("=begin"),
-          pat.spaceOrEof(),
-          pat.until("\n=end", 1, { consumeClose: true }),
-          pat.spanNot("\n"),
-          pat.mark(2),
-          pat.emit(0, 2, "cmnt"),
+        pat.token(
+          pat.seq(
+            pat.lit("=begin"),
+            pat.spaceOrEof(),
+            pat.until("\n=end", undefined, { consumeClose: true }),
+            pat.spanNot("\n"),
+          ),
+          "cmnt",
         ),
         { atLineStart: true, trans: toVal },
       ),

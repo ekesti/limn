@@ -392,21 +392,28 @@ export type PatNode =
   | { readonly p: "opt"; readonly item: PatNode }
   | { readonly p: "repeat"; readonly item: PatNode; readonly min?: number }
   | { readonly p: "look"; readonly item: PatNode; readonly neg?: boolean }
-  | { readonly p: "mark"; readonly slot: number }
+  | { readonly p: "mark"; readonly slot: string }
   | {
       readonly p: "emit";
-      readonly a: number;
-      readonly b: number;
+      readonly a: string;
+      readonly b: string;
+      readonly kind: TokenKey;
+      readonly todo?: boolean;
+      readonly trimRight?: boolean;
+    }
+  | {
+      readonly p: "token";
+      readonly body: PatNode;
       readonly kind: TokenKey;
       readonly todo?: boolean;
       readonly trimRight?: boolean;
     }
   | {
       readonly p: "emitTable";
-      readonly a: number;
-      readonly b: number;
-      readonly lookupA: number;
-      readonly lookupB: number;
+      readonly a: string;
+      readonly b: string;
+      readonly lookupA: string;
+      readonly lookupB: string;
       readonly table: number;
       readonly fallback: TokenKey;
       readonly trimRight?: boolean;
@@ -414,12 +421,19 @@ export type PatNode =
     }
   | {
       readonly p: "embed";
-      readonly a: number;
-      readonly b: number;
+      readonly a: string;
+      readonly b: string;
       readonly direct?: string;
       readonly fallback?: TokenKey;
       readonly lookup?: string;
-      readonly firstWordSlots?: readonly [number, number];
+      readonly firstWordSlots?: readonly [string, string];
+    }
+  | {
+      readonly p: "embedBody";
+      readonly body: PatNode;
+      readonly direct?: string;
+      readonly fallback?: TokenKey;
+      readonly lookup?: string;
     }
   | {
       readonly p: "balanced";
@@ -428,8 +442,8 @@ export type PatNode =
       readonly quotes?: boolean;
       readonly skipCode?: boolean;
       readonly stopBytes?: string;
-      readonly innerEndSlot: number;
-      readonly outerEndSlot: number;
+      readonly innerEndSlot?: string;
+      readonly outerEndSlot?: string;
     }
   | {
       readonly p: "until";
@@ -438,7 +452,7 @@ export type PatNode =
       readonly tagBoundary?: boolean;
       readonly consumeClose?: boolean;
       readonly fallbackStop?: string;
-      readonly endSlot: number;
+      readonly endSlot?: string;
     }
   | {
       readonly p: "capRun";
@@ -452,22 +466,22 @@ export type PatNode =
       readonly mode: 0 | 1 | 2 | 3;
       readonly arg0: number;
       readonly arg1: number;
-      readonly bodyEndSlot: number;
-      readonly closeEndSlot: number;
+      readonly bodyEndSlot?: string;
+      readonly closeEndSlot?: string;
     }
   | { readonly p: "lineContLimit"; readonly contByte: string }
   | { readonly p: "setLimit"; readonly maxBytes: number }
   | {
       readonly p: "tableHas";
       readonly table: number;
-      readonly a: number;
-      readonly b: number;
+      readonly a: string;
+      readonly b: string;
     }
   | { readonly p: "stdNum" }
   | { readonly p: "scanEscape" }
   | { readonly p: "skipToLimit" }
   | {
       readonly p: "scanIndentBlock";
-      readonly bodyStartSlot: number;
-      readonly bodyEndSlot: number;
+      readonly bodyStartSlot: string;
+      readonly bodyEndSlot: string;
     };

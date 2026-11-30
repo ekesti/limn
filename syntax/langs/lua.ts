@@ -9,24 +9,27 @@ import {
 const LUA_EXTRA_RULES: readonly RuleDef[] = [
   patRule(
     { firstBytes: "-" },
-    pat.seq(
-      pat.mark(0),
-      pat.lit("--["),
-      pat.capRun("=", 0),
-      pat.lit("["),
-      pat.scanCapEnclosed("]", "]", 1, 2),
-      pat.emit(0, 2, "cmnt", { todo: true }),
+    pat.token(
+      pat.seq(
+        pat.lit("--["),
+        pat.capRun("=", 0),
+        pat.lit("["),
+        pat.scanCapEnclosed("]", "]"),
+      ),
+      "cmnt",
+      { todo: true },
     ),
   ),
   patRule(
     { firstBytes: "[" },
-    pat.seq(
-      pat.mark(0),
-      pat.lit("["),
-      pat.capRun("=", 0),
-      pat.lit("["),
-      pat.scanCapEnclosed("]", "]", 1, 2),
-      pat.emit(0, 2, "str"),
+    pat.token(
+      pat.seq(
+        pat.lit("["),
+        pat.capRun("=", 0),
+        pat.lit("["),
+        pat.scanCapEnclosed("]", "]"),
+      ),
+      "str",
     ),
   ),
 ];

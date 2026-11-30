@@ -33,89 +33,67 @@ const dockerSpec: LangSpec = {
             pat.lineContLimit("\\"),
             pat.spanBytes(WS_BYTES),
             pat.choice(
+              pat.token(pat.seq(pat.lit("#"), pat.skipToLimit()), "cmnt", true),
               pat.seq(
-                pat.mark(0),
-                pat.lit("#"),
-                pat.skipToLimit(),
-                pat.mark(1),
-                pat.emit(0, 1, "cmnt", true),
-              ),
-              pat.seq(
-                pat.mark(0),
-                pat.lit("from", true),
-                pat.notLook(pat.cls(CCBit.IdentCont)),
-                pat.mark(1),
-                pat.emit(0, 1, "kwd"),
+                pat.token(
+                  pat.seq(
+                    pat.lit("from", true),
+                    pat.notLook(pat.cls(CCBit.IdentCont)),
+                  ),
+                  "kwd",
+                ),
                 pat.spanBytes(WS_BYTES),
-                pat.mark(2),
                 pat.choice(
                   pat.seq(
-                    pat.repeat(
-                      pat.seq(
-                        pat.notLook(
-                          pat.seq(
-                            pat.spanBytes(WS_BYTES, 1),
-                            pat.lit("as", true),
-                            pat.spanBytes(WS_BYTES, 1),
+                    pat.embed(
+                      pat.repeat(
+                        pat.seq(
+                          pat.notLook(
+                            pat.seq(
+                              pat.spanBytes(WS_BYTES, 1),
+                              pat.lit("as", true),
+                              pat.spanBytes(WS_BYTES, 1),
+                            ),
                           ),
+                          pat.notCls("\n#"),
                         ),
-                        pat.notCls("\n#"),
+                        1,
                       ),
-                      1,
+                      { direct: "bash-args" },
                     ),
-                    pat.mark(3),
                     pat.spanBytes(WS_BYTES, 1),
-                    pat.mark(4),
-                    pat.lit("as", true),
-                    pat.mark(5),
+                    pat.token(pat.lit("as", true), "kwd"),
                     pat.spanBytes(WS_BYTES, 1),
-                    pat.mark(6),
-                    pat.spanNot(" \t#\n\r", 1),
-                    pat.mark(7),
+                    pat.token(pat.spanNot(" \t#\n\r", 1), "type"),
                     pat.spanBytes(WS_BYTES),
                     pat.opt(
-                      pat.seq(
-                        pat.mark(8),
-                        pat.lit("#"),
-                        pat.skipToLimit(),
-                        pat.mark(9),
-                        pat.emit(8, 9, "cmnt", true),
+                      pat.token(
+                        pat.seq(pat.lit("#"), pat.skipToLimit()),
+                        "cmnt",
+                        true,
                       ),
                     ),
                     pat.skipToLimit(),
-                    pat.embedDirect(2, 3, "bash-args"),
-                    pat.emit(4, 5, "kwd"),
-                    pat.emit(6, 7, "type"),
                   ),
-                  pat.seq(
-                    pat.skipToLimit(),
-                    pat.mark(3),
-                    pat.embedDirect(2, 3, "bash-args"),
-                  ),
+                  pat.embed(pat.skipToLimit(), { direct: "bash-args" }),
                 ),
               ),
               pat.seq(
-                pat.mark(0),
+                pat.mark("cmdStart"),
                 pat.span(CCBit.IdentCont, undefined, 1),
-                pat.mark(1),
+                pat.mark("cmdEnd"),
                 pat.choice(
                   pat.seq(
-                    pat.tableHas(0, 0, 1),
-                    pat.emit(0, 1, "kwd"),
+                    pat.tableHas(0, "cmdStart", "cmdEnd"),
+                    pat.emit("cmdStart", "cmdEnd", "kwd"),
                     pat.spanBytes(WS_BYTES),
-                    pat.mark(2),
-                    pat.skipToLimit(),
-                    pat.mark(3),
-                    pat.embedDirect(2, 3, "bash"),
+                    pat.embed(pat.skipToLimit(), { direct: "bash" }),
                   ),
                   pat.seq(
-                    pat.tableHas(1, 0, 1),
-                    pat.emit(0, 1, "kwd"),
+                    pat.tableHas(1, "cmdStart", "cmdEnd"),
+                    pat.emit("cmdStart", "cmdEnd", "kwd"),
                     pat.spanBytes(WS_BYTES),
-                    pat.mark(2),
-                    pat.skipToLimit(),
-                    pat.mark(3),
-                    pat.embedDirect(2, 3, "bash-args"),
+                    pat.embed(pat.skipToLimit(), { direct: "bash-args" }),
                   ),
                 ),
               ),

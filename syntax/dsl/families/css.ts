@@ -26,13 +26,13 @@ function cssHashRule(allowHexColor: boolean): RuleDef {
   const identMatch = pat.seq(
     pat.cls(CCBit.IdentCont | CCBit.Hyphen),
     pat.span(HYPHEN_IDENT_CONT),
-    pat.mark(1),
-    pat.emit(0, 1, "type"),
+    pat.mark("end"),
+    pat.emit("start", "end", "type"),
   );
   if (!allowHexColor) {
     return patRule(
       { firstBytes: "#" },
-      pat.seq(pat.mark(0), pat.lit("#"), identMatch),
+      pat.seq(pat.mark("start"), pat.lit("#"), identMatch),
     );
   }
   const hexMatch = pat.seq(
@@ -43,12 +43,12 @@ function cssHashRule(allowHexColor: boolean): RuleDef {
       pat.spanBytes(HEX_BYTES, 3, 3),
     ),
     pat.notLook(pat.cls(HYPHEN_IDENT_CONT)),
-    pat.mark(1),
-    pat.emit(0, 1, "num"),
+    pat.mark("end"),
+    pat.emit("start", "end", "num"),
   );
   return patRule(
     { firstBytes: "#" },
-    pat.seq(pat.mark(0), pat.lit("#"), pat.choice(hexMatch, identMatch)),
+    pat.seq(pat.mark("start"), pat.lit("#"), pat.choice(hexMatch, identMatch)),
   );
 }
 
@@ -73,25 +73,25 @@ export function stylesheetLang(
   const cssCustomProp = patRule(
     { firstBytes: "-" },
     pat.seq(
-      pat.mark(0),
+      pat.mark("start"),
       pat.lit("--"),
       pat.span(CCBit.IdentCont | CCBit.Hyphen, undefined, 1),
-      pat.mark(1),
+      pat.mark("end"),
       pat.choice(
-        pat.seq(pat.look(pat.lit(":")), pat.emit(0, 1, "prop")),
-        pat.emit(0, 1, "var"),
+        pat.seq(pat.look(pat.lit(":")), pat.emit("start", "end", "prop")),
+        pat.emit("start", "end", "var"),
       ),
     ),
   );
   const cssFuncCall = patRule(
     { firstCC: CCBit.IdentStart | CCBit.Hyphen },
     pat.seq(
-      pat.mark(0),
+      pat.mark("start"),
       pat.cls(CCBit.IdentStart | CCBit.Hyphen),
       pat.span(CCBit.IdentCont | CCBit.Hyphen),
-      pat.mark(1),
+      pat.mark("end"),
       pat.look(pat.lit("(")),
-      pat.emitTable(0, 1, 0, 1, 0, "func"),
+      pat.emitTable("start", "end", "start", "end", 0, "func"),
     ),
   );
   const sharedTail: RuleDef[] = [

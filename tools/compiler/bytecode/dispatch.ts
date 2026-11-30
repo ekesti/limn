@@ -163,9 +163,23 @@ export function canEmitSingle(lits: readonly string[], b: number): boolean {
   return true;
 }
 
-function patSecondBytes(node: PatNode, b: number): Set<number> | null {
+function flattenSeq(node: PatNode, out: PatNode[]): void {
   if (node.p === "seq") {
-    const items = node.items.filter((it) => it.p !== "mark");
+    for (const it of node.items) flattenSeq(it, out);
+  } else if (node.p === "token" || node.p === "embedBody") {
+    flattenSeq(node.body, out);
+  } else if (node.p !== "mark") {
+    out.push(node);
+  }
+}
+
+function patSecondBytes(node: PatNode, b: number): Set<number> | null {
+  if (node.p === "token" || node.p === "embedBody") {
+    return patSecondBytes(node.body, b);
+  }
+  if (node.p === "seq") {
+    const items: PatNode[] = [];
+    flattenSeq(node, items);
     if (items.length === 0) return null;
     const first = items[0]!;
     if (first.p === "lit" && !first.fold && first.s.length > 0) {

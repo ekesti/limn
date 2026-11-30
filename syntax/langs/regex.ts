@@ -53,44 +53,36 @@ const regexCharClassPat: PatNode = pat.token(
 );
 
 const regexGroupIntroPat: PatNode = pat.seq(
-  pat.mark(0),
-  pat.lit("("),
-  pat.mark(1),
+  pat.token(pat.lit("("), "punct"),
+  pat.mark("qStart"),
   pat.lit("?"),
-  pat.emit(0, 1, "punct"),
   pat.choice(
-    pat.seq(pat.bytes(":=!>"), pat.mark(2), pat.emit(1, 2, "oper")),
-    pat.seq(pat.lit("<"), pat.bytes("=!"), pat.mark(2), pat.emit(1, 2, "oper")),
     pat.seq(
-      pat.choice(pat.lit("P<"), pat.lit("<")),
-      pat.mark(2),
-      pat.cls(CCBit.IdentStart),
-      pat.span(CCBit.IdentCont),
-      pat.mark(3),
-      pat.lit(">"),
-      pat.mark(4),
-      pat.emit(1, 2, "oper"),
-      pat.emit(2, 3, "var"),
-      pat.emit(3, 4, "oper"),
+      pat.bytes(":=!>"),
+      pat.mark("qEnd"),
+      pat.emit("qStart", "qEnd", "oper"),
     ),
     pat.seq(
-      pat.mark(2),
-      pat.spanBytes(ALPHA_BYTES + "-", 1),
-      pat.mark(3),
-      pat.choice(
-        pat.seq(
-          pat.lit(":"),
-          pat.mark(4),
-          pat.emit(1, 2, "oper"),
-          pat.emit(2, 3, "kwd"),
-          pat.emit(3, 4, "oper"),
-        ),
-        pat.seq(
-          pat.look(pat.lit(")")),
-          pat.emit(1, 2, "oper"),
-          pat.emit(2, 3, "kwd"),
-        ),
+      pat.lit("<"),
+      pat.bytes("=!"),
+      pat.mark("qEnd"),
+      pat.emit("qStart", "qEnd", "oper"),
+    ),
+    pat.seq(
+      pat.choice(pat.lit("P<"), pat.lit("<")),
+      pat.mark("nameStart"),
+      pat.emit("qStart", "nameStart", "oper"),
+      pat.token(
+        pat.seq(pat.cls(CCBit.IdentStart), pat.span(CCBit.IdentCont)),
+        "var",
       ),
+      pat.token(pat.lit(">"), "oper"),
+    ),
+    pat.seq(
+      pat.mark("flagsStart"),
+      pat.emit("qStart", "flagsStart", "oper"),
+      pat.token(pat.spanBytes(ALPHA_BYTES + "-", 1), "kwd"),
+      pat.choice(pat.token(pat.lit(":"), "oper"), pat.look(pat.lit(")"))),
     ),
   ),
 );

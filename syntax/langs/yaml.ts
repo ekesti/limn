@@ -24,23 +24,24 @@ const yamlKeyRule = (notFirst: string, stopExtra: string, trans?: TransSpec) =>
   patRule(
     { notFirstBytes: notFirst },
     pat.seq(
-      pat.mark(0),
-      pat.repeat(
-        pat.seq(
-          pat.notLook(
-            pat.choice(
-              pat.bytes("\n\r" + stopExtra),
-              yamlColonAhead,
-              pat.seq(pat.bytes(" \t"), pat.lit("#")),
+      pat.token(
+        pat.repeat(
+          pat.seq(
+            pat.notLook(
+              pat.choice(
+                pat.bytes("\n\r" + stopExtra),
+                yamlColonAhead,
+                pat.seq(pat.bytes(" \t"), pat.lit("#")),
+              ),
             ),
+            pat.notCls(""),
           ),
-          pat.notCls(""),
+          1,
         ),
-        1,
+        "prop",
+        { trimRight: true },
       ),
-      pat.mark(1),
       yamlColonAhead,
-      pat.emit(0, 1, "prop", { trimRight: true }),
     ),
     trans ? { trans } : undefined,
   );
@@ -50,9 +51,7 @@ const yamlValRule = (notFirst: string, stopExtra: string) =>
     { notFirstBytes: notFirst },
     pat.choice(
       pat.seq(
-        pat.mark(0),
-        PAT_STRICT_NUM,
-        pat.mark(1),
+        pat.token(PAT_STRICT_NUM, "num"),
         pat.choice(
           pat.seq(pat.spanBytes(" \t", 1), pat.look(pat.lit("#"))),
           pat.seq(
@@ -60,10 +59,9 @@ const yamlValRule = (notFirst: string, stopExtra: string) =>
             pat.look(pat.choice(pat.atLimit(), pat.bytes("\n\r" + stopExtra))),
           ),
         ),
-        pat.emit(0, 1, "num"),
       ),
       pat.seq(
-        pat.mark(0),
+        pat.mark("valStart"),
         pat.repeat(
           pat.seq(
             pat.notLook(
@@ -76,8 +74,10 @@ const yamlValRule = (notFirst: string, stopExtra: string) =>
           ),
           1,
         ),
-        pat.mark(1),
-        pat.emitTable(0, 1, 0, 1, 0, "str", { trimRight: true }),
+        pat.mark("valEnd"),
+        pat.emitTable("valStart", "valEnd", "valStart", "valEnd", 0, "str", {
+          trimRight: true,
+        }),
       ),
     ),
   );
@@ -142,29 +142,33 @@ const yamlLang: LangSpec = {
         patRule(
           { firstBytes: "|>" },
           pat.seq(
-            pat.mark(0),
-            pat.bytes("|>"),
-            pat.choice(
-              pat.seq(pat.capRun("123456789", 1, 1), pat.opt(pat.bytes("-+"))),
-              pat.seq(pat.bytes("-+"), pat.opt(pat.capRun("123456789", 1, 1))),
-              pat.seq(),
-            ),
-            pat.mark(1),
-            pat.spanBytes(" \t"),
-            pat.emit(0, 1, "oper"),
-            pat.opt(
+            pat.token(
               pat.seq(
-                pat.mark(2),
-                pat.lit("#"),
-                pat.spanNot("\n"),
-                pat.mark(3),
-                pat.emit(2, 3, "cmnt", { todo: true }),
+                pat.bytes("|>"),
+                pat.choice(
+                  pat.seq(
+                    pat.capRun("123456789", 1, 1),
+                    pat.opt(pat.bytes("-+")),
+                  ),
+                  pat.seq(
+                    pat.bytes("-+"),
+                    pat.opt(pat.capRun("123456789", 1, 1)),
+                  ),
+                  pat.seq(),
+                ),
               ),
+              "oper",
+            ),
+            pat.spanBytes(" \t"),
+            pat.opt(
+              pat.token(pat.seq(pat.lit("#"), pat.spanNot("\n")), "cmnt", {
+                todo: true,
+              }),
             ),
             pat.opt(pat.lit("\r")),
             pat.lit("\n"),
-            pat.scanIndentBlock(4, 5),
-            pat.emit(4, 5, "str"),
+            pat.scanIndentBlock("bodyStart", "bodyEnd"),
+            pat.emit("bodyStart", "bodyEnd", "str"),
           ),
           { boundaryBytes: " \t\n:", trans: tr.set("lineStart") },
         ),

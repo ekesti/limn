@@ -9,13 +9,14 @@ import {
 const CPP_EXTRA_RULES: readonly RuleDef[] = [
   patRule(
     { firstBytes: "R" },
-    pat.seq(
-      pat.mark(0),
-      pat.lit('R"'),
-      pat.capDelim(" \t\n\r\\()", 0, 16),
-      pat.lit("("),
-      pat.scanCapEnclosed(")", '"', 1, 2),
-      pat.emit(0, 2, "str"),
+    pat.token(
+      pat.seq(
+        pat.lit('R"'),
+        pat.capDelim(" \t\n\r\\()", 0, 16),
+        pat.lit("("),
+        pat.scanCapEnclosed(")", '"'),
+      ),
+      "str",
     ),
   ),
 ];

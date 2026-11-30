@@ -26,11 +26,8 @@ const iniLang: LangSpec = {
         patRule(
           { notFirstBytes: " \t\n=:" },
           pat.seq(
-            pat.mark(0),
-            pat.spanNot("=:\n", 1),
-            pat.mark(1),
+            pat.token(pat.spanNot("=:\n", 1), "prop", { trimRight: true }),
             pat.look(pat.bytes("=:")),
-            pat.emit(0, 1, "prop", { trimRight: true }),
           ),
           { trans: tr.set("val") },
         ),
@@ -49,18 +46,23 @@ const iniLang: LangSpec = {
           { notFirstBytes: " \t\n" },
           pat.choice(
             pat.seq(
-              pat.mark(0),
-              PAT_STRICT_NUM,
-              pat.mark(1),
+              pat.token(PAT_STRICT_NUM, "num"),
               pat.spanBytes(" \t"),
               pat.atEol(),
-              pat.emit(0, 1, "num"),
             ),
             pat.seq(
-              pat.mark(0),
+              pat.mark("valStart"),
               pat.spanNot("\n", 1),
-              pat.mark(1),
-              pat.emitTable(0, 1, 0, 1, 0, "str", { trimRight: true }),
+              pat.mark("valEnd"),
+              pat.emitTable(
+                "valStart",
+                "valEnd",
+                "valStart",
+                "valEnd",
+                0,
+                "str",
+                { trimRight: true },
+              ),
             ),
           ),
           { trans: tr.set("key") },

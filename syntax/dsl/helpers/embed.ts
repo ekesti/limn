@@ -1,4 +1,8 @@
-import { patRule, type RuleDef, type TransSpec } from "../../../tools/compiler/ir.ts";
+import {
+  patRule,
+  type RuleDef,
+  type TransSpec,
+} from "../../../tools/compiler/ir.ts";
 import { pat } from "../pat.ts";
 
 /** Builds a balanced delimiter rule (`{...}`, `$(...)`) whose inner slice is tokenized by an embedded grammar. */
@@ -14,15 +18,17 @@ export function delimEmbed(opts: {
   return patRule(
     { firstBytes: opts.open[0]! },
     pat.seq(
-      pat.mark(0),
-      pat.lit(opts.open),
-      pat.mark(1),
-      pat.balanced(openByte, opts.close, 2, 3, { quotes: opts.quotes ?? true }),
-      pat.emit(0, 1, "punct"),
+      pat.token(pat.lit(opts.open), "punct"),
+      pat.mark("bodyStart"),
+      pat.balanced(openByte, opts.close, {
+        innerEnd: "bodyEnd",
+        outerEnd: "closeEnd",
+        quotes: opts.quotes ?? true,
+      }),
       opts.direct
-        ? pat.embedDirect(1, 2, opts.direct)
-        : pat.embedLookup(1, 2, opts.lookup!),
-      pat.emit(2, 3, "punct"),
+        ? pat.embedDirect("bodyStart", "bodyEnd", opts.direct)
+        : pat.embedLookup("bodyStart", "bodyEnd", opts.lookup!),
+      pat.emit("bodyEnd", "closeEnd", "punct"),
     ),
     opts.trans ? { trans: opts.trans } : undefined,
   );

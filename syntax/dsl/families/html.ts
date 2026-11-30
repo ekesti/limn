@@ -60,26 +60,25 @@ export function markupLang(opts: MarkupLangOpts): LangSpec {
     patRule(
       { firstBytes: "{" },
       pat.seq(
-        pat.mark(0),
-        pat.lit("{"),
-        pat.mark(1),
-        pat.emit(0, 1, "punct"),
+        pat.token(pat.lit("{"), "punct"),
         ...(sveltePrefix
           ? [
               pat.opt(
-                pat.seq(
-                  pat.bytes("#:/@"),
-                  pat.span(CCBit.IdentCont),
-                  pat.mark(4),
-                  pat.emit(1, 4, "kwd"),
+                pat.token(
+                  pat.seq(pat.bytes("#:/@"), pat.span(CCBit.IdentCont)),
+                  "kwd",
                 ),
               ),
-              pat.mark(5),
             ]
-          : [pat.mark(5)]),
-        pat.balanced("{", "}", 2, 3, { quotes: true }),
-        pat.embedLookup(5, 2, braceExprLang),
-        pat.emit(2, 3, "punct"),
+          : []),
+        pat.mark("bodyStart"),
+        pat.balanced("{", "}", {
+          innerEnd: "bodyEnd",
+          outerEnd: "closeEnd",
+          quotes: true,
+        }),
+        pat.embedLookup("bodyStart", "bodyEnd", braceExprLang),
+        pat.emit("bodyEnd", "closeEnd", "punct"),
       ),
       trans ? { trans } : undefined,
     );
@@ -91,26 +90,20 @@ export function markupLang(opts: MarkupLangOpts): LangSpec {
         { firstBytes: "-" },
         pat.seq(
           pat.atByte0(),
-          pat.mark(0),
-          pat.lit("---"),
-          pat.mark(1),
+          pat.token(pat.lit("---"), "section"),
           pat.choice(pat.atLimit(), pat.look(pat.bytes("\r\n"))),
           pat.opt(pat.lit("\r")),
           pat.opt(pat.lit("\n")),
-          pat.mark(2),
-          pat.emit(0, 1, "section"),
-          pat.until("\n---", 3),
+          pat.mark("bodyStart"),
+          pat.until("\n---", "bodyEnd"),
           pat.choice(
             pat.seq(
               pat.lit("\n"),
-              pat.mark(3),
-              pat.mark(4),
-              pat.lit("---"),
-              pat.mark(5),
-              pat.embedLookup(2, 3, "ts"),
-              pat.emit(4, 5, "section"),
+              pat.mark("bodyEnd"),
+              pat.token(pat.lit("---"), "section"),
+              pat.embedLookup("bodyStart", "bodyEnd", "ts"),
             ),
-            pat.embedLookup(2, 3, "ts"),
+            pat.embedLookup("bodyStart", "bodyEnd", "ts"),
           ),
         ),
       ),
@@ -121,20 +114,11 @@ export function markupLang(opts: MarkupLangOpts): LangSpec {
       patRule(
         { firstBytes: "{" },
         pat.seq(
-          pat.mark(0),
-          pat.lit("{{"),
-          pat.mark(1),
-          pat.until("}}", 2, { fallbackStop: "</" }),
-          pat.emit(0, 1, "punct"),
-          pat.embedLookup(1, 2, "js"),
-          pat.opt(
-            pat.seq(
-              pat.mark(3),
-              pat.lit("}}"),
-              pat.mark(4),
-              pat.emit(3, 4, "punct"),
-            ),
-          ),
+          pat.token(pat.lit("{{"), "punct"),
+          pat.mark("bodyStart"),
+          pat.until("}}", "bodyEnd", { fallbackStop: "</" }),
+          pat.embedLookup("bodyStart", "bodyEnd", "js"),
+          pat.opt(pat.token(pat.lit("}}"), "punct")),
         ),
       ),
     );
@@ -313,12 +297,10 @@ export function markupLang(opts: MarkupLangOpts): LangSpec {
       patRule(
         { firstBytes: ">" },
         pat.seq(
-          pat.mark(0),
-          pat.lit(">"),
-          pat.mark(1),
-          pat.until(closeTag, 2, { fold: true, tagBoundary: true }),
-          pat.emit(0, 1, "punct"),
-          pat.embedLookup(1, 2, targetLookup),
+          pat.token(pat.lit(">"), "punct"),
+          pat.mark("bodyStart"),
+          pat.until(closeTag, "bodyEnd", { fold: true, tagBoundary: true }),
+          pat.embedLookup("bodyStart", "bodyEnd", targetLookup),
         ),
         { trans: tr.pop() },
       );

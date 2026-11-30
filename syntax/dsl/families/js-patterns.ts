@@ -16,12 +16,12 @@ export const jsOptCallPat: PatNode = pat.seq(
 export const jsCallParenPat: PatNode = pat.choice(pat.lit("("), jsOptCallPat);
 
 const jsRetTypeAtom: PatNode = pat.choice(
-  pat.seq(pat.lit("("), pat.balanced("(", ")", 6, 7, { skipCode: true })),
-  pat.seq(pat.lit("["), pat.balanced("[", "]", 6, 7, { skipCode: true })),
-  pat.seq(pat.lit("{"), pat.balanced("{", "}", 6, 7, { skipCode: true })),
+  pat.seq(pat.lit("("), pat.balanced("(", ")", { skipCode: true })),
+  pat.seq(pat.lit("["), pat.balanced("[", "]", { skipCode: true })),
+  pat.seq(pat.lit("{"), pat.balanced("{", "}", { skipCode: true })),
   pat.seq(
     pat.lit("<"),
-    pat.balanced("<", ">", 6, 7, { skipCode: true, stopBytes: "\n;{" }),
+    pat.balanced("<", ">", { skipCode: true, stopBytes: "\n;{" }),
   ),
   pat.seq(pat.notLook(pat.lit("=>")), pat.notCls("\n;,)")),
 );
@@ -33,14 +33,14 @@ const jsArrowTail: PatNode = pat.choice(
 
 const jsParenArrowPat: PatNode = pat.seq(
   pat.lit("("),
-  pat.balanced("(", ")", 4, 5, { skipCode: true, stopBytes: ";" }),
+  pat.balanced("(", ")", { skipCode: true, stopBytes: ";" }),
   pat.spanBytes(WS_BYTES),
   jsArrowTail,
 );
 
 const jsGenericArrowPat: PatNode = pat.seq(
   pat.lit("<"),
-  pat.balanced("<", ">", 4, 5, { skipCode: true, stopBytes: "\n;{" }),
+  pat.balanced("<", ">", { skipCode: true, stopBytes: "\n;{" }),
   pat.spanBytes(WS_BYTES),
   jsParenArrowPat,
 );
