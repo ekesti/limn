@@ -354,11 +354,7 @@ func scoreDetect(b string, s *detectScorer) {
 					j++
 				}
 				if j > i {
-					lp := b[i:j]
-					s.addPrefixed("LP:", lp)
-					if len(lp) >= 2 {
-						s.addPrefixed("LP:", lp[:1])
-					}
+					s.addPrefixed("LP:", b[i:j])
 					if i == lineStartPos && (c0 == '+' || c0 == '-') && j-i == 1 {
 						col0PMLines++
 					}
@@ -485,12 +481,12 @@ func scoreDetect(b string, s *detectScorer) {
 		if c == '"' || c == '\'' {
 			q := c
 			punctChars++
-			s.addPrefixed("S:", b[i:i+1])
 			if i+2 < n && b[i+1] == q && b[i+2] == q {
 				s.addPrefixed("S:", b[i:i+3])
 				i += 3
 				continue
 			}
+			s.addPrefixed("S:", b[i:i+1])
 			j := i + 1
 			for j < n && j-i < 80 && b[j] != q && b[j] != '\n' {
 				if b[j] == '\\' && j+1 < n {
@@ -582,10 +578,10 @@ func scoreDetect(b string, s *detectScorer) {
 		if c >= 33 && c < 128 {
 			sym := b[i:j]
 			s.addPrefixed("S:", sym)
-			if len(sym) == 3 {
+			if len(sym) == 3 && (sym[0] != sym[1] || sym[1] != sym[2]) {
 				s.addPrefixed("S:", sym[:2])
 			}
-			if len(sym) >= 2 {
+			if len(sym) >= 2 && sym[0] != sym[1] {
 				s.addPrefixed("S:", sym[:1])
 			}
 		}

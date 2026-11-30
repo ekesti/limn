@@ -237,10 +237,7 @@ def extract_features(text: str) -> set[str]:
                 while j < le and j - i < 3 and 33 <= b[j] < 128 and not _is_ident_cont(b[j]):
                     j += 1
                 if j > i:
-                    lp = b[i:j].decode("ascii")
-                    feats.add("LP:" + lp)
-                    if len(lp) >= 2:
-                        feats.add("LP:" + lp[:1])
+                    feats.add("LP:" + b[i:j].decode("ascii"))
                     if i == line_start_pos and c0 in (43, 45) and j - i == 1:
                         col0_pm_lines += 1
             c = b[i]
@@ -343,11 +340,11 @@ def extract_features(text: str) -> set[str]:
         if c == 34 or c == 39:
             q = c
             punct_chars += 1
-            feats.add("S:" + chr(q))
             if i + 2 < n and b[i + 1] == q and b[i + 2] == q:
                 feats.add("S:" + chr(q) * 3)
                 i += 3
                 continue
+            feats.add("S:" + chr(q))
             j = i + 1
             while j < n and j - i < 80 and b[j] != q and b[j] != 10:
                 if b[j] == 92 and j + 1 < n:
@@ -424,9 +421,9 @@ def extract_features(text: str) -> set[str]:
         if 33 <= c < 128:
             sym = b[i:j].decode("ascii")
             feats.add("S:" + sym)
-            if len(sym) == 3:
+            if len(sym) == 3 and not (sym[0] == sym[1] == sym[2]):
                 feats.add("S:" + sym[:2])
-            if len(sym) >= 2:
+            if len(sym) >= 2 and sym[0] != sym[1]:
                 feats.add("S:" + sym[:1])
         non_ws_chars += j - i - 1
         i = j

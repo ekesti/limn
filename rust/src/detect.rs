@@ -338,11 +338,7 @@ fn score_detect(b: &[u8], s: &mut Scorer) {
                     j += 1;
                 }
                 if j > i {
-                    let lp = &b[i..j];
-                    s.add_prefixed(b"LP:", lp);
-                    if lp.len() >= 2 {
-                        s.add_prefixed(b"LP:", &lp[..1]);
-                    }
+                    s.add_prefixed(b"LP:", &b[i..j]);
                     if i == line_start_pos && (c0 == b'+' || c0 == b'-') && j - i == 1 {
                         col0_pm_lines += 1;
                     }
@@ -484,12 +480,12 @@ fn score_detect(b: &[u8], s: &mut Scorer) {
         if c == b'"' || c == b'\'' {
             let q = c;
             punct_chars += 1;
-            s.add_prefixed(b"S:", &b[i..i + 1]);
             if i + 2 < n && b[i + 1] == q && b[i + 2] == q {
                 s.add_prefixed(b"S:", &b[i..i + 3]);
                 i += 3;
                 continue;
             }
+            s.add_prefixed(b"S:", &b[i..i + 1]);
             let mut j = i + 1;
             while j < n && j - i < 80 && b[j] != q && b[j] != b'\n' {
                 if b[j] == b'\\' && j + 1 < n {
@@ -588,10 +584,10 @@ fn score_detect(b: &[u8], s: &mut Scorer) {
         if (33..128).contains(&c) {
             let sym = &b[i..j];
             s.add_prefixed(b"S:", sym);
-            if sym.len() == 3 {
+            if sym.len() == 3 && !(sym[0] == sym[1] && sym[1] == sym[2]) {
                 s.add_prefixed(b"S:", &sym[..2]);
             }
-            if sym.len() >= 2 {
+            if sym.len() >= 2 && sym[0] != sym[1] {
                 s.add_prefixed(b"S:", &sym[..1]);
             }
         }

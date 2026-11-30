@@ -198,7 +198,8 @@ def prune_weights(
     )
     cls_counts = np.maximum(np.bincount(y_tr, minlength=num_langs).astype(np.float32), 1.0)
     p_f_given_c = (X_b.T @ Y_oh).toarray() / cls_counts[None, :]
-    impact = np.abs(W) * (np.maximum(p_f_given_c, p_f[:, None]) ** 0.25)
+    p_feat_max = p_f_given_c.max(axis=1, keepdims=True)
+    impact = np.abs(W) * (np.maximum(p_f_given_c, np.maximum(p_f[:, None], 0.15 * p_feat_max)) ** 0.25)
 
     feat_imp = np.max(impact, axis=1) + 0.25 * np.linalg.norm(impact, axis=1)
     keep = np.sort(np.argsort(-feat_imp)[:max_features])
@@ -250,8 +251,9 @@ def _qat_finetune(
     *,
     alpha: float = 0.60,
     gamma: float = 6.0,
-    wd: float = 0.015,
+    wd: float = 0.04,
     bwd: float = 0.005,
+    feat_drop: float = 0.25,
     lr: float = 0.10,
     epochs: int = 45,
     batch_size: int = 8192,
@@ -290,6 +292,10 @@ def _qat_finetune(
         for start in range(0, n, batch_size):
             idx = order[start : start + batch_size]
             Xb = X_tr[idx]
+            if feat_drop > 0.0:
+                keep_f = (rng.random(Xb.data.shape[0]) >= feat_drop).astype(np.float32)
+                Xb = Xb.copy()
+                Xb.data *= keep_f / (1.0 - feat_drop)
             yb = y_tr[idx]
             sw = sample_w[idx]
             ew = equiv_w[idx]
@@ -394,7 +400,7 @@ def train_tiers(
     *,
     alpha: float = 0.60,
     gamma: float = 6.0,
-    lbfgs_c: float = 6.0,
+    lbfgs_c: float = 3.0,
     class_balance: float = 0.60,
     auto_scale_budget: bool = True,
     workers: int = 8,
@@ -427,11 +433,8 @@ def train_tiers(
 
     # Stage 1: L-BFGS convex warm-start
     t1 = time.time()
-    counts = np.maximum(np.bincount(y_tr, minlength=num_langs).astype(np.float64), 1.0)
-    cls_w = (len(y_tr) / (num_langs * counts)) ** class_balance
-    cls_w /= cls_w.mean()
-    clf = LogisticRegression(C=lbfgs_c, max_iter=200, solver="lbfgs")
-    clf.fit(X_tr_l2, y_tr, sample_weight=cls_w[y_tr])
+    clf = LogisticRegression(C=lbfgs_c, max_iter=200, solver="lbfgs", tol=5e-4, class_weight="balanced")
+    clf.fit(X_tr_l2, y_tr)
     W_full = clf.coef_.T.astype(np.float32)
     b_full = clf.intercept_.astype(np.float32)
     m_full = evaluate_arrays((X_va_l2 @ W_full + b_full).argmax(axis=1), y_va, equiv_va, regimes_va, langs, fast_va)

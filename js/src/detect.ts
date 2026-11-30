@@ -367,9 +367,7 @@ function detectImpl(src: string, reg: Registry | null): string {
           j++;
         }
         if (j > i) {
-          const lp = sliceASCII(b, i, j);
-          addKey("LP:" + lp);
-          if (lp.length >= 2) addKey("LP:" + lp[0]!);
+          addKey("LP:" + sliceASCII(b, i, j));
           if (i === lineStartPos && (c0 === 43 || c0 === 45) && j - i === 1) {
             col0PMLines++;
           }
@@ -500,12 +498,12 @@ function detectImpl(src: string, reg: Registry | null): string {
       const q = c;
       punctChars++;
       const qch = String.fromCharCode(q);
-      addKey("S:" + qch);
       if (i + 2 < n && b[i + 1] === q && b[i + 2] === q) {
         addKey("S:" + qch + qch + qch);
         i += 3;
         continue;
       }
+      addKey("S:" + qch);
       let j = i + 1;
       while (j < n && j - i < 80 && b[j] !== q && b[j] !== 10) {
         if (b[j] === 92 && j + 1 < n) {
@@ -592,8 +590,10 @@ function detectImpl(src: string, reg: Registry | null): string {
     if (c >= 33 && c < 128) {
       const sym = sliceASCII(b, i, j);
       addKey("S:" + sym);
-      if (sym.length === 3) addKey("S:" + sym.slice(0, 2));
-      if (sym.length >= 2) addKey("S:" + sym[0]!);
+      if (sym.length === 3 && !(sym[0] === sym[1] && sym[1] === sym[2])) {
+        addKey("S:" + sym.slice(0, 2));
+      }
+      if (sym.length >= 2 && sym[0] !== sym[1]) addKey("S:" + sym[0]!);
     }
     nonWSChars += j - i - 1;
     i = j;

@@ -277,9 +277,7 @@ fn scoreDetect(b: []const u8, s: *Scorer) void {
                 var j = i;
                 while (j < le and j - i < 3 and b[j] >= 33 and b[j] < 128 and !isIdentCont(b[j])) : (j += 1) {}
                 if (j > i) {
-                    const lp = b[i..j];
-                    s.addPrefixed("LP:", lp);
-                    if (lp.len >= 2) s.addPrefixed("LP:", lp[0..1]);
+                    s.addPrefixed("LP:", b[i..j]);
                     if (i == line_start_pos and (c0 == '+' or c0 == '-') and j - i == 1) {
                         col0_pm_lines += 1;
                     }
@@ -390,12 +388,12 @@ fn scoreDetect(b: []const u8, s: *Scorer) void {
         if (c == '"' or c == '\'') {
             const q = c;
             punct_chars += 1;
-            s.addPrefixed("S:", b[i .. i + 1]);
             if (i + 2 < n and b[i + 1] == q and b[i + 2] == q) {
                 s.addPrefixed("S:", b[i .. i + 3]);
                 i += 3;
                 continue;
             }
+            s.addPrefixed("S:", b[i .. i + 1]);
             var j = i + 1;
             while (j < n and j - i < 80 and b[j] != q and b[j] != '\n') {
                 if (b[j] == '\\' and j + 1 < n) {
@@ -468,8 +466,8 @@ fn scoreDetect(b: []const u8, s: *Scorer) void {
         if (c >= 33 and c < 128) {
             const sym = b[i..j];
             s.addPrefixed("S:", sym);
-            if (sym.len == 3) s.addPrefixed("S:", sym[0..2]);
-            if (sym.len >= 2) s.addPrefixed("S:", sym[0..1]);
+            if (sym.len == 3 and !(sym[0] == sym[1] and sym[1] == sym[2])) s.addPrefixed("S:", sym[0..2]);
+            if (sym.len >= 2 and sym[0] != sym[1]) s.addPrefixed("S:", sym[0..1]);
         }
         non_ws_chars += j - i - 1;
         i = j;

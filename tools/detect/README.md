@@ -8,7 +8,7 @@ This is not a general-purpose exact language classifier. It is optimized for syn
 
 Evaluated on a strictly repo-disjoint held-out test set (19,211 samples across 59 languages including `plain`, sliced into `full <= 4 KB`, `med 10-32L`, and `short 1-8L`; 105,093 samples total):
 
-- **`detect_58kb` (shipped)**: 58.5 KB binary (45.0 KB gz), **89.0% exact**, **87.5% macro-F1**, **96.6% highlight-equiv** (`full` 94.6% / 98.3%, `med` 89.9% / 96.9%, `short` 74.7% / 92.5%).
+- **`detect_58kb` (shipped)**: 58.5 KB binary (45.5 KB gz), **89.2% exact**, **87.6% macro-F1**, **96.6% highlight-equiv** (`full` 94.6% / 98.3%, `med` 90.4% / 96.9%, `short` 75.1% / 92.2%).
 - **Parity**: 100% bit-exact across Python, Go, Rust, TypeScript, and Zig (13,025 / 13,025 on `val`), **0 B/op, 0 allocs/op** in Go.
 
 ## Usage
