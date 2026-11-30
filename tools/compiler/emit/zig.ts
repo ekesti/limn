@@ -12,11 +12,13 @@ import { ALL_LANGS } from "../../../grammars/index.ts";
 import { THEMES, TOKEN_KEYS } from "../../../themes/index.ts";
 import { type EncodedLang, escapeByteStr } from "../bytecode/encode.ts";
 import {
+  encodeEntryChunks,
   type GeneratedFile,
   HEADER,
-  runFormatter,
   snakeCase,
 } from "./common.ts";
+
+const ZIG_HEADER = [HEADER, "// zig fmt: off"];
 
 function zigThemeIdent(name: string): string {
   return name === "default" ? "default_theme" : snakeCase(name);
@@ -28,7 +30,7 @@ function zigIdent(name: string): string {
 
 function renderZigThemes(): string {
   const lines: string[] = [
-    HEADER,
+    ...ZIG_HEADER,
     "",
     'const std = @import("std");',
     'const types = @import("../theme.zig");',
@@ -90,12 +92,12 @@ function renderZigThemes(): string {
     "}",
   );
 
-  return runFormatter(["zig", "fmt", "--stdin"], lines.join("\n") + "\n");
+  return lines.join("\n") + "\n";
 }
 
 function renderZigGrammars(encodedLangs: readonly EncodedLang[]): string {
   const lines: string[] = [
-    HEADER,
+    ...ZIG_HEADER,
     "",
     'const engine = @import("../engine.zig");',
     'const vm = @import("../vm.zig");',
@@ -163,12 +165,12 @@ function renderZigGrammars(encodedLangs: readonly EncodedLang[]): string {
     );
   }
 
-  return runFormatter(["zig", "fmt", "--stdin"], lines.join("\n") + "\n");
+  return lines.join("\n") + "\n";
 }
 
 function renderZigRegistry(): string {
   const lines: string[] = [
-    HEADER,
+    ...ZIG_HEADER,
     "",
     'const engine = @import("../engine.zig");',
     "",
@@ -206,12 +208,12 @@ function renderZigRegistry(): string {
   }
   lines.push("};");
 
-  return runFormatter(["zig", "fmt", "--stdin"], lines.join("\n") + "\n");
+  return lines.join("\n") + "\n";
 }
 
 function renderZigDetect(): string {
   const lines: string[] = [
-    HEADER,
+    ...ZIG_HEADER,
     "",
     `pub const max_bytes: usize = ${DETECT_MAX_BYTES};`,
     `pub const lang_count: usize = ${DETECT_LANGS.length};`,
@@ -222,7 +224,6 @@ function renderZigDetect(): string {
     "",
     "pub const ShebangRule = struct { needle: []const u8, lang: [:0]const u8 };",
     "pub const PrefixRule = struct { prefix: []const u8, lang: [:0]const u8, fold: bool };",
-    "pub const Weight = struct { lang: u8, weight: i8 };",
     "pub const Feat = struct { key: []const u8, off: u32, cnt: u8 };",
     "",
     "pub const shebangs: []const ShebangRule = &.{",
@@ -239,22 +240,22 @@ function renderZigDetect(): string {
     ),
     "};",
     "",
-    `pub const entries = [${DETECT_ENTRIES.length}]Weight{`,
+    'pub const entries: []const u8 = ""',
   ];
-  for (let i = 0; i < DETECT_ENTRIES.length; i += 8) {
-    const chunk = DETECT_ENTRIES.slice(i, i + 8)
-      .map((e) => `.{ .lang = ${e.lang}, .weight = ${e.weight} }`)
+  const entryChunks = encodeEntryChunks(DETECT_ENTRIES, 64);
+  for (let i = 0; i < entryChunks.length; i++) {
+    const semi = i + 1 === entryChunks.length ? ";" : "";
+    lines.push(`    ++ "${entryChunks[i]!}"${semi}`);
+  }
+  lines.push("", `pub const feats = [${DETECT_FEATS.length}]Feat{`);
+  for (let i = 0; i < DETECT_FEATS.length; i += 4) {
+    const chunk = DETECT_FEATS.slice(i, i + 4)
+      .map((f) => `.{ .key = ${JSON.stringify(f.key)}, .off = ${f.off}, .cnt = ${f.cnt} }`)
       .join(", ");
     lines.push(`    ${chunk},`);
   }
-  lines.push("};", "", `pub const feats = [${DETECT_FEATS.length}]Feat{`);
-  for (const f of DETECT_FEATS) {
-    lines.push(
-      `    .{ .key = ${JSON.stringify(f.key)}, .off = ${f.off}, .cnt = ${f.cnt} },`,
-    );
-  }
   lines.push("};");
-  return runFormatter(["zig", "fmt", "--stdin"], lines.join("\n") + "\n");
+  return lines.join("\n") + "\n";
 }
 
 export function generateZig(encodedLangs: readonly EncodedLang[]): GeneratedFile[] {

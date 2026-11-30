@@ -136,10 +136,9 @@ func (s *detectScorer) addKey(k string) {
 	s.seen[word] |= bit
 	s.hits++
 	f := &detectFeats[id]
-	end := f.off + uint32(f.cnt)
-	for idx := f.off; idx < end; idx++ {
-		e := detectEntries[idx]
-		s.scores[e.lang] += int32(e.weight)
+	end := (f.off + uint32(f.cnt)) * 2
+	for idx := f.off * 2; idx < end; idx += 2 {
+		s.scores[detectEntries[idx]] += int32(int8(detectEntries[idx+1]))
 	}
 }
 

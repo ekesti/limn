@@ -4,6 +4,7 @@ pub mod cursor;
 #[cfg(feature = "detect")]
 mod detect;
 mod engine;
+#[rustfmt::skip]
 mod generated;
 #[cfg(feature = "render")]
 pub mod render;

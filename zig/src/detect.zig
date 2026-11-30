@@ -95,10 +95,10 @@ const Scorer = struct {
         self.seen[word] |= bit;
         self.hits += 1;
         const f = gen.feats[id];
-        const start: usize = @intCast(f.off);
-        const end: usize = start + @as(usize, f.cnt);
-        for (gen.entries[start..end]) |e| {
-            self.scores[e.lang] += @as(i32, e.weight);
+        var idx: usize = @as(usize, f.off) * 2;
+        const end: usize = idx + @as(usize, f.cnt) * 2;
+        while (idx < end) : (idx += 2) {
+            self.scores[gen.entries[idx]] += @as(i32, @as(i8, @bitCast(gen.entries[idx + 1])));
         }
     }
 

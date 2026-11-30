@@ -107,10 +107,11 @@ impl Scorer {
         self.seen[word] |= bit;
         self.hits += 1;
         let f = &FEATS[id];
-        let start = f.off as usize;
-        let end = start + usize::from(f.cnt);
-        for e in &ENTRIES[start..end] {
-            self.scores[usize::from(e.lang)] += i32::from(e.weight);
+        let mut i = (f.off as usize) * 2;
+        let end = i + usize::from(f.cnt) * 2;
+        while i < end {
+            self.scores[usize::from(ENTRIES[i])] += i32::from(ENTRIES[i + 1] as i8);
+            i += 2;
         }
     }
 

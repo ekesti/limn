@@ -39,16 +39,25 @@ export function assertHex(hex: string, ctx: string): void {
   }
 }
 
-export function runFormatter(cmd: string[], input: string): string {
-  const proc = Bun.spawnSync(cmd, {
-    stdin: Buffer.from(input),
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  if (proc.exitCode !== 0) {
-    throw new Error(
-      `${cmd.join(" ")} failed (exit ${proc.exitCode}):\n${proc.stderr.toString()}`,
-    );
+export function encodeEntryChunks(
+  entries: ReadonlyArray<{ readonly lang: number; readonly weight: number }>,
+  entriesPerLine = 64,
+): string[] {
+  const chunks: string[] = [];
+  for (let i = 0; i < entries.length; i += entriesPerLine) {
+    const end = Math.min(i + entriesPerLine, entries.length);
+    let s = "";
+    for (let j = i; j < end; j++) {
+      const e = entries[j]!;
+      for (const b of [e.lang & 0xff, e.weight & 0xff]) {
+        if (b >= 33 && b <= 126 && b !== 34 && b !== 92) {
+          s += String.fromCharCode(b);
+        } else {
+          s += `\\x${b.toString(16).padStart(2, "0")}`;
+        }
+      }
+    }
+    chunks.push(s);
   }
-  return proc.stdout.toString();
+  return chunks;
 }

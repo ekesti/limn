@@ -13,10 +13,10 @@ import { THEMES, TOKEN_KEYS, type TokenKey } from "../../../themes/index.ts";
 import { type EncodedLang, escapeByteStr } from "../bytecode/encode.ts";
 import {
   camelCase,
+  encodeEntryChunks,
   type GeneratedFile,
   HEADER,
   pascalCase,
-  runFormatter,
 } from "./common.ts";
 
 const GO_FN_OVERRIDES: Readonly<Record<string, string>> = {
@@ -100,8 +100,11 @@ function renderGoThemes(): string {
       `	Numbers: ${JSON.stringify(th.numbers)},`,
       "	Tokens: Palette{",
     );
+    const tokCol = Math.max(...TOKEN_KEYS.map((k) => GO_TOKEN_NAMES[k].length)) + 1;
     for (const key of TOKEN_KEYS) {
-      lines.push(`		${GO_TOKEN_NAMES[key]}: ${JSON.stringify(th.tokens[key])},`);
+      lines.push(
+        `		${(GO_TOKEN_NAMES[key] + ":").padEnd(tokCol)} ${JSON.stringify(th.tokens[key])},`,
+      );
     }
     lines.push("	},", "}");
   }
@@ -132,7 +135,7 @@ function renderGoThemes(): string {
   }
   lines.push("	}", "}");
 
-  return runFormatter(["gofumpt"], lines.join("\n") + "\n");
+  return lines.join("\n") + "\n";
 }
 
 function renderGoGrammars(encodedLangs: readonly EncodedLang[]): string {
@@ -148,8 +151,11 @@ function renderGoGrammars(encodedLangs: readonly EncodedLang[]): string {
   ];
 
   lines.push("", "var (");
+  const gramCol = Math.max(
+    ...encodedLangs.map(({ spec }) => `gram${pascalCase(spec.name)}`.length),
+  );
   for (const { spec } of encodedLangs) {
-    lines.push(`	gram${pascalCase(spec.name)} vm.OnceGrammar`);
+    lines.push(`	${`gram${pascalCase(spec.name)}`.padEnd(gramCol)} vm.OnceGrammar`);
   }
   lines.push(")");
 
@@ -159,17 +165,47 @@ function renderGoGrammars(encodedLangs: readonly EncodedLang[]): string {
   const goEmbedRef = (name: string): string =>
     internalNames.has(name) ? camelCase(name) : goFuncName(name);
 
+  const pushAligned = (fields: ReadonlyArray<readonly [string, string]>): void => {
+    const col = Math.max(...fields.map(([k]) => k.length)) + 1;
+    for (const [k, v] of fields) {
+      lines.push(`	${(k + ":").padEnd(col)} ${v}`);
+    }
+  };
+
   for (const enc of encodedLangs) {
     const { spec, strings, masks, patCode, code } = enc;
     const id = `spec${pascalCase(spec.name)}`;
-    lines.push("", `var ${id} = vm.Spec{`, `	Name: ${JSON.stringify(spec.name)},`);
+    lines.push("", `var ${id} = vm.Spec{`);
+    const pre: Array<readonly [string, string]> = [
+      ["Name", `${JSON.stringify(spec.name)},`],
+    ];
     if (spec.aliases?.length) {
-      lines.push(
-        `	Aliases: []string{${spec.aliases.map((a) => JSON.stringify(a)).join(", ")}},`,
-      );
+      pre.push([
+        "Aliases",
+        `[]string{${spec.aliases.map((a) => JSON.stringify(a)).join(", ")}},`,
+      ]);
     }
+    const post: Array<readonly [string, string]> = [];
+    if (strings.length) {
+      post.push([
+        "Strings",
+        `[]string{${strings.map((s) => escapeByteStr(s)).join(", ")}},`,
+      ]);
+    }
+    if (masks.length) {
+      post.push([
+        "Masks",
+        `[]string{${masks.map((m) => escapeByteStr(m)).join(", ")}},`,
+      ]);
+    }
+    if (patCode.length) {
+      post.push(["PatCode", `[]byte{${patCode.join(", ")}},`]);
+    }
+    post.push(["Code", `[]byte{${code.join(", ")}},`]);
+
     if (spec.tables.length) {
-      lines.push("	Tables: []vm.WordTableSpec{");
+      pre.push(["Tables", "[]vm.WordTableSpec{"]);
+      pushAligned(pre);
       for (const tbl of spec.tables) {
         const fold = tbl.foldCase ? "FoldCase: true, " : "";
         const grp = tbl.groups
@@ -181,21 +217,11 @@ function renderGoGrammars(encodedLangs: readonly EncodedLang[]): string {
         lines.push(`		{${fold}Groups: []vm.WordGroupSpec{${grp}}},`);
       }
       lines.push("	},");
+      pushAligned(post);
+    } else {
+      pushAligned([...pre, ...post]);
     }
-    if (strings.length) {
-      lines.push(
-        `	Strings: []string{${strings.map((s) => escapeByteStr(s)).join(", ")}},`,
-      );
-    }
-    if (masks.length) {
-      lines.push(
-        `	Masks: []string{${masks.map((m) => escapeByteStr(m)).join(", ")}},`,
-      );
-    }
-    if (patCode.length) {
-      lines.push(`	PatCode: []byte{${patCode.join(", ")}},`);
-    }
-    lines.push(`	Code: []byte{${code.join(", ")}},`, "}");
+    lines.push("}");
   }
 
   for (const { spec, embeds } of encodedLangs) {
@@ -231,7 +257,7 @@ function renderGoGrammars(encodedLangs: readonly EncodedLang[]): string {
     );
   }
 
-  return runFormatter(["gofumpt"], lines.join("\n") + "\n");
+  return lines.join("\n") + "\n";
 }
 
 function renderGoRegistry(): string {
@@ -275,7 +301,7 @@ function renderGoRegistry(): string {
     "	return All().Names()",
     "}",
   );
-  return runFormatter(["gofumpt"], lines.join("\n") + "\n");
+  return lines.join("\n") + "\n";
 }
 
 function renderGoCLIExtensions(): string {
@@ -308,7 +334,7 @@ function renderGoCLIExtensions(): string {
   const allExts = ALL_LANGS.flatMap((l) => l.extensions ?? []);
   lines.push(`	case ${allExts.map((e) => JSON.stringify(e)).join(", ")}:`);
   lines.push("		return ext", "	}", '	return ""', "}");
-  return runFormatter(["gofumpt"], lines.join("\n") + "\n");
+  return lines.join("\n") + "\n";
 }
 
 function renderGoDetect(): string {
@@ -334,11 +360,6 @@ function renderGoDetect(): string {
     "	fold   bool",
     "}",
     "",
-    "type detectWeight struct {",
-    "	lang   uint8",
-    "	weight int8",
-    "}",
-    "",
     "type detectFeat struct {",
     "	key string",
     "	off uint32",
@@ -362,20 +383,19 @@ function renderGoDetect(): string {
     ),
     "}",
     "",
-    `var detectEntries = [${DETECT_ENTRIES.length}]detectWeight{`,
+    "const detectEntries = \"\" +",
   ];
-  for (let i = 0; i < DETECT_ENTRIES.length; i += 12) {
-    const chunk = DETECT_ENTRIES.slice(i, i + 12)
-      .map((e) => `{${e.lang}, ${e.weight}}`)
-      .join(", ");
-    lines.push(`	${chunk},`);
+  const entryChunks = encodeEntryChunks(DETECT_ENTRIES, 64);
+  for (let i = 0; i < entryChunks.length; i++) {
+    const suffix = i + 1 < entryChunks.length ? " +" : "";
+    lines.push(`	"${entryChunks[i]!}"${suffix}`);
   }
-  lines.push("}", "", `var detectFeats = [${DETECT_FEATS.length}]detectFeat{`);
+  lines.push("", `var detectFeats = [${DETECT_FEATS.length}]detectFeat{`);
   for (const f of DETECT_FEATS) {
     lines.push(`	{${JSON.stringify(f.key)}, ${f.off}, ${f.cnt}},`);
   }
   lines.push("}");
-  return runFormatter(["gofumpt"], lines.join("\n") + "\n");
+  return lines.join("\n") + "\n";
 }
 
 export function generateGo(encodedLangs: readonly EncodedLang[]): GeneratedFile[] {

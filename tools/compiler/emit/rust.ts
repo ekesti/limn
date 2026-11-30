@@ -13,16 +13,18 @@ import { ALL_LANGS, VM_LANGS } from "../../../grammars/index.ts";
 import { THEMES, TOKEN_KEYS } from "../../../themes/index.ts";
 import { type EncodedLang, escapeByteStr } from "../bytecode/encode.ts";
 import {
+  encodeEntryChunks,
   type GeneratedFile,
   HEADER,
-  runFormatter,
   screamingSnake,
   snakeCase,
 } from "./common.ts";
 
+const RUST_HEADER = [HEADER];
+
 function renderRustThemes(): string {
   const lines: string[] = [
-    HEADER,
+    ...RUST_HEADER,
     "",
     "use crate::theme::{Color, ColorScheme, Theme};",
   ];
@@ -83,10 +85,7 @@ function renderRustThemes(): string {
   }
   lines.push("        _ => None,", "    }", "}");
 
-  return runFormatter(
-    ["rustfmt", "--edition", "2024", "--config-path", "rust/rustfmt.toml"],
-    lines.join("\n") + "\n",
-  );
+  return lines.join("\n") + "\n";
 }
 
 function chunkNums(
@@ -107,7 +106,7 @@ function renderRustGrammars(encodedLangs: readonly EncodedLang[]): string {
     .map((g) => `feature = "lang-${g}"`)
     .join(", ");
   const lines: string[] = [
-    HEADER,
+    ...RUST_HEADER,
     "",
     `#[cfg(any(${anyVMFeat}))]`,
     "use std::sync::OnceLock;",
@@ -177,10 +176,7 @@ function renderRustGrammars(encodedLangs: readonly EncodedLang[]): string {
     );
   }
 
-  return runFormatter(
-    ["rustfmt", "--edition", "2024", "--config-path", "rust/rustfmt.toml"],
-    lines.join("\n") + "\n",
-  );
+  return lines.join("\n") + "\n";
 }
 
 function renderRustGeneratedMod(): string {
@@ -189,7 +185,7 @@ function renderRustGeneratedMod(): string {
     .map((g) => `feature = "lang-${g}"`)
     .join(", ");
   const lines: string[] = [
-    HEADER,
+    ...RUST_HEADER,
     "",
     '#[cfg(feature = "detect")]',
     "pub(crate) mod detect;",
@@ -200,15 +196,12 @@ function renderRustGeneratedMod(): string {
     '#[cfg(feature = "themes")]',
     "pub(crate) mod themes;",
   ];
-  return runFormatter(
-    ["rustfmt", "--edition", "2024", "--config-path", "rust/rustfmt.toml"],
-    lines.join("\n") + "\n",
-  );
+  return lines.join("\n") + "\n";
 }
 
 function renderRustRegistry(): string {
   const lines: string[] = [
-    HEADER,
+    ...RUST_HEADER,
     "",
     "//! Built-in language grammars for limn.",
     "//!",
@@ -276,15 +269,12 @@ function renderRustRegistry(): string {
     "}",
   );
 
-  return runFormatter(
-    ["rustfmt", "--edition", "2024", "--config-path", "rust/rustfmt.toml"],
-    lines.join("\n") + "\n",
-  );
+  return lines.join("\n") + "\n";
 }
 
 function renderRustDetect(): string {
   const lines: string[] = [
-    HEADER,
+    ...RUST_HEADER,
     "",
     `pub const DETECT_MAX_BYTES: usize = ${DETECT_MAX_BYTES};`,
     `pub const DETECT_LANG_COUNT: usize = ${DETECT_LANGS.length};`,
@@ -303,11 +293,6 @@ function renderRustDetect(): string {
     "    pub prefix: &'static str,",
     "    pub lang: &'static str,",
     "    pub fold: bool,",
-    "}",
-    "",
-    "pub struct Weight {",
-    "    pub lang: u8,",
-    "    pub weight: i8,",
     "}",
     "",
     "pub struct Feat {",
@@ -330,25 +315,20 @@ function renderRustDetect(): string {
     ),
     "];",
     "",
-    "pub const ENTRIES: &[Weight] = &[",
+    'pub const ENTRIES: &[u8] = b"\\',
   ];
-  for (let i = 0; i < DETECT_ENTRIES.length; i += 8) {
-    const chunk = DETECT_ENTRIES.slice(i, i + 8)
-      .map((e) => `Weight { lang: ${e.lang}, weight: ${e.weight} }`)
+  for (const chunk of encodeEntryChunks(DETECT_ENTRIES, 64)) {
+    lines.push(`${chunk}\\`);
+  }
+  lines.push('";', "", "pub const FEATS: &[Feat] = &[");
+  for (let i = 0; i < DETECT_FEATS.length; i += 4) {
+    const chunk = DETECT_FEATS.slice(i, i + 4)
+      .map((f) => `Feat { key: ${JSON.stringify(f.key)}, off: ${f.off}, cnt: ${f.cnt} }`)
       .join(", ");
     lines.push(`    ${chunk},`);
   }
-  lines.push("];", "", "pub const FEATS: &[Feat] = &[");
-  for (const f of DETECT_FEATS) {
-    lines.push(
-      `    Feat { key: ${JSON.stringify(f.key)}, off: ${f.off}, cnt: ${f.cnt} },`,
-    );
-  }
   lines.push("];");
-  return runFormatter(
-    ["rustfmt", "--edition", "2024", "--config-path", "rust/rustfmt.toml"],
-    lines.join("\n") + "\n",
-  );
+  return lines.join("\n") + "\n";
 }
 
 export function generateRust(encodedLangs: readonly EncodedLang[]): GeneratedFile[] {

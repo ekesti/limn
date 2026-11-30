@@ -8,24 +8,20 @@
 
 use std::sync::OnceLock;
 
-#[cfg(feature = "lang-shell")]
-pub use super::grammars::{
-    asm, bash, bat, diff, docker, http, log, make, plain, powershell, regex,
-};
-#[cfg(feature = "lang-markup")]
-pub use super::grammars::{astro, css, html, md, mermaid, scss, svelte, tex, typst, vue, xml};
+use crate::Registry;
+
 #[cfg(feature = "lang-clike")]
-pub use super::grammars::{
-    c, cpp, cs, dart, gleam, glsl, go, groovy, java, kt, php, rs, scala, solidity, sql, swift,
-    wgsl, zig,
-};
+pub use super::grammars::{c, cpp, cs, dart, gleam, glsl, go, groovy, java, kt, php, rs, scala, solidity, sql, swift, wgsl, zig};
 #[cfg(feature = "lang-data")]
 pub use super::grammars::{cmake, graphql, hcl, ini, json, nginx, prisma, proto, toml, yaml};
 #[cfg(feature = "lang-js")]
 pub use super::grammars::{js, jsx, ts, tsx};
+#[cfg(feature = "lang-markup")]
+pub use super::grammars::{astro, css, html, md, mermaid, scss, svelte, tex, typst, vue, xml};
 #[cfg(feature = "lang-scripting")]
 pub use super::grammars::{lua, nix, py, r, rb};
-use crate::Registry;
+#[cfg(feature = "lang-shell")]
+pub use super::grammars::{asm, bash, bat, diff, docker, http, log, make, plain, powershell, regex};
 
 static ALL_REG: OnceLock<Registry> = OnceLock::new();
 

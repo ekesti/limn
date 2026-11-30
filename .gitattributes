@@ -1,0 +1,6 @@
+*_gen.go linguist-generated=true
+rust/src/generated.rs linguist-generated=true
+rust/src/generated/** linguist-generated=true
+js/src/generated/** linguist-generated=true
+zig/src/generated/** linguist-generated=true
+grammars/detect_model.json linguist-generated=true
