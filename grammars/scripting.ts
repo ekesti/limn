@@ -242,6 +242,7 @@ function buildRubyLang(): LangSpec {
         ),
         { atLineStart: true, trans: toVal },
       ),
+      lit(["::"], "punct", toExpr),
       prefixIdent(":", {
         extraContBytes: "?!",
         prevNot: CCBit.IdentCont,
@@ -254,10 +255,11 @@ function buildRubyLang(): LangSpec {
     }
     rules.push(
       prefixIdent("$", { extraContBytes: "?!", emit: "var", trans: toVal }),
+      prefixIdent("@", { prefix: "@@", extraContBytes: "?!", emit: "var", trans: toVal }),
       prefixIdent("@", { extraContBytes: "?!", emit: "var", trans: toVal }),
       commentEol(["#"], { emitTodo: true }),
       lit(['"'], "str", tr.push("interpStr", valRetMode)),
-      quoted("'", { emit: "str", multiline: true, raw: true, trans: toVal }),
+      lit(["'"], "str", tr.push("singleStr", valRetMode)),
       lit(["...", ".."], "punct", toVal),
       lit(["."], "punct", tr.push("afterDot", valRetMode)),
       identWord({
@@ -307,7 +309,7 @@ function buildRubyLang(): LangSpec {
         groups: [
           [
             "kwd",
-            "BEGIN END alias and begin break case class def defined? do else elsif end ensure false for if in module next nil not or redo rescue retry return self super then true undef unless until when while yield require require_relative attr_reader attr_writer attr_accessor include extend prepend raise",
+            "BEGIN END alias and begin break case class def defined? do else elsif end ensure for if in module next not or redo rescue retry return super then undef unless until when while yield require require_relative attr_reader attr_writer attr_accessor include extend prepend raise",
           ],
           ["const", "true false nil self __FILE__ __LINE__ __ENCODING__"],
         ],
@@ -363,6 +365,15 @@ function buildRubyLang(): LangSpec {
           escapeRule("\\", "esc"),
         ],
       },
+      {
+        name: "singleStr",
+        defaultKind: "str",
+        newlineTrans: tr.stay(),
+        rules: [
+          lit(["'"], "str", tr.pop()),
+          lit(["\\'", "\\\\"], "esc"),
+        ],
+      },
     ],
   };
 }
@@ -402,7 +413,10 @@ const NIX_EXTRA_RULES: readonly RuleDef[] = [
   patRule(
     { firstBytes: "." },
     pat.token(
-      pat.seq(pat.lit("../"), pat.span(CCBit.IdentCont, "/.-+")),
+      pat.seq(
+        pat.choice(pat.lit("./"), pat.lit("../")),
+        pat.span(CCBit.IdentCont, "/.-+"),
+      ),
       "str",
     ),
   ),
