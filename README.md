@@ -1,4 +1,4 @@
-<img width="2560" height="1280" alt="header" src="assets/og.png" />
+<img width="2400" height="800" alt="header" src="assets/og.png" />
 
 ### limn
 
