@@ -650,6 +650,60 @@ input:focus-visible {
   will-change: transform;
 }
 
+.token-spot-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.token-spot {
+  position: absolute;
+  border-radius: 4px;
+  border: 1px solid var(--spot-border, var(--accent));
+  background: var(--spot-bg, var(--active-fill));
+  transition: opacity var(--t-fast);
+}
+
+.token-tooltip {
+  position: absolute;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 9px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: var(--text);
+  background: var(--surface-popover);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.token-tooltip[hidden] {
+  display: none;
+}
+
+.token-tooltip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.token-tooltip-kind {
+  font-weight: 600;
+}
+
+.token-tooltip-meta {
+  color: var(--text-muted);
+}
+
 .highlight-layer,
 .code-input {
   position: absolute;
@@ -818,12 +872,23 @@ input:focus-visible {
   grid-template-columns: 72px 68px minmax(0, 1fr);
   align-items: baseline;
   gap: 8px;
-  padding: 3px 6px;
-  border-radius: 4px;
+  padding: 4px 7px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition:
+    background-color var(--t-fast),
+    border-color var(--t-fast);
 }
 
-.token-row:hover {
+.token-row:hover,
+.token-row.is-hovered {
   background: var(--hover-fill);
+}
+
+.token-row.is-current {
+  background: var(--active-fill);
+  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
 }
 
 .token-range {

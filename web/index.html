@@ -229,6 +229,8 @@
             <div class="gutter" id="gutter" aria-hidden="true"></div>
             <div class="editor-stage" id="editor-stage">
               <div class="active-line" id="active-line" aria-hidden="true"></div>
+              <div class="token-spot-layer" id="token-spot-layer" aria-hidden="true"></div>
+              <div class="token-tooltip" id="token-tooltip" role="tooltip" hidden></div>
               <pre
                 class="highlight-layer"
                 id="highlight-layer"
@@ -281,7 +283,7 @@
               <div class="inspector-options">
                 <label id="opt-plain-wrap" class="check-label">
                   <input id="show-plain-check" type="checkbox" />
-                  <span>Plain</span>
+                  <span>Include Plain</span>
                 </label>
                 <label id="opt-classes-wrap" class="check-label" hidden>
                   <input id="html-classes-check" type="checkbox" />

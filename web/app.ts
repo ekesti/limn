@@ -75,6 +75,8 @@ const clearBtn = getEl<HTMLButtonElement>("clear-btn");
 const gutter = getEl<HTMLDivElement>("gutter");
 const editorStage = getEl<HTMLDivElement>("editor-stage");
 const activeLineEl = getEl<HTMLDivElement>("active-line");
+const tokenSpotLayer = getEl<HTMLDivElement>("token-spot-layer");
+const tokenTooltip = getEl<HTMLDivElement>("token-tooltip");
 const highlightLayer = getEl<HTMLPreElement>("highlight-layer");
 const codeInput = getEl<HTMLTextAreaElement>("code-input");
 
@@ -110,6 +112,11 @@ let lastTokens: readonly Token[] = [];
 let lastResolvedLang = "plain";
 let lastLineCount = 0;
 let activeLineIndex = 0;
+let hoveredToken: { start: number; end: number; color: string } | null = null;
+let hoveredEditorTokIdx = -1;
+let hoveredTokenRow: HTMLElement | null = null;
+let currentTokenRow: HTMLElement | null = null;
+let lineStarts: number[] = [0];
 let copyResetTimer: number | undefined;
 
 function escapeHtml(s: string): string {
@@ -183,10 +190,12 @@ function commitTheme(theme: Theme): void {
 }
 
 function updateGutter(src: string): number {
-  let lines = 1;
+  const starts: number[] = [0];
   for (let i = 0; i < src.length; i++) {
-    if (src.charCodeAt(i) === 10) lines++;
+    if (src.charCodeAt(i) === 10) starts.push(i + 1);
   }
+  lineStarts = starts;
+  const lines = starts.length;
   if (lines !== lastLineCount) {
     lastLineCount = lines;
     let html = "";
@@ -205,14 +214,209 @@ function positionActiveLine(): void {
   activeLineEl.style.transform = `translateY(${y}px)`;
 }
 
+function clearTokenSpot(): void {
+  hoveredToken = null;
+  hoveredEditorTokIdx = -1;
+  tokenSpotLayer.innerHTML = "";
+  tokenTooltip.hidden = true;
+  if (hoveredTokenRow) {
+    hoveredTokenRow.classList.remove("is-hovered");
+    hoveredTokenRow = null;
+  }
+}
+
+function getTokenClientRects(start: number, end: number): DOMRectList | null {
+  if (end <= start) return null;
+
+  const walker = document.createTreeWalker(highlightLayer, NodeFilter.SHOW_TEXT);
+  let pos = 0;
+  let startNode: Text | null = null;
+  let startOff = 0;
+  let endNode: Text | null = null;
+  let endOff = 0;
+
+  let node = walker.nextNode() as Text | null;
+  while (node) {
+    const len = node.data.length;
+    const nextPos = pos + len;
+    if (startNode === null && nextPos > start) {
+      startNode = node;
+      startOff = start - pos;
+    }
+    if (nextPos >= end) {
+      endNode = node;
+      endOff = end - pos;
+      break;
+    }
+    pos = nextPos;
+    node = walker.nextNode() as Text | null;
+  }
+
+  if (!startNode || !endNode) return null;
+  const range = document.createRange();
+  range.setStart(startNode, startOff);
+  range.setEnd(endNode, endOff);
+  return range.getClientRects();
+}
+
+function paintTokenSpot(start: number, end: number, color: string): DOMRect | null {
+  tokenSpotLayer.innerHTML = "";
+  const rects = getTokenClientRects(start, end);
+  if (!rects || rects.length === 0) return null;
+
+  const stageRect = editorStage.getBoundingClientRect();
+  let html = "";
+  let firstRect: DOMRect | null = null;
+  for (let i = 0; i < rects.length; i++) {
+    const r = rects[i]!;
+    if (r.width < 0.5 && r.height < 0.5) continue;
+    if (!firstRect) firstRect = r;
+    const left = r.left - stageRect.left - 2;
+    const top = r.top - stageRect.top - 1;
+    const width = Math.max(r.width + 4, 6);
+    const height = r.height + 2;
+    html +=
+      `<div class="token-spot" style="` +
+      `left:${left}px;top:${top}px;width:${width}px;height:${height}px;` +
+      `--spot-bg:color-mix(in srgb,${color} 22%,transparent);` +
+      `--spot-border:color-mix(in srgb,${color} 62%,transparent)"></div>`;
+  }
+  tokenSpotLayer.innerHTML = html;
+  return firstRect;
+}
+
+function showTokenTooltip(tok: Token, anchorRect: DOMRect): void {
+  const name = kindName(tok.kind);
+  const color = activeTheme.tokens[tok.kind] || activeTheme.fg;
+  const hex = activeTheme.tokens[tok.kind] || "";
+  tokenTooltip.innerHTML =
+    `<span class="token-tooltip-dot" style="background:${color}"></span>` +
+    `<span class="token-tooltip-kind" style="color:${color}">${name}</span>` +
+    `<span class="token-tooltip-meta">${tok.start}..${tok.end}</span>` +
+    (hex ? `<span class="token-tooltip-meta">${hex}</span>` : "");
+  tokenTooltip.hidden = false;
+
+  const stageRect = editorStage.getBoundingClientRect();
+  const tipRect = tokenTooltip.getBoundingClientRect();
+  const pad = 8;
+  let left = anchorRect.left - stageRect.left;
+  left = Math.max(pad, Math.min(left, stageRect.width - tipRect.width - pad));
+
+  let top = anchorRect.top - stageRect.top - tipRect.height - 6;
+  if (top < pad) {
+    top = anchorRect.bottom - stageRect.top + 6;
+  }
+  tokenTooltip.style.left = `${left}px`;
+  tokenTooltip.style.top = `${top}px`;
+}
+
+function setHoveredTokenRow(start: number, end: number): void {
+  if (hoveredTokenRow) {
+    hoveredTokenRow.classList.remove("is-hovered");
+    hoveredTokenRow = null;
+  }
+  if (inspectorPanel.hidden || activeTab !== "tokens") return;
+  const row = tokenList.querySelector<HTMLElement>(
+    `.token-row[data-start="${start}"][data-end="${end}"]`,
+  );
+  if (row) {
+    hoveredTokenRow = row;
+    hoveredTokenRow.classList.add("is-hovered");
+  }
+}
+
+function hitTestEditorToken(clientX: number, clientY: number): { idx: number; rect: DOMRect } | null {
+  if (lastTokens.length === 0) return null;
+  const stageRect = editorStage.getBoundingClientRect();
+  const cs = getComputedStyle(codeInput);
+  const padY = parseFloat(cs.paddingTop) || 20;
+  const lineH = parseFloat(cs.lineHeight) || 25.8;
+
+  const relY = clientY - stageRect.top + codeInput.scrollTop - padY;
+  const lineIdx = Math.floor(relY / lineH);
+  if (lineIdx < 0 || lineIdx >= lineStarts.length) return null;
+
+  const lineStart = lineStarts[lineIdx]!;
+  const lineEnd =
+    lineIdx + 1 < lineStarts.length
+      ? lineStarts[lineIdx + 1]! - 1
+      : codeInput.value.length;
+  if (lineEnd <= lineStart) return null;
+
+  // Binary search first token ending after lineStart.
+  let lo = 0;
+  let hi = lastTokens.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (lastTokens[mid]!.end <= lineStart) lo = mid + 1;
+    else hi = mid;
+  }
+
+  const includePlain = showPlainCheck.checked;
+  for (let i = lo; i < lastTokens.length; i++) {
+    const tok = lastTokens[i]!;
+    if (tok.start >= lineEnd) break;
+    if (!includePlain && tok.kind === TokenKind.Plain) continue;
+    const rects = getTokenClientRects(tok.start, tok.end);
+    if (!rects) continue;
+    for (let j = 0; j < rects.length; j++) {
+      const r = rects[j]!;
+      if (
+        clientX >= r.left - 1 &&
+        clientX <= r.right + 1 &&
+        clientY >= r.top - 1 &&
+        clientY <= r.bottom + 1
+      ) {
+        return { idx: i, rect: r };
+      }
+    }
+  }
+  return null;
+}
+
+function syncCurrentTokenRow(scrollIntoView: boolean): void {
+  if (inspectorPanel.hidden || activeTab !== "tokens") return;
+  const pos = codeInput.selectionStart ?? 0;
+  const rows = tokenList.children;
+  let match: HTMLElement | null = null;
+
+  for (let i = 0; i < rows.length; i++) {
+    const el = rows[i];
+    if (!(el instanceof HTMLElement)) continue;
+    const s = Number(el.dataset.start);
+    const e = Number(el.dataset.end);
+    if (Number.isNaN(s) || Number.isNaN(e)) continue;
+    if (s <= pos && pos < e) {
+      match = el;
+      break;
+    }
+    if (pos > 0 && s < pos && pos <= e) {
+      match = el;
+    }
+  }
+
+  if (currentTokenRow !== match) {
+    currentTokenRow?.classList.remove("is-current");
+    currentTokenRow = match;
+    currentTokenRow?.classList.add("is-current");
+    if (scrollIntoView && currentTokenRow) {
+      currentTokenRow.scrollIntoView({ block: "nearest" });
+    }
+  }
+}
+
 function syncScroll(): void {
   highlightLayer.scrollTop = codeInput.scrollTop;
   highlightLayer.scrollLeft = codeInput.scrollLeft;
   gutter.scrollTop = codeInput.scrollTop;
   positionActiveLine();
+  tokenTooltip.hidden = true;
+  if (hoveredToken) {
+    paintTokenSpot(hoveredToken.start, hoveredToken.end, hoveredToken.color);
+  }
 }
 
-function updateCursor(): void {
+function updateCursor(scrollInspector = true): void {
   const pos = codeInput.selectionStart ?? 0;
   const before = codeInput.value.slice(0, pos);
   const lastNl = before.lastIndexOf("\n");
@@ -232,6 +436,7 @@ function updateCursor(): void {
     if (nextEl) nextEl.classList.add("is-active");
   }
   positionActiveLine();
+  syncCurrentTokenRow(scrollInspector);
 }
 
 function renderInspector(src: string): void {
@@ -264,7 +469,7 @@ function renderInspector(src: string): void {
       const preview = escapeHtml(rawPreview);
       const attrPreview = escapeAttr(rawPreview);
       html +=
-        `<div class="token-row">` +
+        `<div class="token-row" data-start="${tok.start}" data-end="${tok.end}" data-color="${escapeAttr(color)}">` +
         `<span class="token-range">${tok.start}..${tok.end}</span>` +
         `<span class="token-kind" style="color:${color}">${name}</span>` +
         `<span class="token-text" title="${attrPreview}">${preview}</span>` +
@@ -273,7 +478,9 @@ function renderInspector(src: string): void {
     if (filtered.length > limit) {
       html += `<div class="token-note">Showing first ${limit} of ${filtered.length} tokens.</div>`;
     }
+    currentTokenRow = null;
     tokenList.innerHTML = html;
+    syncCurrentTokenRow(false);
     return;
   }
 
@@ -286,6 +493,7 @@ function renderInspector(src: string): void {
 }
 
 function render(): void {
+  clearTokenSpot();
   const src = codeInput.value;
   const isAuto = selectedLang === "auto";
 
@@ -616,11 +824,114 @@ codeInput.addEventListener("input", () => {
 });
 
 codeInput.addEventListener("scroll", syncScroll);
-codeInput.addEventListener("keyup", updateCursor);
-codeInput.addEventListener("click", updateCursor);
-codeInput.addEventListener("select", updateCursor);
+codeInput.addEventListener("keyup", () => updateCursor(true));
+codeInput.addEventListener("click", () => updateCursor(true));
+codeInput.addEventListener("select", () => updateCursor(true));
+
+codeInput.addEventListener("mousemove", (e) => {
+  if (inspectorPanel.hidden || e.buttons !== 0) {
+    if (hoveredEditorTokIdx !== -1) clearTokenSpot();
+    return;
+  }
+  const hit = hitTestEditorToken(e.clientX, e.clientY);
+  if (!hit) {
+    if (hoveredEditorTokIdx !== -1) clearTokenSpot();
+    return;
+  }
+  if (hit.idx === hoveredEditorTokIdx) return;
+  hoveredEditorTokIdx = hit.idx;
+  const tok = lastTokens[hit.idx]!;
+  const color = activeTheme.tokens[tok.kind] || activeTheme.fg;
+  hoveredToken = { start: tok.start, end: tok.end, color };
+  paintTokenSpot(tok.start, tok.end, color);
+  showTokenTooltip(tok, hit.rect);
+  setHoveredTokenRow(tok.start, tok.end);
+});
+
+codeInput.addEventListener("mouseleave", () => {
+  if (hoveredEditorTokIdx !== -1) clearTokenSpot();
+});
+
+function revealSpanInEditor(start: number, end: number): void {
+  const rects = getTokenClientRects(start, end);
+  const stageRect = editorStage.getBoundingClientRect();
+  const padY = 28;
+  const padX = 32;
+
+  let nextTop = codeInput.scrollTop;
+  let nextLeft = codeInput.scrollLeft;
+
+  if (rects && rects.length > 0) {
+    const r = rects[0]!;
+    if (r.top < stageRect.top + padY || r.bottom > stageRect.bottom - padY) {
+      const targetY = stageRect.top + stageRect.height * 0.32;
+      nextTop = Math.max(0, codeInput.scrollTop + (r.top - targetY));
+    }
+    if (r.left < stageRect.left + padX) {
+      nextLeft = Math.max(0, codeInput.scrollLeft - (stageRect.left + padX + 24 - r.left));
+    } else if (r.right > stageRect.right - padX) {
+      nextLeft = codeInput.scrollLeft + (r.right - (stageRect.right - padX - 24));
+    }
+  }
+
+  codeInput.focus({ preventScroll: true });
+  codeInput.setSelectionRange(start, end);
+
+  if (nextTop !== codeInput.scrollTop || nextLeft !== codeInput.scrollLeft) {
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    codeInput.scrollTo({
+      top: nextTop,
+      left: nextLeft,
+      behavior: reduced ? "auto" : "smooth",
+    });
+  }
+  syncScroll();
+  updateCursor(false);
+}
+
+tokenList.addEventListener("mouseover", (e) => {
+  const row = (e.target as HTMLElement | null)?.closest<HTMLElement>(".token-row");
+  if (!row) return;
+  const start = Number(row.dataset.start);
+  const end = Number(row.dataset.end);
+  const color = row.dataset.color || activeTheme.fg;
+  if (Number.isNaN(start) || Number.isNaN(end)) return;
+  if (hoveredToken && hoveredToken.start === start && hoveredToken.end === end && hoveredEditorTokIdx === -1) {
+    return;
+  }
+  hoveredEditorTokIdx = -1;
+  tokenTooltip.hidden = true;
+  if (hoveredTokenRow) {
+    hoveredTokenRow.classList.remove("is-hovered");
+    hoveredTokenRow = null;
+  }
+  hoveredToken = { start, end, color };
+  paintTokenSpot(start, end, color);
+});
+
+tokenList.addEventListener("mouseleave", () => {
+  if (hoveredEditorTokIdx === -1) clearTokenSpot();
+});
+
+tokenList.addEventListener("click", (e) => {
+  const row = (e.target as HTMLElement | null)?.closest<HTMLElement>(".token-row");
+  if (!row) return;
+  const start = Number(row.dataset.start);
+  const end = Number(row.dataset.end);
+  const color = row.dataset.color || activeTheme.fg;
+  if (Number.isNaN(start) || Number.isNaN(end)) return;
+  revealSpanInEditor(start, end);
+  hoveredEditorTokIdx = -1;
+  tokenTooltip.hidden = true;
+  hoveredToken = { start, end, color };
+  paintTokenSpot(start, end, color);
+  currentTokenRow?.classList.remove("is-current");
+  currentTokenRow = row;
+  currentTokenRow.classList.add("is-current");
+});
 
 codeInput.addEventListener("keydown", (e) => {
+  if (hoveredEditorTokIdx !== -1) clearTokenSpot();
   if (e.key === "Escape") {
     e.preventDefault();
     codeInput.blur();
@@ -658,11 +969,16 @@ inspectBtn.addEventListener("click", () => {
   inspectBtn.setAttribute("aria-pressed", String(open));
   if (open) {
     renderInspector(codeInput.value);
+  } else {
+    clearTokenSpot();
   }
 });
 
 tabTokens.addEventListener("click", () => setInspectorTab("tokens"));
-tabHtml.addEventListener("click", () => setInspectorTab("html"));
+tabHtml.addEventListener("click", () => {
+  clearTokenSpot();
+  setInspectorTab("html");
+});
 showPlainCheck.addEventListener("change", () => renderInspector(codeInput.value));
 htmlClassesCheck.addEventListener("change", () =>
   renderInspector(codeInput.value),
