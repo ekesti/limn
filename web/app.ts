@@ -14,7 +14,24 @@ import { SAMPLES } from "./samples.ts";
 const reg = allGrammars();
 const htmlGrammar = reg.lookup("html");
 const bareHtml = new HtmlRenderer({ classes: true, wrapper: "none" });
+interface LangEntry {
+  readonly name: string;
+  readonly aliases: readonly string[];
+}
+
 const allLangs = langNames();
+const allLangEntries: readonly LangEntry[] = allLangs.map((name) => {
+  const seen = new Set<string>([name]);
+  const aliases: string[] = [];
+  for (const a of reg.lookup(name)?.aliases ?? []) {
+    const low = a.toLowerCase();
+    if (low && !seen.has(low)) {
+      seen.add(low);
+      aliases.push(low);
+    }
+  }
+  return { name, aliases };
+});
 const allThemes = themeNames()
   .map((n) => themeByName(n))
   .filter((t): t is Theme => t !== undefined);
@@ -577,6 +594,14 @@ function render(): void {
 }
 
 /* Sample tabs */
+function updateSampleBarFade(): void {
+  const canLeft = sampleBar.scrollLeft > 2;
+  const canRight =
+    sampleBar.scrollLeft + sampleBar.clientWidth < sampleBar.scrollWidth - 2;
+  sampleBar.classList.toggle("fade-left", canLeft);
+  sampleBar.classList.toggle("fade-right", canRight);
+}
+
 function renderSampleBar(): void {
   sampleBar.innerHTML = "";
   for (const s of SAMPLES) {
@@ -592,6 +617,7 @@ function renderSampleBar(): void {
     });
     sampleBar.append(btn);
   }
+  requestAnimationFrame(updateSampleBarFade);
 }
 
 function updateSampleBarActive(): void {
@@ -620,22 +646,43 @@ function loadSample(id: string, save = true): void {
 }
 
 /* Language popover */
+function matchLangEntry(
+  entry: LangEntry,
+  q: string,
+): { rank: number; matchedAlias?: string } | null {
+  if (entry.name === q) return { rank: 0 };
+  if (entry.aliases.includes(q)) return { rank: 1, matchedAlias: q };
+  if (entry.name.startsWith(q)) return { rank: 2 };
+  const prefixAlias = entry.aliases.find((a) => a.startsWith(q));
+  if (prefixAlias) return { rank: 3, matchedAlias: prefixAlias };
+  if (entry.name.includes(q)) return { rank: 4 };
+  const subAlias = entry.aliases.find((a) => a.includes(q));
+  if (subAlias) return { rank: 5, matchedAlias: subAlias };
+  return null;
+}
+
 function renderLangPopover(query: string): void {
   const q = query.trim().toLowerCase();
 
+  const quickItems: readonly { val: string; label: string; keys: readonly string[] }[] = [
+    { val: "auto", label: "Auto detect", keys: ["auto", "detect"] },
+    { val: "plain", label: "plain", keys: ["plain", "text", "txt"] },
+  ];
+  const visibleQuick = q
+    ? quickItems.filter((item) => item.keys.some((k) => k.includes(q)))
+    : quickItems;
+
   langQuick.innerHTML = "";
-  for (const [val, label] of [
-    ["auto", "Auto detect"],
-    ["plain", "plain"],
-  ] as const) {
+  langQuick.hidden = visibleQuick.length === 0;
+  for (const item of visibleQuick) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "lang-option";
     btn.role = "option";
-    btn.setAttribute("aria-selected", String(selectedLang === val));
-    btn.textContent = label;
+    btn.setAttribute("aria-selected", String(selectedLang === item.val));
+    btn.textContent = item.label;
     btn.addEventListener("click", () => {
-      selectedLang = val;
+      selectedLang = item.val;
       persistState();
       closePopovers();
       render();
@@ -643,21 +690,40 @@ function renderLangPopover(query: string): void {
     langQuick.append(btn);
   }
 
-  const matches = q ? allLangs.filter((l) => l.includes(q)) : allLangs;
+  const matches = q
+    ? allLangEntries
+        .map((entry) => {
+          const hit = matchLangEntry(entry, q);
+          return hit ? { entry, ...hit } : null;
+        })
+        .filter((x): x is { entry: LangEntry; rank: number; matchedAlias?: string } => x !== null)
+        .sort((a, b) => a.rank - b.rank || a.entry.name.localeCompare(b.entry.name))
+    : allLangEntries.map((entry) => ({ entry, rank: 0, matchedAlias: undefined }));
+
+  langGrid.classList.toggle("is-searching", q.length > 0);
   langGrid.innerHTML = "";
-  if (matches.length === 0) {
+  if (matches.length === 0 && visibleQuick.length === 0) {
     langGrid.innerHTML = `<div class="popover-empty">No languages match "${escapeHtml(query)}"</div>`;
     return;
   }
-  for (const name of matches) {
+  for (const { entry, matchedAlias } of matches) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "lang-option";
     btn.role = "option";
-    btn.setAttribute("aria-selected", String(selectedLang === name));
-    btn.textContent = name;
+    btn.setAttribute("aria-selected", String(selectedLang === entry.name));
+    if (entry.aliases.length > 0) {
+      btn.title = `${entry.name} (${entry.aliases.join(", ")})`;
+    }
+    if (matchedAlias) {
+      btn.innerHTML =
+        `<span class="lang-option-name">${escapeHtml(entry.name)}</span>` +
+        `<span class="lang-option-alias">${escapeHtml(matchedAlias)}</span>`;
+    } else {
+      btn.textContent = entry.name;
+    }
     btn.addEventListener("click", () => {
-      selectedLang = name;
+      selectedLang = entry.name;
       persistState();
       closePopovers();
       render();
@@ -738,12 +804,18 @@ function closePopovers(restoreTheme = true): void {
   }
 }
 
-function clampPopover(pop: HTMLElement): void {
+function clampPopover(pop: HTMLElement, trigger: HTMLElement): void {
   if (window.matchMedia("(max-width: 640px)").matches) {
+    const tr = trigger.getBoundingClientRect();
+    const top = Math.max(8, Math.round(tr.bottom + 6));
     pop.style.left = "";
     pop.style.right = "";
+    pop.style.top = `${top}px`;
+    pop.style.maxHeight = `${Math.max(180, Math.round(window.innerHeight - top - 12))}px`;
     return;
   }
+  pop.style.top = "";
+  pop.style.maxHeight = "";
   pop.style.left = "0px";
   pop.style.right = "auto";
   const rect = pop.getBoundingClientRect();
@@ -755,6 +827,10 @@ function clampPopover(pop: HTMLElement): void {
   }
 }
 
+function isCoarsePointer(): boolean {
+  return window.matchMedia("(pointer: coarse)").matches;
+}
+
 function openLangPopover(): void {
   const opening = langPopover.hidden;
   closePopovers();
@@ -762,9 +838,9 @@ function openLangPopover(): void {
   langSearch.value = "";
   renderLangPopover("");
   langPopover.hidden = false;
-  clampPopover(langPopover);
+  clampPopover(langPopover, langTrigger);
   langTrigger.setAttribute("aria-expanded", "true");
-  langSearch.focus();
+  if (!isCoarsePointer()) langSearch.focus();
 }
 
 function openThemePopover(): void {
@@ -774,9 +850,9 @@ function openThemePopover(): void {
   themeSearch.value = "";
   renderThemePopover("");
   themePopover.hidden = false;
-  clampPopover(themePopover);
+  clampPopover(themePopover, themeTrigger);
   themeTrigger.setAttribute("aria-expanded", "true");
-  themeSearch.focus();
+  if (!isCoarsePointer()) themeSearch.focus();
 }
 
 /* Events */
@@ -807,11 +883,14 @@ langSearch.addEventListener("keydown", (e) => {
     closePopovers();
     langTrigger.focus();
   } else if (e.key === "Enter") {
-    const first = langGrid.querySelector<HTMLButtonElement>(".lang-option");
+    const first =
+      langGrid.querySelector<HTMLButtonElement>(".lang-option") ??
+      langQuick.querySelector<HTMLButtonElement>(".lang-option");
     if (first) {
       e.preventDefault();
+      e.stopPropagation();
       first.click();
-      langTrigger.focus();
+      requestAnimationFrame(() => langTrigger.focus());
     }
   }
 });
@@ -826,8 +905,9 @@ themeSearch.addEventListener("keydown", (e) => {
     const first = themeList.querySelector<HTMLButtonElement>(".theme-option");
     if (first) {
       e.preventDefault();
+      e.stopPropagation();
       first.click();
-      themeTrigger.focus();
+      requestAnimationFrame(() => themeTrigger.focus());
     }
   }
 });
@@ -858,6 +938,14 @@ codeInput.addEventListener("input", () => {
   render();
   updateCursor();
   schedulePersist();
+});
+
+sampleBar.addEventListener("scroll", updateSampleBarFade, { passive: true });
+
+window.addEventListener("resize", () => {
+  if (!langPopover.hidden) clampPopover(langPopover, langTrigger);
+  if (!themePopover.hidden) clampPopover(themePopover, themeTrigger);
+  updateSampleBarFade();
 });
 
 window.addEventListener("pagehide", () => {
