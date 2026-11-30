@@ -1,75 +1,45 @@
 import {
-  CCBit,
   codeLang,
-  escapeRule,
-  interpStringMode,
-  type LangSpec,
+  cs,
+  escapeSeq,
   lit,
-  type ModeDef,
-  pat,
-  patRule,
-  prefixIdent,
-  type RuleDef,
-  tr,
-} from "../dsl/compat-index.ts";
+  p,
+  rule,
+  sigilIdent,
+} from "../dsl/index.ts";
 
-const NIX_EXTRA_RULES: readonly RuleDef[] = [
-  lit(["''"], "str", tr.push("nixStr")),
-  prefixIdent("<", {
-    extraContBytes: "-./",
-    closeByte: ">".charCodeAt(0),
-    emit: "str",
-  }),
-  patRule(
-    { firstBytes: "." },
-    pat.token(
-      pat.seq(
-        pat.choice(pat.lit("./"), pat.lit("../")),
-        pat.span(CCBit.IdentCont, "/.-+"),
-      ),
-      "str",
-    ),
-  ),
-  patRule(
-    { firstBytes: "/" },
-    pat.token(
-      pat.seq(
-        pat.lit("/"),
-        pat.notLook(pat.bytes("*/")),
-        pat.span(CCBit.IdentCont, "/.-+", 1),
-      ),
-      "str",
-    ),
-    { boundaryBytes: " \t\n=[(" },
-  ),
-];
+const NIX_PATH_CONT = cs.identCont.union("/.-+");
 
-const NIX_EXTRA_MODES: readonly ModeDef[] = [
-  interpStringMode({
-    name: "nixStr",
-    close: "''",
-    multiline: true,
-    exprOpener: "${",
-    escLits: ["'''", "''$"],
-    extraRules: [escapeRule("''\\", "esc")],
-  }),
-];
-
-const nixLang: LangSpec = codeLang({
+export default codeLang({
   name: "nix",
   group: "scripting",
   extensions: ["nix"],
-  extraRules: NIX_EXTRA_RULES,
-  extraModes: NIX_EXTRA_MODES,
-  keywords: "assert else if import in inherit let or rec then with",
-  constants: "true false null",
-  lineComments: ["#"],
-  blockComment: ["/*", "*/"],
-  quotes: '"',
-  multilineQuotes: '"',
-  stringEscapes: true,
-  interpolation: { kind: "dollarBrace", quotes: '"' },
-  identContExtra: "-'",
+  extend: (g, { interpExpr }) => {
+    const nixStr = g.interpString("nixStr", {
+      close: "''",
+      multiline: true,
+      exprOpener: "${",
+      exprMode: interpExpr,
+      escLits: ["'''", "''$"],
+      extraRules: [escapeSeq("''\\", "esc")],
+    });
+    return [
+      lit("''", "str", { trans: g.push(nixStr) }),
+      sigilIdent("<", { cont: cs.identCont.union("-./"), close: ">", emit: "str" }),
+      rule(p.seq(p.choice("./", "../"), p.span(NIX_PATH_CONT)).emit("str")),
+      rule(
+        p.seq("/", p.notLook(p.char(cs.of("*/"))), p.span(NIX_PATH_CONT, { min: 1 })).emit("str"),
+        { prevIn: cs.of(" \t\n=[(") },
+      ),
+    ];
+  },
+  words: {
+    keywords: "assert else if import in inherit let or rec then with",
+    constants: "true false null",
+    cont: cs.identCont.union("-'"),
+  },
+  comments: { line: "#", block: ["/*", "*/"] },
+  strings: [
+    { quote: '"', multiline: true, escape: "backslash", interp: "dollarBrace" },
+  ],
 });
-
-export default nixLang;

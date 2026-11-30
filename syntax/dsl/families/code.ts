@@ -1,23 +1,26 @@
+import { type CharSet, cs } from "../charset.ts";
 import {
-  CCBit,
-  commentBlock,
-  commentEol,
-  type LangMeta,
-  type LangSpec,
+  blockComment,
+  CODE_OPER,
+  CODE_PUNCT,
+  defineLang,
+  type EscapeMode,
+  type GrammarBuilder,
+  ident,
+  lineComment,
   lit,
-  type ModeDef,
-  numberRule,
-  patRule,
-  quoted,
-  type RuleDef,
-  tr,
-  type WordTableDef,
-  type WordTransDef,
-} from "../compat.ts";
-import { pat } from "../pat.ts";
-import { identWord, prefixIdent } from "../rules.ts";
-import { interpStringMode } from "../helpers/interp.ts";
-import { afterDotMode, nestedExprModes, typeExpectMode } from "../helpers/modes.ts";
+  type ModeRef,
+  number,
+  rule,
+  sigilIdent,
+  string,
+  type SyntaxLang,
+  type SyntaxLangMeta,
+  type SyntaxRule,
+  type SyntaxWordTrans,
+} from "../lang.ts";
+import { p } from "../pattern.ts";
+import { words } from "../words.ts";
 
 export type InterpolationKind =
   | "dollarBrace"
@@ -25,70 +28,49 @@ export type InterpolationKind =
   | "backslashParen"
   | "brace";
 
-export interface CodeLangInput extends LangMeta {
-  readonly aliases?: readonly string[];
-  readonly keywords?: string;
-  readonly types?: string;
-  readonly constants?: string;
-  readonly typeAfterKeywords?: string;
-  readonly caseInsensitive?: boolean;
-  readonly lineComments?: readonly string[];
-  readonly blockComment?: readonly [string, string];
-  readonly nestedBlockComments?: boolean;
-  readonly quotes?: string;
-  readonly multilineQuotes?: string;
-  readonly rawQuotes?: string;
-  readonly doubledQuotes?: string;
-  readonly tripleQuotes?: string;
-  readonly rawTripleQuotes?: boolean;
-  readonly stringEscapes?: boolean;
-  readonly interpolation?: {
-    readonly kind: InterpolationKind;
-    readonly quotes?: string;
-    readonly bareDollarIdent?: boolean;
-  };
-  readonly typeAfterArrow?: boolean;
-  readonly bangMacros?: boolean;
-  readonly identStartExtra?: string;
-  readonly identContExtra?: string;
-  readonly prefixIdent?: {
-    readonly prefixes: string;
-    readonly contExtra?: string;
-  };
-  readonly cPreproc?: boolean;
-  readonly extraTables?: readonly WordTableDef[];
-  readonly extraRules?: readonly RuleDef[];
-  readonly extraModes?: readonly ModeDef[];
+export interface CodeStringSpec {
+  readonly quote: string;
+  readonly escape?: EscapeMode;
+  readonly multiline?: boolean;
+  readonly triple?: boolean;
+  readonly interp?:
+    | InterpolationKind
+    | {
+        readonly kind: InterpolationKind;
+        readonly bareDollarIdent?: boolean;
+      };
 }
 
-export const CODE_PUNCT = [
-  "{",
-  "}",
-  "(",
-  ")",
-  "[",
-  "]",
-  ",",
-  ";",
-  ":",
-] as const;
-
-export const CODE_OPER = [
-  "+",
-  "-",
-  "*",
-  "/",
-  "%",
-  "&",
-  "|",
-  "^",
-  "~",
-  "!",
-  "=",
-  "<",
-  ">",
-  "?",
-] as const;
+export interface CodeLangInput extends SyntaxLangMeta {
+  readonly words: {
+    readonly keywords?: string;
+    readonly types?: string;
+    readonly constants?: string;
+    readonly foldCase?: boolean;
+    readonly start?: CharSet;
+    readonly cont?: CharSet;
+    readonly bangMacros?: boolean;
+    readonly typeAfter?: string;
+    readonly typeAfterArrow?: boolean;
+  };
+  readonly comments?: {
+    readonly line?: string | readonly string[];
+    readonly block?: readonly [string, string];
+    readonly nested?: boolean;
+  };
+  readonly strings?: readonly CodeStringSpec[];
+  readonly interpExpr?: InterpolationKind;
+  readonly sigils?: {
+    readonly prefixes: string;
+    readonly cont?: CharSet;
+  };
+  readonly preproc?: "c";
+  readonly extraRules?: readonly SyntaxRule[];
+  readonly extend?: (
+    g: GrammarBuilder,
+    ctx: { readonly interpExpr?: ModeRef },
+  ) => readonly SyntaxRule[];
+}
 
 function interpOpener(kind: InterpolationKind): string {
   switch (kind) {
@@ -103,238 +85,194 @@ function interpOpener(kind: InterpolationKind): string {
   }
 }
 
-export function codeLang(spec: CodeLangInput): LangSpec {
-  const mainGroups: Array<["kwd" | "type" | "const", string]> = [];
-  if (spec.keywords) mainGroups.push(["kwd", spec.keywords]);
-  if (spec.types) mainGroups.push(["type", spec.types]);
-  if (spec.constants) mainGroups.push(["const", spec.constants]);
-  const tables: WordTableDef[] = [
-    { foldCase: spec.caseInsensitive, groups: mainGroups },
-    ...(spec.extraTables ?? []),
-  ];
+export function codeLang(spec: CodeLangInput): SyntaxLang {
+  const mainTable = words({
+    foldCase: spec.words.foldCase,
+    kwd: spec.words.keywords,
+    type: spec.words.types,
+    const: spec.words.constants,
+  });
 
-  const interpModes: ModeDef[] = [];
-  const extraCont =
-    (spec.identStartExtra ?? "") + (spec.identContExtra ?? "") || undefined;
+  const startSet = spec.words.start ?? cs.identStart;
+  const contSet = spec.words.cont ?? cs.identCont;
 
-  const interp = spec.interpolation;
-  const quotes = spec.quotes ?? "";
-  const multi = spec.multilineQuotes ?? "";
-  const raw = spec.rawQuotes ?? "";
-  const doubled = spec.doubledQuotes ?? "";
-  const triple = spec.tripleQuotes ?? "";
-  const interpQuotes = interp?.quotes ?? "";
-
-  const rules: RuleDef[] = [numberRule({ dotLeading: true })];
-
-  if (spec.cPreproc) {
-    rules.push(
-      patRule(
-        { firstBytes: "#" },
-        pat.token(
-          pat.seq(
-            pat.lit("#"),
-            pat.spanBytes(" \t"),
-            pat.lit("include"),
-            pat.notLook(pat.cls(CCBit.IdentCont)),
-          ),
-          "kwd",
-        ),
-        { atLineStart: true, trans: tr.push("ppInclude", "ppLine") },
-      ),
-      patRule(
-        { firstBytes: "#" },
-        pat.token(
-          pat.seq(
-            pat.lit("#"),
-            pat.spanBytes(" \t"),
-            pat.cls(CCBit.IdentStart),
-            pat.span(CCBit.IdentCont),
-          ),
-          "kwd",
-        ),
-        { atLineStart: true, trans: tr.set("ppLine") },
-      ),
-      lit(["#"], "kwd", tr.set("ppLine"), { atLineStart: true }),
-    );
-  }
-
-  if (spec.extraRules?.length) {
-    rules.push(...spec.extraRules);
-  }
-
-  if (spec.prefixIdent?.prefixes) {
-    for (let i = 0; i < spec.prefixIdent.prefixes.length; i++) {
-      rules.push(
-        prefixIdent(spec.prefixIdent.prefixes[i]!, {
-          extraContBytes: spec.prefixIdent.contExtra,
-          emit: "var",
-        }),
-      );
+  let interpKind: InterpolationKind | undefined = spec.interpExpr;
+  for (const s of spec.strings ?? []) {
+    if (!s.interp) continue;
+    const k = typeof s.interp === "string" ? s.interp : s.interp.kind;
+    if (interpKind && interpKind !== k) {
+      throw new Error(`${spec.name}: conflicting interpolation kinds ${interpKind} vs ${k}`);
     }
+    interpKind = k;
   }
 
-  if (spec.lineComments?.length) {
-    rules.push(commentEol(spec.lineComments, { emitTodo: true }));
-  }
-  if (spec.blockComment) {
-    rules.push(
-      commentBlock(spec.blockComment[0], spec.blockComment[1], {
-        nested: spec.nestedBlockComments,
-        emitTodo: true,
-      }),
-    );
-  }
+  return defineLang(
+    {
+      name: spec.name,
+      aliases: spec.aliases,
+      group: spec.group,
+      extensions: spec.extensions,
+      filenames: spec.filenames,
+      internal: spec.internal,
+      rustCfg: spec.rustCfg,
+    },
+    (g) => {
+      // `root` is declared first so it is always mode 0 (startMode).
+      const root = g.mode("root");
+      const afterDot = g.afterDot({ start: startSet, cont: contSet });
+      const typeExpect = g.typeExpect({
+        start: startSet,
+        cont: contSet,
+        table: mainTable,
+      });
 
-  for (let i = 0; i < quotes.length; i++) {
-    const q = quotes[i]!;
-    const isMulti = multi.includes(q);
-    const isRaw = raw.includes(q);
-    const isDoubled = doubled.includes(q);
-    const isInterp =
-      interp !== undefined && !isRaw && !isDoubled && interpQuotes.includes(q);
+      const interpExprMode = interpKind ? g.mode("interpExpr") : undefined;
+      const interpNestedMode = interpKind ? g.mode("interpNested") : undefined;
 
-    if (triple.includes(q)) {
-      const tripleRaw = isRaw || !!spec.rawTripleQuotes;
-      if (isInterp) {
-        const mode = `interpStrTriple_${i}`;
-        interpModes.push(
-          interpStringMode({
-            name: mode,
-            close: q + q + q,
-            multiline: true,
-            exprOpener: interpOpener(interp.kind),
-            bareDollarIdent: interp.bareDollarIdent,
-            backslashEscapes: !tripleRaw && !!spec.stringEscapes,
-          }),
-        );
-        rules.push(lit([q + q + q], "str", tr.push(mode)));
-      } else {
+      const ppLine = spec.preproc === "c" ? g.mode("ppLine") : undefined;
+      const ppInclude = spec.preproc === "c" ? g.mode("ppInclude") : undefined;
+      const ppSkipEol = spec.preproc === "c" ? g.mode("ppSkipEol") : undefined;
+
+      const rules: SyntaxRule[] = [number({ dotLeading: true })];
+
+      if (ppLine && ppInclude) {
         rules.push(
-          quoted(q, {
-            emit: "str",
-            triple: true,
-            multiline: true,
-            raw: tripleRaw,
-            escapes: !tripleRaw && !!spec.stringEscapes,
+          rule(
+            p.seq("#", p.span(cs.ws), "include", p.notLook(p.char(cs.identCont))).emit("kwd"),
+            { atLineStart: true, trans: g.push(ppInclude, { returnTo: ppLine }) },
+          ),
+          rule(
+            p.seq("#", p.span(cs.ws), p.char(cs.identStart), p.span(cs.identCont)).emit("kwd"),
+            { atLineStart: true, trans: g.to(ppLine) },
+          ),
+          lit("#", "kwd", { atLineStart: true, trans: g.to(ppLine) }),
+        );
+      }
+
+      if (spec.extraRules?.length) {
+        rules.push(...spec.extraRules);
+      }
+      if (spec.extend) {
+        rules.push(...spec.extend(g, { interpExpr: interpExprMode }));
+      }
+
+      if (spec.sigils?.prefixes) {
+        for (let i = 0; i < spec.sigils.prefixes.length; i++) {
+          rules.push(
+            sigilIdent(spec.sigils.prefixes[i]!, {
+              cont: spec.sigils.cont ?? cs.identCont,
+              emit: "var",
+            }),
+          );
+        }
+      }
+
+      if (spec.comments?.line) {
+        rules.push(lineComment(spec.comments.line));
+      }
+      if (spec.comments?.block) {
+        rules.push(
+          blockComment(spec.comments.block[0], spec.comments.block[1], {
+            nested: spec.comments.nested,
           }),
         );
       }
-    }
 
-    if (isInterp) {
-      const mode = `interpStr_${i}`;
-      interpModes.push(
-        interpStringMode({
-          name: mode,
-          close: q,
-          multiline: isMulti,
-          exprOpener: interpOpener(interp.kind),
-          bareDollarIdent: interp.bareDollarIdent,
-          backslashEscapes: !!spec.stringEscapes,
-        }),
-      );
-      rules.push(lit([q], "str", tr.push(mode)));
-    } else {
+      let interpIdx = 0;
+      for (const s of spec.strings ?? []) {
+        const esc = s.escape ?? "none";
+        if (s.interp) {
+          const kind = typeof s.interp === "string" ? s.interp : s.interp.kind;
+          const bareDollar =
+            typeof s.interp === "object" ? s.interp.bareDollarIdent : undefined;
+          const delim = s.triple ? s.quote + s.quote + s.quote : s.quote;
+          const modeName = `interpStr_${interpIdx++}`;
+          const strMode = g.interpString(modeName, {
+            close: delim,
+            multiline: s.triple || s.multiline,
+            exprOpener: interpOpener(kind),
+            exprMode: interpExprMode,
+            bareDollarIdent: bareDollar,
+            backslashEscapes: esc === "backslash",
+          });
+          rules.push(lit(delim, "str", { trans: g.push(strMode) }));
+        } else {
+          rules.push(
+            string(s.quote, {
+              escape: esc,
+              triple: s.triple,
+              multiline: s.triple || s.multiline,
+            }),
+          );
+        }
+      }
+
+      if (spec.words.typeAfterArrow) {
+        rules.push(lit("->", "oper", { trans: g.push(typeExpect) }));
+      }
+
       rules.push(
-        quoted(q, {
-          emit: "str",
-          multiline: isMulti,
-          raw: isRaw || isDoubled,
-          doubledQuote: isDoubled,
-          escapes: isDoubled || (!isRaw && !!spec.stringEscapes),
-        }),
+        lit(["...", ".."], "punct"),
+        lit(".", "punct", { trans: g.push(afterDot) }),
       );
-    }
-  }
 
-  if (spec.typeAfterArrow) {
-    rules.push(lit(["->"], "oper", tr.push("typeExpect")));
-  }
+      const wordTrans: SyntaxWordTrans[] = (spec.words.typeAfter ?? "")
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((word) => ({ word, trans: g.push(typeExpect) }));
 
-  rules.push(
-    lit(["...", ".."], "punct"),
-    lit(["."], "punct", tr.push("afterDot")),
+      rules.push(
+        ident({
+          start: startSet,
+          cont: contSet,
+          table: mainTable,
+          bangMacro: spec.words.bangMacros,
+          callParen: true,
+          wordTrans: wordTrans.length > 0 ? wordTrans : undefined,
+          fallback: "plain",
+        }),
+        number(),
+        lit(CODE_PUNCT, "punct"),
+        lit(CODE_OPER, "oper"),
+      );
+
+      root.skipSpaces().rules(...rules);
+
+      if (interpKind && interpExprMode && interpNestedMode) {
+        const openB = interpKind === "backslashParen" ? "(" : "{";
+        const closeB = interpKind === "backslashParen" ? ")" : "}";
+        interpExprMode
+          .skipSpaces()
+          .rules(
+            lit(openB, "punct", { trans: g.push(interpNestedMode) }),
+            lit(closeB, "kwd", { trans: g.pop() }),
+            ...rules,
+          );
+        interpNestedMode
+          .skipSpaces()
+          .rules(
+            lit(openB, "punct", { trans: g.push(interpNestedMode) }),
+            lit(closeB, "punct", { trans: g.pop() }),
+            ...rules,
+          );
+      }
+
+      if (ppLine && ppInclude && ppSkipEol) {
+        ppLine
+          .skipSpaces()
+          .onNewline(g.to(root))
+          .rules(lit(["\\\r\n", "\\\n"], "plain"), ...rules);
+        ppInclude
+          .skipSpaces()
+          .onNewline(g.to(root))
+          .onDefault(g.popReconsume())
+          .rules(
+            rule(p.seq("<", p.span(cs.not(">\n")), ">").emit("str"), {
+              trans: g.to(ppSkipEol),
+            }),
+          );
+        ppSkipEol.defaultKind("plain").onNewline(g.to(root));
+      }
+    },
   );
-
-  const wordTrans: WordTransDef[] = (spec.typeAfterKeywords ?? "")
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((word) => ({ word, trans: tr.push("typeExpect") }));
-
-  rules.push(
-    identWord({
-      extraStartBytes: spec.identStartExtra,
-      extraContBytes: extraCont,
-      table: 0,
-      bangMacro: spec.bangMacros,
-      callParenSpaces: true,
-      wordTrans: wordTrans.length > 0 ? wordTrans : undefined,
-      fallbackKind: "plain",
-    }),
-    numberRule(),
-    lit(CODE_PUNCT, "punct"),
-    lit(CODE_OPER, "oper"),
-  );
-
-  const modes: ModeDef[] = [
-    { name: "root", skipSpaces: true, rules },
-    afterDotMode({ extraStartBytes: spec.identStartExtra, extraContBytes: extraCont }),
-    typeExpectMode({ extraStartBytes: spec.identStartExtra, extraContBytes: extraCont }),
-  ];
-
-  if (interp) {
-    const openB = interp.kind === "backslashParen" ? "(" : "{";
-    const closeB = interp.kind === "backslashParen" ? ")" : "}";
-    modes.push(...nestedExprModes({ open: openB, close: closeB, rules }));
-  }
-
-  modes.push(...interpModes);
-
-  if (spec.extraModes?.length) {
-    modes.push(...spec.extraModes);
-  }
-
-  if (spec.cPreproc) {
-    modes.push(
-      {
-        name: "ppLine",
-        skipSpaces: true,
-        newlineTrans: tr.set("root"),
-        rules: [lit(["\\\r\n", "\\\n"], "plain"), ...rules],
-      },
-      {
-        name: "ppInclude",
-        skipSpaces: true,
-        newlineTrans: tr.set("root"),
-        defaultTrans: tr.popReconsume(),
-        rules: [
-          patRule(
-            { firstBytes: "<" },
-            pat.token(
-              pat.seq(pat.lit("<"), pat.spanNot(">\n"), pat.lit(">")),
-              "str",
-            ),
-            { trans: tr.set("ppSkipEol") },
-          ),
-        ],
-      },
-      {
-        name: "ppSkipEol",
-        defaultKind: "plain",
-        newlineTrans: tr.set("root"),
-        rules: [],
-      },
-    );
-  }
-
-  return {
-    name: spec.name,
-    aliases: spec.aliases,
-    group: spec.group,
-    extensions: spec.extensions,
-    filenames: spec.filenames,
-    tables,
-    modes,
-  };
 }

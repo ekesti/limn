@@ -1,19 +1,20 @@
-import { codeLang, type LangSpec } from "../dsl/compat-index.ts";
+import { codeLang } from "../dsl/index.ts";
 
-const rLang: LangSpec = codeLang({
+export default codeLang({
   name: "r",
   group: "scripting",
   extensions: ["r"],
-  keywords:
-    "break else for function if in next repeat return while library require source stop warning message",
-  types:
-    "character complex data.frame factor integer list logical matrix numeric vector",
-  constants:
-    "TRUE FALSE NULL NA NaN Inf NA_integer_ NA_real_ NA_complex_ NA_character_",
-  lineComments: ["#"],
-  quotes: "\"'",
-  multilineQuotes: "\"'",
-  stringEscapes: true,
+  words: {
+    keywords:
+      "break else for function if in next repeat return while library require source stop warning message",
+    types:
+      "character complex data.frame factor integer list logical matrix numeric vector",
+    constants:
+      "TRUE FALSE NULL NA NaN Inf NA_integer_ NA_real_ NA_complex_ NA_character_",
+  },
+  comments: { line: "#" },
+  strings: [
+    { quote: '"', multiline: true, escape: "backslash" },
+    { quote: "'", multiline: true, escape: "backslash" },
+  ],
 });
-
-export default rLang;

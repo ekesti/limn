@@ -1,119 +1,74 @@
 import {
-  CCBit,
   codeLang,
-  type LangSpec,
+  cs,
   lit,
-  pat,
-  type PatNode,
-  patRule,
-  quoted,
-  type RuleDef,
-} from "../dsl/compat-index.ts";
+  p,
+  type PatInput,
+  rule,
+  string,
+  type SyntaxRule,
+  words,
+} from "../dsl/index.ts";
 
-function rustCharRule(open: string, extraAlts: readonly PatNode[] = []): RuleDef {
-  return patRule(
-    { firstBytes: open[0]! },
-    pat.seq(
-      pat.mark("start"),
-      pat.lit(open),
-      pat.mark("bodyStart"),
-      pat.choice(
-        pat.seq(
-          pat.look(pat.lit("\\")),
-          pat.emit("start", "bodyStart", "str"),
-          pat.token(pat.scanEscape(), "esc"),
-          pat.token(pat.lit("'"), "str"),
-        ),
-        pat.seq(
-          pat.notLook(pat.bytes("'\n\\")),
-          pat.anyUtf8(),
-          pat.lit("'"),
-          pat.mark("end"),
-          pat.emit("start", "end", "str"),
-        ),
-        ...extraAlts,
-      ),
+const rustStaticLifetime = words({ kwd: "static" });
+
+function rustCharRule(open: string, extraAlts: readonly PatInput[] = []): SyntaxRule {
+  return rule(
+    p.choice(
+      p.seq(p.lit(open).emit("str"), p.look("\\"), p.escape().emit("esc"), p.lit("'").emit("str")),
+      p.seq(open, p.notLook(p.char(cs.of("'\n\\"))), p.anyUtf8(), "'").emit("str"),
+      ...extraAlts,
     ),
   );
 }
 
-const RUST_EXTRA_RULES: readonly RuleDef[] = [
-  patRule(
-    { firstBytes: "#" },
-    pat.token(
-      pat.seq(
-        pat.lit("#"),
-        pat.opt(pat.lit("!")),
-        pat.lit("["),
-        pat.balanced("[", "]", { quotes: true }),
-      ),
-      "var",
-    ),
-  ),
-  ...(["br", "cr", "r"] as const).map((pfx) =>
-    patRule(
-      { firstBytes: pfx[0]! },
-      pat.token(
-        pat.seq(
-          pat.lit(pfx),
-          pat.mark("hashStart"),
-          pat.spanBytes("#", 1),
-          pat.mark("hashEnd"),
-          pat.lit('"'),
-          pat.scanDelimClose("hashStart", "hashEnd", '"', ""),
-        ),
-        "str",
-      ),
-    ),
-  ),
-  ...(["br", "cr", "r"] as const).map((pfx) =>
-    quoted('"', { prefix: pfx, emit: "str", multiline: true, raw: true }),
-  ),
-  ...(["b", "c"] as const).map((pfx) =>
-    quoted('"', { prefix: pfx, emit: "str", multiline: true, escapes: true }),
-  ),
-  // Rust raw identifier (r#type, r#match) consumed as plain so keywords stay unhighlighted.
-  patRule(
-    { firstBytes: "r" },
-    pat.seq(
-      pat.lit("r#"),
-      pat.cls(CCBit.IdentStart),
-      pat.span(CCBit.IdentCont),
-    ),
-  ),
-  rustCharRule("b'"),
-  rustCharRule("'", [
-    pat.seq(
-      pat.cls(CCBit.IdentStart),
-      pat.span(CCBit.IdentCont),
-      pat.mark("end"),
-      pat.emitTable("start", "end", "bodyStart", "end", 1, "type"),
-    ),
-  ]),
-  lit(["'"], "punct"),
-];
-
-const rsLang: LangSpec = codeLang({
+export default codeLang({
   name: "rs",
   aliases: ["rust"],
   group: "clike",
   extensions: ["rs"],
-  extraTables: [{ groups: [["kwd", "static"]] }],
-  extraRules: RUST_EXTRA_RULES,
-  keywords:
-    "as async await break const continue crate dyn else enum extern fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait type union unsafe use where while yield",
-  types:
-    "bool char f32 f64 i8 i16 i32 i64 i128 isize str u8 u16 u32 u64 u128 usize Box Option Result String Vec Cow Arc Rc",
-  constants: "true false None Some Ok Err",
-  typeAfterKeywords: "struct enum trait type impl",
-  lineComments: ["//"],
-  blockComment: ["/*", "*/"],
-  nestedBlockComments: true,
-  quotes: '"',
-  multilineQuotes: '"',
-  stringEscapes: true,
-  typeAfterArrow: true,
-  bangMacros: true,
+  extraRules: [
+    rule(p.seq("#", p.opt("!"), "[", p.balanced("[", "]", { quotes: true })).emit("var")),
+    ...(["br", "cr", "r"] as const).map((pfx) =>
+      rule(
+        p
+          .delimited({
+            open: pfx,
+            capture: p.span(cs.of("#"), { min: 1 }),
+            openAfter: '"',
+            closePre: '"',
+          })
+          .emit("str"),
+      ),
+    ),
+    ...(["br", "cr", "r"] as const).map((pfx) =>
+      string('"', { prefix: pfx, multiline: true, escape: "none" }),
+    ),
+    ...(["b", "c"] as const).map((pfx) =>
+      string('"', { prefix: pfx, multiline: true, escape: "backslash" }),
+    ),
+    // Rust raw identifier (r#type, r#match) consumed as plain so keywords stay unhighlighted.
+    rule(p.seq("r#", p.char(cs.identStart), p.span(cs.identCont))),
+    rustCharRule("b'"),
+    rustCharRule("'", [
+      p.classifySpan(
+        (key) => p.seq("'", key(p.seq(p.char(cs.identStart), p.span(cs.identCont)))),
+        rustStaticLifetime,
+        "type",
+      ),
+    ]),
+    lit("'", "punct"),
+  ],
+  words: {
+    keywords:
+      "as async await break const continue crate dyn else enum extern fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait type union unsafe use where while yield",
+    types:
+      "bool char f32 f64 i8 i16 i32 i64 i128 isize str u8 u16 u32 u64 u128 usize Box Option Result String Vec Cow Arc Rc",
+    constants: "true false None Some Ok Err",
+    typeAfter: "struct enum trait type impl",
+    typeAfterArrow: true,
+    bangMacros: true,
+  },
+  comments: { line: "//", block: ["/*", "*/"], nested: true },
+  strings: [{ quote: '"', multiline: true, escape: "backslash" }],
 });
-
-export default rsLang;

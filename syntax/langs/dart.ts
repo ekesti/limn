@@ -1,25 +1,28 @@
-import { codeLang, type LangSpec } from "../dsl/compat-index.ts";
+import { codeLang, cs } from "../dsl/index.ts";
 
-const dartLang: LangSpec = codeLang({
+const dartInterp = { kind: "dollarBrace", bareDollarIdent: true } as const;
+
+export default codeLang({
   name: "dart",
   group: "clike",
   extensions: ["dart"],
-  keywords:
-    "abstract as assert async await base break case catch class const continue covariant default deferred do dynamic else enum export extends extension external factory final finally for get hide if implements import in interface is late library mixin new on operator part required rethrow return sealed set show static super switch sync this throw try typedef var void when while with yield",
-  types:
-    "bool double int num String Object List Map Set Future Stream Iterable dynamic Never",
-  constants: "true false null",
-  typeAfterKeywords:
-    "class mixin enum interface extension typedef extends implements new as is",
-  lineComments: ["//"],
-  blockComment: ["/*", "*/"],
-  nestedBlockComments: true,
-  quotes: "\"'",
-  tripleQuotes: "\"'",
-  stringEscapes: true,
-  interpolation: { kind: "dollarBrace", quotes: "\"'", bareDollarIdent: true },
-  identStartExtra: "$",
-  prefixIdent: { prefixes: "@" },
+  words: {
+    keywords:
+      "abstract as assert async await base break case catch class const continue covariant default deferred do dynamic else enum export extends extension external factory final finally for get hide if implements import in interface is late library mixin new on operator part required rethrow return sealed set show static super switch sync this throw try typedef var void when while with yield",
+    types:
+      "bool double int num String Object List Map Set Future Stream Iterable dynamic Never",
+    constants: "true false null",
+    typeAfter:
+      "class mixin enum interface extension typedef extends implements new as is",
+    start: cs.identStart.union("$"),
+    cont: cs.identCont.union("$"),
+  },
+  comments: { line: "//", block: ["/*", "*/"], nested: true },
+  strings: [
+    { quote: '"', triple: true, escape: "backslash", interp: dartInterp },
+    { quote: '"', escape: "backslash", interp: dartInterp },
+    { quote: "'", triple: true, escape: "backslash", interp: dartInterp },
+    { quote: "'", escape: "backslash", interp: dartInterp },
+  ],
+  sigils: { prefixes: "@" },
 });
-
-export default dartLang;

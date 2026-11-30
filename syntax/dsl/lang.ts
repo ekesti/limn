@@ -128,7 +128,6 @@ export interface SyntaxLangMeta extends LangMeta {
 
 /** High-level declarative language specification lowered to Backend VM IR v2. */
 export interface SyntaxLang extends SyntaxLangMeta {
-  readonly __syntaxV2: true;
   readonly baseLang?: string;
   readonly entryMode?: string;
   readonly modes: readonly SyntaxModeDef[];
@@ -333,7 +332,6 @@ export function defineLang(
   const g = new GrammarBuilder();
   build(g);
   return {
-    __syntaxV2: true,
     ...meta,
     modes: g.buildModes(),
   };
@@ -344,11 +342,39 @@ export function defineDerivedLang(
   meta: SyntaxLangMeta & { readonly baseLang: string; readonly entryMode: string },
 ): SyntaxLang {
   return {
-    __syntaxV2: true,
     ...meta,
     modes: [],
   };
 }
+
+export const CODE_PUNCT = [
+  "{",
+  "}",
+  "(",
+  ")",
+  "[",
+  "]",
+  ",",
+  ";",
+  ":",
+] as const;
+
+export const CODE_OPER = [
+  "+",
+  "-",
+  "*",
+  "/",
+  "%",
+  "&",
+  "|",
+  "^",
+  "~",
+  "!",
+  "=",
+  "<",
+  ">",
+  "?",
+] as const;
 
 // --- Core rule constructors ---
 

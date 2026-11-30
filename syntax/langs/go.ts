@@ -1,22 +1,22 @@
-import { codeLang, type LangSpec } from "../dsl/compat-index.ts";
+import { codeLang } from "../dsl/index.ts";
 
-const goLang: LangSpec = codeLang({
+export default codeLang({
   name: "go",
   aliases: ["golang"],
   group: "clike",
   extensions: ["go"],
-  keywords:
-    "break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var",
-  types:
-    "any bool byte comparable complex64 complex128 error float32 float64 int int8 int16 int32 int64 rune string uint uint8 uint16 uint32 uint64 uintptr",
-  constants: "true false nil iota",
-  typeAfterKeywords: "type",
-  lineComments: ["//"],
-  blockComment: ["/*", "*/"],
-  quotes: "\"'`",
-  multilineQuotes: "`",
-  rawQuotes: "`",
-  stringEscapes: true,
+  words: {
+    keywords:
+      "break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var",
+    types:
+      "any bool byte comparable complex64 complex128 error float32 float64 int int8 int16 int32 int64 rune string uint uint8 uint16 uint32 uint64 uintptr",
+    constants: "true false nil iota",
+    typeAfter: "type",
+  },
+  comments: { line: "//", block: ["/*", "*/"] },
+  strings: [
+    { quote: '"', escape: "backslash" },
+    { quote: "'", escape: "backslash" },
+    { quote: "`", multiline: true, escape: "none" },
+  ],
 });
-
-export default goLang;

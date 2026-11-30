@@ -1,19 +1,17 @@
-import { codeLang, type LangSpec } from "../dsl/compat-index.ts";
+import { codeLang } from "../dsl/index.ts";
 
-const prismaLang: LangSpec = codeLang({
+export default codeLang({
   name: "prisma",
   group: "data",
   extensions: ["prisma"],
-  keywords: "datasource enum generator model type view",
-  types:
-    "BigInt Boolean Bytes DateTime Decimal Float Int Json String Unsupported",
-  constants: "true false null",
-  typeAfterKeywords: "model enum type view datasource generator",
-  lineComments: ["//"],
-  blockComment: ["/*", "*/"],
-  quotes: '"',
-  stringEscapes: true,
-  prefixIdent: { prefixes: "@" },
+  words: {
+    keywords: "datasource enum generator model type view",
+    types:
+      "BigInt Boolean Bytes DateTime Decimal Float Int Json String Unsupported",
+    constants: "true false null",
+    typeAfter: "model enum type view datasource generator",
+  },
+  comments: { line: "//", block: ["/*", "*/"] },
+  strings: [{ quote: '"', escape: "backslash" }],
+  sigils: { prefixes: "@" },
 });
-
-export default prismaLang;

@@ -1,54 +1,41 @@
-import {
-  codeLang,
-  type LangSpec,
-  pat,
-  patRule,
-  type RuleDef,
-} from "../dsl/compat-index.ts";
+import { codeLang, cs, p, rule } from "../dsl/index.ts";
 
-const LUA_EXTRA_RULES: readonly RuleDef[] = [
-  patRule(
-    { firstBytes: "-" },
-    pat.token(
-      pat.seq(
-        pat.lit("--["),
-        pat.mark("eqStart"),
-        pat.spanBytes("="),
-        pat.mark("eqEnd"),
-        pat.lit("["),
-        pat.scanDelimClose("eqStart", "eqEnd", "]", "]"),
-      ),
-      "cmnt",
-      { todo: true },
-    ),
-  ),
-  patRule(
-    { firstBytes: "[" },
-    pat.token(
-      pat.seq(
-        pat.lit("["),
-        pat.mark("eqStart"),
-        pat.spanBytes("="),
-        pat.mark("eqEnd"),
-        pat.lit("["),
-        pat.scanDelimClose("eqStart", "eqEnd", "]", "]"),
-      ),
-      "str",
-    ),
-  ),
-];
-
-const luaLang: LangSpec = codeLang({
+export default codeLang({
   name: "lua",
   group: "scripting",
   extensions: ["lua"],
-  extraRules: LUA_EXTRA_RULES,
-  keywords:
-    "and break do else elseif end for function goto if in local not or repeat return then until while",
-  constants: "true false nil",
-  lineComments: ["--"],
-  quotes: "\"'",
-  stringEscapes: true,
+  extraRules: [
+    rule(
+      p
+        .delimited({
+          open: "--[",
+          capture: p.span(cs.of("=")),
+          openAfter: "[",
+          closePre: "]",
+          closePost: "]",
+        })
+        .emit("cmnt", { todo: true }),
+    ),
+    rule(
+      p
+        .delimited({
+          open: "[",
+          capture: p.span(cs.of("=")),
+          openAfter: "[",
+          closePre: "]",
+          closePost: "]",
+        })
+        .emit("str"),
+    ),
+  ],
+  words: {
+    keywords:
+      "and break do else elseif end for function goto if in local not or repeat return then until while",
+    constants: "true false nil",
+  },
+  comments: { line: "--" },
+  strings: [
+    { quote: '"', escape: "backslash" },
+    { quote: "'", escape: "backslash" },
+  ],
 });
-
-export default luaLang;

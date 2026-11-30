@@ -1,223 +1,149 @@
 import {
-  CCBit,
-  type LangSpec,
+  cs,
+  defineLang,
+  lineSpan,
   lit,
-  nextRuneRule,
-  pat,
-  patRule,
-  type RuleDef,
-  spanToEol,
-  type TokenKey,
-  tr,
-  WS_BYTES,
-} from "../dsl/compat-index.ts";
+  nextRune,
+  p,
+  rule,
+  type SyntaxRule,
+} from "../dsl/index.ts";
+import type { TokenKey } from "../../tools/compiler/ir.ts";
 
-const lang: LangSpec = {
-      name: "md",
-      aliases: ["markdown"],
-      group: "markup",
-      extensions: ["md", "markdown"],
-      tables: [],
-      modes: [
-        {
-          name: "lineStart",
-          newlineTrans: tr.set("lineStart"),
-          defaultTrans: tr.setReconsume("lineAfterIndent"),
-          rules: [
-            patRule(
-              { firstBytes: " `~" },
-              pat.seq(
-                pat.mark("fenceStart"),
-                pat.spanBytes(" ", 0, 3),
-                pat.mark("capStart"),
-                pat.choice(
-                  pat.seq(
-                    pat.spanBytes("`", 3),
-                    pat.mark("fenceEnd"),
-                    pat.notLook(pat.seq(pat.spanNot("\n`"), pat.lit("`"))),
-                  ),
-                  pat.seq(pat.spanBytes("~", 3), pat.mark("fenceEnd")),
-                ),
-                pat.spanBytes(" \t"),
-                pat.mark("langStart"),
-                pat.spanNot(" \t,\n{"),
-                pat.mark("langEnd"),
-                pat.spanNot("\n"),
-                pat.mark("infoEnd"),
-                pat.emit("fenceStart", "fenceEnd", "kwd"),
-                pat.emit("fenceEnd", "infoEnd", "type"),
-                pat.opt(pat.lit("\n")),
-                pat.mark("bodyStart"),
-                pat.scanFenceClose(
-                  "capStart",
-                  "fenceEnd",
-                  3,
-                  "bodyEnd",
-                  "closeEnd",
-                ),
-                pat.embedFirstWord("bodyStart", "bodyEnd", "langStart", "langEnd"),
-                pat.emit("bodyEnd", "closeEnd", "kwd"),
-                pat.opt(pat.lit("\n")),
-              ),
-              { atLineStart: true },
-            ),
-            lit(["   ", "  ", " "], "plain", tr.set("lineAfterIndent")),
-          ],
-        },
-        {
-          name: "lineAfterIndent",
-          newlineTrans: tr.set("lineStart"),
-          defaultTrans: tr.setReconsume("inline"),
-          rules: [
-            spanToEol("#", "section", {
-              repeatPrefix: true,
-              maxRepeat: 6,
-              requireSpaceAfter: true,
-            }),
-            patRule(
-              { firstBytes: "-*_" },
-              pat.token(
-                pat.choice(
-                  ...["-", "*", "_"].map((ch) =>
-                    pat.seq(
-                      pat.lit(ch),
-                      pat.spanBytes(WS_BYTES),
-                      pat.lit(ch),
-                      pat.spanBytes(WS_BYTES),
-                      pat.lit(ch),
-                      pat.spanBytes(ch + WS_BYTES),
-                      pat.atEol(),
-                    ),
-                  ),
-                ),
-                "cmnt",
-              ),
-            ),
-            spanToEol(">", "cmnt"),
-            lit(["-", "*", "+"], "oper", tr.set("inline"), { nextBytes: " " }),
-            patRule(
-              { firstCC: CCBit.Digit },
-              pat.seq(
-                pat.token(
-                  pat.seq(pat.span(CCBit.Digit, undefined, 1), pat.bytes(".)")),
-                  "oper",
-                ),
-                pat.lit(" "),
-              ),
-              { trans: tr.set("inline") },
-            ),
-          ],
-        },
-        {
-          name: "inline",
-          newlineTrans: tr.set("lineStart"),
-          rules: [
-            lit(["\\"], "plain", undefined, { nextBytes: "\n" }),
-            nextRuneRule("\\", "esc"),
-            patRule(
-              { firstBytes: "`" },
-              pat.seq(
-                pat.mark("codeStart"),
-                pat.spanBytes("`", 1),
-                pat.mark("capEnd"),
-                pat.scanInlineClose("codeStart", "capEnd", "codeEnd", "closeEnd"),
-                pat.emit("codeStart", "codeEnd", "str"),
-              ),
-            ),
-            ...(["*", "~"] as const).map((q): RuleDef => {
-              const dd = q + q;
-              const kind: TokenKey = q === "*" ? "kwd" : "del";
-              return patRule(
-                { firstBytes: q },
-                pat.token(
-                  pat.seq(
-                    pat.lit(dd),
-                    pat.choice(
-                      pat.seq(
-                        pat.notLook(pat.lit(dd)),
-                        pat.notCls("\n"),
-                        pat.repeat(
-                          pat.seq(
-                            pat.notLook(pat.choice(pat.lit(dd), pat.lit("\n"))),
-                            pat.notCls(""),
-                          ),
-                        ),
-                        pat.lit(dd),
-                      ),
-                      // Streaming fallback: highlight unclosed **bold / ~~strike to EOL.
-                      pat.seq(pat.notCls(" \t\n" + q), pat.spanNot("\n")),
-                    ),
-                  ),
-                  kind,
-                ),
-              );
-            }),
-            patRule(
-              { firstBytes: "_" },
-              pat.token(
-                pat.seq(
-                  pat.lit("__"),
-                  pat.notLook(pat.bytes(" _\t\n")),
-                  pat.repeat(
-                    pat.seq(
-                      pat.notLook(pat.choice(pat.lit("__"), pat.lit("\n"))),
-                      pat.notCls(""),
-                    ),
-                    1,
-                  ),
-                  pat.lit("__"),
-                  pat.notLook(pat.cls(CCBit.IdentCont)),
-                ),
-                "kwd",
-              ),
-              { prevNot: CCBit.IdentCont },
-            ),
-            patRule(
-              { firstBytes: "*" },
-              pat.token(
-                pat.seq(
-                  pat.lit("*"),
-                  pat.notLook(pat.bytes(" *\t\n")),
-                  pat.spanNot("*\n", 1),
-                  pat.lit("*"),
-                ),
-                "type",
-              ),
-            ),
-            patRule(
-              { firstBytes: "_" },
-              pat.token(
-                pat.seq(
-                  pat.lit("_"),
-                  pat.notLook(pat.bytes(" _\t\n")),
-                  pat.spanNot("_\n", 1),
-                  pat.lit("_"),
-                  pat.notLook(pat.cls(CCBit.IdentCont)),
-                ),
-                "type",
-              ),
-              { prevNot: CCBit.IdentCont },
-            ),
-            patRule(
-              { firstBytes: "![" },
-              pat.seq(
-                pat.token(
-                  pat.seq(
-                    pat.opt(pat.lit("!")),
-                    pat.lit("["),
-                    pat.spanNot("]\n"),
-                    pat.lit("]"),
-                  ),
-                  "func",
-                ),
-                pat.token(pat.lit("("), "punct"),
-                pat.token(pat.spanNot(")\n"), "str"),
-                pat.opt(pat.token(pat.lit(")"), "punct")),
-              ),
-            ),
-          ],
-        },
-      ],
-};
+export default defineLang(
+  {
+    name: "md",
+    aliases: ["markdown"],
+    group: "markup",
+    extensions: ["md", "markdown"],
+  },
+  (g) => {
+    const lineStart = g.mode("lineStart");
+    const lineAfterIndent = g.mode("lineAfterIndent");
+    const inline = g.mode("inline");
 
-export default lang;
+    const mdFence = (ch: "`" | "~") =>
+      p.fenced({
+        indent: p.span(cs.of(" "), { max: 3 }),
+        fence: p.span(cs.of(ch), { min: 3 }),
+        afterFence:
+          ch === "`" ? p.notLook(p.seq(p.span(cs.not("\n`")), "`")) : undefined,
+        info: (lang) =>
+          p.seq(p.span(cs.ws), lang(p.span(cs.not(" \t,\n{"))), p.span(cs.not("\n"))),
+        infoKind: "type",
+        maxLead: 3,
+        fenceKind: "kwd",
+        trailingNewline: true,
+      });
+
+    lineStart
+      .onNewline(g.to(lineStart))
+      .onDefault(g.toReconsume(lineAfterIndent))
+      .rules(
+        rule(mdFence("`"), { atLineStart: true }),
+        rule(mdFence("~"), { atLineStart: true }),
+        lit(["   ", "  ", " "], "plain", { trans: g.to(lineAfterIndent) }),
+      );
+
+    lineAfterIndent
+      .onNewline(g.to(lineStart))
+      .onDefault(g.toReconsume(inline))
+      .rules(
+        lineSpan("#", "section", {
+          repeatPrefix: true,
+          maxRepeat: 6,
+          requireSpaceAfter: true,
+        }),
+        rule(
+          p
+            .choice(
+              ...["-", "*", "_"].map((ch) =>
+                p.seq(
+                  ch,
+                  p.span(cs.ws),
+                  ch,
+                  p.span(cs.ws),
+                  ch,
+                  p.span(cs.ws.union(ch)),
+                  p.atEol(),
+                ),
+              ),
+            )
+            .emit("cmnt"),
+        ),
+        lineSpan(">", "cmnt"),
+        lit(["-", "*", "+"], "oper", { nextIn: cs.of(" "), trans: g.to(inline) }),
+        rule(
+          p.seq(
+            p.seq(p.span(cs.digit, { min: 1 }), p.char(cs.of(".)"))).emit("oper"),
+            " ",
+          ),
+          { trans: g.to(inline) },
+        ),
+      );
+
+    inline.onNewline(g.to(lineStart)).rules(
+      lit("\\", "plain", { nextIn: cs.of("\n") }),
+      nextRune("\\", "esc"),
+      rule(p.inlineDelim({ delim: p.span(cs.of("`"), { min: 1 }), emit: "str" })),
+      ...(["*", "~"] as const).map((q): SyntaxRule => {
+        const dd = q + q;
+        const kind: TokenKey = q === "*" ? "kwd" : "del";
+        return rule(
+          p
+            .seq(
+              dd,
+              p.choice(
+                p.seq(
+                  p.notLook(dd),
+                  p.char(cs.not("\n")),
+                  p.repeat(p.seq(p.notLook(p.choice(dd, "\n")), p.char(cs.any))),
+                  dd,
+                ),
+                // Streaming fallback: highlight unclosed **bold / ~~strike to EOL.
+                p.seq(p.char(cs.not(" \t\n" + q)), p.span(cs.not("\n"))),
+              ),
+            )
+            .emit(kind),
+        );
+      }),
+      rule(
+        p
+          .seq(
+            "__",
+            p.notLook(p.char(cs.of(" _\t\n"))),
+            p.repeat(p.seq(p.notLook(p.choice("__", "\n")), p.char(cs.any)), 1),
+            "__",
+            p.notLook(p.char(cs.identCont)),
+          )
+          .emit("kwd"),
+        { prevNot: cs.identCont },
+      ),
+      rule(
+        p
+          .seq("*", p.notLook(p.char(cs.of(" *\t\n"))), p.span(cs.not("*\n"), { min: 1 }), "*")
+          .emit("type"),
+      ),
+      rule(
+        p
+          .seq(
+            "_",
+            p.notLook(p.char(cs.of(" _\t\n"))),
+            p.span(cs.not("_\n"), { min: 1 }),
+            "_",
+            p.notLook(p.char(cs.identCont)),
+          )
+          .emit("type"),
+        { prevNot: cs.identCont },
+      ),
+      rule(
+        p.seq(
+          p.seq(p.opt("!"), "[", p.span(cs.not("]\n")), "]").emit("func"),
+          p.lit("(").emit("punct"),
+          p.span(cs.not(")\n")).emit("str"),
+          p.opt(p.lit(")").emit("punct")),
+        ),
+      ),
+    );
+  },
+);

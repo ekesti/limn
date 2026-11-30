@@ -1,20 +1,17 @@
-import { codeLang, type LangSpec } from "../dsl/compat-index.ts";
+import { codeLang, cs } from "../dsl/index.ts";
 
-const hclLang: LangSpec = codeLang({
+export default codeLang({
   name: "hcl",
   aliases: ["terraform", "tf"],
   group: "data",
   extensions: ["hcl", "tf"],
-  keywords:
-    "check data dynamic else for if in import locals module moved output provider removed resource terraform variable",
-  types: "any bool list map number object set string tuple",
-  constants: "true false null",
-  lineComments: ["#", "//"],
-  blockComment: ["/*", "*/"],
-  quotes: '"',
-  stringEscapes: true,
-  interpolation: { kind: "dollarBrace", quotes: '"' },
-  identContExtra: "-",
+  words: {
+    keywords:
+      "check data dynamic else for if in import locals module moved output provider removed resource terraform variable",
+    types: "any bool list map number object set string tuple",
+    constants: "true false null",
+    cont: cs.hyphenIdent,
+  },
+  comments: { line: ["#", "//"], block: ["/*", "*/"] },
+  strings: [{ quote: '"', escape: "backslash", interp: "dollarBrace" }],
 });
-
-export default hclLang;

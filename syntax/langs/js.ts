@@ -1,6 +1,6 @@
-import { jsLang, type LangSpec } from "../dsl/compat-index.ts";
+import { jsLang, type SyntaxLang } from "../dsl/index.ts";
 
-const lang: LangSpec = jsLang({
+const lang: SyntaxLang = jsLang({
   name: "js",
   aliases: ["javascript", "mjs", "cjs"],
   extensions: ["js", "mjs", "cjs"],

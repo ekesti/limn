@@ -1,20 +1,18 @@
-import { codeLang, type LangSpec } from "../dsl/compat-index.ts";
+import { codeLang } from "../dsl/index.ts";
 
-const gleamLang: LangSpec = codeLang({
+export default codeLang({
   name: "gleam",
   group: "clike",
   extensions: ["gleam"],
-  keywords:
-    "as assert case const echo else fn if import let opaque panic pub todo type use",
-  types: "BitArray Bool Float Int List Nil Option Result String UtfCodepoint",
-  constants: "True False Ok Error Some None Nil",
-  typeAfterKeywords: "type",
-  lineComments: ["//"],
-  quotes: '"',
-  multilineQuotes: '"',
-  stringEscapes: true,
-  typeAfterArrow: true,
-  prefixIdent: { prefixes: "@" },
+  words: {
+    keywords:
+      "as assert case const echo else fn if import let opaque panic pub todo type use",
+    types: "BitArray Bool Float Int List Nil Option Result String UtfCodepoint",
+    constants: "True False Ok Error Some None Nil",
+    typeAfter: "type",
+    typeAfterArrow: true,
+  },
+  comments: { line: "//" },
+  strings: [{ quote: '"', multiline: true, escape: "backslash" }],
+  sigils: { prefixes: "@" },
 });
-
-export default gleamLang;

@@ -13,7 +13,7 @@ import { p, STRICT_NUM } from "../../../syntax/dsl/pattern.ts";
 import { words } from "../../../syntax/dsl/words.ts";
 import { encodeLang } from "../bytecode/encode.ts";
 import { bytesFromRangeMask, VMOp, VMQuotedEsc, VMWordCheckWhen } from "../ir.ts";
-import { inferFirstMask, isSyntaxLang, lowerLang } from "./index.ts";
+import { inferFirstMask, lowerLang } from "./index.ts";
 
 function maskStr(mask: string): string {
   return [...bytesFromRangeMask(mask)]
@@ -265,7 +265,6 @@ describe("lowerLang + encodeLang integration", () => {
       },
     );
 
-    expect(isSyntaxLang(lang)).toBe(true);
     const ir = lowerLang(lang);
     // `kwds` referenced 3 times must deduplicate to a single WordTable.
     expect(ir.tables.length).toBe(1);

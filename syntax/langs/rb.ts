@@ -1,24 +1,21 @@
 import {
-  afterDotMode,
-  CCBit,
   CODE_OPER,
-  commentEol,
-  identWord,
-  interpStringMode,
-  type LangSpec,
+  cs,
+  defineLang,
+  ident,
+  lineComment,
   lit,
-  type ModeDef,
-  numberRule,
-  pat,
-  patRule,
-  prefixIdent,
-  regexRule,
-  type RuleDef,
-  tr,
-  type TransSpec,
-  typeExpectMode,
-  type WordTransDef,
-} from "../dsl/compat-index.ts";
+  type ModeRef,
+  number,
+  p,
+  regexLiteral,
+  rule,
+  sigilIdent,
+  type SyntaxRule,
+  type SyntaxWordTrans,
+  type Trans,
+  words,
+} from "../dsl/index.ts";
 
 const RUBY_EXPR_KWDS = [
   "return",
@@ -43,139 +40,127 @@ const RUBY_EXPR_KWDS = [
   "raise",
 ] as const;
 
-function buildRubyLang(): LangSpec {
-  const buildRules = (
-    allowRegex: boolean,
-    toExpr: TransSpec | undefined,
-    toVal: TransSpec | undefined,
-    valRetMode: string,
-  ): RuleDef[] => {
-    const wordTrans: WordTransDef[] = [
-      { word: "class", trans: tr.push("typeExpect", valRetMode) },
-      { word: "module", trans: tr.push("typeExpect", valRetMode) },
-      ...RUBY_EXPR_KWDS.map((kw) => ({ word: kw, trans: toExpr ?? tr.stay() })),
-    ];
-    const rules: RuleDef[] = [
-      numberRule({ dotLeading: true, trans: toVal }),
-      patRule(
-        { firstBytes: "=" },
-        pat.token(
-          pat.seq(
-            pat.lit("=begin"),
-            pat.spaceOrEof(),
-            pat.until("\n=end", undefined, { consumeClose: true }),
-            pat.spanNot("\n"),
-          ),
-          "cmnt",
-        ),
-        { atLineStart: true, trans: toVal },
-      ),
-      lit(["::"], "punct", toExpr),
-      prefixIdent(":", {
-        extraContBytes: "?!",
-        prevNot: CCBit.IdentCont,
-        emit: "const",
-        trans: toVal,
-      }),
-    ];
-    if (allowRegex) {
-      rules.push(regexRule("imxouesn", { allowDoubleSlash: true, trans: toVal }));
-    }
-    rules.push(
-      prefixIdent("$", { extraContBytes: "?!", emit: "var", trans: toVal }),
-      prefixIdent("@", { prefix: "@@", extraContBytes: "?!", emit: "var", trans: toVal }),
-      prefixIdent("@", { extraContBytes: "?!", emit: "var", trans: toVal }),
-      commentEol(["#"], { emitTodo: true }),
-      lit(['"'], "str", tr.push("interpStr", valRetMode)),
-      lit(["'"], "str", tr.push("singleStr", valRetMode)),
-      lit(["...", ".."], "punct", toVal),
-      lit(["."], "punct", tr.push("afterDot", valRetMode)),
-      identWord({
-        extraContBytes: "?!",
-        table: 0,
-        callParenSpaces: true,
-        wordTrans,
-        fallbackKind: "plain",
-        trans: toVal,
-      }),
-      numberRule({ trans: toVal }),
-      lit(["(", "[", "{", ",", ";", ":"], "punct", toExpr),
-      lit([")", "]", "}"], "punct", toVal),
-      lit(CODE_OPER, "oper", toExpr),
-    );
-    return rules;
-  };
+const rbTable = words({
+  kwd: "BEGIN END alias and begin break case class def defined? do else elsif end ensure for if in module next not or redo rescue retry return super then undef unless until when while yield require require_relative attr_reader attr_writer attr_accessor include extend prepend raise",
+  const: "true false nil self __FILE__ __LINE__ __ENCODING__",
+});
 
-  const interpPair = (base: string, closeKind: "kwd" | "punct"): ModeDef[] => {
-    const valName = `${base}Val`;
-    const lead = [
-      lit(["{"], "punct", tr.push("interpNested", valName)),
-      lit(["}"], closeKind, tr.pop()),
-    ];
-    return [
-      {
-        name: base,
-        skipSpaces: true,
-        rules: [...lead, ...buildRules(true, undefined, tr.set(valName), valName)],
-      },
-      {
-        name: valName,
-        skipSpaces: true,
-        newlineTrans: tr.set(base),
-        rules: [...lead, ...buildRules(false, tr.set(base), undefined, valName)],
-      },
-    ];
-  };
+const RB_CONT = cs.identCont.union("?!");
 
-  return {
+export default defineLang(
+  {
     name: "rb",
     aliases: ["ruby"],
     group: "scripting",
     extensions: ["rb"],
-    tables: [
-      {
-        groups: [
-          [
-            "kwd",
-            "BEGIN END alias and begin break case class def defined? do else elsif end ensure for if in module next not or redo rescue retry return super then undef unless until when while yield require require_relative attr_reader attr_writer attr_accessor include extend prepend raise",
-          ],
-          ["const", "true false nil self __FILE__ __LINE__ __ENCODING__"],
-        ],
-      },
-    ],
-    modes: [
-      {
-        name: "root",
-        skipSpaces: true,
-        rules: buildRules(true, undefined, tr.set("rootVal"), "rootVal"),
-      },
-      {
-        name: "rootVal",
-        skipSpaces: true,
-        newlineTrans: tr.set("root"),
-        rules: buildRules(false, tr.set("root"), undefined, "rootVal"),
-      },
-      afterDotMode({ extraContBytes: "?!" }),
-      typeExpectMode({ extraContBytes: "?!" }),
-      ...interpPair("interpExpr", "kwd"),
-      ...interpPair("interpNested", "punct"),
-      interpStringMode({
-        name: "interpStr",
-        close: '"',
-        multiline: true,
-        exprOpener: "#{",
-        backslashEscapes: true,
-      }),
-      interpStringMode({
-        name: "singleStr",
-        close: "'",
-        multiline: true,
-        escLits: ["\\'", "\\\\"],
-      }),
-    ],
-  };
-}
+  },
+  (g) => {
+    const root = g.mode("root");
+    const rootVal = g.mode("rootVal");
+    const afterDot = g.afterDot({ cont: RB_CONT });
+    const typeExpect = g.typeExpect({ cont: RB_CONT, table: rbTable });
+    const interpExpr = g.mode("interpExpr");
+    const interpExprVal = g.mode("interpExprVal");
+    const interpNested = g.mode("interpNested");
+    const interpNestedVal = g.mode("interpNestedVal");
+    const interpStr = g.interpString("interpStr", {
+      close: '"',
+      multiline: true,
+      exprOpener: "#{",
+      exprMode: interpExpr,
+      backslashEscapes: true,
+    });
+    const singleStr = g.interpString("singleStr", {
+      close: "'",
+      multiline: true,
+      escLits: ["\\'", "\\\\"],
+    });
 
-const rbLang: LangSpec = buildRubyLang();
+    const buildRules = (
+      allowRegex: boolean,
+      toExpr: Trans | undefined,
+      toVal: Trans | undefined,
+      valRetMode: ModeRef,
+    ): SyntaxRule[] => {
+      const wordTrans: SyntaxWordTrans[] = [
+        { word: "class", trans: g.push(typeExpect, { returnTo: valRetMode }) },
+        { word: "module", trans: g.push(typeExpect, { returnTo: valRetMode }) },
+        ...RUBY_EXPR_KWDS.map((kw) => ({ word: kw, trans: toExpr ?? g.stay() })),
+      ];
+      const rules: SyntaxRule[] = [
+        number({ dotLeading: true, trans: toVal }),
+        rule(
+          p
+            .seq(
+              "=begin",
+              p.spaceOrEof(),
+              p.until("\n=end", { consumeClose: true }),
+              p.span(cs.not("\n")),
+            )
+            .emit("cmnt"),
+          { atLineStart: true, trans: toVal },
+        ),
+        lit("::", "punct", { trans: toExpr }),
+        sigilIdent(":", {
+          cont: RB_CONT,
+          prevNot: cs.identCont,
+          emit: "const",
+          trans: toVal,
+        }),
+      ];
+      if (allowRegex) {
+        rules.push(regexLiteral("imxouesn", { allowDoubleSlash: true, trans: toVal }));
+      }
+      rules.push(
+        sigilIdent("$", { cont: RB_CONT, emit: "var", trans: toVal }),
+        sigilIdent("@@", { cont: RB_CONT, emit: "var", trans: toVal }),
+        sigilIdent("@", { cont: RB_CONT, emit: "var", trans: toVal }),
+        lineComment("#"),
+        lit('"', "str", { trans: g.push(interpStr, { returnTo: valRetMode }) }),
+        lit("'", "str", { trans: g.push(singleStr, { returnTo: valRetMode }) }),
+        lit(["...", ".."], "punct", { trans: toVal }),
+        lit(".", "punct", { trans: g.push(afterDot, { returnTo: valRetMode }) }),
+        ident({
+          cont: RB_CONT,
+          table: rbTable,
+          callParen: true,
+          wordTrans,
+          fallback: "plain",
+          trans: toVal,
+        }),
+        number({ trans: toVal }),
+        lit(["(", "[", "{", ",", ";", ":"], "punct", { trans: toExpr }),
+        lit([")", "]", "}"], "punct", { trans: toVal }),
+        lit(CODE_OPER, "oper", { trans: toExpr }),
+      );
+      return rules;
+    };
 
-export default rbLang;
+    root.skipSpaces().rules(...buildRules(true, undefined, g.to(rootVal), rootVal));
+    rootVal
+      .skipSpaces()
+      .onNewline(g.to(root))
+      .rules(...buildRules(false, g.to(root), undefined, rootVal));
+
+    const wireInterpPair = (
+      base: typeof interpExpr,
+      val: typeof interpExprVal,
+      closeKind: "kwd" | "punct",
+    ) => {
+      const lead = [
+        lit("{", "punct", { trans: g.push(interpNested, { returnTo: val }) }),
+        lit("}", closeKind, { trans: g.pop() }),
+      ];
+      base
+        .skipSpaces()
+        .rules(...lead, ...buildRules(true, undefined, g.to(val), val));
+      val
+        .skipSpaces()
+        .onNewline(g.to(base))
+        .rules(...lead, ...buildRules(false, g.to(base), undefined, val));
+    };
+
+    wireInterpPair(interpExpr, interpExprVal, "kwd");
+    wireInterpPair(interpNested, interpNestedVal, "punct");
+  },
+);

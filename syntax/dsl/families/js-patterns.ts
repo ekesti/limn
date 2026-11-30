@@ -1,79 +1,77 @@
-import { CCBit } from "../compat.ts";
-import { pat, type PatNode, WS_BYTES } from "../pat.ts";
+import { cs } from "../charset.ts";
+import { p, type Pattern } from "../pattern.ts";
 
-// Declarative lookahead patterns (zero JS-specific code in VM!).
-export const jsPropColonPat: PatNode = pat.choice(
-  pat.seq(pat.lit(":"), pat.notLook(pat.lit(":"))),
-  pat.lit("?:"),
+const JS_IDENT_START = cs.identStart.union("$");
+const JS_IDENT_CONT = cs.identCont.union("$");
+
+// Declarative lookahead patterns (FIRST guard masks are inferred automatically).
+export const jsPropColonPat: Pattern = p.choice(
+  p.seq(":", p.notLook(":")),
+  "?:",
 );
 
-export const jsOptCallPat: PatNode = pat.seq(
-  pat.lit("?."),
-  pat.spanBytes(WS_BYTES),
-  pat.lit("("),
+export const jsOptCallPat: Pattern = p.seq("?.", p.span(cs.ws), "(");
+
+export const jsCallParenPat: Pattern = p.choice("(", jsOptCallPat);
+
+const jsRetTypeAtom: Pattern = p.choice(
+  p.seq("(", p.balanced("(", ")", { skipCode: true })),
+  p.seq("[", p.balanced("[", "]", { skipCode: true })),
+  p.seq("{", p.balanced("{", "}", { skipCode: true })),
+  p.seq("<", p.balanced("<", ">", { skipCode: true, stop: cs.of("\n;{") })),
+  p.seq(p.notLook("=>"), p.char(cs.not("\n;,)"))),
 );
 
-export const jsCallParenPat: PatNode = pat.choice(pat.lit("("), jsOptCallPat);
-
-const jsRetTypeAtom: PatNode = pat.choice(
-  pat.seq(pat.lit("("), pat.balanced("(", ")", { skipCode: true })),
-  pat.seq(pat.lit("["), pat.balanced("[", "]", { skipCode: true })),
-  pat.seq(pat.lit("{"), pat.balanced("{", "}", { skipCode: true })),
-  pat.seq(
-    pat.lit("<"),
-    pat.balanced("<", ">", { skipCode: true, stopBytes: "\n;{" }),
-  ),
-  pat.seq(pat.notLook(pat.lit("=>")), pat.notCls("\n;,)")),
+const jsArrowTail: Pattern = p.choice(
+  "=>",
+  p.seq(":", p.repeat(jsRetTypeAtom), "=>"),
 );
 
-const jsArrowTail: PatNode = pat.choice(
-  pat.lit("=>"),
-  pat.seq(pat.lit(":"), pat.repeat(jsRetTypeAtom), pat.lit("=>")),
-);
-
-const jsParenArrowPat: PatNode = pat.seq(
-  pat.lit("("),
-  pat.balanced("(", ")", { skipCode: true, stopBytes: ";" }),
-  pat.spanBytes(WS_BYTES),
+const jsParenArrowPat: Pattern = p.seq(
+  "(",
+  p.balanced("(", ")", { skipCode: true, stop: cs.of(";") }),
+  p.span(cs.ws),
   jsArrowTail,
 );
 
-const jsGenericArrowPat: PatNode = pat.seq(
-  pat.lit("<"),
-  pat.balanced("<", ">", { skipCode: true, stopBytes: "\n;{" }),
-  pat.spanBytes(WS_BYTES),
+const jsGenericArrowPat: Pattern = p.seq(
+  "<",
+  p.balanced("<", ">", { skipCode: true, stop: cs.of("\n;{") }),
+  p.span(cs.ws),
   jsParenArrowPat,
 );
 
-const jsFuncKwPat: PatNode = pat.seq(
-  pat.lit("function"),
-  pat.notLook(pat.cls(CCBit.IdentCont, "$")),
+const jsFuncKwPat: Pattern = p.seq(
+  "function",
+  p.notLook(p.char(JS_IDENT_CONT)),
 );
 
-const jsIdentArrowPat: PatNode = pat.seq(
-  pat.cls(CCBit.IdentStart, "$"),
-  pat.span(CCBit.IdentCont, "$"),
-  pat.spanBytes(WS_BYTES),
-  pat.lit("=>"),
+const jsIdentArrowPat: Pattern = p.seq(
+  p.char(JS_IDENT_START),
+  p.span(JS_IDENT_CONT),
+  p.span(cs.ws),
+  "=>",
 );
 
-const jsIdentRhsPat: PatNode = pat.choice(
+const jsIdentRhsPat: Pattern = p.choice(
   jsFuncKwPat,
-  pat.seq(
-    pat.lit("async"),
-    pat.notLook(pat.cls(CCBit.IdentCont, "$")),
-    pat.spanBytes(WS_BYTES, 1),
-    pat.choice(jsParenArrowPat, jsGenericArrowPat, jsFuncKwPat, jsIdentArrowPat),
+  p.seq(
+    "async",
+    p.notLook(p.char(JS_IDENT_CONT)),
+    p.span(cs.ws, { min: 1 }),
+    p.choice(jsParenArrowPat, jsGenericArrowPat, jsFuncKwPat, jsIdentArrowPat),
   ),
   jsIdentArrowPat,
 );
 
-const jsFuncRhsPat: PatNode = pat.seq(
-  pat.setLimit(256),
-  pat.lit("="),
-  pat.spanBytes(WS_BYTES),
-  pat.look(pat.cls(CCBit.IdentStart, "$(<")),
-  pat.choice(jsParenArrowPat, jsGenericArrowPat, jsIdentRhsPat),
+const jsFuncRhsPat: Pattern = p.limit(
+  256,
+  p.seq(
+    "=",
+    p.span(cs.ws),
+    p.look(p.char(JS_IDENT_START.union("(<"))),
+    p.choice(jsParenArrowPat, jsGenericArrowPat, jsIdentRhsPat),
+  ),
 );
 
-export const jsAfterIdentPat: PatNode = pat.choice(jsOptCallPat, jsFuncRhsPat);
+export const jsAfterIdentPat: Pattern = p.choice(jsOptCallPat, jsFuncRhsPat);

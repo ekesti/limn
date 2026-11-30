@@ -123,20 +123,6 @@ export type TransSpec =
   | { readonly op: "popReconsume" }
   | { readonly op: "setReconsume"; readonly mode: string };
 
-export const tr = {
-  stay: (): TransSpec => ({ op: "stay" }),
-  set: (mode: string): TransSpec => ({ op: "set", mode }),
-  push: (mode: string, retMode?: string): TransSpec => ({
-    op: "push",
-    mode,
-    retMode,
-  }),
-  pop: (mode?: string): TransSpec => ({ op: "pop", mode }),
-  reset: (mode: string): TransSpec => ({ op: "reset", mode }),
-  popReconsume: (): TransSpec => ({ op: "popReconsume" }),
-  setReconsume: (mode: string): TransSpec => ({ op: "setReconsume", mode }),
-} as const;
-
 export enum VMOp {
   Lit = 0,
   Word = 1,

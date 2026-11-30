@@ -23,16 +23,6 @@ import {
 } from "../ir.ts";
 import { inferFirstMask } from "./first.ts";
 
-/** Type guard distinguishing v2 `SyntaxLang` from legacy Backend `LangSpec`. */
-export function isSyntaxLang(spec: unknown): spec is SyntaxLang {
-  return (
-    typeof spec === "object" &&
-    spec !== null &&
-    "__syntaxV2" in spec &&
-    (spec as { __syntaxV2?: unknown }).__syntaxV2 === true
-  );
-}
-
 interface LowerCtx {
   readonly langName: string;
   readonly modeNames: ReadonlySet<string>;

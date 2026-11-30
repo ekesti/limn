@@ -1,69 +1,57 @@
 import {
-  CCBit,
-  commentEol,
-  type LangSpec,
+  cs,
+  defineLang,
+  lineComment,
   lit,
-  nextRuneRule,
-  patRule,
-  prefixAlpha,
-  SIMPLE_FLOAT_PAT,
-  tr,
-} from "../dsl/compat-index.ts";
+  nextRune,
+  rule,
+  sigil,
+  SIMPLE_FLOAT,
+  words,
+} from "../dsl/index.ts";
+
+const texTable = words({
+  section:
+    "part chapter section subsection subsubsection paragraph subparagraph title",
+  kwd: "documentclass documentstyle usepackage begin end newcommand renewcommand providecommand def let input include if else fi item label ref eqref pageref cite footnote caption author date maketitle",
+});
 
 const texMathShared = [
-  commentEol(["%"], { emitTodo: true }),
-  prefixAlpha("\\", { emit: "func" }),
-  nextRuneRule("\\", "esc"),
-  patRule({ firstCC: CCBit.Digit }, SIMPLE_FLOAT_PAT),
+  lineComment("%"),
+  sigil("\\", { start: cs.alpha, cont: cs.alpha, emit: "func" }),
+  nextRune("\\", "esc"),
+  rule(SIMPLE_FLOAT.emit("num")),
   lit(["{", "}", "[", "]", "(", ")"], "punct"),
   lit(["^", "_", "+", "-", "=", "<", ">", "*", "/", "&", "|", "!"], "oper"),
 ] as const;
 
-const texSpec: LangSpec = {
-  name: "tex",
-  aliases: ["latex"],
-  group: "markup",
-  extensions: ["tex", "latex"],
-  tables: [
-    {
-      groups: [
-        [
-          "section",
-          "part chapter section subsection subsubsection paragraph subparagraph title",
-        ],
-        [
-          "kwd",
-          "documentclass documentstyle usepackage begin end newcommand renewcommand providecommand def let input include if else fi item label ref eqref pageref cite footnote caption author date maketitle",
-        ],
-      ],
-    },
-  ],
-  modes: [
-    {
-      name: "text",
-      rules: [
-        commentEol(["%"], { emitTodo: true }),
-        prefixAlpha("\\", { emit: "func", table: 0 }),
-        nextRuneRule("\\", "esc"),
-        lit(["$$"], "kwd", tr.push("mathDisplay")),
-        lit(["$"], "kwd", tr.push("mathInline")),
-        lit(["{", "}", "[", "]", "(", ")"], "punct"),
-        lit(["&"], "oper"),
-        patRule({ firstCC: CCBit.Digit }, SIMPLE_FLOAT_PAT, {
-          prevNot: CCBit.IdentCont,
-        }),
-      ],
-    },
-    {
-      name: "mathInline",
-      newlineTrans: tr.pop("text"),
-      rules: [lit(["$"], "kwd", tr.pop("text")), ...texMathShared],
-    },
-    {
-      name: "mathDisplay",
-      rules: [lit(["$$"], "kwd", tr.pop("text")), ...texMathShared],
-    },
-  ],
-};
+export default defineLang(
+  {
+    name: "tex",
+    aliases: ["latex"],
+    group: "markup",
+    extensions: ["tex", "latex"],
+  },
+  (g) => {
+    const text = g.mode("text");
+    const mathInline = g.mode("mathInline");
+    const mathDisplay = g.mode("mathDisplay");
 
-export default texSpec;
+    text.rules(
+      lineComment("%"),
+      sigil("\\", { start: cs.alpha, cont: cs.alpha, emit: "func", table: texTable }),
+      nextRune("\\", "esc"),
+      lit("$$", "kwd", { trans: g.push(mathDisplay) }),
+      lit("$", "kwd", { trans: g.push(mathInline) }),
+      lit(["{", "}", "[", "]", "(", ")"], "punct"),
+      lit("&", "oper"),
+      rule(SIMPLE_FLOAT.emit("num"), { prevNot: cs.identCont }),
+    );
+
+    mathInline
+      .onNewline(g.pop(text))
+      .rules(lit("$", "kwd", { trans: g.pop(text) }), ...texMathShared);
+
+    mathDisplay.rules(lit("$$", "kwd", { trans: g.pop(text) }), ...texMathShared);
+  },
+);

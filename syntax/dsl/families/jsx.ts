@@ -1,110 +1,107 @@
-import { delimEmbed } from "../helpers/embed.ts";
+import { cs } from "../charset.ts";
 import {
-  CCBit,
+  delimEmbed,
+  type GrammarBuilder,
+  ident,
   lit,
-  type ModeDef,
-  quoted,
-  type RuleDef,
-  tr,
-  type TransSpec,
-  word,
-} from "../compat.ts";
-import { ASCII_LOWER, ASCII_UPPER } from "../pat.ts";
+  type ModeRef,
+  string,
+  type SyntaxRule,
+  type Trans,
+} from "../lang.ts";
 
-export const JSX_TAG_START = ASCII_UPPER + ASCII_LOWER + "_$";
+export const JSX_TAG_START = cs.alpha.union("_$");
+const JSX_TAG_LOWER = cs.lower.union("_$", cs.nonAscii);
+const JSX_TAG_CONT = cs.identCont.union(".-");
+const JSX_ATTR_SET = cs.identCont.union("-:");
 
-function jsxBraceEmbed(target: string, trans?: TransSpec): RuleDef {
-  return delimEmbed({ open: "{", close: "}", direct: target, trans });
+function jsxBraceEmbed(target: string, tr?: Trans): SyntaxRule {
+  return delimEmbed({ open: "{", close: "}", direct: target, trans: tr });
 }
 
-export function buildJsxModes(langName: string): ModeDef[] {
-  return [
-    {
-      name: "jsxCloseTag",
-      defaultTrans: tr.popReconsume(),
-      rules: [
-        word(0, CCBit.IdentCont, {
-          extraStartBytes: ASCII_UPPER,
-          extraContBytes: ".-",
-          fallbackKind: "type",
-          trans: tr.set("jsxCloseEnd"),
-        }),
-        word(CCBit.Under | CCBit.NonASCII, CCBit.IdentCont, {
-          extraStartBytes: ASCII_LOWER + "$",
-          extraContBytes: ".-",
-          fallbackKind: "var",
-          trans: tr.set("jsxCloseEnd"),
-        }),
-      ],
-    },
-    {
-      name: "jsxCloseEnd",
-      skipSpaces: true,
-      defaultTrans: tr.popReconsume(),
-      rules: [lit([">"], "punct", tr.pop())],
-    },
-    {
-      name: "jsxOpenTag",
-      defaultTrans: tr.popReconsume(),
-      rules: [
-        word(0, CCBit.IdentCont, {
-          extraStartBytes: ASCII_UPPER,
-          extraContBytes: ".-",
-          fallbackKind: "type",
-          trans: tr.set("jsxAttrs"),
-        }),
-        word(CCBit.Under | CCBit.NonASCII, CCBit.IdentCont, {
-          extraStartBytes: ASCII_LOWER + "$",
-          extraContBytes: ".-",
-          fallbackKind: "var",
-          trans: tr.set("jsxAttrs"),
-        }),
-      ],
-    },
-    {
-      name: "jsxAttrs",
-      skipSpaces: true,
-      rules: [
-        lit(["/>"], "punct", tr.pop()),
-        lit([">"], "punct", tr.set("jsxBody")),
-        jsxBraceEmbed(langName),
-        word(CCBit.IdentCont, CCBit.IdentCont, {
-          extraStartBytes: "-:",
-          extraContBytes: "-:",
-          fallbackKind: "prop",
-          trans: tr.set("jsxAttrEq"),
-        }),
-      ],
-    },
-    {
-      name: "jsxBody",
-      rules: [
-        lit(["<>"], "punct", tr.push("jsxBody")),
-        lit(["</>"], "punct", tr.pop()),
-        lit(["</"], "punct", tr.set("jsxCloseTag"), {
-          nextBytes: JSX_TAG_START,
-        }),
-        lit(["<"], "punct", tr.push("jsxOpenTag"), {
-          nextBytes: JSX_TAG_START,
-        }),
-        jsxBraceEmbed(langName),
-      ],
-    },
-    {
-      name: "jsxAttrEq",
-      skipSpaces: true,
-      defaultTrans: tr.setReconsume("jsxAttrs"),
-      rules: [lit(["="], "oper", tr.set("jsxAttrVal"))],
-    },
-    {
-      name: "jsxAttrVal",
-      skipSpaces: true,
-      defaultTrans: tr.setReconsume("jsxAttrs"),
-      rules: [
-        quoted('"', { emit: "str", multiline: true, trans: tr.set("jsxAttrs") }),
-        quoted("'", { emit: "str", multiline: true, trans: tr.set("jsxAttrs") }),
-        jsxBraceEmbed(langName, tr.set("jsxAttrs")),
-      ],
-    },
-  ];
+export interface JsxModes {
+  readonly jsxBody: ModeRef;
+  readonly jsxOpenTag: ModeRef;
+  readonly jsxCloseTag: ModeRef;
+}
+
+export function addJsxModes(g: GrammarBuilder, langName: string): JsxModes {
+  const jsxCloseTag = g.mode("jsxCloseTag");
+  const jsxCloseEnd = g.mode("jsxCloseEnd");
+  const jsxOpenTag = g.mode("jsxOpenTag");
+  const jsxAttrs = g.mode("jsxAttrs");
+  const jsxBody = g.mode("jsxBody");
+  const jsxAttrEq = g.mode("jsxAttrEq");
+  const jsxAttrVal = g.mode("jsxAttrVal");
+
+  jsxCloseTag.onDefault(g.popReconsume()).rules(
+    ident({
+      start: cs.upper,
+      cont: JSX_TAG_CONT,
+      fallback: "type",
+      trans: g.to(jsxCloseEnd),
+    }),
+    ident({
+      start: JSX_TAG_LOWER,
+      cont: JSX_TAG_CONT,
+      fallback: "var",
+      trans: g.to(jsxCloseEnd),
+    }),
+  );
+
+  jsxCloseEnd
+    .skipSpaces()
+    .onDefault(g.popReconsume())
+    .rules(lit(">", "punct", { trans: g.pop() }));
+
+  jsxOpenTag.onDefault(g.popReconsume()).rules(
+    ident({
+      start: cs.upper,
+      cont: JSX_TAG_CONT,
+      fallback: "type",
+      trans: g.to(jsxAttrs),
+    }),
+    ident({
+      start: JSX_TAG_LOWER,
+      cont: JSX_TAG_CONT,
+      fallback: "var",
+      trans: g.to(jsxAttrs),
+    }),
+  );
+
+  jsxAttrs.skipSpaces().rules(
+    lit("/>", "punct", { trans: g.pop() }),
+    lit(">", "punct", { trans: g.to(jsxBody) }),
+    jsxBraceEmbed(langName),
+    ident({
+      start: JSX_ATTR_SET,
+      cont: JSX_ATTR_SET,
+      fallback: "prop",
+      trans: g.to(jsxAttrEq),
+    }),
+  );
+
+  jsxBody.rules(
+    lit("<>", "punct", { trans: g.push(jsxBody) }),
+    lit("</>", "punct", { trans: g.pop() }),
+    lit("</", "punct", { nextIn: JSX_TAG_START, trans: g.to(jsxCloseTag) }),
+    lit("<", "punct", { nextIn: JSX_TAG_START, trans: g.push(jsxOpenTag) }),
+    jsxBraceEmbed(langName),
+  );
+
+  jsxAttrEq
+    .skipSpaces()
+    .onDefault(g.toReconsume(jsxAttrs))
+    .rules(lit("=", "oper", { trans: g.to(jsxAttrVal) }));
+
+  jsxAttrVal
+    .skipSpaces()
+    .onDefault(g.toReconsume(jsxAttrs))
+    .rules(
+      string('"', { escape: "backslash-skip", multiline: true, trans: g.to(jsxAttrs) }),
+      string("'", { escape: "backslash-skip", multiline: true, trans: g.to(jsxAttrs) }),
+      jsxBraceEmbed(langName, g.to(jsxAttrs)),
+    );
+
+  return { jsxBody, jsxOpenTag, jsxCloseTag };
 }
