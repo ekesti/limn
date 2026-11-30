@@ -29,6 +29,13 @@ coverage.*
 /bench/js/bun.lock
 /bench/js/package-lock.json
 
+# detect trainer
+/tools/detect/.venv/
+/tools/detect/data/
+/tools/detect/artifacts/
+/tools/detect/scorer/scorer
+/tools/detect/**/__pycache__/
+
 # local
 /.direnv/
 /.devenv/

@@ -1,0 +1,291 @@
+"""Strictly repo-disjoint dataset builder and Go highlight-equivalence scorer runner."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import random
+import shutil
+import struct
+import subprocess
+from collections import defaultdict
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from .paths import CONFIG_PATH, PROCESSED_DIR, RAW_DIR, REPO_ROOT, ROOT, SCORER_BIN, load_languages
+
+MAX_BYTES = 4096
+
+
+def load_jsonl(path: Path) -> list[dict[str, Any]]:
+    with path.open("r", encoding="utf-8") as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def load_equiv_u8(path: Path) -> np.ndarray:
+    raw = path.read_bytes()
+    n, l = struct.unpack("<II", raw[:8])
+    return np.frombuffer(raw, dtype=np.uint8, offset=8).reshape(n, l)
+
+
+def _norm_hash(text: str) -> str:
+    s = "\n".join(line.rstrip() for line in text[:2048].splitlines()).strip()
+    return hashlib.sha1(s.encode("utf-8", errors="ignore")).hexdigest()[:16]
+
+
+def _is_license_boilerplate(chunk: str) -> bool:
+    low = chunk.lower()
+    return (
+        "licensed to the apache software foundation" in low
+        or "permission is hereby granted, free of charge" in low
+        or "contributor license agreements" in low
+        or "distributed under the license is distributed on an" in low
+    )
+
+
+def _slice_text(text: str, rng: random.Random, kind: str, min_full: int = 15, lang: str = "") -> str | None:
+    lines = text.splitlines()
+    if kind == "full":
+        out = text[:MAX_BYTES]
+        return out if len(out.strip()) >= min_full else None
+    if kind == "med":
+        if len(lines) < 12:
+            return None
+        win = rng.randint(10, min(32, len(lines)))
+        lo = min(max(1, len(lines) // 6), max(0, len(lines) - win))
+        hi = max(lo, len(lines) - win)
+        start = rng.randint(lo, hi)
+        chunk = "\n".join(lines[start : start + win])[:MAX_BYTES]
+        if len(chunk.strip()) < 60 or (lang != "plain" and _is_license_boilerplate(chunk)):
+            return None
+        return chunk
+    if kind == "short":
+        if lang == "plain":
+            non_empty = [ln.strip() for ln in lines if len(ln.strip()) >= 24]
+            if non_empty and rng.random() < 0.45:
+                line = rng.choice(non_empty)
+                dot = line.find(". ")
+                if 20 <= dot <= 160:
+                    return line[: dot + 1]
+                return line[:180]
+        if len(lines) < 2:
+            return None
+        win = 1 if rng.random() < 0.25 else rng.randint(2, min(8, len(lines)))
+        for _ in range(4):
+            start = rng.randint(0, max(0, len(lines) - win))
+            chunk = "\n".join(lines[start : start + win])[:MAX_BYTES]
+            stripped = chunk.strip()
+            if len(stripped) < 20 or sum(1 for c in stripped if c.isalnum()) < 6:
+                continue
+            if lang != "plain" and _is_license_boilerplate(stripped):
+                continue
+            return chunk
+        return None
+    return None
+
+
+def _assign_repo_splits(
+    by_repo: dict[str, list[dict[str, Any]]],
+    rng: random.Random,
+    val_frac: float,
+    test_frac: float,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    repos = list(by_repo.items())
+    rng.shuffle(repos)
+    total = sum(len(v) for _, v in repos)
+    tgt_val = max(1, int(round(total * val_frac)))
+    tgt_test = max(1, int(round(total * test_frac)))
+
+    if len(repos) < 3:
+        all_rows = [r for _, rows in repos for r in rows]
+        rng.shuffle(all_rows)
+        nv = max(1, int(round(len(all_rows) * val_frac)))
+        nt = max(1, int(round(len(all_rows) * test_frac)))
+        return all_rows[nv + nt :], all_rows[:nv], all_rows[nv : nv + nt]
+
+    tr: list[dict[str, Any]] = []
+    va: list[dict[str, Any]] = []
+    te: list[dict[str, Any]] = []
+    for _, rows in repos:
+        if len(te) < tgt_test and (len(te) + len(rows) <= tgt_test * 1.4 or len(te) == 0):
+            te.extend(rows)
+        elif len(va) < tgt_val and (len(va) + len(rows) <= tgt_val * 1.4 or len(va) == 0):
+            va.extend(rows)
+        else:
+            tr.extend(rows)
+
+    if not tr:
+        if len(va) > len(te):
+            tr, va = va, tr
+        else:
+            tr, te = te, tr
+    return tr, va, te
+
+
+def _expand_split(
+    raw_rows: list[dict[str, Any]],
+    rng: random.Random,
+    max_raw: int,
+    med_ratio: float,
+    short_ratio: float,
+) -> list[dict[str, Any]]:
+    rows = list(raw_rows)
+    rng.shuffle(rows)
+    rows = rows[:max_raw]
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        lang = r["lang"]
+        repo = r["repo"]
+        src = r.get("source", "hf")
+        full = _slice_text(r["text"], rng, "full", min_full=8 if lang == "regex" else 15, lang=lang)
+        if full is None:
+            continue
+        out.append({"lang": lang, "repo": repo, "regime": "full", "source": src, "text": full})
+        if rng.random() < med_ratio:
+            m = _slice_text(r["text"], rng, "med", lang=lang)
+            if m is not None:
+                out.append({"lang": lang, "repo": repo, "regime": "med", "source": src, "text": m})
+        if rng.random() < short_ratio:
+            s = _slice_text(r["text"], rng, "short", lang=lang)
+            if s is not None:
+                out.append({"lang": lang, "repo": repo, "regime": "short", "source": src, "text": s})
+    return out
+
+
+def build_splits(
+    *,
+    max_per_lang: int = 1200,
+    val_frac: float = 0.12,
+    test_frac: float = 0.18,
+    seed: int = 42,
+    quiet: bool = False,
+) -> dict[str, int]:
+    """Build strictly repo-disjoint train/val/test JSONL files from data/raw/*.jsonl."""
+    rng = random.Random(seed)
+    langs = load_languages()
+    PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
+
+    by_lang_repo: dict[str, dict[str, list[dict[str, Any]]]] = {l: defaultdict(list) for l in langs}
+    seen_global: set[str] = set()
+
+    for p in sorted(RAW_DIR.glob("*.jsonl")):
+        with p.open("r", encoding="utf-8") as f:
+            for line in f:
+                if not line.strip():
+                    continue
+                r = json.loads(line)
+                lang = r["lang"]
+                if lang not in by_lang_repo:
+                    continue
+                h = _norm_hash(r["text"])
+                if h in seen_global:
+                    continue
+                seen_global.add(h)
+                by_lang_repo[lang][r["repo"]].append(r)
+
+    train_all: list[dict[str, Any]] = []
+    val_all: list[dict[str, Any]] = []
+    test_all: list[dict[str, Any]] = []
+    missing: list[str] = []
+
+    if not quiet:
+        print(f"{'Lang':12s} {'Repos':>5s} {'Raw':>6s} | {'Train':>6s} {'Val':>5s} {'Test':>5s}")
+        print("-" * 52)
+
+    for lang in langs:
+        repos_map = by_lang_repo[lang]
+        raw_total = sum(len(v) for v in repos_map.values())
+        if raw_total == 0:
+            missing.append(lang)
+            if not quiet:
+                print(f"{lang:12s} {0:5d} {0:6d} | MISSING!")
+            continue
+
+        tr_raw, va_raw, te_raw = _assign_repo_splits(repos_map, rng, val_frac, test_frac)
+        if len(repos_map) >= 3:
+            tr_r = {r["repo"] for r in tr_raw}
+            va_r = {r["repo"] for r in va_raw}
+            te_r = {r["repo"] for r in te_raw}
+            assert tr_r.isdisjoint(te_r), f"repo leak train/test in {lang}"
+            assert va_r.isdisjoint(te_r), f"repo leak val/test in {lang}"
+            assert tr_r.isdisjoint(va_r), f"repo leak train/val in {lang}"
+
+        cap_tr = int(max_per_lang * (1.0 - val_frac - test_frac))
+        cap_va = max(40, int(max_per_lang * val_frac))
+        cap_te = max(60, int(max_per_lang * test_frac))
+        med_r = 0.0 if lang == "regex" else 0.55
+        short_r = 0.0 if lang == "regex" else 0.45
+
+        tr_exp = _expand_split(tr_raw, rng, cap_tr, med_r, short_r)
+        va_exp = _expand_split(va_raw, rng, cap_va, med_r, short_r)
+        te_exp = _expand_split(te_raw, rng, cap_te, med_r, short_r)
+
+        train_all.extend(tr_exp)
+        val_all.extend(va_exp)
+        test_all.extend(te_exp)
+        if not quiet:
+            print(f"{lang:12s} {len(repos_map):5d} {raw_total:6d} | {len(tr_exp):6d} {len(va_exp):5d} {len(te_exp):5d}")
+
+    rng.shuffle(train_all)
+    rng.shuffle(val_all)
+    rng.shuffle(test_all)
+
+    for name, rows in [("train", train_all), ("val", val_all), ("test", test_all)]:
+        out_p = PROCESSED_DIR / f"{name}.jsonl"
+        with out_p.open("w", encoding="utf-8") as f:
+            for r in rows:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+
+    print(
+        f"Dataset splits -> train={len(train_all)}, val={len(val_all)}, test={len(test_all)} "
+        f"(total={len(train_all) + len(val_all) + len(test_all)}, langs={len(langs) - len(missing)}/{len(langs)})"
+    )
+    if missing:
+        print("WARNING: missing languages:", missing)
+    return {"train": len(train_all), "val": len(val_all), "test": len(test_all)}
+
+
+def run_repo_cmd(cwd: Path, cmd: str, env: dict[str, str] | None = None) -> None:
+    """Run a toolchain command directly if `go` and `bun` are on PATH, else via devenv shell."""
+    full_env = {**os.environ, **(env or {})}
+    if shutil.which("go") and shutil.which("bun"):
+        subprocess.run(["bash", "-c", cmd], cwd=cwd, env=full_env, check=True)
+        return
+    if shutil.which("devenv"):
+        wrapped = f"cd {cwd} && {cmd}"
+        subprocess.run(["devenv", "shell", "--", "bash", "-c", wrapped], cwd=REPO_ROOT, env=full_env, check=True)
+        return
+    subprocess.run(["bash", "-c", cmd], cwd=cwd, env=full_env, check=True)
+
+
+def rebuild_scorer() -> None:
+    """Build tools/detect/scorer/scorer against the checked-out limn Go module."""
+    run_repo_cmd(ROOT, f"go build -o {SCORER_BIN} ./scorer")
+
+
+def list_limn_languages() -> list[str]:
+    """Return canonical sorted language names registered in limn's Go lang.All()."""
+    rebuild_scorer()
+    out = subprocess.check_output([str(SCORER_BIN), "-list-langs"], text=True)
+    return sorted(json.loads(out))
+
+
+def run_scorer(workers: int = 16) -> None:
+    """Compute exact highlight-equivalence matrices across train/val/test."""
+    print("Building Go highlight scorer...")
+    rebuild_scorer()
+
+    for split in ("val", "test", "train"):
+        subprocess.run(
+            [
+                str(SCORER_BIN),
+                "-in", str(PROCESSED_DIR / f"{split}.jsonl"),
+                "-langs", str(CONFIG_PATH),
+                "-out-equiv", str(PROCESSED_DIR / f"{split}_equiv.u8"),
+                "-workers", str(workers),
+            ],
+            check=True,
+        )
