@@ -39,11 +39,11 @@ type Spec struct {
 	Aliases   []string
 	StartMode uint8
 	Tables    []WordTableSpec
-	Strings []string
-	Masks   []string
-	Embeds  []func() *limn.Grammar
-	PatCode []byte
-	Code    []byte
+	Strings   []string
+	Masks     []string
+	Embeds    []func() *limn.Grammar
+	PatCode   []byte
+	Code      []byte
 }
 
 const (
@@ -56,28 +56,28 @@ const (
 )
 
 const (
-	patOpRet           uint8 = 0
-	patOpLit           uint8 = 1
-	patOpLitFold       uint8 = 2
-	patOpClass         uint8 = 3
-	patOpNotClass      uint8 = 4
-	patOpSpan          uint8 = 5
-	patOpSpanNot       uint8 = 6
-	patOpAnyUtf8       uint8 = 7
-	patOpAssert        uint8 = 8
-	patOpChoice        uint8 = 9
-	patOpCommit        uint8 = 10
-	patOpJump          uint8 = 11
-	patOpLook          uint8 = 12
-	patOpMark          uint8 = 13
-	patOpEmit          uint8 = 14
-	patOpEmbed         uint8 = 15
-	patOpBalanced      uint8 = 16
-	patOpUntil         uint8 = 17
-	patOpCapRun        uint8 = 18
-	patOpScanCapClose  uint8 = 19
-	patOpLineContLimit uint8 = 20
-	patOpSetLimit      uint8 = 21
+	patOpRet             uint8 = 0
+	patOpLit             uint8 = 1
+	patOpLitFold         uint8 = 2
+	patOpClass           uint8 = 3
+	patOpNotClass        uint8 = 4
+	patOpSpan            uint8 = 5
+	patOpSpanNot         uint8 = 6
+	patOpAnyUtf8         uint8 = 7
+	patOpAssert          uint8 = 8
+	patOpChoice          uint8 = 9
+	patOpCommit          uint8 = 10
+	patOpJump            uint8 = 11
+	patOpLook            uint8 = 12
+	patOpMark            uint8 = 13
+	patOpEmit            uint8 = 14
+	patOpEmbed           uint8 = 15
+	patOpBalanced        uint8 = 16
+	patOpUntil           uint8 = 17
+	patOpCapRun          uint8 = 18
+	patOpScanCapClose    uint8 = 19
+	patOpLineContLimit   uint8 = 20
+	patOpSetLimit        uint8 = 21
 	patOpTableHas        uint8 = 22
 	patOpStdNum          uint8 = 23
 	patOpSkipToLimit     uint8 = 24
