@@ -330,7 +330,11 @@ fn score_detect(b: &[u8], s: &mut Scorer) {
                     j += 1;
                 }
                 if j > i {
-                    s.add_prefixed(b"LP:", &b[i..j]);
+                    if j < rle && (b[j] == b' ' || b[j] == b'\t') {
+                        s.add_prefixed_suffix(b"LP:", &b[i..j], b" ");
+                    } else {
+                        s.add_prefixed(b"LP:", &b[i..j]);
+                    }
                     if i == line_start_pos && (c0 == b'+' || c0 == b'-') && j - i == 1 {
                         col0_pm_lines += 1;
                     }

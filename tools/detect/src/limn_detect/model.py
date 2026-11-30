@@ -253,6 +253,7 @@ def _qat_finetune(
     *,
     alpha: float = 0.60,
     gamma: float = 6.0,
+    cost_margin: float = 0.50,
     wd: float = 0.035,
     bwd: float = 0.005,
     feat_drop: float = 0.22,
@@ -280,11 +281,14 @@ def _qat_finetune(
     sample_w = cls_w[y_tr].astype(np.float32) * reg_mult
 
     plain_id = langs.index("plain") if "plain" in langs else -1
-    equiv_w = (equiv_tr.astype(np.float32) / 255.0) ** gamma
+    eq_lin = equiv_tr.astype(np.float32) / 255.0
     if plain_id >= 0:
-        equiv_w[:, plain_id] = 0.0
-        equiv_w[y_tr == plain_id] = 0.0
+        eq_lin[:, plain_id] = 0.0
+        eq_lin[y_tr == plain_id] = 0.0
+    eq_lin[np.arange(n), y_tr] = 1.0
+    equiv_w = eq_lin ** gamma
     equiv_w[np.arange(n), y_tr] = 1.0
+    cost_mat = ((1.0 - eq_lin) * np.float32(cost_margin)) if cost_margin > 0.0 else None
 
     mW, vW = np.zeros_like(W), np.zeros_like(W)
     mb, vb = np.zeros_like(b), np.zeros_like(b)
@@ -311,7 +315,10 @@ def _qat_finetune(
 
             W_eff = (np.clip(np.round(W * qat_scale), -127.0, 127.0) / qat_scale) * mask_W
             b_eff = np.clip(np.round(b * qat_scale * 16.0), -32767.0, 32767.0) / (qat_scale * 16.0)
-            probs = _softmax(Xb @ W_eff + b_eff)
+            logits = Xb @ W_eff + b_eff
+            if cost_mat is not None:
+                logits = logits + cost_mat[idx]
+            probs = _softmax(logits)
 
             if alpha < 1.0:
                 pw = probs * ew
@@ -412,6 +419,7 @@ def train_tiers(
     *,
     alpha: float = 0.60,
     gamma: float = 6.0,
+    cost_margin: float = 0.50,
     lbfgs_c: float = 3.0,
     class_balance: float = 0.60,
     auto_scale_budget: bool = True,
@@ -479,7 +487,7 @@ def train_tiers(
         sub_W, sub_b = _qat_finetune(
             X_tr_sub_l2, y_tr, equiv_tr, regimes_tr, X_va_sub_l2, y_va, equiv_va, regimes_va, fast_va, langs,
             sub_W, b_full, mask_W, init_scale,
-            alpha=alpha, gamma=gamma, class_balance=class_balance,
+            alpha=alpha, gamma=gamma, cost_margin=cost_margin, class_balance=class_balance,
         )
         Wq, bq16, scale = quantize_int8_l2(sub_W, sub_b)
         bq16_cal, m_q, p_delta = _calibrate_plain_bias(X_va_sub_bin, Wq, bq16, y_va, equiv_va, regimes_va, langs, fast_va)

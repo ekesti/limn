@@ -237,7 +237,10 @@ def extract_features(text: str) -> set[str]:
                 while j < le and j - i < 3 and 33 <= b[j] < 128 and not _is_ident_cont(b[j]):
                     j += 1
                 if j > i:
-                    feats.add("LP:" + b[i:j].decode("ascii"))
+                    if j < rle and (b[j] == 32 or b[j] == 9):
+                        feats.add("LP:" + b[i:j].decode("ascii") + " ")
+                    else:
+                        feats.add("LP:" + b[i:j].decode("ascii"))
                     if i == line_start_pos and c0 in (43, 45) and j - i == 1:
                         col0_pm_lines += 1
             c = b[i]

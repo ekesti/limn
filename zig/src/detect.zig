@@ -279,7 +279,11 @@ fn scoreDetect(b: []const u8, s: *Scorer) void {
                 var j = i;
                 while (j < le and j - i < 3 and b[j] >= 33 and b[j] < 128 and !isIdentCont(b[j])) : (j += 1) {}
                 if (j > i) {
-                    s.addPrefixed("LP:", b[i..j]);
+                    if (j < rle and (b[j] == ' ' or b[j] == '\t')) {
+                        s.addPrefixedSuffix("LP:", b[i..j], " ");
+                    } else {
+                        s.addPrefixed("LP:", b[i..j]);
+                    }
                     if (i == line_start_pos and (c0 == '+' or c0 == '-') and j - i == 1) {
                         col0_pm_lines += 1;
                     }

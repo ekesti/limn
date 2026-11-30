@@ -436,7 +436,11 @@ function detectImpl(src: string, reg: Registry | null): string {
           j++;
         }
         if (j > i) {
-          addHash(fnv32Bytes(H_LP, b, i, j));
+          let h = fnv32Bytes(H_LP, b, i, j);
+          if (j < rle && (b[j] === 32 || b[j] === 9)) {
+            h = fnv32Byte(h, 32);
+          }
+          addHash(h);
           if (i === lineStartPos && (c0 === 43 || c0 === 45) && j - i === 1) {
             col0PMLines++;
           }

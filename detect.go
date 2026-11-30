@@ -352,7 +352,11 @@ func scoreDetect(b string, s *detectScorer) {
 					j++
 				}
 				if j > i {
-					s.addPrefixed("LP:", b[i:j])
+					if j < rle && (b[j] == ' ' || b[j] == '\t') {
+						s.addPrefixedSuffix("LP:", b[i:j], " ")
+					} else {
+						s.addPrefixed("LP:", b[i:j])
+					}
 					if i == lineStartPos && (c0 == '+' || c0 == '-') && j-i == 1 {
 						col0PMLines++
 					}

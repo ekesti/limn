@@ -54,6 +54,68 @@ def _is_license_boilerplate(chunk: str, *, short: bool = False) -> bool:
     return short and ("spdx-license-identifier" in low or "all rights reserved" in low)
 
 
+def _starts_inside_embed(lines: list[str], start: int, lang: str) -> bool:
+    if start <= 0:
+        return False
+    if lang in ("md", "typst"):
+        in_fence = False
+        fence_ch = ""
+        fence_len = 0
+        for ln in lines[:start]:
+            s = ln.lstrip(" \t")
+            if not s:
+                continue
+            ch = s[0]
+            if ch == "`" or (lang == "md" and ch == "~"):
+                run = 0
+                while run < len(s) and s[run] == ch:
+                    run += 1
+                if run >= 3:
+                    rest = s[run:]
+                    if not in_fence:
+                        if ch != "`" or "`" not in rest:
+                            in_fence = True
+                            fence_ch = ch
+                            fence_len = run
+                    elif ch == fence_ch and run >= fence_len and rest.strip() == "":
+                        in_fence = False
+        return in_fence
+    if lang in ("vue", "svelte", "astro", "html"):
+        in_script = False
+        in_style = False
+        in_fm = False
+        for idx, ln in enumerate(lines[:start]):
+            if lang == "astro":
+                if idx == 0 and ln.strip() == "---":
+                    in_fm = True
+                    continue
+                if in_fm:
+                    if ln.strip() == "---":
+                        in_fm = False
+                    continue
+            low = ln.lower()
+            if "<script" in low and "</script" not in low:
+                in_script = True
+            elif "</script" in low:
+                in_script = False
+            if "<style" in low and "</style" not in low:
+                in_style = True
+            elif "</style" in low:
+                in_style = False
+        return in_script or in_style or in_fm
+    return False
+
+
+def _valid_slice_for_lang(chunk: str, lang: str) -> bool:
+    if lang in ("vue", "html"):
+        return "<" in chunk
+    if lang == "svelte":
+        return "<" in chunk or "{#" in chunk or "{/" in chunk or "{@" in chunk
+    if lang == "astro":
+        return "<" in chunk or "---" in chunk
+    return True
+
+
 def _slice_text(text: str, rng: random.Random, kind: str, min_full: int = 15, lang: str = "") -> str | None:
     lines = text.splitlines()
     if kind == "full":
@@ -63,13 +125,20 @@ def _slice_text(text: str, rng: random.Random, kind: str, min_full: int = 15, la
         if len(lines) < 12:
             return None
         win = rng.randint(10, min(32, len(lines)))
-        lo = min(max(1, len(lines) // 6), max(0, len(lines) - win))
-        hi = max(lo, len(lines) - win)
-        start = rng.randint(lo, hi)
-        chunk = "\n".join(lines[start : start + win])[:MAX_BYTES]
-        if len(chunk.strip()) < 60 or (lang != "plain" and _is_license_boilerplate(chunk)):
-            return None
-        return chunk
+        base_lo = min(max(1, len(lines) // 6), max(0, len(lines) - win))
+        hi = max(base_lo, len(lines) - win)
+        for attempt in range(8):
+            lo = 0 if attempt >= 3 else base_lo
+            start = rng.randint(lo, hi)
+            if _starts_inside_embed(lines, start, lang):
+                continue
+            chunk = "\n".join(lines[start : start + win])[:MAX_BYTES]
+            if len(chunk.strip()) < 60 or (lang != "plain" and _is_license_boilerplate(chunk)):
+                continue
+            if not _valid_slice_for_lang(chunk, lang):
+                continue
+            return chunk
+        return None
     if kind == "short":
         if lang == "plain":
             non_empty = [ln.strip() for ln in lines if len(ln.strip()) >= 24]
@@ -82,13 +151,17 @@ def _slice_text(text: str, rng: random.Random, kind: str, min_full: int = 15, la
         if len(lines) < 2:
             return None
         win = 1 if rng.random() < 0.25 else rng.randint(2, min(8, len(lines)))
-        for _ in range(4):
+        for _ in range(8):
             start = rng.randint(0, max(0, len(lines) - win))
+            if _starts_inside_embed(lines, start, lang):
+                continue
             chunk = "\n".join(lines[start : start + win])[:MAX_BYTES]
             stripped = chunk.strip()
             if len(stripped) < 20 or sum(1 for c in stripped if c.isalnum()) < 6:
                 continue
             if lang != "plain" and _is_license_boilerplate(stripped, short=True):
+                continue
+            if not _valid_slice_for_lang(stripped, lang):
                 continue
             return chunk
         return None
