@@ -1,32 +1,50 @@
 import {
+  invertRangeMask,
+  rangeMaskFromBytes,
+} from "../../tools/compiler/ir.ts";
+import {
   CCBit,
+  ccMask,
   type PatAssertKind,
   type PatNode,
   PatOp,
   type TokenKey,
-} from "../../tools/compiler/ir.ts";
+} from "./compat.ts";
 
 export { type PatAssertKind, type PatNode, PatOp };
 
 export const pat = {
   lit: (s: string, fold?: boolean): PatNode => ({ p: "lit", s, fold }),
-  cls: (cc: number, bytes?: string): PatNode => ({ p: "cls", cc, bytes }),
-  bytes: (bytes: string): PatNode => ({ p: "cls", bytes }),
-  notCls: (bytes: string): PatNode => ({ p: "notCls", bytes }),
+  cls: (cc: number, bytes?: string): PatNode => ({
+    p: "cls",
+    mask: ccMask(cc, bytes),
+  }),
+  bytes: (bytes: string): PatNode => ({
+    p: "cls",
+    mask: rangeMaskFromBytes(bytes),
+  }),
+  notCls: (bytes: string): PatNode => ({
+    p: "cls",
+    mask: invertRangeMask(rangeMaskFromBytes(bytes)),
+  }),
   span: (cc: number, bytes?: string, min = 0, max = 0): PatNode => ({
     p: "span",
-    cc,
-    bytes,
+    mask: ccMask(cc, bytes),
     min,
     max,
   }),
   spanBytes: (bytes: string, min = 0, max = 0): PatNode => ({
     p: "span",
-    bytes,
+    mask: rangeMaskFromBytes(bytes),
     min,
     max,
   }),
-  spanNot: (bytes: string, min = 0): PatNode => ({ p: "spanNot", bytes, min }),
+  spanNot: (bytes: string, min = 0, max = 0): PatNode => ({
+    p: "span",
+    mask: invertRangeMask(rangeMaskFromBytes(bytes)),
+    min,
+    max,
+  }),
   anyUtf8: (): PatNode => ({ p: "anyUtf8" }),
   atLimit: (): PatNode => ({ p: "assert", kind: 0 }),
   atEol: (): PatNode => ({ p: "assert", kind: 1 }),
@@ -52,7 +70,6 @@ export const pat = {
     todo: typeof opts === "boolean" ? opts : opts?.todo,
     trimRight: typeof opts === "object" ? opts.trimRight : undefined,
   }),
-  /** Match body and emit its span as kind using scoped temporary slots. */
   token: (
     body: PatNode,
     kind: TokenKey,
@@ -111,7 +128,6 @@ export const pat = {
     b,
     firstWordSlots: [nameA, nameB],
   }),
-  /** Match body and embed its span using scoped temporary slots. */
   embed: (
     body: PatNode,
     target:
@@ -138,7 +154,7 @@ export const pat = {
     close,
     quotes: opts?.quotes,
     skipCode: opts?.skipCode,
-    stopBytes: opts?.stopBytes,
+    stopMask: opts?.stopBytes ? rangeMaskFromBytes(opts.stopBytes) : undefined,
     innerEndSlot: opts?.innerEnd,
     outerEndSlot: opts?.outerEnd,
   }),
@@ -152,65 +168,59 @@ export const pat = {
       fallbackStop?: string;
     },
   ): PatNode => ({ p: "until", close, endSlot, ...opts }),
-  capRun: (bytes: string, min: number, max = 0): PatNode => ({
-    p: "capRun",
-    mode: 0,
-    bytes,
-    min,
-    max,
-  }),
-  capDelim: (stopBytes: string, min: number, max: number): PatNode => ({
-    p: "capRun",
-    mode: 1,
-    bytes: stopBytes,
-    min,
-    max,
-  }),
-  scanCapClose: (
+  scanFenceClose: (
+    capA: string,
+    capB: string,
     maxLead: number,
-    bodyEndSlot: string,
-    closeEndSlot: string,
+    bodyEndSlot?: string,
+    closeEndSlot?: string,
   ): PatNode => ({
-    p: "scanCapClose",
-    mode: 0,
-    arg0: maxLead,
-    arg1: 0,
+    p: "scanFenceClose",
+    capA,
+    capB,
+    maxLead,
     bodyEndSlot,
     closeEndSlot,
   }),
-  scanCapEnclosed: (
+  scanDelimClose: (
+    capA: string,
+    capB: string,
     preByte: string,
     postByte: string,
     bodyEndSlot?: string,
     closeEndSlot?: string,
   ): PatNode => ({
-    p: "scanCapClose",
-    mode: 1,
-    arg0: preByte ? preByte.charCodeAt(0) & 0xff : 0,
-    arg1: postByte ? postByte.charCodeAt(0) & 0xff : 0,
+    p: "scanDelimClose",
+    capA,
+    capB,
+    preByte: preByte ? preByte.charCodeAt(0) & 0xff : 0,
+    postByte: postByte ? postByte.charCodeAt(0) & 0xff : 0,
     bodyEndSlot,
     closeEndSlot,
   }),
-  scanCapInline: (
-    bodyEndSlot: string,
-    closeEndSlot: string,
+  scanInlineClose: (
+    capA: string,
+    capB: string,
+    bodyEndSlot?: string,
+    closeEndSlot?: string,
   ): PatNode => ({
-    p: "scanCapClose",
-    mode: 2,
-    arg0: 0,
-    arg1: 0,
+    p: "scanInlineClose",
+    capA,
+    capB,
     bodyEndSlot,
     closeEndSlot,
   }),
-  scanCapLine: (
+  scanLineClose: (
+    capA: string,
+    capB: string,
     stripByte: string,
-    bodyEndSlot: string,
-    closeEndSlot: string,
+    bodyEndSlot?: string,
+    closeEndSlot?: string,
   ): PatNode => ({
-    p: "scanCapClose",
-    mode: 3,
-    arg0: stripByte ? stripByte.charCodeAt(0) & 0xff : 0,
-    arg1: 0,
+    p: "scanLineClose",
+    capA,
+    capB,
+    stripByte: stripByte ? stripByte.charCodeAt(0) & 0xff : 0,
     bodyEndSlot,
     closeEndSlot,
   }),
@@ -231,8 +241,11 @@ export const pat = {
   scanIndentBlock: (
     bodyStartSlot: string,
     bodyEndSlot: string,
+    indentSlots?: readonly [string, string],
   ): PatNode => ({
     p: "scanIndentBlock",
+    indentA: indentSlots?.[0],
+    indentB: indentSlots?.[1],
     bodyStartSlot,
     bodyEndSlot,
   }),
@@ -257,7 +270,6 @@ function digitRun(cc: number, extra?: string): PatNode {
   );
 }
 
-/** Matches a strict numeric literal (int, hex, float, scientific with optional sign/underscores). */
 export const PAT_STRICT_NUM: PatNode = pat.seq(
   pat.opt(pat.bytes("+-")),
   pat.choice(

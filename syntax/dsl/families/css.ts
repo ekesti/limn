@@ -10,7 +10,7 @@ import {
   type RuleDef,
   tr,
   word,
-} from "../../../tools/compiler/ir.ts";
+} from "../compat.ts";
 import { HEX_BYTES, HYPHEN_IDENT_CONT, pat } from "../pat.ts";
 import { prefixed, type PrefixedOpts } from "../rules.ts";
 

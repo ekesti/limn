@@ -37,97 +37,65 @@ pub const pat_op_ret: u8 = 0;
 pub const pat_op_lit: u8 = 1;
 pub const pat_op_lit_fold: u8 = 2;
 pub const pat_op_class: u8 = 3;
-pub const pat_op_not_class: u8 = 4;
-pub const pat_op_span: u8 = 5;
-pub const pat_op_span_not: u8 = 6;
-pub const pat_op_any_utf8: u8 = 7;
-pub const pat_op_assert: u8 = 8;
-pub const pat_op_choice: u8 = 9;
-pub const pat_op_commit: u8 = 10;
-pub const pat_op_jump: u8 = 11;
-pub const pat_op_look: u8 = 12;
-pub const pat_op_mark: u8 = 13;
-pub const pat_op_emit: u8 = 14;
-pub const pat_op_embed: u8 = 15;
-pub const pat_op_balanced: u8 = 16;
-pub const pat_op_until: u8 = 17;
-pub const pat_op_cap_run: u8 = 18;
-pub const pat_op_scan_cap_close: u8 = 19;
-pub const pat_op_line_cont_limit: u8 = 20;
-pub const pat_op_set_limit: u8 = 21;
-pub const pat_op_table_has: u8 = 22;
-pub const pat_op_std_num: u8 = 23;
-pub const pat_op_skip_to_limit: u8 = 24;
-pub const pat_op_scan_escape: u8 = 25;
-pub const pat_op_emit_table: u8 = 26;
-pub const pat_op_scan_indent_block: u8 = 27;
-
-pub const cc_alpha: u8 = 1 << 0;
-pub const cc_digit: u8 = 1 << 1;
-pub const cc_under: u8 = 1 << 2;
-pub const cc_nonascii: u8 = 1 << 3;
-pub const cc_hyphen: u8 = 1 << 4;
-pub const cc_dot: u8 = 1 << 5;
-pub const cc_colon: u8 = 1 << 6;
-pub const cc_nonspace: u8 = 1 << 7;
-
-pub const byte_cc: [256]u8 = blk: {
-    var t: [256]u8 = @splat(0);
-    for (0..256) |b| {
-        var c: u8 = 0;
-        if ((b >= 'a' and b <= 'z') or (b >= 'A' and b <= 'Z')) {
-            c |= cc_alpha;
-        } else if (b >= '0' and b <= '9') {
-            c |= cc_digit;
-        } else if (b == '_') {
-            c |= cc_under;
-        } else if (b >= 0x80) {
-            c |= cc_nonascii;
-        } else if (b == '-') {
-            c |= cc_hyphen;
-        } else if (b == '.') {
-            c |= cc_dot;
-        } else if (b == ':') {
-            c |= cc_colon;
-        }
-        if (b != ' ' and b != '\t' and b != '\r' and b != '\n') {
-            c |= cc_nonspace;
-        }
-        t[b] = c;
-    }
-    break :blk t;
-};
+pub const pat_op_span: u8 = 4;
+pub const pat_op_any_utf8: u8 = 5;
+pub const pat_op_assert: u8 = 6;
+pub const pat_op_choice: u8 = 7;
+pub const pat_op_commit: u8 = 8;
+pub const pat_op_jump: u8 = 9;
+pub const pat_op_look: u8 = 10;
+pub const pat_op_mark: u8 = 11;
+pub const pat_op_emit: u8 = 12;
+pub const pat_op_emit_table: u8 = 13;
+pub const pat_op_embed: u8 = 14;
+pub const pat_op_balanced: u8 = 15;
+pub const pat_op_until: u8 = 16;
+pub const pat_op_scan_fence_close: u8 = 17;
+pub const pat_op_scan_delim_close: u8 = 18;
+pub const pat_op_scan_inline_close: u8 = 19;
+pub const pat_op_scan_line_close: u8 = 20;
+pub const pat_op_scan_indent_block: u8 = 21;
+pub const pat_op_line_cont_limit: u8 = 22;
+pub const pat_op_set_limit: u8 = 23;
+pub const pat_op_table_has: u8 = 24;
+pub const pat_op_std_num: u8 = 25;
+pub const pat_op_skip_to_limit: u8 = 26;
+pub const pat_op_scan_escape: u8 = 27;
 
 pub const hdr_at_line_start: u8 = 1 << 0;
-pub const hdr_prev_not: u8 = 1 << 1;
-pub const hdr_boundary: u8 = 1 << 2;
+pub const hdr_prev_mask: u8 = 1 << 1;
+pub const hdr_prev_invert: u8 = 1 << 2;
 pub const hdr_trans: u8 = 1 << 3;
 
 pub const lf_case_insensitive: u8 = 1 << 0;
 pub const lf_require_space_after: u8 = 1 << 1;
 pub const lf_has_next_mask: u8 = 1 << 2;
 
-pub const wf_require_table_hit: u16 = 1 << 0;
-pub const wf_call_paren: u16 = 1 << 1;
-pub const wf_bang_macro: u16 = 1 << 2;
-pub const wf_has_extra_cont: u16 = 1 << 3;
-pub const wf_has_fallback: u16 = 1 << 4;
-pub const wf_has_word_trans: u16 = 1 << 5;
-pub const wf_has_pre_pat: u16 = 1 << 6;
-pub const wf_has_after_pat: u16 = 1 << 7;
-pub const wf_has_kwd_call_pat: u16 = 1 << 8;
-pub const wf_has_kwd_trans: u16 = 1 << 9;
+pub const wf_require_table_hit: u8 = 1 << 0;
+pub const wf_call_paren: u8 = 1 << 1;
+pub const wf_bang_macro: u8 = 1 << 2;
+pub const wf_has_fallback: u8 = 1 << 3;
+pub const wf_has_word_trans: u8 = 1 << 4;
+pub const wf_has_kwd_trans: u8 = 1 << 5;
+
+pub const wc_before_table: u8 = 0;
+pub const wc_on_table_hit: u8 = 1;
+pub const wc_on_fallback: u8 = 2;
+pub const max_word_checks: usize = 3;
 
 pub const nf_dot_leading: u8 = 1 << 0;
 
-pub const qf_multiline: u8 = 1 << 0;
-pub const qf_raw: u8 = 1 << 1;
-pub const qf_escapes: u8 = 1 << 2;
+pub const qesc_none: u8 = 0;
+pub const qesc_backslash_skip: u8 = 1;
+pub const qesc_backslash: u8 = 2;
+pub const qesc_doubled: u8 = 3;
+
+pub const qf_esc_mask: u8 = 3;
+pub const qf_multiline: u8 = 1 << 2;
 pub const qf_triple: u8 = 1 << 3;
 pub const qf_has_prefix: u8 = 1 << 4;
-pub const qf_colon_key: u8 = 1 << 5;
-pub const qf_doubled_quote: u8 = 1 << 6;
-pub const qf_prefix_fold: u8 = 1 << 7;
+pub const qf_prefix_fold: u8 = 1 << 5;
+pub const qf_colon_key: u8 = 1 << 6;
 
 pub const cf_block: u8 = 1 << 0;
 pub const cf_nested: u8 = 1 << 1;
@@ -147,10 +115,9 @@ pub const tr_set: u8 = 1;
 pub const tr_push: u8 = 2;
 pub const tr_pop: u8 = 3;
 pub const tr_reset: u8 = 4;
-pub const tr_reset_if_empty: u8 = 5;
-pub const tr_pop_reconsume: u8 = 6;
-pub const tr_push_ret: u8 = 7;
-pub const tr_set_reconsume: u8 = 8;
+pub const tr_pop_reconsume: u8 = 5;
+pub const tr_push_ret: u8 = 6;
+pub const tr_set_reconsume: u8 = 7;
 
 pub const act_skip_ws: u8 = 0;
 pub const act_skip_ws_nl: u8 = 1;
@@ -175,8 +142,14 @@ pub const empty_mask: BitMask = .{ 0, 0, 0, 0 };
 
 pub fn makeBitMask(comptime s: []const u8) BitMask {
     var m: BitMask = empty_mask;
-    for (s) |b| {
-        m[b >> 6] |= @as(u64, 1) << @intCast(b & 63);
+    var i: usize = 0;
+    while (i + 1 < s.len) : (i += 2) {
+        const lo: usize = s[i];
+        const hi: usize = s[i + 1];
+        var b = lo;
+        while (b <= hi) : (b += 1) {
+            m[b >> 6] |= @as(u64, 1) << @intCast(b & 63);
+        }
     }
     return m;
 }
@@ -196,35 +169,34 @@ pub const VMWordTrans = struct {
     trans: VMTrans,
 };
 
+pub const VMWordCheck = struct {
+    when: u8 = 0,
+    kind: TokenKind = .plain,
+    skip_table: i8 = -1,
+    guard: BitMask = empty_mask,
+    pat_off: u16 = 0,
+};
+
 pub const VMRule = struct {
     op: u8 = 0,
     hdr: u8 = 0,
-    prev_not: u8 = 0,
-    boundary_mask: BitMask = empty_mask,
+    prev_mask: BitMask = empty_mask,
     trans: VMTrans = .{},
     emit: TokenKind = .plain,
     sub8: u8 = 0,
-    sub16: u16 = 0,
     lits: []const []const u8 = &.{},
     next_mask: BitMask = empty_mask,
-    cont_cc: u8 = 0,
+    cont_mask: BitMask = empty_mask,
     table_idx: i8 = -1,
-    extra_cont: BitMask = empty_mask,
     fallback_kind: TokenKind = .plain,
     word_trans: []const VMWordTrans = &.{},
     kwd_trans: VMTrans = .{},
+    checks: [max_word_checks]VMWordCheck = @splat(.{}),
+    n_checks: u8 = 0,
     quote_byte: u8 = 0,
     open: []const u8 = "",
     close_str: []const u8 = "",
     pat_off: u16 = 0,
-    pre_guard: BitMask = empty_mask,
-    after_guard: BitMask = empty_mask,
-    after_kind: TokenKind = .plain,
-    kwd_call_guard: BitMask = empty_mask,
-    pre_pat_off: u16 = 0,
-    after_pat_off: u16 = 0,
-    kwd_call_pat_off: u16 = 0,
-    kwd_call_skip_table: i8 = -1,
 };
 
 pub const FastIdentInfo = struct {
@@ -233,17 +205,8 @@ pub const FastIdentInfo = struct {
     simple: bool = false,
     bang_macro: bool = false,
     call_paren: bool = false,
-    has_pre_pat: bool = false,
-    has_after_pat: bool = false,
-    has_kwd_call_pat: bool = false,
-    pre_guard: BitMask = empty_mask,
-    after_guard: BitMask = empty_mask,
-    after_kind: TokenKind = .plain,
-    kwd_call_guard: BitMask = empty_mask,
-    pre_pat_off: u16 = 0,
-    after_pat_off: u16 = 0,
-    kwd_call_pat_off: u16 = 0,
-    kwd_call_skip_table: i8 = -1,
+    checks: [max_word_checks]VMWordCheck = @splat(.{}),
+    n_checks: u8 = 0,
     fallback_kind: TokenKind = .plain,
     wt_first_mask: BitMask = empty_mask,
     word_trans: []const VMWordTrans = &.{},
@@ -257,9 +220,8 @@ pub const FastQuotedInfo = struct {
     stop: [256]u8 = @splat(0),
     quote_byte: u8 = 0,
     emit: TokenKind = .plain,
+    esc_mode: u8 = qesc_none,
     multiline: bool = false,
-    raw: bool = false,
-    escapes: bool = false,
     colon_key: bool = false,
     trans: VMTrans = .{},
 };

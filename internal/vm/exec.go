@@ -13,11 +13,11 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 	if hdr&hdrAtLineStart != 0 && !lineStart {
 		return 0, vmTrans{}, false
 	}
-	if hdr&hdrPrevNot != 0 && pos > 0 && (byteCC[src[pos-1]]&r.prevNot) != 0 {
-		return 0, vmTrans{}, false
-	}
-	if hdr&hdrBoundary != 0 && pos > 0 && !hasBit(&r.boundaryMask, src[pos-1]) {
-		return 0, vmTrans{}, false
+	if hdr&hdrPrevMask != 0 && pos > 0 {
+		hit := hasBit(&r.prevMask, src[pos-1])
+		if (hdr&hdrPrevInvert != 0) == hit {
+			return 0, vmTrans{}, false
+		}
 	}
 
 	switch r.op {
@@ -43,16 +43,10 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 		return 0, vmTrans{}, false
 
 	case opWord:
-		sub := r.sub16
+		sub := r.sub8
 		end := pos + 1
-		if sub&wfHasExtraCont != 0 {
-			for end < n && ((byteCC[src[end]]&r.contCC) != 0 || hasBit(&r.extraCont, src[end])) {
-				end++
-			}
-		} else {
-			for end < n && (byteCC[src[end]]&r.contCC) != 0 {
-				end++
-			}
+		for end < n && hasBit(&r.contMask, src[end]) {
+			end++
 		}
 		if sub&wfBangMacro != 0 && end < n && src[end] == '!' {
 			e.Emit(pos, end+1, limn.Func)
@@ -62,20 +56,33 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 		w := src[pos:end]
 		tr := r.trans
 		kind := limn.Plain
-		if sub&wfHasPrePat != 0 {
+		for ci := uint8(0); ci < r.nChecks; ci++ {
+			chk := &r.checks[ci]
+			if chk.when != wcBeforeTable {
+				continue
+			}
 			p := skipHSpace(src, end)
-			if p < n && hasBit(&r.preGuard, src[p]) && execPatMatch(src, p, cm, r.prePatOff) {
+			if p < n && hasBit(&chk.guard, src[p]) && execPatMatch(src, p, cm, chk.patOff) {
+				if chk.kind != limn.Plain {
+					e.Emit(pos, end, chk.kind)
+				}
 				return end, tr, true
 			}
 		}
 		if r.tableIdx >= 0 {
 			if k := cm.tables[r.tableIdx].Lookup(w); k != limn.Plain {
-				if sub&wfHasKwdCallPat != 0 {
+				for ci := uint8(0); ci < r.nChecks; ci++ {
+					chk := &r.checks[ci]
+					if chk.when != wcOnTableHit {
+						continue
+					}
 					p := skipHSpace(src, end)
-					if p < n && hasBit(&r.kwdCallGuard, src[p]) &&
-						(r.kwdCallSkipTable < 0 || cm.tables[r.kwdCallSkipTable].Lookup(w) == limn.Plain) &&
-						execPatMatch(src, p, cm, r.kwdCallPatOff) {
-						e.Emit(pos, end, limn.Func)
+					if p < n && hasBit(&chk.guard, src[p]) &&
+						(chk.skipTable < 0 || cm.tables[chk.skipTable].Lookup(w) == limn.Plain) &&
+						execPatMatch(src, p, cm, chk.patOff) {
+						if chk.kind != limn.Plain {
+							e.Emit(pos, end, chk.kind)
+						}
 						return end, tr, true
 					}
 				}
@@ -99,10 +106,15 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 				tr = wt.trans
 			}
 		}
-		if sub&wfHasAfterPat != 0 {
+		for ci := uint8(0); ci < r.nChecks; ci++ {
+			chk := &r.checks[ci]
+			if chk.when != wcOnFallback {
+				continue
+			}
 			p := skipHSpace(src, end)
-			if p < n && hasBit(&r.afterGuard, src[p]) && execPatMatch(src, p, cm, r.afterPatOff) {
-				kind = r.afterKind
+			if p < n && hasBit(&chk.guard, src[p]) && execPatMatch(src, p, cm, chk.patOff) {
+				kind = chk.kind
+				break
 			}
 		}
 		if kind == limn.Plain && sub&wfCallParen != 0 && cursor.HasCallParen(src, end) {
@@ -171,7 +183,7 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 
 	case opPat:
 		var acts [16]patAction
-		if end, ok := runPat(src, pos, n, 0, 0, r.patOff, cm, e, &acts); ok {
+		if end, ok := runPat(src, pos, n, r.patOff, cm, e, &acts); ok {
 			return end, r.trans, true
 		}
 		return 0, vmTrans{}, false

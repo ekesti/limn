@@ -37,70 +37,74 @@ const typstKwds = [
 ] as const;
 const typstConsts = ["true", "false", "none", "auto"] as const;
 
-const typstShared = [
-  spanToEol("=", "section", {
-    atLineStart: true,
-    repeatPrefix: true,
-    requireSpaceAfter: true,
-  }),
-  commentEol(["//"], { emitTodo: true }),
-  commentBlock("/*", "*/", { emitTodo: true, nested: true }),
-  patRule(
-    { firstBytes: "`" },
-    pat.seq(
-      pat.token(pat.capRun("`", 3), "kwd"),
-      pat.mark("langStart"),
-      pat.look(pat.cls(CCBit.IdentStart)),
-      pat.spanNot(" \t\r\n`", 1),
-      pat.mark("langEnd"),
-      pat.emit("langStart", "langEnd", "type"),
-      pat.spanBytes(" \t"),
-      pat.opt(pat.lit("\r")),
-      pat.lit("\n"),
-      pat.mark("bodyStart"),
-      pat.scanCapClose(16, "bodyEnd", "closeEnd"),
-      pat.embedFirstWord("bodyStart", "bodyEnd", "langStart", "langEnd"),
-      pat.emit("bodyEnd", "closeEnd", "kwd"),
-    ),
-  ),
-  quoted("`", { triple: true, multiline: true, raw: true, emit: "str" }),
-  quoted("`", { multiline: true, raw: true, emit: "str" }),
-  quoted('"', { multiline: true, escapes: true, emit: "str" }),
-  lit(["$"], "kwd", tr.push("math")),
-  prefixHyphen("@", { emit: "var" }),
-  patRule(
-    { firstBytes: "#" },
-    pat.token(
+const typstShared = (topLevel: boolean) =>
+  [
+    spanToEol("=", "section", {
+      atLineStart: true,
+      repeatPrefix: true,
+      requireSpaceAfter: true,
+    }),
+    commentEol(["//"], { emitTodo: true }),
+    commentBlock("/*", "*/", { emitTodo: true, nested: true }),
+    patRule(
+      { firstBytes: "`" },
       pat.seq(
-        pat.lit("#"),
-        pat.choice(...typstKwds.map((k) => pat.lit(k))),
-        pat.notLook(pat.cls(HYPHEN_IDENT_CONT)),
+        pat.mark("fenceStart"),
+        pat.spanBytes("`", 3),
+        pat.mark("fenceEnd"),
+        pat.emit("fenceStart", "fenceEnd", "kwd"),
+        pat.mark("langStart"),
+        pat.look(pat.cls(CCBit.IdentStart)),
+        pat.spanNot(" \t\r\n`", 1),
+        pat.mark("langEnd"),
+        pat.emit("langStart", "langEnd", "type"),
+        pat.spanBytes(" \t"),
+        pat.opt(pat.lit("\r")),
+        pat.lit("\n"),
+        pat.mark("bodyStart"),
+        pat.scanFenceClose("fenceStart", "fenceEnd", 16, "bodyEnd", "closeEnd"),
+        pat.embedFirstWord("bodyStart", "bodyEnd", "langStart", "langEnd"),
+        pat.emit("bodyEnd", "closeEnd", "kwd"),
       ),
-      "kwd",
     ),
-    { trans: tr.resetIfEmpty("stmtCode") },
-  ),
-  patRule(
-    { firstBytes: "#" },
-    pat.token(
-      pat.seq(
-        pat.lit("#"),
-        pat.choice(...typstConsts.map((k) => pat.lit(k))),
-        pat.notLook(pat.cls(HYPHEN_IDENT_CONT)),
+    quoted("`", { triple: true, multiline: true, raw: true, emit: "str" }),
+    quoted("`", { multiline: true, raw: true, emit: "str" }),
+    quoted('"', { multiline: true, escapes: true, emit: "str" }),
+    lit(["$"], "kwd", tr.push("math")),
+    prefixHyphen("@", { emit: "var" }),
+    patRule(
+      { firstBytes: "#" },
+      pat.token(
+        pat.seq(
+          pat.lit("#"),
+          pat.choice(...typstKwds.map((k) => pat.lit(k))),
+          pat.notLook(pat.cls(HYPHEN_IDENT_CONT)),
+        ),
+        "kwd",
       ),
-      "const",
+      topLevel ? { trans: tr.set("stmtCode") } : undefined,
     ),
-  ),
-  prefixHyphen("#", {
-    emit: "func",
-    table: 0,
-    trans: tr.push("afterHash"),
-  }),
-  lit(["#"], "kwd", tr.push("afterHash")),
-] as const;
+    patRule(
+      { firstBytes: "#" },
+      pat.token(
+        pat.seq(
+          pat.lit("#"),
+          pat.choice(...typstConsts.map((k) => pat.lit(k))),
+          pat.notLook(pat.cls(HYPHEN_IDENT_CONT)),
+        ),
+        "const",
+      ),
+    ),
+    prefixHyphen("#", {
+      emit: "func",
+      table: 0,
+      trans: tr.push("afterHash"),
+    }),
+    lit(["#"], "kwd", tr.push("afterHash")),
+  ] as const;
 
 const typstCodeShared = [
-  ...typstShared,
+  ...typstShared(false),
   lit(["(", "{"], "punct", tr.push("code")),
   lit(["["], "punct", tr.push("markupArg")),
   lit([")", "}", "]"], "punct", tr.pop("markup")),
@@ -146,8 +150,18 @@ const typstSpec: LangSpec = {
       name: "markup",
       skipSpaces: true,
       rules: [
-        ...typstShared,
-        lit(["(", "{", "["], undefined, tr.push("markup")),
+        ...typstShared(true),
+        lit(["(", "{", "["], undefined, tr.push("markupNested")),
+        lit([")", "}", "]"], undefined, tr.pop("markup")),
+        hyphenWord({ prevNot: HYPHEN_IDENT_CONT }),
+      ],
+    },
+    {
+      name: "markupNested",
+      skipSpaces: true,
+      rules: [
+        ...typstShared(false),
+        lit(["(", "{", "["], undefined, tr.push("markupNested")),
         lit([")", "}", "]"], undefined, tr.pop("markup")),
         hyphenWord({ prevNot: HYPHEN_IDENT_CONT }),
       ],
@@ -156,8 +170,8 @@ const typstSpec: LangSpec = {
       name: "markupArg",
       skipSpaces: true,
       rules: [
-        ...typstShared,
-        lit(["(", "{", "["], undefined, tr.push("markup")),
+        ...typstShared(false),
+        lit(["(", "{", "["], undefined, tr.push("markupNested")),
         lit([")", "}", "]"], "punct", tr.pop("markup")),
         hyphenWord({ prevNot: HYPHEN_IDENT_CONT }),
       ],
@@ -167,7 +181,7 @@ const typstSpec: LangSpec = {
       defaultTrans: tr.popReconsume(),
       rules: [
         lit(["(", "{"], "punct", tr.set("code")),
-        lit(["["], "punct", tr.set("markup")),
+        lit(["["], "punct", tr.set("markupNested")),
       ],
     },
     {

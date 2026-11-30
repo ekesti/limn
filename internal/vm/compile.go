@@ -59,15 +59,10 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 		r.op = code[p]
 		r.hdr = code[p+1]
 		r.tableIdx = -1
-		r.kwdCallSkipTable = -1
 		p += 2
 
-		if r.hdr&hdrPrevNot != 0 {
-			r.prevNot = code[p]
-			p++
-		}
-		if r.hdr&hdrBoundary != 0 {
-			r.boundaryMask = compiledMasks[code[p]]
+		if r.hdr&hdrPrevMask != 0 {
+			r.prevMask = compiledMasks[code[p]]
 			p++
 		}
 		if r.hdr&hdrTrans != 0 {
@@ -91,43 +86,39 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 			}
 
 		case opWord:
-			r.sub16 = uint16(code[p]) | (uint16(code[p+1]) << 8)
-			r.contCC = code[p+2]
-			tIdx := code[p+3]
+			r.sub8 = code[p]
+			r.contMask = compiledMasks[code[p+1]]
+			tIdx := code[p+2]
 			if tIdx != 0xff {
 				r.tableIdx = int8(tIdx)
 			}
-			p += 4
-			if r.sub16&wfHasExtraCont != 0 {
-				r.extraCont = compiledMasks[code[p]]
-				p++
-			}
-			if r.sub16&wfHasFallback != 0 {
+			p += 3
+			if r.sub8&wfHasFallback != 0 {
 				r.fallbackKind = limn.TokenKind(code[p])
 				p++
 			}
-			if r.sub16&wfHasWordTrans != 0 {
+			if r.sub8&wfHasWordTrans != 0 {
 				r.wordTrans = readWordTrans(code, &p, spec.Strings)
 			}
-			if r.sub16&wfHasKwdTrans != 0 {
+			if r.sub8&wfHasKwdTrans != 0 {
 				r.kwdTrans = readTrans(code, &p)
 			}
-			if r.sub16&wfHasPrePat != 0 {
-				r.preGuard = compiledMasks[code[p]]
-				r.prePatOff = uint16(code[p+1]) | (uint16(code[p+2]) << 8)
-				p += 3
-			}
-			if r.sub16&wfHasAfterPat != 0 {
-				r.afterKind = limn.TokenKind(code[p])
-				r.afterGuard = compiledMasks[code[p+1]]
-				r.afterPatOff = uint16(code[p+2]) | (uint16(code[p+3]) << 8)
-				p += 4
-			}
-			if r.sub16&wfHasKwdCallPat != 0 {
-				r.kwdCallSkipTable = int8(code[p])
-				r.kwdCallGuard = compiledMasks[code[p+1]]
-				r.kwdCallPatOff = uint16(code[p+2]) | (uint16(code[p+3]) << 8)
-				p += 4
+			r.nChecks = (r.sub8 >> 6) & 3
+			for ci := uint8(0); ci < r.nChecks; ci++ {
+				chkHdr := code[p]
+				st := code[p+1]
+				skipTable := int8(-1)
+				if st != 0xff {
+					skipTable = int8(st)
+				}
+				r.checks[ci] = vmWordCheck{
+					when:      chkHdr & 3,
+					kind:      limn.TokenKind(chkHdr >> 2),
+					skipTable: skipTable,
+					guard:     compiledMasks[code[p+2]],
+					patOff:    uint16(code[p+3]) | (uint16(code[p+4]) << 8),
+				}
+				p += 5
 			}
 
 		case opNumber:
@@ -186,9 +177,8 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 			r := &rules[code[p]]
 			p++
 			var cont [256]uint8
-			hasExtra := r.sub16&wfHasExtraCont != 0
 			for b := 0; b < 256; b++ {
-				if (byteCC[b]&r.contCC) != 0 || (hasExtra && hasBit(&r.extraCont, byte(b))) {
+				if hasBit(&r.contMask, byte(b)) {
 					cont[b] = 1
 				}
 			}
@@ -205,7 +195,7 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 					}
 				}
 			}
-			simple := r.sub16&(wfHasPrePat|wfHasAfterPat|wfHasKwdCallPat) == 0 &&
+			simple := r.nChecks == 0 &&
 				r.fallbackKind == limn.Plain &&
 				r.trans.op == trStay &&
 				r.kwdTrans.op == trStay &&
@@ -214,19 +204,10 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 				cont:              cont,
 				tableIdx:          r.tableIdx,
 				simple:            simple,
-				bangMacro:         r.sub16&wfBangMacro != 0,
-				callParen:         r.sub16&wfCallParen != 0,
-				hasPrePat:         r.sub16&wfHasPrePat != 0,
-				hasAfterPat:       r.sub16&wfHasAfterPat != 0,
-				hasKwdCallPat:     r.sub16&wfHasKwdCallPat != 0,
-				preGuard:          r.preGuard,
-				afterGuard:        r.afterGuard,
-				afterKind:         r.afterKind,
-				kwdCallGuard:      r.kwdCallGuard,
-				prePatOff:         r.prePatOff,
-				afterPatOff:       r.afterPatOff,
-				kwdCallPatOff:     r.kwdCallPatOff,
-				kwdCallSkipTable:  r.kwdCallSkipTable,
+				bangMacro:         r.sub8&wfBangMacro != 0,
+				callParen:         r.sub8&wfCallParen != 0,
+				nChecks:           r.nChecks,
+				checks:            r.checks,
 				fallbackKind:      r.fallbackKind,
 				wtFirstMask:       wtFirstMask,
 				wordTrans:         r.wordTrans,
@@ -282,9 +263,8 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 					stop:      stop,
 					quoteByte: r.quoteByte,
 					emit:      r.emit,
+					escMode:   r.sub8 & qfEscMask,
 					multiline: multiline,
-					raw:       r.sub8&qfRaw != 0,
-					escapes:   r.sub8&qfEscapes != 0,
 					colonKey:  r.sub8&qfColonKey != 0,
 					trans:     r.trans,
 				}

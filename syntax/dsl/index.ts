@@ -1,3 +1,4 @@
+export * from "./compat.ts";
 export * from "./families/code.ts";
 export * from "./families/css.ts";
 export * from "./families/html.ts";
@@ -6,6 +7,5 @@ export * from "./helpers/embed.ts";
 export * from "./helpers/interp.ts";
 export * from "./helpers/modes.ts";
 export * from "./helpers/numbers.ts";
-export * from "../../tools/compiler/ir.ts";
 export * from "./pat.ts";
 export * from "./rules.ts";

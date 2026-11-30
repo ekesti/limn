@@ -2,7 +2,10 @@ import {
   type LangSpec,
   MAX_DIRECT_RULES,
   MAX_EMIT_TRANS_SLOTS,
+  MAX_WORD_CHECKS,
   type PatNode,
+  type RangeMask,
+  rangeMaskFromSet,
   type RuleDef,
   TOKEN_KIND_ID,
   VMAct,
@@ -12,6 +15,7 @@ import {
   VMModeFlag,
   VMNumFlag,
   VMOp,
+  VMQuotedEsc,
   VMQuotedFlag,
   VMTransOp,
   VMWordFlag,
@@ -25,7 +29,6 @@ import {
   encodeTrans,
   isFastIdentRule,
   type LitGuardSlot,
-  maskStrFromSet,
   registerRuleCands,
   rleEncode256,
   type SingleLitSlot,
@@ -37,7 +40,7 @@ export interface EncodedLang {
   readonly baseLang?: string;
   readonly startMode: number;
   readonly strings: readonly string[];
-  readonly masks: readonly string[];
+  readonly masks: readonly RangeMask[];
   readonly embeds: readonly string[];
   readonly patCode: readonly number[];
   readonly code: readonly number[];
@@ -77,10 +80,17 @@ export function encodeLang(lang: LangSpec): EncodedLang {
         if (r.wordTrans) {
           for (const wt of r.wordTrans) {
             if (wt.word === "*") {
-              throw new Error(`${lang.name}: use kwdTrans instead of wordTrans "*"`);
+              throw new Error(
+                `${lang.name}: use kwdTrans instead of wordTrans "*"`,
+              );
             }
             checkTrans(lang.name, modeIdx, wt.trans);
           }
+        }
+        if (r.checks && r.checks.length > MAX_WORD_CHECKS) {
+          throw new Error(
+            `${lang.name}.${m.name}: word checks ${r.checks.length} > ${MAX_WORD_CHECKS}`,
+          );
         }
       }
       if ("table" in r && r.table !== undefined) {
@@ -157,7 +167,9 @@ export function encodeLang(lang: LangSpec): EncodedLang {
     const defaultTrans = encodeTrans(m.defaultTrans, modeIdx);
     let numTrans = [VMTransOp.Stay];
     const mergeWSNL =
-      skipSpaces && cands[10]!.length === 0 && newlineTrans[0] === VMTransOp.Stay;
+      skipSpaces &&
+      cands[10]!.length === 0 &&
+      newlineTrans[0] === VMTransOp.Stay;
 
     const fastQuoted: number[] = [];
     const singleLits: SingleLitSlot[] = [];
@@ -169,7 +181,9 @@ export function encodeLang(lang: LangSpec): EncodedLang {
       if (idx === undefined) {
         idx = chains.length;
         if (idx >= 256 - VMAct.ChainBase) {
-          throw new Error(`${lang.name}.${m.name}: chain count > ${256 - VMAct.ChainBase}`);
+          throw new Error(
+            `${lang.name}.${m.name}: chain count > ${256 - VMAct.ChainBase}`,
+          );
         }
         chains.push([...cs]);
         chainMap.set(key, idx);
@@ -217,19 +231,17 @@ export function encodeLang(lang: LangSpec): EncodedLang {
           r.op === VMOp.Number &&
           !r.dotLeading &&
           !r.atLineStart &&
-          !r.prevNot &&
-          !r.boundaryBytes
+          !r.prevMask
         ) {
           numTrans = encodeTrans(r.trans, modeIdx);
           action[b] = VMAct.NumberFast;
         } else if (
           r.op === VMOp.Quoted &&
           !r.atLineStart &&
-          !r.prevNot &&
-          !r.boundaryBytes &&
+          !r.prevMask &&
           !r.triple &&
           !r.prefix &&
-          !r.doubledQuote &&
+          r.escape !== VMQuotedEsc.Doubled &&
           (fastQuoted.length < 2 || fastQuoted.includes(rIdx))
         ) {
           let slot = fastQuoted.indexOf(rIdx);
@@ -242,12 +254,11 @@ export function encodeLang(lang: LangSpec): EncodedLang {
         } else if (
           r.op === VMOp.Lit &&
           !r.atLineStart &&
-          !r.prevNot &&
-          !r.boundaryBytes &&
+          !r.prevMask &&
           (!r.trans || r.trans.op === "stay") &&
           !r.caseInsensitive &&
           !r.requireSpaceAfter &&
-          !r.nextBytes &&
+          !r.nextMask &&
           r.emit &&
           r.emit !== "plain" &&
           canEmitSingle(r.lits, b)
@@ -256,11 +267,10 @@ export function encodeLang(lang: LangSpec): EncodedLang {
         } else if (
           r.op === VMOp.Lit &&
           !r.atLineStart &&
-          !r.prevNot &&
-          !r.boundaryBytes &&
+          !r.prevMask &&
           !r.caseInsensitive &&
           !r.requireSpaceAfter &&
-          !r.nextBytes &&
+          !r.nextMask &&
           r.lits.length === 1 &&
           r.lits[0]!.length === 1 &&
           singleLits.length < MAX_EMIT_TRANS_SLOTS
@@ -293,7 +303,7 @@ export function encodeLang(lang: LangSpec): EncodedLang {
             for (const id of prefix) referencedRules.add(id);
             litGuards.push({
               byte: b,
-              maskStr: lg.maskStr,
+              mask: lg.mask,
               chainIdx: internChain(prefix),
               emit: lg.emit,
               trans: encodeTrans(lg.transSpec, modeIdx),
@@ -307,9 +317,9 @@ export function encodeLang(lang: LangSpec): EncodedLang {
       }
     }
 
-    let identGuardMask: string | undefined;
+    let identGuardMask: RangeMask | undefined;
     if (guardEntries.length > 0) {
-      identGuardMask = maskStrFromSet(guardBytes);
+      identGuardMask = rangeMaskFromSet(guardBytes);
     }
 
     compiledModes.push({
@@ -329,8 +339,7 @@ export function encodeLang(lang: LangSpec): EncodedLang {
     });
   }
 
-  // Prune unreferenced rules (e.g., single-byte lits promoted to EmitSingle/EmitTrans)
-  // and remap rule indices compactly.
+  // Prune unreferenced rules and remap rule indices compactly.
   const rulePool: RuleDef[] = [];
   const oldToNew = new Map<number, number>();
   for (let i = 0; i < rawPool.length; i++) {
@@ -346,7 +355,6 @@ export function encodeLang(lang: LangSpec): EncodedLang {
     throw new Error(`${lang.name}: mode count ${lang.modes.length} exceeds 128`);
   }
 
-  // Finalize action direct tags & remapped rule indices per mode.
   for (let mi = 0; mi < lang.modes.length; mi++) {
     const cm = compiledModes[mi]!;
     const mName = lang.modes[mi]!.name;
@@ -369,7 +377,9 @@ export function encodeLang(lang: LangSpec): EncodedLang {
         if (cIdx === undefined) {
           cIdx = cm.chains.length;
           if (cIdx >= 256 - VMAct.ChainBase) {
-            throw new Error(`${lang.name}.${mName}: chain count > ${256 - VMAct.ChainBase}`);
+            throw new Error(
+              `${lang.name}.${mName}: chain count > ${256 - VMAct.ChainBase}`,
+            );
           }
           cm.chains.push([newIdx]);
           chainMap.set(key, cIdx);
@@ -392,15 +402,15 @@ export function encodeLang(lang: LangSpec): EncodedLang {
     return idx;
   };
 
-  const masks: string[] = [];
+  const masks: RangeMask[] = [];
   const maskMap = new Map<string, number>();
-  const maskIdx = (s: string): number => {
-    let idx = maskMap.get(s);
+  const maskIdx = (m: RangeMask): number => {
+    let idx = maskMap.get(m);
     if (idx === undefined) {
       idx = masks.length;
       if (idx > 254) throw new Error(`${lang.name}: mask pool > 254`);
-      masks.push(s);
-      maskMap.set(s, idx);
+      masks.push(m);
+      maskMap.set(m, idx);
     }
     return idx;
   };
@@ -437,13 +447,14 @@ export function encodeLang(lang: LangSpec): EncodedLang {
     code.push(r.op);
     let hdr = 0;
     if (r.atLineStart) hdr |= VMHdrFlag.AtLineStart;
-    if (r.prevNot) hdr |= VMHdrFlag.PrevNot;
-    if (r.boundaryBytes) hdr |= VMHdrFlag.Boundary;
+    if (r.prevMask !== undefined) {
+      hdr |= VMHdrFlag.PrevMask;
+      if (r.prevInvert) hdr |= VMHdrFlag.PrevInvert;
+    }
     if (r.trans && r.trans.op !== "stay") hdr |= VMHdrFlag.Trans;
     code.push(hdr);
 
-    if (r.prevNot) code.push(r.prevNot);
-    if (r.boundaryBytes) code.push(maskIdx(r.boundaryBytes));
+    if (r.prevMask !== undefined) code.push(maskIdx(r.prevMask));
     if (r.trans && r.trans.op !== "stay") {
       code.push(...encodeTrans(r.trans, modeIdx));
     }
@@ -453,34 +464,27 @@ export function encodeLang(lang: LangSpec): EncodedLang {
         let sub = 0;
         if (r.caseInsensitive) sub |= VMLitFlag.CaseInsensitive;
         if (r.requireSpaceAfter) sub |= VMLitFlag.RequireSpaceAfter;
-        if (r.nextBytes) sub |= VMLitFlag.HasNextMask;
+        if (r.nextMask !== undefined) sub |= VMLitFlag.HasNextMask;
         code.push(TOKEN_KIND_ID[r.emit ?? "plain"], sub, r.lits.length);
         for (const s of r.lits) code.push(strIdx(s));
-        if (r.nextBytes) code.push(maskIdx(r.nextBytes));
+        if (r.nextMask !== undefined) code.push(maskIdx(r.nextMask));
         break;
       }
       case VMOp.Word: {
-        let sub = 0;
+        const checks = r.checks ?? [];
+        let sub = (checks.length & 3) << VMWordFlag.CheckCountShift;
         if (r.requireTableHit) sub |= VMWordFlag.RequireTableHit;
         if (r.callParenSpaces) sub |= VMWordFlag.CallParen;
         if (r.bangMacro) sub |= VMWordFlag.BangMacro;
-        if (r.extraContBytes) sub |= VMWordFlag.HasExtraCont;
         if (r.fallbackKind && r.fallbackKind !== "plain") {
           sub |= VMWordFlag.HasFallback;
         }
         if (r.wordTrans?.length) sub |= VMWordFlag.HasWordTrans;
-        if (r.kwdTrans && r.kwdTrans.op !== "stay") sub |= VMWordFlag.HasKwdTrans;
-        if (r.prePat) sub |= VMWordFlag.HasPrePat;
-        if (r.afterPat) sub |= VMWordFlag.HasAfterPat;
-        if (r.kwdCallPat) sub |= VMWordFlag.HasKwdCallPat;
+        if (r.kwdTrans && r.kwdTrans.op !== "stay") {
+          sub |= VMWordFlag.HasKwdTrans;
+        }
 
-        code.push(
-          sub & 0xff,
-          (sub >>> 8) & 0xff,
-          r.contCC,
-          r.table ?? 0xff,
-        );
-        if (r.extraContBytes) code.push(maskIdx(r.extraContBytes));
+        code.push(sub, maskIdx(r.contMask), r.table ?? 0xff);
         if (sub & VMWordFlag.HasFallback) {
           code.push(TOKEN_KIND_ID[r.fallbackKind!]);
         }
@@ -493,24 +497,13 @@ export function encodeLang(lang: LangSpec): EncodedLang {
         if (sub & VMWordFlag.HasKwdTrans) {
           code.push(...encodeTrans(r.kwdTrans, modeIdx));
         }
-        if (r.prePat) {
-          const off = patOff(r.prePat.node);
-          code.push(maskIdx(r.prePat.guardBytes), off & 0xff, (off >>> 8) & 0xff);
-        }
-        if (r.afterPat) {
-          const off = patOff(r.afterPat.node);
+        for (const chk of checks) {
+          const off = patOff(chk.node);
+          const chkHdr = (chk.when & 3) | (TOKEN_KIND_ID[chk.kind] << 2);
           code.push(
-            TOKEN_KIND_ID[r.afterPat.kind ?? "func"],
-            maskIdx(r.afterPat.guardBytes),
-            off & 0xff,
-            (off >>> 8) & 0xff,
-          );
-        }
-        if (r.kwdCallPat) {
-          const off = patOff(r.kwdCallPat.node);
-          code.push(
-            r.kwdCallPat.skipTable,
-            maskIdx(r.kwdCallPat.guardBytes),
+            chkHdr,
+            chk.skipTable ?? 0xff,
+            maskIdx(chk.guardMask),
             off & 0xff,
             (off >>> 8) & 0xff,
           );
@@ -522,15 +515,12 @@ export function encodeLang(lang: LangSpec): EncodedLang {
         break;
       }
       case VMOp.Quoted: {
-        let sub = 0;
+        let sub = r.escape & VMQuotedFlag.EscMask;
         if (r.multiline) sub |= VMQuotedFlag.Multiline;
-        if (r.raw) sub |= VMQuotedFlag.Raw;
-        if (r.escapes) sub |= VMQuotedFlag.Escapes;
         if (r.triple) sub |= VMQuotedFlag.Triple;
         if (r.prefix) sub |= VMQuotedFlag.HasPrefix;
-        if (r.colonKey) sub |= VMQuotedFlag.ColonKey;
-        if (r.doubledQuote) sub |= VMQuotedFlag.DoubledQuote;
         if (r.prefixFold) sub |= VMQuotedFlag.PrefixFold;
+        if (r.colonKey) sub |= VMQuotedFlag.ColonKey;
         code.push(r.quoteByte, TOKEN_KIND_ID[r.emit ?? "plain"], sub);
         if (r.prefix) code.push(strIdx(r.prefix));
         break;
@@ -561,8 +551,12 @@ export function encodeLang(lang: LangSpec): EncodedLang {
     let mflags = 0;
     if (cm.litGuards.length > 0) mflags |= VMModeFlag.HasLitGuard;
     if (cm.defaultKind !== 0) mflags |= VMModeFlag.HasDefaultKind;
-    if (cm.newlineTrans[0] !== VMTransOp.Stay) mflags |= VMModeFlag.HasNewlineTrans;
-    if (cm.defaultTrans[0] !== VMTransOp.Stay) mflags |= VMModeFlag.HasDefaultTrans;
+    if (cm.newlineTrans[0] !== VMTransOp.Stay) {
+      mflags |= VMModeFlag.HasNewlineTrans;
+    }
+    if (cm.defaultTrans[0] !== VMTransOp.Stay) {
+      mflags |= VMModeFlag.HasDefaultTrans;
+    }
     if (cm.fastIdentIdx >= 0) mflags |= VMModeFlag.HasFastIdent;
     if (cm.identGuardMask !== undefined) mflags |= VMModeFlag.HasIdentGuard;
     if (cm.fastQuoted.length > 0) mflags |= VMModeFlag.HasFastQuoted;
@@ -572,7 +566,9 @@ export function encodeLang(lang: LangSpec): EncodedLang {
     if (mflags & VMModeFlag.HasDefaultKind) code.push(cm.defaultKind);
     if (mflags & VMModeFlag.HasNewlineTrans) code.push(...cm.newlineTrans);
     if (mflags & VMModeFlag.HasDefaultTrans) code.push(...cm.defaultTrans);
-    if (mflags & VMModeFlag.HasFastIdent) code.push(oldToNew.get(cm.fastIdentIdx)!);
+    if (mflags & VMModeFlag.HasFastIdent) {
+      code.push(oldToNew.get(cm.fastIdentIdx)!);
+    }
     if (mflags & VMModeFlag.HasIdentGuard) {
       code.push(maskIdx(cm.identGuardMask!), cm.guardEntries.length);
       for (const [b, cIdx] of cm.guardEntries) code.push(b, cIdx);
@@ -580,7 +576,7 @@ export function encodeLang(lang: LangSpec): EncodedLang {
     if (mflags & VMModeFlag.HasLitGuard) {
       code.push(cm.litGuards.length);
       for (const lg of cm.litGuards) {
-        code.push(lg.byte, maskIdx(lg.maskStr), lg.chainIdx, lg.emit, ...lg.trans);
+        code.push(lg.byte, maskIdx(lg.mask), lg.chainIdx, lg.emit, ...lg.trans);
       }
     }
     if (mflags & VMModeFlag.HasFastQuoted) {
@@ -602,12 +598,9 @@ export function encodeLang(lang: LangSpec): EncodedLang {
 
 export function encodeAllLangs(langs: readonly LangSpec[]): EncodedLang[] {
   const byName = new Map<string, EncodedLang>();
-  const out: EncodedLang[] = [];
   for (const lang of langs) {
     if (!lang.baseLang) {
-      const enc = encodeLang(lang);
-      byName.set(lang.name, enc);
-      out.push(enc);
+      byName.set(lang.name, encodeLang(lang));
     }
   }
   const result: EncodedLang[] = [];
@@ -624,7 +617,9 @@ export function encodeAllLangs(langs: readonly LangSpec[]): EncodedLang[] {
       ? base.spec.modes.findIndex((m) => m.name === lang.entryMode)
       : 0;
     if (startMode < 0) {
-      throw new Error(`${lang.name}: unknown entryMode ${lang.entryMode} in ${lang.baseLang}`);
+      throw new Error(
+        `${lang.name}: unknown entryMode ${lang.entryMode} in ${lang.baseLang}`,
+      );
     }
     result.push({
       spec: lang,

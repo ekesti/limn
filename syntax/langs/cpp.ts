@@ -12,9 +12,11 @@ const CPP_EXTRA_RULES: readonly RuleDef[] = [
     pat.token(
       pat.seq(
         pat.lit('R"'),
-        pat.capDelim(" \t\n\r\\()", 0, 16),
+        pat.mark("delimStart"),
+        pat.spanNot(" \t\n\r\\()", 0, 16),
+        pat.mark("delimEnd"),
         pat.lit("("),
-        pat.scanCapEnclosed(")", '"'),
+        pat.scanDelimClose("delimStart", "delimEnd", ")", '"'),
       ),
       "str",
     ),

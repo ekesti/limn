@@ -1,33 +1,14 @@
 import {
-  CCBit,
+  bytesFromRangeMask,
   type PatNode,
+  type RangeMask,
+  rangeMaskFromSet,
   type RuleDef,
   TOKEN_KIND_ID,
   type TransSpec,
   VMOp,
   VMTransOp,
 } from "../ir.ts";
-
-export const BYTE_CC = new Uint8Array(256);
-for (let b = 0; b < 256; b++) {
-  let c = 0;
-  if ((b >= 97 && b <= 122) || (b >= 65 && b <= 90)) c |= CCBit.Alpha;
-  else if (b >= 48 && b <= 57) c |= CCBit.Digit;
-  else if (b === 95) c |= CCBit.Under;
-  else if (b >= 0x80) c |= CCBit.NonASCII;
-  else if (b === 45) c |= CCBit.Hyphen;
-  else if (b === 46) c |= CCBit.Dot;
-  else if (b === 58) c |= CCBit.Colon;
-  if (b !== 32 && b !== 9 && b !== 13 && b !== 10) c |= CCBit.NonSpace;
-  BYTE_CC[b] = c;
-}
-
-function byteSetOf(s: string | undefined): Set<number> {
-  const out = new Set<number>();
-  if (!s) return out;
-  for (let i = 0; i < s.length; i++) out.add(s.charCodeAt(i) & 0xff);
-  return out;
-}
 
 export function checkTrans(
   lang: string,
@@ -64,8 +45,6 @@ export function encodeTrans(
       return [VMTransOp.Pop, t.mode ? modeIdx.get(t.mode)! : 0];
     case "reset":
       return [VMTransOp.Reset, modeIdx.get(t.mode)!];
-    case "resetIfEmpty":
-      return [VMTransOp.ResetIfEmpty, modeIdx.get(t.mode)!];
     case "popReconsume":
       return [VMTransOp.PopReconsume];
     case "setReconsume":
@@ -79,7 +58,12 @@ function addCand(cands: number[][], b: number, rIdx: number): void {
   cs.push(rIdx);
 }
 
-function addLitCand(cands: number[][], first: number, rIdx: number, fold: boolean): void {
+function addLitCand(
+  cands: number[][],
+  first: number,
+  rIdx: number,
+  fold: boolean,
+): void {
   addCand(cands, first, rIdx);
   if (fold) {
     if (first >= 65 && first <= 90) addCand(cands, first + 32, rIdx);
@@ -87,20 +71,22 @@ function addLitCand(cands: number[][], first: number, rIdx: number, fold: boolea
   }
 }
 
-export function registerRuleCands(cands: number[][], r: RuleDef, rIdx: number): void {
+export function registerRuleCands(
+  cands: number[][],
+  r: RuleDef,
+  rIdx: number,
+): void {
   switch (r.op) {
     case VMOp.Lit:
       for (const s of r.lits) {
-        if (s.length > 0) addLitCand(cands, s.charCodeAt(0) & 0xff, rIdx, !!r.caseInsensitive);
+        if (s.length > 0) {
+          addLitCand(cands, s.charCodeAt(0) & 0xff, rIdx, !!r.caseInsensitive);
+        }
       }
       break;
-    case VMOp.Word: {
-      const extra = byteSetOf(r.extraStartBytes);
-      for (let b = 0; b < 256; b++) {
-        if ((BYTE_CC[b]! & r.startCC) !== 0 || extra.has(b)) addCand(cands, b, rIdx);
-      }
+    case VMOp.Word:
+      for (const b of bytesFromRangeMask(r.startMask)) addCand(cands, b, rIdx);
       break;
-    }
     case VMOp.Number:
       if (r.dotLeading) {
         addCand(cands, 46, rIdx);
@@ -117,32 +103,18 @@ export function registerRuleCands(cands: number[][], r: RuleDef, rIdx: number): 
       break;
     case VMOp.Comment:
       if (r.block) {
-        if (r.open && r.open.length > 0) addCand(cands, r.open.charCodeAt(0) & 0xff, rIdx);
+        if (r.open && r.open.length > 0) {
+          addCand(cands, r.open.charCodeAt(0) & 0xff, rIdx);
+        }
       } else {
         for (const s of r.lits ?? []) {
           if (s.length > 0) addCand(cands, s.charCodeAt(0) & 0xff, rIdx);
         }
       }
       break;
-    case VMOp.Pat: {
-      if (r.allNonNl) {
-        for (let b = 0; b < 256; b++) {
-          if (b !== 10) addCand(cands, b, rIdx);
-        }
-      } else if (r.notFirstBytes) {
-        const excluded = byteSetOf(r.notFirstBytes);
-        for (let b = 0; b < 256; b++) {
-          if (!excluded.has(b)) addCand(cands, b, rIdx);
-        }
-      } else {
-        const firstCC = r.firstCC ?? 0;
-        const firstBytes = byteSetOf(r.firstBytes);
-        for (let b = 0; b < 256; b++) {
-          if ((BYTE_CC[b]! & firstCC) !== 0 || firstBytes.has(b)) addCand(cands, b, rIdx);
-        }
-      }
+    case VMOp.Pat:
+      for (const b of bytesFromRangeMask(r.firstMask)) addCand(cands, b, rIdx);
       break;
-    }
   }
 }
 
@@ -150,8 +122,7 @@ export function isFastIdentRule(r: RuleDef): boolean {
   return (
     r.op === VMOp.Word &&
     !r.atLineStart &&
-    !r.prevNot &&
-    !r.boundaryBytes &&
+    !r.prevMask &&
     !r.requireTableHit
   );
 }
@@ -190,19 +161,21 @@ function patSecondBytes(node: PatNode, b: number): Set<number> | null {
       if (second.p === "lit" && !second.fold && second.s.length > 0) {
         return new Set([second.s.charCodeAt(0) & 0xff]);
       }
-      if (second.p === "capRun" && second.mode === 0 && second.min >= 1) {
-        return byteSetOf(second.bytes);
+      if (second.p === "span" && (second.min ?? 0) >= 1) {
+        return bytesFromRangeMask(second.mask);
       }
-      if (second.p === "cls" && !second.cc && second.bytes) {
-        return byteSetOf(second.bytes);
+      if (second.p === "cls") {
+        return bytesFromRangeMask(second.mask);
       }
       return null;
     }
     if (first.p === "choice") {
-      // e.g. seq(choice("br","cr","r"), capRun("#", 1), ...)
       const out = new Set<number>();
       for (const alt of first.alts) {
-        const sub = patSecondBytes({ p: "seq", items: [alt, ...items.slice(1)] }, b);
+        const sub = patSecondBytes(
+          { p: "seq", items: [alt, ...items.slice(1)] },
+          b,
+        );
         if (sub === null) return null;
         for (const x of sub) out.add(x);
       }
@@ -223,7 +196,7 @@ function patSecondBytes(node: PatNode, b: number): Set<number> | null {
 }
 
 function ruleSecondBytes(r: RuleDef, b: number): Set<number> | null {
-  if (r.atLineStart || r.prevNot || r.boundaryBytes) return null;
+  if (r.atLineStart || r.prevMask) return null;
   const out = new Set<number>();
   const addSecondByte = (c: number, fold: boolean): void => {
     out.add(c);
@@ -235,7 +208,7 @@ function ruleSecondBytes(r: RuleDef, b: number): Set<number> | null {
   const sameByte = (a: number, c: number, fold: boolean): boolean => {
     if (a === c) return true;
     if (!fold) return false;
-    return (a | 32) === (c | 32) && ((a | 32) >= 97 && (a | 32) <= 122);
+    return (a | 32) === (c | 32) && (a | 32) >= 97 && (a | 32) <= 122;
   };
   if (r.op === VMOp.Lit) {
     if (r.requireSpaceAfter) return null;
@@ -244,8 +217,8 @@ function ruleSecondBytes(r: RuleDef, b: number): Set<number> | null {
       if (s.length === 0 || !sameByte(s.charCodeAt(0) & 0xff, b, fold)) continue;
       if (s.length >= 2) {
         addSecondByte(s.charCodeAt(1) & 0xff, fold);
-      } else if (r.nextBytes) {
-        for (const nb of byteSetOf(r.nextBytes)) out.add(nb);
+      } else if (r.nextMask) {
+        for (const nb of bytesFromRangeMask(r.nextMask)) out.add(nb);
       } else {
         return null;
       }
@@ -261,7 +234,11 @@ function ruleSecondBytes(r: RuleDef, b: number): Set<number> | null {
   }
   if (r.op === VMOp.Quoted) {
     const fold = !!r.prefixFold;
-    if (!r.prefix || r.prefix.length === 0 || !sameByte(r.prefix.charCodeAt(0) & 0xff, b, fold)) {
+    if (
+      !r.prefix ||
+      r.prefix.length === 0 ||
+      !sameByte(r.prefix.charCodeAt(0) & 0xff, b, fold)
+    ) {
       return null;
     }
     if (r.prefix.length >= 2) {
@@ -273,7 +250,9 @@ function ruleSecondBytes(r: RuleDef, b: number): Set<number> | null {
   }
   if (r.op === VMOp.Comment) {
     if (r.block) {
-      if (!r.open || r.open.length < 2 || (r.open.charCodeAt(0) & 0xff) !== b) return null;
+      if (!r.open || r.open.length < 2 || (r.open.charCodeAt(0) & 0xff) !== b) {
+        return null;
+      }
       out.add(r.open.charCodeAt(1) & 0xff);
       return out;
     }
@@ -291,13 +270,6 @@ function ruleSecondBytes(r: RuleDef, b: number): Set<number> | null {
   return null;
 }
 
-export function maskStrFromSet(bytes: ReadonlySet<number>): string {
-  return [...bytes]
-    .sort((a, b) => a - b)
-    .map((x) => String.fromCharCode(x))
-    .join("");
-}
-
 export function collectIdentGuard(
   b: number,
   cs: readonly number[],
@@ -305,7 +277,11 @@ export function collectIdentGuard(
   fastIdentIdx: number,
   guardBytes: Set<number>,
 ): boolean {
-  if (fastIdentIdx < 0 || cs.length < 2 || cs[cs.length - 1] !== fastIdentIdx) {
+  if (
+    fastIdentIdx < 0 ||
+    cs.length < 2 ||
+    cs[cs.length - 1] !== fastIdentIdx
+  ) {
     return false;
   }
   const local = new Set<number>();
@@ -320,7 +296,7 @@ export function collectIdentGuard(
 
 export interface LitGuardSlot {
   readonly byte: number;
-  readonly maskStr: string;
+  readonly mask: RangeMask;
   readonly chainIdx: number;
   readonly emit: number;
   readonly trans: number[];
@@ -330,17 +306,16 @@ export function collectLitGuard(
   b: number,
   cs: readonly number[],
   rules: readonly RuleDef[],
-): { maskStr: string; emit: number; transSpec: TransSpec | undefined } | null {
+): { mask: RangeMask; emit: number; transSpec: TransSpec | undefined } | null {
   if (cs.length < 2) return null;
   const last = rules[cs[cs.length - 1]!]!;
   if (
     last.op !== VMOp.Lit ||
     last.atLineStart ||
-    last.prevNot ||
-    last.boundaryBytes ||
+    last.prevMask ||
     last.caseInsensitive ||
     last.requireSpaceAfter ||
-    last.nextBytes ||
+    last.nextMask ||
     last.lits.length !== 1 ||
     last.lits[0]!.length !== 1 ||
     (last.lits[0]!.charCodeAt(0) & 0xff) !== b
@@ -354,7 +329,7 @@ export function collectLitGuard(
     for (const x of sub) local.add(x);
   }
   return {
-    maskStr: maskStrFromSet(local),
+    mask: rangeMaskFromSet(local),
     emit: TOKEN_KIND_ID[last.emit ?? "plain"],
     transSpec: last.trans,
   };
@@ -371,7 +346,7 @@ export interface CompiledModeIR {
   readonly defaultTrans: number[];
   readonly numTrans: number[];
   readonly fastIdentIdx: number;
-  readonly identGuardMask: string | undefined;
+  readonly identGuardMask: RangeMask | undefined;
   readonly guardEntries: Array<readonly [byte: number, chainIdx: number]>;
   readonly litGuards: LitGuardSlot[];
   readonly fastQuoted: number[];

@@ -29,13 +29,14 @@ const lang: LangSpec = {
               pat.seq(
                 pat.mark("fenceStart"),
                 pat.spanBytes(" ", 0, 3),
+                pat.mark("capStart"),
                 pat.choice(
                   pat.seq(
-                    pat.capRun("`", 3),
+                    pat.spanBytes("`", 3),
                     pat.mark("fenceEnd"),
                     pat.notLook(pat.seq(pat.spanNot("\n`"), pat.lit("`"))),
                   ),
-                  pat.seq(pat.capRun("~", 3), pat.mark("fenceEnd")),
+                  pat.seq(pat.spanBytes("~", 3), pat.mark("fenceEnd")),
                 ),
                 pat.spanBytes(" \t"),
                 pat.mark("langStart"),
@@ -47,7 +48,13 @@ const lang: LangSpec = {
                 pat.emit("fenceEnd", "infoEnd", "type"),
                 pat.opt(pat.lit("\n")),
                 pat.mark("bodyStart"),
-                pat.scanCapClose(3, "bodyEnd", "closeEnd"),
+                pat.scanFenceClose(
+                  "capStart",
+                  "fenceEnd",
+                  3,
+                  "bodyEnd",
+                  "closeEnd",
+                ),
                 pat.embedFirstWord("bodyStart", "bodyEnd", "langStart", "langEnd"),
                 pat.emit("bodyEnd", "closeEnd", "kwd"),
                 pat.opt(pat.lit("\n")),
@@ -111,8 +118,9 @@ const lang: LangSpec = {
               { firstBytes: "`" },
               pat.seq(
                 pat.mark("codeStart"),
-                pat.capRun("`", 1),
-                pat.scanCapInline("codeEnd", "closeEnd"),
+                pat.spanBytes("`", 1),
+                pat.mark("capEnd"),
+                pat.scanInlineClose("codeStart", "capEnd", "codeEnd", "closeEnd"),
                 pat.emit("codeStart", "codeEnd", "str"),
               ),
             ),

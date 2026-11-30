@@ -8,7 +8,7 @@ import {
   tr,
   type TransSpec,
   word,
-} from "../../../tools/compiler/ir.ts";
+} from "../compat.ts";
 import { ASCII_LOWER, ASCII_UPPER } from "../pat.ts";
 
 export const JSX_TAG_START = ASCII_UPPER + ASCII_LOWER + "_$";

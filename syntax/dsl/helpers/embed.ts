@@ -2,7 +2,7 @@ import {
   patRule,
   type RuleDef,
   type TransSpec,
-} from "../../../tools/compiler/ir.ts";
+} from "../compat.ts";
 import { pat } from "../pat.ts";
 
 /** Builds a balanced delimiter rule (`{...}`, `$(...)`) whose inner slice is tokenized by an embedded grammar. */

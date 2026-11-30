@@ -10,7 +10,7 @@ import {
 } from "../detect.ts";
 import { ALL_LANGS } from "../grammars.ts";
 import { THEMES, TOKEN_KEYS } from "../../../themes/index.ts";
-import type { EncodedLang } from "../bytecode/encode.ts";
+import { type EncodedLang, escapeByteStr } from "../bytecode/encode.ts";
 import { camelCase, type GeneratedFile, HEADER } from "./common.ts";
 
 function tsThemeIdent(name: string): string {
@@ -129,7 +129,7 @@ function renderTSGrammars(encodedLangs: readonly EncodedLang[]): string {
       specLines.push(`  strings: [${strings.map((s) => JSON.stringify(s)).join(", ")}],`);
     }
     if (masks.length) {
-      specLines.push(`  masks: [${masks.map((m) => JSON.stringify(m)).join(", ")}],`);
+      specLines.push(`  masks: [${masks.map(escapeByteStr).join(", ")}],`);
     }
     if (embeds.length) {
       specLines.push(`  embeds: [${embeds.map((n) => camelCase(n)).join(", ")}],`);

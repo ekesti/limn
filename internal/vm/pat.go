@@ -19,16 +19,14 @@ type patAction struct {
 }
 
 type patBT struct {
-	cur      uint32
-	limit    uint32
-	capStart uint32
-	capEnd   uint32
-	failPC   uint16
-	nActs    uint8
+	cur    uint32
+	limit  uint32
+	failPC uint16
+	nActs  uint8
 }
 
 func execPatMatch(src string, pos int, cm *compiledVM, off uint16) bool {
-	_, ok := runPat(src, pos, len(src), 0, 0, off, cm, nil, nil)
+	_, ok := runPat(src, pos, len(src), off, cm, nil, nil)
 	return ok
 }
 
@@ -114,7 +112,7 @@ func trimRightHSpace(src string, a, b int) int {
 	return b
 }
 
-func runPat(src string, startPos, limit, capStart, capEnd int, startOff uint16, cm *compiledVM, e *limn.Emitter, acts *[16]patAction) (int, bool) {
+func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e *limn.Emitter, acts *[16]patAction) (int, bool) {
 	code := cm.patCode
 	pc := int(startOff)
 	cur := startPos
@@ -186,65 +184,25 @@ func runPat(src string, startPos, limit, capStart, capEnd int, startOff uint16, 
 			continue
 
 		case patOpClass:
-			cc := code[pc]
-			mIdx := code[pc+1]
-			pc += 2
-			if cur >= limit {
-				goto doFail
-			}
-			b := src[cur]
-			if (byteCC[b]&cc) == 0 && (mIdx == 0xff || !hasBit(&cm.masks[mIdx], b)) {
-				goto doFail
-			}
-			cur++
-			continue
-
-		case patOpNotClass:
 			mIdx := code[pc]
 			pc++
-			if cur >= limit || hasBit(&cm.masks[mIdx], src[cur]) {
+			if cur >= limit || !hasBit(&cm.masks[mIdx], src[cur]) {
 				goto doFail
 			}
 			cur++
 			continue
 
 		case patOpSpan:
-			cc := code[pc]
-			mIdx := code[pc+1]
-			minLen := int(code[pc+2])
-			maxLen := int(code[pc+3])
-			pc += 4
+			m := &cm.masks[code[pc]]
+			minLen := int(code[pc+1])
+			maxLen := int(code[pc+2])
+			pc += 3
 			start := cur
 			endLim := limit
 			if maxLen > 0 && cur+maxLen < endLim {
 				endLim = cur + maxLen
 			}
-			if mIdx == 0xff {
-				for cur < endLim && (byteCC[src[cur]]&cc) != 0 {
-					cur++
-				}
-			} else if cc == 0 {
-				m := &cm.masks[mIdx]
-				for cur < endLim && hasBit(m, src[cur]) {
-					cur++
-				}
-			} else {
-				m := &cm.masks[mIdx]
-				for cur < endLim && ((byteCC[src[cur]]&cc) != 0 || hasBit(m, src[cur])) {
-					cur++
-				}
-			}
-			if cur-start < minLen {
-				goto doFail
-			}
-			continue
-
-		case patOpSpanNot:
-			m := &cm.masks[code[pc]]
-			minLen := int(code[pc+1])
-			pc += 2
-			start := cur
-			for cur < limit && !hasBit(m, src[cur]) {
+			for cur < endLim && hasBit(m, src[cur]) {
 				cur++
 			}
 			if cur-start < minLen {
@@ -293,12 +251,10 @@ func runPat(src string, startPos, limit, capStart, capEnd int, startOff uint16, 
 			}
 			if sp < len(bt) {
 				bt[sp] = patBT{
-					cur:      uint32(cur),
-					limit:    uint32(limit),
-					capStart: uint32(capStart),
-					capEnd:   uint32(capEnd),
-					failPC:   failOff,
-					nActs:    uint8(nActs),
+					cur:    uint32(cur),
+					limit:  uint32(limit),
+					failPC: failOff,
+					nActs:  uint8(nActs),
 				}
 				sp++
 			}
@@ -322,19 +278,16 @@ func runPat(src string, startPos, limit, capStart, capEnd int, startOff uint16, 
 			pc += 3
 			var matched bool
 			subOp := code[subOff]
-			if subOp == patOpClass && code[subOff+3] == patOpRet {
+			if subOp == patOpClass && code[subOff+2] == patOpRet {
 				if cur < limit {
-					b := src[cur]
-					cc := code[subOff+1]
-					mIdx := code[subOff+2]
-					matched = (byteCC[b]&cc) != 0 || (mIdx != 0xff && hasBit(&cm.masks[mIdx], b))
+					matched = hasBit(&cm.masks[code[subOff+1]], src[cur])
 				}
 			} else if subOp == patOpLit && code[subOff+2] == patOpRet {
 				s := cm.strings[code[subOff+1]]
 				slen := len(s)
 				matched = limit-cur >= slen && ((slen == 1 && src[cur] == s[0]) || (slen > 1 && src[cur:cur+slen] == s))
 			} else {
-				_, matched = runPat(src, cur, limit, capStart, capEnd, subOff, cm, nil, nil)
+				_, matched = runPat(src, cur, limit, subOff, cm, nil, nil)
 			}
 			if matched == neg {
 				goto doFail
@@ -492,164 +445,239 @@ func runPat(src string, startPos, limit, capStart, capEnd int, startOff uint16, 
 			}
 			continue
 
-		case patOpCapRun:
-			mode := code[pc]
-			m := &cm.masks[code[pc+1]]
-			minLen := int(code[pc+2])
-			maxLen := int(code[pc+3])
-			pc += 4
-			start := cur
-			endLim := limit
-			if maxLen > 0 && cur+maxLen < endLim {
-				endLim = cur + maxLen
-			}
-			if mode == 0 {
-				if cur < endLim && hasBit(m, src[cur]) {
-					ch := src[cur]
-					for cur < endLim && src[cur] == ch {
-						cur++
+		case patOpScanFenceClose:
+			capStart := marks[code[pc]]
+			capEnd := marks[code[pc+1]]
+			maxLead := int(code[pc+2])
+			bodyEndSlot := code[pc+3]
+			closeEndSlot := code[pc+4]
+			pc += 5
+			capLen := capEnd - capStart
+			capCh := src[capStart]
+			pos := cur
+			bodyEnd := limit
+			closeEnd := limit
+			for pos < limit {
+				le := limit
+				if nl := strings.IndexByte(src[pos:limit], '\n'); nl >= 0 {
+					le = pos + nl
+				}
+				j := pos
+				for j < le && j < pos+maxLead && src[j] == ' ' {
+					j++
+				}
+				cnt := 0
+				for j+cnt < le && src[j+cnt] == capCh {
+					cnt++
+				}
+				if cnt >= capLen {
+					rest := j + cnt
+					for rest < le && (src[rest] == ' ' || src[rest] == '\t' || src[rest] == '\r') {
+						rest++
+					}
+					if rest == le {
+						bodyEnd = pos
+						closeEnd = le
+						break
 					}
 				}
-			} else {
-				for cur < endLim && !hasBit(m, src[cur]) {
-					cur++
+				if le == limit {
+					break
 				}
+				pos = le + 1
 			}
-			if cur-start < minLen {
-				goto doFail
-			}
-			capStart = start
-			capEnd = cur
+			marks[bodyEndSlot] = bodyEnd
+			marks[closeEndSlot] = closeEnd
+			cur = closeEnd
 			continue
 
-		case patOpScanCapClose:
-			mode := code[pc]
-			arg0 := code[pc+1]
-			arg1 := code[pc+2]
+		case patOpScanDelimClose:
+			capStart := marks[code[pc]]
+			capEnd := marks[code[pc+1]]
+			preB := code[pc+2]
+			postB := code[pc+3]
+			bodyEndSlot := code[pc+4]
+			closeEndSlot := code[pc+5]
+			pc += 6
+			capStr := src[capStart:capEnd]
+			capLen := capEnd - capStart
+			needPost := 0
+			if postB != 0 {
+				needPost = 1
+			}
+			bodyEnd := limit
+			closeEnd := limit
+			pos := cur
+			for pos < limit {
+				rel := strings.IndexByte(src[pos:limit], preB)
+				if rel < 0 {
+					break
+				}
+				qPos := pos + rel + 1
+				if qPos+capLen+needPost <= limit && src[qPos:qPos+capLen] == capStr && (needPost == 0 || src[qPos+capLen] == postB) {
+					bodyEnd = pos + rel
+					closeEnd = qPos + capLen + needPost
+					break
+				}
+				pos = qPos
+			}
+			marks[bodyEndSlot] = bodyEnd
+			marks[closeEndSlot] = closeEnd
+			cur = closeEnd
+			continue
+
+		case patOpScanInlineClose:
+			capStart := marks[code[pc]]
+			capEnd := marks[code[pc+1]]
+			bodyEndSlot := code[pc+2]
+			closeEndSlot := code[pc+3]
+			pc += 4
+			capStr := src[capStart:capEnd]
+			capLen := capEnd - capStart
+			le := limit
+			if nl := strings.IndexByte(src[cur:limit], '\n'); nl >= 0 {
+				le = cur + nl
+			}
+			if idx := strings.Index(src[cur:le], capStr); idx >= 0 {
+				end := cur + idx + capLen
+				marks[bodyEndSlot] = end
+				marks[closeEndSlot] = end
+				cur = end
+			} else if cur < le {
+				marks[bodyEndSlot] = le
+				marks[closeEndSlot] = le
+				cur = le
+			} else {
+				marks[bodyEndSlot] = capStart
+				marks[closeEndSlot] = cur
+			}
+			continue
+
+		case patOpScanLineClose:
+			capStart := marks[code[pc]]
+			capEnd := marks[code[pc+1]]
+			stripB := code[pc+2]
 			bodyEndSlot := code[pc+3]
 			closeEndSlot := code[pc+4]
 			pc += 5
 			capStr := src[capStart:capEnd]
 			capLen := capEnd - capStart
-			switch mode {
-			case 0:
-				maxLead := int(arg0)
-				capCh := src[capStart]
-				pos := cur
-				bodyEnd := limit
-				closeEnd := limit
-				for pos < limit {
-					le := limit
-					if nl := strings.IndexByte(src[pos:limit], '\n'); nl >= 0 {
-						le = pos + nl
-					}
-					j := pos
-					for j < le && j < pos+maxLead && src[j] == ' ' {
+			bodyEnd := limit
+			closeEnd := limit
+			pos := cur
+			for pos < limit {
+				le := limit
+				if nl := strings.IndexByte(src[pos:limit], '\n'); nl >= 0 {
+					le = pos + nl
+				}
+				j := pos
+				if stripB != 0 {
+					for j < le && src[j] == stripB {
 						j++
 					}
-					cnt := 0
-					for j+cnt < le && src[j+cnt] == capCh {
-						cnt++
-					}
-					if cnt >= capLen {
-						rest := j + cnt
-						for rest < le && (src[rest] == ' ' || src[rest] == '\t' || src[rest] == '\r') {
-							rest++
-						}
-						if rest == le {
-							bodyEnd = pos
-							closeEnd = le
-							break
-						}
-					}
-					if le == limit {
-						break
-					}
-					pos = le + 1
 				}
-				marks[bodyEndSlot] = bodyEnd
-				marks[closeEndSlot] = closeEnd
-				cur = closeEnd
+				contentEnd := le
+				if contentEnd > j && src[contentEnd-1] == '\r' {
+					contentEnd--
+				}
+				if contentEnd-j == capLen && src[j:contentEnd] == capStr {
+					bodyEnd = pos
+					closeEnd = le
+					break
+				}
+				if le == limit {
+					break
+				}
+				pos = le + 1
+			}
+			marks[bodyEndSlot] = bodyEnd
+			marks[closeEndSlot] = closeEnd
+			cur = closeEnd
+			continue
 
-			case 1:
-				preB := arg0
-				postB := arg1
-				needPost := 0
-				if postB != 0 {
-					needPost = 1
+		case patOpScanIndentBlock:
+			idA := code[pc]
+			idB := code[pc+1]
+			startSlot := code[pc+2]
+			endSlot := code[pc+3]
+			pc += 4
+			hdrEnd := cur
+			if hdrEnd > 0 && src[hdrEnd-1] == '\n' {
+				hdrEnd--
+			}
+			hdrStart := hdrEnd
+			for hdrStart > 0 && src[hdrStart-1] != '\n' {
+				hdrStart--
+			}
+			parentIndent := 0
+			for hdrStart+parentIndent < hdrEnd && src[hdrStart+parentIndent] == ' ' {
+				parentIndent++
+			}
+			for hdrStart+parentIndent+1 < hdrEnd && src[hdrStart+parentIndent] == '-' && src[hdrStart+parentIndent+1] == ' ' {
+				q := hdrStart + parentIndent + 1
+				for q < hdrEnd && src[q] == ' ' {
+					q++
 				}
-				bodyEnd := limit
-				closeEnd := limit
-				pos := cur
-				for pos < limit {
-					rel := strings.IndexByte(src[pos:limit], preB)
-					if rel < 0 {
-						break
-					}
-					qPos := pos + rel + 1
-					if qPos+capLen+needPost <= limit && src[qPos:qPos+capLen] == capStr && (needPost == 0 || src[qPos+capLen] == postB) {
-						bodyEnd = pos + rel
-						closeEnd = qPos + capLen + needPost
-						break
-					}
-					pos = qPos
-				}
-				marks[bodyEndSlot] = bodyEnd
-				marks[closeEndSlot] = closeEnd
-				cur = closeEnd
-
-			case 2:
-				le := limit
-				if nl := strings.IndexByte(src[cur:limit], '\n'); nl >= 0 {
-					le = cur + nl
-				}
-				if idx := strings.Index(src[cur:le], capStr); idx >= 0 {
-					end := cur + idx + capLen
-					marks[bodyEndSlot] = end
-					marks[closeEndSlot] = end
-					cur = end
-				} else if cur < le {
-					marks[bodyEndSlot] = le
-					marks[closeEndSlot] = le
-					cur = le
+				if q < hdrEnd && src[q] != '|' && src[q] != '>' {
+					parentIndent = q - hdrStart
 				} else {
-					marks[bodyEndSlot] = marks[0]
-					marks[closeEndSlot] = cur
+					break
 				}
-
-			case 3:
-				stripB := arg0
-				bodyEnd := limit
-				closeEnd := limit
-				pos := cur
-				for pos < limit {
-					le := limit
-					if nl := strings.IndexByte(src[pos:limit], '\n'); nl >= 0 {
-						le = pos + nl
-					}
-					j := pos
-					if stripB != 0 {
-						for j < le && src[j] == stripB {
-							j++
-						}
-					}
-					contentEnd := le
-					if contentEnd > j && src[contentEnd-1] == '\r' {
-						contentEnd--
-					}
-					if contentEnd-j == capLen && src[j:contentEnd] == capStr {
-						bodyEnd = pos
-						closeEnd = le
-						break
-					}
+			}
+			minIndent := -1
+			if idA != 0xff && idB != 0xff {
+				cs, ce := marks[idA], marks[idB]
+				if ce == cs+1 && src[cs] >= '1' && src[cs] <= '9' {
+					minIndent = parentIndent + int(src[cs]-'0')
+				}
+			}
+			firstStart := -1
+			lastContentEnd := cur
+			pos := cur
+			for pos < limit {
+				le := limit
+				if nl := strings.IndexByte(src[pos:limit], '\n'); nl >= 0 {
+					le = pos + nl
+				}
+				indent := 0
+				for pos+indent < le && src[pos+indent] == ' ' {
+					indent++
+				}
+				wsEnd := pos + indent
+				for wsEnd < le && (src[wsEnd] == ' ' || src[wsEnd] == '\t' || src[wsEnd] == '\r') {
+					wsEnd++
+				}
+				if wsEnd == le {
 					if le == limit {
 						break
 					}
 					pos = le + 1
+					continue
 				}
-				marks[bodyEndSlot] = bodyEnd
-				marks[closeEndSlot] = closeEnd
-				cur = closeEnd
+				if minIndent < 0 {
+					if indent <= parentIndent {
+						break
+					}
+					minIndent = indent
+				} else if indent < minIndent {
+					break
+				}
+				if firstStart < 0 {
+					firstStart = pos + indent
+				}
+				lastContentEnd = le
+				if le == limit {
+					break
+				}
+				pos = le + 1
+			}
+			if firstStart >= 0 {
+				marks[startSlot] = firstStart
+				marks[endSlot] = lastContentEnd
+				cur = lastContentEnd
+			} else {
+				marks[startSlot] = cur
+				marks[endSlot] = cur
 			}
 			continue
 
@@ -700,6 +728,10 @@ func runPat(src string, startPos, limit, capStart, capEnd int, startOff uint16, 
 			cur = end
 			continue
 
+		case patOpSkipToLimit:
+			cur = limit
+			continue
+
 		case patOpScanEscape:
 			if cur >= limit {
 				goto doFail
@@ -709,95 +741,6 @@ func runPat(src string, startPos, limit, capStart, capEnd int, startOff uint16, 
 				end = limit
 			}
 			cur = end
-			continue
-
-		case patOpSkipToLimit:
-			cur = limit
-			continue
-
-		case patOpScanIndentBlock:
-			startSlot := code[pc]
-			endSlot := code[pc+1]
-			pc += 2
-			hdrEnd := cur
-			if hdrEnd > 0 && src[hdrEnd-1] == '\n' {
-				hdrEnd--
-			}
-			hdrStart := hdrEnd
-			for hdrStart > 0 && src[hdrStart-1] != '\n' {
-				hdrStart--
-			}
-			parentIndent := 0
-			for hdrStart+parentIndent < hdrEnd && src[hdrStart+parentIndent] == ' ' {
-				parentIndent++
-			}
-			for hdrStart+parentIndent+1 < hdrEnd && src[hdrStart+parentIndent] == '-' && src[hdrStart+parentIndent+1] == ' ' {
-				q := hdrStart + parentIndent + 1
-				for q < hdrEnd && src[q] == ' ' {
-					q++
-				}
-				if q < hdrEnd && src[q] != '|' && src[q] != '>' {
-					parentIndent = q - hdrStart
-				} else {
-					break
-				}
-			}
-			minIndent := -1
-			if capEnd == capStart+1 && src[capStart] >= '1' && src[capStart] <= '9' {
-				minIndent = parentIndent + int(src[capStart]-'0')
-			}
-			firstStart := -1
-			lastContentEnd := cur
-			pos := cur
-			for pos < limit {
-				le := limit
-				if nl := strings.IndexByte(src[pos:limit], '\n'); nl >= 0 {
-					le = pos + nl
-				}
-				indent := 0
-				for pos+indent < le && src[pos+indent] == ' ' {
-					indent++
-				}
-				k := pos + indent
-				for k < le && (src[k] == ' ' || src[k] == '\t' || src[k] == '\r') {
-					k++
-				}
-				if k == le {
-					if le == limit {
-						break
-					}
-					pos = le + 1
-					continue
-				}
-				if minIndent < 0 {
-					if indent <= parentIndent {
-						break
-					}
-					minIndent = indent
-				} else if indent < minIndent {
-					break
-				}
-				contentEnd := le
-				if contentEnd > pos && src[contentEnd-1] == '\r' {
-					contentEnd--
-				}
-				if firstStart < 0 {
-					firstStart = pos + indent
-				}
-				lastContentEnd = contentEnd
-				if le == limit {
-					break
-				}
-				pos = le + 1
-			}
-			if firstStart < 0 {
-				marks[startSlot] = cur
-				marks[endSlot] = cur
-			} else {
-				marks[startSlot] = firstStart
-				marks[endSlot] = lastContentEnd
-				cur = lastContentEnd
-			}
 			continue
 		}
 
@@ -809,8 +752,6 @@ func runPat(src string, startPos, limit, capStart, capEnd int, startOff uint16, 
 		f := bt[sp]
 		cur = int(f.cur)
 		limit = int(f.limit)
-		capStart = int(f.capStart)
-		capEnd = int(f.capEnd)
 		pc = int(f.failPC)
 		nActs = int(f.nActs)
 	}

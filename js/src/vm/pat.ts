@@ -2,7 +2,6 @@ import { Cursor, emitCommentWithTodo, isDigit, scanEscape, scanNumber } from "..
 import type { Emitter } from "../engine.js";
 import { TokenKind } from "../token.js";
 import {
-  charCC,
   type CompiledVM,
   hasMask,
   isWordSpace,
@@ -10,7 +9,6 @@ import {
   PAT_OP_ANY_UTF8,
   PAT_OP_ASSERT,
   PAT_OP_BALANCED,
-  PAT_OP_CAP_RUN,
   PAT_OP_CHOICE,
   PAT_OP_CLASS,
   PAT_OP_COMMIT,
@@ -23,15 +21,16 @@ import {
   PAT_OP_LIT_FOLD,
   PAT_OP_LOOK,
   PAT_OP_MARK,
-  PAT_OP_NOT_CLASS,
   PAT_OP_RET,
-  PAT_OP_SCAN_CAP_CLOSE,
+  PAT_OP_SCAN_DELIM_CLOSE,
   PAT_OP_SCAN_ESCAPE,
+  PAT_OP_SCAN_FENCE_CLOSE,
   PAT_OP_SCAN_INDENT_BLOCK,
+  PAT_OP_SCAN_INLINE_CLOSE,
+  PAT_OP_SCAN_LINE_CLOSE,
   PAT_OP_SET_LIMIT,
   PAT_OP_SKIP_TO_LIMIT,
   PAT_OP_SPAN,
-  PAT_OP_SPAN_NOT,
   PAT_OP_STD_NUM,
   PAT_OP_TABLE_HAS,
   PAT_OP_UNTIL,
@@ -128,28 +127,23 @@ const poolActArg2 = new Uint8Array(PAT_POOL);
 const poolActFlags = new Uint8Array(PAT_POOL);
 const poolBtCur = new Int32Array(PAT_POOL);
 const poolBtLim = new Int32Array(PAT_POOL);
-const poolBtCS = new Int32Array(PAT_POOL);
-const poolBtCE = new Int32Array(PAT_POOL);
 const poolBtPC = new Uint16Array(PAT_POOL);
 const poolBtNA = new Uint8Array(PAT_POOL);
 let patDepth = 0;
 
 export function execPatMatch(src: string, pos: number, cm: CompiledVM, off: number): boolean {
-  return runPat(src, pos, src.length, 0, 0, off, cm, undefined) >= 0;
+  return runPat(src, pos, src.length, off, cm, undefined) >= 0;
 }
 
 export function runPat(
   src: string,
   startPos: number,
   limit: number,
-  capStart: number,
-  capEnd: number,
   startOff: number,
   cm: CompiledVM,
   e: Emitter | undefined,
 ): number {
   const code = cm.patCode;
-  const byteCC = cm.byteCC;
   let pc = startOff;
   let cur = startPos;
   const usePool = patDepth < PAT_MAX_DEPTH;
@@ -167,8 +161,6 @@ export function runPat(
 
   const btCur = usePool ? poolBtCur : new Int32Array(PAT_SLOTS);
   const btLim = usePool ? poolBtLim : new Int32Array(PAT_SLOTS);
-  const btCS = usePool ? poolBtCS : new Int32Array(PAT_SLOTS);
-  const btCE = usePool ? poolBtCE : new Int32Array(PAT_SLOTS);
   const btPC = usePool ? poolBtPC : new Uint16Array(PAT_SLOTS);
   const btNA = usePool ? poolBtNA : new Uint8Array(PAT_SLOTS);
   let sp = 0;
@@ -271,57 +263,22 @@ export function runPat(
       }
 
       case PAT_OP_CLASS: {
-        const cc = code[pc++]!;
-        const mIdx = code[pc++]!;
-        if (cur >= limit) {
+        const m = cm.masks[code[pc++]!]!;
+        if (cur >= limit || !hasMask(m, src.charCodeAt(cur))) {
           failed = true;
         } else {
-          const b = src.charCodeAt(cur);
-          if ((charCC(byteCC, b) & cc) === 0 && (mIdx === 0xff || !hasMask(cm.masks[mIdx]!, b))) {
-            failed = true;
-          } else {
-            cur++;
-          }
+          cur++;
         }
-        break;
-      }
-
-      case PAT_OP_NOT_CLASS: {
-        const m = cm.masks[code[pc++]!]!;
-        if (cur >= limit || hasMask(m, src.charCodeAt(cur))) failed = true;
-        else cur++;
         break;
       }
 
       case PAT_OP_SPAN: {
-        const cc = code[pc++]!;
-        const mIdx = code[pc++]!;
+        const m = cm.masks[code[pc++]!]!;
         const minLen = code[pc++]!;
         const maxLen = code[pc++]!;
         const start = cur;
         const endLim = maxLen > 0 && cur + maxLen < limit ? cur + maxLen : limit;
-        if (mIdx === 0xff) {
-          while (cur < endLim && (charCC(byteCC, src.charCodeAt(cur)) & cc) !== 0) cur++;
-        } else if (cc === 0) {
-          const m = cm.masks[mIdx]!;
-          while (cur < endLim && hasMask(m, src.charCodeAt(cur))) cur++;
-        } else {
-          const m = cm.masks[mIdx]!;
-          while (cur < endLim) {
-            const b = src.charCodeAt(cur);
-            if ((charCC(byteCC, b) & cc) === 0 && !hasMask(m, b)) break;
-            cur++;
-          }
-        }
-        if (cur - start < minLen) failed = true;
-        break;
-      }
-
-      case PAT_OP_SPAN_NOT: {
-        const m = cm.masks[code[pc++]!]!;
-        const minLen = code[pc++]!;
-        const start = cur;
-        while (cur < limit && !hasMask(m, src.charCodeAt(cur))) cur++;
+        while (cur < endLim && hasMask(m, src.charCodeAt(cur))) cur++;
         if (cur - start < minLen) failed = true;
         break;
       }
@@ -359,8 +316,6 @@ export function runPat(
           const idx = base + sp;
           btCur[idx] = cur;
           btLim[idx] = limit;
-          btCS[idx] = capStart;
-          btCE[idx] = capEnd;
           btPC[idx] = failOff;
           btNA[idx] = nActs;
           sp++;
@@ -384,20 +339,13 @@ export function runPat(
         const subOff = code[pc++]! | (code[pc++]! << 8);
         const subOp = code[subOff]!;
         let matched: boolean;
-        if (subOp === PAT_OP_CLASS && code[subOff + 3] === PAT_OP_RET) {
-          if (cur < limit) {
-            const b = src.charCodeAt(cur);
-            const cc = code[subOff + 1]!;
-            const mIdx = code[subOff + 2]!;
-            matched = (charCC(byteCC, b) & cc) !== 0 || (mIdx !== 0xff && hasMask(cm.masks[mIdx]!, b));
-          } else {
-            matched = false;
-          }
+        if (subOp === PAT_OP_CLASS && code[subOff + 2] === PAT_OP_RET) {
+          matched = cur < limit && hasMask(cm.masks[code[subOff + 1]!]!, src.charCodeAt(cur));
         } else if (subOp === PAT_OP_LIT && code[subOff + 2] === PAT_OP_RET) {
           const s = cm.strings[code[subOff + 1]!]!;
           matched = limit - cur >= s.length && src.startsWith(s, cur);
         } else {
-          matched = runPat(src, cur, limit, capStart, capEnd, subOff, cm, undefined) >= 0;
+          matched = runPat(src, cur, limit, subOff, cm, undefined) >= 0;
         }
         if (matched === neg) failed = true;
         break;
@@ -544,134 +492,215 @@ export function runPat(
         break;
       }
 
-      case PAT_OP_CAP_RUN: {
-        const mode = code[pc++]!;
-        const m = cm.masks[code[pc++]!]!;
-        const minLen = code[pc++]!;
-        const maxLen = code[pc++]!;
-        const start = cur;
-        const endLim = maxLen > 0 && cur + maxLen < limit ? cur + maxLen : limit;
-        if (mode === 0) {
-          if (cur < endLim && hasMask(m, src.charCodeAt(cur))) {
-            const ch = src.charCodeAt(cur);
-            while (cur < endLim && src.charCodeAt(cur) === ch) cur++;
-          }
-        } else {
-          while (cur < endLim && !hasMask(m, src.charCodeAt(cur))) cur++;
-        }
-        if (cur - start < minLen) failed = true;
-        else {
-          capStart = start;
-          capEnd = cur;
-        }
-        break;
-      }
-
-      case PAT_OP_SCAN_CAP_CLOSE: {
-        const mode = code[pc++]!;
-        const arg0 = code[pc++]!;
-        const arg1 = code[pc++]!;
+      case PAT_OP_SCAN_FENCE_CLOSE: {
+        const capStart = marks[base + code[pc++]!]!;
+        const capEnd = marks[base + code[pc++]!]!;
+        const maxLead = code[pc++]!;
         const bodyEndSlot = code[pc++]!;
         const closeEndSlot = code[pc++]!;
-        const capStr = src.slice(capStart, capEnd);
         const capLen = capEnd - capStart;
-        if (mode === 0) {
-          const capCh = src.charCodeAt(capStart);
-          let pos = cur;
-          let bodyEnd = limit;
-          let closeEnd = limit;
-          while (pos < limit) {
-            const nl = src.indexOf("\n", pos);
-            const le = nl >= 0 && nl < limit ? nl : limit;
-            let j = pos;
-            while (j < le && j < pos + arg0 && src.charCodeAt(j) === 32) j++;
-            let cnt = 0;
-            while (j + cnt < le && src.charCodeAt(j + cnt) === capCh) cnt++;
-            if (cnt >= capLen) {
-              let rest = j + cnt;
-              while (rest < le) {
-                const rc = src.charCodeAt(rest);
-                if (rc !== 32 && rc !== 9 && rc !== 13) break;
-                rest++;
-              }
-              if (rest === le) {
-                bodyEnd = pos;
-                closeEnd = le;
-                break;
-              }
-            }
-            if (le === limit) break;
-            pos = le + 1;
-          }
-          marks[base + bodyEndSlot] = bodyEnd;
-          marks[base + closeEndSlot] = closeEnd;
-          cur = closeEnd;
-        } else if (mode === 1) {
-          const preStr = String.fromCharCode(arg0);
-          const needPost = arg1 !== 0 ? 1 : 0;
-          let bodyEnd = limit;
-          let closeEnd = limit;
-          let pos = cur;
-          while (pos < limit) {
-            const rel = src.indexOf(preStr, pos);
-            if (rel < 0 || rel >= limit) break;
-            const qPos = rel + 1;
-            if (
-              qPos + capLen + needPost <= limit &&
-              src.startsWith(capStr, qPos) &&
-              (needPost === 0 || src.charCodeAt(qPos + capLen) === arg1)
-            ) {
-              bodyEnd = rel;
-              closeEnd = qPos + capLen + needPost;
-              break;
-            }
-            pos = qPos;
-          }
-          marks[base + bodyEndSlot] = bodyEnd;
-          marks[base + closeEndSlot] = closeEnd;
-          cur = closeEnd;
-        } else if (mode === 2) {
-          const nl = src.indexOf("\n", cur);
+        const capCh = src.charCodeAt(capStart);
+        let pos = cur;
+        let bodyEnd = limit;
+        let closeEnd = limit;
+        while (pos < limit) {
+          const nl = src.indexOf("\n", pos);
           const le = nl >= 0 && nl < limit ? nl : limit;
-          const idx = src.indexOf(capStr, cur);
-          if (idx >= 0 && idx + capLen <= le) {
-            const end = idx + capLen;
-            marks[base + bodyEndSlot] = end;
-            marks[base + closeEndSlot] = end;
-            cur = end;
-          } else if (cur < le) {
-            marks[base + bodyEndSlot] = le;
-            marks[base + closeEndSlot] = le;
-            cur = le;
-          } else {
-            marks[base + bodyEndSlot] = marks[base]!;
-            marks[base + closeEndSlot] = cur;
-          }
-        } else {
-          const stripB = arg0;
-          let bodyEnd = limit;
-          let closeEnd = limit;
-          let pos = cur;
-          while (pos < limit) {
-            const nl = src.indexOf("\n", pos);
-            const le = nl >= 0 && nl < limit ? nl : limit;
-            let j = pos;
-            if (stripB !== 0) {
-              while (j < le && src.charCodeAt(j) === stripB) j++;
+          let j = pos;
+          while (j < le && j < pos + maxLead && src.charCodeAt(j) === 32) j++;
+          let cnt = 0;
+          while (j + cnt < le && src.charCodeAt(j + cnt) === capCh) cnt++;
+          if (cnt >= capLen) {
+            let rest = j + cnt;
+            while (rest < le) {
+              const rc = src.charCodeAt(rest);
+              if (rc !== 32 && rc !== 9 && rc !== 13) break;
+              rest++;
             }
-            let contentEnd = le;
-            if (contentEnd > j && src.charCodeAt(contentEnd - 1) === 13) contentEnd--;
-            if (contentEnd - j === capLen && src.startsWith(capStr, j)) {
+            if (rest === le) {
               bodyEnd = pos;
               closeEnd = le;
               break;
             }
+          }
+          if (le === limit) break;
+          pos = le + 1;
+        }
+        marks[base + bodyEndSlot] = bodyEnd;
+        marks[base + closeEndSlot] = closeEnd;
+        cur = closeEnd;
+        break;
+      }
+
+      case PAT_OP_SCAN_DELIM_CLOSE: {
+        const capStart = marks[base + code[pc++]!]!;
+        const capEnd = marks[base + code[pc++]!]!;
+        const preB = code[pc++]!;
+        const postB = code[pc++]!;
+        const bodyEndSlot = code[pc++]!;
+        const closeEndSlot = code[pc++]!;
+        const capStr = src.slice(capStart, capEnd);
+        const capLen = capEnd - capStart;
+        const preStr = String.fromCharCode(preB);
+        const needPost = postB !== 0 ? 1 : 0;
+        let bodyEnd = limit;
+        let closeEnd = limit;
+        let pos = cur;
+        while (pos < limit) {
+          const rel = src.indexOf(preStr, pos);
+          if (rel < 0 || rel >= limit) break;
+          const qPos = rel + 1;
+          if (
+            qPos + capLen + needPost <= limit &&
+            src.startsWith(capStr, qPos) &&
+            (needPost === 0 || src.charCodeAt(qPos + capLen) === postB)
+          ) {
+            bodyEnd = rel;
+            closeEnd = qPos + capLen + needPost;
+            break;
+          }
+          pos = qPos;
+        }
+        marks[base + bodyEndSlot] = bodyEnd;
+        marks[base + closeEndSlot] = closeEnd;
+        cur = closeEnd;
+        break;
+      }
+
+      case PAT_OP_SCAN_INLINE_CLOSE: {
+        const capStart = marks[base + code[pc++]!]!;
+        const capEnd = marks[base + code[pc++]!]!;
+        const bodyEndSlot = code[pc++]!;
+        const closeEndSlot = code[pc++]!;
+        const capStr = src.slice(capStart, capEnd);
+        const capLen = capEnd - capStart;
+        const nl = src.indexOf("\n", cur);
+        const le = nl >= 0 && nl < limit ? nl : limit;
+        const idx = src.indexOf(capStr, cur);
+        if (idx >= 0 && idx + capLen <= le) {
+          const end = idx + capLen;
+          marks[base + bodyEndSlot] = end;
+          marks[base + closeEndSlot] = end;
+          cur = end;
+        } else if (cur < le) {
+          marks[base + bodyEndSlot] = le;
+          marks[base + closeEndSlot] = le;
+          cur = le;
+        } else {
+          marks[base + bodyEndSlot] = capStart;
+          marks[base + closeEndSlot] = cur;
+        }
+        break;
+      }
+
+      case PAT_OP_SCAN_LINE_CLOSE: {
+        const capStart = marks[base + code[pc++]!]!;
+        const capEnd = marks[base + code[pc++]!]!;
+        const stripB = code[pc++]!;
+        const bodyEndSlot = code[pc++]!;
+        const closeEndSlot = code[pc++]!;
+        const capStr = src.slice(capStart, capEnd);
+        const capLen = capEnd - capStart;
+        let bodyEnd = limit;
+        let closeEnd = limit;
+        let pos = cur;
+        while (pos < limit) {
+          const nl = src.indexOf("\n", pos);
+          const le = nl >= 0 && nl < limit ? nl : limit;
+          let j = pos;
+          if (stripB !== 0) {
+            while (j < le && src.charCodeAt(j) === stripB) j++;
+          }
+          let contentEnd = le;
+          if (contentEnd > j && src.charCodeAt(contentEnd - 1) === 13) contentEnd--;
+          if (contentEnd - j === capLen && src.startsWith(capStr, j)) {
+            bodyEnd = pos;
+            closeEnd = le;
+            break;
+          }
+          if (le === limit) break;
+          pos = le + 1;
+        }
+        marks[base + bodyEndSlot] = bodyEnd;
+        marks[base + closeEndSlot] = closeEnd;
+        cur = closeEnd;
+        break;
+      }
+
+      case PAT_OP_SCAN_INDENT_BLOCK: {
+        const idA = code[pc++]!;
+        const idB = code[pc++]!;
+        const startSlot = code[pc++]!;
+        const endSlot = code[pc++]!;
+        let hdrEnd = cur;
+        if (hdrEnd > 0 && src.charCodeAt(hdrEnd - 1) === 10) hdrEnd--;
+        let hdrStart = hdrEnd;
+        while (hdrStart > 0 && src.charCodeAt(hdrStart - 1) !== 10) hdrStart--;
+        let parentIndent = 0;
+        while (hdrStart + parentIndent < hdrEnd && src.charCodeAt(hdrStart + parentIndent) === 32) {
+          parentIndent++;
+        }
+        while (
+          hdrStart + parentIndent + 1 < hdrEnd &&
+          src.charCodeAt(hdrStart + parentIndent) === 45 &&
+          src.charCodeAt(hdrStart + parentIndent + 1) === 32
+        ) {
+          let q = hdrStart + parentIndent + 1;
+          while (q < hdrEnd && src.charCodeAt(q) === 32) q++;
+          if (q < hdrEnd && src.charCodeAt(q) !== 124 && src.charCodeAt(q) !== 62) {
+            parentIndent = q - hdrStart;
+          } else {
+            break;
+          }
+        }
+        let minIndent = -1;
+        if (idA !== 0xff) {
+          const capStart = marks[base + idA]!;
+          const capEnd = marks[base + idB]!;
+          if (capEnd === capStart + 1) {
+            const d = src.charCodeAt(capStart);
+            if (d >= 49 && d <= 57) minIndent = parentIndent + (d - 48);
+          }
+        }
+        let firstStart = -1;
+        let lastContentEnd = cur;
+        let pos = cur;
+        while (pos < limit) {
+          const nl = src.indexOf("\n", pos);
+          const le = nl >= 0 && nl < limit ? nl : limit;
+          let indent = 0;
+          while (pos + indent < le && src.charCodeAt(pos + indent) === 32) indent++;
+          let k = pos + indent;
+          while (k < le) {
+            const ch = src.charCodeAt(k);
+            if (ch !== 32 && ch !== 9 && ch !== 13) break;
+            k++;
+          }
+          if (k === le) {
             if (le === limit) break;
             pos = le + 1;
+            continue;
           }
-          marks[base + bodyEndSlot] = bodyEnd;
-          marks[base + closeEndSlot] = closeEnd;
-          cur = closeEnd;
+          if (minIndent < 0) {
+            if (indent <= parentIndent) break;
+            minIndent = indent;
+          } else if (indent < minIndent) {
+            break;
+          }
+          let contentEnd = le;
+          if (contentEnd > pos && src.charCodeAt(contentEnd - 1) === 13) contentEnd--;
+          if (firstStart < 0) firstStart = pos + indent;
+          lastContentEnd = contentEnd;
+          if (le === limit) break;
+          pos = le + 1;
+        }
+        if (firstStart < 0) {
+          marks[base + startSlot] = cur;
+          marks[base + endSlot] = cur;
+        } else {
+          marks[base + startSlot] = firstStart;
+          marks[base + endSlot] = lastContentEnd;
+          cur = lastContentEnd;
         }
         break;
       }
@@ -729,78 +758,6 @@ export function runPat(
         cur = limit;
         break;
 
-      case PAT_OP_SCAN_INDENT_BLOCK: {
-        const startSlot = code[pc++]!;
-        const endSlot = code[pc++]!;
-        let hdrEnd = cur;
-        if (hdrEnd > 0 && src.charCodeAt(hdrEnd - 1) === 10) hdrEnd--;
-        let hdrStart = hdrEnd;
-        while (hdrStart > 0 && src.charCodeAt(hdrStart - 1) !== 10) hdrStart--;
-        let parentIndent = 0;
-        while (hdrStart + parentIndent < hdrEnd && src.charCodeAt(hdrStart + parentIndent) === 32) {
-          parentIndent++;
-        }
-        while (
-          hdrStart + parentIndent + 1 < hdrEnd &&
-          src.charCodeAt(hdrStart + parentIndent) === 45 &&
-          src.charCodeAt(hdrStart + parentIndent + 1) === 32
-        ) {
-          let q = hdrStart + parentIndent + 1;
-          while (q < hdrEnd && src.charCodeAt(q) === 32) q++;
-          if (q < hdrEnd && src.charCodeAt(q) !== 124 && src.charCodeAt(q) !== 62) {
-            parentIndent = q - hdrStart;
-          } else {
-            break;
-          }
-        }
-        let minIndent = -1;
-        if (capEnd === capStart + 1) {
-          const d = src.charCodeAt(capStart);
-          if (d >= 49 && d <= 57) minIndent = parentIndent + (d - 48);
-        }
-        let firstStart = -1;
-        let lastContentEnd = cur;
-        let pos = cur;
-        while (pos < limit) {
-          const nl = src.indexOf("\n", pos);
-          const le = nl >= 0 && nl < limit ? nl : limit;
-          let indent = 0;
-          while (pos + indent < le && src.charCodeAt(pos + indent) === 32) indent++;
-          let k = pos + indent;
-          while (k < le) {
-            const ch = src.charCodeAt(k);
-            if (ch !== 32 && ch !== 9 && ch !== 13) break;
-            k++;
-          }
-          if (k === le) {
-            if (le === limit) break;
-            pos = le + 1;
-            continue;
-          }
-          if (minIndent < 0) {
-            if (indent <= parentIndent) break;
-            minIndent = indent;
-          } else if (indent < minIndent) {
-            break;
-          }
-          let contentEnd = le;
-          if (contentEnd > pos && src.charCodeAt(contentEnd - 1) === 13) contentEnd--;
-          if (firstStart < 0) firstStart = pos + indent;
-          lastContentEnd = contentEnd;
-          if (le === limit) break;
-          pos = le + 1;
-        }
-        if (firstStart < 0) {
-          marks[base + startSlot] = cur;
-          marks[base + endSlot] = cur;
-        } else {
-          marks[base + startSlot] = firstStart;
-          marks[base + endSlot] = lastContentEnd;
-          cur = lastContentEnd;
-        }
-        break;
-      }
-
       default:
         if (usePool) patDepth--;
         return -1;
@@ -815,8 +772,6 @@ export function runPat(
       const idx = base + sp;
       cur = btCur[idx]!;
       limit = btLim[idx]!;
-      capStart = btCS[idx]!;
-      capEnd = btCE[idx]!;
       pc = btPC[idx]!;
       nActs = btNA[idx]!;
     }

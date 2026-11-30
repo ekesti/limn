@@ -53,13 +53,73 @@ export const TOKEN_KIND_ID: Readonly<Record<TokenKey, number>> = {
   err: 16,
 };
 
+/**
+ * Canonical sorted inclusive byte-range mask (`[lo0, hi0, lo1, hi1, ...]`, each charCode in 0..255).
+ * Every runtime decodes this into a 256-bit mask (`[4]u64` in Go/Rust/Zig, `Uint8Array(256)` in TS).
+ */
+export type RangeMask = string;
+
+export function rangeMaskFromPredicate(pred: (b: number) => boolean): RangeMask {
+  let out = "";
+  let b = 0;
+  while (b < 256) {
+    if (!pred(b)) {
+      b++;
+      continue;
+    }
+    const lo = b;
+    while (b + 1 < 256 && pred(b + 1)) b++;
+    out += String.fromCharCode(lo, b);
+    b++;
+  }
+  return out;
+}
+
+export function rangeMaskFromSet(bytes: Iterable<number>): RangeMask {
+  const arr = new Uint8Array(256);
+  for (const b of bytes) arr[b & 0xff] = 1;
+  return rangeMaskFromPredicate((b) => arr[b] !== 0);
+}
+
+export function rangeMaskFromBytes(s: string): RangeMask {
+  const arr = new Uint8Array(256);
+  for (let i = 0; i < s.length; i++) arr[s.charCodeAt(i) & 0xff] = 1;
+  return rangeMaskFromPredicate((b) => arr[b] !== 0);
+}
+
+export function bytesFromRangeMask(mask: RangeMask): Set<number> {
+  const out = new Set<number>();
+  for (let i = 0; i + 1 < mask.length; i += 2) {
+    const lo = mask.charCodeAt(i) & 0xff;
+    const hi = mask.charCodeAt(i + 1) & 0xff;
+    for (let b = lo; b <= hi; b++) out.add(b);
+  }
+  return out;
+}
+
+export function invertRangeMask(mask: RangeMask): RangeMask {
+  const s = bytesFromRangeMask(mask);
+  return rangeMaskFromPredicate((b) => !s.has(b));
+}
+
+export function unionRangeMask(a: RangeMask, b: RangeMask): RangeMask {
+  const sa = bytesFromRangeMask(a);
+  for (const x of bytesFromRangeMask(b)) sa.add(x);
+  return rangeMaskFromSet(sa);
+}
+
+export function subtractRangeMask(a: RangeMask, b: RangeMask): RangeMask {
+  const sa = bytesFromRangeMask(a);
+  for (const x of bytesFromRangeMask(b)) sa.delete(x);
+  return rangeMaskFromSet(sa);
+}
+
 export type TransSpec =
   | { readonly op: "stay" }
   | { readonly op: "set"; readonly mode: string }
   | { readonly op: "push"; readonly mode: string; readonly retMode?: string }
   | { readonly op: "pop"; readonly mode?: string }
   | { readonly op: "reset"; readonly mode: string }
-  | { readonly op: "resetIfEmpty"; readonly mode: string }
   | { readonly op: "popReconsume" }
   | { readonly op: "setReconsume"; readonly mode: string };
 
@@ -73,7 +133,6 @@ export const tr = {
   }),
   pop: (mode?: string): TransSpec => ({ op: "pop", mode }),
   reset: (mode: string): TransSpec => ({ op: "reset", mode }),
-  resetIfEmpty: (mode: string): TransSpec => ({ op: "resetIfEmpty", mode }),
   popReconsume: (): TransSpec => ({ op: "popReconsume" }),
   setReconsume: (mode: string): TransSpec => ({ op: "setReconsume", mode }),
 } as const;
@@ -87,23 +146,10 @@ export enum VMOp {
   Pat = 5,
 }
 
-export enum CCBit {
-  Alpha = 1 << 0,
-  Digit = 1 << 1,
-  Under = 1 << 2,
-  NonASCII = 1 << 3,
-  Hyphen = 1 << 4,
-  Dot = 1 << 5,
-  Colon = 1 << 6,
-  NonSpace = 1 << 7,
-  IdentStart = Alpha | Under | NonASCII,
-  IdentCont = Alpha | Digit | Under | NonASCII,
-}
-
 export enum VMHdrFlag {
   AtLineStart = 1 << 0,
-  PrevNot = 1 << 1,
-  Boundary = 1 << 2,
+  PrevMask = 1 << 1,
+  PrevInvert = 1 << 2,
   Trans = 1 << 3,
 }
 
@@ -117,28 +163,37 @@ export enum VMWordFlag {
   RequireTableHit = 1 << 0,
   CallParen = 1 << 1,
   BangMacro = 1 << 2,
-  HasExtraCont = 1 << 3,
-  HasFallback = 1 << 4,
-  HasWordTrans = 1 << 5,
-  HasPrePat = 1 << 6,
-  HasAfterPat = 1 << 7,
-  HasKwdCallPat = 1 << 8,
-  HasKwdTrans = 1 << 9,
+  HasFallback = 1 << 3,
+  HasWordTrans = 1 << 4,
+  HasKwdTrans = 1 << 5,
+  // Bits 6..7 store nChecks (0..3).
+  CheckCountShift = 6,
+}
+
+export enum VMWordCheckWhen {
+  BeforeTable = 0,
+  OnTableHit = 1,
+  OnFallback = 2,
 }
 
 export enum VMNumFlag {
   DotLeading = 1 << 0,
 }
 
+export enum VMQuotedEsc {
+  None = 0,
+  BackslashSkip = 1,
+  Backslash = 2,
+  Doubled = 3,
+}
+
 export enum VMQuotedFlag {
-  Multiline = 1 << 0,
-  Raw = 1 << 1,
-  Escapes = 1 << 2,
+  EscMask = 3,
+  Multiline = 1 << 2,
   Triple = 1 << 3,
   HasPrefix = 1 << 4,
-  ColonKey = 1 << 5,
-  DoubledQuote = 1 << 6,
-  PrefixFold = 1 << 7,
+  PrefixFold = 1 << 5,
+  ColonKey = 1 << 6,
 }
 
 export enum VMCommentFlag {
@@ -164,10 +219,9 @@ export enum VMTransOp {
   Push = 2,
   Pop = 3,
   Reset = 4,
-  ResetIfEmpty = 5,
-  PopReconsume = 6,
-  PushRet = 7,
-  SetReconsume = 8,
+  PopReconsume = 5,
+  PushRet = 6,
+  SetReconsume = 7,
 }
 
 export enum VMAct {
@@ -191,10 +245,19 @@ export enum VMAct {
 
 export const MAX_EMIT_TRANS_SLOTS = 16;
 export const MAX_DIRECT_RULES = VMAct.ChainBase - VMAct.DirectBase;
+export const MAX_WORD_CHECKS = 3;
 
 export interface WordTransDef {
   readonly word: string;
   readonly trans?: TransSpec;
+}
+
+export interface WordCheckDef {
+  readonly when: VMWordCheckWhen;
+  readonly kind: TokenKey;
+  readonly skipTable?: number;
+  readonly guardMask: RangeMask;
+  readonly node: PatNode;
 }
 
 export interface WordTableDef {
@@ -204,8 +267,8 @@ export interface WordTableDef {
 
 export interface RuleCommon {
   readonly atLineStart?: boolean;
-  readonly prevNot?: number;
-  readonly boundaryBytes?: string;
+  readonly prevMask?: RangeMask;
+  readonly prevInvert?: boolean;
   readonly trans?: TransSpec;
 }
 
@@ -217,14 +280,12 @@ export type RuleDef = RuleCommon &
         readonly emit?: TokenKey;
         readonly caseInsensitive?: boolean;
         readonly requireSpaceAfter?: boolean;
-        readonly nextBytes?: string;
+        readonly nextMask?: RangeMask;
       }
     | {
         readonly op: VMOp.Word;
-        readonly startCC: number;
-        readonly contCC: number;
-        readonly extraStartBytes?: string;
-        readonly extraContBytes?: string;
+        readonly startMask: RangeMask;
+        readonly contMask: RangeMask;
         readonly requireTableHit?: boolean;
         readonly callParenSpaces?: boolean;
         readonly bangMacro?: boolean;
@@ -232,17 +293,7 @@ export type RuleDef = RuleCommon &
         readonly kwdTrans?: TransSpec;
         readonly wordTrans?: readonly WordTransDef[];
         readonly fallbackKind?: TokenKey;
-        readonly prePat?: { readonly guardBytes: string; readonly node: PatNode };
-        readonly afterPat?: {
-          readonly kind?: TokenKey;
-          readonly guardBytes: string;
-          readonly node: PatNode;
-        };
-        readonly kwdCallPat?: {
-          readonly skipTable: number;
-          readonly guardBytes: string;
-          readonly node: PatNode;
-        };
+        readonly checks?: readonly WordCheckDef[];
       }
     | {
         readonly op: VMOp.Number;
@@ -252,14 +303,12 @@ export type RuleDef = RuleCommon &
         readonly op: VMOp.Quoted;
         readonly quoteByte: number;
         readonly emit?: TokenKey;
+        readonly escape: VMQuotedEsc;
         readonly prefix?: string;
         readonly prefixFold?: boolean;
         readonly multiline?: boolean;
-        readonly raw?: boolean;
-        readonly escapes?: boolean;
         readonly triple?: boolean;
         readonly colonKey?: boolean;
-        readonly doubledQuote?: boolean;
       }
     | {
         readonly op: VMOp.Comment;
@@ -272,10 +321,7 @@ export type RuleDef = RuleCommon &
       }
     | {
         readonly op: VMOp.Pat;
-        readonly firstCC?: number;
-        readonly firstBytes?: string;
-        readonly notFirstBytes?: string;
-        readonly allNonNl?: boolean;
+        readonly firstMask: RangeMask;
         readonly node: PatNode;
       }
   );
@@ -299,92 +345,49 @@ export interface LangSpec extends LangMeta {
   readonly modes: readonly ModeDef[];
 }
 
-export const lit = (
-  lits: readonly string[],
-  emit?: TokenKey,
-  trans?: TransSpec,
-  extra?: Partial<Omit<Extract<RuleDef, { op: VMOp.Lit }>, "op" | "lits" | "emit" | "trans">>,
-): RuleDef => ({ op: VMOp.Lit, lits, emit, trans, ...extra });
-
-export const commentEol = (
-  lits: readonly string[],
-  extra?: Partial<Omit<Extract<RuleDef, { op: VMOp.Comment }>, "op" | "block" | "lits">>,
-): RuleDef => ({ op: VMOp.Comment, block: false, lits, ...extra });
-
-export const commentBlock = (
-  open: string,
-  close: string,
-  extra?: Partial<Omit<Extract<RuleDef, { op: VMOp.Comment }>, "op" | "block" | "open" | "close">>,
-): RuleDef => ({ op: VMOp.Comment, block: true, open, close, ...extra });
-
-export const quoted = (
-  quote: string,
-  extra?: Partial<Omit<Extract<RuleDef, { op: VMOp.Quoted }>, "op" | "quoteByte">>,
-): RuleDef => ({ op: VMOp.Quoted, quoteByte: quote.charCodeAt(0) & 0xff, ...extra });
-
-export const word = (
-  startCC: number,
-  contCC: number,
-  extra?: Partial<Omit<Extract<RuleDef, { op: VMOp.Word }>, "op" | "startCC" | "contCC">>,
-): RuleDef => ({ op: VMOp.Word, startCC, contCC, ...extra });
-
-export const numberRule = (
-  extra?: Partial<Omit<Extract<RuleDef, { op: VMOp.Number }>, "op">>,
-): RuleDef => ({ op: VMOp.Number, ...extra });
-
-export const patRule = (
-  first: { firstCC?: number; firstBytes?: string; notFirstBytes?: string; allNonNl?: boolean },
-  node: PatNode,
-  extra?: RuleCommon,
-): RuleDef => ({ op: VMOp.Pat, ...first, node, ...extra });
-
-/** Language-agnostic pattern micro-opcodes executed by VMOp.Pat. */
+/** Language-agnostic pattern micro-opcodes executed by VMOp.Pat (v2: unified masks, explicit capture slots). */
 export enum PatOp {
   Ret = 0,
-  Lit = 1,
-  LitFold = 2,
-  Class = 3,
-  NotClass = 4,
-  Span = 5,
-  SpanNot = 6,
-  AnyUtf8 = 7,
-  // 0=atLimit, 1=atEol, 2=atByte0, 3=spaceOrEof
-  Assert = 8,
-  Choice = 9, // u16 failOff
-  Commit = 10, // u16 jumpOff
-  Jump = 11, // u16 off
-  Look = 12, // neg(0/1), u16 patOff
-  Mark = 13, // slot(0..15)
-  Emit = 14, // slotA, slotB, kind, flags(1=todo, 2=trimRight)
-  Embed = 15, // slotA, slotB, mode(0=direct,1=lookup,2=firstWordSlice), arg1, arg2
-  Balanced = 16, // openB, closeB, flags(1=quotes,2=skipCode,4=stopMask), stopMaskIdx?, innerEndSlot, outerEndSlot
-  Until = 17, // closeStrIdx, flags(1=fold,2=tagBoundary,4=consumeClose,8=hasFb), fbStrIdx?, endSlot
-  CapRun = 18, // mode(0=repeatCharInMask,1=runNotInMask), maskIdx, minLen, maxLen
-  ScanCapClose = 19, // mode(0=fence,1=enclosed,2=inlineLine,3=line), arg0, arg1, bodyEndSlot, closeEndSlot
-  LineContLimit = 20, // contByte
-  SetLimit = 21, // maxBytes (u16)
-  TableHas = 22, // tableIdx, slotA, slotB
-  StdNum = 23, // cursor.ScanNumber
-  SkipToLimit = 24, // cur = limit
-  ScanEscape = 25, // cursor.ScanEscape
-  EmitTable = 26, // slotA, slotB, lookupA, lookupB, tableIdx, fallbackKind, flags(1=trimRight, 2=requireHit)
-  ScanIndentBlock = 27, // bodyStartSlot, bodyEndSlot
+  Lit = 1, // strIdx
+  LitFold = 2, // strIdx
+  Class = 3, // maskIdx
+  Span = 4, // maskIdx, min, max
+  AnyUtf8 = 5,
+  Assert = 6, // 0=atLimit, 1=atEol, 2=atByte0, 3=spaceOrEof
+  Choice = 7, // u16 failOff
+  Commit = 8, // u16 jumpOff
+  Jump = 9, // u16 off
+  Look = 10, // neg(0/1), u16 subOff
+  Mark = 11, // slot(0..15)
+  Emit = 12, // slotA, slotB, kind, flags(1=todo, 2=trimRight)
+  EmitTable = 13, // slotA, slotB, lookupA, lookupB, tableIdx, fallbackKind, flags(1=trimRight, 2=requireHit)
+  Embed = 14, // slotA, slotB, mode(0=direct,1=lookup,2=firstWordSlice), arg1, arg2
+  Balanced = 15, // openB, closeB, flags(1=quotes,2=skipCode,4=stopMask), stopMaskIdx?, innerEndSlot, outerEndSlot
+  Until = 16, // closeStrIdx, flags(1=fold,2=tagBoundary,4=consumeClose,8=hasFb), fbStrIdx?, endSlot
+  ScanFenceClose = 17, // capA, capB, maxLead, bodyEndSlot, closeEndSlot
+  ScanDelimClose = 18, // capA, capB, preByte, postByte, bodyEndSlot, closeEndSlot
+  ScanInlineClose = 19, // capA, capB, bodyEndSlot, closeEndSlot
+  ScanLineClose = 20, // capA, capB, stripByte, bodyEndSlot, closeEndSlot
+  ScanIndentBlock = 21, // indentA(0xff=none), indentB, bodyStartSlot, bodyEndSlot
+  LineContLimit = 22, // contByte
+  SetLimit = 23, // maxBytes (u16)
+  TableHas = 24, // tableIdx, slotA, slotB
+  StdNum = 25,
+  SkipToLimit = 26,
+  ScanEscape = 27,
 }
 
 export type PatAssertKind = 0 | 1 | 2 | 3;
 
 export type PatNode =
   | { readonly p: "lit"; readonly s: string; readonly fold?: boolean }
-  | { readonly p: "cls"; readonly cc?: number; readonly bytes?: string }
-  | { readonly p: "notCls"; readonly bytes: string }
+  | { readonly p: "cls"; readonly mask: RangeMask }
   | {
       readonly p: "span";
-      readonly cc?: number;
-      readonly bytes?: string;
+      readonly mask: RangeMask;
       readonly min?: number;
       readonly max?: number;
     }
-  | { readonly p: "spanNot"; readonly bytes: string; readonly min?: number }
   | { readonly p: "anyUtf8" }
   | { readonly p: "assert"; readonly kind: PatAssertKind }
   | { readonly p: "seq"; readonly items: readonly PatNode[] }
@@ -441,7 +444,7 @@ export type PatNode =
       readonly close: string;
       readonly quotes?: boolean;
       readonly skipCode?: boolean;
-      readonly stopBytes?: string;
+      readonly stopMask?: RangeMask;
       readonly innerEndSlot?: string;
       readonly outerEndSlot?: string;
     }
@@ -455,19 +458,43 @@ export type PatNode =
       readonly endSlot?: string;
     }
   | {
-      readonly p: "capRun";
-      readonly mode: 0 | 1;
-      readonly bytes: string;
-      readonly min: number;
-      readonly max?: number;
-    }
-  | {
-      readonly p: "scanCapClose";
-      readonly mode: 0 | 1 | 2 | 3;
-      readonly arg0: number;
-      readonly arg1: number;
+      readonly p: "scanFenceClose";
+      readonly capA: string;
+      readonly capB: string;
+      readonly maxLead: number;
       readonly bodyEndSlot?: string;
       readonly closeEndSlot?: string;
+    }
+  | {
+      readonly p: "scanDelimClose";
+      readonly capA: string;
+      readonly capB: string;
+      readonly preByte: number;
+      readonly postByte: number;
+      readonly bodyEndSlot?: string;
+      readonly closeEndSlot?: string;
+    }
+  | {
+      readonly p: "scanInlineClose";
+      readonly capA: string;
+      readonly capB: string;
+      readonly bodyEndSlot?: string;
+      readonly closeEndSlot?: string;
+    }
+  | {
+      readonly p: "scanLineClose";
+      readonly capA: string;
+      readonly capB: string;
+      readonly stripByte: number;
+      readonly bodyEndSlot?: string;
+      readonly closeEndSlot?: string;
+    }
+  | {
+      readonly p: "scanIndentBlock";
+      readonly indentA?: string;
+      readonly indentB?: string;
+      readonly bodyStartSlot: string;
+      readonly bodyEndSlot: string;
     }
   | { readonly p: "lineContLimit"; readonly contByte: string }
   | { readonly p: "setLimit"; readonly maxBytes: number }
@@ -479,9 +506,4 @@ export type PatNode =
     }
   | { readonly p: "stdNum" }
   | { readonly p: "scanEscape" }
-  | { readonly p: "skipToLimit" }
-  | {
-      readonly p: "scanIndentBlock";
-      readonly bodyStartSlot: string;
-      readonly bodyEndSlot: string;
-    };
+  | { readonly p: "skipToLimit" };

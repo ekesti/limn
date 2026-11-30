@@ -8,13 +8,14 @@ const TokenKind = fmt.TokenKind;
 const VMRule = fmt.VMRule;
 const findNL = fmt.findNL;
 const matchPrefix = fmt.matchPrefix;
+const qesc_backslash = fmt.qesc_backslash;
+const qesc_doubled = fmt.qesc_doubled;
+const qesc_none = fmt.qesc_none;
 const qf_colon_key = fmt.qf_colon_key;
-const qf_doubled_quote = fmt.qf_doubled_quote;
-const qf_escapes = fmt.qf_escapes;
+const qf_esc_mask = fmt.qf_esc_mask;
 const qf_has_prefix = fmt.qf_has_prefix;
 const qf_multiline = fmt.qf_multiline;
 const qf_prefix_fold = fmt.qf_prefix_fold;
-const qf_raw = fmt.qf_raw;
 const qf_triple = fmt.qf_triple;
 const skipHSpace = fmt.skipHSpace;
 
@@ -36,30 +37,29 @@ pub fn execQuoted(src: []const u8, pos: usize, r: *const VMRule, e: *Emitter) ?E
         body_pos = q_pos + 1;
     }
 
+    const esc_mode = sub & qf_esc_mask;
     const multiline = (sub & qf_multiline) != 0;
-    const raw = (sub & qf_raw) != 0;
-    const escapes = (sub & qf_escapes) != 0;
 
     if ((sub & qf_triple) != 0) {
         if (body_pos + 1 >= n or src[body_pos] != q or src[body_pos + 1] != q) return null;
         const close_seq = src[body_pos - 1 .. body_pos + 2];
-        const end = scanTripleQuoted(src, pos, body_pos + 2, close_seq, raw, escapes, r.emit, e);
+        const end = scanTripleQuoted(src, pos, body_pos + 2, close_seq, esc_mode, r.emit, e);
         return .{ .end = end, .tr = r.trans };
     }
 
-    if ((sub & qf_doubled_quote) != 0) {
-        const end = scanDoubledQuoted(src, pos, body_pos, q, multiline, escapes, r.emit, e);
+    if (esc_mode == qesc_doubled) {
+        const end = scanDoubledQuoted(src, pos, body_pos, q, multiline, r.emit, e);
         return .{ .end = end, .tr = r.trans };
     }
 
-    if (raw) {
+    if (esc_mode == qesc_none) {
         const end = scanRawQuoted(src, body_pos, q, multiline);
         const kind = if ((sub & qf_colon_key) != 0) quotedColonKind(src, end, r.emit) else r.emit;
         e.emit(pos, end, kind);
         return .{ .end = end, .tr = r.trans };
     }
 
-    const end = scanQuotedNonRaw(src, pos, body_pos, q, multiline, escapes, (sub & qf_colon_key) != 0, r.emit, e);
+    const end = scanQuotedNonRaw(src, pos, body_pos, q, multiline, esc_mode == qesc_backslash, (sub & qf_colon_key) != 0, r.emit, e);
     return .{ .end = end, .tr = r.trans };
 }
 
@@ -69,7 +69,6 @@ fn scanDoubledQuoted(
     body_pos: usize,
     q: u8,
     multiline: bool,
-    escapes: bool,
     kind: TokenKind,
     e: *Emitter,
 ) usize {
@@ -80,14 +79,10 @@ fn scanDoubledQuoted(
         const c = src[i];
         if (c == q) {
             if (i + 1 < n and src[i + 1] == q) {
-                if (escapes) {
-                    if (i > seg_start) e.emit(seg_start, i, kind);
-                    e.emit(i, i + 2, .escape);
-                    i += 2;
-                    seg_start = i;
-                    continue;
-                }
+                if (i > seg_start) e.emit(seg_start, i, kind);
+                e.emit(i, i + 2, .escape);
                 i += 2;
+                seg_start = i;
                 continue;
             }
             e.emit(seg_start, i + 1, kind);
@@ -158,7 +153,7 @@ pub fn scanQuotedNonRaw(
     scan_start: usize,
     q: u8,
     multiline: bool,
-    escapes: bool,
+    emit_esc: bool,
     colon_key: bool,
     emit: TokenKind,
     e: *Emitter,
@@ -174,7 +169,7 @@ pub fn scanQuotedNonRaw(
         }
         if (c == '\n' and !multiline) break;
         if (c == '\\' and i + 1 < n) {
-            if (escapes) {
+            if (emit_esc) {
                 has_esc = true;
                 i = cursor.scanEscape(src, i);
             } else {
@@ -213,13 +208,12 @@ fn scanTripleQuoted(
     start: usize,
     body_pos: usize,
     close_delim: []const u8,
-    raw: bool,
-    escapes: bool,
+    esc_mode: u8,
     kind: TokenKind,
     e: *Emitter,
 ) usize {
     const n = src.len;
-    if (raw) {
+    if (esc_mode == qesc_none) {
         const end = if (std.mem.indexOf(u8, src[body_pos..], close_delim)) |idx|
             body_pos + idx + close_delim.len
         else
@@ -228,6 +222,7 @@ fn scanTripleQuoted(
         return end;
     }
 
+    const emit_esc = esc_mode == qesc_backslash;
     const c0 = close_delim[0];
     const clen = close_delim.len;
     var seg_start = start;
@@ -240,7 +235,7 @@ fn scanTripleQuoted(
             return end;
         }
         if (c == '\\' and i + 1 < n) {
-            if (escapes) {
+            if (emit_esc) {
                 if (i > seg_start) e.emit(seg_start, i, kind);
                 const esc_end = cursor.scanEscape(src, i);
                 e.emit(i, esc_end, .escape);

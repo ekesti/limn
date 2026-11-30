@@ -15,15 +15,14 @@ const TokenKind = fmt.TokenKind;
 const VMRule = fmt.VMRule;
 const VMSpec = fmt.VMSpec;
 const VMTrans = fmt.VMTrans;
+const VMWordCheck = fmt.VMWordCheck;
 const VMWordTrans = fmt.VMWordTrans;
 const WordTable = fmt.WordTable;
 const act_ident_fast = fmt.act_ident_fast;
 const act_ident_simple = fmt.act_ident_simple;
-const byte_cc = fmt.byte_cc;
 const cf_block = fmt.cf_block;
 const hasBit = fmt.hasBit;
-const hdr_boundary = fmt.hdr_boundary;
-const hdr_prev_not = fmt.hdr_prev_not;
+const hdr_prev_mask = fmt.hdr_prev_mask;
 const hdr_trans = fmt.hdr_trans;
 const lf_has_next_mask = fmt.lf_has_next_mask;
 const makeBitMask = fmt.makeBitMask;
@@ -41,23 +40,20 @@ const op_number = fmt.op_number;
 const op_pat = fmt.op_pat;
 const op_quoted = fmt.op_quoted;
 const op_word = fmt.op_word;
+const qesc_backslash = fmt.qesc_backslash;
+const qesc_backslash_skip = fmt.qesc_backslash_skip;
 const qf_colon_key = fmt.qf_colon_key;
-const qf_escapes = fmt.qf_escapes;
+const qf_esc_mask = fmt.qf_esc_mask;
 const qf_has_prefix = fmt.qf_has_prefix;
 const qf_multiline = fmt.qf_multiline;
-const qf_raw = fmt.qf_raw;
 const tr_pop_reconsume = fmt.tr_pop_reconsume;
 const tr_push = fmt.tr_push;
 const tr_push_ret = fmt.tr_push_ret;
 const tr_stay = fmt.tr_stay;
 const wf_bang_macro = fmt.wf_bang_macro;
 const wf_call_paren = fmt.wf_call_paren;
-const wf_has_after_pat = fmt.wf_has_after_pat;
-const wf_has_extra_cont = fmt.wf_has_extra_cont;
 const wf_has_fallback = fmt.wf_has_fallback;
-const wf_has_kwd_call_pat = fmt.wf_has_kwd_call_pat;
 const wf_has_kwd_trans = fmt.wf_has_kwd_trans;
-const wf_has_pre_pat = fmt.wf_has_pre_pat;
 const wf_has_word_trans = fmt.wf_has_word_trans;
 
 fn readTrans(comptime code: []const u8, comptime p: *usize) VMTrans {
@@ -136,12 +132,8 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
             r.op = code[p];
             r.hdr = code[p + 1];
             p += 2;
-            if ((r.hdr & hdr_prev_not) != 0) {
-                r.prev_not = code[p];
-                p += 1;
-            }
-            if ((r.hdr & hdr_boundary) != 0) {
-                r.boundary_mask = final_masks[code[p]];
+            if ((r.hdr & hdr_prev_mask) != 0) {
+                r.prev_mask = final_masks[code[p]];
                 p += 1;
             }
             if ((r.hdr & hdr_trans) != 0) {
@@ -161,41 +153,36 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                     }
                 },
                 op_word => {
-                    r.sub16 = @as(u16, code[p]) | (@as(u16, code[p + 1]) << 8);
-                    r.cont_cc = code[p + 2];
-                    const t_idx = code[p + 3];
+                    r.sub8 = code[p];
+                    r.cont_mask = final_masks[code[p + 1]];
+                    const t_idx = code[p + 2];
                     if (t_idx != 0xff) r.table_idx = @intCast(t_idx);
-                    p += 4;
-                    if ((r.sub16 & wf_has_extra_cont) != 0) {
-                        r.extra_cont = final_masks[code[p]];
-                        p += 1;
-                    }
-                    if ((r.sub16 & wf_has_fallback) != 0) {
+                    p += 3;
+                    if ((r.sub8 & wf_has_fallback) != 0) {
                         r.fallback_kind = @fromBackingInt(@intCast(code[p]));
                         p += 1;
                     }
-                    if ((r.sub16 & wf_has_word_trans) != 0) {
+                    if ((r.sub8 & wf_has_word_trans) != 0) {
                         r.word_trans = readWordTrans(code, &p, spec.strings);
                     }
-                    if ((r.sub16 & wf_has_kwd_trans) != 0) {
+                    if ((r.sub8 & wf_has_kwd_trans) != 0) {
                         r.kwd_trans = readTrans(code, &p);
                     }
-                    if ((r.sub16 & wf_has_pre_pat) != 0) {
-                        r.pre_guard = final_masks[code[p]];
-                        r.pre_pat_off = @as(u16, code[p + 1]) | (@as(u16, code[p + 2]) << 8);
-                        p += 3;
-                    }
-                    if ((r.sub16 & wf_has_after_pat) != 0) {
-                        r.after_kind = @fromBackingInt(@intCast(code[p]));
-                        r.after_guard = final_masks[code[p + 1]];
-                        r.after_pat_off = @as(u16, code[p + 2]) | (@as(u16, code[p + 3]) << 8);
-                        p += 4;
-                    }
-                    if ((r.sub16 & wf_has_kwd_call_pat) != 0) {
-                        r.kwd_call_skip_table = @intCast(code[p]);
-                        r.kwd_call_guard = final_masks[code[p + 1]];
-                        r.kwd_call_pat_off = @as(u16, code[p + 2]) | (@as(u16, code[p + 3]) << 8);
-                        p += 4;
+                    const n_checks: usize = r.sub8 >> 6;
+                    r.n_checks = @intCast(n_checks);
+                    for (0..n_checks) |j| {
+                        const chk_hdr = code[p];
+                        const skip_t = code[p + 1];
+                        const guard_idx = code[p + 2];
+                        const pat_off = @as(u16, code[p + 3]) | (@as(u16, code[p + 4]) << 8);
+                        p += 5;
+                        r.checks[j] = VMWordCheck{
+                            .when = chk_hdr & 3,
+                            .kind = @fromBackingInt(@intCast(chk_hdr >> 2)),
+                            .skip_table = if (skip_t == 0xff) -1 else @intCast(skip_t),
+                            .guard = final_masks[guard_idx],
+                            .pat_off = pat_off,
+                        };
                     }
                 },
                 op_number => {
@@ -254,9 +241,8 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                 const r = &final_rules[code[p]];
                 p += 1;
                 var cont: [256]u8 = @splat(0);
-                const has_extra = (r.sub16 & wf_has_extra_cont) != 0;
                 for (0..256) |b| {
-                    if ((byte_cc[b] & r.cont_cc) != 0 or (has_extra and hasBit(r.extra_cont, @intCast(b)))) {
+                    if (hasBit(r.cont_mask, @intCast(b))) {
                         cont[b] = 1;
                     }
                 }
@@ -275,7 +261,7 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                         }
                     }
                 }
-                const simple = (r.sub16 & (wf_has_pre_pat | wf_has_after_pat | wf_has_kwd_call_pat)) == 0 and
+                const simple = r.n_checks == 0 and
                     r.fallback_kind == .plain and
                     r.trans.op == tr_stay and
                     r.kwd_trans.op == tr_stay and
@@ -284,19 +270,10 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                     .cont = cont,
                     .table_idx = r.table_idx,
                     .simple = simple,
-                    .bang_macro = (r.sub16 & wf_bang_macro) != 0,
-                    .call_paren = (r.sub16 & wf_call_paren) != 0,
-                    .has_pre_pat = (r.sub16 & wf_has_pre_pat) != 0,
-                    .has_after_pat = (r.sub16 & wf_has_after_pat) != 0,
-                    .has_kwd_call_pat = (r.sub16 & wf_has_kwd_call_pat) != 0,
-                    .pre_guard = r.pre_guard,
-                    .after_guard = r.after_guard,
-                    .after_kind = r.after_kind,
-                    .kwd_call_guard = r.kwd_call_guard,
-                    .pre_pat_off = r.pre_pat_off,
-                    .after_pat_off = r.after_pat_off,
-                    .kwd_call_pat_off = r.kwd_call_pat_off,
-                    .kwd_call_skip_table = r.kwd_call_skip_table,
+                    .bang_macro = (r.sub8 & wf_bang_macro) != 0,
+                    .call_paren = (r.sub8 & wf_call_paren) != 0,
+                    .checks = r.checks,
+                    .n_checks = r.n_checks,
                     .fallback_kind = r.fallback_kind,
                     .wt_first_mask = wt_first_mask,
                     .word_trans = r.word_trans,
@@ -343,18 +320,20 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                     const r_idx = code[p];
                     p += 1;
                     const r = &final_rules[r_idx];
+                    const esc_mode = r.sub8 & qf_esc_mask;
                     const multiline = (r.sub8 & qf_multiline) != 0;
                     var stop: [256]u8 = @splat(0);
                     stop[r.quote_byte] = 1;
-                    stop['\\'] = 1;
+                    if (esc_mode == qesc_backslash_skip or esc_mode == qesc_backslash) {
+                        stop['\\'] = 1;
+                    }
                     if (!multiline) stop['\n'] = 1;
                     m.fast_quoted[j] = FastQuotedInfo{
                         .stop = stop,
                         .quote_byte = r.quote_byte,
                         .emit = r.emit,
+                        .esc_mode = esc_mode,
                         .multiline = multiline,
-                        .raw = (r.sub8 & qf_raw) != 0,
-                        .escapes = (r.sub8 & qf_escapes) != 0,
                         .colon_key = (r.sub8 & qf_colon_key) != 0,
                         .trans = r.trans,
                     };

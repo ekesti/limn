@@ -12,9 +12,11 @@ const LUA_EXTRA_RULES: readonly RuleDef[] = [
     pat.token(
       pat.seq(
         pat.lit("--["),
-        pat.capRun("=", 0),
+        pat.mark("eqStart"),
+        pat.spanBytes("="),
+        pat.mark("eqEnd"),
         pat.lit("["),
-        pat.scanCapEnclosed("]", "]"),
+        pat.scanDelimClose("eqStart", "eqEnd", "]", "]"),
       ),
       "cmnt",
       { todo: true },
@@ -25,9 +27,11 @@ const LUA_EXTRA_RULES: readonly RuleDef[] = [
     pat.token(
       pat.seq(
         pat.lit("["),
-        pat.capRun("=", 0),
+        pat.mark("eqStart"),
+        pat.spanBytes("="),
+        pat.mark("eqEnd"),
         pat.lit("["),
-        pat.scanCapEnclosed("]", "]"),
+        pat.scanDelimClose("eqStart", "eqEnd", "]", "]"),
       ),
       "str",
     ),

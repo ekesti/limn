@@ -4,13 +4,14 @@ import { TokenKind } from "../token.js";
 import {
   execRes,
   matchPrefixFold,
+  QESC_BACKSLASH,
+  QESC_DOUBLED,
+  QESC_NONE,
   QF_COLON_KEY,
-  QF_DOUBLED_QUOTE,
-  QF_ESCAPES,
+  QF_ESC_MASK,
   QF_HAS_PREFIX,
   QF_MULTILINE,
   QF_PREFIX_FOLD,
-  QF_RAW,
   QF_TRIPLE,
   skipHSpace,
   type VMRule,
@@ -36,27 +37,26 @@ export function execQuoted(src: string, pos: number, r: VMRule, e: Emitter): boo
     bodyPos = qPos + 1;
   }
 
+  const escMode = sub & QF_ESC_MASK;
   const multiline = (sub & QF_MULTILINE) !== 0;
-  const raw = (sub & QF_RAW) !== 0;
-  const escapes = (sub & QF_ESCAPES) !== 0;
 
   if (sub & QF_TRIPLE) {
     if (bodyPos + 1 >= n || src.charCodeAt(bodyPos) !== q || src.charCodeAt(bodyPos + 1) !== q) {
       return false;
     }
     const closeSeq = src.slice(bodyPos - 1, bodyPos + 2);
-    execRes.end = scanTripleQuoted(src, pos, bodyPos + 2, closeSeq, raw, escapes, r.emit, e);
+    execRes.end = scanTripleQuoted(src, pos, bodyPos + 2, closeSeq, escMode, r.emit, e);
     execRes.tr = r.trans;
     return true;
   }
 
-  if (sub & QF_DOUBLED_QUOTE) {
-    execRes.end = scanDoubledQuoted(src, pos, bodyPos, q, multiline, escapes, r.emit, e);
+  if (escMode === QESC_DOUBLED) {
+    execRes.end = scanDoubledQuoted(src, pos, bodyPos, q, multiline, r.emit, e);
     execRes.tr = r.trans;
     return true;
   }
 
-  if (raw) {
+  if (escMode === QESC_NONE) {
     const end = scanRawQuoted(src, bodyPos, q, multiline);
     const kind = sub & QF_COLON_KEY ? quotedColonKind(src, end, r.emit) : r.emit;
     e.emit(pos, end, kind);
@@ -71,7 +71,7 @@ export function execQuoted(src: string, pos: number, r: VMRule, e: Emitter): boo
     bodyPos,
     q,
     multiline,
-    escapes,
+    escMode === QESC_BACKSLASH,
     (sub & QF_COLON_KEY) !== 0,
     r.emit,
     e,
@@ -86,7 +86,6 @@ function scanDoubledQuoted(
   bodyPos: number,
   q: number,
   multiline: boolean,
-  escapes: boolean,
   kind: TokenKind,
   e: Emitter,
 ): number {
@@ -97,14 +96,10 @@ function scanDoubledQuoted(
     const c = src.charCodeAt(i);
     if (c === q) {
       if (i + 1 < n && src.charCodeAt(i + 1) === q) {
-        if (escapes) {
-          if (i > segStart) e.emit(segStart, i, kind);
-          e.emit(i, i + 2, TokenKind.Escape);
-          i += 2;
-          segStart = i;
-          continue;
-        }
+        if (i > segStart) e.emit(segStart, i, kind);
+        e.emit(i, i + 2, TokenKind.Escape);
         i += 2;
+        segStart = i;
         continue;
       }
       e.emit(segStart, i + 1, kind);
@@ -177,7 +172,7 @@ export function scanQuotedNonRaw(
   scanStart: number,
   q: number,
   multiline: boolean,
-  escapes: boolean,
+  emitEsc: boolean,
   colonKey: boolean,
   emit: TokenKind,
   e: Emitter,
@@ -193,7 +188,7 @@ export function scanQuotedNonRaw(
     }
     if (c === 10 && !multiline) break;
     if (c === 92 && i + 1 < n) {
-      if (escapes) {
+      if (emitEsc) {
         hasEsc = true;
         i = scanEscape(src, i);
       } else {
@@ -232,19 +227,19 @@ function scanTripleQuoted(
   start: number,
   bodyPos: number,
   closeDelim: string,
-  raw: boolean,
-  escapes: boolean,
+  escMode: number,
   kind: TokenKind,
   e: Emitter,
 ): number {
   const n = src.length;
-  if (raw) {
+  if (escMode === QESC_NONE) {
     const idx = src.indexOf(closeDelim, bodyPos);
     const end = idx >= 0 ? idx + closeDelim.length : n;
     e.emit(start, end, kind);
     return end;
   }
 
+  const emitEsc = escMode === QESC_BACKSLASH;
   const c0 = closeDelim.charCodeAt(0);
   const clen = closeDelim.length;
   let segStart = start;
@@ -257,7 +252,7 @@ function scanTripleQuoted(
       return end;
     }
     if (c === 92 && i + 1 < n) {
-      if (escapes) {
+      if (emitEsc) {
         if (i > segStart) e.emit(segStart, i, kind);
         const escEnd = scanEscape(src, i);
         e.emit(i, escEnd, TokenKind.Escape);

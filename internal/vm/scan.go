@@ -33,11 +33,6 @@ func applyTransSlow(mode uint8, stack *[64]uint8, sp *int, tr vmTrans) uint8 {
 	case trReset:
 		*sp = 0
 		return tr.mode
-	case trResetIfEmpty:
-		if *sp == 0 {
-			return tr.mode
-		}
-		return mode
 	default:
 		return mode
 	}
@@ -210,21 +205,32 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 			nextTr := fi.trans
 			kind := limn.Plain
 			preMatched := false
-			if fi.hasPrePat {
+			for ci := uint8(0); ci < fi.nChecks; ci++ {
+				chk := &fi.checks[ci]
+				if chk.when != wcBeforeTable {
+					continue
+				}
 				p := skipHSpace(src, end)
-				if p < n && hasBit(&fi.preGuard, src[p]) && execPatMatch(src, p, cm, fi.prePatOff) {
+				if p < n && hasBit(&chk.guard, src[p]) && execPatMatch(src, p, cm, chk.patOff) {
+					kind = chk.kind
 					preMatched = true
+					break
 				}
 			}
 			if !preMatched && fi.tableIdx >= 0 {
 				if k := cm.tables[fi.tableIdx].Lookup(w); k != limn.Plain {
-					if fi.hasKwdCallPat {
+					for ci := uint8(0); ci < fi.nChecks; ci++ {
+						chk := &fi.checks[ci]
+						if chk.when != wcOnTableHit {
+							continue
+						}
 						p := skipHSpace(src, end)
-						if p < n && hasBit(&fi.kwdCallGuard, src[p]) &&
-							(fi.kwdCallSkipTable < 0 || cm.tables[fi.kwdCallSkipTable].Lookup(w) == limn.Plain) &&
-							execPatMatch(src, p, cm, fi.kwdCallPatOff) {
-							kind = limn.Func
+						if p < n && hasBit(&chk.guard, src[p]) &&
+							(chk.skipTable < 0 || cm.tables[chk.skipTable].Lookup(w) == limn.Plain) &&
+							execPatMatch(src, p, cm, chk.patOff) {
+							kind = chk.kind
 							preMatched = true
+							break
 						}
 					}
 					if !preMatched {
@@ -247,10 +253,15 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 						nextTr = wt.trans
 					}
 				}
-				if fi.hasAfterPat {
+				for ci := uint8(0); ci < fi.nChecks; ci++ {
+					chk := &fi.checks[ci]
+					if chk.when != wcOnFallback {
+						continue
+					}
 					p := skipHSpace(src, end)
-					if p < n && hasBit(&fi.afterGuard, src[p]) && execPatMatch(src, p, cm, fi.afterPatOff) {
-						kind = fi.afterKind
+					if p < n && hasBit(&chk.guard, src[p]) && execPatMatch(src, p, cm, chk.patOff) {
+						kind = chk.kind
+						break
 					}
 				}
 				if kind == limn.Plain && fi.callParen {
@@ -288,7 +299,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 		case actQuotedFast0, actQuotedFast1:
 			fq := &m.fastQuoted[act-actQuotedFast0]
 			var end int
-			if fq.raw {
+			if fq.escMode == qEscNone {
 				end = scanRawQuoted(src, i+1, fq.quoteByte, fq.multiline)
 				kind := fq.emit
 				if fq.colonKey {
@@ -303,10 +314,11 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 					j++
 				}
 				if j < n && src[j] == '\\' {
-					if !fq.colonKey && fq.escapes {
+					escapes := fq.escMode == qEscBackslash
+					if !fq.colonKey && escapes {
 						end = scanQuotedEscTail(src, i, j, q, fq.multiline, fq.emit, e)
 					} else {
-						end = scanQuotedNonRaw(src, i, j, q, fq.multiline, fq.escapes, fq.colonKey, fq.emit, e)
+						end = scanQuotedNonRaw(src, i, j, q, fq.multiline, escapes, fq.colonKey, fq.emit, e)
 					}
 				} else {
 					if j < n && src[j] == q {

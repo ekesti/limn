@@ -1,12 +1,12 @@
 use super::pat::{PatAction, exec_pat_match, run_pat};
 use super::quoted::exec_quoted;
 use super::{
-    BYTE_CC, CF_BLOCK, CF_EMIT_TODO, CF_NESTED, CompiledVM, HDR_AT_LINE_START, HDR_BOUNDARY,
-    HDR_PREV_NOT, LF_CASE_INSENSITIVE, LF_HAS_NEXT_MASK, LF_REQUIRE_SPACE_AFTER, NF_DOT_LEADING,
+    CF_BLOCK, CF_EMIT_TODO, CF_NESTED, CompiledVM, HDR_AT_LINE_START, HDR_PREV_INVERT,
+    HDR_PREV_MASK, LF_CASE_INSENSITIVE, LF_HAS_NEXT_MASK, LF_REQUIRE_SPACE_AFTER, NF_DOT_LEADING,
     OP_COMMENT, OP_LIT, OP_NUMBER, OP_PAT, OP_QUOTED, OP_WORD, TR_STAY, VMRule, VMTrans,
-    WF_BANG_MACRO, WF_CALL_PAREN, WF_HAS_AFTER_PAT, WF_HAS_EXTRA_CONT, WF_HAS_KWD_CALL_PAT,
-    WF_HAS_PRE_PAT, WF_REQUIRE_TABLE_HIT, find_nl, has_bit, is_word_space, lookup_word_trans,
-    match_prefix, skip_hspace,
+    WC_BEFORE_TABLE, WC_ON_FALLBACK, WC_ON_TABLE_HIT, WF_BANG_MACRO, WF_CALL_PAREN,
+    WF_REQUIRE_TABLE_HIT, find_nl, has_bit, is_word_space, lookup_word_trans, match_prefix,
+    skip_hspace,
 };
 use crate::cursor::{
     Cursor, emit_comment_with_todo, find_bytes, has_call_paren, is_digit, scan_number,
@@ -28,11 +28,11 @@ pub(super) fn exec_rule(
     if hdr & HDR_AT_LINE_START != 0 && !line_start {
         return None;
     }
-    if hdr & HDR_PREV_NOT != 0 && pos > 0 && (BYTE_CC[src[pos - 1] as usize] & r.prev_not) != 0 {
-        return None;
-    }
-    if hdr & HDR_BOUNDARY != 0 && pos > 0 && !has_bit(&r.boundary_mask, src[pos - 1]) {
-        return None;
+    if hdr & HDR_PREV_MASK != 0 && pos > 0 {
+        let hit = has_bit(&r.prev_mask, src[pos - 1]);
+        if (hdr & HDR_PREV_INVERT != 0) == hit {
+            return None;
+        }
     }
 
     match r.op {
@@ -59,19 +59,10 @@ pub(super) fn exec_rule(
         }
 
         OP_WORD => {
-            let sub = r.sub16;
+            let sub = r.sub8;
             let mut end = pos + 1;
-            if sub & WF_HAS_EXTRA_CONT != 0 {
-                while end < n
-                    && ((BYTE_CC[src[end] as usize] & r.cont_cc) != 0
-                        || has_bit(&r.extra_cont, src[end]))
-                {
-                    end += 1;
-                }
-            } else {
-                while end < n && (BYTE_CC[src[end] as usize] & r.cont_cc) != 0 {
-                    end += 1;
-                }
+            while end < n && has_bit(&r.cont_mask, src[end]) {
+                end += 1;
             }
             if sub & WF_BANG_MACRO != 0 && end < n && src[end] == b'!' {
                 e.emit(pos, end + 1, TokenKind::Func);
@@ -81,28 +72,39 @@ pub(super) fn exec_rule(
             let w = &src[pos..end];
             let mut tr = r.trans;
             let mut kind = TokenKind::Plain;
-            if sub & WF_HAS_PRE_PAT != 0 {
+            for chk in &r.checks[..r.n_checks as usize] {
+                if chk.when != WC_BEFORE_TABLE {
+                    continue;
+                }
                 let p = skip_hspace(src, end);
                 if p < n
-                    && has_bit(&r.pre_guard, src[p])
-                    && exec_pat_match(src_str, p, cm, r.pre_pat_off)
+                    && has_bit(&chk.guard, src[p])
+                    && exec_pat_match(src_str, p, cm, chk.pat_off)
                 {
+                    if chk.kind != TokenKind::Plain {
+                        e.emit(pos, end, chk.kind);
+                    }
                     return Some((end, tr));
                 }
             }
             if r.table_idx >= 0 {
                 let k = cm.tables[r.table_idx as usize].lookup_bytes(w);
                 if k != TokenKind::Plain {
-                    if sub & WF_HAS_KWD_CALL_PAT != 0 {
+                    for chk in &r.checks[..r.n_checks as usize] {
+                        if chk.when != WC_ON_TABLE_HIT {
+                            continue;
+                        }
                         let p = skip_hspace(src, end);
                         if p < n
-                            && has_bit(&r.kwd_call_guard, src[p])
-                            && (r.kwd_call_skip_table < 0
-                                || cm.tables[r.kwd_call_skip_table as usize].lookup_bytes(w)
+                            && has_bit(&chk.guard, src[p])
+                            && (chk.skip_table < 0
+                                || cm.tables[chk.skip_table as usize].lookup_bytes(w)
                                     == TokenKind::Plain)
-                            && exec_pat_match(src_str, p, cm, r.kwd_call_pat_off)
+                            && exec_pat_match(src_str, p, cm, chk.pat_off)
                         {
-                            e.emit(pos, end, TokenKind::Func);
+                            if chk.kind != TokenKind::Plain {
+                                e.emit(pos, end, chk.kind);
+                            }
                             return Some((end, tr));
                         }
                     }
@@ -126,13 +128,17 @@ pub(super) fn exec_rule(
             {
                 tr = wt.trans;
             }
-            if sub & WF_HAS_AFTER_PAT != 0 {
+            for chk in &r.checks[..r.n_checks as usize] {
+                if chk.when != WC_ON_FALLBACK {
+                    continue;
+                }
                 let p = skip_hspace(src, end);
                 if p < n
-                    && has_bit(&r.after_guard, src[p])
-                    && exec_pat_match(src_str, p, cm, r.after_pat_off)
+                    && has_bit(&chk.guard, src[p])
+                    && exec_pat_match(src_str, p, cm, chk.pat_off)
                 {
-                    kind = r.after_kind;
+                    kind = chk.kind;
+                    break;
                 }
             }
             if kind == TokenKind::Plain && sub & WF_CALL_PAREN != 0 && has_call_paren(src_str, end)
@@ -203,18 +209,8 @@ pub(super) fn exec_rule(
 
         OP_PAT => {
             let mut acts = [PatAction::default(); 16];
-            run_pat(
-                src_str,
-                pos,
-                n,
-                0,
-                0,
-                r.pat_off,
-                cm,
-                Some(e),
-                Some(&mut acts),
-            )
-            .map(|end| (end, r.trans))
+            run_pat(src_str, pos, n, r.pat_off, cm, Some(e), Some(&mut acts))
+                .map(|end| (end, r.trans))
         }
 
         _ => None,

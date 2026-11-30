@@ -60,76 +60,36 @@ const (
 	patOpLit             uint8 = 1
 	patOpLitFold         uint8 = 2
 	patOpClass           uint8 = 3
-	patOpNotClass        uint8 = 4
-	patOpSpan            uint8 = 5
-	patOpSpanNot         uint8 = 6
-	patOpAnyUtf8         uint8 = 7
-	patOpAssert          uint8 = 8
-	patOpChoice          uint8 = 9
-	patOpCommit          uint8 = 10
-	patOpJump            uint8 = 11
-	patOpLook            uint8 = 12
-	patOpMark            uint8 = 13
-	patOpEmit            uint8 = 14
-	patOpEmbed           uint8 = 15
-	patOpBalanced        uint8 = 16
-	patOpUntil           uint8 = 17
-	patOpCapRun          uint8 = 18
-	patOpScanCapClose    uint8 = 19
-	patOpLineContLimit   uint8 = 20
-	patOpSetLimit        uint8 = 21
-	patOpTableHas        uint8 = 22
-	patOpStdNum          uint8 = 23
-	patOpSkipToLimit     uint8 = 24
-	patOpScanEscape      uint8 = 25
-	patOpEmitTable       uint8 = 26
-	patOpScanIndentBlock uint8 = 27
+	patOpSpan            uint8 = 4
+	patOpAnyUtf8         uint8 = 5
+	patOpAssert          uint8 = 6
+	patOpChoice          uint8 = 7
+	patOpCommit          uint8 = 8
+	patOpJump            uint8 = 9
+	patOpLook            uint8 = 10
+	patOpMark            uint8 = 11
+	patOpEmit            uint8 = 12
+	patOpEmitTable       uint8 = 13
+	patOpEmbed           uint8 = 14
+	patOpBalanced        uint8 = 15
+	patOpUntil           uint8 = 16
+	patOpScanFenceClose  uint8 = 17
+	patOpScanDelimClose  uint8 = 18
+	patOpScanInlineClose uint8 = 19
+	patOpScanLineClose   uint8 = 20
+	patOpScanIndentBlock uint8 = 21
+	patOpLineContLimit   uint8 = 22
+	patOpSetLimit        uint8 = 23
+	patOpTableHas        uint8 = 24
+	patOpStdNum          uint8 = 25
+	patOpSkipToLimit     uint8 = 26
+	patOpScanEscape      uint8 = 27
 )
-
-const (
-	ccAlpha    uint8 = 1 << 0
-	ccDigit    uint8 = 1 << 1
-	ccUnder    uint8 = 1 << 2
-	ccNonASCII uint8 = 1 << 3
-	ccHyphen   uint8 = 1 << 4
-	ccDot      uint8 = 1 << 5
-	ccColon    uint8 = 1 << 6
-	ccNonSpace uint8 = 1 << 7
-)
-
-var byteCC = buildByteCC()
-
-func buildByteCC() [256]uint8 {
-	var t [256]uint8
-	for b := 0; b < 256; b++ {
-		var c uint8
-		if (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') {
-			c |= ccAlpha
-		} else if b >= '0' && b <= '9' {
-			c |= ccDigit
-		} else if b == '_' {
-			c |= ccUnder
-		} else if b >= 0x80 {
-			c |= ccNonASCII
-		} else if b == '-' {
-			c |= ccHyphen
-		} else if b == '.' {
-			c |= ccDot
-		} else if b == ':' {
-			c |= ccColon
-		}
-		if b != ' ' && b != '\t' && b != '\r' && b != '\n' {
-			c |= ccNonSpace
-		}
-		t[b] = c
-	}
-	return t
-}
 
 const (
 	hdrAtLineStart uint8 = 1 << 0
-	hdrPrevNot     uint8 = 1 << 1
-	hdrBoundary    uint8 = 1 << 2
+	hdrPrevMask    uint8 = 1 << 1
+	hdrPrevInvert  uint8 = 1 << 2
 	hdrTrans       uint8 = 1 << 3
 )
 
@@ -140,16 +100,18 @@ const (
 )
 
 const (
-	wfRequireTableHit uint16 = 1 << 0
-	wfCallParen       uint16 = 1 << 1
-	wfBangMacro       uint16 = 1 << 2
-	wfHasExtraCont    uint16 = 1 << 3
-	wfHasFallback     uint16 = 1 << 4
-	wfHasWordTrans    uint16 = 1 << 5
-	wfHasPrePat       uint16 = 1 << 6
-	wfHasAfterPat     uint16 = 1 << 7
-	wfHasKwdCallPat   uint16 = 1 << 8
-	wfHasKwdTrans     uint16 = 1 << 9
+	wfRequireTableHit uint8 = 1 << 0
+	wfCallParen       uint8 = 1 << 1
+	wfBangMacro       uint8 = 1 << 2
+	wfHasFallback     uint8 = 1 << 3
+	wfHasWordTrans    uint8 = 1 << 4
+	wfHasKwdTrans     uint8 = 1 << 5
+)
+
+const (
+	wcBeforeTable uint8 = 0
+	wcOnTableHit  uint8 = 1
+	wcOnFallback  uint8 = 2
 )
 
 const (
@@ -157,14 +119,17 @@ const (
 )
 
 const (
-	qfMultiline    uint8 = 1 << 0
-	qfRaw          uint8 = 1 << 1
-	qfEscapes      uint8 = 1 << 2
-	qfTriple       uint8 = 1 << 3
-	qfHasPrefix    uint8 = 1 << 4
-	qfColonKey     uint8 = 1 << 5
-	qfDoubledQuote uint8 = 1 << 6
-	qfPrefixFold   uint8 = 1 << 7
+	qEscNone          uint8 = 0
+	qEscBackslashSkip uint8 = 1
+	qEscBackslash     uint8 = 2
+	qEscDoubled       uint8 = 3
+
+	qfEscMask    uint8 = 3
+	qfMultiline  uint8 = 1 << 2
+	qfTriple     uint8 = 1 << 3
+	qfHasPrefix  uint8 = 1 << 4
+	qfPrefixFold uint8 = 1 << 5
+	qfColonKey   uint8 = 1 << 6
 )
 
 const (
@@ -190,10 +155,9 @@ const (
 	trPush         uint8 = 2
 	trPop          uint8 = 3
 	trReset        uint8 = 4
-	trResetIfEmpty uint8 = 5
-	trPopReconsume uint8 = 6
-	trPushRet      uint8 = 7
-	trSetReconsume uint8 = 8
+	trPopReconsume uint8 = 5
+	trPushRet      uint8 = 6
+	trSetReconsume uint8 = 7
 )
 
 // Action tags in precompiled 256-byte mode dispatch table.
@@ -215,15 +179,18 @@ const (
 	actDirectBase     uint8 = 45
 	actChainBase      uint8 = 160
 	maxEmitTransSlots       = 16
+	maxWordChecks           = 3
 )
 
 type bitMask [4]uint64
 
-func makeBitMask(s string) bitMask {
+func makeBitMask(ranges string) bitMask {
 	var m bitMask
-	for i := 0; i < len(s); i++ {
-		b := s[i]
-		m[b>>6] |= uint64(1) << (b & 63)
+	for i := 0; i+1 < len(ranges); i += 2 {
+		lo, hi := int(ranges[i]), int(ranges[i+1])
+		for b := lo; b <= hi; b++ {
+			m[b>>6] |= uint64(1) << (uint(b) & 63)
+		}
 	}
 	return m
 }
@@ -243,35 +210,34 @@ type vmWordTrans struct {
 	trans vmTrans
 }
 
+type vmWordCheck struct {
+	when      uint8
+	kind      limn.TokenKind
+	skipTable int8
+	guard     bitMask
+	patOff    uint16
+}
+
 type vmRule struct {
-	op               uint8
-	hdr              uint8
-	prevNot          uint8
-	boundaryMask     bitMask
-	trans            vmTrans
-	emit             limn.TokenKind
-	sub8             uint8
-	sub16            uint16
-	lits             []string
-	nextMask         bitMask
-	contCC           uint8
-	tableIdx         int8
-	extraCont        bitMask
-	fallbackKind     limn.TokenKind
-	wordTrans        []vmWordTrans
-	kwdTrans         vmTrans
-	quoteByte        byte
-	open             string
-	closeStr         string
-	patOff           uint16
-	preGuard         bitMask
-	afterGuard       bitMask
-	afterKind        limn.TokenKind
-	kwdCallGuard     bitMask
-	prePatOff        uint16
-	afterPatOff      uint16
-	kwdCallPatOff    uint16
-	kwdCallSkipTable int8
+	op           uint8
+	hdr          uint8
+	prevMask     bitMask
+	trans        vmTrans
+	emit         limn.TokenKind
+	sub8         uint8
+	lits         []string
+	nextMask     bitMask
+	contMask     bitMask
+	tableIdx     int8
+	fallbackKind limn.TokenKind
+	wordTrans    []vmWordTrans
+	kwdTrans     vmTrans
+	nChecks      uint8
+	checks       [maxWordChecks]vmWordCheck
+	quoteByte    byte
+	open         string
+	closeStr     string
+	patOff       uint16
 }
 
 type fastIdentInfo struct {
@@ -280,17 +246,8 @@ type fastIdentInfo struct {
 	simple            bool
 	bangMacro         bool
 	callParen         bool
-	hasPrePat         bool
-	hasAfterPat       bool
-	hasKwdCallPat     bool
-	preGuard          bitMask
-	afterGuard        bitMask
-	afterKind         limn.TokenKind
-	kwdCallGuard      bitMask
-	prePatOff         uint16
-	afterPatOff       uint16
-	kwdCallPatOff     uint16
-	kwdCallSkipTable  int8
+	nChecks           uint8
+	checks            [maxWordChecks]vmWordCheck
 	fallbackKind      limn.TokenKind
 	wtFirstMask       bitMask
 	wordTrans         []vmWordTrans
@@ -304,9 +261,8 @@ type fastQuotedInfo struct {
 	stop      [256]uint8
 	quoteByte byte
 	emit      limn.TokenKind
+	escMode   uint8
 	multiline bool
-	raw       bool
-	escapes   bool
 	colonKey  bool
 	trans     vmTrans
 }

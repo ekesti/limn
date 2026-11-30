@@ -1,4 +1,4 @@
-import { CCBit, patRule, type RuleCommon, type RuleDef } from "../../../tools/compiler/ir.ts";
+import { CCBit, patRule, type RuleCommon, type RuleDef } from "../compat.ts";
 import { pat, type PatNode } from "../pat.ts";
 
 /** Matches an unsigned integer or decimal float (`123`, `3.14`). */

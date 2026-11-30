@@ -43,44 +43,34 @@ export const PAT_OP_RET = 0;
 export const PAT_OP_LIT = 1;
 export const PAT_OP_LIT_FOLD = 2;
 export const PAT_OP_CLASS = 3;
-export const PAT_OP_NOT_CLASS = 4;
-export const PAT_OP_SPAN = 5;
-export const PAT_OP_SPAN_NOT = 6;
-export const PAT_OP_ANY_UTF8 = 7;
-export const PAT_OP_ASSERT = 8;
-export const PAT_OP_CHOICE = 9;
-export const PAT_OP_COMMIT = 10;
-export const PAT_OP_JUMP = 11;
-export const PAT_OP_LOOK = 12;
-export const PAT_OP_MARK = 13;
-export const PAT_OP_EMIT = 14;
-export const PAT_OP_EMBED = 15;
-export const PAT_OP_BALANCED = 16;
-export const PAT_OP_UNTIL = 17;
-export const PAT_OP_CAP_RUN = 18;
-export const PAT_OP_SCAN_CAP_CLOSE = 19;
-export const PAT_OP_LINE_CONT_LIMIT = 20;
-export const PAT_OP_SET_LIMIT = 21;
-export const PAT_OP_TABLE_HAS = 22;
-export const PAT_OP_STD_NUM = 23;
-export const PAT_OP_SKIP_TO_LIMIT = 24;
-export const PAT_OP_SCAN_ESCAPE = 25;
-export const PAT_OP_EMIT_TABLE = 26;
-export const PAT_OP_SCAN_INDENT_BLOCK = 27;
-
-export const CC_ALPHA = 1 << 0;
-export const CC_DIGIT = 1 << 1;
-export const CC_UNDER = 1 << 2;
-export const CC_NONASCII = 1 << 3;
-export const CC_HYPHEN = 1 << 4;
-export const CC_DOT = 1 << 5;
-export const CC_COLON = 1 << 6;
-export const CC_NONSPACE = 1 << 7;
-export const CC_NONASCII_VAL = CC_NONASCII | CC_NONSPACE;
+export const PAT_OP_SPAN = 4;
+export const PAT_OP_ANY_UTF8 = 5;
+export const PAT_OP_ASSERT = 6;
+export const PAT_OP_CHOICE = 7;
+export const PAT_OP_COMMIT = 8;
+export const PAT_OP_JUMP = 9;
+export const PAT_OP_LOOK = 10;
+export const PAT_OP_MARK = 11;
+export const PAT_OP_EMIT = 12;
+export const PAT_OP_EMIT_TABLE = 13;
+export const PAT_OP_EMBED = 14;
+export const PAT_OP_BALANCED = 15;
+export const PAT_OP_UNTIL = 16;
+export const PAT_OP_SCAN_FENCE_CLOSE = 17;
+export const PAT_OP_SCAN_DELIM_CLOSE = 18;
+export const PAT_OP_SCAN_INLINE_CLOSE = 19;
+export const PAT_OP_SCAN_LINE_CLOSE = 20;
+export const PAT_OP_SCAN_INDENT_BLOCK = 21;
+export const PAT_OP_LINE_CONT_LIMIT = 22;
+export const PAT_OP_SET_LIMIT = 23;
+export const PAT_OP_TABLE_HAS = 24;
+export const PAT_OP_STD_NUM = 25;
+export const PAT_OP_SKIP_TO_LIMIT = 26;
+export const PAT_OP_SCAN_ESCAPE = 27;
 
 export const HDR_AT_LINE_START = 1 << 0;
-export const HDR_PREV_NOT = 1 << 1;
-export const HDR_BOUNDARY = 1 << 2;
+export const HDR_PREV_MASK = 1 << 1;
+export const HDR_PREV_INVERT = 1 << 2;
 export const HDR_TRANS = 1 << 3;
 
 export const LF_CASE_INSENSITIVE = 1 << 0;
@@ -90,24 +80,27 @@ export const LF_HAS_NEXT_MASK = 1 << 2;
 export const WF_REQUIRE_TABLE_HIT = 1 << 0;
 export const WF_CALL_PAREN = 1 << 1;
 export const WF_BANG_MACRO = 1 << 2;
-export const WF_HAS_EXTRA_CONT = 1 << 3;
-export const WF_HAS_FALLBACK = 1 << 4;
-export const WF_HAS_WORD_TRANS = 1 << 5;
-export const WF_HAS_PRE_PAT = 1 << 6;
-export const WF_HAS_AFTER_PAT = 1 << 7;
-export const WF_HAS_KWD_CALL_PAT = 1 << 8;
-export const WF_HAS_KWD_TRANS = 1 << 9;
+export const WF_HAS_FALLBACK = 1 << 3;
+export const WF_HAS_WORD_TRANS = 1 << 4;
+export const WF_HAS_KWD_TRANS = 1 << 5;
+
+export const WC_BEFORE_TABLE = 0;
+export const WC_ON_TABLE_HIT = 1;
+export const WC_ON_FALLBACK = 2;
 
 export const NF_DOT_LEADING = 1 << 0;
 
-export const QF_MULTILINE = 1 << 0;
-export const QF_RAW = 1 << 1;
-export const QF_ESCAPES = 1 << 2;
+export const QESC_NONE = 0;
+export const QESC_BACKSLASH_SKIP = 1;
+export const QESC_BACKSLASH = 2;
+export const QESC_DOUBLED = 3;
+
+export const QF_ESC_MASK = 3;
+export const QF_MULTILINE = 1 << 2;
 export const QF_TRIPLE = 1 << 3;
 export const QF_HAS_PREFIX = 1 << 4;
-export const QF_COLON_KEY = 1 << 5;
-export const QF_DOUBLED_QUOTE = 1 << 6;
-export const QF_PREFIX_FOLD = 1 << 7;
+export const QF_PREFIX_FOLD = 1 << 5;
+export const QF_COLON_KEY = 1 << 6;
 
 export const CF_BLOCK = 1 << 0;
 export const CF_NESTED = 1 << 1;
@@ -127,10 +120,9 @@ export const TR_SET = 1;
 export const TR_PUSH = 2;
 export const TR_POP = 3;
 export const TR_RESET = 4;
-export const TR_RESET_IF_EMPTY = 5;
-export const TR_POP_RECONSUME = 6;
-export const TR_PUSH_RET = 7;
-export const TR_SET_RECONSUME = 8;
+export const TR_POP_RECONSUME = 5;
+export const TR_PUSH_RET = 6;
+export const TR_SET_RECONSUME = 7;
 
 export const ACT_SKIP_WS = 0;
 export const ACT_SKIP_WS_NL = 1;
@@ -150,53 +142,21 @@ export const ACT_DIRECT_BASE = 45;
 export const ACT_CHAIN_BASE = 160;
 export const MAX_EMIT_TRANS_SLOTS = 16;
 
-let byteCCTable: Uint8Array | undefined;
-
-export function ensureByteCC(): Uint8Array {
-  if (byteCCTable !== undefined) return byteCCTable;
-  const t = new Uint8Array(256);
-  for (let b = 0; b < 256; b++) {
-    let c = 0;
-    if ((b >= 97 && b <= 122) || (b >= 65 && b <= 90)) {
-      c |= CC_ALPHA;
-    } else if (b >= 48 && b <= 57) {
-      c |= CC_DIGIT;
-    } else if (b === 95) {
-      c |= CC_UNDER;
-    } else if (b >= 0x80) {
-      c |= CC_NONASCII;
-    } else if (b === 45) {
-      c |= CC_HYPHEN;
-    } else if (b === 46) {
-      c |= CC_DOT;
-    } else if (b === 58) {
-      c |= CC_COLON;
-    }
-    if (b !== 32 && b !== 9 && b !== 13 && b !== 10) {
-      c |= CC_NONSPACE;
-    }
-    t[b] = c;
-  }
-  byteCCTable = t;
-  return t;
-}
-
-export function charCC(byteCC: Uint8Array, ch: number): number {
-  return ch < 256 ? byteCC[ch]! : CC_NONASCII_VAL;
-}
-
 export const EMPTY_MASK = new Uint8Array(0);
 
+/** Decodes an IR v2 range-encoded mask string ([lo0, hi0, lo1, hi1, ...]) into a 256-byte lookup table. */
 export function makeMask(s: string): Uint8Array {
   const m = new Uint8Array(256);
-  for (let i = 0; i < s.length; i++) {
-    m[s.charCodeAt(i) & 0xff] = 1;
+  for (let i = 0; i + 1 < s.length; i += 2) {
+    const lo = s.charCodeAt(i) & 0xff;
+    const hi = s.charCodeAt(i + 1) & 0xff;
+    for (let b = lo; b <= hi; b++) m[b] = 1;
   }
   return m;
 }
 
 export function hasMask(m: Uint8Array, ch: number): boolean {
-  return ch < 256 && m.length > 0 && m[ch]! !== 0;
+  return m.length > 0 && m[ch < 0x80 ? ch : 0x80]! !== 0;
 }
 
 export interface VMTrans {
@@ -212,36 +172,34 @@ export interface VMWordTrans {
   readonly trans: VMTrans;
 }
 
+export interface VMWordCheck {
+  readonly when: number;
+  readonly kind: TokenKind;
+  readonly skipTable: number;
+  readonly guard: Uint8Array;
+  readonly patOff: number;
+}
+
 export interface VMRule {
   readonly op: number;
   readonly hdr: number;
-  readonly prevNot: number;
-  readonly boundaryMask: Uint8Array;
+  readonly prevMask: Uint8Array;
   readonly trans: VMTrans;
   readonly emit: TokenKind;
   readonly sub8: number;
-  readonly sub16: number;
   readonly lits: readonly string[];
   readonly litsLower: readonly string[];
   readonly nextMask: Uint8Array;
-  readonly contCC: number;
+  readonly contMask: Uint8Array;
   readonly tableIdx: number;
-  readonly extraCont: Uint8Array;
   readonly fallbackKind: TokenKind;
   readonly wordTrans: readonly VMWordTrans[];
   readonly kwdTrans: VMTrans;
+  readonly checks: readonly VMWordCheck[];
   readonly quoteByte: number;
   readonly open: string;
   readonly closeStr: string;
   readonly patOff: number;
-  readonly preGuard: Uint8Array;
-  readonly afterGuard: Uint8Array;
-  readonly afterKind: TokenKind;
-  readonly kwdCallGuard: Uint8Array;
-  readonly prePatOff: number;
-  readonly afterPatOff: number;
-  readonly kwdCallPatOff: number;
-  readonly kwdCallSkipTable: number;
 }
 
 export interface FastIdentInfo {
@@ -250,17 +208,7 @@ export interface FastIdentInfo {
   readonly simple: boolean;
   readonly bangMacro: boolean;
   readonly callParen: boolean;
-  readonly hasPrePat: boolean;
-  readonly hasAfterPat: boolean;
-  readonly hasKwdCallPat: boolean;
-  readonly preGuard: Uint8Array;
-  readonly afterGuard: Uint8Array;
-  readonly afterKind: TokenKind;
-  readonly kwdCallGuard: Uint8Array;
-  readonly prePatOff: number;
-  readonly afterPatOff: number;
-  readonly kwdCallPatOff: number;
-  readonly kwdCallSkipTable: number;
+  readonly checks: readonly VMWordCheck[];
   readonly fallbackKind: TokenKind;
   readonly wtFirstMask: Uint8Array;
   readonly wordTrans: readonly VMWordTrans[];
@@ -276,17 +224,7 @@ export const DISABLED_FAST_IDENT: FastIdentInfo = {
   simple: false,
   bangMacro: false,
   callParen: false,
-  hasPrePat: false,
-  hasAfterPat: false,
-  hasKwdCallPat: false,
-  preGuard: EMPTY_MASK,
-  afterGuard: EMPTY_MASK,
-  afterKind: TokenKind.Plain,
-  kwdCallGuard: EMPTY_MASK,
-  prePatOff: 0,
-  afterPatOff: 0,
-  kwdCallPatOff: 0,
-  kwdCallSkipTable: -1,
+  checks: [],
   fallbackKind: TokenKind.Plain,
   wtFirstMask: EMPTY_MASK,
   wordTrans: [],
@@ -300,9 +238,8 @@ export interface FastQuotedInfo {
   readonly stop: Uint8Array;
   readonly quoteByte: number;
   readonly emit: TokenKind;
+  readonly escMode: number;
   readonly multiline: boolean;
-  readonly raw: boolean;
-  readonly escapes: boolean;
   readonly colonKey: boolean;
   readonly trans: VMTrans;
 }
@@ -311,9 +248,8 @@ export const DISABLED_FAST_QUOTED: FastQuotedInfo = {
   stop: EMPTY_MASK,
   quoteByte: 0,
   emit: TokenKind.Plain,
+  escMode: QESC_NONE,
   multiline: false,
-  raw: false,
-  escapes: false,
   colonKey: false,
   trans: STAY_TRANS,
 };
@@ -346,7 +282,6 @@ export interface CompiledMode {
 }
 
 export interface CompiledVM {
-  readonly byteCC: Uint8Array;
   readonly tables: readonly WordTable[];
   readonly strings: readonly string[];
   readonly stringsLower: readonly string[];

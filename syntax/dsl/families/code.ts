@@ -13,7 +13,7 @@ import {
   tr,
   type WordTableDef,
   type WordTransDef,
-} from "../../../tools/compiler/ir.ts";
+} from "../compat.ts";
 import { pat } from "../pat.ts";
 import { identWord, prefixIdent } from "../rules.ts";
 import { interpStringMode } from "../helpers/interp.ts";

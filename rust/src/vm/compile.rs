@@ -1,13 +1,12 @@
 use super::scan::scan_vm;
 use super::{
-    ACT_IDENT_FAST, ACT_IDENT_SIMPLE, BYTE_CC, CF_BLOCK, CompiledMode, CompiledVM, FastIdentInfo,
-    FastLitGuard, FastQuotedInfo, FastSingleLit, HDR_BOUNDARY, HDR_PREV_NOT, HDR_TRANS,
-    LF_HAS_NEXT_MASK, MF_HAS_DEFAULT_KIND, MF_HAS_DEFAULT_TRANS, MF_HAS_FAST_IDENT,
-    MF_HAS_FAST_QUOTED, MF_HAS_IDENT_GUARD, MF_HAS_LIT_GUARD, MF_HAS_NEWLINE_TRANS,
-    MF_HAS_NUM_TRANS, OP_COMMENT, OP_LIT, OP_NUMBER, OP_PAT, OP_QUOTED, OP_WORD, QF_COLON_KEY,
-    QF_ESCAPES, QF_HAS_PREFIX, QF_MULTILINE, QF_RAW, TR_POP_RECONSUME, TR_PUSH, TR_PUSH_RET,
-    TR_STAY, VMRule, VMSpec, VMTrans, VMWordTrans, WF_BANG_MACRO, WF_CALL_PAREN, WF_HAS_AFTER_PAT,
-    WF_HAS_EXTRA_CONT, WF_HAS_FALLBACK, WF_HAS_KWD_CALL_PAT, WF_HAS_KWD_TRANS, WF_HAS_PRE_PAT,
+    ACT_IDENT_FAST, ACT_IDENT_SIMPLE, CF_BLOCK, CompiledMode, CompiledVM, FastIdentInfo,
+    FastLitGuard, FastQuotedInfo, FastSingleLit, HDR_PREV_MASK, HDR_TRANS, LF_HAS_NEXT_MASK,
+    MF_HAS_DEFAULT_KIND, MF_HAS_DEFAULT_TRANS, MF_HAS_FAST_IDENT, MF_HAS_FAST_QUOTED,
+    MF_HAS_IDENT_GUARD, MF_HAS_LIT_GUARD, MF_HAS_NEWLINE_TRANS, MF_HAS_NUM_TRANS, OP_COMMENT,
+    OP_LIT, OP_NUMBER, OP_PAT, OP_QUOTED, OP_WORD, QF_COLON_KEY, QF_ESC_MASK, QF_HAS_PREFIX,
+    QF_MULTILINE, TR_POP_RECONSUME, TR_PUSH, TR_PUSH_RET, TR_STAY, VMRule, VMSpec, VMTrans,
+    VMWordCheck, VMWordTrans, WF_BANG_MACRO, WF_CALL_PAREN, WF_HAS_FALLBACK, WF_HAS_KWD_TRANS,
     WF_HAS_WORD_TRANS, has_bit, make_bit_mask, token_kind,
 };
 use crate::{Grammar, TokenKind, WordGroup, WordTable};
@@ -80,12 +79,8 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
         };
         p += 2;
 
-        if r.hdr & HDR_PREV_NOT != 0 {
-            r.prev_not = code[p];
-            p += 1;
-        }
-        if r.hdr & HDR_BOUNDARY != 0 {
-            r.boundary_mask = masks[code[p] as usize];
+        if r.hdr & HDR_PREV_MASK != 0 {
+            r.prev_mask = masks[code[p] as usize];
             p += 1;
         }
         if r.hdr & HDR_TRANS != 0 {
@@ -109,43 +104,40 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
                 }
             }
             OP_WORD => {
-                r.sub16 = u16::from_le_bytes([code[p], code[p + 1]]);
-                r.cont_cc = code[p + 2];
-                let t_idx = code[p + 3];
+                r.sub8 = code[p];
+                r.cont_mask = masks[code[p + 1] as usize];
+                let t_idx = code[p + 2];
                 if t_idx != 0xff {
                     r.table_idx = i8::try_from(t_idx).unwrap_or(-1);
                 }
-                p += 4;
-                if r.sub16 & WF_HAS_EXTRA_CONT != 0 {
-                    r.extra_cont = masks[code[p] as usize];
-                    p += 1;
-                }
-                if r.sub16 & WF_HAS_FALLBACK != 0 {
+                p += 3;
+                if r.sub8 & WF_HAS_FALLBACK != 0 {
                     r.fallback_kind = token_kind(code[p]);
                     p += 1;
                 }
-                if r.sub16 & WF_HAS_WORD_TRANS != 0 {
+                if r.sub8 & WF_HAS_WORD_TRANS != 0 {
                     r.word_trans = read_word_trans(code, &mut p, spec.strings);
                 }
-                if r.sub16 & WF_HAS_KWD_TRANS != 0 {
+                if r.sub8 & WF_HAS_KWD_TRANS != 0 {
                     r.kwd_trans = read_trans(code, &mut p);
                 }
-                if r.sub16 & WF_HAS_PRE_PAT != 0 {
-                    r.pre_guard = masks[code[p] as usize];
-                    r.pre_pat_off = u16::from_le_bytes([code[p + 1], code[p + 2]]);
-                    p += 3;
-                }
-                if r.sub16 & WF_HAS_AFTER_PAT != 0 {
-                    r.after_kind = token_kind(code[p]);
-                    r.after_guard = masks[code[p + 1] as usize];
-                    r.after_pat_off = u16::from_le_bytes([code[p + 2], code[p + 3]]);
-                    p += 4;
-                }
-                if r.sub16 & WF_HAS_KWD_CALL_PAT != 0 {
-                    r.kwd_call_skip_table = i8::try_from(code[p]).unwrap_or(-1);
-                    r.kwd_call_guard = masks[code[p + 1] as usize];
-                    r.kwd_call_pat_off = u16::from_le_bytes([code[p + 2], code[p + 3]]);
-                    p += 4;
+                r.n_checks = (r.sub8 >> 6) & 3;
+                for ci in 0..r.n_checks as usize {
+                    let chk_hdr = code[p];
+                    let st = code[p + 1];
+                    let skip_table = if st == 0xff {
+                        -1
+                    } else {
+                        i8::try_from(st).unwrap_or(-1)
+                    };
+                    r.checks[ci] = VMWordCheck {
+                        when: chk_hdr & 3,
+                        kind: token_kind(chk_hdr >> 2),
+                        skip_table,
+                        guard: masks[code[p + 2] as usize],
+                        pat_off: u16::from_le_bytes([code[p + 3], code[p + 4]]),
+                    };
+                    p += 5;
                 }
             }
             OP_NUMBER => {
@@ -208,10 +200,9 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
             let r = &rules[code[p] as usize];
             p += 1;
             let mut cont = [0u8; 256];
-            let has_extra = r.sub16 & WF_HAS_EXTRA_CONT != 0;
-            for b in 0..256usize {
-                if (BYTE_CC[b] & r.cont_cc) != 0 || (has_extra && has_bit(&r.extra_cont, b as u8)) {
-                    cont[b] = 1;
+            for (b, slot) in cont.iter_mut().enumerate() {
+                if has_bit(&r.cont_mask, b as u8) {
+                    *slot = 1;
                 }
             }
             let mut wt_first_mask = [0u64; 4];
@@ -228,7 +219,7 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
                     }
                 }
             }
-            let simple = (r.sub16 & (WF_HAS_PRE_PAT | WF_HAS_AFTER_PAT | WF_HAS_KWD_CALL_PAT)) == 0
+            let simple = r.n_checks == 0
                 && r.fallback_kind == TokenKind::Plain
                 && r.trans.op == TR_STAY
                 && r.kwd_trans.op == TR_STAY
@@ -237,19 +228,10 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
                 cont,
                 table_idx: r.table_idx,
                 simple,
-                bang_macro: r.sub16 & WF_BANG_MACRO != 0,
-                call_paren: r.sub16 & WF_CALL_PAREN != 0,
-                has_pre_pat: r.sub16 & WF_HAS_PRE_PAT != 0,
-                has_after_pat: r.sub16 & WF_HAS_AFTER_PAT != 0,
-                has_kwd_call_pat: r.sub16 & WF_HAS_KWD_CALL_PAT != 0,
-                pre_guard: r.pre_guard,
-                after_guard: r.after_guard,
-                after_kind: r.after_kind,
-                kwd_call_guard: r.kwd_call_guard,
-                pre_pat_off: r.pre_pat_off,
-                after_pat_off: r.after_pat_off,
-                kwd_call_pat_off: r.kwd_call_pat_off,
-                kwd_call_skip_table: r.kwd_call_skip_table,
+                bang_macro: r.sub8 & WF_BANG_MACRO != 0,
+                call_paren: r.sub8 & WF_CALL_PAREN != 0,
+                n_checks: r.n_checks,
+                checks: r.checks,
                 fallback_kind: r.fallback_kind,
                 wt_first_mask,
                 word_trans: r.word_trans.clone(),
@@ -305,9 +287,8 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
                     stop,
                     quote_byte: r.quote_byte,
                     emit: r.emit,
+                    esc_mode: r.sub8 & QF_ESC_MASK,
                     multiline,
-                    raw: r.sub8 & QF_RAW != 0,
-                    escapes: r.sub8 & QF_ESCAPES != 0,
                     colon_key: r.sub8 & QF_COLON_KEY != 0,
                     trans: r.trans,
                 };

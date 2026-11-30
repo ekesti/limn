@@ -4,15 +4,12 @@ import {
   type RuleCommon,
   type RuleDef,
   type TokenKey,
-  VMOp,
   word,
-} from "../../tools/compiler/ir.ts";
+  type WordExtra,
+} from "./compat.ts";
 import { pat, PAT_STRICT_NUM, type PatNode } from "./pat.ts";
 
 // Short word and pattern authoring helpers compiled straight to the 6-op VM IR.
-type WordExtra = Partial<
-  Omit<Extract<RuleDef, { op: VMOp.Word }>, "op" | "startCC" | "contCC">
->;
 
 export interface PrefixedOpts extends RuleCommon {
   readonly emit?: TokenKey;

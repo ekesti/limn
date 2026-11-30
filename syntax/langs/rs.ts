@@ -56,9 +56,11 @@ const RUST_EXTRA_RULES: readonly RuleDef[] = [
       pat.token(
         pat.seq(
           pat.lit(pfx),
-          pat.capRun("#", 1),
+          pat.mark("hashStart"),
+          pat.spanBytes("#", 1),
+          pat.mark("hashEnd"),
           pat.lit('"'),
-          pat.scanCapEnclosed('"', ""),
+          pat.scanDelimClose("hashStart", "hashEnd", '"', ""),
         ),
         "str",
       ),

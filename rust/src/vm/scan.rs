@@ -7,8 +7,9 @@ use super::{
     ACT_CHAIN_BASE, ACT_DEFAULT_RUN, ACT_DIRECT_BASE, ACT_EMIT_SINGLE_BASE, ACT_EMIT_TRANS_BASE,
     ACT_IDENT_FAST, ACT_IDENT_GUARD, ACT_IDENT_SIMPLE, ACT_LIT_GUARD, ACT_NEWLINE, ACT_NUMBER_FAST,
     ACT_POP_RECONSUME, ACT_QUOTED_FAST0, ACT_QUOTED_FAST1, ACT_SKIP_WS, ACT_SKIP_WS_NL, CompiledVM,
-    TR_POP, TR_POP_RECONSUME, TR_PUSH, TR_RESET, TR_RESET_IF_EMPTY, TR_SET, TR_SET_RECONSUME,
-    TR_STAY, VMTrans, has_bit, lookup_word_trans, skip_hspace, token_kind,
+    Q_ESC_BACKSLASH, Q_ESC_NONE, TR_POP, TR_POP_RECONSUME, TR_PUSH, TR_RESET, TR_SET,
+    TR_SET_RECONSUME, TR_STAY, VMTrans, WC_BEFORE_TABLE, WC_ON_FALLBACK, WC_ON_TABLE_HIT, has_bit,
+    lookup_word_trans, skip_hspace, token_kind,
 };
 use crate::cursor::scan_number;
 use crate::{Emitter, TokenKind};
@@ -39,13 +40,6 @@ fn apply_trans(mode: u8, stack: &mut [u8; 64], sp: &mut usize, tr: VMTrans) -> u
         TR_RESET => {
             *sp = 0;
             tr.mode
-        }
-        TR_RESET_IF_EMPTY => {
-            if *sp == 0 {
-                tr.mode
-            } else {
-                mode
-            }
         }
         _ => mode,
     }
@@ -221,29 +215,38 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                 let mut next_tr = fi.trans;
                 let mut kind = TokenKind::Plain;
                 let mut pre_matched = false;
-                if fi.has_pre_pat {
+                for chk in &fi.checks[..fi.n_checks as usize] {
+                    if chk.when != WC_BEFORE_TABLE {
+                        continue;
+                    }
                     let p = skip_hspace(src, end);
                     if p < n
-                        && has_bit(&fi.pre_guard, src[p])
-                        && exec_pat_match(src_str, p, cm, fi.pre_pat_off)
+                        && has_bit(&chk.guard, src[p])
+                        && exec_pat_match(src_str, p, cm, chk.pat_off)
                     {
+                        kind = chk.kind;
                         pre_matched = true;
+                        break;
                     }
                 }
                 if !pre_matched && fi.table_idx >= 0 {
                     let k = cm.tables[fi.table_idx as usize].lookup_bytes(w);
                     if k != TokenKind::Plain {
-                        if fi.has_kwd_call_pat {
+                        for chk in &fi.checks[..fi.n_checks as usize] {
+                            if chk.when != WC_ON_TABLE_HIT {
+                                continue;
+                            }
                             let p = skip_hspace(src, end);
                             if p < n
-                                && has_bit(&fi.kwd_call_guard, src[p])
-                                && (fi.kwd_call_skip_table < 0
-                                    || cm.tables[fi.kwd_call_skip_table as usize].lookup_bytes(w)
+                                && has_bit(&chk.guard, src[p])
+                                && (chk.skip_table < 0
+                                    || cm.tables[chk.skip_table as usize].lookup_bytes(w)
                                         == TokenKind::Plain)
-                                && exec_pat_match(src_str, p, cm, fi.kwd_call_pat_off)
+                                && exec_pat_match(src_str, p, cm, chk.pat_off)
                             {
-                                kind = TokenKind::Func;
+                                kind = chk.kind;
                                 pre_matched = true;
+                                break;
                             }
                         }
                         if !pre_matched {
@@ -268,13 +271,17 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                     {
                         next_tr = wt.trans;
                     }
-                    if fi.has_after_pat {
+                    for chk in &fi.checks[..fi.n_checks as usize] {
+                        if chk.when != WC_ON_FALLBACK {
+                            continue;
+                        }
                         let p = skip_hspace(src, end);
                         if p < n
-                            && has_bit(&fi.after_guard, src[p])
-                            && exec_pat_match(src_str, p, cm, fi.after_pat_off)
+                            && has_bit(&chk.guard, src[p])
+                            && exec_pat_match(src_str, p, cm, chk.pat_off)
                         {
-                            kind = fi.after_kind;
+                            kind = chk.kind;
+                            break;
                         }
                     }
                     if kind == TokenKind::Plain && fi.call_paren {
@@ -313,7 +320,7 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
 
             ACT_QUOTED_FAST0 | ACT_QUOTED_FAST1 => {
                 let fq = &m.fast_quoted[(act - ACT_QUOTED_FAST0) as usize];
-                let end = if fq.raw {
+                let end = if fq.esc_mode == Q_ESC_NONE {
                     let fe = scan_raw_quoted(src, i + 1, fq.quote_byte, fq.multiline);
                     let kind = if fq.colon_key {
                         quoted_colon_kind(src, fe, fq.emit)
@@ -330,7 +337,8 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                         j += 1;
                     }
                     if j < n && src[j] == b'\\' {
-                        if !fq.colon_key && fq.escapes {
+                        let escapes = fq.esc_mode == Q_ESC_BACKSLASH;
+                        if !fq.colon_key && escapes {
                             scan_quoted_esc_tail(src_str, i, j, q, fq.multiline, fq.emit, e)
                         } else {
                             scan_quoted_non_raw(
@@ -339,7 +347,7 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                                 j,
                                 q,
                                 fq.multiline,
-                                fq.escapes,
+                                escapes,
                                 fq.colon_key,
                                 fq.emit,
                                 e,

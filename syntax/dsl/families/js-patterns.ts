@@ -1,4 +1,4 @@
-import { CCBit } from "../../../tools/compiler/ir.ts";
+import { CCBit } from "../compat.ts";
 import { pat, type PatNode, WS_BYTES } from "../pat.ts";
 
 // Declarative lookahead patterns (zero JS-specific code in VM!).

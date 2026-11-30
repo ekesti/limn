@@ -1,6 +1,6 @@
 use super::{
-    QF_COLON_KEY, QF_DOUBLED_QUOTE, QF_ESCAPES, QF_HAS_PREFIX, QF_MULTILINE, QF_PREFIX_FOLD,
-    QF_RAW, QF_TRIPLE, VMRule, VMTrans, find_nl, match_prefix, skip_hspace,
+    Q_ESC_BACKSLASH, Q_ESC_DOUBLED, Q_ESC_NONE, QF_COLON_KEY, QF_ESC_MASK, QF_HAS_PREFIX,
+    QF_MULTILINE, QF_PREFIX_FOLD, QF_TRIPLE, VMRule, VMTrans, find_nl, match_prefix, skip_hspace,
 };
 use crate::cursor::{find_byte, find_bytes, scan_escape};
 use crate::{Emitter, TokenKind};
@@ -37,34 +37,24 @@ pub(super) fn exec_quoted(
         body_pos = q_pos + 1;
     }
 
+    let esc_mode = sub & QF_ESC_MASK;
     let multiline = sub & QF_MULTILINE != 0;
-    let raw = sub & QF_RAW != 0;
-    let escapes = sub & QF_ESCAPES != 0;
 
     if sub & QF_TRIPLE != 0 {
         if body_pos + 1 >= n || src[body_pos] != q || src[body_pos + 1] != q {
             return None;
         }
         let close_seq = &src[body_pos - 1..body_pos + 2];
-        let end = scan_triple_quoted(
-            src_str,
-            pos,
-            body_pos + 2,
-            close_seq,
-            raw,
-            escapes,
-            r.emit,
-            e,
-        );
+        let end = scan_triple_quoted(src_str, pos, body_pos + 2, close_seq, esc_mode, r.emit, e);
         return Some((end, r.trans));
     }
 
-    if sub & QF_DOUBLED_QUOTE != 0 {
-        let end = scan_doubled_quoted(src, pos, body_pos, q, multiline, escapes, r.emit, e);
+    if esc_mode == Q_ESC_DOUBLED {
+        let end = scan_doubled_quoted(src, pos, body_pos, q, multiline, r.emit, e);
         return Some((end, r.trans));
     }
 
-    if raw {
+    if esc_mode == Q_ESC_NONE {
         let end = scan_raw_quoted(src, body_pos, q, multiline);
         let kind = if sub & QF_COLON_KEY != 0 {
             quoted_colon_kind(src, end, r.emit)
@@ -81,7 +71,7 @@ pub(super) fn exec_quoted(
         body_pos,
         q,
         multiline,
-        escapes,
+        esc_mode == Q_ESC_BACKSLASH,
         sub & QF_COLON_KEY != 0,
         r.emit,
         e,
@@ -89,14 +79,12 @@ pub(super) fn exec_quoted(
     Some((end, r.trans))
 }
 
-#[allow(clippy::too_many_arguments)]
 fn scan_doubled_quoted(
     src: &[u8],
     start: usize,
     body_pos: usize,
     q: u8,
     multiline: bool,
-    escapes: bool,
     kind: TokenKind,
     e: &mut Emitter<'_>,
 ) -> usize {
@@ -107,16 +95,12 @@ fn scan_doubled_quoted(
         let c = src[i];
         if c == q {
             if i + 1 < n && src[i + 1] == q {
-                if escapes {
-                    if i > seg_start {
-                        e.emit(seg_start, i, kind);
-                    }
-                    e.emit(i, i + 2, TokenKind::Escape);
-                    i += 2;
-                    seg_start = i;
-                    continue;
+                if i > seg_start {
+                    e.emit(seg_start, i, kind);
                 }
+                e.emit(i, i + 2, TokenKind::Escape);
                 i += 2;
+                seg_start = i;
                 continue;
             }
             e.emit(seg_start, i + 1, kind);
@@ -267,20 +251,18 @@ pub(super) fn scan_quoted_non_raw(
     i
 }
 
-#[allow(clippy::too_many_arguments)]
 fn scan_triple_quoted(
     src_str: &str,
     start: usize,
     body_pos: usize,
     close_delim: &[u8],
-    raw: bool,
-    escapes: bool,
+    esc_mode: u8,
     kind: TokenKind,
     e: &mut Emitter<'_>,
 ) -> usize {
     let src = src_str.as_bytes();
     let n = src.len();
-    if raw {
+    if esc_mode == Q_ESC_NONE {
         let end = find_bytes(&src[body_pos..], close_delim)
             .map(|idx| body_pos + idx + close_delim.len())
             .unwrap_or(n);
@@ -288,6 +270,7 @@ fn scan_triple_quoted(
         return end;
     }
 
+    let escapes = esc_mode == Q_ESC_BACKSLASH;
     let c0 = close_delim[0];
     let clen = close_delim.len();
     let mut seg_start = start;

@@ -1,7 +1,7 @@
 import { scanNumber } from "../cursor.js";
 import type { Emitter } from "../engine.js";
 import { TokenKind } from "../token.js";
-import { execRule } from "./exec.js";
+import { execRule, matchWordChecks } from "./exec.js";
 import {
   ACT_CHAIN_BASE,
   ACT_DEFAULT_RUN,
@@ -23,18 +23,21 @@ import {
   execRes,
   hasMask,
   lookupWordTransSpan,
+  QESC_BACKSLASH,
+  QESC_NONE,
   skipHSpace,
   TR_POP,
   TR_POP_RECONSUME,
   TR_PUSH,
   TR_RESET,
-  TR_RESET_IF_EMPTY,
   TR_SET,
   TR_SET_RECONSUME,
   TR_STAY,
   type VMTrans,
+  WC_BEFORE_TABLE,
+  WC_ON_FALLBACK,
+  WC_ON_TABLE_HIT,
 } from "./format.js";
-import { execPatMatch } from "./pat.js";
 import {
   quotedColonKind,
   scanQuotedEscTail,
@@ -71,8 +74,6 @@ function applyTransPacked(
       return (sp << 8) | tr.mode;
     case TR_RESET:
       return tr.mode;
-    case TR_RESET_IF_EMPTY:
-      return sp === 0 ? tr.mode : (sp << 8) | mode;
     default:
       return (sp << 8) | mode;
   }
@@ -94,7 +95,7 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
 
   while (i < n) {
     const b = src.charCodeAt(i);
-    const act = b < 256 ? m.action[b]! : m.action[0x80]!;
+    const act = b < 0x80 ? m.action[b]! : m.action[0x80]!;
 
     switch (act) {
       case ACT_SKIP_WS:
@@ -128,7 +129,7 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
         i++;
         while (i < n) {
           const c = src.charCodeAt(i);
-          const a = c < 256 ? m.action[c]! : m.action[0x80]!;
+          const a = c < 0x80 ? m.action[c]! : m.action[0x80]!;
           if (a !== ACT_DEFAULT_RUN) break;
           i++;
         }
@@ -172,7 +173,7 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
         let end = i + 1;
         while (end < n) {
           const c = src.charCodeAt(end);
-          if ((c < 256 ? cont[c]! : cont[0x80]!) === 0) break;
+          if (cont[c < 0x80 ? c : 0x80]! === 0) break;
           end++;
         }
         if (end < n && src.charCodeAt(end) === 33 && fi.bangMacro) {
@@ -235,7 +236,7 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
         let end = i + 1;
         while (end < n) {
           const c = src.charCodeAt(end);
-          if ((c < 256 ? cont[c]! : cont[0x80]!) === 0) break;
+          if (cont[c < 0x80 ? c : 0x80]! === 0) break;
           end++;
         }
         if (end < n && src.charCodeAt(end) === 33 && fi.bangMacro) {
@@ -253,58 +254,43 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
 
         let nextTr = fi.trans;
         let kind: TokenKind = TokenKind.Plain;
-        let preMatched = false;
-        if (fi.hasPrePat) {
-          const p = skipHSpace(src, end);
-          if (
-            p < n &&
-            hasMask(fi.preGuard, src.charCodeAt(p)) &&
-            execPatMatch(src, p, cm, fi.prePatOff)
-          ) {
-            preMatched = true;
+        let resolved = false;
+        if (fi.checks.length > 0) {
+          const ck = matchWordChecks(src, i, end, fi.checks, WC_BEFORE_TABLE, cm);
+          if (ck >= 0) {
+            kind = ck as TokenKind;
+            resolved = true;
           }
         }
-        if (!preMatched && fi.tableIdx >= 0) {
+        if (!resolved && fi.tableIdx >= 0) {
           const k = cm.tables[fi.tableIdx]!.lookupSpan(src, i, end);
           if (k !== TokenKind.Plain) {
-            if (fi.hasKwdCallPat) {
-              const p = skipHSpace(src, end);
-              if (
-                p < n &&
-                hasMask(fi.kwdCallGuard, src.charCodeAt(p)) &&
-                (fi.kwdCallSkipTable < 0 ||
-                  cm.tables[fi.kwdCallSkipTable]!.lookupSpan(src, i, end) === TokenKind.Plain) &&
-                execPatMatch(src, p, cm, fi.kwdCallPatOff)
-              ) {
-                kind = TokenKind.Func;
-                preMatched = true;
+            if (fi.checks.length > 0) {
+              const ck = matchWordChecks(src, i, end, fi.checks, WC_ON_TABLE_HIT, cm);
+              if (ck >= 0) {
+                kind = ck as TokenKind;
+                resolved = true;
               }
             }
-            if (!preMatched) {
+            if (!resolved) {
               kind = k;
               if (k === TokenKind.Keyword && fi.kwdTrans.op !== TR_STAY) nextTr = fi.kwdTrans;
               if (fi.wordTrans.length > 0 && hasMask(fi.wtFirstMask, b)) {
                 const wt = lookupWordTransSpan(src, i, end, fi.wordTrans);
                 if (wt !== undefined) nextTr = wt.trans;
               }
-              preMatched = true;
+              resolved = true;
             }
           }
         }
-        if (!preMatched) {
+        if (!resolved) {
           if (fi.nonTableWordTrans.length > 0 && hasMask(fi.nonTableWtMask, b)) {
             const wt = lookupWordTransSpan(src, i, end, fi.nonTableWordTrans);
             if (wt !== undefined) nextTr = wt.trans;
           }
-          if (fi.hasAfterPat) {
-            const p = skipHSpace(src, end);
-            if (
-              p < n &&
-              hasMask(fi.afterGuard, src.charCodeAt(p)) &&
-              execPatMatch(src, p, cm, fi.afterPatOff)
-            ) {
-              kind = fi.afterKind;
-            }
+          if (fi.checks.length > 0) {
+            const ck = matchWordChecks(src, i, end, fi.checks, WC_ON_FALLBACK, cm);
+            if (ck >= 0) kind = ck as TokenKind;
           }
           if (kind === TokenKind.Plain && fi.callParen) {
             const p = skipHSpace(src, end);
@@ -342,7 +328,7 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
       case ACT_QUOTED_FAST1: {
         const fq = m.fastQuoted[act - ACT_QUOTED_FAST0]!;
         let end: number;
-        if (fq.raw) {
+        if (fq.escMode === QESC_NONE) {
           end = scanRawQuoted(src, i + 1, fq.quoteByte, fq.multiline);
           const kind = fq.colonKey ? quotedColonKind(src, end, fq.emit) : fq.emit;
           e.emit(i, end, kind);
@@ -356,7 +342,8 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
             j++;
           }
           if (j < n && src.charCodeAt(j) === 92) {
-            if (!fq.colonKey && fq.escapes) {
+            const emitEsc = fq.escMode === QESC_BACKSLASH;
+            if (!fq.colonKey && emitEsc) {
               end = scanQuotedEscTail(src, i, j, q, fq.multiline, fq.emit, e);
             } else {
               end = scanQuotedNonRaw(
@@ -365,7 +352,7 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
                 j,
                 q,
                 fq.multiline,
-                fq.escapes,
+                emitEsc,
                 fq.colonKey,
                 fq.emit,
                 e,
@@ -442,7 +429,7 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
       i++;
       while (i < n) {
         const c = src.charCodeAt(i);
-        const a = c < 256 ? m.action[c]! : m.action[0x80]!;
+        const a = c < 0x80 ? m.action[c]! : m.action[0x80]!;
         if (a !== act) break;
         i++;
       }

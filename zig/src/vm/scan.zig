@@ -1,11 +1,10 @@
 const cursor = @import("../cursor.zig");
 const exec = @import("exec.zig");
 const fmt = @import("format.zig");
-const pat = @import("pat.zig");
 const quoted = @import("quoted.zig");
 
 const execRule = exec.execRule;
-const execPatMatch = pat.execPatMatch;
+const matchWordChecks = exec.matchWordChecks;
 const quotedColonKind = quoted.quotedColonKind;
 const scanRawQuoted = quoted.scanRawQuoted;
 const scanQuotedEscTail = quoted.scanQuotedEscTail;
@@ -32,15 +31,19 @@ const act_skip_ws = fmt.act_skip_ws;
 const act_skip_ws_nl = fmt.act_skip_ws_nl;
 const hasBit = fmt.hasBit;
 const lookupWordTrans = fmt.lookupWordTrans;
+const qesc_backslash = fmt.qesc_backslash;
+const qesc_none = fmt.qesc_none;
 const skipHSpace = fmt.skipHSpace;
 const tr_pop = fmt.tr_pop;
 const tr_pop_reconsume = fmt.tr_pop_reconsume;
 const tr_push = fmt.tr_push;
 const tr_reset = fmt.tr_reset;
-const tr_reset_if_empty = fmt.tr_reset_if_empty;
 const tr_set = fmt.tr_set;
 const tr_set_reconsume = fmt.tr_set_reconsume;
 const tr_stay = fmt.tr_stay;
+const wc_before_table = fmt.wc_before_table;
+const wc_on_fallback = fmt.wc_on_fallback;
+const wc_on_table_hit = fmt.wc_on_table_hit;
 
 inline fn applyTrans(mode: u8, stack: *[64]u8, sp: *usize, tr: VMTrans) u8 {
     return switch (tr.op) {
@@ -63,7 +66,6 @@ inline fn applyTrans(mode: u8, stack: *[64]u8, sp: *usize, tr: VMTrans) u8 {
             sp.* = 0;
             break :blk tr.mode;
         },
-        tr_reset_if_empty => if (sp.* == 0) tr.mode else mode,
         else => mode,
     };
 }
@@ -212,44 +214,40 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
                 const w = src[i..end];
                 var next_tr = fi.trans;
                 var kind: TokenKind = .plain;
-                var pre_matched = false;
-                if (fi.has_pre_pat) {
-                    const p = skipHSpace(src, end);
-                    if (p < n and hasBit(fi.pre_guard, src[p]) and execPatMatch(src, p, cm, fi.pre_pat_off)) {
-                        pre_matched = true;
+                var resolved = false;
+                const checks = fi.checks[0..fi.n_checks];
+                if (checks.len > 0) {
+                    if (matchWordChecks(src, w, end, checks, wc_before_table, cm)) |ck| {
+                        kind = ck;
+                        resolved = true;
                     }
                 }
-                if (!pre_matched and fi.table_idx >= 0) {
+                if (!resolved and fi.table_idx >= 0) {
                     const k = cm.tables[@intCast(fi.table_idx)].lookup(w);
                     if (k != .plain) {
-                        if (fi.has_kwd_call_pat) {
-                            const p = skipHSpace(src, end);
-                            if (p < n and hasBit(fi.kwd_call_guard, src[p]) and
-                                (fi.kwd_call_skip_table < 0 or cm.tables[@intCast(fi.kwd_call_skip_table)].lookup(w) == .plain) and
-                                execPatMatch(src, p, cm, fi.kwd_call_pat_off))
-                            {
-                                kind = .func;
-                                pre_matched = true;
+                        if (checks.len > 0) {
+                            if (matchWordChecks(src, w, end, checks, wc_on_table_hit, cm)) |ck| {
+                                kind = ck;
+                                resolved = true;
                             }
                         }
-                        if (!pre_matched) {
+                        if (!resolved) {
                             kind = k;
                             if (k == .keyword and fi.kwd_trans.op != tr_stay) next_tr = fi.kwd_trans;
                             if (fi.word_trans.len > 0 and hasBit(fi.wt_first_mask, b)) {
                                 if (lookupWordTrans(w, fi.word_trans)) |wt| next_tr = wt.trans;
                             }
-                            pre_matched = true;
+                            resolved = true;
                         }
                     }
                 }
-                if (!pre_matched) {
+                if (!resolved) {
                     if (fi.non_table_word_trans.len > 0 and hasBit(fi.non_table_wt_mask, b)) {
                         if (lookupWordTrans(w, fi.non_table_word_trans)) |wt| next_tr = wt.trans;
                     }
-                    if (fi.has_after_pat) {
-                        const p = skipHSpace(src, end);
-                        if (p < n and hasBit(fi.after_guard, src[p]) and execPatMatch(src, p, cm, fi.after_pat_off)) {
-                            kind = fi.after_kind;
+                    if (checks.len > 0) {
+                        if (matchWordChecks(src, w, end, checks, wc_on_fallback, cm)) |ck| {
+                            kind = ck;
                         }
                     }
                     if (kind == .plain and fi.call_paren) {
@@ -282,7 +280,7 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
 
             act_quoted_fast0, act_quoted_fast1 => {
                 const fq = &m.fast_quoted[act - act_quoted_fast0];
-                const end = if (fq.raw) blk: {
+                const end = if (fq.esc_mode == qesc_none) blk: {
                     const fe = scanRawQuoted(src, i + 1, fq.quote_byte, fq.multiline);
                     const kind = if (fq.colon_key) quotedColonKind(src, fe, fq.emit) else fq.emit;
                     e.emit(i, fe, kind);
@@ -293,10 +291,11 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
                     var j = i + 1;
                     while (j < n and stop[src[j]] == 0) j += 1;
                     if (j < n and src[j] == '\\') {
-                        if (!fq.colon_key and fq.escapes) {
+                        const emit_esc = fq.esc_mode == qesc_backslash;
+                        if (!fq.colon_key and emit_esc) {
                             break :blk scanQuotedEscTail(src, i, j, q, fq.multiline, fq.emit, e);
                         }
-                        break :blk scanQuotedNonRaw(src, i, j, q, fq.multiline, fq.escapes, fq.colon_key, fq.emit, e);
+                        break :blk scanQuotedNonRaw(src, i, j, q, fq.multiline, emit_esc, fq.colon_key, fq.emit, e);
                     }
                     const fe = if (j < n and src[j] == q) j + 1 else j;
                     const kind = if (fq.colon_key) quotedColonKind(src, fe, fq.emit) else fq.emit;

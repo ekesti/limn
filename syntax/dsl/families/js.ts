@@ -14,7 +14,7 @@ import {
   type TransSpec,
   word,
   type WordTransDef,
-} from "../../../tools/compiler/ir.ts";
+} from "../compat.ts";
 import { prefixed, regexRule } from "../rules.ts";
 import {
   jsAfterIdentPat,

@@ -10,7 +10,7 @@ import {
   tr,
   type TransSpec,
   word,
-} from "../../../tools/compiler/ir.ts";
+} from "../compat.ts";
 import { ASCII_LOWER, ASCII_UPPER, pat } from "../pat.ts";
 import { bareword, prefixed } from "../rules.ts";
 

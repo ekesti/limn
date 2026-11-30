@@ -10,14 +10,11 @@ import {
   DISABLED_FAST_IDENT,
   DISABLED_FAST_QUOTED,
   EMPTY_MASK,
-  ensureByteCC,
   type FastIdentInfo,
   type FastLitGuard,
   type FastQuotedInfo,
   type FastSingleLit,
-  hasMask,
-  HDR_BOUNDARY,
-  HDR_PREV_NOT,
+  HDR_PREV_MASK,
   HDR_TRANS,
   LF_HAS_NEXT_MASK,
   makeMask,
@@ -35,12 +32,13 @@ import {
   OP_PAT,
   OP_QUOTED,
   OP_WORD,
+  QESC_BACKSLASH,
+  QESC_BACKSLASH_SKIP,
   QF_COLON_KEY,
-  QF_ESCAPES,
+  QF_ESC_MASK,
   QF_HAS_PREFIX,
   QF_MULTILINE,
   QF_PREFIX_FOLD,
-  QF_RAW,
   STAY_TRANS,
   TR_POP_RECONSUME,
   TR_PUSH,
@@ -49,15 +47,12 @@ import {
   type VMRule,
   type VMSpec,
   type VMTrans,
+  type VMWordCheck,
   type VMWordTrans,
   WF_BANG_MACRO,
   WF_CALL_PAREN,
-  WF_HAS_AFTER_PAT,
-  WF_HAS_EXTRA_CONT,
   WF_HAS_FALLBACK,
-  WF_HAS_KWD_CALL_PAT,
   WF_HAS_KWD_TRANS,
-  WF_HAS_PRE_PAT,
   WF_HAS_WORD_TRANS,
 } from "./format.js";
 import { scanVM } from "./scan.js";
@@ -93,7 +88,6 @@ function readWordTrans(rd: Reader, strs: readonly string[]): VMWordTrans[] {
 }
 
 function compileVM(spec: VMSpec): CompiledVM {
-  const byteCC = ensureByteCC();
   const tables: WordTable[] = (spec.tables ?? []).map(
     (ts) =>
       new WordTable(
@@ -114,34 +108,24 @@ function compileVM(spec: VMSpec): CompiledVM {
   for (let i = 0; i < numRules; i++) {
     const op = rd.code[rd.p++]!;
     const hdr = rd.code[rd.p++]!;
-    const prevNot = hdr & HDR_PREV_NOT ? rd.code[rd.p++]! : 0;
-    const boundaryMask = hdr & HDR_BOUNDARY ? masks[rd.code[rd.p++]!]! : EMPTY_MASK;
+    const prevMask = hdr & HDR_PREV_MASK ? masks[rd.code[rd.p++]!]! : EMPTY_MASK;
     const trans = hdr & HDR_TRANS ? readTrans(rd) : STAY_TRANS;
 
     let emit: TokenKind = TokenKind.Plain;
     let sub8 = 0;
-    let sub16 = 0;
     let lits: string[] = [];
     let litsLower: string[] = [];
     let nextMask: Uint8Array = EMPTY_MASK;
-    let contCC = 0;
+    let contMask: Uint8Array = EMPTY_MASK;
     let tableIdx = -1;
-    let extraCont: Uint8Array = EMPTY_MASK;
     let fallbackKind: TokenKind = TokenKind.Plain;
     let wordTrans: VMWordTrans[] = [];
     let kwdTrans = STAY_TRANS;
+    let checks: VMWordCheck[] = [];
     let quoteByte = 0;
     let open = "";
     let closeStr = "";
     let patOff = 0;
-    let preGuard: Uint8Array = EMPTY_MASK;
-    let afterGuard: Uint8Array = EMPTY_MASK;
-    let afterKind: TokenKind = TokenKind.Plain;
-    let kwdCallGuard: Uint8Array = EMPTY_MASK;
-    let prePatOff = 0;
-    let afterPatOff = 0;
-    let kwdCallPatOff = 0;
-    let kwdCallSkipTable = -1;
 
     switch (op) {
       case OP_LIT: {
@@ -159,31 +143,33 @@ function compileVM(spec: VMSpec): CompiledVM {
         break;
       }
       case OP_WORD: {
-        sub16 = rd.code[rd.p++]! | (rd.code[rd.p++]! << 8);
-        contCC = rd.code[rd.p++]!;
+        sub8 = rd.code[rd.p++]!;
+        contMask = masks[rd.code[rd.p++]!]!;
         const tIdx = rd.code[rd.p++]!;
         if (tIdx !== 0xff) tableIdx = tIdx;
-        if (sub16 & WF_HAS_EXTRA_CONT) extraCont = masks[rd.code[rd.p++]!]!;
-        if (sub16 & WF_HAS_FALLBACK) fallbackKind = rd.code[rd.p++]! as TokenKind;
-        if (sub16 & WF_HAS_WORD_TRANS) {
+        if (sub8 & WF_HAS_FALLBACK) fallbackKind = rd.code[rd.p++]! as TokenKind;
+        if (sub8 & WF_HAS_WORD_TRANS) {
           wordTrans = readWordTrans(rd, strings);
         }
-        if (sub16 & WF_HAS_KWD_TRANS) {
+        if (sub8 & WF_HAS_KWD_TRANS) {
           kwdTrans = readTrans(rd);
         }
-        if (sub16 & WF_HAS_PRE_PAT) {
-          preGuard = masks[rd.code[rd.p++]!]!;
-          prePatOff = rd.code[rd.p++]! | (rd.code[rd.p++]! << 8);
-        }
-        if (sub16 & WF_HAS_AFTER_PAT) {
-          afterKind = rd.code[rd.p++]! as TokenKind;
-          afterGuard = masks[rd.code[rd.p++]!]!;
-          afterPatOff = rd.code[rd.p++]! | (rd.code[rd.p++]! << 8);
-        }
-        if (sub16 & WF_HAS_KWD_CALL_PAT) {
-          kwdCallSkipTable = rd.code[rd.p++]!;
-          kwdCallGuard = masks[rd.code[rd.p++]!]!;
-          kwdCallPatOff = rd.code[rd.p++]! | (rd.code[rd.p++]! << 8);
+        const nChecks = sub8 >>> 6;
+        if (nChecks > 0) {
+          checks = new Array<VMWordCheck>(nChecks);
+          for (let j = 0; j < nChecks; j++) {
+            const chkHdr = rd.code[rd.p++]!;
+            const skipT = rd.code[rd.p++]!;
+            const guard = masks[rd.code[rd.p++]!]!;
+            const cPatOff = rd.code[rd.p++]! | (rd.code[rd.p++]! << 8);
+            checks[j] = {
+              when: chkHdr & 3,
+              kind: (chkHdr >>> 2) as TokenKind,
+              skipTable: skipT === 0xff ? -1 : skipT,
+              guard,
+              patOff: cPatOff,
+            };
+          }
         }
         break;
       }
@@ -218,33 +204,23 @@ function compileVM(spec: VMSpec): CompiledVM {
     rules.push({
       op,
       hdr,
-      prevNot,
-      boundaryMask,
+      prevMask,
       trans,
       emit,
       sub8,
-      sub16,
       lits,
       litsLower,
       nextMask,
-      contCC,
+      contMask,
       tableIdx,
-      extraCont,
       fallbackKind,
       wordTrans,
       kwdTrans,
+      checks,
       quoteByte,
       open,
       closeStr,
       patOff,
-      preGuard,
-      afterGuard,
-      afterKind,
-      kwdCallGuard,
-      prePatOff,
-      afterPatOff,
-      kwdCallPatOff,
-      kwdCallSkipTable,
     });
   }
 
@@ -261,13 +237,6 @@ function compileVM(spec: VMSpec): CompiledVM {
     let fastIdent: FastIdentInfo = DISABLED_FAST_IDENT;
     if (mflags & MF_HAS_FAST_IDENT) {
       const r = rules[rd.code[rd.p++]!]!;
-      const cont = new Uint8Array(256);
-      const hasExtra = (r.sub16 & WF_HAS_EXTRA_CONT) !== 0;
-      for (let b = 0; b < 256; b++) {
-        if ((byteCC[b]! & r.contCC) !== 0 || (hasExtra && hasMask(r.extraCont, b))) {
-          cont[b] = 1;
-        }
-      }
       let wtFirstMask: Uint8Array = EMPTY_MASK;
       let nonTableWtMask: Uint8Array = EMPTY_MASK;
       const nonTableWordTrans: VMWordTrans[] = [];
@@ -285,28 +254,18 @@ function compileVM(spec: VMSpec): CompiledVM {
         }
       }
       const simple =
-        (r.sub16 & (WF_HAS_PRE_PAT | WF_HAS_AFTER_PAT | WF_HAS_KWD_CALL_PAT)) === 0 &&
+        r.checks.length === 0 &&
         r.fallbackKind === TokenKind.Plain &&
         r.trans.op === TR_STAY &&
         r.kwdTrans.op === TR_STAY &&
         nonTableWordTrans.length === 0;
       fastIdent = {
-        cont,
+        cont: r.contMask,
         tableIdx: r.tableIdx,
         simple,
-        bangMacro: (r.sub16 & WF_BANG_MACRO) !== 0,
-        callParen: (r.sub16 & WF_CALL_PAREN) !== 0,
-        hasPrePat: (r.sub16 & WF_HAS_PRE_PAT) !== 0,
-        hasAfterPat: (r.sub16 & WF_HAS_AFTER_PAT) !== 0,
-        hasKwdCallPat: (r.sub16 & WF_HAS_KWD_CALL_PAT) !== 0,
-        preGuard: r.preGuard,
-        afterGuard: r.afterGuard,
-        afterKind: r.afterKind,
-        kwdCallGuard: r.kwdCallGuard,
-        prePatOff: r.prePatOff,
-        afterPatOff: r.afterPatOff,
-        kwdCallPatOff: r.kwdCallPatOff,
-        kwdCallSkipTable: r.kwdCallSkipTable,
+        bangMacro: (r.sub8 & WF_BANG_MACRO) !== 0,
+        callParen: (r.sub8 & WF_CALL_PAREN) !== 0,
+        checks: r.checks,
         fallbackKind: r.fallbackKind,
         wtFirstMask,
         wordTrans: r.wordTrans,
@@ -351,18 +310,20 @@ function compileVM(spec: VMSpec): CompiledVM {
       for (let j = 0; j < cnt; j++) {
         const rIdx = rd.code[rd.p++]!;
         const r = rules[rIdx]!;
+        const escMode = r.sub8 & QF_ESC_MASK;
         const multiline = (r.sub8 & QF_MULTILINE) !== 0;
         const stop = new Uint8Array(256);
         stop[r.quoteByte] = 1;
-        stop[92] = 1;
+        if (escMode === QESC_BACKSLASH_SKIP || escMode === QESC_BACKSLASH) {
+          stop[92] = 1;
+        }
         if (!multiline) stop[10] = 1;
         fastQuoted[j] = {
           stop,
           quoteByte: r.quoteByte,
           emit: r.emit,
+          escMode,
           multiline,
-          raw: (r.sub8 & QF_RAW) !== 0,
-          escapes: (r.sub8 & QF_ESCAPES) !== 0,
           colonKey: (r.sub8 & QF_COLON_KEY) !== 0,
           trans: r.trans,
         };
@@ -413,7 +374,6 @@ function compileVM(spec: VMSpec): CompiledVM {
   }
 
   return {
-    byteCC,
     tables,
     strings,
     stringsLower,

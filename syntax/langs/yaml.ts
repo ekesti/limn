@@ -142,17 +142,27 @@ const yamlLang: LangSpec = {
         patRule(
           { firstBytes: "|>" },
           pat.seq(
+            pat.mark("idStart"),
+            pat.mark("idEnd"),
             pat.token(
               pat.seq(
                 pat.bytes("|>"),
                 pat.choice(
                   pat.seq(
-                    pat.capRun("123456789", 1, 1),
+                    pat.mark("idStart"),
+                    pat.bytes("123456789"),
+                    pat.mark("idEnd"),
                     pat.opt(pat.bytes("-+")),
                   ),
                   pat.seq(
                     pat.bytes("-+"),
-                    pat.opt(pat.capRun("123456789", 1, 1)),
+                    pat.opt(
+                      pat.seq(
+                        pat.mark("idStart"),
+                        pat.bytes("123456789"),
+                        pat.mark("idEnd"),
+                      ),
+                    ),
                   ),
                   pat.seq(),
                 ),
@@ -167,7 +177,7 @@ const yamlLang: LangSpec = {
             ),
             pat.opt(pat.lit("\r")),
             pat.lit("\n"),
-            pat.scanIndentBlock("bodyStart", "bodyEnd"),
+            pat.scanIndentBlock("bodyStart", "bodyEnd", ["idStart", "idEnd"]),
             pat.emit("bodyStart", "bodyEnd", "str"),
           ),
           { boundaryBytes: " \t\n:", trans: tr.set("lineStart") },

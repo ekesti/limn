@@ -55,7 +55,6 @@ const tomlLang: LangSpec = {
     {
       name: "key",
       skipSpaces: true,
-      newlineTrans: tr.resetIfEmpty("key"),
       rules: [
         commentEol(["#"], { emitTodo: true }),
         spanToEol("[", "section", {

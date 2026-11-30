@@ -1,4 +1,4 @@
-import { lit, type ModeDef, type RuleDef, tr } from "../../../tools/compiler/ir.ts";
+import { lit, type ModeDef, type RuleDef, tr } from "../compat.ts";
 import { escapeRule, prefixIdent } from "../rules.ts";
 
 export interface InterpStringModeOpts {

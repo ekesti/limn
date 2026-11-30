@@ -23,25 +23,24 @@ func execQuoted(src string, pos int, r *vmRule, e *limn.Emitter) (int, vmTrans, 
 		bodyPos = qPos + 1
 	}
 
+	escMode := sub & qfEscMask
 	multiline := sub&qfMultiline != 0
-	raw := sub&qfRaw != 0
-	escapes := sub&qfEscapes != 0
 
 	if sub&qfTriple != 0 {
 		if bodyPos+1 >= n || src[bodyPos] != q || src[bodyPos+1] != q {
 			return 0, vmTrans{}, false
 		}
 		closeSeq := src[bodyPos-1 : bodyPos+2]
-		end := scanTripleQuoted(src, pos, bodyPos+2, closeSeq, raw, escapes, r.emit, e)
+		end := scanTripleQuoted(src, pos, bodyPos+2, closeSeq, escMode, r.emit, e)
 		return end, r.trans, true
 	}
 
-	if sub&qfDoubledQuote != 0 {
-		end := scanDoubledQuoted(src, pos, bodyPos, q, multiline, escapes, r.emit, e)
+	if escMode == qEscDoubled {
+		end := scanDoubledQuoted(src, pos, bodyPos, q, multiline, r.emit, e)
 		return end, r.trans, true
 	}
 
-	if raw {
+	if escMode == qEscNone {
 		end := scanRawQuoted(src, bodyPos, q, multiline)
 		kind := r.emit
 		if sub&qfColonKey != 0 {
@@ -51,11 +50,11 @@ func execQuoted(src string, pos int, r *vmRule, e *limn.Emitter) (int, vmTrans, 
 		return end, r.trans, true
 	}
 
-	end := scanQuotedNonRaw(src, pos, bodyPos, q, multiline, escapes, sub&qfColonKey != 0, r.emit, e)
+	end := scanQuotedNonRaw(src, pos, bodyPos, q, multiline, escMode == qEscBackslash, sub&qfColonKey != 0, r.emit, e)
 	return end, r.trans, true
 }
 
-func scanDoubledQuoted(src string, start, bodyPos int, q byte, multiline, escapes bool, kind limn.TokenKind, e *limn.Emitter) int {
+func scanDoubledQuoted(src string, start, bodyPos int, q byte, multiline bool, kind limn.TokenKind, e *limn.Emitter) int {
 	n := len(src)
 	segStart := start
 	i := bodyPos
@@ -63,16 +62,12 @@ func scanDoubledQuoted(src string, start, bodyPos int, q byte, multiline, escape
 		c := src[i]
 		if c == q {
 			if i+1 < n && src[i+1] == q {
-				if escapes {
-					if i > segStart {
-						e.Emit(segStart, i, kind)
-					}
-					e.Emit(i, i+2, limn.Escape)
-					i += 2
-					segStart = i
-					continue
+				if i > segStart {
+					e.Emit(segStart, i, kind)
 				}
+				e.Emit(i, i+2, limn.Escape)
 				i += 2
+				segStart = i
 				continue
 			}
 			e.Emit(segStart, i+1, kind)
@@ -210,9 +205,9 @@ func quotedColonKind(src string, end int, base limn.TokenKind) limn.TokenKind {
 	return base
 }
 
-func scanTripleQuoted(src string, start, bodyPos int, closeDelim string, raw, escapes bool, kind limn.TokenKind, e *limn.Emitter) int {
+func scanTripleQuoted(src string, start, bodyPos int, closeDelim string, escMode uint8, kind limn.TokenKind, e *limn.Emitter) int {
 	n := len(src)
-	if raw {
+	if escMode == qEscNone {
 		end := n
 		if idx := strings.Index(src[bodyPos:], closeDelim); idx >= 0 {
 			end = bodyPos + idx + len(closeDelim)
@@ -221,6 +216,7 @@ func scanTripleQuoted(src string, start, bodyPos int, closeDelim string, raw, es
 		return end
 	}
 
+	escapes := escMode == qEscBackslash
 	c0 := closeDelim[0]
 	clen := len(closeDelim)
 	segStart := start

@@ -1,8 +1,8 @@
-import { type PatNode, PatOp, TOKEN_KIND_ID } from "../ir.ts";
+import { type PatNode, PatOp, type RangeMask, TOKEN_KIND_ID } from "../ir.ts";
 
 export interface PatCompileCtx {
   readonly strIdx: (s: string) => number;
-  readonly maskIdx: (s: string) => number;
+  readonly maskIdx: (mask: RangeMask) => number;
   readonly embedIdx: (name: string) => number;
   readonly buf: number[];
 }
@@ -24,7 +24,9 @@ function buildSlotAlloc(root: PatNode): SlotAlloc {
     if (!named.has(name)) {
       const idx = named.size;
       if (idx >= MAX_MARK_SLOTS) {
-        throw new Error(`pat uses >${MAX_MARK_SLOTS} named mark slots (at ${JSON.stringify(name)})`);
+        throw new Error(
+          `pat uses >${MAX_MARK_SLOTS} named mark slots (at ${JSON.stringify(name)})`,
+        );
       }
       named.set(name, idx);
     }
@@ -57,11 +59,18 @@ function buildSlotAlloc(root: PatNode): SlotAlloc {
       case "until":
         if (node.endSlot !== undefined) write(node.endSlot);
         break;
-      case "scanCapClose":
+      case "scanFenceClose":
+      case "scanDelimClose":
+      case "scanInlineClose":
+      case "scanLineClose":
+        reads.add(node.capA);
+        reads.add(node.capB);
         if (node.bodyEndSlot !== undefined) write(node.bodyEndSlot);
         if (node.closeEndSlot !== undefined) write(node.closeEndSlot);
         break;
       case "scanIndentBlock":
+        if (node.indentA !== undefined) reads.add(node.indentA);
+        if (node.indentB !== undefined) reads.add(node.indentB);
         write(node.bodyStartSlot);
         write(node.bodyEndSlot);
         break;
@@ -94,7 +103,9 @@ function buildSlotAlloc(root: PatNode): SlotAlloc {
 
   for (const name of reads) {
     if (!named.has(name)) {
-      throw new Error(`pat mark slot ${JSON.stringify(name)} is read but never written`);
+      throw new Error(
+        `pat mark slot ${JSON.stringify(name)} is read but never written`,
+      );
     }
   }
 
@@ -112,10 +123,22 @@ function getSlot(alloc: SlotAlloc, name: string): number {
 function allocTemp(alloc: SlotAlloc): number {
   const idx = alloc.tempBase + alloc.tempDepth;
   if (idx >= MAX_MARK_SLOTS) {
-    throw new Error(`pat exceeded ${MAX_MARK_SLOTS} mark slots (including scoped temp slots)`);
+    throw new Error(
+      `pat exceeded ${MAX_MARK_SLOTS} mark slots (including scoped temp slots)`,
+    );
   }
   alloc.tempDepth++;
   return idx;
+}
+
+function resolveOutSlot(
+  alloc: SlotAlloc,
+  name: string | undefined,
+  incTemp: () => void,
+): number {
+  if (name !== undefined) return getSlot(alloc, name);
+  incTemp();
+  return allocTemp(alloc);
 }
 
 function patchU16(buf: number[], at: number, target: number): void {
@@ -131,26 +154,15 @@ function emitNode(node: PatNode, ctx: PatCompileCtx, alloc: SlotAlloc): void {
       buf.push(node.fold ? PatOp.LitFold : PatOp.Lit, ctx.strIdx(node.s));
       break;
     case "cls":
-      buf.push(
-        PatOp.Class,
-        node.cc ?? 0,
-        node.bytes ? ctx.maskIdx(node.bytes) : 0xff,
-      );
-      break;
-    case "notCls":
-      buf.push(PatOp.NotClass, ctx.maskIdx(node.bytes));
+      buf.push(PatOp.Class, ctx.maskIdx(node.mask));
       break;
     case "span":
       buf.push(
         PatOp.Span,
-        node.cc ?? 0,
-        node.bytes ? ctx.maskIdx(node.bytes) : 0xff,
+        ctx.maskIdx(node.mask),
         node.min ?? 0,
         node.max ?? 0,
       );
-      break;
-    case "spanNot":
-      buf.push(PatOp.SpanNot, ctx.maskIdx(node.bytes), node.min ?? 0);
       break;
     case "anyUtf8":
       buf.push(PatOp.AnyUtf8);
@@ -316,23 +328,17 @@ function emitNode(node: PatNode, ctx: PatCompileCtx, alloc: SlotAlloc): void {
       let flags = 0;
       if (node.quotes) flags |= 1;
       if (node.skipCode) flags |= 2;
-      if (node.stopBytes) flags |= 4;
+      if (node.stopMask) flags |= 4;
       buf.push(
         PatOp.Balanced,
         node.open.charCodeAt(0) & 0xff,
         node.close.charCodeAt(0) & 0xff,
         flags,
       );
-      if (node.stopBytes) buf.push(ctx.maskIdx(node.stopBytes));
+      if (node.stopMask) buf.push(ctx.maskIdx(node.stopMask));
       let temps = 0;
-      const inner =
-        node.innerEndSlot !== undefined
-          ? getSlot(alloc, node.innerEndSlot)
-          : (temps++, allocTemp(alloc));
-      const outer =
-        node.outerEndSlot !== undefined
-          ? getSlot(alloc, node.outerEndSlot)
-          : (temps++, allocTemp(alloc));
+      const inner = resolveOutSlot(alloc, node.innerEndSlot, () => temps++);
+      const outer = resolveOutSlot(alloc, node.outerEndSlot, () => temps++);
       buf.push(inner, outer);
       alloc.tempDepth -= temps;
       break;
@@ -345,42 +351,81 @@ function emitNode(node: PatNode, ctx: PatCompileCtx, alloc: SlotAlloc): void {
       if (node.fallbackStop) flags |= 8;
       buf.push(PatOp.Until, ctx.strIdx(node.close), flags);
       if (node.fallbackStop) buf.push(ctx.strIdx(node.fallbackStop));
-      if (node.endSlot !== undefined) {
-        buf.push(getSlot(alloc, node.endSlot));
-      } else {
-        buf.push(allocTemp(alloc));
-        alloc.tempDepth--;
-      }
+      let temps = 0;
+      buf.push(resolveOutSlot(alloc, node.endSlot, () => temps++));
+      alloc.tempDepth -= temps;
       break;
     }
-    case "capRun":
-      buf.push(
-        PatOp.CapRun,
-        node.mode,
-        ctx.maskIdx(node.bytes),
-        node.min,
-        node.max ?? 0,
-      );
-      break;
-    case "scanCapClose": {
+    case "scanFenceClose": {
       let temps = 0;
-      const bodyEnd =
-        node.bodyEndSlot !== undefined
-          ? getSlot(alloc, node.bodyEndSlot)
-          : (temps++, allocTemp(alloc));
-      const closeEnd =
-        node.closeEndSlot !== undefined
-          ? getSlot(alloc, node.closeEndSlot)
-          : (temps++, allocTemp(alloc));
+      const bodyEnd = resolveOutSlot(alloc, node.bodyEndSlot, () => temps++);
+      const closeEnd = resolveOutSlot(alloc, node.closeEndSlot, () => temps++);
       buf.push(
-        PatOp.ScanCapClose,
-        node.mode,
-        node.arg0,
-        node.arg1,
+        PatOp.ScanFenceClose,
+        getSlot(alloc, node.capA),
+        getSlot(alloc, node.capB),
+        node.maxLead,
         bodyEnd,
         closeEnd,
       );
       alloc.tempDepth -= temps;
+      break;
+    }
+    case "scanDelimClose": {
+      let temps = 0;
+      const bodyEnd = resolveOutSlot(alloc, node.bodyEndSlot, () => temps++);
+      const closeEnd = resolveOutSlot(alloc, node.closeEndSlot, () => temps++);
+      buf.push(
+        PatOp.ScanDelimClose,
+        getSlot(alloc, node.capA),
+        getSlot(alloc, node.capB),
+        node.preByte,
+        node.postByte,
+        bodyEnd,
+        closeEnd,
+      );
+      alloc.tempDepth -= temps;
+      break;
+    }
+    case "scanInlineClose": {
+      let temps = 0;
+      const bodyEnd = resolveOutSlot(alloc, node.bodyEndSlot, () => temps++);
+      const closeEnd = resolveOutSlot(alloc, node.closeEndSlot, () => temps++);
+      buf.push(
+        PatOp.ScanInlineClose,
+        getSlot(alloc, node.capA),
+        getSlot(alloc, node.capB),
+        bodyEnd,
+        closeEnd,
+      );
+      alloc.tempDepth -= temps;
+      break;
+    }
+    case "scanLineClose": {
+      let temps = 0;
+      const bodyEnd = resolveOutSlot(alloc, node.bodyEndSlot, () => temps++);
+      const closeEnd = resolveOutSlot(alloc, node.closeEndSlot, () => temps++);
+      buf.push(
+        PatOp.ScanLineClose,
+        getSlot(alloc, node.capA),
+        getSlot(alloc, node.capB),
+        node.stripByte,
+        bodyEnd,
+        closeEnd,
+      );
+      alloc.tempDepth -= temps;
+      break;
+    }
+    case "scanIndentBlock": {
+      const idA = node.indentA !== undefined ? getSlot(alloc, node.indentA) : 0xff;
+      const idB = node.indentB !== undefined ? getSlot(alloc, node.indentB) : 0xff;
+      buf.push(
+        PatOp.ScanIndentBlock,
+        idA,
+        idB,
+        getSlot(alloc, node.bodyStartSlot),
+        getSlot(alloc, node.bodyEndSlot),
+      );
       break;
     }
     case "lineContLimit":
@@ -409,13 +454,6 @@ function emitNode(node: PatNode, ctx: PatCompileCtx, alloc: SlotAlloc): void {
       break;
     case "skipToLimit":
       buf.push(PatOp.SkipToLimit);
-      break;
-    case "scanIndentBlock":
-      buf.push(
-        PatOp.ScanIndentBlock,
-        getSlot(alloc, node.bodyStartSlot),
-        getSlot(alloc, node.bodyEndSlot),
-      );
       break;
   }
 }

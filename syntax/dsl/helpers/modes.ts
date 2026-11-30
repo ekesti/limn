@@ -6,7 +6,7 @@ import {
   tr,
   type WordTransDef,
   word,
-} from "../../../tools/compiler/ir.ts";
+} from "../compat.ts";
 import type { PatNode } from "../pat.ts";
 
 /** Reusable mode after `.` member access: highlights method calls as `func` and suppresses keyword matches. */
