@@ -304,6 +304,21 @@ export function isWordSpace(c: number): boolean {
   return c === 32 || c === 9 || c === 13 || c === 10;
 }
 
+export function isBangMacroAt(src: string, end: number): boolean {
+  if (end >= src.length || src.charCodeAt(end) !== 33) return false;
+  if (end + 1 >= src.length) return true;
+  const nx = src.charCodeAt(end + 1);
+  return (
+    nx === 40 ||
+    nx === 91 ||
+    nx === 123 ||
+    nx === 32 ||
+    nx === 9 ||
+    nx === 13 ||
+    nx === 10
+  );
+}
+
 export function skipHSpace(src: string, pos: number): number {
   const n = src.length;
   while (pos < n) {

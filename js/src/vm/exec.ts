@@ -30,6 +30,7 @@ import {
   OP_PAT,
   OP_QUOTED,
   OP_WORD,
+  isBangMacroAt,
   skipHSpace,
   TR_STAY,
   type VMRule,
@@ -115,13 +116,6 @@ export function execRule(
       const cont = r.contMask;
       while (end < n && hasMask(cont, src.charCodeAt(end))) end++;
 
-      if (sub & WF_BANG_MACRO && end < n && src.charCodeAt(end) === 33) {
-        e.emit(pos, end + 1, TokenKind.Func);
-        execRes.end = end + 1;
-        execRes.tr = r.trans;
-        return true;
-      }
-
       let tr = r.trans;
       if (r.checks.length > 0) {
         const ck = matchWordChecks(src, pos, end, r.checks, WC_BEFORE_TABLE, cm);
@@ -158,6 +152,12 @@ export function execRule(
       }
 
       if (sub & WF_REQUIRE_TABLE_HIT) return false;
+      if (sub & WF_BANG_MACRO && isBangMacroAt(src, end)) {
+        e.emit(pos, end + 1, TokenKind.Func);
+        execRes.end = end + 1;
+        execRes.tr = tr;
+        return true;
+      }
       if (r.wordTrans.length > 0) {
         const wt = lookupWordTransSpan(src, pos, end, r.wordTrans);
         if (wt !== undefined) tr = wt.trans;

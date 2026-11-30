@@ -284,6 +284,15 @@ pub inline fn isWordSpace(c: u8) bool {
     return c == ' ' or c == '\t' or c == '\r' or c == '\n';
 }
 
+pub inline fn isBangMacroAt(src: []const u8, end: usize) bool {
+    if (end >= src.len or src[end] != '!') return false;
+    if (end + 1 >= src.len) return true;
+    return switch (src[end + 1]) {
+        '(', '[', '{', ' ', '\t', '\r', '\n' => true,
+        else => false,
+    };
+}
+
 pub inline fn skipHSpace(src: []const u8, start: usize) usize {
     var pos = start;
     while (pos < src.len and src[pos] <= ' ' and (src[pos] == ' ' or src[pos] == '\t')) pos += 1;

@@ -35,6 +35,7 @@ const wtTag = fmt.wtTag;
 const qesc_backslash = fmt.qesc_backslash;
 const qesc_none = fmt.qesc_none;
 const skipHSpace = fmt.skipHSpace;
+const isBangMacroAt = fmt.isBangMacroAt;
 const tr_pop = fmt.tr_pop;
 const tr_pop_reconsume = fmt.tr_pop_reconsume;
 const tr_push = fmt.tr_push;
@@ -150,12 +151,6 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
                 const fi = &m.fast_ident;
                 var end = i + 1;
                 while (end < n and fi.cont[src[end]] != 0) end += 1;
-                if (end < n and src[end] == '!' and fi.bang_macro) {
-                    e.emit(i, end + 1, .func);
-                    i = end + 1;
-                    line_start = false;
-                    continue;
-                }
                 if (fi.table_idx >= 0) {
                     const w = src[i..end];
                     const k = cm.tables[@intCast(fi.table_idx)].lookup(w);
@@ -171,6 +166,12 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
                         }
                         continue;
                     }
+                }
+                if (fi.bang_macro and isBangMacroAt(src, end)) {
+                    e.emit(i, end + 1, .func);
+                    i = end + 1;
+                    line_start = false;
+                    continue;
                 }
                 if (fi.call_paren) {
                     const p = skipHSpace(src, end);
@@ -201,16 +202,6 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
                 const fi = &m.fast_ident;
                 var end = i + 1;
                 while (end < n and fi.cont[src[end]] != 0) end += 1;
-                if (fi.bang_macro and end < n and src[end] == '!') {
-                    e.emit(i, end + 1, .func);
-                    i = end + 1;
-                    line_start = false;
-                    if (fi.trans.op != tr_stay) {
-                        mode = applyTrans(mode, &stack, &sp, fi.trans);
-                        m = &cm.modes[mode];
-                    }
-                    continue;
-                }
 
                 const w = src[i..end];
                 var next_tr = fi.trans;
@@ -243,6 +234,16 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
                     }
                 }
                 if (!resolved) {
+                    if (fi.bang_macro and isBangMacroAt(src, end)) {
+                        e.emit(i, end + 1, .func);
+                        i = end + 1;
+                        line_start = false;
+                        if (next_tr.op != tr_stay) {
+                            mode = applyTrans(mode, &stack, &sp, next_tr);
+                            m = &cm.modes[mode];
+                        }
+                        continue;
+                    }
                     if (fi.non_table_word_trans.len > 0 and hasBit(fi.non_table_wt_mask, wtTag(b, src[end - 1], w.len))) {
                         if (lookupWordTrans(w, fi.non_table_word_trans)) |wt| next_tr = wt.trans;
                     }

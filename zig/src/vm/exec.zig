@@ -36,6 +36,7 @@ const op_pat = fmt.op_pat;
 const op_quoted = fmt.op_quoted;
 const op_word = fmt.op_word;
 const skipHSpace = fmt.skipHSpace;
+const isBangMacroAt = fmt.isBangMacroAt;
 const tr_stay = fmt.tr_stay;
 const wc_before_table = fmt.wc_before_table;
 const wc_on_fallback = fmt.wc_on_fallback;
@@ -107,10 +108,6 @@ pub fn execRule(
             const sub = r.sub8;
             var end = pos + 1;
             while (end < n and hasBit(r.cont_mask, src[end])) end += 1;
-            if ((sub & wf_bang_macro) != 0 and end < n and src[end] == '!') {
-                e.emit(pos, end + 1, .func);
-                return .{ .end = end + 1, .tr = r.trans };
-            }
 
             const w = src[pos..end];
             var tr = r.trans;
@@ -139,6 +136,10 @@ pub fn execRule(
                 }
             }
             if ((sub & wf_require_table_hit) != 0) return null;
+            if ((sub & wf_bang_macro) != 0 and isBangMacroAt(src, end)) {
+                e.emit(pos, end + 1, .func);
+                return .{ .end = end + 1, .tr = tr };
+            }
             if (r.word_trans.len > 0) {
                 if (lookupWordTrans(w, r.word_trans)) |wt| tr = wt.trans;
             }

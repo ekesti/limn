@@ -48,10 +48,6 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 		for end < n && hasBit(&r.contMask, src[end]) {
 			end++
 		}
-		if sub&wfBangMacro != 0 && end < n && src[end] == '!' {
-			e.Emit(pos, end+1, limn.Func)
-			return end + 1, r.trans, true
-		}
 
 		w := src[pos:end]
 		tr := r.trans
@@ -100,6 +96,10 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 		}
 		if sub&wfRequireTableHit != 0 {
 			return 0, vmTrans{}, false
+		}
+		if sub&wfBangMacro != 0 && isBangMacroAt(src, end) {
+			e.Emit(pos, end+1, limn.Func)
+			return end + 1, tr, true
 		}
 		if len(r.wordTrans) > 0 {
 			if wt, ok := lookupWordTrans(w, r.wordTrans); ok {

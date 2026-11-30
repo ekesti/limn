@@ -321,6 +321,20 @@ func isWordSpace(c byte) bool {
 	return c == ' ' || c == '\t' || c == '\r' || c == '\n'
 }
 
+func isBangMacroAt(src string, end int) bool {
+	if end >= len(src) || src[end] != '!' {
+		return false
+	}
+	if end+1 >= len(src) {
+		return true
+	}
+	switch src[end+1] {
+	case '(', '[', '{', ' ', '\t', '\r', '\n':
+		return true
+	}
+	return false
+}
+
 func skipHSpace(src string, pos int) int {
 	n := len(src)
 	for pos < n && src[pos] <= ' ' && (src[pos] == ' ' || src[pos] == '\t') {

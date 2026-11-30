@@ -427,6 +427,18 @@ const fn is_word_space(c: u8) -> bool {
 }
 
 #[inline]
+fn is_bang_macro_at(src: &[u8], end: usize) -> bool {
+    if end >= src.len() || src[end] != b'!' {
+        return false;
+    }
+    end + 1 >= src.len()
+        || matches!(
+            src[end + 1],
+            b'(' | b'[' | b'{' | b' ' | b'\t' | b'\r' | b'\n'
+        )
+}
+
+#[inline]
 fn skip_hspace(src: &[u8], mut pos: usize) -> usize {
     while pos < src.len() && src[pos] <= b' ' && matches!(src[pos], b' ' | b'\t') {
         pos += 1;

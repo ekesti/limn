@@ -9,7 +9,7 @@ use super::{
     ACT_POP_RECONSUME, ACT_QUOTED_FAST0, ACT_QUOTED_FAST1, ACT_SKIP_WS, ACT_SKIP_WS_NL, CompiledVM,
     Q_ESC_BACKSLASH, Q_ESC_NONE, TR_POP, TR_POP_RECONSUME, TR_PUSH, TR_RESET, TR_SET,
     TR_SET_RECONSUME, TR_STAY, VMTrans, WC_BEFORE_TABLE, WC_ON_FALLBACK, WC_ON_TABLE_HIT, has_bit,
-    lookup_word_trans, skip_hspace, token_kind, wt_tag,
+    is_bang_macro_at, lookup_word_trans, skip_hspace, token_kind, wt_tag,
 };
 use crate::cursor::scan_number;
 use crate::{Emitter, TokenKind};
@@ -141,12 +141,6 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                 while end < n && fi.cont[src[end] as usize] != 0 {
                     end += 1;
                 }
-                if end < n && src[end] == b'!' && fi.bang_macro {
-                    e.emit(i, end + 1, TokenKind::Func);
-                    i = end + 1;
-                    line_start = false;
-                    continue;
-                }
                 if fi.table_idx >= 0 {
                     let w = &src[i..end];
                     let k = cm.tables[fi.table_idx as usize].lookup_bytes(w);
@@ -163,6 +157,12 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                         }
                         continue;
                     }
+                }
+                if fi.bang_macro && is_bang_macro_at(src, end) {
+                    e.emit(i, end + 1, TokenKind::Func);
+                    i = end + 1;
+                    line_start = false;
+                    continue;
                 }
                 if fi.call_paren {
                     let p = skip_hspace(src, end);
@@ -206,16 +206,6 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                 let mut end = i + 1;
                 while end < n && fi.cont[src[end] as usize] != 0 {
                     end += 1;
-                }
-                if fi.bang_macro && end < n && src[end] == b'!' {
-                    e.emit(i, end + 1, TokenKind::Func);
-                    i = end + 1;
-                    line_start = false;
-                    if fi.trans.op != TR_STAY {
-                        mode = apply_trans(mode, &mut stack, &mut sp, fi.trans);
-                        m = &cm.modes[mode as usize];
-                    }
-                    continue;
                 }
 
                 let w = &src[i..end];
@@ -272,6 +262,16 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                     }
                 }
                 if !pre_matched {
+                    if fi.bang_macro && is_bang_macro_at(src, end) {
+                        e.emit(i, end + 1, TokenKind::Func);
+                        i = end + 1;
+                        line_start = false;
+                        if next_tr.op != TR_STAY {
+                            mode = apply_trans(mode, &mut stack, &mut sp, next_tr);
+                            m = &cm.modes[mode as usize];
+                        }
+                        continue;
+                    }
                     if !fi.non_table_word_trans.is_empty()
                         && has_bit(&fi.non_table_wt_mask, wt_tag(b, src[end - 1], w.len()))
                         && let Some(wt) = lookup_word_trans(w, &fi.non_table_word_trans)

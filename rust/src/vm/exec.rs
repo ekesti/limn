@@ -5,8 +5,8 @@ use super::{
     HDR_PREV_MASK, LF_CASE_INSENSITIVE, LF_HAS_NEXT_MASK, LF_REQUIRE_SPACE_AFTER, NF_DOT_LEADING,
     OP_COMMENT, OP_LIT, OP_NUMBER, OP_PAT, OP_QUOTED, OP_WORD, TR_STAY, VMRule, VMTrans,
     WC_BEFORE_TABLE, WC_ON_FALLBACK, WC_ON_TABLE_HIT, WF_BANG_MACRO, WF_CALL_PAREN,
-    WF_REQUIRE_TABLE_HIT, find_nl, has_bit, is_word_space, lookup_word_trans, match_prefix,
-    skip_hspace,
+    WF_REQUIRE_TABLE_HIT, find_nl, has_bit, is_bang_macro_at, is_word_space, lookup_word_trans,
+    match_prefix, skip_hspace,
 };
 use crate::cursor::{
     Cursor, emit_comment_with_todo, find_bytes, has_call_paren, is_digit, scan_number,
@@ -65,10 +65,6 @@ pub(super) fn exec_rule(
             while end < n && has_bit(&r.cont_mask, src[end]) {
                 end += 1;
             }
-            if sub & WF_BANG_MACRO != 0 && end < n && src[end] == b'!' {
-                e.emit(pos, end + 1, TokenKind::Func);
-                return Some((end + 1, r.trans));
-            }
 
             let w = &src[pos..end];
             let mut tr = r.trans;
@@ -123,6 +119,10 @@ pub(super) fn exec_rule(
             }
             if sub & WF_REQUIRE_TABLE_HIT != 0 {
                 return None;
+            }
+            if sub & WF_BANG_MACRO != 0 && is_bang_macro_at(src, end) {
+                e.emit(pos, end + 1, TokenKind::Func);
+                return Some((end + 1, tr));
             }
             if !r.word_trans.is_empty()
                 && let Some(wt) = lookup_word_trans(w, &r.word_trans)

@@ -22,6 +22,7 @@ import {
   type CompiledVM,
   execRes,
   hasMask,
+  isBangMacroAt,
   lookupWordTransSpan,
   QESC_BACKSLASH,
   QESC_NONE,
@@ -177,12 +178,6 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
           if (cont[c < 0x80 ? c : 0x80]! === 0) break;
           end++;
         }
-        if (end < n && src.charCodeAt(end) === 33 && fi.bangMacro) {
-          e.emit(i, end + 1, TokenKind.Func);
-          i = end + 1;
-          lineStart = false;
-          continue;
-        }
         if (fi.tableIdx >= 0) {
           const k = cm.tables[fi.tableIdx]!.lookupSpan(src, i, end);
           if (k !== TokenKind.Plain) {
@@ -203,6 +198,12 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
             lineStart = false;
             continue;
           }
+        }
+        if (fi.bangMacro && isBangMacroAt(src, end)) {
+          e.emit(i, end + 1, TokenKind.Func);
+          i = end + 1;
+          lineStart = false;
+          continue;
         }
         if (fi.callParen) {
           const p = skipHSpace(src, end);
@@ -243,18 +244,6 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
           if (cont[c < 0x80 ? c : 0x80]! === 0) break;
           end++;
         }
-        if (end < n && src.charCodeAt(end) === 33 && fi.bangMacro) {
-          e.emit(i, end + 1, TokenKind.Func);
-          i = end + 1;
-          lineStart = false;
-          if (fi.trans.op !== TR_STAY) {
-            const p = applyTransPacked(mode, stack, stackBase, sp, fi.trans);
-            mode = p & 0xff;
-            sp = p >>> 8;
-            m = modes[mode]!;
-          }
-          continue;
-        }
 
         let nextTr = fi.trans;
         let kind: TokenKind = TokenKind.Plain;
@@ -291,6 +280,18 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
           }
         }
         if (!resolved) {
+          if (fi.bangMacro && isBangMacroAt(src, end)) {
+            e.emit(i, end + 1, TokenKind.Func);
+            i = end + 1;
+            lineStart = false;
+            if (nextTr.op !== TR_STAY) {
+              const p = applyTransPacked(mode, stack, stackBase, sp, nextTr);
+              mode = p & 0xff;
+              sp = p >>> 8;
+              m = modes[mode]!;
+            }
+            continue;
+          }
           if (
             fi.nonTableWordTrans.length > 0 &&
             fi.nonTableWtMask[wtTag(b & 0xff, src.charCodeAt(end - 1) & 0xff, end - i)]! !== 0

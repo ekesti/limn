@@ -133,12 +133,6 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 			for end < n && fi.cont[src[end]] != 0 {
 				end++
 			}
-			if end < n && src[end] == '!' && fi.bangMacro {
-				e.Emit(i, end+1, limn.Func)
-				i = end + 1
-				lineStart = false
-				continue
-			}
 			w := src[i:end]
 			if fi.tableIdx >= 0 {
 				if k := cm.tables[fi.tableIdx].Lookup(w); k != limn.Plain {
@@ -153,6 +147,12 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 					}
 					continue
 				}
+			}
+			if fi.bangMacro && isBangMacroAt(src, end) {
+				e.Emit(i, end+1, limn.Func)
+				i = end + 1
+				lineStart = false
+				continue
 			}
 			if fi.callParen {
 				p := skipHSpace(src, end)
@@ -190,16 +190,6 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 			end := i + 1
 			for end < n && fi.cont[src[end]] != 0 {
 				end++
-			}
-			if end < n && src[end] == '!' && fi.bangMacro {
-				e.Emit(i, end+1, limn.Func)
-				i = end + 1
-				lineStart = false
-				if fi.trans.op != trStay {
-					mode = applyTrans(mode, &stack, &sp, fi.trans)
-					m = &cm.modes[mode]
-				}
-				continue
 			}
 
 			w := src[i:end]
@@ -249,6 +239,16 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 				}
 			}
 			if !preMatched {
+				if fi.bangMacro && isBangMacroAt(src, end) {
+					e.Emit(i, end+1, limn.Func)
+					i = end + 1
+					lineStart = false
+					if nextTr.op != trStay {
+						mode = applyTrans(mode, &stack, &sp, nextTr)
+						m = &cm.modes[mode]
+					}
+					continue
+				}
 				if len(fi.nonTableWordTrans) > 0 && hasBit(&fi.nonTableWtMask, wtTag(b, src[end-1], len(w))) {
 					if wt, ok := lookupWordTrans(w, fi.nonTableWordTrans); ok {
 						nextTr = wt.trans
