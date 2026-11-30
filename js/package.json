@@ -1,7 +1,7 @@
 {
   "name": "limn-hl",
   "version": "0.1.1",
-  "description": "Fast, lightweight, zero-dependency, synchronous syntax highlighter",
+  "description": "Zero-dependency, native multi-target syntax highlighter compiled from one shared grammar spec, with built-in language detection",
   "license": "MIT",
   "repository": {
     "type": "git",

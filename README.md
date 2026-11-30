@@ -5,9 +5,9 @@
 [![crates.io](https://img.shields.io/crates/v/limn-hl.svg)](https://crates.io/crates/limn-hl)
 [![npm](https://img.shields.io/npm/v/limn-hl.svg)](https://www.npmjs.com/package/limn-hl)
 
-Fast, lightweight, zero-dependency, synchronous syntax highlighter. Includes 59 languages, 26 built-in themes, language auto-detection, and HTML or 24-bit ANSI output.
+Zero-dependency, synchronous syntax highlighter with native runtimes for Go, Rust, JS/TS, Zig, and C. Grammars are defined once declaratively and compiled into bytecode tables for a shared scanner VM, paired with built-in language detection, HTML, and 24-bit ANSI output.
 
-| Target | Package | Highlights |
+| Target | Package | Notes |
 | --- | --- | --- |
 | Go | `github.com/ekesti/limn` | Pure Go stdlib, CLI included |
 | Rust | `limn-hl` (imported as `limn`) | Zero dependencies, modular Cargo features |
@@ -24,31 +24,14 @@ go get github.com/ekesti/limn
 ```
 
 ```go
-package main
+reg := lang.All()
+detected := limn.Detect(src)
 
-import (
-	"fmt"
-
-	"github.com/ekesti/limn"
-	"github.com/ekesti/limn/lang"
-	"github.com/ekesti/limn/render"
-	"github.com/ekesti/limn/theme"
-)
-
-func main() {
-	src := "package main\nfunc main() { println(\"hi\") }\n"
-	reg := lang.All()
-	detected := limn.Detect(src)
-
-	html := render.HTML(reg, src, render.HTMLOptions{
-		Lang:  detected,
-		Theme: &theme.TokyoNight,
-	})
-	ansi := render.ANSI(reg, src, detected, &theme.TokyoNight)
-
-	fmt.Println(html)
-	fmt.Print(ansi)
-}
+html := render.HTML(reg, src, render.HTMLOptions{
+	Lang:  detected,
+	Theme: &theme.TokyoNight,
+})
+ansi := render.ANSI(reg, src, detected, &theme.TokyoNight)
 ```
 
 ### Rust
@@ -58,38 +41,27 @@ cargo add limn-hl
 ```
 
 ```rust
-use limn::render::{self, HtmlOptions};
-use limn::{detect, lang, theme};
+let reg = limn::lang::all();
+let detected = limn::detect(src);
 
-fn main() {
-    let src = "fn main() { println!(\"hi\"); }\n";
-    let reg = lang::all();
-    let detected = detect(src);
-
-    let html = render::html(
-        reg,
-        src,
-        HtmlOptions {
-            lang: detected,
-            theme: Some(&theme::TOKYO_NIGHT),
-            ..HtmlOptions::default()
-        },
-    );
-    let ansi = render::ansi(reg, src, detected, &theme::TOKYO_NIGHT);
-
-    println!("{html}");
-    print!("{ansi}");
-}
+let html = limn::render::html(
+    reg,
+    src,
+    limn::render::HtmlOptions {
+        lang: detected,
+        theme: Some(&limn::theme::TOKYO_NIGHT),
+        ..Default::default()
+    },
+);
+let ansi = limn::render::ansi(reg, src, detected, &limn::theme::TOKYO_NIGHT);
 ```
 
-To shrink binary size, disable default features and pick only the language group and output modules you need:
+To shrink binary size, disable default features and pick only what you need (`all-langs` or individual `lang-*` groups, `detect`, `themes`, `render`):
 
 ```toml
 [dependencies]
 limn-hl = { version = "0.1", default-features = false, features = ["lang-js", "render"] }
 ```
-
-Available Cargo features: `all-langs` (enables all six `lang-*` groups), `detect`, `themes`, and `render` (implies `themes`).
 
 ### JavaScript / TypeScript
 
@@ -103,16 +75,15 @@ import { all } from "limn-hl/lang";
 import { ansi, html } from "limn-hl/render";
 import { githubDark, tokyoNight } from "limn-hl/theme";
 
-const src = "export function hello(name: string) { return `hi ${name}` }\n";
 const reg = all();
 const detected = detect(src);
 
 const outHtml = html(reg, src, { lang: detected, theme: githubDark });
 const outAnsi = ansi(reg, src, detected, tokyoNight);
-
-console.log(outHtml);
-process.stdout.write(outAnsi);
 ```
+
+<details>
+<summary>Zig, C, and CLI</summary>
 
 ### Zig
 
@@ -121,24 +92,17 @@ zig fetch --save git+https://github.com/ekesti/limn
 ```
 
 ```zig
-const std = @import("std");
-const limn = @import("limn");
+const reg = limn.lang.all();
+const detected = limn.detect(src);
 
-pub fn main() !void {
-    const alloc = std.heap.smp_allocator;
-    const src = "const x = 42;\n";
-    const reg = limn.lang.all();
-    const detected = limn.detect(src);
+const html = try limn.render.html(alloc, reg, src, .{
+    .lang = detected,
+    .theme = &limn.theme.tokyo_night,
+});
+defer alloc.free(html);
 
-    const html = try limn.render.html(alloc, reg, src, .{
-        .lang = detected,
-        .theme = &limn.theme.tokyo_night,
-    });
-    defer alloc.free(html);
-
-    const ansi = try limn.render.ansi(alloc, reg, src, detected, &limn.theme.tokyo_night);
-    defer alloc.free(ansi);
-}
+const ansi = try limn.render.ansi(alloc, reg, src, detected, &limn.theme.tokyo_night);
+defer alloc.free(ansi);
 ```
 
 ### C
@@ -149,28 +113,19 @@ zig build -Doptimize=ReleaseFast
 ```
 
 ```c
-#include "limn.h"
-#include <stdio.h>
-#include <string.h>
+size_t lang_len = 0;
+const char *lang = limn_detect(src, len, &lang_len);
 
-int main(void) {
-  const char *src = "package main\nfunc main() {}\n";
-  size_t len = strlen(src);
-  size_t lang_len = 0;
-  const char *lang = limn_detect(src, len, &lang_len);
-
-  limn_html_options opts = {
-      .lang = lang,
-      .lang_len = lang_len,
-      .theme = "tokyo-night",
-      .theme_len = 11,
-  };
-  limn_string html = limn_render_html(src, len, &opts);
-  if (html.ptr) {
-    printf("%s\n", html.ptr);
-    limn_string_free(html);
-  }
-  return 0;
+limn_html_options opts = {
+    .lang = lang,
+    .lang_len = lang_len,
+    .theme = "tokyo-night",
+    .theme_len = 11,
+};
+limn_string html = limn_render_html(src, len, &opts);
+if (html.ptr) {
+  printf("%s\n", html.ptr);
+  limn_string_free(html);
 }
 ```
 
@@ -187,11 +142,25 @@ limn -list-langs
 limn -list-themes
 ```
 
-## Rendering
+</details>
 
-- **HTML:** Inline styles by default, or CSS classes (`Classes: true` / `classes: true`, prefix defaults to `limn`) paired with generated stylesheets (`CSS` / `css`) and CSS custom properties (`CSSVars` / `css_vars` / `cssVars`) for light/dark themes. Supports inline `<code>` snippets and toggling line numbers.
-- **ANSI:** 24-bit truecolor terminal output via `ANSI` / `WriteANSI` (`ansi` / `write_ansi` in Rust, `ansi` in JS/TS and Zig, `limn_render_ansi` in C).
-- **Tokens:** Use `EachToken` / `Tokenize` and `SplitLines` (matching `snake_case` in Rust, `camelCase` in JS/TS and Zig, and `limn_each_token` / `limn_tokenize` in C) when building custom renderers.
+## Language Detection
+
+`Detect` combines fast paths for shebangs and unambiguous headers with a compact (~59 KB) sparse `int8` linear classifier trained against `limn`'s own tokenizers. It runs in a single pass over at most 4 KB with zero heap allocations in Go, Rust, and Zig, reaching ~89% exact accuracy and ~96.6% highlight equivalence on a 19k repo-disjoint test set across all 59 languages.
+
+When using a subset `Registry` (for example with selective Rust Cargo features or tree-shaken JS imports), call `DetectIn` to restrict predictions to the grammars registered in that registry plus `plain`.
+
+## Rendering and API
+
+| Operation | Go | Rust | JS / TS | Zig | C |
+| --- | --- | --- | --- | --- | --- |
+| Detect | `limn.Detect` | `limn::detect` | `detect` (`limn-hl/detect`) | `limn.detect` | `limn_detect` |
+| Detect (scoped) | `limn.DetectIn` | `limn::detect_in` | `detectIn` (`limn-hl/detect`) | `limn.detectIn` | - |
+| Tokenize | `EachToken` / `Tokenize` | `each_token` / `tokenize` | `eachToken` / `tokenize` | `eachToken` / `tokenize` | `limn_each_token` / `limn_tokenize` |
+| HTML | `render.HTML` | `render::html` | `html` (`limn-hl/render`) | `render.html` | `limn_render_html` |
+| ANSI (24-bit) | `render.ANSI` / `WriteANSI` | `render::ansi` / `write_ansi` | `ansi` (`limn-hl/render`) | `render.ansi` | `limn_render_ansi` |
+
+HTML rendering emits inline styles by default. Enable `Classes` / `classes` (default prefix `limn`) to emit class spans paired with generated stylesheets (`CSS` / `css`) or CSS custom properties (`CSSVars` / `css_vars` / `cssVars`) for light/dark themes. Inline `<code>` mode and line-number toggles are also supported. Use `SplitLines` (`split_lines` / `splitLines`) with the token API when building custom renderers.
 
 Token CSS class suffixes (`--limn-*` / `.limn-*`):
 
@@ -201,6 +170,34 @@ Token CSS class suffixes (`--limn-*` / `.limn-*`):
 | Literals | `const`, `num`, `str`, `esc`, `cmnt` |
 | Identifiers | `func`, `var`, `prop` |
 | Diff and Status | `ins`, `del`, `err` |
+
+## Benchmarks
+
+Measured on AMD Ryzen 7 PRO 8840HS (Linux `7.3.6` x86_64) across four ~3-4 KB source files in [`bench/corpus`](bench/corpus) (`sample.go` 3,343 B, `sample.js` 3,637 B, `sample.rs` 3,788 B, `sample.json` 2,965 B). Higher is better.
+
+### `limn` Tokenization Throughput
+
+| Target | `sample.go` | `sample.js` | `sample.rs` | `sample.json` |
+| --- | ---: | ---: | ---: | ---: |
+| Zig (`0.17.1`, `ReleaseFast`) | 744.44 MB/s | 366.19 MB/s | 591.54 MB/s | 1042.47 MB/s |
+| Rust (`1.102.0-nightly`, `--release`) | 705.09 MB/s | 367.08 MB/s | 606.28 MB/s | 931.80 MB/s |
+| Go (`go1.27.3`) | 593.02 MB/s | 291.42 MB/s | 488.65 MB/s | 739.34 MB/s |
+| JS / TS (`Node.js v24.22.2`) | 155.66 MB/s | 66.94 MB/s | 111.19 MB/s | 158.43 MB/s |
+
+### End-to-End HTML Highlighting vs. Ecosystem Libraries
+
+| Ecosystem | Library | `sample.go` | `sample.js` | `sample.rs` | `sample.json` | Speedup |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| Go | **limn** | **195.81 MB/s** | **140.61 MB/s** | **182.04 MB/s** | **223.23 MB/s** | baseline |
+| Go | Chroma (`v2.27.0`) | 1.02 MB/s | 1.20 MB/s | 0.95 MB/s | 2.99 MB/s | 75x to 192x slower |
+| Rust | **limn** | **282.16 MB/s** | **192.72 MB/s** | **242.79 MB/s** | **331.27 MB/s** | baseline |
+| Rust | syntect (`5.3.0`, `onig`) | 2.54 MB/s | 1.02 MB/s | 2.05 MB/s | 5.00 MB/s | 66x to 189x slower |
+| Node.js | **limn** | **87.28 MB/s** | **48.08 MB/s** | **70.28 MB/s** | **91.01 MB/s** | baseline |
+| Node.js | Prism (`1.30.0`) | 16.81 MB/s | 6.08 MB/s | 10.97 MB/s | 16.96 MB/s | 5.2x to 7.9x slower |
+| Node.js | highlight.js (`11.12.0`) | 15.08 MB/s | 3.40 MB/s | 10.39 MB/s | 4.19 MB/s | 5.8x to 21.7x slower |
+| Node.js | Shiki (`4.6.0`) | 0.68 MB/s | 0.49 MB/s | 0.72 MB/s | 1.56 MB/s | 58x to 128x slower |
+
+All grammars, themes, and highlighters are initialized once before warmup (`8` iterations) and timed over at least `500 ms` per case (`bench/go`, `bench/rust`, `bench/js`, `bench/zig`). `limn`, Chroma, syntect, and Shiki emit inline styles (no line numbers); Prism and highlight.js emit CSS class spans. Note that `limn` runs a lexical bytecode scanner VM ([`docs/vm.md`](docs/vm.md)), whereas TextMate engines such as `syntect` and `Shiki` evaluate full TextMate grammars at higher startup and runtime cost. To reproduce, run `cd bench/js && npm install` followed by `just bench-compare` (or `just bench` for per-target microbenchmarks).
 
 ## Supported Languages (59)
 
@@ -280,18 +277,6 @@ Token CSS class suffixes (`--limn-*` / `.limn-*`):
 
 </details>
 
-### How Languages Work
-
-All 59 languages and the language-detection model live once under [`grammars/`](grammars). The compiler in [`tools/compiler/`](tools/compiler) turns them into compact bytecodes, pre-compiled 256-byte dispatch tables, and sorted `int8` detection tables for every target, executed by a uniform, zero-dependency scanner VM with no handwritten per-language parsers.
-
-Adding a new language requires no runtime changes:
-
-1. Define a declarative `LangSpec` in [`grammars/`](grammars) (and optional detection rules in [`grammars/detect.ts`](grammars/detect.ts)).
-2. Run `just gen` to regenerate bytecode tables and registries for all targets.
-3. Add a golden fixture in [`fixtures/tokens/`](fixtures/tokens) and run `just check`.
-
-See [`docs/vm.md`](docs/vm.md) for the VM instruction set and wire format.
-
 ## Built-in Themes (26)
 
 | Family | Light | Dark |
@@ -307,41 +292,22 @@ See [`docs/vm.md`](docs/vm.md) for the VM instruction set and wire format.
 | VS Code Modern | vscode-light-modern | vscode-dark-modern |
 | Dark-only | - | dracula, monokai, night-owl, nord, tokyo-night, [undefined-theme](https://github.com/so1ve/nix-config/blob/main/dotfiles/nvim/colors/undefined.lua), vesper |
 
-Kebab-case theme names map mechanically to each target's naming convention (`tokyo-night` becomes `theme.TokyoNight` in Go, `theme::TOKYO_NIGHT` in Rust, `tokyoNight` in JS/TS, and `theme.tokyo_night` in Zig; `default` becomes `defaultTheme` in JS/TS and `theme.default_theme` in Zig; C uses kebab-case theme names directly).
+Kebab-case theme names map to each target's naming convention (`tokyo-night` becomes `theme.TokyoNight` in Go, `theme::TOKYO_NIGHT` in Rust, `tokyoNight` in JS/TS, and `theme.tokyo_night` in Zig; `default` becomes `defaultTheme` in JS/TS and `theme.default_theme` in Zig; C uses kebab-case names directly).
 
-## Benchmarks
+## Architecture
 
-Measured on AMD Ryzen 7 PRO 8840HS (Linux `7.3.6` x86_64) across four ~3-4 KB source files in [`bench/corpus`](bench/corpus) (`sample.go` 3,343 B, `sample.js` 3,637 B, `sample.rs` 3,788 B, `sample.json` 2,965 B). Higher is better.
+Language grammars and the detection model live once under [`grammars/`](grammars), and color palettes live under [`themes/`](themes). The compiler in [`tools/compiler/`](tools/compiler) emits bytecode tables, 256-byte dispatch tables, and sorted `int8` detection tables for Go, Rust, JS/TS, and Zig, executed by native runtimes with no per-language parsers. See [`docs/vm.md`](docs/vm.md) for the VM instruction set and wire format, and [`tools/detect/README.md`](tools/detect/README.md) for the offline detector training toolchain.
 
-### `limn` Tokenization Throughput
+Adding a new language requires no runtime changes:
 
-| Target | `sample.go` | `sample.js` | `sample.rs` | `sample.json` |
-| --- | ---: | ---: | ---: | ---: |
-| Zig (`0.17.1`, `ReleaseFast`) | 744.44 MB/s | 366.19 MB/s | 591.54 MB/s | 1042.47 MB/s |
-| Rust (`1.102.0-nightly`, `--release`) | 705.09 MB/s | 367.08 MB/s | 606.28 MB/s | 931.80 MB/s |
-| Go (`go1.27.3`) | 593.02 MB/s | 291.42 MB/s | 488.65 MB/s | 739.34 MB/s |
-| JS / TS (`Node.js v24.22.2`) | 155.66 MB/s | 66.94 MB/s | 111.19 MB/s | 158.43 MB/s |
-
-### End-to-End HTML Highlighting vs. Ecosystem Libraries
-
-| Ecosystem | Library | `sample.go` | `sample.js` | `sample.rs` | `sample.json` | Speedup |
-| --- | --- | ---: | ---: | ---: | ---: | --- |
-| Go | **limn** | **195.81 MB/s** | **140.61 MB/s** | **182.04 MB/s** | **223.23 MB/s** | baseline |
-| Go | Chroma (`v2.27.0`) | 1.02 MB/s | 1.20 MB/s | 0.95 MB/s | 2.99 MB/s | 75x to 192x slower |
-| Rust | **limn** | **282.16 MB/s** | **192.72 MB/s** | **242.79 MB/s** | **331.27 MB/s** | baseline |
-| Rust | syntect (`5.3.0`, `onig`) | 2.54 MB/s | 1.02 MB/s | 2.05 MB/s | 5.00 MB/s | 66x to 189x slower |
-| Node.js | **limn** | **87.28 MB/s** | **48.08 MB/s** | **70.28 MB/s** | **91.01 MB/s** | baseline |
-| Node.js | Prism (`1.30.0`) | 16.81 MB/s | 6.08 MB/s | 10.97 MB/s | 16.96 MB/s | 5.2x to 7.9x slower |
-| Node.js | highlight.js (`11.12.0`) | 15.08 MB/s | 3.40 MB/s | 10.39 MB/s | 4.19 MB/s | 5.8x to 21.7x slower |
-| Node.js | Shiki (`4.6.0`) | 0.68 MB/s | 0.49 MB/s | 0.72 MB/s | 1.56 MB/s | 58x to 128x slower |
-
-- **Methodology:** All grammars, themes, and highlighters are initialized once before warmup (`8` iterations) and timed over at least `500 ms` per case (`bench/go`, `bench/rust`, `bench/js`, `bench/zig`). `limn`, Chroma, syntect, and Shiki emit inline styles (no line numbers); Prism and highlight.js emit CSS class spans.
-- **Fairness note:** `limn` compiles declarative language specs into compact bytecode tables executed by a zero-dependency lexical scanner VM (see [`docs/vm.md`](docs/vm.md)), whereas TextMate engines such as `syntect` and `Shiki` evaluate full TextMate scopes at higher startup and runtime cost.
-- **Reproduce:** Install the JS comparison dependencies (`cd bench/js && npm install`, or `bun install`) and run `just bench-compare`. Run `just bench` for per-target microbenchmarks.
+1. Define a declarative `LangSpec` in [`grammars/`](grammars).
+2. Add training data and update [`grammars/detect_model.json`](grammars/detect_model.json) via [`tools/detect/`](tools/detect).
+3. Run `just gen` to regenerate bytecode, registry, and detection tables for all targets.
+4. Add a golden fixture in [`fixtures/tokens/`](fixtures/tokens) and run `just check`.
 
 ## Scope
 
-`limn` handles lexical highlighting accurately: strings, escapes, comments, regexes, template interpolations, and embedded languages such as `<script>`/`<style>` in HTML or fenced code blocks in Markdown. It is not an AST parser or semantic highlighter, so use Tree-sitter or Shiki when full syntactic or semantic analysis is required.
+`limn` performs lexical highlighting (strings, escapes, comments, regexes, template interpolations, and embedded languages such as `<script>`/`<style>` in HTML or fenced blocks in Markdown). Use Tree-sitter or Shiki when AST or semantic analysis is required. Likewise, `Detect` is optimized to choose a language that highlights accurately rather than act as a strict dialect classifier on ambiguous snippets.
 
 ## License
 
