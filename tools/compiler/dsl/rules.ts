@@ -1,6 +1,5 @@
 import {
   CCBit,
-  lit,
   patRule,
   type RuleCommon,
   type RuleDef,
@@ -8,7 +7,7 @@ import {
   VMOp,
   word,
 } from "./ir.ts";
-import { HEX_BYTES, pat, PAT_STRICT_NUM, type PatNode } from "./pat.ts";
+import { pat, PAT_STRICT_NUM, type PatNode } from "./pat.ts";
 
 // Short word and pattern authoring helpers compiled straight to the 6-op VM IR.
 type WordExtra = Partial<
@@ -24,8 +23,6 @@ export interface PrefixedOpts extends RuleCommon {
   readonly closeByte?: number;
   readonly maxLen?: number;
   readonly requireNonEmptyBody?: boolean;
-  readonly nextRune?: boolean;
-  readonly hexColor?: boolean;
 }
 
 export const identWord = (extra?: WordExtra): RuleDef =>
@@ -34,11 +31,23 @@ export const identWord = (extra?: WordExtra): RuleDef =>
 export const hyphenWord = (extra?: WordExtra): RuleDef =>
   word(CCBit.IdentStart, CCBit.IdentCont | CCBit.Hyphen, extra);
 
-export const cssIdentWord = (extra?: WordExtra): RuleDef =>
-  word(CCBit.IdentStart | CCBit.Hyphen, CCBit.IdentCont | CCBit.Hyphen, extra);
-
-export const tomlKeyWord = (extra?: WordExtra): RuleDef =>
-  word(CCBit.IdentStart | CCBit.Digit, CCBit.IdentCont | CCBit.Hyphen, extra);
+/** Matches a literal prefix followed by a single UTF-8 code point (e.g. `\.`, `\$`). */
+export const nextRuneRule = (
+  prefix: string,
+  emit: TokenKey = "esc",
+  opts?: RuleCommon,
+): RuleDef =>
+  patRule(
+    { firstBytes: prefix[0]! },
+    pat.seq(
+      pat.mark(0),
+      pat.lit(prefix),
+      pat.anyUtf8(),
+      pat.mark(1),
+      ...(emit !== "plain" ? [pat.emit(0, 1, emit)] : []),
+    ),
+    opts,
+  );
 
 /** Compiles a balanced delimiter span (`${...}`, `#[...]`, etc.) into VMOp.Pat. */
 export const balanced = (
@@ -78,12 +87,12 @@ export const spanToEol = (
     readonly repeatPrefix?: boolean;
     readonly requireSpaceAfter?: boolean;
     readonly trimRight?: boolean;
-    readonly maxRepeat6?: boolean;
+    readonly maxRepeat?: number;
   },
 ): RuleDef => {
   const items: PatNode[] = [
     opts?.repeatPrefix
-      ? pat.spanBytes(open, 1, opts.maxRepeat6 ? 6 : 0)
+      ? pat.spanBytes(open, 1, opts.maxRepeat ?? 0)
       : pat.lit(open),
   ];
   if (opts?.requireSpaceAfter) items.push(pat.spaceOrEof());
@@ -158,46 +167,7 @@ export const prefixed = (
     trans: opts?.trans,
   };
 
-  if (opts?.nextRune) {
-    return patRule(
-      { firstBytes },
-      pat.seq(
-        pat.mark(0),
-        pat.lit(ch),
-        pat.anyUtf8(),
-        pat.mark(1),
-        ...(emit !== "plain" ? [pat.emit(0, 1, emit)] : []),
-      ),
-      common,
-    );
-  }
-
   const maxBody = opts?.maxLen !== undefined ? Math.max(0, opts.maxLen - open.length) : 0;
-
-  if (opts?.hexColor) {
-    const hexMatch = pat.seq(
-      pat.choice(
-        pat.spanBytes(HEX_BYTES, 8, 8),
-        pat.spanBytes(HEX_BYTES, 6, 6),
-        pat.spanBytes(HEX_BYTES, 4, 4),
-        pat.spanBytes(HEX_BYTES, 3, 3),
-      ),
-      pat.notLook(pat.cls(contCC, opts.extraContBytes)),
-      pat.mark(1),
-      pat.emit(0, 1, "num"),
-    );
-    const identMatch = pat.seq(
-      pat.cls(startCC),
-      pat.span(contCC, opts.extraContBytes),
-      pat.mark(1),
-      ...(emit !== "plain" ? [pat.emit(0, 1, emit)] : []),
-    );
-    return patRule(
-      { firstBytes },
-      pat.seq(pat.mark(0), pat.lit(open), pat.choice(hexMatch, identMatch)),
-      common,
-    );
-  }
 
   const bodyItems: PatNode[] = [];
   if (opts?.stopBytes) {
@@ -238,17 +208,11 @@ export const prefixIdent = (ch: string, opts?: PrefixedOpts): RuleDef =>
 export const prefixHyphen = (ch: string, opts?: PrefixedOpts): RuleDef =>
   prefixed(ch, CCBit.IdentStart, CCBit.IdentCont | CCBit.Hyphen, opts);
 
-export const prefixCssDot = (ch: string, opts?: PrefixedOpts): RuleDef =>
-  prefixed(ch, CCBit.IdentStart | CCBit.Hyphen, CCBit.IdentCont | CCBit.Hyphen, opts);
-
 export const prefixAlnum = (ch: string, opts?: PrefixedOpts): RuleDef =>
   prefixed(ch, CCBit.Alpha | CCBit.Digit, CCBit.Alpha | CCBit.Digit, opts);
 
 export const prefixAlpha = (ch: string, opts?: PrefixedOpts): RuleDef =>
   prefixed(ch, CCBit.Alpha, CCBit.Alpha, opts);
-
-export const prefixDotIdent = (ch: string, opts?: PrefixedOpts): RuleDef =>
-  prefixed(ch, CCBit.IdentStart, CCBit.IdentCont | CCBit.Dot, opts);
 
 /** Compiles a bareword rule (any non-stopBytes run) into VMOp.Pat. */
 export const bareword = (

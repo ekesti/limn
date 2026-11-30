@@ -2,9 +2,13 @@ import {
   balanced,
   CCBit,
   commentEol,
+  delimEmbed,
+  HYPHEN_IDENT_CONT,
+  interpStringMode,
   type LangSpec,
   lit,
   type ModeDef,
+  nextRuneRule,
   pat,
   patRule,
   prefixed,
@@ -17,7 +21,6 @@ import {
   WS_BYTES,
 } from "../../tools/compiler/dsl/index.ts";
 
-const HYPHEN_IDENT_CONT = CCBit.IdentCont | CCBit.Hyphen;
 const BASH_KEYWORDS =
   "break case continue coproc declare do done elif else esac exit export fi for function if in local readonly return select set then time typeset unset until while";
 const BASH_FUNC_LIST = ["builtin", "command", "doas", "env", "exec", "nohup", "sudo"];
@@ -53,19 +56,7 @@ function bashDollarRules(makeMode: boolean, trans?: TransSpec): RuleDef[] {
   } else {
     rules.push(
       balanced("${", "}", "var", { trans }),
-      patRule(
-        { firstBytes: "$" },
-        pat.seq(
-          pat.mark(0),
-          pat.lit("$("),
-          pat.mark(1),
-          pat.balanced("(", ")", 2, 3, { quotes: true }),
-          pat.emit(0, 1, "punct"),
-          pat.embedDirect(1, 2, "bash"),
-          pat.emit(2, 3, "punct"),
-        ),
-        trans ? { trans } : undefined,
-      ),
+      delimEmbed({ open: "$(", close: ")", direct: "bash", trans }),
     );
   }
   rules.push(
@@ -315,15 +306,14 @@ function buildBashSpec(opts: {
   const modes: ModeDef[] = (
     ["cmd", "assign", "arg", "argExpectIn", "argInTest"] as const
   ).map(makeCodeMode);
-  modes.push({
-    name: "dstr",
-    defaultKind: "str",
-    rules: [
-      lit(['"'], "str", tr.pop()),
-      prefixed("\\", 0, 0, { nextRune: true, emit: "esc" }),
-      ...bashDollarRules(makeMode),
-    ],
-  });
+  modes.push(
+    interpStringMode({
+      name: "dstr",
+      close: '"',
+      multiline: true,
+      extraRules: [nextRuneRule("\\", "esc"), ...bashDollarRules(makeMode)],
+    }),
+  );
   if (makeMode) {
     modes.push({
       name: "makeDollar",

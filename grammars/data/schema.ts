@@ -124,7 +124,7 @@ export const SCHEMA_LANGS: readonly LangSpec[] = [
     typeAfterKeywords: "type interface input enum union implements",
     lineComments: ["#"],
     quotes: '"',
-    tripleQuotes: true,
+    tripleQuotes: '"',
     stringEscapes: true,
     prefixIdent: { prefixes: "$@" },
   }),

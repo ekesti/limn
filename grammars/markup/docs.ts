@@ -2,30 +2,21 @@ import {
   CCBit,
   commentBlock,
   commentEol,
+  HYPHEN_IDENT_CONT,
   hyphenWord,
   type LangSpec,
   lit,
+  nextRuneRule,
   numberRule,
   pat,
-  type PatNode,
   patRule,
   prefixAlpha,
-  prefixed,
   prefixHyphen,
   quoted,
+  SIMPLE_FLOAT_PAT,
   spanToEol,
   tr,
 } from "../../tools/compiler/dsl/index.ts";
-
-const HYPHEN_IDENT_CONT = CCBit.IdentCont | CCBit.Hyphen;
-
-const simpleFloatPat: PatNode = pat.token(
-  pat.seq(
-    pat.span(CCBit.Digit, undefined, 1),
-    pat.opt(pat.seq(pat.lit("."), pat.span(CCBit.Digit, undefined, 1))),
-  ),
-  "num",
-);
 
 const mermaidShared = [
   commentEol(["%%"], { emitTodo: true }),
@@ -71,8 +62,8 @@ const mermaidShared = [
 const texMathShared = [
   commentEol(["%"], { emitTodo: true }),
   prefixAlpha("\\", { emit: "func" }),
-  prefixed("\\", 0, 0, { nextRune: true, emit: "esc" }),
-  patRule({ firstCC: CCBit.Digit }, simpleFloatPat),
+  nextRuneRule("\\", "esc"),
+  patRule({ firstCC: CCBit.Digit }, SIMPLE_FLOAT_PAT),
   lit(["{", "}", "[", "]", "(", ")"], "punct"),
   lit(["^", "_", "+", "-", "=", "<", ">", "*", "/", "&", "|", "!"], "oper"),
 ] as const;
@@ -107,6 +98,26 @@ const typstShared = [
   }),
   commentEol(["//"], { emitTodo: true }),
   commentBlock("/*", "*/", { emitTodo: true, nested: true }),
+  patRule(
+    { firstBytes: "`" },
+    pat.seq(
+      pat.mark(0),
+      pat.capRun("`", 3),
+      pat.mark(1),
+      pat.look(pat.cls(CCBit.IdentStart)),
+      pat.spanNot(" \t\r\n`", 1),
+      pat.mark(2),
+      pat.spanBytes(" \t"),
+      pat.opt(pat.lit("\r")),
+      pat.lit("\n"),
+      pat.mark(3),
+      pat.scanCapClose(16, 4, 5),
+      pat.emit(0, 1, "kwd"),
+      pat.emit(1, 2, "type"),
+      pat.embedFirstWord(3, 4, 1, 2),
+      pat.emit(4, 5, "kwd"),
+    ),
+  ),
   quoted("`", { triple: true, multiline: true, raw: true, emit: "str" }),
   quoted("`", { multiline: true, raw: true, emit: "str" }),
   quoted('"', { multiline: true, escapes: true, emit: "str" }),
@@ -240,12 +251,12 @@ export const DOCS_LANGS: readonly LangSpec[] = [
         rules: [
           commentEol(["%"], { emitTodo: true }),
           prefixAlpha("\\", { emit: "func", table: 0 }),
-          prefixed("\\", 0, 0, { nextRune: true, emit: "esc" }),
+          nextRuneRule("\\", "esc"),
           lit(["$$"], "kwd", tr.push("mathDisplay")),
           lit(["$"], "kwd", tr.push("mathInline")),
           lit(["{", "}", "[", "]", "(", ")"], "punct"),
           lit(["&"], "oper"),
-          patRule({ firstCC: CCBit.Digit }, simpleFloatPat, {
+          patRule({ firstCC: CCBit.Digit }, SIMPLE_FLOAT_PAT, {
             prevNot: CCBit.IdentCont,
           }),
         ],

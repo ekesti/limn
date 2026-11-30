@@ -6,25 +6,25 @@ import {
   commentBlock,
   commentEol,
   HEX_BYTES,
+  HYPHEN_IDENT_CONT,
   hyphenWord,
   identWord,
+  interpStringMode,
   type LangSpec,
   lit,
+  nextRuneRule,
   numberRule,
   pat,
   patRule,
   prefixAlnum,
-  prefixDotIdent,
   prefixed,
   prefixHyphen,
   prefixIdent,
   quoted,
   tr,
   type TransSpec,
-  word,
 } from "../../tools/compiler/dsl/index.ts";
 
-const HYPHEN_IDENT_CONT = CCBit.IdentCont | CCBit.Hyphen;
 const PS_VAR_CC = CCBit.Alpha | CCBit.Digit | CCBit.Under | CCBit.Colon;
 const asmInstrs =
   "mov movq movl movw movb movzx movsx movabs lea leaq push pushq pop popq add addq addl sub subq subl mul imul div idiv inc dec neg and or xor not shl shr sar sal rol ror cmp cmpq cmpl test jmp je jne jz jnz jg jge jl jle ja jae jb jbe call callq ret retq nop syscall sysenter int hlt ldr str stp ldp adrp adr b bl br blr cbz cbnz beq bne bgt blt svc addi ld sd lw sw jal jalr ecall section segment global extern bits db dw dd dq dt resb resw resd resq equ times";
@@ -48,7 +48,7 @@ const asmShared = [
     ),
     { trans: tr.set("instr") },
   ),
-  prefixDotIdent(".", {
+  prefixed(".", CCBit.IdentStart, CCBit.IdentCont | CCBit.Dot, {
     emit: "kwd",
     trans: tr.set("operand"),
   }),
@@ -290,16 +290,17 @@ export const TERMINAL_LANGS: readonly LangSpec[] = [
           }),
         ],
       },
-      {
+      interpStringMode({
         name: "dblStr",
-        defaultKind: "str",
-        rules: [
-          lit(['"'], "str", tr.pop("arg")),
-          prefixed("`", 0, 0, { nextRune: true, emit: "esc" }),
+        close: '"',
+        multiline: true,
+        popFallback: "arg",
+        extraRules: [
+          nextRuneRule("`", "esc"),
           balanced("${", "}", "var"),
           prefixed("$", CCBit.IdentStart, PS_VAR_CC, { emit: "var" }),
         ],
-      },
+      }),
     ],
   },
   {

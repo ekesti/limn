@@ -1,21 +1,25 @@
 import {
+  afterDotMode,
+  ASCII_LOWER,
+  ASCII_UPPER,
   CCBit,
   commentBlock,
   commentEol,
-  escapeRule,
+  delimEmbed,
+  interpStringMode,
   type LangSpec,
   lit,
   type ModeDef,
   numberRule,
   pat,
   type PatNode,
-  patRule,
   prefixed,
   quoted,
   regexRule,
   type RuleDef,
   tr,
   type TransSpec,
+  typeExpectMode,
   word,
   type WordTransDef,
   WS_BYTES,
@@ -32,8 +36,6 @@ const JS_CONSTS = "true false null undefined NaN Infinity";
 const JS_CONTROL_FLOW =
   "if for while switch catch with return throw typeof await yield new super import case";
 
-const ASCII_UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-const ASCII_LOWER = "abcdefghijklmnopqrstuvwxyz";
 const JSX_TAG_START = ASCII_UPPER + ASCII_LOWER + "_$";
 
 const JS_TYPE_INTRO = [
@@ -131,19 +133,7 @@ const jsFuncRhsPat: PatNode = pat.seq(
 const jsAfterIdentPat: PatNode = pat.choice(jsOptCallPat, jsFuncRhsPat);
 
 function jsxBraceEmbed(target: string, trans?: TransSpec): RuleDef {
-  return patRule(
-    { firstBytes: "{" },
-    pat.seq(
-      pat.mark(0),
-      pat.lit("{"),
-      pat.mark(1),
-      pat.balanced("{", "}", 2, 3, { quotes: true }),
-      pat.emit(0, 1, "punct"),
-      pat.embedDirect(1, 2, target),
-      pat.emit(2, 3, "punct"),
-    ),
-    trans ? { trans } : undefined,
-  );
+  return delimEmbed({ open: "{", close: "}", direct: target, trans });
 }
 
 type JSModeName =
@@ -355,40 +345,24 @@ function buildJSLang(opts: {
   }
 
   modes.push(
-    {
-      name: "afterDot",
-      skipSpaces: true,
-      defaultTrans: tr.popReconsume(),
-      rules: [
+    afterDotMode({
+      extraStartBytes: "$",
+      extraContBytes: "$",
+      prefixRules: [
         ...comments,
         prefixed("#", CCBit.IdentStart, CCBit.IdentCont, {
           extraContBytes: "$",
           emit: "prop",
           trans: tr.pop(),
         }),
-        word(CCBit.IdentStart, CCBit.IdentCont, {
-          extraStartBytes: "$",
-          extraContBytes: "$",
-          callParenSpaces: true,
-          afterPat: { guardBytes: "?=", node: jsAfterIdentPat },
-          trans: tr.pop(),
-        }),
       ],
-    },
-    {
+      afterPat: { guardBytes: "?=", node: jsAfterIdentPat },
+    }),
+    typeExpectMode({
       name: "typeName",
-      skipSpaces: true,
-      defaultTrans: tr.popReconsume(),
-      rules: [
-        word(CCBit.IdentStart, CCBit.IdentCont, {
-          extraStartBytes: "$",
-          extraContBytes: "$",
-          table: 0,
-          fallbackKind: "type",
-          trans: tr.pop(),
-        }),
-      ],
-    },
+      extraStartBytes: "$",
+      extraContBytes: "$",
+    }),
     {
       name: "switchHead",
       skipSpaces: true,
@@ -399,15 +373,14 @@ function buildJSLang(opts: {
         lit(["{"], "punct", tr.set("switchExpr")),
       ],
     },
-    {
+    interpStringMode({
       name: "template",
-      defaultKind: "str",
-      rules: [
-        lit(["`"], "str", tr.pop()),
-        lit(["${"], "kwd", tr.push("tplExpr")),
-        escapeRule("\\", "esc"),
-      ],
-    },
+      close: "`",
+      multiline: true,
+      exprOpener: "${",
+      exprMode: "tplExpr",
+      backslashEscapes: true,
+    }),
   );
 
   if (jsx) {

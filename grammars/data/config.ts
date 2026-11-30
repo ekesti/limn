@@ -6,6 +6,7 @@ import {
   hyphenWord,
   type LangSpec,
   lit,
+  negNumRule,
   numberRule,
   pat,
   PAT_STRICT_NUM,
@@ -13,10 +14,13 @@ import {
   prefixed,
   quoted,
   spanToEol,
-  tomlKeyWord,
   tr,
   type TransSpec,
+  word,
 } from "../../tools/compiler/dsl/index.ts";
+
+const tomlKeyWord = (extra?: Parameters<typeof hyphenWord>[0]) =>
+  word(CCBit.IdentStart | CCBit.Digit, CCBit.IdentCont | CCBit.Hyphen, extra);
 
 const tomlNumberRule = patRule(
   { firstBytes: "0123456789+-" },
@@ -42,17 +46,7 @@ const tomlValCommon = [
 ] as const;
 
 const jsonNegNum = (trans?: ReturnType<typeof tr.set>) =>
-  patRule(
-    { firstBytes: "-" },
-    pat.choice(
-      pat.token(
-        pat.seq(pat.lit("-"), pat.look(pat.cls(CCBit.Digit, ".")), pat.stdNum()),
-        "num",
-      ),
-      pat.token(pat.lit("-"), "oper"),
-    ),
-    trans ? { trans } : undefined,
-  );
+  negNumRule(trans ? { trans } : undefined);
 
 const jsonCmnt = [
   commentEol(["//"], { emitTodo: false }),

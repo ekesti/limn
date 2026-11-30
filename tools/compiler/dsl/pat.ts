@@ -330,12 +330,15 @@ export const pat = {
   ): PatNode => pat.seq(pat.mark(0), body, pat.mark(1), pat.emit(0, 1, kind, opts)),
 } as const;
 
+export const ASCII_UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+export const ASCII_LOWER = "abcdefghijklmnopqrstuvwxyz";
 export const HEX_BYTES = "0123456789abcdefABCDEF";
 export const DIGIT_BYTES = "0123456789";
-export const ALPHA_BYTES = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+export const ALPHA_BYTES = ASCII_LOWER + ASCII_UPPER;
 export const ALNUM_BYTES = ALPHA_BYTES + DIGIT_BYTES;
 export const WS_BYTES = " \t";
 export const ALL_WS_BYTES = " \t\r\n";
+export const HYPHEN_IDENT_CONT = CCBit.IdentCont | CCBit.Hyphen;
 
 function digitRun(cc: number, extra?: string): PatNode {
   return pat.seq(

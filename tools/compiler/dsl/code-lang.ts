@@ -15,7 +15,9 @@ import {
   type WordTransDef,
 } from "./ir.ts";
 import { pat } from "./pat.ts";
-import { escapeRule, identWord, prefixIdent } from "./rules.ts";
+import { identWord, prefixIdent } from "./rules.ts";
+import { interpStringMode } from "./helpers/interp.ts";
+import { afterDotMode, nestedExprModes, typeExpectMode } from "./helpers/modes.ts";
 
 export type InterpolationKind =
   | "dollarBrace"
@@ -37,12 +39,12 @@ export interface CodeLangInput extends LangMeta {
   readonly multilineQuotes?: string;
   readonly rawQuotes?: string;
   readonly doubledQuotes?: string;
-  readonly tripleQuotes?: boolean;
+  readonly tripleQuotes?: string;
   readonly rawTripleQuotes?: boolean;
   readonly stringEscapes?: boolean;
   readonly interpolation?: {
     readonly kind: InterpolationKind;
-    readonly quotes: string;
+    readonly quotes?: string;
     readonly bareDollarIdent?: boolean;
   };
   readonly typeAfterArrow?: boolean;
@@ -88,39 +90,17 @@ export const CODE_OPER = [
   "?",
 ] as const;
 
-function buildInterpMode(
-  name: string,
-  quote: string,
-  triple: boolean,
-  multiline: boolean,
-  stringEscapes: boolean | undefined,
-  kind: InterpolationKind,
-  bareDollarIdent: boolean | undefined,
-): ModeDef {
-  const opener =
-    kind === "dollarBrace"
-      ? "${"
-      : kind === "hashBrace"
-        ? "#{"
-        : kind === "brace"
-          ? "{"
-          : "\\(";
-  const rules: RuleDef[] = [
-    lit([triple ? quote + quote + quote : quote], "str", tr.pop()),
-    lit([opener], "kwd", tr.push("interpExpr")),
-  ];
-  if (bareDollarIdent) {
-    rules.push(prefixIdent("$", { emit: "var" }));
+function interpOpener(kind: InterpolationKind): string {
+  switch (kind) {
+    case "dollarBrace":
+      return "${";
+    case "hashBrace":
+      return "#{";
+    case "brace":
+      return "{";
+    case "backslashParen":
+      return "\\(";
   }
-  if (stringEscapes) {
-    rules.push(escapeRule("\\", "esc"));
-  }
-  return {
-    name,
-    defaultKind: "str",
-    newlineTrans: multiline || triple ? tr.stay() : tr.pop(),
-    rules,
-  };
 }
 
 export function codeLang(spec: CodeLangInput): LangSpec {
@@ -142,6 +122,8 @@ export function codeLang(spec: CodeLangInput): LangSpec {
   const multi = spec.multilineQuotes ?? "";
   const raw = spec.rawQuotes ?? "";
   const doubled = spec.doubledQuotes ?? "";
+  const triple = spec.tripleQuotes ?? "";
+  const interpQuotes = interp?.quotes ?? "";
 
   const rules: RuleDef[] = [numberRule({ dotLeading: true })];
 
@@ -210,22 +192,21 @@ export function codeLang(spec: CodeLangInput): LangSpec {
     const isRaw = raw.includes(q);
     const isDoubled = doubled.includes(q);
     const isInterp =
-      interp !== undefined && !isRaw && !isDoubled && interp.quotes.includes(q);
+      interp !== undefined && !isRaw && !isDoubled && interpQuotes.includes(q);
 
-    if (spec.tripleQuotes) {
+    if (triple.includes(q)) {
       const tripleRaw = isRaw || !!spec.rawTripleQuotes;
       if (isInterp) {
         const mode = `interpStrTriple_${i}`;
         interpModes.push(
-          buildInterpMode(
-            mode,
-            q,
-            true,
-            true,
-            !tripleRaw && spec.stringEscapes,
-            interp.kind,
-            interp.bareDollarIdent,
-          ),
+          interpStringMode({
+            name: mode,
+            close: q + q + q,
+            multiline: true,
+            exprOpener: interpOpener(interp.kind),
+            bareDollarIdent: interp.bareDollarIdent,
+            backslashEscapes: !tripleRaw && !!spec.stringEscapes,
+          }),
         );
         rules.push(lit([q + q + q], "str", tr.push(mode)));
       } else {
@@ -244,15 +225,14 @@ export function codeLang(spec: CodeLangInput): LangSpec {
     if (isInterp) {
       const mode = `interpStr_${i}`;
       interpModes.push(
-        buildInterpMode(
-          mode,
-          q,
-          false,
-          isMulti,
-          spec.stringEscapes,
-          interp.kind,
-          interp.bareDollarIdent,
-        ),
+        interpStringMode({
+          name: mode,
+          close: q,
+          multiline: isMulti,
+          exprOpener: interpOpener(interp.kind),
+          bareDollarIdent: interp.bareDollarIdent,
+          backslashEscapes: !!spec.stringEscapes,
+        }),
       );
       rules.push(lit([q], "str", tr.push(mode)));
     } else {
@@ -299,59 +279,14 @@ export function codeLang(spec: CodeLangInput): LangSpec {
 
   const modes: ModeDef[] = [
     { name: "root", skipSpaces: true, rules },
-    {
-      name: "afterDot",
-      skipSpaces: true,
-      defaultTrans: tr.popReconsume(),
-      rules: [
-        identWord({
-          extraStartBytes: spec.identStartExtra,
-          extraContBytes: extraCont,
-          callParenSpaces: true,
-          fallbackKind: "plain",
-          trans: tr.pop(),
-        }),
-      ],
-    },
-    {
-      name: "typeExpect",
-      skipSpaces: true,
-      defaultTrans: tr.popReconsume(),
-      rules: [
-        identWord({
-          extraStartBytes: spec.identStartExtra,
-          extraContBytes: extraCont,
-          table: 0,
-          fallbackKind: "type",
-          trans: tr.pop(),
-        }),
-      ],
-    },
+    afterDotMode({ extraStartBytes: spec.identStartExtra, extraContBytes: extraCont }),
+    typeExpectMode({ extraStartBytes: spec.identStartExtra, extraContBytes: extraCont }),
   ];
 
   if (interp) {
     const openB = interp.kind === "backslashParen" ? "(" : "{";
     const closeB = interp.kind === "backslashParen" ? ")" : "}";
-    modes.push(
-      {
-        name: "interpExpr",
-        skipSpaces: true,
-        rules: [
-          lit([openB], "punct", tr.push("interpNested")),
-          lit([closeB], "kwd", tr.pop()),
-          ...rules,
-        ],
-      },
-      {
-        name: "interpNested",
-        skipSpaces: true,
-        rules: [
-          lit([openB], "punct", tr.push("interpNested")),
-          lit([closeB], "punct", tr.pop()),
-          ...rules,
-        ],
-      },
-    );
+    modes.push(...nestedExprModes({ open: openB, close: closeB, rules }));
   }
 
   modes.push(...interpModes);

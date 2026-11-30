@@ -1,4 +1,6 @@
 import {
+  ASCII_LOWER,
+  ASCII_UPPER,
   bareword,
   CCBit,
   commentBlock,
@@ -15,8 +17,6 @@ import {
   word,
 } from "../../tools/compiler/dsl/index.ts";
 
-const ASCII_UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-const ASCII_LOWER = "abcdefghijklmnopqrstuvwxyz";
 const MARKUP_NAME_START = ASCII_UPPER + ASCII_LOWER + "_";
 const ATTR_STOP = " \t\n\r=>/{";
 const DIRECTIVE_PREFIXES = [

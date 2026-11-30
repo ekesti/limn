@@ -2,9 +2,9 @@ import {
   CCBit,
   type LangSpec,
   lit,
+  nextRuneRule,
   pat,
   patRule,
-  prefixed,
   type RuleDef,
   spanToEol,
   type TokenKey,
@@ -65,7 +65,7 @@ export const MARKDOWN_LANGS: readonly LangSpec[] = [
           rules: [
             spanToEol("#", "section", {
               repeatPrefix: true,
-              maxRepeat6: true,
+              maxRepeat: 6,
               requireSpaceAfter: true,
             }),
             patRule(
@@ -108,7 +108,7 @@ export const MARKDOWN_LANGS: readonly LangSpec[] = [
           newlineTrans: tr.set("lineStart"),
           rules: [
             lit(["\\"], "plain", undefined, { nextBytes: "\n" }),
-            prefixed("\\", 0, 0, { nextRune: true, emit: "esc" }),
+            nextRuneRule("\\", "esc"),
             patRule(
               { firstBytes: "`" },
               pat.seq(

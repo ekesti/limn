@@ -2,19 +2,58 @@ import {
   CCBit,
   commentBlock,
   commentEol,
-  cssIdentWord,
+  HEX_BYTES,
+  HYPHEN_IDENT_CONT,
   type LangMeta,
   type LangSpec,
   lit,
   pat,
   patRule,
-  prefixAlnum,
-  prefixCssDot,
-  prefixHyphen,
+  prefixed,
+  type PrefixedOpts,
   quoted,
   type RuleDef,
   tr,
+  word,
 } from "../../tools/compiler/dsl/index.ts";
+
+const CSS_START_CC = CCBit.IdentStart | CCBit.Hyphen;
+
+const cssIdentWord = (extra?: Parameters<typeof word>[2]): RuleDef =>
+  word(CSS_START_CC, HYPHEN_IDENT_CONT, extra);
+
+const prefixCss = (ch: string, opts?: PrefixedOpts): RuleDef =>
+  prefixed(ch, CSS_START_CC, HYPHEN_IDENT_CONT, opts);
+
+function cssHashRule(allowHexColor: boolean): RuleDef {
+  const identMatch = pat.seq(
+    pat.cls(CCBit.IdentCont | CCBit.Hyphen),
+    pat.span(HYPHEN_IDENT_CONT),
+    pat.mark(1),
+    pat.emit(0, 1, "type"),
+  );
+  if (!allowHexColor) {
+    return patRule(
+      { firstBytes: "#" },
+      pat.seq(pat.mark(0), pat.lit("#"), identMatch),
+    );
+  }
+  const hexMatch = pat.seq(
+    pat.choice(
+      pat.spanBytes(HEX_BYTES, 8, 8),
+      pat.spanBytes(HEX_BYTES, 6, 6),
+      pat.spanBytes(HEX_BYTES, 4, 4),
+      pat.spanBytes(HEX_BYTES, 3, 3),
+    ),
+    pat.notLook(pat.cls(HYPHEN_IDENT_CONT)),
+    pat.mark(1),
+    pat.emit(0, 1, "num"),
+  );
+  return patRule(
+    { firstBytes: "#" },
+    pat.seq(pat.mark(0), pat.lit("#"), pat.choice(hexMatch, identMatch)),
+  );
+}
 
 function stylesheetLang(
   meta: LangMeta & { readonly aliases?: readonly string[] },
@@ -25,12 +64,12 @@ function stylesheetLang(
     ...(isScss ? [commentEol(["//"], { emitTodo: false })] : []),
     quoted('"', { emit: "str", escapes: true }),
     quoted("'", { emit: "str", escapes: true }),
-    prefixCssDot("@", { emit: "kwd" }),
-    ...(isScss ? [prefixCssDot("$", { emit: "var" })] : []),
+    prefixCss("@", { emit: "kwd" }),
+    ...(isScss ? [prefixCss("$", { emit: "var" })] : []),
   ];
-  const cssPseudoElem = prefixCssDot(":", { prefix: "::", emit: "kwd" });
-  const cssPseudoClassRoot = prefixCssDot(":", { emit: "kwd" });
-  const cssPseudoClassBlock = prefixCssDot(":", {
+  const cssPseudoElem = prefixCss(":", { prefix: "::", emit: "kwd" });
+  const cssPseudoClassRoot = prefixCss(":", { emit: "kwd" });
+  const cssPseudoClassBlock = prefixCss(":", {
     emit: "kwd",
     prevNot: CCBit.IdentCont,
   });
@@ -77,7 +116,7 @@ function stylesheetLang(
       ),
     ),
     lit(["!important"], "kwd"),
-    prefixCssDot(".", { emit: "type" }),
+    prefixCss(".", { emit: "type" }),
     cssCustomProp,
   ];
   return {
@@ -90,8 +129,7 @@ function stylesheetLang(
         skipSpaces: true,
         rules: [
           ...sharedHead,
-          prefixHyphen("#", { emit: "type" }),
-          prefixAlnum("#", { emit: "type" }),
+          cssHashRule(false),
           lit(["{"], "punct", tr.push("block")),
           lit(["}"], "punct"),
           cssPseudoElem,
@@ -106,8 +144,7 @@ function stylesheetLang(
         skipSpaces: true,
         rules: [
           ...sharedHead,
-          prefixHyphen("#", { emit: "type", hexColor: true }),
-          prefixAlnum("#", { emit: "type", hexColor: true }),
+          cssHashRule(true),
           lit(["{"], "punct", tr.push("block")),
           lit(["}"], "punct", tr.pop()),
           cssPseudoElem,

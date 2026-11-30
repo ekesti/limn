@@ -1,11 +1,12 @@
 import {
   CCBit,
   codeLang,
-  escapeRule,
+  interpStringMode,
   type LangSpec,
   lit,
   type ModeDef,
   pat,
+  type PatNode,
   patRule,
   prefixIdent,
   quoted,
@@ -28,28 +29,20 @@ const CS_EXTRA_RULES: readonly RuleDef[] = [
 ];
 
 const CS_EXTRA_MODES: readonly ModeDef[] = [
-  {
+  interpStringMode({
     name: "csInterp",
-    defaultKind: "str",
-    newlineTrans: tr.pop(),
-    rules: [
-      lit(['"'], "str", tr.pop()),
-      lit(["{{", "}}"], "esc"),
-      lit(["{"], "kwd", tr.push("interpExpr")),
-      escapeRule("\\", "esc"),
-    ],
-  },
-  {
+    close: '"',
+    exprOpener: "{",
+    escLits: ["{{", "}}"],
+    backslashEscapes: true,
+  }),
+  interpStringMode({
     name: "csInterpRaw",
-    defaultKind: "str",
-    newlineTrans: tr.stay(),
-    rules: [
-      lit(['""'], "esc"),
-      lit(['"'], "str", tr.pop()),
-      lit(["{{", "}}"], "esc"),
-      lit(["{"], "kwd", tr.push("interpExpr")),
-    ],
-  },
+    close: '"',
+    multiline: true,
+    exprOpener: "{",
+    escLits: ['""', "{{", "}}"],
+  }),
 ];
 
 const CPP_EXTRA_RULES: readonly RuleDef[] = [
@@ -65,6 +58,37 @@ const CPP_EXTRA_RULES: readonly RuleDef[] = [
     ),
   ),
 ];
+
+function rustCharRule(open: string, extraAlts: readonly PatNode[] = []): RuleDef {
+  return patRule(
+    { firstBytes: open[0]! },
+    pat.seq(
+      pat.mark(0),
+      pat.lit(open),
+      pat.mark(1),
+      pat.choice(
+        pat.seq(
+          pat.look(pat.lit("\\")),
+          pat.scanEscape(),
+          pat.mark(2),
+          pat.lit("'"),
+          pat.mark(3),
+          pat.emit(0, 1, "str"),
+          pat.emit(1, 2, "esc"),
+          pat.emit(2, 3, "str"),
+        ),
+        pat.seq(
+          pat.notLook(pat.bytes("'\n\\")),
+          pat.anyUtf8(),
+          pat.lit("'"),
+          pat.mark(2),
+          pat.emit(0, 2, "str"),
+        ),
+        ...extraAlts,
+      ),
+    ),
+  );
+}
 
 const RUST_EXTRA_RULES: readonly RuleDef[] = [
   patRule(
@@ -106,68 +130,15 @@ const RUST_EXTRA_RULES: readonly RuleDef[] = [
       pat.span(CCBit.IdentCont),
     ),
   ),
-  // Rust byte char literal (b'a', b'\n').
-  patRule(
-    { firstBytes: "b" },
+  rustCharRule("b'"),
+  rustCharRule("'", [
     pat.seq(
-      pat.mark(0),
-      pat.lit("b'"),
-      pat.mark(1),
-      pat.choice(
-        pat.seq(
-          pat.look(pat.lit("\\")),
-          pat.scanEscape(),
-          pat.mark(2),
-          pat.lit("'"),
-          pat.mark(3),
-          pat.emit(0, 1, "str"),
-          pat.emit(1, 2, "esc"),
-          pat.emit(2, 3, "str"),
-        ),
-        pat.seq(
-          pat.notLook(pat.bytes("'\n\\")),
-          pat.anyUtf8(),
-          pat.lit("'"),
-          pat.mark(2),
-          pat.emit(0, 2, "str"),
-        ),
-      ),
+      pat.cls(CCBit.IdentStart),
+      pat.span(CCBit.IdentCont),
+      pat.mark(2),
+      pat.emitTable(0, 2, 1, 2, 1, "type"),
     ),
-  ),
-  // Rust char literal or lifetime ('a, 'static) in a single rule.
-  patRule(
-    { firstBytes: "'" },
-    pat.seq(
-      pat.mark(0),
-      pat.lit("'"),
-      pat.mark(1),
-      pat.choice(
-        pat.seq(
-          pat.look(pat.lit("\\")),
-          pat.scanEscape(),
-          pat.mark(2),
-          pat.lit("'"),
-          pat.mark(3),
-          pat.emit(0, 1, "str"),
-          pat.emit(1, 2, "esc"),
-          pat.emit(2, 3, "str"),
-        ),
-        pat.seq(
-          pat.notLook(pat.bytes("'\n\\")),
-          pat.anyUtf8(),
-          pat.lit("'"),
-          pat.mark(2),
-          pat.emit(0, 2, "str"),
-        ),
-        pat.seq(
-          pat.cls(CCBit.IdentStart),
-          pat.span(CCBit.IdentCont),
-          pat.mark(2),
-          pat.emitTable(0, 2, 1, 2, 1, "type"),
-        ),
-      ),
-    ),
-  ),
+  ]),
   lit(["'"], "punct"),
 ];
 
@@ -252,7 +223,7 @@ export const CLIKE_LANGS: readonly LangSpec[] = [
     blockComment: ["/*", "*/"],
     quotes: "\"'",
     stringEscapes: true,
-    interpolation: { kind: "brace", quotes: "" },
+    interpolation: { kind: "brace" },
   }),
   codeLang({
     name: "java",
@@ -268,7 +239,7 @@ export const CLIKE_LANGS: readonly LangSpec[] = [
     lineComments: ["//"],
     blockComment: ["/*", "*/"],
     quotes: "\"'",
-    tripleQuotes: true,
+    tripleQuotes: '"',
     stringEscapes: true,
     identStartExtra: "$",
     prefixIdent: { prefixes: "@" },
@@ -288,7 +259,7 @@ export const CLIKE_LANGS: readonly LangSpec[] = [
     blockComment: ["/*", "*/"],
     nestedBlockComments: true,
     quotes: "\"'",
-    tripleQuotes: true,
+    tripleQuotes: '"',
     rawTripleQuotes: true,
     stringEscapes: true,
     interpolation: { kind: "dollarBrace", quotes: '"', bareDollarIdent: true },
@@ -308,7 +279,7 @@ export const CLIKE_LANGS: readonly LangSpec[] = [
     blockComment: ["/*", "*/"],
     nestedBlockComments: true,
     quotes: "\"'",
-    tripleQuotes: true,
+    tripleQuotes: '"',
     stringEscapes: true,
     interpolation: { kind: "backslashParen", quotes: "\"'" },
     typeAfterArrow: true,
@@ -365,7 +336,7 @@ export const CLIKE_LANGS: readonly LangSpec[] = [
     blockComment: ["/*", "*/"],
     nestedBlockComments: true,
     quotes: "\"'",
-    tripleQuotes: true,
+    tripleQuotes: "\"'",
     stringEscapes: true,
     interpolation: { kind: "dollarBrace", quotes: "\"'", bareDollarIdent: true },
     identStartExtra: "$",
@@ -388,7 +359,7 @@ export const CLIKE_LANGS: readonly LangSpec[] = [
     multilineQuotes: "\"'",
     rawQuotes: "'",
     stringEscapes: true,
-    interpolation: { kind: "dollarBrace", quotes: '"' },
+    interpolation: { kind: "dollarBrace", quotes: '"', bareDollarIdent: true },
     prefixIdent: { prefixes: "$" },
   }),
   codeLang({
@@ -423,7 +394,7 @@ export const CLIKE_LANGS: readonly LangSpec[] = [
     blockComment: ["/*", "*/"],
     nestedBlockComments: true,
     quotes: "\"'",
-    tripleQuotes: true,
+    tripleQuotes: '"',
     rawTripleQuotes: true,
     stringEscapes: true,
     interpolation: { kind: "dollarBrace", quotes: '"', bareDollarIdent: true },
@@ -444,7 +415,7 @@ export const CLIKE_LANGS: readonly LangSpec[] = [
     lineComments: ["//"],
     blockComment: ["/*", "*/"],
     quotes: "\"'",
-    tripleQuotes: true,
+    tripleQuotes: "\"'",
     stringEscapes: true,
     interpolation: { kind: "dollarBrace", quotes: '"', bareDollarIdent: true },
     prefixIdent: { prefixes: "@" },

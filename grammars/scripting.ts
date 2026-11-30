@@ -1,13 +1,16 @@
 import {
+  afterDotMode,
   CCBit,
   CODE_OPER,
   codeLang,
   commentEol,
   escapeRule,
   identWord,
+  interpStringMode,
   type LangSpec,
   lit,
   type ModeDef,
+  nestedExprModes,
   numberRule,
   pat,
   patRule,
@@ -18,6 +21,7 @@ import {
   type RuleDef,
   tr,
   type TransSpec,
+  typeExpectMode,
   word,
   type WordTransDef,
 } from "../tools/compiler/dsl/index.ts";
@@ -86,23 +90,21 @@ function buildPythonLang(): LangSpec {
     quote: '"' | "'",
     triple: boolean,
     escapes: boolean,
-  ): ModeDef => {
-    const close = triple ? quote + quote + quote : quote;
-    const rules: RuleDef[] = [
-      lit([close], "str", tr.pop()),
-      lit(["{{", "}}"], "esc"),
-      lit(["{"], "kwd", tr.push("expr")),
-    ];
-    if (escapes) {
-      rules.push(escapeRule("\\", "esc"));
-    }
-    return {
+  ): ModeDef =>
+    interpStringMode({
       name,
-      defaultKind: "str",
-      newlineTrans: triple ? undefined : tr.pop(),
-      rules,
-    };
-  };
+      close: triple ? quote + quote + quote : quote,
+      multiline: triple,
+      exprOpener: "{",
+      exprMode: "expr",
+      escLits: ["{{", "}}"],
+      backslashEscapes: escapes,
+    });
+
+  const exprBodyRules: RuleDef[] = [
+    ...sharedCodeRules,
+    lit(["(", ")", "[", "]", ",", ";", ":"], "punct"),
+  ];
 
   return {
     name: "py",
@@ -127,49 +129,15 @@ function buildPythonLang(): LangSpec {
           lit(["{", "}", "(", ")", "[", "]", ",", ";", ":"], "punct"),
         ],
       },
-      {
-        name: "expr",
-        skipSpaces: true,
-        rules: [
-          lit(["{"], "punct", tr.push("nestedBrace")),
-          lit(["}"], "kwd", tr.pop()),
-          ...sharedCodeRules,
-          lit(["(", ")", "[", "]", ",", ";", ":"], "punct"),
-        ],
-      },
-      {
-        name: "nestedBrace",
-        skipSpaces: true,
-        rules: [
-          lit(["{"], "punct", tr.push("nestedBrace")),
-          lit(["}"], "punct", tr.pop()),
-          ...sharedCodeRules,
-          lit(["(", ")", "[", "]", ",", ";", ":"], "punct"),
-        ],
-      },
-      {
-        name: "afterDot",
-        skipSpaces: true,
-        defaultTrans: tr.popReconsume(),
-        rules: [
-          word(CCBit.IdentStart, CCBit.IdentCont, {
-            callParenSpaces: true,
-            trans: tr.pop(),
-          }),
-        ],
-      },
-      {
-        name: "typeExpect",
-        skipSpaces: true,
-        defaultTrans: tr.popReconsume(),
-        rules: [
-          word(CCBit.IdentStart, CCBit.IdentCont, {
-            table: 0,
-            fallbackKind: "type",
-            trans: tr.pop(),
-          }),
-        ],
-      },
+      ...nestedExprModes({
+        open: "{",
+        close: "}",
+        exprName: "expr",
+        nestedName: "nestedBrace",
+        rules: exprBodyRules,
+      }),
+      afterDotMode(),
+      typeExpectMode(),
       fstrMode("fstr_d1e", '"', false, true),
       fstrMode("fstr_d1r", '"', false, false),
       fstrMode("fstr_s1e", "'", false, true),
@@ -316,53 +284,23 @@ function buildRubyLang(): LangSpec {
         newlineTrans: tr.set("root"),
         rules: buildRules(false, tr.set("root"), undefined, "rootVal"),
       },
-      {
-        name: "afterDot",
-        skipSpaces: true,
-        defaultTrans: tr.popReconsume(),
-        rules: [
-          identWord({
-            extraContBytes: "?!",
-            callParenSpaces: true,
-            fallbackKind: "plain",
-            trans: tr.pop(),
-          }),
-        ],
-      },
-      {
-        name: "typeExpect",
-        skipSpaces: true,
-        defaultTrans: tr.popReconsume(),
-        rules: [
-          identWord({
-            extraContBytes: "?!",
-            table: 0,
-            fallbackKind: "type",
-            trans: tr.pop(),
-          }),
-        ],
-      },
+      afterDotMode({ extraContBytes: "?!" }),
+      typeExpectMode({ extraContBytes: "?!" }),
       ...interpPair("interpExpr", "kwd"),
       ...interpPair("interpNested", "punct"),
-      {
+      interpStringMode({
         name: "interpStr",
-        defaultKind: "str",
-        newlineTrans: tr.stay(),
-        rules: [
-          lit(['"'], "str", tr.pop()),
-          lit(["#{"], "kwd", tr.push("interpExpr")),
-          escapeRule("\\", "esc"),
-        ],
-      },
-      {
+        close: '"',
+        multiline: true,
+        exprOpener: "#{",
+        backslashEscapes: true,
+      }),
+      interpStringMode({
         name: "singleStr",
-        defaultKind: "str",
-        newlineTrans: tr.stay(),
-        rules: [
-          lit(["'"], "str", tr.pop()),
-          lit(["\\'", "\\\\"], "esc"),
-        ],
-      },
+        close: "'",
+        multiline: true,
+        escLits: ["\\'", "\\\\"],
+      }),
     ],
   };
 }
@@ -424,17 +362,14 @@ const NIX_EXTRA_RULES: readonly RuleDef[] = [
 ];
 
 const NIX_EXTRA_MODES: readonly ModeDef[] = [
-  {
+  interpStringMode({
     name: "nixStr",
-    defaultKind: "str",
-    newlineTrans: tr.stay(),
-    rules: [
-      lit(["'''", "''$"], "esc"),
-      escapeRule("''\\", "esc"),
-      lit(["''"], "str", tr.pop()),
-      lit(["${"], "kwd", tr.push("interpExpr")),
-    ],
-  },
+    close: "''",
+    multiline: true,
+    exprOpener: "${",
+    escLits: ["'''", "''$"],
+    extraRules: [escapeRule("''\\", "esc")],
+  }),
 ];
 
 export const SCRIPTING_LANGS: readonly LangSpec[] = [
