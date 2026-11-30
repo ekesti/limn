@@ -11,4 +11,4 @@ export interface Theme {
   readonly tokens: readonly string[];
 }
 
-export * from "./generated.js";
+export * from "./generated/themes.js";

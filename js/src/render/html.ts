@@ -1,5 +1,5 @@
 import { type Registry, tokenize } from "../engine.js";
-import type { Theme } from "../theme/index.js";
+import type { Theme } from "../theme.js";
 import { KIND_COUNT, kindName, type Token, TokenKind } from "../token.js";
 
 const DEFAULT_FONT =

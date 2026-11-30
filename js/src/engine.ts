@@ -123,7 +123,7 @@ class Sink {
     end: number,
     kind: TokenKind,
   ): void {
-    if (this.stop || start >= end) {
+    if (this.stop) {
       return;
     }
     const clampedStart = start < 0 ? 0 : start;
@@ -136,6 +136,51 @@ class Sink {
       absStart = this.lastEnd;
     }
     if (absStart >= absEnd) {
+      return;
+    }
+
+    const dst = this.dst;
+    if (dst !== undefined) {
+      if (absStart > this.lastEnd) {
+        const def = this.defaultKind;
+        if (kind === def) {
+          if (this.hasPending && this.pendingKind === def) {
+            this.pendingEnd = absEnd;
+          } else {
+            if (this.hasPending) {
+              dst.push({ start: this.pendingStart, end: this.pendingEnd, kind: this.pendingKind });
+            }
+            this.pendingStart = this.lastEnd;
+            this.pendingEnd = absEnd;
+            this.pendingKind = def;
+            this.hasPending = true;
+          }
+        } else {
+          if (this.hasPending && this.pendingKind === def) {
+            dst.push({ start: this.pendingStart, end: absStart, kind: def });
+          } else {
+            if (this.hasPending) {
+              dst.push({ start: this.pendingStart, end: this.pendingEnd, kind: this.pendingKind });
+            }
+            dst.push({ start: this.lastEnd, end: absStart, kind: def });
+          }
+          this.pendingStart = absStart;
+          this.pendingEnd = absEnd;
+          this.pendingKind = kind;
+          this.hasPending = true;
+        }
+      } else if (this.hasPending && this.pendingKind === kind) {
+        this.pendingEnd = absEnd;
+      } else {
+        if (this.hasPending) {
+          dst.push({ start: this.pendingStart, end: this.pendingEnd, kind: this.pendingKind });
+        }
+        this.pendingStart = absStart;
+        this.pendingEnd = absEnd;
+        this.pendingKind = kind;
+        this.hasPending = true;
+      }
+      this.lastEnd = absEnd;
       return;
     }
 

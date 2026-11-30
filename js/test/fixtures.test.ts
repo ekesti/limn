@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { detect } from "../src/detect.js";
 import { KIND_COUNT, kindName, TokenKind } from "../src/index.js";
-import { all } from "../src/lang/index.js";
+import { all } from "../src/lang.js";
 import { ansi, css, cssVars, html } from "../src/render/index.js";
 import {
   byName,
@@ -13,7 +13,7 @@ import {
   names,
   tokyoNight,
   undefinedTheme,
-} from "../src/theme/index.js";
+} from "../src/theme.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 

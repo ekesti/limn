@@ -8,9 +8,9 @@ import loadLanguages from "prismjs/components/index.js";
 import { createHighlighter } from "shiki";
 
 import { tokenizeInto } from "../../js/dist/index.js";
-import { all } from "../../js/dist/lang/index.js";
+import { all } from "../../js/dist/lang.js";
 import { html } from "../../js/dist/render/index.js";
-import { tokyoNight } from "../../js/dist/theme/index.js";
+import { tokyoNight } from "../../js/dist/theme.js";
 
 loadLanguages(["go", "rust", "json"]);
 

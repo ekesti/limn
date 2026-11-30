@@ -1,5 +1,5 @@
 import { type Registry, tokenize } from "../engine.js";
-import type { Theme } from "../theme/index.js";
+import type { Theme } from "../theme.js";
 import { KIND_COUNT, type Token } from "../token.js";
 
 /** Tokenizes src using reg and highlights it with 24-bit ANSI truecolor escape sequences. */

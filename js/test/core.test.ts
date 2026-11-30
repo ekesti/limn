@@ -20,7 +20,7 @@ import {
   tokenizeInto,
   WordTable,
 } from "../src/index.js";
-import { all } from "../src/lang/index.js";
+import { all } from "../src/lang.js";
 
 function assertValidPartition(
   label: string,

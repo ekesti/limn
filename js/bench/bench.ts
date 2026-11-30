@@ -1,8 +1,8 @@
 import { detect } from "../src/detect.js";
 import { eachToken, type Token, tokenizeInto } from "../src/index.js";
-import { all } from "../src/lang/index.js";
+import { all } from "../src/lang.js";
 import { ansi, html } from "../src/render/index.js";
-import { tokyoNight } from "../src/theme/index.js";
+import { tokyoNight } from "../src/theme.js";
 
 let sink = 0;
 

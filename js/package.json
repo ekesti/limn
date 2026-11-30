@@ -26,16 +26,16 @@
       "default": "./dist/detect.js"
     },
     "./lang": {
-      "types": "./dist/lang/index.d.ts",
-      "default": "./dist/lang/index.js"
+      "types": "./dist/lang.d.ts",
+      "default": "./dist/lang.js"
     },
     "./render": {
       "types": "./dist/render/index.d.ts",
       "default": "./dist/render/index.js"
     },
     "./theme": {
-      "types": "./dist/theme/index.d.ts",
-      "default": "./dist/theme/index.js"
+      "types": "./dist/theme.d.ts",
+      "default": "./dist/theme.js"
     }
   },
   "files": [
