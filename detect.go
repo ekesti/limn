@@ -564,6 +564,10 @@ func scoreDetect(b string, s *detectScorer) {
 
 		j := i + 1
 		for j < n && j-i < 3 && b[j] >= 33 && b[j] < 128 && !isDetectIdentCont(b[j]) && b[j] != '"' && b[j] != '\'' {
+			ch := b[j]
+			if (ch == '@' || ch == '$' || ch == '#' || ch == '\\' || ch == '%') && ch != c && j+1 < n && (isASCIIAlpha(b[j+1]) || b[j+1] == '_') {
+				break
+			}
 			j++
 		}
 		if c >= 33 && c < 128 {

@@ -413,6 +413,14 @@ def extract_features(text: str) -> set[str]:
             and not _is_ident_cont(b[j])
             and b[j] not in (34, 39)
         ):
+            ch = b[j]
+            if (
+                ch in (64, 36, 35, 92, 37)
+                and ch != c
+                and j + 1 < n
+                and (_is_alpha(b[j + 1]) or b[j + 1] == 95)
+            ):
+                break
             j += 1
         if 33 <= c < 128:
             sym = b[i:j].decode("ascii")

@@ -569,6 +569,14 @@ fn score_detect(b: &[u8], s: &mut Scorer) {
             && b[j] != b'"'
             && b[j] != b'\''
         {
+            let ch = b[j];
+            if matches!(ch, b'@' | b'$' | b'#' | b'\\' | b'%')
+                && ch != c
+                && j + 1 < n
+                && (b[j + 1].is_ascii_alphabetic() || b[j + 1] == b'_')
+            {
+                break;
+            }
             j += 1;
         }
         if (33..128).contains(&c) {

@@ -655,6 +655,15 @@ function detectImpl(src: string, reg: Registry | null): string {
       b[j] !== 34 &&
       b[j] !== 39
     ) {
+      const ch = b[j]!;
+      if (
+        (ch === 64 || ch === 36 || ch === 35 || ch === 92 || ch === 37) &&
+        ch !== c &&
+        j + 1 < n &&
+        (isAlpha(b[j + 1]!) || b[j + 1] === 95)
+      ) {
+        break;
+      }
       j++;
     }
     if (c >= 33 && c < 128) {

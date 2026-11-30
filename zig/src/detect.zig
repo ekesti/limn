@@ -460,7 +460,10 @@ fn scoreDetect(b: []const u8, s: *Scorer) void {
         }
 
         var j = i + 1;
-        while (j < n and j - i < 3 and b[j] >= 33 and b[j] < 128 and !isIdentCont(b[j]) and b[j] != '"' and b[j] != '\'') : (j += 1) {}
+        while (j < n and j - i < 3 and b[j] >= 33 and b[j] < 128 and !isIdentCont(b[j]) and b[j] != '"' and b[j] != '\'') : (j += 1) {
+            const ch = b[j];
+            if ((ch == '@' or ch == '$' or ch == '#' or ch == '\\' or ch == '%') and ch != c and j + 1 < n and (isAlpha(b[j + 1]) or b[j + 1] == '_')) break;
+        }
         if (c >= 33 and c < 128) {
             const sym = b[i..j];
             s.addPrefixed("S:", sym);
