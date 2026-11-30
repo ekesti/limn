@@ -23,6 +23,11 @@ const utf8Encoder = new TextEncoder();
 const DEFAULT_DARK_THEME = "undefined-theme";
 const DEFAULT_LIGHT_THEME = "github-light";
 const MAX_INSPECT_TOKENS = 400;
+const MAX_PERSIST_CHARS = 200_000;
+const KEY_THEME = "limn.playground.theme";
+const KEY_LANG = "limn.playground.lang";
+const KEY_SAMPLE = "limn.playground.sample";
+const KEY_CODE = "limn.playground.code";
 
 const SWATCH_KINDS: readonly TokenKind[] = [
   TokenKind.Keyword,
@@ -118,6 +123,34 @@ let hoveredTokenRow: HTMLElement | null = null;
 let currentTokenRow: HTMLElement | null = null;
 let lineStarts: number[] = [0];
 let copyResetTimer: number | undefined;
+let persistTimer: number | undefined;
+
+function persistState(): void {
+  window.clearTimeout(persistTimer);
+  persistTimer = undefined;
+  try {
+    localStorage.setItem(KEY_LANG, selectedLang);
+    if (activeSampleId !== null) {
+      localStorage.setItem(KEY_SAMPLE, activeSampleId);
+      localStorage.removeItem(KEY_CODE);
+    } else {
+      localStorage.removeItem(KEY_SAMPLE);
+      const val = codeInput.value;
+      if (val.length > 0 && val.length <= MAX_PERSIST_CHARS) {
+        localStorage.setItem(KEY_CODE, val);
+      } else {
+        localStorage.removeItem(KEY_CODE);
+      }
+    }
+  } catch {
+    // Ignore quota or restricted storage errors.
+  }
+}
+
+function schedulePersist(): void {
+  window.clearTimeout(persistTimer);
+  persistTimer = window.setTimeout(persistState, 200);
+}
 
 function escapeHtml(s: string): string {
   return s
@@ -183,7 +216,7 @@ function commitTheme(theme: Theme): void {
   }
   applyThemeVisuals(theme);
   try {
-    localStorage.setItem("limn.playground.theme", theme.name);
+    localStorage.setItem(KEY_THEME, theme.name);
   } catch {
     // Ignore restricted storage.
   }
@@ -572,7 +605,7 @@ function updateSampleBarActive(): void {
   }
 }
 
-function loadSample(id: string): void {
+function loadSample(id: string, save = true): void {
   const sample = SAMPLES.find((s) => s.id === id);
   if (!sample) return;
   activeSampleId = sample.id;
@@ -583,6 +616,7 @@ function loadSample(id: string): void {
   codeInput.scrollLeft = 0;
   render();
   updateCursor();
+  if (save) persistState();
 }
 
 /* Language popover */
@@ -602,6 +636,7 @@ function renderLangPopover(query: string): void {
     btn.textContent = label;
     btn.addEventListener("click", () => {
       selectedLang = val;
+      persistState();
       closePopovers();
       render();
     });
@@ -623,6 +658,7 @@ function renderLangPopover(query: string): void {
     btn.textContent = name;
     btn.addEventListener("click", () => {
       selectedLang = name;
+      persistState();
       closePopovers();
       render();
     });
@@ -821,6 +857,11 @@ codeInput.addEventListener("input", () => {
   }
   render();
   updateCursor();
+  schedulePersist();
+});
+
+window.addEventListener("pagehide", () => {
+  if (persistTimer !== undefined) persistState();
 });
 
 codeInput.addEventListener("scroll", syncScroll);
@@ -1010,6 +1051,7 @@ clearBtn.addEventListener("click", () => {
   codeInput.scrollLeft = 0;
   render();
   updateCursor();
+  persistState();
   codeInput.focus();
 });
 
@@ -1019,16 +1061,40 @@ langSearch.placeholder = `Search ${allLangs.length} languages...`;
 themeSearch.placeholder = `Search ${allThemes.length} themes...`;
 
 let initTheme = undefinedTheme;
+let savedLang: string | null = null;
+let savedSample: string | null = null;
+let savedCode: string | null = null;
 try {
-  const saved = localStorage.getItem("limn.playground.theme");
+  const saved = localStorage.getItem(KEY_THEME);
   const found = saved ? themeByName(saved) : undefined;
   if (found) initTheme = found;
+  savedLang = localStorage.getItem(KEY_LANG);
+  savedSample = localStorage.getItem(KEY_SAMPLE);
+  savedCode = localStorage.getItem(KEY_CODE);
 } catch {
   // Ignore restricted storage.
 }
+if (
+  savedLang &&
+  (savedLang === "auto" || savedLang === "plain" || allLangs.includes(savedLang))
+) {
+  selectedLang = savedLang;
+}
 commitTheme(initTheme);
 renderSampleBar();
-loadSample(SAMPLES[0]!.id);
+
+if (savedCode && savedCode.length > 0) {
+  activeSampleId = null;
+  updateSampleBarActive();
+  codeInput.value = savedCode;
+  codeInput.setSelectionRange(0, 0);
+  render();
+  updateCursor();
+} else if (savedSample && SAMPLES.some((s) => s.id === savedSample)) {
+  loadSample(savedSample, false);
+} else {
+  loadSample(SAMPLES[0]!.id, false);
+}
 editorStage.classList.add("is-ready");
 document.fonts?.ready.then(() => {
   positionActiveLine();
