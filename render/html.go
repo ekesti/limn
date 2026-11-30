@@ -11,16 +11,59 @@ import (
 	"github.com/ekesti/limn/theme"
 )
 
-const defaultFont = "normal 15px ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace"
+// HTMLWrapper selects the outer element emitted by HTMLRenderer.
+type HTMLWrapper uint8
 
-// HTMLOptions configures HTML rendering in HTML, WriteHTML, HTMLTokens, and WriteHTMLTokens.
+const (
+	// WrapperPre emits a semantic <pre><code>...</code></pre> block (default).
+	WrapperPre HTMLWrapper = iota
+	// WrapperCode emits an inline <code>...</code> element.
+	WrapperCode
+	// WrapperNone emits only inner <span> tokens with no outer wrapper.
+	WrapperNone
+)
+
+// HTMLOptions configures an HTMLRenderer.
 type HTMLOptions struct {
-	Lang            string
-	Theme           *theme.Theme
-	Classes         bool
-	ClassPrefix     string // defaults to "limn"
-	Inline          bool
-	HideLineNumbers bool // omits line numbers in multiline blocks when true
+	Theme       *theme.Theme
+	Classes     bool
+	ClassPrefix string // defaults to "limn"
+	Wrapper     HTMLWrapper
+	LineNumbers bool // includes a line-number gutter in WrapperPre mode
+}
+
+// HTMLRenderer formats syntax tokens or source code as HTML.
+// It precomputes per-token tags once and is safe for concurrent use.
+type HTMLRenderer struct {
+	prefix      string
+	classes     bool
+	wrapper     HTMLWrapper
+	lineNumbers bool
+	openTags    [limn.KindCount]string
+	blockStyle  string
+	gutterStyle string
+}
+
+// NewHTML constructs a reusable HTMLRenderer from opts.
+func NewHTML(opts HTMLOptions) *HTMLRenderer {
+	prefix := opts.ClassPrefix
+	if prefix == "" {
+		prefix = "limn"
+	}
+	r := &HTMLRenderer{
+		prefix:      prefix,
+		classes:     opts.Classes,
+		wrapper:     opts.Wrapper,
+		lineNumbers: opts.LineNumbers && opts.Wrapper == WrapperPre,
+	}
+	buildOpenTags(&r.openTags, prefix, opts.Classes, opts.Theme)
+	if !opts.Classes && opts.Wrapper != WrapperNone {
+		r.blockStyle = buildBlockStyle(opts.Theme, opts.Wrapper, r.lineNumbers)
+		if r.lineNumbers {
+			r.gutterStyle = buildGutterStyle(opts.Theme)
+		}
+	}
+	return r
 }
 
 type renderBuf struct {
@@ -37,54 +80,6 @@ var renderPool = sync.Pool{
 	},
 }
 
-func htmlBytes(reg *limn.Registry, src string, opts HTMLOptions) *renderBuf {
-	rb := renderPool.Get().(*renderBuf)
-	rb.b = rb.b[:0]
-	rb.toks = rb.toks[:0]
-	rb.toks = limn.TokenizeAppend(rb.toks, src, reg.Lookup(opts.Lang), reg)
-	rb.b = appendHTMLTokens(rb.b, src, rb.toks, opts)
-	return rb
-}
-
-func htmlTokensBytes(src string, tokens []limn.Token, opts HTMLOptions) *renderBuf {
-	rb := renderPool.Get().(*renderBuf)
-	rb.b = rb.b[:0]
-	rb.b = appendHTMLTokens(rb.b, src, tokens, opts)
-	return rb
-}
-
-// HTML tokenizes src using reg and returns self-contained HTML markup.
-func HTML(reg *limn.Registry, src string, opts HTMLOptions) string {
-	rb := htmlBytes(reg, src, opts)
-	out := string(rb.b)
-	putRenderBuf(rb)
-	return out
-}
-
-// WriteHTML tokenizes src using reg and writes HTML markup to w.
-func WriteHTML(w io.Writer, reg *limn.Registry, src string, opts HTMLOptions) error {
-	rb := htmlBytes(reg, src, opts)
-	_, err := w.Write(rb.b)
-	putRenderBuf(rb)
-	return err
-}
-
-// HTMLTokens renders pre-computed tokens for src as self-contained HTML markup.
-func HTMLTokens(src string, tokens []limn.Token, opts HTMLOptions) string {
-	rb := htmlTokensBytes(src, tokens, opts)
-	out := string(rb.b)
-	putRenderBuf(rb)
-	return out
-}
-
-// WriteHTMLTokens writes pre-computed tokens for src as HTML markup to w.
-func WriteHTMLTokens(w io.Writer, src string, tokens []limn.Token, opts HTMLOptions) error {
-	rb := htmlTokensBytes(src, tokens, opts)
-	_, err := w.Write(rb.b)
-	putRenderBuf(rb)
-	return err
-}
-
 func putRenderBuf(rb *renderBuf) {
 	if cap(rb.b) > 256*1024 {
 		rb.b = make([]byte, 0, 4096)
@@ -95,216 +90,205 @@ func putRenderBuf(rb *renderBuf) {
 	renderPool.Put(rb)
 }
 
-type htmlOpenTag struct {
-	data [128]byte
-	len  uint8
+func (r *HTMLRenderer) highlightBuf(reg *limn.Registry, src, lang string) *renderBuf {
+	rb := renderPool.Get().(*renderBuf)
+	rb.b = rb.b[:0]
+	rb.toks = rb.toks[:0]
+	rb.toks = limn.TokenizeAppend(rb.toks, src, reg.Lookup(lang), reg)
+	rb.b = r.appendTokens(rb.b, src, rb.toks, lang)
+	return rb
 }
 
-func appendHTMLTokens(b []byte, src string, toks []limn.Token, opts HTMLOptions) []byte {
-	need := len(src)*3 + len(toks)*36 + 512
+func (r *HTMLRenderer) renderBuf(src string, tokens []limn.Token) *renderBuf {
+	rb := renderPool.Get().(*renderBuf)
+	rb.b = rb.b[:0]
+	rb.b = r.appendTokens(rb.b, src, tokens, "")
+	return rb
+}
+
+// Highlight tokenizes src using reg and returns HTML markup.
+func (r *HTMLRenderer) Highlight(reg *limn.Registry, src, lang string) string {
+	rb := r.highlightBuf(reg, src, lang)
+	out := string(rb.b)
+	putRenderBuf(rb)
+	return out
+}
+
+// WriteHighlight tokenizes src using reg and writes HTML markup to w.
+func (r *HTMLRenderer) WriteHighlight(w io.Writer, reg *limn.Registry, src, lang string) error {
+	rb := r.highlightBuf(reg, src, lang)
+	_, err := w.Write(rb.b)
+	putRenderBuf(rb)
+	return err
+}
+
+// Render formats pre-computed tokens for src as HTML markup.
+func (r *HTMLRenderer) Render(src string, tokens []limn.Token) string {
+	rb := r.renderBuf(src, tokens)
+	out := string(rb.b)
+	putRenderBuf(rb)
+	return out
+}
+
+// Write formats pre-computed tokens for src and writes HTML markup to w.
+func (r *HTMLRenderer) Write(w io.Writer, src string, tokens []limn.Token) error {
+	rb := r.renderBuf(src, tokens)
+	_, err := w.Write(rb.b)
+	putRenderBuf(rb)
+	return err
+}
+
+func (r *HTMLRenderer) appendTokens(b []byte, src string, toks []limn.Token, lang string) []byte {
+	need := len(src)*3 + len(toks)*36 + 256
 	if cap(b)-len(b) < need {
 		nb := make([]byte, len(b), len(b)+need)
 		copy(nb, b)
 		b = nb
 	}
-	lang := opts.Lang
-	if lang == "" {
-		lang = "plain"
-	}
-	prefix := opts.ClassPrefix
-	if prefix == "" {
-		prefix = "limn"
-	}
-	multiline := !opts.Inline && strings.IndexByte(src, '\n') >= 0
-	lineNumbers := !opts.HideLineNumbers
 
-	mode := "oneline"
-	tag := "div"
-	if opts.Inline {
-		mode = "inline"
-		tag = "code"
-	} else if multiline {
-		mode = "multiline"
-	}
-
-	var openTags [limn.KindCount]htmlOpenTag
-	var overflowTags [limn.KindCount]string
-	buildOpenTags(prefix, opts, &openTags, &overflowTags)
-
-	b = append(b, '<')
-	b = append(b, tag...)
-	b = append(b, ` class="`...)
-	b = append(b, prefix...)
-	b = append(b, ' ')
-	b = append(b, prefix...)
-	b = append(b, `-lang-`...)
-	b = appendEscapedAttr(b, lang)
-	b = append(b, ' ')
-	b = append(b, prefix...)
-	b = append(b, '-')
-	b = append(b, mode...)
-	b = append(b, `" data-lang="`...)
-	b = appendEscapedAttr(b, lang)
-	b = append(b, '"')
-	if !opts.Classes {
-		b = append(b, ` style="`...)
-		b = appendBlockStyle(b, opts, mode)
+	if r.wrapper != WrapperNone {
+		tag := "pre"
+		if r.wrapper == WrapperCode {
+			tag = "code"
+		}
+		b = append(b, '<')
+		b = append(b, tag...)
+		b = append(b, ` class="`...)
+		b = append(b, r.prefix...)
+		if lang != "" {
+			b = append(b, ' ')
+			b = append(b, r.prefix...)
+			b = append(b, "-lang-"...)
+			b = appendEscapedAttr(b, lang)
+		}
+		if r.lineNumbers {
+			b = append(b, ' ')
+			b = append(b, r.prefix...)
+			b = append(b, "-numbered"...)
+		}
 		b = append(b, '"')
-	}
-	b = append(b, '>')
+		if lang != "" {
+			b = append(b, ` data-lang="`...)
+			b = appendEscapedAttr(b, lang)
+			b = append(b, '"')
+		}
+		if r.blockStyle != "" {
+			b = append(b, ` style="`...)
+			b = append(b, r.blockStyle...)
+			b = append(b, '"')
+		}
+		b = append(b, '>')
 
-	if multiline {
-		if opts.Classes {
-			b = append(b, `<div class="`...)
-			b = append(b, prefix...)
-			b = append(b, `-scroll">`...)
-		} else {
-			b = append(b, `<div style="display:flex;overflow:auto">`...)
-		}
-		if lineNumbers {
-			lineCount := strings.Count(src, "\n") + 1
-			b = appendGutter(b, lineCount, prefix, opts)
-		}
-		if opts.Classes {
-			b = append(b, `<div class="`...)
-			b = append(b, prefix...)
-			b = append(b, `-code">`...)
-		} else {
-			b = append(b, `<div style="flex:1;outline:none">`...)
+		if r.wrapper == WrapperPre {
+			if r.lineNumbers {
+				lines := 1 + strings.Count(src, "\n")
+				b = r.appendGutter(b, lines)
+			}
+			b = append(b, "<code>"...)
 		}
 	}
 
 	for _, tok := range toks {
 		text := tok.Text(src)
-		if tok.Kind == limn.Plain {
+		open := r.openTags[tok.Kind]
+		if open == "" {
 			b = appendEscapedHTML(b, text)
-			continue
-		}
-		ot := &openTags[tok.Kind]
-		if ot.len > 0 {
-			b = append(b, ot.data[:ot.len]...)
-			b = appendEscapedHTML(b, text)
-			b = append(b, `</span>`...)
-			continue
-		}
-		if ov := overflowTags[tok.Kind]; ov != "" {
-			b = append(b, ov...)
-			b = appendEscapedHTML(b, text)
-			b = append(b, `</span>`...)
-			continue
-		}
-		b = appendEscapedHTML(b, text)
-	}
-
-	if multiline {
-		b = append(b, `</div></div>`...)
-	}
-	b = append(b, `</`...)
-	b = append(b, tag...)
-	b = append(b, '>')
-	return b
-}
-
-func buildOpenTags(prefix string, opts HTMLOptions, out *[limn.KindCount]htmlOpenTag, overflow *[limn.KindCount]string) {
-	var cols theme.Palette
-	if !opts.Classes && opts.Theme != nil {
-		cols = opts.Theme.Tokens
-	}
-
-	var tmp [160]byte
-	for k := limn.TokenKind(1); k < limn.TokenKind(limn.KindCount); k++ {
-		buf := tmp[:0]
-		if opts.Classes {
-			buf = append(buf, `<span class="`...)
-			buf = append(buf, prefix...)
-			buf = append(buf, '-')
-			buf = append(buf, k.String()...)
-			buf = append(buf, `">`...)
 		} else {
-			col := cols[k]
-			if col == "" && k != limn.Comment {
-				continue
-			}
-			buf = append(buf, `<span style="`...)
-			if col != "" {
-				buf = append(buf, `color:`...)
-				buf = append(buf, col...)
-				if k == limn.Comment {
-					buf = append(buf, `;font-style:italic`...)
-				}
-			} else {
-				buf = append(buf, `font-style:italic`...)
-			}
-			buf = append(buf, `">`...)
-		}
-		if len(buf) <= len(out[k].data) {
-			copy(out[k].data[:], buf)
-			out[k].len = uint8(len(buf))
-		} else {
-			overflow[k] = string(buf)
-		}
-	}
-}
-
-func appendBlockStyle(b []byte, opts HTMLOptions, mode string) []byte {
-	b = append(b, `white-space:pre;box-sizing:border-box;max-width:min(100%,100vw);font:`...)
-	b = append(b, defaultFont...)
-	b = append(b, `;line-height:1.5;`...)
-
-	if opts.Theme != nil {
-		if opts.Theme.Scheme != "" {
-			b = append(b, `color-scheme:`...)
-			b = append(b, string(opts.Theme.Scheme)...)
-			b = append(b, ';')
-		}
-		if opts.Theme.Bg != "" {
-			b = append(b, `background:`...)
-			b = append(b, opts.Theme.Bg...)
-			b = append(b, ';')
-		}
-		if opts.Theme.Fg != "" {
-			b = append(b, `color:`...)
-			b = append(b, opts.Theme.Fg...)
-			b = append(b, ';')
+			b = append(b, open...)
+			b = appendEscapedHTML(b, text)
+			b = append(b, "</span>"...)
 		}
 	}
 
-	switch mode {
-	case "inline":
-		b = append(b, `display:inline-block;margin:0;padding:2px 5px;border-radius:5px`...)
-	case "oneline":
-		b = append(b, `margin:10px 0;padding:12px 10px;border-radius:10px`...)
-	default:
-		b = append(b, `margin:10px 0;padding:20px 16px;border-radius:10px`...)
+	switch r.wrapper {
+	case WrapperPre:
+		b = append(b, "</code></pre>"...)
+	case WrapperCode:
+		b = append(b, "</code>"...)
+	case WrapperNone:
 	}
 	return b
 }
 
-func appendGutter(b []byte, lines int, prefix string, opts HTMLOptions) []byte {
-	b = append(b, `<div class="`...)
-	b = append(b, prefix...)
-	b = append(b, `-numbers"`...)
-	if !opts.Classes {
-		b = append(b, ` style="padding-left:5px;padding-right:12px;text-align:right;opacity:0.5;user-select:none;color:`...)
-		var col string
-		if opts.Theme != nil {
-			col = themeNumColor(opts.Theme)
-		}
-		if col != "" {
-			b = append(b, col...)
-		} else {
-			b = append(b, `inherit`...)
-		}
+func (r *HTMLRenderer) appendGutter(b []byte, lines int) []byte {
+	b = append(b, `<span class="`...)
+	b = append(b, r.prefix...)
+	b = append(b, `-numbers" aria-hidden="true"`...)
+	if r.gutterStyle != "" {
+		b = append(b, ` style="`...)
+		b = append(b, r.gutterStyle...)
 		b = append(b, '"')
 	}
 	b = append(b, '>')
 	for i := 1; i <= lines; i++ {
-		b = append(b, `<div>`...)
+		if i > 1 {
+			b = append(b, '\n')
+		}
 		b = strconv.AppendInt(b, int64(i), 10)
-		b = append(b, `</div>`...)
 	}
-	b = append(b, `</div>`...)
-	return b
+	return append(b, "</span>"...)
+}
+
+func buildOpenTags(dst *[limn.KindCount]string, prefix string, classes bool, th *theme.Theme) {
+	for k := limn.TokenKind(1); k < limn.TokenKind(limn.KindCount); k++ {
+		if classes {
+			dst[k] = `<span class="` + prefix + `-` + k.String() + `">`
+			continue
+		}
+		var col string
+		if th != nil {
+			col = th.Tokens[k]
+		}
+		if col == "" && k != limn.Comment {
+			continue
+		}
+		if col != "" && k == limn.Comment {
+			dst[k] = `<span style="color:` + col + `;font-style:italic">`
+		} else if col != "" {
+			dst[k] = `<span style="color:` + col + `">`
+		} else {
+			dst[k] = `<span style="font-style:italic">`
+		}
+	}
+}
+
+func buildBlockStyle(th *theme.Theme, wrapper HTMLWrapper, lineNumbers bool) string {
+	var b strings.Builder
+	add := func(decl string) {
+		if b.Len() > 0 {
+			b.WriteByte(';')
+		}
+		b.WriteString(decl)
+	}
+	if wrapper == WrapperPre {
+		if lineNumbers {
+			add("display:flex")
+		}
+		add("white-space:pre")
+		add("overflow:auto")
+	}
+	if th != nil {
+		if th.Scheme != "" {
+			add("color-scheme:" + string(th.Scheme))
+		}
+		if th.Bg != "" {
+			add("background:" + th.Bg)
+		}
+		if th.Fg != "" {
+			add("color:" + th.Fg)
+		}
+	}
+	return b.String()
+}
+
+func buildGutterStyle(th *theme.Theme) string {
+	s := "padding-right:1em;text-align:right;user-select:none"
+	if th != nil {
+		if col := themeNumColor(th); col != "" {
+			s += ";color:" + col
+		}
+	}
+	return s
 }
 
 // CSS generates stylesheet rules for th matching HTML rendered with Classes: true.

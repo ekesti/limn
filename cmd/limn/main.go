@@ -69,15 +69,20 @@ func main() {
 	}
 
 	if *htmlFlag {
-		err = render.WriteHTML(os.Stdout, reg, src, render.HTMLOptions{
-			Lang:            language,
-			Theme:           &th,
-			Classes:         *classesFlag,
-			Inline:          *inlineFlag,
-			HideLineNumbers: !*lineNums,
+		wrapper := render.WrapperPre
+		if *inlineFlag {
+			wrapper = render.WrapperCode
+		}
+		r := render.NewHTML(render.HTMLOptions{
+			Theme:       &th,
+			Classes:     *classesFlag,
+			Wrapper:     wrapper,
+			LineNumbers: *lineNums,
 		})
+		err = r.WriteHighlight(os.Stdout, reg, src, language)
 	} else {
-		err = render.WriteANSI(os.Stdout, reg, src, language, &th)
+		r := render.NewANSI(render.ANSIOptions{Theme: &th})
+		err = r.WriteHighlight(os.Stdout, reg, src, language)
 	}
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "limn: %v\n", err)

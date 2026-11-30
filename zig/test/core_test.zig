@@ -157,11 +157,11 @@ test "adversarial inputs preserve contiguous coverage across all 59 languages" {
 test "html render handles long class prefix without stack buffer overflow" {
     const alloc = std.testing.allocator;
     const long_prefix = "very_long_class_prefix_that_exceeds_stack_open_tag_buffer_capacity_64";
-    const out = try limn.render.html(alloc, limn.lang.all(), "const x = 1", .{
-        .lang = "js",
+    const r = limn.render.HtmlRenderer.init(.{
         .classes = true,
         .class_prefix = long_prefix,
     });
+    const out = try r.highlight(alloc, limn.lang.all(), "const x = 1", "js");
     defer alloc.free(out);
     try std.testing.expect(std.mem.indexOf(u8, out, "<span class=\"" ++ long_prefix ++ "-kwd\">const</span>") != null);
     try std.testing.expect(std.mem.indexOf(u8, out, "<span class=\"" ++ long_prefix ++ "-num\">1</span>") != null);

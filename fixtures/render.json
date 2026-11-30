@@ -1,11 +1,12 @@
 [
   {
-    "name": "html-tokyo-night",
+    "name": "html-tokyo-night-numbered",
     "op": "html",
     "lang": "go",
     "theme": "tokyo-night",
+    "lineNumbers": true,
     "src": "package main\n// <script>&\"\nfunc main() {}\n",
-    "want": "<div class=\"limn limn-lang-go limn-multiline\" data-lang=\"go\" style=\"white-space:pre;box-sizing:border-box;max-width:min(100%,100vw);font:normal 15px ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;line-height:1.5;color-scheme:dark;background:#1a1b26;color:#a9b1d6;margin:10px 0;padding:20px 16px;border-radius:10px\"><div style=\"display:flex;overflow:auto\"><div class=\"limn-numbers\" style=\"padding-left:5px;padding-right:12px;text-align:right;opacity:0.5;user-select:none;color:#51597d\"><div>1</div><div>2</div><div>3</div><div>4</div></div><div style=\"flex:1;outline:none\"><span style=\"color:#bb9af7\">package</span> main\n<span style=\"color:#51597d;font-style:italic\">// &lt;script&gt;&amp;\"</span>\n<span style=\"color:#bb9af7\">func</span> <span style=\"color:#7aa2f7\">main</span><span style=\"color:#737aa2\">()</span> <span style=\"color:#737aa2\">{}</span>\n</div></div></div>"
+    "want": "<pre class=\"limn limn-lang-go limn-numbered\" data-lang=\"go\" style=\"display:flex;white-space:pre;overflow:auto;color-scheme:dark;background:#1a1b26;color:#a9b1d6\"><span class=\"limn-numbers\" aria-hidden=\"true\" style=\"padding-right:1em;text-align:right;user-select:none;color:#51597d\">1\n2\n3\n4</span><code><span style=\"color:#bb9af7\">package</span> main\n<span style=\"color:#51597d;font-style:italic\">// &lt;script&gt;&amp;\"</span>\n<span style=\"color:#bb9af7\">func</span> <span style=\"color:#7aa2f7\">main</span><span style=\"color:#737aa2\">()</span> <span style=\"color:#737aa2\">{}</span>\n</code></pre>"
   },
   {
     "name": "html-classes",
@@ -15,17 +16,27 @@
     "src": "const x = 1\nlet y = 2",
     "classes": true,
     "classPrefix": "sh",
-    "want": "<div class=\"sh sh-lang-js sh-multiline\" data-lang=\"js\"><div class=\"sh-scroll\"><div class=\"sh-numbers\"><div>1</div><div>2</div></div><div class=\"sh-code\"><span class=\"sh-kwd\">const</span> x <span class=\"sh-oper\">=</span> <span class=\"sh-num\">1</span>\n<span class=\"sh-kwd\">let</span> y <span class=\"sh-oper\">=</span> <span class=\"sh-num\">2</span></div></div></div>"
+    "lineNumbers": true,
+    "want": "<pre class=\"sh sh-lang-js sh-numbered\" data-lang=\"js\"><span class=\"sh-numbers\" aria-hidden=\"true\">1\n2</span><code><span class=\"sh-kwd\">const</span> x <span class=\"sh-oper\">=</span> <span class=\"sh-num\">1</span>\n<span class=\"sh-kwd\">let</span> y <span class=\"sh-oper\">=</span> <span class=\"sh-num\">2</span></code></pre>"
   },
   {
-    "name": "html-inline",
+    "name": "html-code-wrapper",
     "op": "html",
     "lang": "go",
     "theme": "dark",
     "src": "x := 1",
-    "inline": true,
-    "lineNumbers": false,
-    "want": "<code class=\"limn limn-lang-go limn-inline\" data-lang=\"go\" style=\"white-space:pre;box-sizing:border-box;max-width:min(100%,100vw);font:normal 15px ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;line-height:1.5;color-scheme:dark;background:#1a1a1c;color:#f8f8f2;display:inline-block;margin:0;padding:2px 5px;border-radius:5px\">x <span style=\"color:#7d828b\">:</span><span style=\"color:#80c6ff\">=</span> <span style=\"color:#b581fd\">1</span></code>"
+    "wrapper": "code",
+    "want": "<code class=\"limn limn-lang-go\" data-lang=\"go\" style=\"color-scheme:dark;background:#1a1a1c;color:#f8f8f2\">x <span style=\"color:#7d828b\">:</span><span style=\"color:#80c6ff\">=</span> <span style=\"color:#b581fd\">1</span></code>"
+  },
+  {
+    "name": "html-none-wrapper",
+    "op": "html",
+    "lang": "js",
+    "theme": "",
+    "src": "const x = 1",
+    "classes": true,
+    "wrapper": "none",
+    "want": "<span class=\"limn-kwd\">const</span> x <span class=\"limn-oper\">=</span> <span class=\"limn-num\">1</span>"
   },
   {
     "name": "css-tokyo-night",
@@ -51,5 +62,14 @@
     "theme": "tokyo-night",
     "src": "const format = (x) => obj.return + 42;",
     "want": "\u001b[38;2;187;154;247mconst\u001b[0m \u001b[38;2;122;162;247mformat\u001b[0m \u001b[38;2;137;221;255m=\u001b[0m \u001b[38;2;115;122;162m(\u001b[0mx\u001b[38;2;115;122;162m)\u001b[0m \u001b[38;2;187;154;247m=>\u001b[0m obj\u001b[38;2;115;122;162m.\u001b[0mreturn \u001b[38;2;137;221;255m+\u001b[0m \u001b[38;2;255;158;100m42\u001b[0m\u001b[38;2;115;122;162m;\u001b[0m"
+  },
+  {
+    "name": "ansi-italic-comments",
+    "op": "ansi",
+    "lang": "js",
+    "theme": "tokyo-night",
+    "italicComments": true,
+    "src": "// hi\nconst x = 1",
+    "want": "\u001b[3;38;2;81;89;125m// hi\u001b[0m\n\u001b[38;2;187;154;247mconst\u001b[0m x \u001b[38;2;137;221;255m=\u001b[0m \u001b[38;2;255;158;100m1\u001b[0m"
   }
 ]

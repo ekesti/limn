@@ -1,2 +1,8 @@
-export { ansi, ansiTokens } from "./ansi.js";
-export { css, cssVars, html, htmlTokens, type HtmlOptions } from "./html.js";
+export { type AnsiOptions, AnsiRenderer } from "./ansi.js";
+export {
+  css,
+  cssVars,
+  type HtmlOptions,
+  HtmlRenderer,
+  type HtmlWrapper,
+} from "./html.js";

@@ -3,52 +3,77 @@ use std::io;
 use crate::theme::{Theme, parse_hex_rgb};
 use crate::{KIND_COUNT, Registry, Token, TokenKind, each_token};
 
-/// Tokenizes `src` using `reg` and highlights it with 24-bit ANSI truecolor
-/// escape sequences.
-#[must_use]
-pub fn ansi(reg: &Registry, src: &str, lang: &str, th: &Theme) -> String {
-    let (seq_buf, ranges) = build_ansi_seqs(th);
-    let mut out = String::with_capacity(src.len() * 4 + 64);
-    each_token(src, reg.lookup(lang), Some(reg), |tok| {
-        emit_ansi_token(&mut out, src, tok, &seq_buf, &ranges);
-    });
-    out
+/// Configuration for [`AnsiRenderer`].
+#[derive(Copy, Clone, Debug, Default)]
+pub struct AnsiOptions<'a> {
+    pub theme: Option<&'a Theme>,
+    pub italic_comments: bool,
 }
 
-/// Tokenizes `src` using `reg` and writes 24-bit ANSI truecolor output to `w`.
-pub fn write_ansi(
-    w: &mut impl io::Write,
-    reg: &Registry,
-    src: &str,
-    lang: &str,
-    th: &Theme,
-) -> io::Result<()> {
-    let rendered = ansi(reg, src, lang, th);
-    w.write_all(rendered.as_bytes())
+/// Reusable 24-bit ANSI truecolor renderer with precomputed escape sequences.
+#[derive(Clone, Debug)]
+pub struct AnsiRenderer {
+    seq_buf: String,
+    ranges: [(usize, usize); KIND_COUNT],
 }
 
-/// Renders pre-computed tokens for `src` with 24-bit ANSI truecolor escape
-/// sequences.
-#[must_use]
-pub fn ansi_tokens(src: &str, tokens: &[Token], th: &Theme) -> String {
-    let (seq_buf, ranges) = build_ansi_seqs(th);
-    let mut out = String::with_capacity(src.len() + tokens.len() * 20);
-    for &tok in tokens {
-        emit_ansi_token(&mut out, src, tok, &seq_buf, &ranges);
+impl AnsiRenderer {
+    /// Constructs a reusable `AnsiRenderer` from `opts`.
+    #[must_use]
+    pub fn new(opts: AnsiOptions<'_>) -> Self {
+        let (seq_buf, ranges) = build_ansi_seqs(opts.theme, opts.italic_comments);
+        Self { seq_buf, ranges }
     }
-    out
-}
 
-/// Writes pre-computed tokens for `src` with 24-bit ANSI escape sequences to
-/// `w`.
-pub fn write_ansi_tokens(
-    w: &mut impl io::Write,
-    src: &str,
-    tokens: &[Token],
-    th: &Theme,
-) -> io::Result<()> {
-    let rendered = ansi_tokens(src, tokens, th);
-    w.write_all(rendered.as_bytes())
+    /// Tokenizes `src` using `reg` and returns 24-bit ANSI truecolor output.
+    #[must_use]
+    pub fn highlight(&self, reg: &Registry, src: &str, lang: &str) -> String {
+        let mut out = String::with_capacity(src.len() * 4 + 64);
+        each_token(src, reg.lookup(lang), Some(reg), |tok| {
+            self.emit_token(&mut out, src, tok);
+        });
+        out
+    }
+
+    /// Tokenizes `src` using `reg` and writes 24-bit ANSI output to `w`.
+    pub fn write_highlight(
+        &self,
+        w: &mut impl io::Write,
+        reg: &Registry,
+        src: &str,
+        lang: &str,
+    ) -> io::Result<()> {
+        w.write_all(self.highlight(reg, src, lang).as_bytes())
+    }
+
+    /// Renders pre-computed tokens for `src` with 24-bit ANSI escape sequences.
+    #[must_use]
+    pub fn render(&self, src: &str, tokens: &[Token]) -> String {
+        let mut out = String::with_capacity(src.len() + tokens.len() * 20);
+        for &tok in tokens {
+            self.emit_token(&mut out, src, tok);
+        }
+        out
+    }
+
+    /// Writes pre-computed tokens for `src` with 24-bit ANSI escape sequences
+    /// to `w`.
+    pub fn write(&self, w: &mut impl io::Write, src: &str, tokens: &[Token]) -> io::Result<()> {
+        w.write_all(self.render(src, tokens).as_bytes())
+    }
+
+    #[inline]
+    fn emit_token(&self, out: &mut String, src: &str, tok: Token) {
+        let text = tok.text(src);
+        let (s, e) = self.ranges[tok.kind.index()];
+        if s == e {
+            out.push_str(text);
+        } else {
+            out.push_str(&self.seq_buf[s..e]);
+            out.push_str(text);
+            out.push_str("\x1b[0m");
+        }
+    }
 }
 
 fn push_u8_dec(out: &mut String, mut v: u8) {
@@ -65,42 +90,40 @@ fn push_u8_dec(out: &mut String, mut v: u8) {
     out.push_str(core::str::from_utf8(&buf[idx..]).unwrap());
 }
 
-fn build_ansi_seqs(th: &Theme) -> (String, [(usize, usize); KIND_COUNT]) {
-    let mut seq_buf = String::with_capacity(KIND_COUNT * 20);
+fn build_ansi_seqs(
+    th: Option<&Theme>,
+    italic_comments: bool,
+) -> (String, [(usize, usize); KIND_COUNT]) {
+    let mut seq_buf = String::with_capacity(KIND_COUNT * 24);
     let mut ranges = [(0usize, 0usize); KIND_COUNT];
     for kind in TokenKind::all_semantic() {
-        let col = th.tokens[kind.index()];
-        let rgb = col.rgb.or_else(|| parse_hex_rgb(col.hex));
-        if let Some(rgb) = rgb {
-            let start = seq_buf.len();
-            seq_buf.push_str("\x1b[38;2;");
-            push_u8_dec(&mut seq_buf, rgb.r);
-            seq_buf.push(';');
-            push_u8_dec(&mut seq_buf, rgb.g);
-            seq_buf.push(';');
-            push_u8_dec(&mut seq_buf, rgb.b);
-            seq_buf.push('m');
-            ranges[kind.index()] = (start, seq_buf.len());
+        let italic = italic_comments && kind == TokenKind::Comment;
+        let rgb = th.and_then(|t| {
+            let col = t.tokens[kind.index()];
+            col.rgb.or_else(|| parse_hex_rgb(col.hex))
+        });
+        let start = seq_buf.len();
+        match rgb {
+            Some(rgb) => {
+                if italic {
+                    seq_buf.push_str("\x1b[3;38;2;");
+                } else {
+                    seq_buf.push_str("\x1b[38;2;");
+                }
+                push_u8_dec(&mut seq_buf, rgb.r);
+                seq_buf.push(';');
+                push_u8_dec(&mut seq_buf, rgb.g);
+                seq_buf.push(';');
+                push_u8_dec(&mut seq_buf, rgb.b);
+                seq_buf.push('m');
+                ranges[kind.index()] = (start, seq_buf.len());
+            }
+            None if italic => {
+                seq_buf.push_str("\x1b[3m");
+                ranges[kind.index()] = (start, seq_buf.len());
+            }
+            None => {}
         }
     }
     (seq_buf, ranges)
-}
-
-#[inline]
-fn emit_ansi_token(
-    out: &mut String,
-    src: &str,
-    tok: Token,
-    seq_buf: &str,
-    ranges: &[(usize, usize); KIND_COUNT],
-) {
-    let text = tok.text(src);
-    let (s, e) = ranges[tok.kind.index()];
-    if s == e {
-        out.push_str(text);
-    } else {
-        out.push_str(&seq_buf[s..e]);
-        out.push_str(text);
-        out.push_str("\x1b[0m");
-    }
 }

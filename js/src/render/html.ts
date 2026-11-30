@@ -2,90 +2,122 @@ import { type Registry, tokenize } from "../engine.js";
 import type { Theme } from "../theme.js";
 import { KIND_COUNT, kindName, type Token, TokenKind } from "../token.js";
 
-const DEFAULT_FONT =
-  "normal 15px ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace";
+/** Outer element emitted by HtmlRenderer. */
+export type HtmlWrapper = "pre" | "code" | "none";
 
-/** Options configuring HTML rendering. */
+/** Options configuring an HtmlRenderer. */
 export interface HtmlOptions {
-  lang?: string;
   theme?: Theme;
   classes?: boolean;
   classPrefix?: string;
-  inline?: boolean;
-  hideLineNumbers?: boolean;
+  wrapper?: HtmlWrapper;
+  lineNumbers?: boolean;
 }
 
-/** Tokenizes src using reg and returns self-contained HTML markup. */
-export function html(
-  reg: Registry,
-  src: string,
-  opts: HtmlOptions = {},
-): string {
-  const lang = opts.lang ?? "";
-  const toks = tokenize(src, reg.lookup(lang), reg);
-  return htmlTokens(src, toks, opts);
-}
+/**
+ * Reusable HTML renderer with precomputed per-token open tags.
+ * Construct once per theme/style configuration and call highlight() or render().
+ */
+export class HtmlRenderer {
+  private readonly prefix: string;
+  private readonly wrapper: HtmlWrapper;
+  private readonly lineNumbers: boolean;
+  private readonly openTags: readonly string[];
+  private readonly blockStyle: string;
+  private readonly gutterStyle: string;
 
-/** Renders pre-computed tokens for src as self-contained HTML markup. */
-export function htmlTokens(
-  src: string,
-  tokens: readonly Token[],
-  opts: HtmlOptions = {},
-): string {
-  const lang = opts.lang && opts.lang !== "" ? opts.lang : "plain";
-  const prefix =
-    opts.classPrefix && opts.classPrefix !== "" ? opts.classPrefix : "limn";
-  const inline = Boolean(opts.inline);
-  const multiline = !inline && src.includes("\n");
-  const lineNumbers = !opts.hideLineNumbers;
-  const classes = Boolean(opts.classes);
+  constructor(opts: HtmlOptions = {}) {
+    const prefix =
+      opts.classPrefix && opts.classPrefix !== "" ? opts.classPrefix : "limn";
+    const classes = Boolean(opts.classes);
+    const wrapper: HtmlWrapper = opts.wrapper ?? "pre";
+    const lineNumbers = Boolean(opts.lineNumbers) && wrapper === "pre";
 
-  const mode = inline ? "inline" : multiline ? "multiline" : "oneline";
-  const tag = inline ? "code" : "div";
-
-  const openTags = buildOpenTags(prefix, classes, opts.theme);
-  const escLang = escapeAttr(lang);
-
-  let out = `<${tag} class="${prefix} ${prefix}-lang-${escLang} ${prefix}-${mode}" data-lang="${escLang}"`;
-  if (!classes) {
-    out += ` style="${buildBlockStyle(opts.theme, mode)}"`;
+    this.prefix = prefix;
+    this.wrapper = wrapper;
+    this.lineNumbers = lineNumbers;
+    this.openTags = buildOpenTags(prefix, classes, opts.theme);
+    this.blockStyle =
+      !classes && wrapper !== "none"
+        ? buildBlockStyle(opts.theme, wrapper, lineNumbers)
+        : "";
+    this.gutterStyle =
+      !classes && lineNumbers ? buildGutterStyle(opts.theme) : "";
   }
-  out += ">";
 
-  if (multiline) {
-    out += classes
-      ? `<div class="${prefix}-scroll">`
-      : '<div style="display:flex;overflow:auto">';
-    if (lineNumbers) {
-      let lines = 1;
-      let pos = 0;
-      while ((pos = src.indexOf("\n", pos)) >= 0) {
-        lines++;
-        pos++;
+  /** Tokenizes src using reg and returns HTML markup. */
+  highlight(reg: Registry, src: string, lang: string): string {
+    const toks = tokenize(src, reg.lookup(lang), reg);
+    return this.render(src, toks, lang);
+  }
+
+  /** Renders pre-computed tokens for src as HTML markup. */
+  render(src: string, tokens: readonly Token[], lang = ""): string {
+    let out = "";
+
+    if (this.wrapper !== "none") {
+      const tag = this.wrapper === "code" ? "code" : "pre";
+      out += `<${tag} class="${this.prefix}`;
+      if (lang !== "") {
+        out += ` ${this.prefix}-lang-${escapeAttr(lang)}`;
       }
-      out += buildGutter(lines, prefix, classes, opts.theme);
+      if (this.lineNumbers) {
+        out += ` ${this.prefix}-numbered`;
+      }
+      out += '"';
+      if (lang !== "") {
+        out += ` data-lang="${escapeAttr(lang)}"`;
+      }
+      if (this.blockStyle !== "") {
+        out += ` style="${this.blockStyle}"`;
+      }
+      out += ">";
+
+      if (this.wrapper === "pre") {
+        if (this.lineNumbers) {
+          let lines = 1;
+          let pos = 0;
+          while ((pos = src.indexOf("\n", pos)) >= 0) {
+            lines++;
+            pos++;
+          }
+          out += this.buildGutter(lines);
+        }
+        out += "<code>";
+      }
     }
-    out += classes
-      ? `<div class="${prefix}-code">`
-      : '<div style="flex:1;outline:none">';
+
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i]!;
+      const text = src.slice(tok.start, tok.end);
+      const open = this.openTags[tok.kind]!;
+      if (open === "") {
+        out += escapeHTML(text);
+      } else {
+        out += open + escapeHTML(text) + "</span>";
+      }
+    }
+
+    if (this.wrapper === "pre") {
+      out += "</code></pre>";
+    } else if (this.wrapper === "code") {
+      out += "</code>";
+    }
+    return out;
   }
 
-  for (let i = 0; i < tokens.length; i++) {
-    const tok = tokens[i];
-    const text = src.slice(tok.start, tok.end);
-    const open = openTags[tok.kind];
-    if (open === "") {
-      out += escapeHTML(text);
-    } else {
-      out += open + escapeHTML(text) + "</span>";
+  private buildGutter(lines: number): string {
+    let out = `<span class="${this.prefix}-numbers" aria-hidden="true"`;
+    if (this.gutterStyle !== "") {
+      out += ` style="${this.gutterStyle}"`;
     }
+    out += ">";
+    for (let i = 1; i <= lines; i++) {
+      if (i > 1) out += "\n";
+      out += String(i);
+    }
+    return out + "</span>";
   }
-
-  if (multiline) {
-    out += "</div></div>";
-  }
-  out += `</${tag}>`;
-  return out;
 }
 
 function buildOpenTags(
@@ -117,40 +149,31 @@ function buildOpenTags(
   return tags;
 }
 
-function buildBlockStyle(theme: Theme | undefined, mode: string): string {
-  let s = `white-space:pre;box-sizing:border-box;max-width:min(100%,100vw);font:${DEFAULT_FONT};line-height:1.5;`;
+function buildBlockStyle(
+  theme: Theme | undefined,
+  wrapper: HtmlWrapper,
+  lineNumbers: boolean,
+): string {
+  const parts: string[] = [];
+  if (wrapper === "pre") {
+    if (lineNumbers) parts.push("display:flex");
+    parts.push("white-space:pre", "overflow:auto");
+  }
   if (theme !== undefined) {
-    if (theme.scheme) s += `color-scheme:${theme.scheme};`;
-    if (theme.bg !== "") s += `background:${theme.bg};`;
-    if (theme.fg !== "") s += `color:${theme.fg};`;
+    if (theme.scheme) parts.push(`color-scheme:${theme.scheme}`);
+    if (theme.bg !== "") parts.push(`background:${theme.bg}`);
+    if (theme.fg !== "") parts.push(`color:${theme.fg}`);
   }
-  if (mode === "inline") {
-    return (
-      s + "display:inline-block;margin:0;padding:2px 5px;border-radius:5px"
-    );
-  }
-  if (mode === "oneline") {
-    return s + "margin:10px 0;padding:12px 10px;border-radius:10px";
-  }
-  return s + "margin:10px 0;padding:20px 16px;border-radius:10px";
+  return parts.join(";");
 }
 
-function buildGutter(
-  lines: number,
-  prefix: string,
-  classes: boolean,
-  theme: Theme | undefined,
-): string {
-  let out = `<div class="${prefix}-numbers"`;
-  if (!classes) {
-    const col = theme ? themeNumColor(theme) || "inherit" : "inherit";
-    out += ` style="padding-left:5px;padding-right:12px;text-align:right;opacity:0.5;user-select:none;color:${col}"`;
+function buildGutterStyle(theme: Theme | undefined): string {
+  let s = "padding-right:1em;text-align:right;user-select:none";
+  if (theme !== undefined) {
+    const col = themeNumColor(theme);
+    if (col !== "") s += `;color:${col}`;
   }
-  out += ">";
-  for (let i = 1; i <= lines; i++) {
-    out += `<div>${i}</div>`;
-  }
-  return out + "</div>";
+  return s;
 }
 
 function themeNumColor(theme: Theme): string {
@@ -159,7 +182,7 @@ function themeNumColor(theme: Theme): string {
     : (theme.tokens[TokenKind.Comment] ?? "");
 }
 
-/** Generates stylesheet rules for theme matching html(..., { classes: true }). */
+/** Generates stylesheet rules for theme matching HtmlRenderer with classes: true. */
 export function css(theme: Theme | undefined, prefix = ""): string {
   if (theme === undefined) {
     return "";

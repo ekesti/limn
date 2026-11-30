@@ -53,14 +53,14 @@ func main() {
 	detected := limn.Detect(src) // or limn.DetectIn(reg, src) for subset registries
 
 	// Inline-styled HTML and 24-bit ANSI output
-	html := render.HTML(reg, src, render.HTMLOptions{
-		Lang:  detected,
-		Theme: &theme.TokyoNight,
-	})
-	ansi := render.ANSI(reg, src, detected, &theme.TokyoNight)
+	htmlRenderer := render.NewHTML(render.HTMLOptions{Theme: &theme.TokyoNight})
+	html := htmlRenderer.Highlight(reg, src, detected)
+
+	ansiRenderer := render.NewANSI(render.ANSIOptions{Theme: &theme.TokyoNight})
+	ansi := ansiRenderer.Highlight(reg, src, detected)
 
 	// Class-based HTML paired with a generated stylesheet or CSS variables
-	classed := render.HTML(reg, src, render.HTMLOptions{Lang: detected, Classes: true})
+	classed := render.NewHTML(render.HTMLOptions{Classes: true}).Highlight(reg, src, detected)
 	sheet := render.CSS(&theme.TokyoNight, "limn")
 
 	// Direct zero-copy token streaming
@@ -86,16 +86,17 @@ fn main() {
     let reg = lang::all();
     let detected = limn::detect(src); // or limn::detect_in(reg, src)
 
-    let html = render::html(
-        reg,
-        src,
-        render::HtmlOptions {
-            lang: detected,
-            theme: Some(&theme::TOKYO_NIGHT),
-            ..Default::default()
-        },
-    );
-    let ansi = render::ansi(reg, src, detected, &theme::TOKYO_NIGHT);
+    let html_renderer = render::HtmlRenderer::new(render::HtmlOptions {
+        theme: Some(&theme::TOKYO_NIGHT),
+        ..Default::default()
+    });
+    let html = html_renderer.highlight(reg, src, detected);
+
+    let ansi_renderer = render::AnsiRenderer::new(render::AnsiOptions {
+        theme: Some(&theme::TOKYO_NIGHT),
+        ..Default::default()
+    });
+    let ansi = ansi_renderer.highlight(reg, src, detected);
 
     limn::each_token(src, reg.lookup(detected), Some(reg), |tok| {
         println!("{:?}: {:?}", tok.kind, &src[tok.start as usize..tok.end as usize]);
@@ -121,7 +122,7 @@ npm install limn-hl
 import { Registry, eachToken } from "limn-hl";
 import { detect, detectIn } from "limn-hl/detect";
 import { all, rs, ts } from "limn-hl/lang";
-import { ansi, cssVars, html } from "limn-hl/render";
+import { AnsiRenderer, cssVars, HtmlRenderer } from "limn-hl/render";
 import { githubDark, tokyoNight } from "limn-hl/theme";
 
 const src = `export const greet = (name: string) => \`hi \${name}\`;\n`;
@@ -129,13 +130,13 @@ const src = `export const greet = (name: string) => \`hi \${name}\`;\n`;
 // All 59 languages
 const reg = all();
 const detected = detect(src);
-const outHtml = html(reg, src, { lang: detected, theme: githubDark });
-const outAnsi = ansi(reg, src, detected, tokyoNight);
+const outHtml = new HtmlRenderer({ theme: githubDark }).highlight(reg, src, detected);
+const outAnsi = new AnsiRenderer({ theme: tokyoNight }).highlight(reg, src, detected);
 
 // Tree-shaken subset registry + scoped detection + CSS variables
 const subset = new Registry([ts(), rs()]);
-const scopedLang = detectIn(subset, src);
-const classed = html(subset, src, { lang: scopedLang, classes: true });
+const scopedLang = detectIn(src, subset);
+const classed = new HtmlRenderer({ classes: true }).highlight(subset, src, scopedLang);
 const vars = cssVars(githubDark, "limn");
 
 eachToken(src, subset.lookup(scopedLang), subset, (tok) => {
@@ -157,13 +158,12 @@ pub fn highlight(alloc: std.mem.Allocator, src: []const u8) !void {
     const reg = limn.lang.all();
     const detected = limn.detect(src); // or limn.detectIn(reg, src)
 
-    const html = try limn.render.html(alloc, reg, src, .{
-        .lang = detected,
-        .theme = &limn.theme.tokyo_night,
-    });
+    const html_r = limn.render.HtmlRenderer.init(.{ .theme = &limn.theme.tokyo_night });
+    const html = try html_r.highlight(alloc, reg, src, detected);
     defer alloc.free(html);
 
-    const ansi = try limn.render.ansi(alloc, reg, src, detected, &limn.theme.tokyo_night);
+    const ansi_r = limn.render.AnsiRenderer.init(.{ .theme = &limn.theme.tokyo_night });
+    const ansi = try ansi_r.highlight(alloc, reg, src, detected);
     defer alloc.free(ansi);
 }
 ```
@@ -225,10 +225,10 @@ limn -list-themes
 | Detect (scoped) | `limn.DetectIn` | `limn::detect_in` | `detectIn` (`limn-hl/detect`) | `limn.detectIn` | - |
 | Tokenize | `EachToken` / `Tokenize` | `each_token` / `tokenize` | `eachToken` / `tokenize` | `eachToken` / `tokenize` | `limn_each_token` / `limn_tokenize` |
 | Split lines | `SplitLines` | `split_lines` | `splitLines` | `splitLines` | - |
-| HTML | `render.HTML` | `render::html` | `html` (`limn-hl/render`) | `render.html` | `limn_render_html` |
-| ANSI (24-bit) | `render.ANSI` / `WriteANSI` | `render::ansi` / `write_ansi` | `ansi` (`limn-hl/render`) | `render.ansi` | `limn_render_ansi` |
+| HTML | `render.NewHTML` (`HTMLRenderer`) | `render::HtmlRenderer` | `HtmlRenderer` (`limn-hl/render`) | `render.HtmlRenderer` | `limn_render_html` |
+| ANSI (24-bit) | `render.NewANSI` (`ANSIRenderer`) | `render::AnsiRenderer` | `AnsiRenderer` (`limn-hl/render`) | `render.AnsiRenderer` | `limn_render_ansi` |
 
-HTML emits inline styles by default. Enable `Classes` / `classes` (default prefix `limn`) to emit class spans, and generate stylesheets with `CSS` / `css` or CSS custom properties with `CSSVars` / `css_vars` / `cssVars` for light/dark themes. Inline `<code>` mode and line-number toggles are also supported.
+`HtmlRenderer` and `AnsiRenderer` precompute token tags and escape sequences once and expose `.highlight(...)` (tokenize + render) and `.render(...)` (render existing tokens). HTML emits `<pre><code>` blocks with inline styles by default; set `Wrapper` / `wrapper` to `code` (inline `<code>`) or `none` (bare `<span>` spans), enable `LineNumbers` / `lineNumbers`, or switch to `Classes` / `classes` (default prefix `limn`) paired with `CSS` / `css` or `CSSVars` / `css_vars` / `cssVars`.
 
 Token CSS class suffixes (`--limn-*` / `.limn-*`):
 

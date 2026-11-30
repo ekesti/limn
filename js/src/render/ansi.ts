@@ -1,42 +1,52 @@
 import { type Registry, tokenize } from "../engine.js";
 import type { Theme } from "../theme.js";
-import { KIND_COUNT, type Token } from "../token.js";
+import { KIND_COUNT, type Token, TokenKind } from "../token.js";
 
-/** Tokenizes src using reg and highlights it with 24-bit ANSI truecolor escape sequences. */
-export function ansi(
-  reg: Registry,
-  src: string,
-  lang: string,
-  theme: Theme | undefined,
-): string {
-  const toks = tokenize(src, reg.lookup(lang), reg);
-  return ansiTokens(src, toks, theme);
+/** Options configuring an AnsiRenderer. */
+export interface AnsiOptions {
+  theme?: Theme;
+  italicComments?: boolean;
 }
 
-/** Renders pre-computed tokens for src with 24-bit ANSI escape sequences. */
-export function ansiTokens(
-  src: string,
-  tokens: readonly Token[],
-  theme: Theme | undefined,
-): string {
-  const seqs = new Array<string>(KIND_COUNT).fill("");
-  if (theme !== undefined) {
+/**
+ * Reusable 24-bit ANSI truecolor renderer with precomputed escape sequences.
+ * Construct once per theme configuration and call highlight() or render().
+ */
+export class AnsiRenderer {
+  private readonly seqs: readonly string[];
+
+  constructor(opts: AnsiOptions = {}) {
+    const seqs = new Array<string>(KIND_COUNT).fill("");
+    const cols = opts.theme?.tokens;
+    const italicComments = Boolean(opts.italicComments);
     for (let k = 1; k < KIND_COUNT; k++) {
-      seqs[k] = hexToANSI(theme.tokens[k] ?? "");
+      const italic = italicComments && k === TokenKind.Comment;
+      seqs[k] = formatANSI(cols?.[k] ?? "", italic);
     }
+    this.seqs = seqs;
   }
-  let out = "";
-  for (let i = 0; i < tokens.length; i++) {
-    const tok = tokens[i];
-    const seq = seqs[tok.kind];
-    const text = src.slice(tok.start, tok.end);
-    if (seq === "") {
-      out += text;
-    } else {
-      out += seq + text + "\x1b[0m";
+
+  /** Tokenizes src using reg and returns 24-bit ANSI truecolor output. */
+  highlight(reg: Registry, src: string, lang: string): string {
+    const toks = tokenize(src, reg.lookup(lang), reg);
+    return this.render(src, toks);
+  }
+
+  /** Renders pre-computed tokens for src with 24-bit ANSI escape sequences. */
+  render(src: string, tokens: readonly Token[]): string {
+    let out = "";
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i]!;
+      const seq = this.seqs[tok.kind]!;
+      const text = src.slice(tok.start, tok.end);
+      if (seq === "") {
+        out += text;
+      } else {
+        out += seq + text + "\x1b[0m";
+      }
     }
+    return out;
   }
-  return out;
 }
 
 function parseHexNibble(c: number): number {
@@ -53,9 +63,9 @@ function parseHexByte(hi: number, lo: number): number {
   return (a << 4) | b;
 }
 
-function hexToANSI(color: string): string {
+function formatANSI(color: string, italic: boolean): string {
   if (color.length === 0 || color.charCodeAt(0) !== 35) {
-    return "";
+    return italic ? "\x1b[3m" : "";
   }
   const hexLen = color.length - 1;
   let r: number;
@@ -65,7 +75,7 @@ function hexToANSI(color: string): string {
     const r0 = parseHexNibble(color.charCodeAt(1));
     const g0 = parseHexNibble(color.charCodeAt(2));
     const b0 = parseHexNibble(color.charCodeAt(3));
-    if (r0 < 0 || g0 < 0 || b0 < 0) return "";
+    if (r0 < 0 || g0 < 0 || b0 < 0) return italic ? "\x1b[3m" : "";
     r = r0 * 17;
     g = g0 * 17;
     b = b0 * 17;
@@ -73,9 +83,11 @@ function hexToANSI(color: string): string {
     r = parseHexByte(color.charCodeAt(1), color.charCodeAt(2));
     g = parseHexByte(color.charCodeAt(3), color.charCodeAt(4));
     b = parseHexByte(color.charCodeAt(5), color.charCodeAt(6));
-    if (r < 0 || g < 0 || b < 0) return "";
+    if (r < 0 || g < 0 || b < 0) return italic ? "\x1b[3m" : "";
   } else {
-    return "";
+    return italic ? "\x1b[3m" : "";
   }
-  return `\x1b[38;2;${r};${g};${b}m`;
+  return italic
+    ? `\x1b[3;38;2;${r};${g};${b}m`
+    : `\x1b[38;2;${r};${g};${b}m`;
 }

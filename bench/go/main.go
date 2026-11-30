@@ -113,12 +113,11 @@ func main() {
 			tokBuf = limn.TokenizeAppend(tokBuf[:0], src, g, reg)
 			blackBoxInt(len(tokBuf))
 		})
+		htmlRenderer := render.NewHTML(render.HTMLOptions{
+			Theme: &theme.TokyoNight,
+		})
 		limnHTML := measure("limn_html/"+f.label, n, func() {
-			out := render.HTML(reg, src, render.HTMLOptions{
-				Lang:            f.limnLang,
-				Theme:           &theme.TokyoNight,
-				HideLineNumbers: true,
-			})
+			out := htmlRenderer.Highlight(reg, src, f.limnLang)
 			blackBoxInt(len(out))
 		})
 		chromaHTML := measure("chroma_html/"+f.label, n, func() {

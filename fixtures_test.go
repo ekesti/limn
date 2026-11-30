@@ -33,16 +33,17 @@ type fixtureDetectCase struct {
 }
 
 type fixtureRenderCase struct {
-	Name        string `json:"name"`
-	Op          string `json:"op"`
-	Lang        string `json:"lang"`
-	Theme       string `json:"theme"`
-	Src         string `json:"src"`
-	Classes     bool   `json:"classes,omitempty"`
-	ClassPrefix string `json:"classPrefix,omitempty"`
-	Inline      bool   `json:"inline,omitempty"`
-	LineNumbers *bool  `json:"lineNumbers,omitempty"`
-	Want        string `json:"want"`
+	Name           string `json:"name"`
+	Op             string `json:"op"`
+	Lang           string `json:"lang"`
+	Theme          string `json:"theme"`
+	Src            string `json:"src"`
+	Classes        bool   `json:"classes,omitempty"`
+	ClassPrefix    string `json:"classPrefix,omitempty"`
+	Wrapper        string `json:"wrapper,omitempty"`
+	LineNumbers    bool   `json:"lineNumbers,omitempty"`
+	ItalicComments bool   `json:"italicComments,omitempty"`
+	Want           string `json:"want"`
 }
 
 func TestFixtureTokens(t *testing.T) {
@@ -142,16 +143,31 @@ func TestFixtureRender(t *testing.T) {
 			var got string
 			switch rc.Op {
 			case "html":
-				got = render.HTML(reg, rc.Src, render.HTMLOptions{
-					Lang:            rc.Lang,
-					Theme:           thPtr,
-					Classes:         rc.Classes,
-					ClassPrefix:     rc.ClassPrefix,
-					Inline:          rc.Inline,
-					HideLineNumbers: rc.LineNumbers != nil && !*rc.LineNumbers,
+				wrapper := render.WrapperPre
+				switch rc.Wrapper {
+				case "", "pre":
+					wrapper = render.WrapperPre
+				case "code":
+					wrapper = render.WrapperCode
+				case "none":
+					wrapper = render.WrapperNone
+				default:
+					t.Fatalf("unknown wrapper %q", rc.Wrapper)
+				}
+				r := render.NewHTML(render.HTMLOptions{
+					Theme:       thPtr,
+					Classes:     rc.Classes,
+					ClassPrefix: rc.ClassPrefix,
+					Wrapper:     wrapper,
+					LineNumbers: rc.LineNumbers,
 				})
+				got = r.Highlight(reg, rc.Src, rc.Lang)
 			case "ansi":
-				got = render.ANSI(reg, rc.Src, rc.Lang, thPtr)
+				r := render.NewANSI(render.ANSIOptions{
+					Theme:          thPtr,
+					ItalicComments: rc.ItalicComments,
+				})
+				got = r.Highlight(reg, rc.Src, rc.Lang)
 			case "css":
 				got = render.CSS(thPtr, rc.ClassPrefix)
 			case "css_vars":

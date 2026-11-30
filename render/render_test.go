@@ -15,94 +15,107 @@ func TestHTMLRendering(t *testing.T) {
 	reg := lang.All()
 	src := "package main\n// <script>&\"\nfunc main() {}\n"
 
-	// Inline theme with line numbers.
-	html := render.HTML(reg, src, render.HTMLOptions{
-		Lang:  "go",
-		Theme: &theme.TokyoNight,
+	// Semantic <pre><code> with line numbers.
+	numbered := render.NewHTML(render.HTMLOptions{
+		Theme:       &theme.TokyoNight,
+		LineNumbers: true,
 	})
+	html := numbered.Highlight(reg, src, "go")
 	for _, want := range []string{
-		`class="limn limn-lang-go limn-multiline"`,
-		`data-lang="go"`,
-		`limn-numbers`,
-		`<div>1</div><div>2</div><div>3</div><div>4</div>`,
+		`<pre class="limn limn-lang-go limn-numbered" data-lang="go"`,
+		`<span class="limn-numbers" aria-hidden="true"`,
+		`>1` + "\n2\n3\n4</span><code>",
 		`&lt;script&gt;&amp;"`,
 		`font-style:italic`,
 		`color:#bb9af7`,
+		`</code></pre>`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("HTML missing %q\ngot:\n%s", want, html)
 		}
 	}
 
-	// Pre-tokenized rendering matches full HTML rendering.
+	// Pre-tokenized rendering matches Highlight when wrapper is None.
+	bare := render.NewHTML(render.HTMLOptions{
+		Theme:   &theme.TokyoNight,
+		Wrapper: render.WrapperNone,
+	})
 	toks := reg.Tokenize(src, "go")
-	if got := render.HTMLTokens(src, toks, render.HTMLOptions{Lang: "go", Theme: &theme.TokyoNight}); got != html {
-		t.Errorf("HTMLTokens mismatch")
+	if got, want := bare.Render(src, toks), bare.Highlight(reg, src, "go"); got != want {
+		t.Errorf("Render vs Highlight mismatch:\ngot:\n%s\nwant:\n%s", got, want)
+	}
+	if strings.Contains(bare.Render(src, toks), "<pre") || strings.Contains(bare.Render(src, toks), "<code") {
+		t.Errorf("WrapperNone should not emit outer wrapper: %s", bare.Render(src, toks))
 	}
 
 	// Classes mode must emit zero style attributes.
-	clsHTML := render.HTML(reg, "const x = 1\nlet y = 2", render.HTMLOptions{
-		Lang:        "js",
+	cls := render.NewHTML(render.HTMLOptions{
 		Classes:     true,
 		ClassPrefix: "sh",
+		LineNumbers: true,
 	})
+	clsHTML := cls.Highlight(reg, "const x = 1\nlet y = 2", "js")
 	if strings.Contains(clsHTML, "style=") {
 		t.Errorf("classes mode should not emit style=: %s", clsHTML)
 	}
-	if !strings.Contains(clsHTML, `class="sh sh-lang-js sh-multiline"`) || !strings.Contains(clsHTML, `class="sh-kwd"`) {
+	if !strings.Contains(clsHTML, `<pre class="sh sh-lang-js sh-numbered" data-lang="js">`) || !strings.Contains(clsHTML, `class="sh-kwd"`) {
 		t.Errorf("unexpected class output: %s", clsHTML)
 	}
 
-	// Inline mode without line numbers.
-	inlineHTML := render.HTML(reg, "x := 1", render.HTMLOptions{
-		Lang:            "go",
-		Theme:           &theme.Dark,
-		Inline:          true,
-		HideLineNumbers: true,
+	// Inline code wrapper.
+	inline := render.NewHTML(render.HTMLOptions{
+		Theme:   &theme.Dark,
+		Wrapper: render.WrapperCode,
 	})
-	if !strings.HasPrefix(inlineHTML, "<code ") || !strings.Contains(inlineHTML, "background:#1a1a1c") {
+	inlineHTML := inline.Highlight(reg, "x := 1", "go")
+	if !strings.HasPrefix(inlineHTML, "<code ") || !strings.HasSuffix(inlineHTML, "</code>") || !strings.Contains(inlineHTML, "background:#1a1a1c") {
 		t.Errorf("unexpected inline HTML: %s", inlineHTML)
 	}
 
 	var buf bytes.Buffer
-	if err := render.WriteHTML(&buf, reg, "const x = 1", render.HTMLOptions{Lang: "js", Theme: &theme.Dark}); err != nil {
-		t.Fatalf("WriteHTML error: %v", err)
+	w := render.NewHTML(render.HTMLOptions{Theme: &theme.Dark})
+	if err := w.WriteHighlight(&buf, reg, "const x = 1", "js"); err != nil {
+		t.Fatalf("WriteHighlight error: %v", err)
 	}
 	if !strings.Contains(buf.String(), "const") {
-		t.Fatalf("unexpected WriteHTML output: %s", buf.String())
+		t.Fatalf("unexpected WriteHighlight output: %s", buf.String())
 	}
 }
 
 func TestANSIRendering(t *testing.T) {
 	reg := lang.All()
-	src := `const x = 42`
+	src := `const x = 42 // note`
 
-	ansi := render.ANSI(reg, src, "js", &theme.TokyoNight)
+	r := render.NewANSI(render.ANSIOptions{Theme: &theme.TokyoNight})
+	ansi := r.Highlight(reg, src, "js")
 	if !strings.Contains(ansi, "\x1b[38;2;") || !strings.Contains(ansi, "\x1b[0m") {
 		t.Fatalf("expected 24-bit ANSI escape sequences, got %q", ansi)
 	}
 
 	toks := reg.Tokenize(src, "js")
-	if got := render.ANSITokens(src, toks, &theme.TokyoNight); got != ansi {
-		t.Fatalf("ANSITokens mismatch")
+	if got := r.Render(src, toks); got != ansi {
+		t.Fatalf("Render mismatch")
+	}
+
+	// Italic comments option.
+	italic := render.NewANSI(render.ANSIOptions{Theme: &theme.TokyoNight, ItalicComments: true})
+	if got := italic.Highlight(reg, src, "js"); !strings.Contains(got, "\x1b[3;38;2;81;89;125m// note\x1b[0m") {
+		t.Fatalf("expected italic comment sequence, got %q", got)
 	}
 
 	// Short hex #rgb works too.
-	shortAnsi := render.ANSI(reg, src, "js", &theme.Default)
-	if !strings.Contains(shortAnsi, "\x1b[38;2;238;17;102mconst\x1b[0m") {
-		t.Fatalf("unexpected short hex ANSI: %q", shortAnsi)
+	short := render.NewANSI(render.ANSIOptions{Theme: &theme.Default})
+	if got := short.Highlight(reg, "const x = 42", "js"); !strings.Contains(got, "\x1b[38;2;238;17;102mconst\x1b[0m") {
+		t.Fatalf("unexpected short hex ANSI: %q", got)
 	}
 
 	// Non-hex theme leaves tokens uncolored without broken escapes.
-	plainAnsi := render.ANSI(reg, src, "js", &theme.Theme{
-		Tokens: theme.Palette{limn.Keyword: "invalid"},
+	plain := render.NewANSI(render.ANSIOptions{
+		Theme: &theme.Theme{Tokens: theme.Palette{limn.Keyword: "invalid"}},
 	})
-	if plainAnsi != src {
-		t.Fatalf("expected uncolored output for non-hex theme, got %q", plainAnsi)
+	if got := plain.Highlight(reg, "const x = 42", "js"); got != "const x = 42" {
+		t.Fatalf("expected uncolored output for non-hex theme, got %q", got)
 	}
-
-	// Unused limn import check when using Tokenize directly.
-	_ = limn.Plain
 }
 
 func TestCSS(t *testing.T) {
@@ -159,23 +172,22 @@ func TestCSSVars(t *testing.T) {
 
 func BenchmarkHTML(b *testing.B) {
 	reg := lang.All()
+	r := render.NewHTML(render.HTMLOptions{Theme: &theme.TokyoNight})
 	src := strings.Repeat("package main\n// comment TODO fix\nfunc add(a, b int) int { return a + b }\n", 20)
 	b.SetBytes(int64(len(src)))
 	b.ReportAllocs()
 	for b.Loop() {
-		_ = render.HTML(reg, src, render.HTMLOptions{
-			Lang:  "go",
-			Theme: &theme.TokyoNight,
-		})
+		_ = r.Highlight(reg, src, "go")
 	}
 }
 
 func BenchmarkANSI(b *testing.B) {
 	reg := lang.All()
+	r := render.NewANSI(render.ANSIOptions{Theme: &theme.TokyoNight})
 	src := strings.Repeat("package main\n// comment TODO fix\nfunc add(a, b int) int { return a + b }\n", 20)
 	b.SetBytes(int64(len(src)))
 	b.ReportAllocs()
 	for b.Loop() {
-		_ = render.ANSI(reg, src, "go", &theme.TokyoNight)
+		_ = r.Highlight(reg, src, "go")
 	}
 }

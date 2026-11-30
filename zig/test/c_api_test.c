@@ -82,7 +82,7 @@ int main(void) {
   limn_string html_default = limn_render_html("x := 1", 6, NULL);
   assert(html_default.ptr != NULL);
   assert(strlen(html_default.ptr) == html_default.len);
-  assert(strstr(html_default.ptr, "limn-lang-plain") != NULL);
+  assert(strncmp(html_default.ptr, "<pre class=\"limn\"", 17) == 0);
   limn_string_free(html_default);
 
   limn_html_options opts = {0};
@@ -90,8 +90,7 @@ int main(void) {
   opts.lang_len = 2;
   opts.theme = "tokyo-night";
   opts.theme_len = 11;
-  opts.inline_code = true;
-  opts.hide_line_numbers = true;
+  opts.wrapper = LIMN_HTML_CODE;
   limn_string html_inline = limn_render_html("x := 1", 6, &opts);
   assert(html_inline.ptr != NULL);
   assert(strncmp(html_inline.ptr, "<code ", 6) == 0);

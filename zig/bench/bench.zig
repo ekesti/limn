@@ -142,14 +142,22 @@ pub fn main(init: std.process.Init) !void {
         alloc: std.mem.Allocator,
         reg: *const limn.Registry,
         src: []const u8,
+        ansi_r: limn.render.AnsiRenderer,
+        html_r: limn.render.HtmlRenderer,
     };
-    const rctx: RenderCtx = .{ .alloc = alloc, .reg = reg, .src = render_src };
+    const rctx: RenderCtx = .{
+        .alloc = alloc,
+        .reg = reg,
+        .src = render_src,
+        .ansi_r = limn.render.AnsiRenderer.init(.{ .theme = &limn.theme.tokyo_night }),
+        .html_r = limn.render.HtmlRenderer.init(.{ .theme = &limn.theme.tokyo_night }),
+    };
 
     try measure(out, io, "render::ansi/go", render_src.len, 5_000, rctx, struct {
         fn run(c: RenderCtx) void {
             var s = c.src;
             std.mem.doNotOptimizeAway(&s);
-            const res = limn.render.ansi(c.alloc, c.reg, s, "go", &limn.theme.tokyo_night) catch unreachable;
+            const res = c.ansi_r.highlight(c.alloc, c.reg, s, "go") catch unreachable;
             std.mem.doNotOptimizeAway(&res);
             c.alloc.free(res);
         }
@@ -159,10 +167,7 @@ pub fn main(init: std.process.Init) !void {
         fn run(c: RenderCtx) void {
             var s = c.src;
             std.mem.doNotOptimizeAway(&s);
-            const res = limn.render.html(c.alloc, c.reg, s, .{
-                .lang = "go",
-                .theme = &limn.theme.tokyo_night,
-            }) catch unreachable;
+            const res = c.html_r.highlight(c.alloc, c.reg, s, "go") catch unreachable;
             std.mem.doNotOptimizeAway(&res);
             c.alloc.free(res);
         }

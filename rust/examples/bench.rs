@@ -1,8 +1,8 @@
 use std::hint::black_box;
 use std::time::Instant;
 
-use limn::render::HtmlOptions;
-use limn::{detect, each_token, lang, render, theme, tokenize_into};
+use limn::render::{AnsiOptions, AnsiRenderer, HtmlOptions, HtmlRenderer};
+use limn::{detect, each_token, lang, theme, tokenize_into};
 
 fn measure(name: &str, bytes_per_iter: usize, iters: usize, mut f: impl FnMut()) {
     // Warmup
@@ -59,23 +59,18 @@ fn main() {
 
     let render_src =
         "package main\n// comment TODO fix\nfunc add(a, b int) int { return a + b }\n".repeat(20);
+    let ansi_renderer = AnsiRenderer::new(AnsiOptions {
+        theme: Some(&theme::TOKYO_NIGHT),
+        ..AnsiOptions::default()
+    });
     measure("render::ansi/go", render_src.len(), 5_000, || {
-        black_box(render::ansi(
-            reg,
-            black_box(&render_src),
-            "go",
-            &theme::TOKYO_NIGHT,
-        ));
+        black_box(ansi_renderer.highlight(reg, black_box(&render_src), "go"));
+    });
+    let html_renderer = HtmlRenderer::new(HtmlOptions {
+        theme: Some(&theme::TOKYO_NIGHT),
+        ..HtmlOptions::default()
     });
     measure("render::html/go", render_src.len(), 5_000, || {
-        black_box(render::html(
-            reg,
-            black_box(&render_src),
-            HtmlOptions {
-                lang: "go",
-                theme: Some(&theme::TOKYO_NIGHT),
-                ..HtmlOptions::default()
-            },
-        ));
+        black_box(html_renderer.highlight(reg, black_box(&render_src), "go"));
     });
 }

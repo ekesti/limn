@@ -5,7 +5,13 @@ import { fileURLToPath } from "node:url";
 import { detect } from "../src/detect.js";
 import { KIND_COUNT, kindName, TokenKind } from "../src/index.js";
 import { all } from "../src/lang.js";
-import { ansi, css, cssVars, html } from "../src/render/index.js";
+import {
+  AnsiRenderer,
+  css,
+  cssVars,
+  HtmlRenderer,
+  type HtmlWrapper,
+} from "../src/render/index.js";
 import {
   byName,
   defaultTheme,
@@ -38,8 +44,9 @@ interface RenderFixture {
   src?: string;
   classes?: boolean;
   classPrefix?: string;
-  inline?: boolean;
+  wrapper?: HtmlWrapper;
   lineNumbers?: boolean;
+  italicComments?: boolean;
   want: string;
 }
 
@@ -125,19 +132,25 @@ describe("golden fixtures", () => {
 
       let got: string;
       switch (rc.op) {
-        case "html":
-          got = html(reg, src, {
-            lang,
+        case "html": {
+          const r = new HtmlRenderer({
             theme: th,
             classes: rc.classes ?? false,
             classPrefix,
-            inline: rc.inline ?? false,
-            hideLineNumbers: rc.lineNumbers === false,
+            wrapper: rc.wrapper ?? "pre",
+            lineNumbers: rc.lineNumbers ?? false,
           });
+          got = r.highlight(reg, src, lang);
           break;
-        case "ansi":
-          got = ansi(reg, src, lang, th!);
+        }
+        case "ansi": {
+          const r = new AnsiRenderer({
+            theme: th,
+            italicComments: rc.italicComments ?? false,
+          });
+          got = r.highlight(reg, src, lang);
           break;
+        }
         case "css":
           got = css(th!, classPrefix);
           break;

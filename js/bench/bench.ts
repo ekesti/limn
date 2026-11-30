@@ -1,7 +1,7 @@
 import { detect } from "../src/detect.js";
 import { eachToken, type Token, tokenizeInto } from "../src/index.js";
 import { all } from "../src/lang.js";
-import { ansi, html } from "../src/render/index.js";
+import { AnsiRenderer, HtmlRenderer } from "../src/render/index.js";
 import { tokyoNight } from "../src/theme.js";
 
 let sink = 0;
@@ -121,16 +121,13 @@ function main(): void {
       20,
     );
   const renderBytes = encoder.encode(renderSrc).length;
+  const ansiRenderer = new AnsiRenderer({ theme: tokyoNight });
   measure("render.ansi/go", renderBytes, 5_000, () => {
-    blackBox(ansi(reg, renderSrc, "go", tokyoNight));
+    blackBox(ansiRenderer.highlight(reg, renderSrc, "go"));
   });
+  const htmlRenderer = new HtmlRenderer({ theme: tokyoNight });
   measure("render.html/go", renderBytes, 5_000, () => {
-    blackBox(
-      html(reg, renderSrc, {
-        lang: "go",
-        theme: tokyoNight,
-      }),
-    );
+    blackBox(htmlRenderer.highlight(reg, renderSrc, "go"));
   });
 
   if (sink === Number.MAX_SAFE_INTEGER) {

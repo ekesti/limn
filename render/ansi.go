@@ -8,79 +8,97 @@ import (
 	"github.com/ekesti/limn/theme"
 )
 
-func ansiBytes(reg *limn.Registry, src, lang string, th *theme.Theme) *renderBuf {
+// ANSIOptions configures an ANSIRenderer.
+type ANSIOptions struct {
+	Theme          *theme.Theme
+	ItalicComments bool
+}
+
+// ANSIRenderer formats syntax tokens or source code with 24-bit ANSI truecolor escapes.
+// It precomputes per-token escape sequences once and is safe for concurrent use.
+type ANSIRenderer struct {
+	seqs [limn.KindCount]string
+}
+
+// NewANSI constructs a reusable ANSIRenderer from opts.
+func NewANSI(opts ANSIOptions) *ANSIRenderer {
+	r := &ANSIRenderer{}
+	var buf [32]byte
+	for k := limn.TokenKind(1); k < limn.TokenKind(limn.KindCount); k++ {
+		italic := opts.ItalicComments && k == limn.Comment
+		var col string
+		if opts.Theme != nil {
+			col = opts.Theme.Tokens[k]
+		}
+		n := formatANSI(buf[:0], col, italic)
+		if n > 0 {
+			r.seqs[k] = string(buf[:n])
+		}
+	}
+	return r
+}
+
+func (r *ANSIRenderer) highlightBuf(reg *limn.Registry, src, lang string) *renderBuf {
 	rb := renderPool.Get().(*renderBuf)
 	rb.b = rb.b[:0]
 	rb.toks = rb.toks[:0]
 	rb.toks = limn.TokenizeAppend(rb.toks, src, reg.Lookup(lang), reg)
-	rb.b = appendANSITokens(rb.b, src, rb.toks, th)
+	rb.b = r.appendTokens(rb.b, src, rb.toks)
 	return rb
 }
 
-func ansiTokensBytes(src string, tokens []limn.Token, th *theme.Theme) *renderBuf {
+func (r *ANSIRenderer) renderBuf(src string, tokens []limn.Token) *renderBuf {
 	rb := renderPool.Get().(*renderBuf)
 	rb.b = rb.b[:0]
-	rb.b = appendANSITokens(rb.b, src, tokens, th)
+	rb.b = r.appendTokens(rb.b, src, tokens)
 	return rb
 }
 
-// ANSI tokenizes src using reg and highlights it with 24-bit ANSI truecolor escape sequences.
-func ANSI(reg *limn.Registry, src, lang string, th *theme.Theme) string {
-	rb := ansiBytes(reg, src, lang, th)
+// Highlight tokenizes src using reg and returns 24-bit ANSI truecolor output.
+func (r *ANSIRenderer) Highlight(reg *limn.Registry, src, lang string) string {
+	rb := r.highlightBuf(reg, src, lang)
 	out := string(rb.b)
 	putRenderBuf(rb)
 	return out
 }
 
-// WriteANSI tokenizes src using reg and writes 24-bit ANSI truecolor output to w.
-// Non-hex colors leave tokens uncolored.
-func WriteANSI(w io.Writer, reg *limn.Registry, src, lang string, th *theme.Theme) error {
-	rb := ansiBytes(reg, src, lang, th)
+// WriteHighlight tokenizes src using reg and writes 24-bit ANSI truecolor output to w.
+func (r *ANSIRenderer) WriteHighlight(w io.Writer, reg *limn.Registry, src, lang string) error {
+	rb := r.highlightBuf(reg, src, lang)
 	_, err := w.Write(rb.b)
 	putRenderBuf(rb)
 	return err
 }
 
-// ANSITokens renders pre-computed tokens for src with 24-bit ANSI escape sequences.
-func ANSITokens(src string, tokens []limn.Token, th *theme.Theme) string {
-	rb := ansiTokensBytes(src, tokens, th)
+// Render formats pre-computed tokens for src with 24-bit ANSI escape sequences.
+func (r *ANSIRenderer) Render(src string, tokens []limn.Token) string {
+	rb := r.renderBuf(src, tokens)
 	out := string(rb.b)
 	putRenderBuf(rb)
 	return out
 }
 
-// WriteANSITokens writes pre-computed tokens for src with 24-bit ANSI escape sequences to w.
-func WriteANSITokens(w io.Writer, src string, tokens []limn.Token, th *theme.Theme) error {
-	rb := ansiTokensBytes(src, tokens, th)
+// Write formats pre-computed tokens for src and writes 24-bit ANSI output to w.
+func (r *ANSIRenderer) Write(w io.Writer, src string, tokens []limn.Token) error {
+	rb := r.renderBuf(src, tokens)
 	_, err := w.Write(rb.b)
 	putRenderBuf(rb)
 	return err
 }
 
-func appendANSITokens(b []byte, src string, toks []limn.Token, th *theme.Theme) []byte {
+func (r *ANSIRenderer) appendTokens(b []byte, src string, toks []limn.Token) []byte {
 	need := len(src) + len(toks)*20
 	if cap(b)-len(b) < need {
 		nb := make([]byte, len(b), len(b)+need)
 		copy(nb, b)
 		b = nb
 	}
-	type ansiSeq struct {
-		data [20]byte
-		len  uint8
-	}
-	var seqs [limn.KindCount]ansiSeq
-	if th != nil {
-		for k := limn.TokenKind(1); k < limn.TokenKind(limn.KindCount); k++ {
-			seqs[k].len = appendHexANSI(seqs[k].data[:0], th.Tokens[k])
-		}
-	}
-
 	for _, tok := range toks {
-		seq := &seqs[tok.Kind]
-		if seq.len == 0 {
+		seq := r.seqs[tok.Kind]
+		if seq == "" {
 			b = append(b, tok.Text(src)...)
 		} else {
-			b = append(b, seq.data[:seq.len]...)
+			b = append(b, seq...)
 			b = append(b, tok.Text(src)...)
 			b = append(b, "\x1b[0m"...)
 		}
@@ -88,41 +106,55 @@ func appendANSITokens(b []byte, src string, toks []limn.Token, th *theme.Theme) 
 	return b
 }
 
-func appendHexANSI(dst []byte, color string) uint8 {
-	if len(color) == 0 || color[0] != '#' {
+func formatANSI(dst []byte, color string, italic bool) int {
+	r, g, b, ok := parseHexRGB(color)
+	if !ok {
+		if italic {
+			buf := append(dst, "\x1b[3m"...)
+			return len(buf)
+		}
 		return 0
 	}
-	hex := color[1:]
-	var r, g, b uint8
-	switch len(hex) {
-	case 3, 4:
-		r0, ok1 := parseHexNibble(hex[0])
-		g0, ok2 := parseHexNibble(hex[1])
-		b0, ok3 := parseHexNibble(hex[2])
-		if !ok1 || !ok2 || !ok3 {
-			return 0
-		}
-		r, g, b = r0*17, g0*17, b0*17
-	case 6, 8:
-		r0, ok1 := parseHexByte(hex[0], hex[1])
-		g0, ok2 := parseHexByte(hex[2], hex[3])
-		b0, ok3 := parseHexByte(hex[4], hex[5])
-		if !ok1 || !ok2 || !ok3 {
-			return 0
-		}
-		r, g, b = r0, g0, b0
-	default:
-		return 0
+	var buf []byte
+	if italic {
+		buf = append(dst, "\x1b[3;38;2;"...)
+	} else {
+		buf = append(dst, "\x1b[38;2;"...)
 	}
-
-	buf := append(dst, "\x1b[38;2;"...)
 	buf = strconv.AppendUint(buf, uint64(r), 10)
 	buf = append(buf, ';')
 	buf = strconv.AppendUint(buf, uint64(g), 10)
 	buf = append(buf, ';')
 	buf = strconv.AppendUint(buf, uint64(b), 10)
 	buf = append(buf, 'm')
-	return uint8(len(buf))
+	return len(buf)
+}
+
+func parseHexRGB(color string) (r, g, b uint8, ok bool) {
+	if len(color) == 0 || color[0] != '#' {
+		return 0, 0, 0, false
+	}
+	hex := color[1:]
+	switch len(hex) {
+	case 3, 4:
+		r0, ok1 := parseHexNibble(hex[0])
+		g0, ok2 := parseHexNibble(hex[1])
+		b0, ok3 := parseHexNibble(hex[2])
+		if !ok1 || !ok2 || !ok3 {
+			return 0, 0, 0, false
+		}
+		return r0 * 17, g0 * 17, b0 * 17, true
+	case 6, 8:
+		r0, ok1 := parseHexByte(hex[0], hex[1])
+		g0, ok2 := parseHexByte(hex[2], hex[3])
+		b0, ok3 := parseHexByte(hex[4], hex[5])
+		if !ok1 || !ok2 || !ok3 {
+			return 0, 0, 0, false
+		}
+		return r0, g0, b0, true
+	default:
+		return 0, 0, 0, false
+	}
 }
 
 func parseHexNibble(c byte) (uint8, bool) {
@@ -133,8 +165,9 @@ func parseHexNibble(c byte) (uint8, bool) {
 		return c - 'a' + 10, true
 	case c >= 'A' && c <= 'F':
 		return c - 'A' + 10, true
+	default:
+		return 0, false
 	}
-	return 0, false
 }
 
 func parseHexByte(hi, lo byte) (uint8, bool) {

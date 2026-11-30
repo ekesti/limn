@@ -28,8 +28,9 @@ const RenderFixture = struct {
     src: []const u8 = "",
     classes: bool = false,
     classPrefix: []const u8 = "",
-    @"inline": bool = false,
-    lineNumbers: ?bool = null,
+    wrapper: []const u8 = "",
+    lineNumbers: bool = false,
+    italicComments: bool = false,
     want: []const u8,
 };
 
@@ -128,18 +129,30 @@ test "fixtures render match 1:1" {
         else
             limn.theme.byName(tc.theme) orelse return error.UnknownTheme;
 
-        const got = if (std.mem.eql(u8, tc.op, "html"))
-            try limn.render.html(alloc, reg, tc.src, .{
-                .lang = tc.lang,
+        const got = if (std.mem.eql(u8, tc.op, "html")) blk: {
+            const wrapper: limn.render.HtmlWrapper = if (tc.wrapper.len == 0 or std.mem.eql(u8, tc.wrapper, "pre"))
+                .pre
+            else if (std.mem.eql(u8, tc.wrapper, "code"))
+                .code
+            else if (std.mem.eql(u8, tc.wrapper, "none"))
+                .none
+            else
+                return error.UnknownWrapper;
+            const r = limn.render.HtmlRenderer.init(.{
                 .theme = th,
                 .classes = tc.classes,
                 .class_prefix = tc.classPrefix,
-                .inline_code = tc.@"inline",
-                .hide_line_numbers = tc.lineNumbers == false,
-            })
-        else if (std.mem.eql(u8, tc.op, "ansi"))
-            try limn.render.ansi(alloc, reg, tc.src, tc.lang, th.?)
-        else if (std.mem.eql(u8, tc.op, "css"))
+                .wrapper = wrapper,
+                .line_numbers = tc.lineNumbers,
+            });
+            break :blk try r.highlight(alloc, reg, tc.src, tc.lang);
+        } else if (std.mem.eql(u8, tc.op, "ansi")) blk: {
+            const r = limn.render.AnsiRenderer.init(.{
+                .theme = th,
+                .italic_comments = tc.italicComments,
+            });
+            break :blk try r.highlight(alloc, reg, tc.src, tc.lang);
+        } else if (std.mem.eql(u8, tc.op, "css"))
             try limn.render.css(alloc, th.?, tc.classPrefix)
         else if (std.mem.eql(u8, tc.op, "css_vars"))
             try limn.render.cssVars(alloc, th.?, tc.classPrefix)

@@ -3,7 +3,7 @@ use std::hint::black_box;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use limn::render::HtmlOptions;
+use limn::render::{HtmlOptions, HtmlRenderer};
 use limn::{lang, render, theme, tokenize_into};
 use syntect::highlighting::ThemeSet;
 use syntect::html::highlighted_html_for_string;
@@ -107,17 +107,12 @@ fn main() {
             tokenize_into(&mut tok_buf, black_box(&src), g, Some(reg));
             black_box(tok_buf.len());
         });
+        let html_renderer = HtmlRenderer::new(HtmlOptions {
+            theme: Some(&theme::TOKYO_NIGHT),
+            ..HtmlOptions::default()
+        });
         let limn_html = measure(n, || {
-            let out = render::html(
-                reg,
-                black_box(&src),
-                HtmlOptions {
-                    lang: f.limn_lang,
-                    theme: Some(&theme::TOKYO_NIGHT),
-                    hide_line_numbers: true,
-                    ..HtmlOptions::default()
-                },
-            );
+            let out = html_renderer.highlight(reg, black_box(&src), f.limn_lang);
             black_box(out.len());
         });
         let syntect_html = measure(n, || {

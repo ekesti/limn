@@ -8,7 +8,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use limn::render::HtmlOptions;
+use limn::render::{AnsiOptions, AnsiRenderer, HtmlOptions, HtmlRenderer, HtmlWrapper};
 use limn::{detect, lang, render, theme};
 
 #[derive(Debug)]
@@ -329,8 +329,9 @@ fn fixtures_render() {
         let src = opt_str(obj, "src");
         let classes = opt_bool(obj, "classes");
         let class_prefix = opt_str(obj, "classPrefix");
-        let inline = opt_bool(obj, "inline");
-        let hide_line_numbers = matches!(obj.get("lineNumbers"), Some(Json::Bool(false)));
+        let wrapper_str = opt_str(obj, "wrapper");
+        let line_numbers = opt_bool(obj, "lineNumbers");
+        let italic_comments = opt_bool(obj, "italicComments");
         let want = obj["want"].as_str();
 
         let th = if theme_name.is_empty() {
@@ -340,19 +341,29 @@ fn fixtures_render() {
         };
 
         let got = match op {
-            "html" => render::html(
-                reg,
-                src,
-                HtmlOptions {
-                    lang: lang_name,
+            "html" => {
+                let wrapper = match wrapper_str {
+                    "" | "pre" => HtmlWrapper::Pre,
+                    "code" => HtmlWrapper::Code,
+                    "none" => HtmlWrapper::None,
+                    other => panic!("unknown wrapper {other}"),
+                };
+                let r = HtmlRenderer::new(HtmlOptions {
                     theme: th,
                     classes,
                     class_prefix,
-                    inline,
-                    hide_line_numbers,
-                },
-            ),
-            "ansi" => render::ansi(reg, src, lang_name, th.unwrap()),
+                    wrapper,
+                    line_numbers,
+                });
+                r.highlight(reg, src, lang_name)
+            }
+            "ansi" => {
+                let r = AnsiRenderer::new(AnsiOptions {
+                    theme: th,
+                    italic_comments,
+                });
+                r.highlight(reg, src, lang_name)
+            }
             "css" => render::css(th.unwrap(), class_prefix),
             "css_vars" => render::css_vars(th.unwrap(), class_prefix),
             other => panic!("unknown render op {other}"),

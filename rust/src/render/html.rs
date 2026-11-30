@@ -4,299 +4,322 @@ use std::io;
 use crate::theme::Theme;
 use crate::{KIND_COUNT, Registry, Token, TokenKind, each_token};
 
-const DEFAULT_FONT: &str =
-    "normal 15px ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace";
+/// Outer element emitted by [`HtmlRenderer`].
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub enum HtmlWrapper {
+    /// Emit a semantic `<pre><code>...</code></pre>` block (default).
+    #[default]
+    Pre,
+    /// Emit an inline `<code>...</code>` element.
+    Code,
+    /// Emit only inner `<span>` tokens with no outer wrapper.
+    None,
+}
 
-/// Configuration for HTML rendering.
+/// Configuration for [`HtmlRenderer`].
 #[derive(Copy, Clone, Debug, Default)]
 pub struct HtmlOptions<'a> {
-    pub lang: &'a str,
     pub theme: Option<&'a Theme>,
     pub classes: bool,
     pub class_prefix: &'a str,
-    pub inline: bool,
-    pub hide_line_numbers: bool,
+    pub wrapper: HtmlWrapper,
+    pub line_numbers: bool,
 }
 
-/// Tokenizes `src` using `reg` and returns self-contained HTML markup.
-#[must_use]
-pub fn html(reg: &Registry, src: &str, opts: HtmlOptions<'_>) -> String {
-    let per_byte = if opts.classes { 7 } else { 10 };
-    let mut out = String::with_capacity(src.len() * per_byte + 512);
-    let (tag_buf, tag_ranges, multiline, tag) = begin_html(&mut out, src, opts);
-    each_token(src, reg.lookup(opts.lang), Some(reg), |tok| {
-        emit_html_token(&mut out, src, tok, &tag_buf, &tag_ranges);
-    });
-    end_html(&mut out, multiline, tag);
-    out
+/// Reusable HTML renderer with precomputed per-token open tags.
+#[derive(Clone, Debug)]
+pub struct HtmlRenderer {
+    prefix: String,
+    classes: bool,
+    wrapper: HtmlWrapper,
+    line_numbers: bool,
+    tag_buf: String,
+    tag_ranges: [(usize, usize); KIND_COUNT],
+    block_style: String,
+    gutter_style: String,
 }
 
-/// Tokenizes `src` using `reg` and writes HTML markup to `w`.
-pub fn write_html(
-    w: &mut impl io::Write,
-    reg: &Registry,
-    src: &str,
-    opts: HtmlOptions<'_>,
-) -> io::Result<()> {
-    let rendered = html(reg, src, opts);
-    w.write_all(rendered.as_bytes())
-}
-
-/// Renders pre-computed tokens for `src` as self-contained HTML markup.
-#[must_use]
-pub fn html_tokens(src: &str, tokens: &[Token], opts: HtmlOptions<'_>) -> String {
-    let mut out = String::with_capacity(src.len() * 3 + tokens.len() * 36 + 512);
-    let (tag_buf, tag_ranges, multiline, tag) = begin_html(&mut out, src, opts);
-    for &tok in tokens {
-        emit_html_token(&mut out, src, tok, &tag_buf, &tag_ranges);
+impl HtmlRenderer {
+    /// Constructs a reusable `HtmlRenderer` from `opts`.
+    #[must_use]
+    pub fn new(opts: HtmlOptions<'_>) -> Self {
+        let prefix = if opts.class_prefix.is_empty() {
+            "limn".to_owned()
+        } else {
+            opts.class_prefix.to_owned()
+        };
+        let line_numbers = opts.line_numbers && opts.wrapper == HtmlWrapper::Pre;
+        let (tag_buf, tag_ranges) = build_open_tags(&prefix, opts.classes, opts.theme);
+        let (block_style, gutter_style) = if !opts.classes && opts.wrapper != HtmlWrapper::None {
+            (
+                build_block_style(opts.theme, opts.wrapper, line_numbers),
+                if line_numbers {
+                    build_gutter_style(opts.theme)
+                } else {
+                    String::new()
+                },
+            )
+        } else {
+            (String::new(), String::new())
+        };
+        Self {
+            prefix,
+            classes: opts.classes,
+            wrapper: opts.wrapper,
+            line_numbers,
+            tag_buf,
+            tag_ranges,
+            block_style,
+            gutter_style,
+        }
     }
-    end_html(&mut out, multiline, tag);
-    out
-}
 
-/// Writes pre-computed tokens for `src` as HTML markup to `w`.
-pub fn write_html_tokens(
-    w: &mut impl io::Write,
-    src: &str,
-    tokens: &[Token],
-    opts: HtmlOptions<'_>,
-) -> io::Result<()> {
-    let rendered = html_tokens(src, tokens, opts);
-    w.write_all(rendered.as_bytes())
-}
+    /// Tokenizes `src` using `reg` and returns HTML markup.
+    #[must_use]
+    pub fn highlight(&self, reg: &Registry, src: &str, lang: &str) -> String {
+        let per_byte = if self.classes { 7 } else { 10 };
+        let mut out = String::with_capacity(src.len() * per_byte + 256);
+        self.begin(&mut out, src, lang);
+        each_token(src, reg.lookup(lang), Some(reg), |tok| {
+            self.emit_token(&mut out, src, tok);
+        });
+        self.end(&mut out);
+        out
+    }
 
-fn begin_html(
-    out: &mut String,
-    src: &str,
-    opts: HtmlOptions<'_>,
-) -> (String, [(usize, usize); KIND_COUNT], bool, &'static str) {
-    let lang = if opts.lang.is_empty() {
-        "plain"
-    } else {
-        opts.lang
-    };
-    let prefix = if opts.class_prefix.is_empty() {
-        "limn"
-    } else {
-        opts.class_prefix
-    };
-    let multiline = !opts.inline && src.as_bytes().contains(&b'\n');
-    let line_numbers = !opts.hide_line_numbers;
+    /// Tokenizes `src` using `reg` and writes HTML markup to `w`.
+    pub fn write_highlight(
+        &self,
+        w: &mut impl io::Write,
+        reg: &Registry,
+        src: &str,
+        lang: &str,
+    ) -> io::Result<()> {
+        w.write_all(self.highlight(reg, src, lang).as_bytes())
+    }
 
-    let (mode, tag) = if opts.inline {
-        ("inline", "code")
-    } else if multiline {
-        ("multiline", "div")
-    } else {
-        ("oneline", "div")
-    };
+    /// Renders pre-computed tokens for `src` as HTML markup.
+    #[must_use]
+    pub fn render(&self, src: &str, tokens: &[Token]) -> String {
+        let mut out = String::with_capacity(src.len() * 3 + tokens.len() * 36 + 256);
+        self.begin(&mut out, src, "");
+        for &tok in tokens {
+            self.emit_token(&mut out, src, tok);
+        }
+        self.end(&mut out);
+        out
+    }
 
-    let (tag_buf, tag_ranges) = build_open_tags(prefix, opts);
+    /// Writes pre-computed tokens for `src` as HTML markup to `w`.
+    pub fn write(&self, w: &mut impl io::Write, src: &str, tokens: &[Token]) -> io::Result<()> {
+        w.write_all(self.render(src, tokens).as_bytes())
+    }
 
-    out.push('<');
-    out.push_str(tag);
-    out.push_str(" class=\"");
-    out.push_str(prefix);
-    out.push(' ');
-    out.push_str(prefix);
-    out.push_str("-lang-");
-    append_escaped_attr(out, lang);
-    out.push(' ');
-    out.push_str(prefix);
-    out.push('-');
-    out.push_str(mode);
-    out.push_str("\" data-lang=\"");
-    append_escaped_attr(out, lang);
-    out.push('"');
-    if !opts.classes {
-        out.push_str(" style=\"");
-        append_block_style(out, opts, mode);
+    fn begin(&self, out: &mut String, src: &str, lang: &str) {
+        if self.wrapper == HtmlWrapper::None {
+            return;
+        }
+        let tag = match self.wrapper {
+            HtmlWrapper::Pre => "pre",
+            HtmlWrapper::Code => "code",
+            HtmlWrapper::None => unreachable!(),
+        };
+        out.push('<');
+        out.push_str(tag);
+        out.push_str(" class=\"");
+        out.push_str(&self.prefix);
+        if !lang.is_empty() {
+            out.push(' ');
+            out.push_str(&self.prefix);
+            out.push_str("-lang-");
+            append_escaped_attr(out, lang);
+        }
+        if self.line_numbers {
+            out.push(' ');
+            out.push_str(&self.prefix);
+            out.push_str("-numbered");
+        }
         out.push('"');
-    }
-    out.push('>');
+        if !lang.is_empty() {
+            out.push_str(" data-lang=\"");
+            append_escaped_attr(out, lang);
+            out.push('"');
+        }
+        if !self.block_style.is_empty() {
+            out.push_str(" style=\"");
+            out.push_str(&self.block_style);
+            out.push('"');
+        }
+        out.push('>');
 
-    if multiline {
-        if opts.classes {
-            out.push_str("<div class=\"");
-            out.push_str(prefix);
-            out.push_str("-scroll\">");
-        } else {
-            out.push_str("<div style=\"display:flex;overflow:auto\">");
-        }
-        if line_numbers {
-            let lines = src.as_bytes().iter().filter(|&&b| b == b'\n').count() + 1;
-            append_gutter(out, lines, prefix, opts);
-        }
-        if opts.classes {
-            out.push_str("<div class=\"");
-            out.push_str(prefix);
-            out.push_str("-code\">");
-        } else {
-            out.push_str("<div style=\"flex:1;outline:none\">");
+        if self.wrapper == HtmlWrapper::Pre {
+            if self.line_numbers {
+                let lines = 1 + src.as_bytes().iter().filter(|&&b| b == b'\n').count();
+                self.append_gutter(out, lines);
+            }
+            out.push_str("<code>");
         }
     }
 
-    (tag_buf, tag_ranges, multiline, tag)
-}
-
-#[inline]
-fn emit_html_token(
-    out: &mut String,
-    src: &str,
-    tok: Token,
-    tag_buf: &str,
-    tag_ranges: &[(usize, usize); KIND_COUNT],
-) {
-    let text = tok.text(src);
-    let (s, e) = tag_ranges[tok.kind.index()];
-    if s == e {
-        append_escaped_html(out, text);
-    } else {
-        out.push_str(&tag_buf[s..e]);
-        append_escaped_html(out, text);
+    fn append_gutter(&self, out: &mut String, lines: usize) {
+        out.push_str("<span class=\"");
+        out.push_str(&self.prefix);
+        out.push_str("-numbers\" aria-hidden=\"true\"");
+        if !self.gutter_style.is_empty() {
+            out.push_str(" style=\"");
+            out.push_str(&self.gutter_style);
+            out.push('"');
+        }
+        out.push('>');
+        for i in 1..=lines {
+            if i > 1 {
+                out.push('\n');
+            }
+            let _ = write!(out, "{i}");
+        }
         out.push_str("</span>");
     }
-}
 
-fn end_html(out: &mut String, multiline: bool, tag: &str) {
-    if multiline {
-        out.push_str("</div></div>");
+    #[inline]
+    fn emit_token(&self, out: &mut String, src: &str, tok: Token) {
+        let text = tok.text(src);
+        let (s, e) = self.tag_ranges[tok.kind.index()];
+        if s == e {
+            append_escaped_html(out, text);
+        } else {
+            out.push_str(&self.tag_buf[s..e]);
+            append_escaped_html(out, text);
+            out.push_str("</span>");
+        }
     }
-    out.push_str("</");
-    out.push_str(tag);
-    out.push('>');
+
+    fn end(&self, out: &mut String) {
+        match self.wrapper {
+            HtmlWrapper::Pre => out.push_str("</code></pre>"),
+            HtmlWrapper::Code => out.push_str("</code>"),
+            HtmlWrapper::None => {}
+        }
+    }
 }
 
-fn build_open_tags(prefix: &str, opts: HtmlOptions<'_>) -> (String, [(usize, usize); KIND_COUNT]) {
-    let mut buf = String::with_capacity(KIND_COUNT * 40);
+fn build_open_tags(
+    prefix: &str,
+    classes: bool,
+    theme: Option<&Theme>,
+) -> (String, [(usize, usize); KIND_COUNT]) {
+    let mut buf = String::with_capacity(KIND_COUNT * 48);
     let mut ranges = [(0usize, 0usize); KIND_COUNT];
     for kind in TokenKind::all_semantic() {
-        if opts.classes {
-            let start = buf.len();
+        let start = buf.len();
+        if classes {
             buf.push_str("<span class=\"");
             buf.push_str(prefix);
             buf.push('-');
             buf.push_str(kind.as_str());
             buf.push_str("\">");
-            ranges[kind.index()] = (start, buf.len());
-            continue;
-        }
-        let col = opts
-            .theme
-            .map(|th| th.tokens[kind.index()].hex)
-            .unwrap_or("");
-        if col.is_empty() && kind != TokenKind::Comment {
-            continue;
-        }
-        let start = buf.len();
-        buf.push_str("<span style=\"");
-        if !col.is_empty() {
-            buf.push_str("color:");
-            buf.push_str(col);
-            if kind == TokenKind::Comment {
-                buf.push_str(";font-style:italic");
-            }
         } else {
-            buf.push_str("font-style:italic");
+            let col = theme.map(|t| t.tokens[kind.index()].hex).unwrap_or("");
+            if col.is_empty() && kind != TokenKind::Comment {
+                continue;
+            }
+            buf.push_str("<span style=\"");
+            if !col.is_empty() {
+                buf.push_str("color:");
+                buf.push_str(col);
+                if kind == TokenKind::Comment {
+                    buf.push_str(";font-style:italic");
+                }
+            } else {
+                buf.push_str("font-style:italic");
+            }
+            buf.push_str("\">");
         }
-        buf.push_str("\">");
         ranges[kind.index()] = (start, buf.len());
     }
     (buf, ranges)
 }
 
-fn append_block_style(out: &mut String, opts: HtmlOptions<'_>, mode: &str) {
-    out.push_str("white-space:pre;box-sizing:border-box;max-width:min(100%,100vw);font:");
-    out.push_str(DEFAULT_FONT);
-    out.push_str(";line-height:1.5;");
-
-    if let Some(th) = opts.theme {
-        out.push_str("color-scheme:");
-        out.push_str(th.scheme.as_str());
-        out.push(';');
-        if !th.bg.is_empty() {
+fn build_block_style(theme: Option<&Theme>, wrapper: HtmlWrapper, line_numbers: bool) -> String {
+    let mut out = String::with_capacity(128);
+    let push = |out: &mut String, decl: &str| {
+        if !out.is_empty() {
+            out.push(';');
+        }
+        out.push_str(decl);
+    };
+    if wrapper == HtmlWrapper::Pre {
+        if line_numbers {
+            push(&mut out, "display:flex");
+        }
+        push(&mut out, "white-space:pre");
+        push(&mut out, "overflow:auto");
+    }
+    if let Some(th) = theme {
+        if !th.scheme.as_str().is_empty() {
+            if !out.is_empty() {
+                out.push(';');
+            }
+            out.push_str("color-scheme:");
+            out.push_str(th.scheme.as_str());
+        }
+        if !th.bg.hex.is_empty() {
+            if !out.is_empty() {
+                out.push(';');
+            }
             out.push_str("background:");
             out.push_str(th.bg.hex);
-            out.push(';');
         }
-        if !th.fg.is_empty() {
+        if !th.fg.hex.is_empty() {
+            if !out.is_empty() {
+                out.push(';');
+            }
             out.push_str("color:");
             out.push_str(th.fg.hex);
-            out.push(';');
         }
     }
-
-    match mode {
-        "inline" => out.push_str("display:inline-block;margin:0;padding:2px 5px;border-radius:5px"),
-        "oneline" => out.push_str("margin:10px 0;padding:12px 10px;border-radius:10px"),
-        _ => out.push_str("margin:10px 0;padding:20px 16px;border-radius:10px"),
-    }
+    out
 }
 
-fn append_gutter(out: &mut String, lines: usize, prefix: &str, opts: HtmlOptions<'_>) {
-    out.push_str("<div class=\"");
-    out.push_str(prefix);
-    out.push_str("-numbers\"");
-    if !opts.classes {
-        out.push_str(
-            " style=\"padding-left:5px;padding-right:12px;text-align:right;opacity:0.5;user-select:none;color:",
-        );
-        let col = opts
-            .theme
-            .map(|th| {
-                let c = theme_num_color(th);
-                if c.is_empty() { "inherit" } else { c }
-            })
-            .unwrap_or("inherit");
-        out.push_str(col);
-        out.push('"');
-    }
-    out.push('>');
-    for i in 1..=lines {
-        out.push_str("<div>");
-        push_usize_dec(out, i);
-        out.push_str("</div>");
-    }
-    out.push_str("</div>");
-}
-
-fn push_usize_dec(out: &mut String, mut v: usize) {
-    let mut buf = [0u8; 20];
-    let mut idx = buf.len();
-    loop {
-        idx -= 1;
-        buf[idx] = b'0' + (v % 10) as u8;
-        v /= 10;
-        if v == 0 {
-            break;
+fn build_gutter_style(theme: Option<&Theme>) -> String {
+    let mut out = String::from("padding-right:1em;text-align:right;user-select:none");
+    if let Some(th) = theme {
+        let col = theme_num_color(th);
+        if !col.is_empty() {
+            out.push_str(";color:");
+            out.push_str(col);
         }
     }
-    out.push_str(core::str::from_utf8(&buf[idx..]).unwrap());
-}
-
-const fn theme_num_color(th: &Theme) -> &'static str {
-    if !th.numbers.is_empty() {
-        return th.numbers.hex;
-    }
-    th.tokens[TokenKind::Comment.index()].hex
+    out
 }
 
 /// Generates stylesheet rules for `th` matching HTML rendered with `classes:
 /// true`. If `prefix` is empty, it defaults to `"limn"`.
 #[must_use]
-pub fn css(th: &Theme, mut prefix: &str) -> String {
-    if prefix.is_empty() {
-        prefix = "limn";
-    }
+pub fn css(th: &Theme, prefix: &str) -> String {
+    let prefix = if prefix.is_empty() { "limn" } else { prefix };
     let mut out = String::with_capacity(768);
-    let _ = write!(out, ".{prefix} {{ color-scheme: {};", th.scheme.as_str());
-    if !th.bg.is_empty() {
-        let _ = write!(out, " background: {};", th.bg.hex);
+
+    if !th.scheme.as_str().is_empty() || !th.bg.hex.is_empty() || !th.fg.hex.is_empty() {
+        out.push('.');
+        out.push_str(prefix);
+        out.push_str(" {");
+        if !th.scheme.as_str().is_empty() {
+            out.push_str(" color-scheme: ");
+            out.push_str(th.scheme.as_str());
+            out.push(';');
+        }
+        if !th.bg.hex.is_empty() {
+            out.push_str(" background: ");
+            out.push_str(th.bg.hex);
+            out.push(';');
+        }
+        if !th.fg.hex.is_empty() {
+            out.push_str(" color: ");
+            out.push_str(th.fg.hex);
+            out.push(';');
+        }
+        out.push_str(" }\n");
     }
-    if !th.fg.is_empty() {
-        let _ = write!(out, " color: {};", th.fg.hex);
-    }
-    out.push_str(" }\n");
 
     let num = theme_num_color(th);
     if !num.is_empty() {
@@ -314,7 +337,9 @@ pub fn css(th: &Theme, mut prefix: &str) -> String {
         out.push_str(kind.as_str());
         out.push_str(" {");
         if !col.is_empty() {
-            let _ = write!(out, " color: {col};");
+            out.push_str(" color: ");
+            out.push_str(col);
+            out.push(';');
         }
         if kind == TokenKind::Comment {
             out.push_str(" font-style: italic;");
@@ -324,19 +349,17 @@ pub fn css(th: &Theme, mut prefix: &str) -> String {
     out
 }
 
-/// Generates `--<prefix>-*` CSS custom property declarations for `th`,
-/// suitable for embedding inside `:root { ... }` or a selector such as `.dark {
-/// ... }`.
+/// Generates `--<prefix>-*` CSS custom property declarations for `th`.
+/// If `prefix` is empty, it defaults to `"limn"`.
 #[must_use]
-pub fn css_vars(th: &Theme, mut prefix: &str) -> String {
-    if prefix.is_empty() {
-        prefix = "limn";
-    }
+pub fn css_vars(th: &Theme, prefix: &str) -> String {
+    let prefix = if prefix.is_empty() { "limn" } else { prefix };
     let mut out = String::with_capacity(512);
-    if !th.bg.is_empty() {
+
+    if !th.bg.hex.is_empty() {
         let _ = writeln!(out, "--{prefix}-bg: {};", th.bg.hex);
     }
-    if !th.fg.is_empty() {
+    if !th.fg.hex.is_empty() {
         let _ = writeln!(out, "--{prefix}-fg: {};", th.fg.hex);
     }
     let num = theme_num_color(th);
@@ -345,34 +368,23 @@ pub fn css_vars(th: &Theme, mut prefix: &str) -> String {
     }
     for kind in TokenKind::all_semantic() {
         let col = th.tokens[kind.index()].hex;
-        if !col.is_empty() {
-            let _ = writeln!(out, "--{prefix}-{}: {col};", kind.as_str());
+        if col.is_empty() {
+            continue;
         }
+        let _ = writeln!(out, "--{prefix}-{}: {col};", kind.as_str());
     }
     out
 }
 
-fn append_escaped_html(dst: &mut String, s: &str) {
-    let bytes = s.as_bytes();
-    let mut last = 0;
-    for (i, &c) in bytes.iter().enumerate() {
-        if c > b'>' {
-            continue;
-        }
-        let rep = match c {
-            b'&' => "&amp;",
-            b'<' => "&lt;",
-            b'>' => "&gt;",
-            _ => continue,
-        };
-        dst.push_str(&s[last..i]);
-        dst.push_str(rep);
-        last = i + 1;
+fn theme_num_color(th: &Theme) -> &str {
+    if !th.numbers.hex.is_empty() {
+        th.numbers.hex
+    } else {
+        th.tokens[TokenKind::Comment.index()].hex
     }
-    dst.push_str(&s[last..]);
 }
 
-fn append_escaped_attr(dst: &mut String, s: &str) {
+fn append_escaped_html(out: &mut String, s: &str) {
     let bytes = s.as_bytes();
     let mut last = 0;
     for (i, &c) in bytes.iter().enumerate() {
@@ -383,12 +395,23 @@ fn append_escaped_attr(dst: &mut String, s: &str) {
             b'&' => "&amp;",
             b'<' => "&lt;",
             b'>' => "&gt;",
-            b'"' => "&#34;",
             _ => continue,
         };
-        dst.push_str(&s[last..i]);
-        dst.push_str(rep);
+        out.push_str(&s[last..i]);
+        out.push_str(rep);
         last = i + 1;
     }
-    dst.push_str(&s[last..]);
+    out.push_str(&s[last..]);
+}
+
+fn append_escaped_attr(out: &mut String, s: &str) {
+    for &c in s.as_bytes() {
+        match c {
+            b'&' => out.push_str("&amp;"),
+            b'<' => out.push_str("&lt;"),
+            b'>' => out.push_str("&gt;"),
+            b'"' => out.push_str("&#34;"),
+            _ => out.push(c as char),
+        }
+    }
 }

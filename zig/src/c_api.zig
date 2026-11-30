@@ -29,8 +29,8 @@ pub const LimnHtmlOptions = extern struct {
     classes: bool,
     class_prefix: ?[*]const u8,
     class_prefix_len: usize,
-    inline_code: bool,
-    hide_line_numbers: bool,
+    wrapper: u8,
+    line_numbers: bool,
 };
 
 pub const LimnTokenCb = ?*const fn (tok: *const limn.Token, userdata: ?*anyopaque) callconv(.c) bool;
@@ -135,6 +135,7 @@ export fn limn_render_html(
     opts_ptr: ?*const LimnHtmlOptions,
 ) callconv(.c) LimnString {
     var html_opts: limn.render.HtmlOptions = .{};
+    var lang: []const u8 = "";
     if (opts_ptr) |opts| {
         const th_name = sliceFromC(opts.theme, opts.theme_len);
         const th: ?*const limn.theme.Theme = if (th_name.len == 0)
@@ -142,18 +143,26 @@ export fn limn_render_html(
         else
             limn.theme.byName(th_name) orelse return .{ .ptr = null, .len = 0 };
 
+        const wrapper: limn.render.HtmlWrapper = switch (opts.wrapper) {
+            0 => .pre,
+            1 => .code,
+            2 => .none,
+            else => return .{ .ptr = null, .len = 0 },
+        };
+
+        lang = sliceFromC(opts.lang, opts.lang_len);
         html_opts = .{
-            .lang = sliceFromC(opts.lang, opts.lang_len),
             .theme = th,
             .classes = opts.classes,
             .class_prefix = sliceFromC(opts.class_prefix, opts.class_prefix_len),
-            .inline_code = opts.inline_code,
-            .hide_line_numbers = opts.hide_line_numbers,
+            .wrapper = wrapper,
+            .line_numbers = opts.line_numbers,
         };
     }
+    const r = limn.render.HtmlRenderer.init(html_opts);
     var out: std.ArrayList(u8) = .empty;
     defer out.deinit(c_alloc);
-    limn.render.appendHtml(c_alloc, &out, limn.lang.all(), sliceFromC(src, src_len), html_opts) catch {
+    r.appendHighlight(c_alloc, &out, limn.lang.all(), sliceFromC(src, src_len), lang) catch {
         return .{ .ptr = null, .len = 0 };
     };
     return finishCString(&out);
@@ -168,9 +177,10 @@ export fn limn_render_ansi(
     theme_len: usize,
 ) callconv(.c) LimnString {
     const th = resolveRequiredTheme(theme, theme_len) orelse return .{ .ptr = null, .len = 0 };
+    const r = limn.render.AnsiRenderer.init(.{ .theme = th });
     var out: std.ArrayList(u8) = .empty;
     defer out.deinit(c_alloc);
-    limn.render.appendAnsi(c_alloc, &out, limn.lang.all(), sliceFromC(src, src_len), sliceFromC(lang, lang_len), th) catch {
+    r.appendHighlight(c_alloc, &out, limn.lang.all(), sliceFromC(src, src_len), sliceFromC(lang, lang_len)) catch {
         return .{ .ptr = null, .len = 0 };
     };
     return finishCString(&out);

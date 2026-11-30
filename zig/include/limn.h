@@ -54,6 +54,13 @@ typedef struct limn_string {
   size_t len;
 } limn_string;
 
+/** Outer element emitted by limn_render_html. */
+typedef enum limn_html_wrapper {
+  LIMN_HTML_PRE = 0,
+  LIMN_HTML_CODE = 1,
+  LIMN_HTML_NONE = 2
+} limn_html_wrapper;
+
 /** Options controlling HTML output from limn_render_html. */
 typedef struct limn_html_options {
   const char *lang;
@@ -63,8 +70,8 @@ typedef struct limn_html_options {
   bool classes;
   const char *class_prefix;
   size_t class_prefix_len;
-  bool inline_code;
-  bool hide_line_numbers;
+  uint8_t wrapper;
+  bool line_numbers;
 } limn_html_options;
 
 /** Callback invoked for each token during streaming. Return false to stop early. */

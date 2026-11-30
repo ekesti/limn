@@ -96,21 +96,19 @@ pub fn main(init: std.process.Init) !void {
             reg: *const limn.Registry,
             src: []const u8,
             lang: []const u8,
+            html_r: limn.render.HtmlRenderer,
         };
         const limn_html = measure(io, n, HtmlCtx{
             .alloc = alloc,
             .reg = reg,
             .src = src,
             .lang = f.limn_lang,
+            .html_r = limn.render.HtmlRenderer.init(.{ .theme = &limn.theme.tokyo_night }),
         }, struct {
             fn run(c: HtmlCtx) void {
                 var s = c.src;
                 std.mem.doNotOptimizeAway(&s);
-                const res = limn.render.html(c.alloc, c.reg, s, .{
-                    .lang = c.lang,
-                    .theme = &limn.theme.tokyo_night,
-                    .hide_line_numbers = true,
-                }) catch unreachable;
+                const res = c.html_r.highlight(c.alloc, c.reg, s, c.lang) catch unreachable;
                 std.mem.doNotOptimizeAway(&res);
                 c.alloc.free(res);
             }

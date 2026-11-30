@@ -9,7 +9,7 @@ import { createHighlighter } from "shiki";
 
 import { tokenizeInto } from "../../js/dist/index.js";
 import { all } from "../../js/dist/lang.js";
-import { html } from "../../js/dist/render/index.js";
+import { HtmlRenderer } from "../../js/dist/render/index.js";
 import { tokyoNight } from "../../js/dist/theme.js";
 
 loadLanguages(["go", "rust", "json"]);
@@ -75,6 +75,7 @@ console.log(
 );
 console.log("-".repeat(86));
 
+const htmlRenderer = new HtmlRenderer({ theme: tokyoNight });
 const tokBuf = [];
 for (const f of files) {
   const raw = fs.readFileSync(path.join(corpusDir, f.filename));
@@ -88,11 +89,7 @@ for (const f of files) {
     blackBox(tokBuf.length);
   });
   const limnHtml = measure(bytes, () => {
-    const out = html(reg, src, {
-      lang: f.limnLang,
-      theme: tokyoNight,
-      hideLineNumbers: true,
-    });
+    const out = htmlRenderer.highlight(reg, src, f.limnLang);
     blackBox(out.length);
   });
   const prismHtml = measure(bytes, () => {
