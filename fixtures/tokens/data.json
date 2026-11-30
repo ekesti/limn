@@ -665,5 +665,36 @@
       { "start": 30, "end": 31, "kind": "punct" },
       { "start": 31, "end": 32, "kind": "plain" }
     ]
+  },
+  {
+    "name": "ini-quoted-comment",
+    "lang": "ini",
+    "src": "FOO = \"bar\\n\" # comment\n",
+    "tokens": [
+      { "start": 0, "end": 3, "kind": "prop" },
+      { "start": 3, "end": 4, "kind": "plain" },
+      { "start": 4, "end": 5, "kind": "oper" },
+      { "start": 5, "end": 6, "kind": "plain" },
+      { "start": 6, "end": 10, "kind": "str" },
+      { "start": 10, "end": 12, "kind": "esc" },
+      { "start": 12, "end": 13, "kind": "str" },
+      { "start": 13, "end": 14, "kind": "plain" },
+      { "start": 14, "end": 23, "kind": "cmnt" },
+      { "start": 23, "end": 24, "kind": "plain" }
+    ]
+  },
+  {
+    "name": "yaml-quoted-key-escape",
+    "lang": "yaml",
+    "src": "\"a\\nb\": 1\n",
+    "tokens": [
+      { "start": 0, "end": 2, "kind": "prop" },
+      { "start": 2, "end": 4, "kind": "esc" },
+      { "start": 4, "end": 6, "kind": "prop" },
+      { "start": 6, "end": 7, "kind": "punct" },
+      { "start": 7, "end": 8, "kind": "plain" },
+      { "start": 8, "end": 9, "kind": "num" },
+      { "start": 9, "end": 10, "kind": "plain" }
+    ]
   }
 ]

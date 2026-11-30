@@ -138,6 +138,7 @@ export const MARKDOWN_LANGS: readonly LangSpec[] = [
                         ),
                         pat.lit(dd),
                       ),
+                      // Streaming fallback: highlight unclosed **bold / ~~strike to EOL.
                       pat.seq(pat.notCls(" \t\n" + q), pat.spanNot("\n")),
                     ),
                   ),

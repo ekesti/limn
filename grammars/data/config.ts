@@ -72,28 +72,10 @@ const yamlColonAhead = pat.look(
   pat.seq(pat.lit(":"), pat.choice(pat.atLimit(), pat.bytes(" \t\n,}]"))),
 );
 
-const yamlQuoted = (q: string, raw: boolean) => [
-  patRule(
-    { firstBytes: q },
-    pat.seq(
-      pat.mark(0),
-      pat.lit(q),
-      raw
-        ? pat.spanNot(q + "\n")
-        : pat.repeat(
-            pat.choice(
-              pat.spanNot(q + "\\\n", 1),
-              pat.seq(pat.lit("\\"), pat.notCls("\n")),
-            ),
-          ),
-      pat.lit(q),
-      pat.mark(1),
-      pat.look(pat.seq(pat.spanBytes(" \t"), yamlColonAhead)),
-      pat.emit(0, 1, "prop"),
-    ),
-  ),
-  quoted(q, { emit: "str", raw, escapes: !raw }),
-];
+const yamlQuoted = [
+  quoted('"', { emit: "str", escapes: true, colonKey: true }),
+  quoted("'", { emit: "str", raw: true, colonKey: true }),
+] as const;
 
 const yamlKeyRule = (notFirst: string, stopExtra: string, trans?: TransSpec) =>
   patRule(
@@ -272,16 +254,9 @@ export const CONFIG_LANGS: readonly LangSpec[] = [
         newlineTrans: tr.set("key"),
         rules: [
           lit(["=", ":"], "oper"),
-          patRule(
-            { firstBytes: '"' },
-            pat.token(pat.seq(pat.lit('"'), pat.spanNot("\n")), "str"),
-            { trans: tr.set("key") },
-          ),
-          patRule(
-            { firstBytes: "'" },
-            pat.token(pat.seq(pat.lit("'"), pat.spanNot("\n")), "str"),
-            { trans: tr.set("key") },
-          ),
+          commentEol(["#", ";"], { boundaryBytes: " \t", emitTodo: true }),
+          quoted('"', { escapes: true, emit: "str" }),
+          quoted("'", { raw: true, emit: "str" }),
           patRule(
             { notFirstBytes: " \t\n" },
             pat.choice(
@@ -408,8 +383,7 @@ export const CONFIG_LANGS: readonly LangSpec[] = [
         newlineTrans: tr.reset("lineStart"),
         rules: [
           commentEol(["#"], { boundaryBytes: " \t\n:", emitTodo: true }),
-          ...yamlQuoted('"', false),
-          ...yamlQuoted("'", true),
+          ...yamlQuoted,
           prefixed("&", 0, 0, { stopBytes: " \t\n\r,]}", emit: "var" }),
           prefixed("*", 0, 0, { stopBytes: " \t\n\r,]}", emit: "var" }),
           prefixed("!", 0, 0, {
@@ -458,8 +432,7 @@ export const CONFIG_LANGS: readonly LangSpec[] = [
         newlineTrans: tr.reset("lineStart"),
         rules: [
           commentEol(["#"], { boundaryBytes: " \t\n:[,{", emitTodo: true }),
-          ...yamlQuoted('"', false),
-          ...yamlQuoted("'", true),
+          ...yamlQuoted,
           prefixed("&", 0, 0, { stopBytes: " \t\n\r,]}", emit: "var" }),
           prefixed("*", 0, 0, { stopBytes: " \t\n\r,]}", emit: "var" }),
           prefixed("!", 0, 0, {

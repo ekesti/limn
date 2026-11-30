@@ -467,8 +467,8 @@ function buildJSLang(opts: {
         skipSpaces: true,
         defaultTrans: tr.setReconsume("jsxAttrs"),
         rules: [
-          quoted('"', { emit: "str", trans: tr.set("jsxAttrs") }),
-          quoted("'", { emit: "str", trans: tr.set("jsxAttrs") }),
+          quoted('"', { emit: "str", multiline: true, trans: tr.set("jsxAttrs") }),
+          quoted("'", { emit: "str", multiline: true, trans: tr.set("jsxAttrs") }),
           jsxBraceEmbed(name, tr.set("jsxAttrs")),
         ],
       },

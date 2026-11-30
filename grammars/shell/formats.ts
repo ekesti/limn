@@ -330,8 +330,7 @@ export const FORMAT_LANGS: readonly LangSpec[] = [
     modes: [
       {
         name: "firstLine",
-        newlineTrans: tr.set("headerLineStart"),
-        defaultTrans: tr.set("headerRest"),
+        newlineTrans: tr.set("headers"),
         rules: [
           patRule(
             { notFirstBytes: " \n\r" },
@@ -339,54 +338,30 @@ export const FORMAT_LANGS: readonly LangSpec[] = [
               pat.mark(0),
               pat.spanNot(" \n\r", 1),
               pat.mark(1),
-              pat.look(pat.lit(" ")),
+              pat.lit(" "),
+              pat.mark(2),
+              pat.spanNot(" \n\r", 1),
+              pat.mark(3),
               pat.emit(0, 1, "kwd"),
+              pat.emit(2, 3, "str"),
+              pat.opt(
+                pat.seq(
+                  pat.lit(" "),
+                  pat.mark(4),
+                  pat.spanNot("\n\r", 1),
+                  pat.mark(5),
+                  pat.emit(4, 5, "const"),
+                ),
+              ),
+              pat.spanNot("\n"),
             ),
-            { trans: tr.set("firstSpace1") },
+            { atLineStart: true },
           ),
         ],
       },
       {
-        name: "firstSpace1",
-        newlineTrans: tr.set("headerLineStart"),
-        rules: [lit([" "], "plain", tr.set("firstUrl"))],
-      },
-      {
-        name: "firstUrl",
-        newlineTrans: tr.set("headerLineStart"),
-        rules: [
-          patRule(
-            { notFirstBytes: " \n\r" },
-            pat.seq(
-              pat.mark(0),
-              pat.spanNot(" \n\r", 1),
-              pat.mark(1),
-              pat.look(pat.lit(" ")),
-              pat.emit(0, 1, "str"),
-            ),
-            { trans: tr.set("firstSpace2") },
-          ),
-          patRule(
-            { notFirstBytes: "\n\r" },
-            pat.token(pat.spanNot("\n\r", 1), "str"),
-          ),
-        ],
-      },
-      {
-        name: "firstSpace2",
-        newlineTrans: tr.set("headerLineStart"),
-        rules: [lit([" "], "plain", tr.set("firstVer"))],
-      },
-      {
-        name: "firstVer",
-        defaultKind: "const",
-        newlineTrans: tr.set("headerLineStart"),
-        rules: [],
-      },
-      {
-        name: "headerLineStart",
+        name: "headers",
         newlineTrans: tr.set("httpBody"),
-        defaultTrans: tr.set("headerRest"),
         rules: [
           lit(["\r"], "plain"),
           patRule(
@@ -395,35 +370,26 @@ export const FORMAT_LANGS: readonly LangSpec[] = [
               pat.mark(0),
               pat.spanNot(":\n\r", 1),
               pat.mark(1),
-              pat.look(pat.lit(":")),
+              pat.lit(":"),
+              pat.mark(2),
+              pat.spanBytes(" \t"),
+              pat.mark(3),
+              pat.spanNot("\n\r"),
+              pat.mark(4),
+              pat.opt(pat.lit("\r")),
+              pat.lit("\n"),
               pat.emit(0, 1, "prop"),
+              pat.emit(1, 2, "oper"),
+              pat.emit(3, 4, "str"),
             ),
-            { trans: tr.set("headerColon") },
+            { atLineStart: true },
+          ),
+          patRule(
+            { notFirstBytes: "\n" },
+            pat.seq(pat.spanNot("\n", 1), pat.opt(pat.lit("\n"))),
+            { atLineStart: true },
           ),
         ],
-      },
-      {
-        name: "headerColon",
-        newlineTrans: tr.set("headerLineStart"),
-        rules: [lit([":"], "oper", tr.set("headerValSpace"))],
-      },
-      {
-        name: "headerValSpace",
-        skipSpaces: true,
-        newlineTrans: tr.set("headerLineStart"),
-        defaultTrans: tr.setReconsume("headerVal"),
-        rules: [],
-      },
-      {
-        name: "headerVal",
-        defaultKind: "str",
-        newlineTrans: tr.set("headerLineStart"),
-        rules: [],
-      },
-      {
-        name: "headerRest",
-        newlineTrans: tr.set("headerLineStart"),
-        rules: [],
       },
       {
         name: "httpBody",

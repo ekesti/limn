@@ -192,6 +192,7 @@ function buildRubyLang(): LangSpec {
         pat.seq(
           pat.mark(0),
           pat.lit("=begin"),
+          pat.spaceOrEof(),
           pat.until("\n=end", 1, { consumeClose: true }),
           pat.spanNot("\n"),
           pat.mark(2),

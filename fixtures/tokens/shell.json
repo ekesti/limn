@@ -541,5 +541,24 @@
       { "start": 32, "end": 36, "kind": "func" },
       { "start": 36, "end": 40, "kind": "plain" }
     ]
+  },
+  {
+    "name": "docker-from-tab-comment",
+    "lang": "docker",
+    "src": "FROM alpine\tAS\tbuilder # stage\nRUN echo ok\n",
+    "tokens": [
+      { "start": 0, "end": 4, "kind": "kwd" },
+      { "start": 4, "end": 12, "kind": "plain" },
+      { "start": 12, "end": 14, "kind": "kwd" },
+      { "start": 14, "end": 15, "kind": "plain" },
+      { "start": 15, "end": 22, "kind": "type" },
+      { "start": 22, "end": 23, "kind": "plain" },
+      { "start": 23, "end": 30, "kind": "cmnt" },
+      { "start": 30, "end": 31, "kind": "plain" },
+      { "start": 31, "end": 34, "kind": "kwd" },
+      { "start": 34, "end": 35, "kind": "plain" },
+      { "start": 35, "end": 39, "kind": "func" },
+      { "start": 39, "end": 43, "kind": "plain" }
+    ]
   }
 ]

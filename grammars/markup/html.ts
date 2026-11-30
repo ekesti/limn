@@ -371,7 +371,7 @@ function buildMarkupLang(opts: {
         "script",
         "</script",
         "js",
-        ['"ts"', "'ts'", '"typescript"', "'typescript'"],
+        ['"ts"', "'ts'", '"typescript"', "'typescript'", '"tsx"', "'tsx'"],
         "ts",
       ),
       ...embedTagModes(
