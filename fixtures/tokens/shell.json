@@ -69,7 +69,11 @@
     "src": "FROM golang:1.24 AS build\nWORKDIR /src\nRUN echo \"hi\" && go build ./...\n",
     "tokens": [
       { "start": 0, "end": 4, "kind": "kwd" },
-      { "start": 4, "end": 26, "kind": "plain" },
+      { "start": 4, "end": 17, "kind": "plain" },
+      { "start": 17, "end": 19, "kind": "kwd" },
+      { "start": 19, "end": 20, "kind": "plain" },
+      { "start": 20, "end": 25, "kind": "type" },
+      { "start": 25, "end": 26, "kind": "plain" },
       { "start": 26, "end": 33, "kind": "kwd" },
       { "start": 33, "end": 39, "kind": "plain" },
       { "start": 39, "end": 42, "kind": "kwd" },
@@ -443,6 +447,71 @@
       { "start": 49, "end": 51, "kind": "plain" },
       { "start": 51, "end": 56, "kind": "var" },
       { "start": 56, "end": 57, "kind": "plain" }
+    ]
+  },
+  {
+    "name": "bash-ansic-backtick-heredoc",
+    "lang": "bash",
+    "src": "echo $'a\\nb' `ls -la`\ncat <<'EOF'\nhello world\nEOF\necho ok\n",
+    "tokens": [
+      { "start": 0, "end": 4, "kind": "func" },
+      { "start": 4, "end": 5, "kind": "plain" },
+      { "start": 5, "end": 8, "kind": "str" },
+      { "start": 8, "end": 10, "kind": "esc" },
+      { "start": 10, "end": 12, "kind": "str" },
+      { "start": 12, "end": 13, "kind": "plain" },
+      { "start": 13, "end": 14, "kind": "punct" },
+      { "start": 14, "end": 16, "kind": "func" },
+      { "start": 16, "end": 17, "kind": "plain" },
+      { "start": 17, "end": 20, "kind": "prop" },
+      { "start": 20, "end": 21, "kind": "punct" },
+      { "start": 21, "end": 22, "kind": "plain" },
+      { "start": 22, "end": 25, "kind": "func" },
+      { "start": 25, "end": 26, "kind": "plain" },
+      { "start": 26, "end": 28, "kind": "oper" },
+      { "start": 28, "end": 33, "kind": "kwd" },
+      { "start": 33, "end": 45, "kind": "str" },
+      { "start": 45, "end": 49, "kind": "kwd" },
+      { "start": 49, "end": 50, "kind": "plain" },
+      { "start": 50, "end": 54, "kind": "func" },
+      { "start": 54, "end": 58, "kind": "plain" }
+    ]
+  },
+  {
+    "name": "make-var-assignments",
+    "lang": "make",
+    "src": "CC := gcc\nCFLAGS += -O2\nbuild: main.c\n\t$(CC) main.c\n",
+    "tokens": [
+      { "start": 0, "end": 2, "kind": "var" },
+      { "start": 2, "end": 3, "kind": "plain" },
+      { "start": 3, "end": 5, "kind": "oper" },
+      { "start": 5, "end": 10, "kind": "plain" },
+      { "start": 10, "end": 16, "kind": "var" },
+      { "start": 16, "end": 17, "kind": "plain" },
+      { "start": 17, "end": 19, "kind": "oper" },
+      { "start": 19, "end": 24, "kind": "plain" },
+      { "start": 24, "end": 29, "kind": "section" },
+      { "start": 29, "end": 30, "kind": "punct" },
+      { "start": 30, "end": 39, "kind": "plain" },
+      { "start": 39, "end": 44, "kind": "var" },
+      { "start": 44, "end": 52, "kind": "plain" }
+    ]
+  },
+  {
+    "name": "docker-from-as",
+    "lang": "docker",
+    "src": "FROM alpine:3.20 AS builder\nRUN echo hi\n",
+    "tokens": [
+      { "start": 0, "end": 4, "kind": "kwd" },
+      { "start": 4, "end": 17, "kind": "plain" },
+      { "start": 17, "end": 19, "kind": "kwd" },
+      { "start": 19, "end": 20, "kind": "plain" },
+      { "start": 20, "end": 27, "kind": "type" },
+      { "start": 27, "end": 28, "kind": "plain" },
+      { "start": 28, "end": 31, "kind": "kwd" },
+      { "start": 31, "end": 32, "kind": "plain" },
+      { "start": 32, "end": 36, "kind": "func" },
+      { "start": 36, "end": 40, "kind": "plain" }
     ]
   }
 ]
