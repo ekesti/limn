@@ -23,11 +23,30 @@ function stylesheetLang(
   const sharedHead: RuleDef[] = [
     commentBlock("/*", "*/", { emitTodo: false }),
     ...(isScss ? [commentEol(["//"], { emitTodo: false })] : []),
-    quoted('"', { emit: "str" }),
-    quoted("'", { emit: "str" }),
+    quoted('"', { emit: "str", escapes: true }),
+    quoted("'", { emit: "str", escapes: true }),
     prefixCssDot("@", { emit: "kwd" }),
     ...(isScss ? [prefixCssDot("$", { emit: "var" })] : []),
   ];
+  const cssPseudoElem = prefixCssDot(":", { prefix: "::", emit: "kwd" });
+  const cssPseudoClassRoot = prefixCssDot(":", { emit: "kwd" });
+  const cssPseudoClassBlock = prefixCssDot(":", {
+    emit: "kwd",
+    prevNot: CCBit.IdentCont,
+  });
+  const cssCustomProp = patRule(
+    { firstBytes: "-" },
+    pat.seq(
+      pat.mark(0),
+      pat.lit("--"),
+      pat.span(CCBit.IdentCont | CCBit.Hyphen, undefined, 1),
+      pat.mark(1),
+      pat.choice(
+        pat.seq(pat.look(pat.lit(":")), pat.emit(0, 1, "prop")),
+        pat.emit(0, 1, "var"),
+      ),
+    ),
+  );
   const cssFuncCall = patRule(
     { firstCC: CCBit.IdentStart | CCBit.Hyphen },
     pat.seq(
@@ -41,6 +60,8 @@ function stylesheetLang(
   );
   const sharedTail: RuleDef[] = [
     lit(["(", ")", "[", "]", ",", ";", ":"], "punct"),
+    lit(["~=", "|=", "^=", "$=", "*=", ">", "+", "~", "=", "*", "&", "|", "/"], "oper"),
+    lit(["-"], "oper", undefined, { requireSpaceAfter: true }),
     patRule(
       { firstBytes: "0123456789." },
       pat.token(
@@ -57,6 +78,7 @@ function stylesheetLang(
     ),
     lit(["!important"], "kwd"),
     prefixCssDot(".", { emit: "type" }),
+    cssCustomProp,
   ];
   return {
     ...meta,
@@ -72,6 +94,8 @@ function stylesheetLang(
           prefixAlnum("#", { emit: "type" }),
           lit(["{"], "punct", tr.push("block")),
           lit(["}"], "punct"),
+          cssPseudoElem,
+          cssPseudoClassRoot,
           ...sharedTail,
           cssFuncCall,
           cssIdentWord({ table: 0 }),
@@ -86,6 +110,8 @@ function stylesheetLang(
           prefixAlnum("#", { emit: "type", hexColor: true }),
           lit(["{"], "punct", tr.push("block")),
           lit(["}"], "punct", tr.pop()),
+          cssPseudoElem,
+          cssPseudoClassBlock,
           ...sharedTail,
           cssFuncCall,
           cssIdentWord({
