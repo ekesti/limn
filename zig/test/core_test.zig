@@ -166,3 +166,23 @@ test "html render handles long class prefix without stack buffer overflow" {
     try std.testing.expect(std.mem.indexOf(u8, out, "<span class=\"" ++ long_prefix ++ "-kwd\">const</span>") != null);
     try std.testing.expect(std.mem.indexOf(u8, out, "<span class=\"" ++ long_prefix ++ "-num\">1</span>") != null);
 }
+
+test "detectIn restricts candidates to registry" {
+    const alloc = std.testing.allocator;
+    var sub = try limn.Registry.init(alloc, &.{ limn.lang.go().*, limn.lang.js().*, limn.lang.c().* });
+    defer sub.deinit();
+
+    try std.testing.expectEqualStrings("js", limn.detectIn("export interface User { id: string }\nconst x: number = 1;", &sub));
+    try std.testing.expectEqualStrings("c", limn.detectIn("#include <iostream>\nint main() { std::cout << 1; }\n", &sub));
+    try std.testing.expectEqualStrings("go", limn.detectIn("package main\nfunc main() {}\n", &sub));
+    const py = limn.detectIn("#!/usr/bin/env python3\ndef foo(x):\n    return x + 1\n", &sub);
+    try std.testing.expect(std.mem.eql(u8, py, "plain") or sub.lookup(py) != null);
+    try std.testing.expectEqualStrings("plain", limn.detectIn("just a plain sentence without code markers.", &sub));
+
+    var empty = try limn.Registry.init(alloc, &.{});
+    defer empty.deinit();
+    try std.testing.expectEqualStrings("plain", limn.detectIn("package main\nfunc main() {}\n", &empty));
+
+    const sample = "package main\nfunc main() {}\n";
+    try std.testing.expectEqualStrings(limn.detect(sample), limn.detectIn(sample, limn.lang.all()));
+}

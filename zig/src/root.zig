@@ -28,3 +28,4 @@ pub const tokenizeInto = engine.tokenizeInto;
 pub const tokenize = engine.tokenize;
 
 pub const detect = detect_mod.detect;
+pub const detectIn = detect_mod.detectIn;
