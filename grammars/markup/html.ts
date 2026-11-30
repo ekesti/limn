@@ -38,6 +38,7 @@ function buildMarkupLang(opts: {
   xmlMode?: boolean;
   mustacheJS?: boolean;
   braceExprJS?: boolean;
+  braceExprLang?: string;
   svelteBlocks?: boolean;
   frontmatter?: boolean;
   directives?: boolean;
@@ -50,6 +51,7 @@ function buildMarkupLang(opts: {
     xmlMode = false,
     mustacheJS = false,
     braceExprJS = false,
+    braceExprLang = "js",
     svelteBlocks = false,
     frontmatter = false,
     directives = false,
@@ -77,7 +79,7 @@ function buildMarkupLang(opts: {
             ]
           : [pat.mark(5)]),
         pat.balanced("{", "}", 2, 3, { quotes: true }),
-        pat.embedLookup(5, 2, "js"),
+        pat.embedLookup(5, 2, braceExprLang),
         pat.emit(2, 3, "punct"),
       ),
       trans ? { trans } : undefined,
@@ -199,8 +201,8 @@ function buildMarkupLang(opts: {
   );
 
   const attrValRules: RuleDef[] = [
-    quoted('"', { emit: "str", trans: tr.pop() }),
-    quoted("'", { emit: "str", trans: tr.pop() }),
+    quoted('"', { emit: "str", multiline: true, trans: tr.pop() }),
+    quoted("'", { emit: "str", multiline: true, trans: tr.pop() }),
   ];
   if (braceExprJS || directives) {
     attrValRules.push(braceEmbedRule(false, tr.pop()));
@@ -218,6 +220,14 @@ function buildMarkupLang(opts: {
       name: "closeTagName",
       defaultTrans: tr.popReconsume(),
       rules: [
+        ...(htmlMode
+          ? [
+              lit(["script", "style"], "kwd", tr.set("tagAttrs"), {
+                caseInsensitive: true,
+                nextBytes: " \t\n\r>",
+              }),
+            ]
+          : []),
         word(0, CCBit.IdentCont, {
           extraStartBytes: ASCII_UPPER,
           extraContBytes: "-:.",
@@ -236,29 +246,30 @@ function buildMarkupLang(opts: {
       name: "openTagName",
       defaultTrans: tr.popReconsume(),
       rules: [
+        ...(htmlMode
+          ? [
+              lit(["script"], "kwd", tr.set("scriptTag"), {
+                caseInsensitive: true,
+                nextBytes: " \t\n\r/>",
+              }),
+              lit(["style"], "kwd", tr.set("styleTag"), {
+                caseInsensitive: true,
+                nextBytes: " \t\n\r/>",
+              }),
+            ]
+          : []),
         word(0, CCBit.IdentCont, {
           extraStartBytes: ASCII_UPPER,
           extraContBytes: "-:.",
           fallbackKind: "type",
           trans: tr.set("tagAttrs"),
         }),
-        htmlMode
-          ? word(CCBit.Under, CCBit.IdentCont, {
-              extraStartBytes: ASCII_LOWER,
-              extraContBytes: "-:.",
-              fallbackKind: "kwd",
-              wordTrans: [
-                { word: "script", trans: tr.set("scriptTag") },
-                { word: "style", trans: tr.set("styleTag") },
-              ],
-              trans: tr.set("tagAttrs"),
-            })
-          : word(CCBit.Under, CCBit.IdentCont, {
-              extraStartBytes: ASCII_LOWER,
-              extraContBytes: "-:.",
-              fallbackKind: "kwd",
-              trans: tr.set("tagAttrs"),
-            }),
+        word(CCBit.Under, CCBit.IdentCont, {
+          extraStartBytes: ASCII_LOWER,
+          extraContBytes: "-:.",
+          fallbackKind: "kwd",
+          trans: tr.set("tagAttrs"),
+        }),
       ],
     },
     {
@@ -416,6 +427,7 @@ export const HTML_LANGS: readonly LangSpec[] = [
       extensions: ["astro"],
       htmlMode: true,
       braceExprJS: true,
+      braceExprLang: "ts",
       frontmatter: true,
       directives: true,
     }),

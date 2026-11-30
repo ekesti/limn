@@ -33,6 +33,10 @@ export const MARKDOWN_LANGS: readonly LangSpec[] = [
                 pat.capRun("`~", 3),
                 pat.mark(1),
                 pat.notInLine("`"),
+                pat.spanBytes(" \t"),
+                pat.mark(6),
+                pat.spanNot(" \t,\n{"),
+                pat.mark(7),
                 pat.spanNot("\n"),
                 pat.mark(2),
                 pat.emit(0, 1, "kwd"),
@@ -40,7 +44,7 @@ export const MARKDOWN_LANGS: readonly LangSpec[] = [
                 pat.opt(pat.lit("\n")),
                 pat.mark(3),
                 pat.scanCapClose(3, 4, 5),
-                pat.embedFirstWord(3, 4, 1, 2),
+                pat.embedFirstWord(3, 4, 6, 7),
                 pat.emit(4, 5, "kwd"),
                 pat.opt(pat.lit("\n")),
               ),
@@ -137,13 +141,56 @@ export const MARKDOWN_LANGS: readonly LangSpec[] = [
               );
             }),
             patRule(
-              { firstBytes: "*" },
-              pat.token(pat.seq(pat.lit("*"), pat.spanNot("*\n", 1), pat.lit("*")), "type"),
+              { firstBytes: "_" },
+              pat.token(
+                pat.seq(
+                  pat.lit("__"),
+                  pat.notLook(pat.bytes(" _\t\n")),
+                  pat.repeat(
+                    pat.seq(
+                      pat.notLook(pat.choice(pat.lit("__"), pat.lit("\n"))),
+                      pat.notCls(""),
+                    ),
+                    1,
+                  ),
+                  pat.lit("__"),
+                  pat.notLook(pat.cls(CCBit.IdentCont)),
+                ),
+                "kwd",
+              ),
+              { prevNot: CCBit.IdentCont },
             ),
             patRule(
-              { firstBytes: "[" },
+              { firstBytes: "*" },
+              pat.token(
+                pat.seq(
+                  pat.lit("*"),
+                  pat.notLook(pat.bytes(" *\t\n")),
+                  pat.spanNot("*\n", 1),
+                  pat.lit("*"),
+                ),
+                "type",
+              ),
+            ),
+            patRule(
+              { firstBytes: "_" },
+              pat.token(
+                pat.seq(
+                  pat.lit("_"),
+                  pat.notLook(pat.bytes(" _\t\n")),
+                  pat.spanNot("_\n", 1),
+                  pat.lit("_"),
+                  pat.notLook(pat.cls(CCBit.IdentCont)),
+                ),
+                "type",
+              ),
+              { prevNot: CCBit.IdentCont },
+            ),
+            patRule(
+              { firstBytes: "![" },
               pat.seq(
                 pat.mark(0),
+                pat.opt(pat.lit("!")),
                 pat.lit("["),
                 pat.spanNot("]\n"),
                 pat.lit("]"),
