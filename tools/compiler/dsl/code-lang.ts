@@ -17,7 +17,11 @@ import {
 import { pat } from "./pat.ts";
 import { escapeRule, identWord, prefixIdent } from "./rules.ts";
 
-export type InterpolationKind = "dollarBrace" | "hashBrace" | "backslashParen";
+export type InterpolationKind =
+  | "dollarBrace"
+  | "hashBrace"
+  | "backslashParen"
+  | "brace";
 
 export interface CodeLangInput extends LangMeta {
   readonly aliases?: readonly string[];
@@ -33,10 +37,12 @@ export interface CodeLangInput extends LangMeta {
   readonly multilineQuotes?: string;
   readonly rawQuotes?: string;
   readonly tripleQuotes?: boolean;
+  readonly rawTripleQuotes?: boolean;
   readonly stringEscapes?: boolean;
   readonly interpolation?: {
     readonly kind: InterpolationKind;
     readonly quotes: string;
+    readonly bareDollarIdent?: boolean;
   };
   readonly typeAfterArrow?: boolean;
   readonly bangMacros?: boolean;
@@ -88,13 +94,23 @@ function buildInterpMode(
   multiline: boolean,
   stringEscapes: boolean | undefined,
   kind: InterpolationKind,
+  bareDollarIdent: boolean | undefined,
 ): ModeDef {
   const opener =
-    kind === "dollarBrace" ? "${" : kind === "hashBrace" ? "#{" : "\\(";
+    kind === "dollarBrace"
+      ? "${"
+      : kind === "hashBrace"
+        ? "#{"
+        : kind === "brace"
+          ? "{"
+          : "\\(";
   const rules: RuleDef[] = [
     lit([triple ? quote + quote + quote : quote], "str", tr.pop()),
     lit([opener], "kwd", tr.push("interpExpr")),
   ];
+  if (bareDollarIdent) {
+    rules.push(prefixIdent("$", { emit: "var" }));
+  }
   if (stringEscapes) {
     rules.push(escapeRule("\\", "esc"));
   }
@@ -194,10 +210,19 @@ export function codeLang(spec: CodeLangInput): LangSpec {
       interp !== undefined && !isRaw && interp.quotes.includes(q);
 
     if (spec.tripleQuotes) {
+      const tripleRaw = isRaw || !!spec.rawTripleQuotes;
       if (isInterp) {
         const mode = `interpStrTriple_${i}`;
         interpModes.push(
-          buildInterpMode(mode, q, true, true, spec.stringEscapes, interp.kind),
+          buildInterpMode(
+            mode,
+            q,
+            true,
+            true,
+            !tripleRaw && spec.stringEscapes,
+            interp.kind,
+            interp.bareDollarIdent,
+          ),
         );
         rules.push(lit([q + q + q], "str", tr.push(mode)));
       } else {
@@ -206,8 +231,8 @@ export function codeLang(spec: CodeLangInput): LangSpec {
             emit: "str",
             triple: true,
             multiline: true,
-            raw: isRaw,
-            escapes: !isRaw && !!spec.stringEscapes,
+            raw: tripleRaw,
+            escapes: !tripleRaw && !!spec.stringEscapes,
           }),
         );
       }
@@ -223,6 +248,7 @@ export function codeLang(spec: CodeLangInput): LangSpec {
           isMulti,
           spec.stringEscapes,
           interp.kind,
+          interp.bareDollarIdent,
         ),
       );
       rules.push(lit([q], "str", tr.push(mode)));
