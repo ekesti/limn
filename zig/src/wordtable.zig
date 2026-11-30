@@ -7,12 +7,12 @@ pub const WordGroup = struct {
 };
 
 pub const WordSlot = struct {
+    tag: u32 = 0,
     off: u16 = 0,
-    len: u8 = 0,
     kind: TokenKind = .plain,
 };
 
-fn hashWord3(bytes: []const u8, fold: bool) u32 {
+inline fn wordTag(bytes: []const u8, fold: bool) u32 {
     const n = bytes.len;
     var c0 = bytes[0];
     var cm = bytes[n >> 1];
@@ -22,11 +22,15 @@ fn hashWord3(bytes: []const u8, fold: bool) u32 {
         cm = std.ascii.toLower(cm);
         cl = std.ascii.toLower(cl);
     }
-    var h: u32 = @intCast(n);
-    h = (h ^ c0) *% 0x9e37_79b1;
-    h = (h ^ cm) *% 0x85eb_ca77;
-    h = (h ^ cl) *% 0xc2b2_ae3d;
-    return h ^ (h >> 15);
+    return @as(u32, c0) | (@as(u32, cm) << 8) | (@as(u32, cl) << 16) | (@as(u32, @intCast(n)) << 24);
+}
+
+inline fn mixWordTag(tag: u32) u32 {
+    var h = tag;
+    h ^= h >> 16;
+    h *%= 0x7feb_352d;
+    h ^= h >> 15;
+    return h;
 }
 
 fn tableSizeFor(count: usize) usize {
@@ -46,11 +50,12 @@ fn recordLenMask(len_mask: *[256]u32, fold_case: bool, first: u8, n: usize) void
 
 fn insertSlot(slots: []WordSlot, bytes: []const u8, off: u16, kind: TokenKind) void {
     const mask = slots.len - 1;
-    var idx = @as(usize, hashWord3(bytes, false)) & mask;
-    while (slots[idx].len != 0) idx = (idx + 1) & mask;
+    const tag = wordTag(bytes, false);
+    var idx = @as(usize, mixWordTag(tag)) & mask;
+    while (slots[idx].tag != 0) idx = (idx + 1) & mask;
     slots[idx] = .{
+        .tag = tag,
         .off = off,
-        .len = @intCast(bytes.len),
         .kind = kind,
     };
 }
@@ -234,11 +239,13 @@ pub const WordTable = struct {
     fn lookupSlow(self: *const WordTable, word: []const u8) TokenKind {
         const n = word.len;
         const mask = self.slots.len - 1;
-        var idx = @as(usize, hashWord3(word, self.fold_case)) & mask;
+        const tag = wordTag(word, self.fold_case);
+        var idx = @as(usize, mixWordTag(tag)) & mask;
         while (true) {
             const s = self.slots[idx];
-            if (s.len == 0) return .plain;
-            if (@as(usize, s.len) == n) {
+            if (s.tag == 0) return .plain;
+            if (s.tag == tag) {
+                if (n <= 3) return s.kind;
                 const cand = self.blob[@as(usize, s.off)..][0..n];
                 const matched = if (self.fold_case)
                     std.ascii.eqlIgnoreCase(cand, word)

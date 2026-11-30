@@ -6,7 +6,7 @@ pub const Token = tok.Token;
 pub const TokenKind = tok.TokenKind;
 
 const max_embed_depth: usize = 16;
-const sink_buf_size: usize = 128;
+const sink_buf_size: usize = 256;
 
 pub const ScanFn = *const fn (src: []const u8, e: *Emitter) void;
 
@@ -273,23 +273,32 @@ const SinkCore = struct {
         const abs_end: u32 = @min(base + @as(u32, @intCast(end)), limit);
         if (abs_start >= abs_end) return;
 
-        if (self.n >= sink_buf_size - 1) {
-            self.flushKeepLast(host);
-            if (self.stop) return;
+        var n = self.n;
+        if (n >= sink_buf_size - 1) {
+            if (self.flushKeepLast(host)) return;
+            n = 1;
         }
 
-        var n = self.n;
         if (abs_start > self.last_end) {
             const def = self.default_kind;
-            if (n > 0 and self.buf[n - 1].kind == def and self.buf[n - 1].end == self.last_end) {
-                self.buf[n - 1].end = abs_start;
+            if (kind == def) {
+                if (n > 0 and self.buf[n - 1].kind == def) {
+                    self.buf[n - 1].end = abs_end;
+                } else {
+                    self.buf[n] = Token.init(self.last_end, abs_end, def);
+                    n += 1;
+                }
             } else {
-                self.buf[n] = Token.init(self.last_end, abs_start, def);
+                if (n > 0 and self.buf[n - 1].kind == def) {
+                    self.buf[n - 1].end = abs_start;
+                } else {
+                    self.buf[n] = Token.init(self.last_end, abs_start, def);
+                    n += 1;
+                }
+                self.buf[n] = Token.init(abs_start, abs_end, kind);
                 n += 1;
             }
-        }
-
-        if (n > 0 and self.buf[n - 1].kind == kind and self.buf[n - 1].end == abs_start) {
+        } else if (n > 0 and self.buf[n - 1].kind == kind) {
             self.buf[n - 1].end = abs_end;
         } else {
             self.buf[n] = Token.init(abs_start, abs_end, kind);
@@ -311,25 +320,23 @@ const SinkCore = struct {
             self.buf[self.n - 1].end = t.end;
             return;
         }
-        if (self.n >= sink_buf_size) {
-            self.flushKeepLast(host);
-            if (self.stop) return;
-        }
+        if (self.n >= sink_buf_size and self.flushKeepLast(host)) return;
         self.buf[self.n] = t;
         self.n += 1;
     }
 
-    fn flushKeepLast(self: *SinkCore, host: SinkHost) void {
+    fn flushKeepLast(self: *SinkCore, host: SinkHost) bool {
         @branchHint(.cold);
-        if (self.n <= 1) return;
+        if (self.n <= 1) return self.stop;
         const last = self.buf[self.n - 1];
         if (host.flush_fn(host.ctx, self.buf[0 .. self.n - 1])) {
             self.stop = true;
             self.n = 0;
-            return;
+            return true;
         }
         self.buf[0] = last;
         self.n = 1;
+        return false;
     }
 
     fn finish(self: *SinkCore, host: SinkHost) void {

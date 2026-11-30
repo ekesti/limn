@@ -1,9 +1,9 @@
 pub const cursor = @import("cursor.zig");
 const detect_mod = @import("detect.zig");
 pub const engine = @import("engine.zig");
-pub const lang = @import("lang.zig");
+pub const lang = @import("generated/lang.zig");
 pub const render = @import("render.zig");
-pub const theme = @import("theme.zig");
+pub const theme = @import("generated/themes.zig");
 pub const token = @import("token.zig");
 pub const wordtable = @import("wordtable.zig");
 
