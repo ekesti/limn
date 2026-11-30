@@ -9,6 +9,8 @@ import {
   type ModeRef,
   nextRune,
   number,
+  p,
+  rule,
   sigil,
   sigilHyphen,
   string,
@@ -40,21 +42,47 @@ export default defineLang(
     const cmd = g.mode("cmd");
     const arg = g.mode("arg");
     const forIn = g.mode("forIn");
+    const subExpr = g.mode("subExpr");
+    const subNested = g.mode("subNested");
+    const psInterpRules = [
+      nextRune("`", "esc"),
+      lit("$(", "kwd", { trans: g.push(subExpr) }),
+      balancedRule("${", "}", "var"),
+      sigil("$", { start: cs.identStart, cont: PS_VAR, emit: "var" }),
+    ] as const;
     const dblStr = g.interpString("dblStr", {
       close: '"',
       multiline: true,
       popFallback: arg,
-      extraRules: [
-        nextRune("`", "esc"),
-        balancedRule("${", "}", "var"),
-        sigil("$", { start: cs.identStart, cont: PS_VAR, emit: "var" }),
-      ],
+      extraRules: psInterpRules,
     });
+    const hereDblStr = g
+      .mode("hereDblStr")
+      .defaultKind("str")
+      .rules(
+        lit('"@', "str", { atLineStart: true, trans: g.pop(arg) }),
+        ...psInterpRules,
+      );
+    const hereSglStr = g
+      .mode("hereSglStr")
+      .defaultKind("str")
+      .rules(lit("'@", "str", { atLineStart: true, trans: g.pop(arg) }));
+
+    const hereOpen = (ret: ModeRef) =>
+      [
+        rule(p.seq('@"', p.span(cs.ws), p.opt("\r"), "\n").emit("str"), {
+          trans: g.push(hereDblStr, { returnTo: ret }),
+        }),
+        rule(p.seq("@'", p.span(cs.ws), p.opt("\r"), "\n").emit("str"), {
+          trans: g.push(hereSglStr, { returnTo: ret }),
+        }),
+      ] as const;
 
     const common = (stayTrans: Trans, dblRet: ModeRef) =>
       [
         blockComment("<#", "#>"),
         lineComment("#"),
+        ...hereOpen(dblRet),
         lit('"', "str", { trans: g.push(dblStr, { returnTo: dblRet }) }),
         string("'", { multiline: true, escape: "doubled", trans: stayTrans }),
         balancedRule("${", "}", "var", { trans: stayTrans }),
@@ -115,5 +143,31 @@ export default defineLang(
         wordTrans: [{ word: "in", trans: g.to(arg) }],
       }),
     );
+
+    const subRules = (m: ModeRef) =>
+      [
+        lit("(", "punct", { trans: g.push(subNested) }),
+        lit(")", m === subExpr ? "kwd" : "punct", { trans: g.pop() }),
+        blockComment("<#", "#>"),
+        lineComment("#"),
+        ...hereOpen(m),
+        lit('"', "str", { trans: g.push(dblStr, { returnTo: m }) }),
+        string("'", { multiline: true, escape: "doubled" }),
+        balancedRule("${", "}", "var"),
+        sigil("$", { start: PS_VAR, cont: PS_VAR, emit: "var", table: psConsts }),
+        lit("$", undefined),
+        sigilHyphen("-", {
+          prevIn: cs.of(" \t\n\r({|;,="),
+          emit: "prop",
+          table: psOpers,
+        }),
+        number({ prevNot: cs.hyphenIdent }),
+        lit([";", "{", "}", "[", "]", ".", ",", ":"], "punct"),
+        lit(["&&", "||", "==", "&", "|", "=", "+", "-", "*", "/", "%", "<", ">", "!"], "oper"),
+        hyphenIdent({ prevNot: cs.hyphenIdent, table: psKwds, callParen: true }),
+      ] as const;
+
+    subExpr.skipSpaces().rules(...subRules(subExpr));
+    subNested.skipSpaces().rules(...subRules(subNested));
   },
 );

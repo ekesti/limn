@@ -726,6 +726,30 @@ export function negNum(opts?: SyntaxRuleCommon): SyntaxRule {
   );
 }
 
+/** Matches hexadecimal floating-point literals (`0x1p-2`, `0x1.8p+3`, `0x.8p-1`). */
+export function hexFloat(opts?: {
+  readonly sep?: string;
+  readonly suffix?: string;
+}): SyntaxRule {
+  const hex = opts?.sep ? cs.hex.union(opts.sep) : cs.hex;
+  const dec = opts?.sep ? cs.digit.union(opts.sep) : cs.digit;
+  return rule(
+    p
+      .seq(
+        p.litFold("0x"),
+        p.choice(
+          p.seq(p.span(hex, { min: 1 }), p.opt(p.seq(".", p.span(hex)))),
+          p.seq(".", p.span(hex, { min: 1 })),
+        ),
+        p.char(cs.of("pP")),
+        p.opt(p.char(cs.of("+-"))),
+        p.span(dec, { min: 1 }),
+        ...(opts?.suffix ? [p.span(cs.of(opts.suffix))] : []),
+      )
+      .emit("num"),
+  );
+}
+
 /** Matches a bareword (maximal run of bytes outside `stop`), with optional number/table/call checks. */
 export function barewordRule(
   stop: CharSet,

@@ -96,11 +96,13 @@ export function stylesheetLang(
         rule(
           p
             .seq(
+              p.opt("-"),
               p.choice(p.seq(".", p.char(cs.digit)), p.char(cs.digit)),
               p.span(cs.digit.union(".")),
-              p.span(cs.lower.union("%")),
+              p.span(cs.alpha.union("%")),
             )
             .emit("num"),
+          { prevNot: cs.identCont },
         ),
         lit("!important", "kwd"),
         prefixCss(".", { emit: "type" }),

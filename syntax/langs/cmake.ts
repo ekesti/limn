@@ -6,7 +6,6 @@ import {
   lineComment,
   lit,
   sigilIdent,
-  string,
   words,
 } from "../dsl/index.ts";
 
@@ -30,16 +29,25 @@ export default defineLang(
   (g) => {
     const cmd = g.mode("cmd");
     const arg = g.mode("arg");
-
-    const shared = [
-      lineComment("#"),
-      string('"', { multiline: true, escape: "backslash" }),
-      lit("(", "punct", { trans: g.push(arg) }),
-      lit(")", "punct", { trans: g.pop(cmd) }),
-      lit(["{", "}", "[", "]", ";"], "punct"),
+    const varRules = [
       balancedRule("$ENV{", "}", "var"),
       balancedRule("$CACHE{", "}", "var"),
       balancedRule("${", "}", "var"),
+    ] as const;
+    const dblStr = g.interpString("dblStr", {
+      close: '"',
+      multiline: true,
+      backslashEscapes: true,
+      extraRules: varRules,
+    });
+
+    const shared = [
+      lineComment("#"),
+      lit('"', "str", { trans: g.push(dblStr) }),
+      lit("(", "punct", { trans: g.push(arg) }),
+      lit(")", "punct", { trans: g.pop(cmd) }),
+      lit(["{", "}", "[", "]", ";"], "punct"),
+      ...varRules,
       sigilIdent("$", { emit: "var" }),
     ] as const;
 

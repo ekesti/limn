@@ -66,5 +66,39 @@
       { "start": 87, "end": 88, "kind": "punct" },
       { "start": 88, "end": 89, "kind": "plain" }
     ]
+  },
+  {
+    "name": "ps-subexpr-and-herestrings",
+    "lang": "powershell",
+    "src": "$a = \"hi $($map[\"k\"])\"\n$b = @\"\nhello \"world\" $name\n\"@\n$c = @'\nraw 'q' $x\n'@\n",
+    "tokens": [
+      { "start": 0, "end": 2, "kind": "var" },
+      { "start": 2, "end": 3, "kind": "plain" },
+      { "start": 3, "end": 4, "kind": "oper" },
+      { "start": 4, "end": 5, "kind": "plain" },
+      { "start": 5, "end": 9, "kind": "str" },
+      { "start": 9, "end": 11, "kind": "kwd" },
+      { "start": 11, "end": 15, "kind": "var" },
+      { "start": 15, "end": 16, "kind": "punct" },
+      { "start": 16, "end": 19, "kind": "str" },
+      { "start": 19, "end": 20, "kind": "punct" },
+      { "start": 20, "end": 21, "kind": "kwd" },
+      { "start": 21, "end": 22, "kind": "str" },
+      { "start": 22, "end": 23, "kind": "plain" },
+      { "start": 23, "end": 25, "kind": "var" },
+      { "start": 25, "end": 26, "kind": "plain" },
+      { "start": 26, "end": 27, "kind": "oper" },
+      { "start": 27, "end": 28, "kind": "plain" },
+      { "start": 28, "end": 45, "kind": "str" },
+      { "start": 45, "end": 50, "kind": "var" },
+      { "start": 50, "end": 53, "kind": "str" },
+      { "start": 53, "end": 54, "kind": "plain" },
+      { "start": 54, "end": 56, "kind": "var" },
+      { "start": 56, "end": 57, "kind": "plain" },
+      { "start": 57, "end": 58, "kind": "oper" },
+      { "start": 58, "end": 59, "kind": "plain" },
+      { "start": 59, "end": 75, "kind": "str" },
+      { "start": 75, "end": 76, "kind": "plain" }
+    ]
   }
 ]

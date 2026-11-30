@@ -28,5 +28,22 @@
       { "start": 66, "end": 69, "kind": "kwd" },
       { "start": 69, "end": 70, "kind": "plain" }
     ]
+  },
+  {
+    "name": "lua-hex-floats",
+    "lang": "lua",
+    "src": "local n = 0x1.8p-2 + 0x.8p+1\n",
+    "tokens": [
+      { "start": 0, "end": 5, "kind": "kwd" },
+      { "start": 5, "end": 8, "kind": "plain" },
+      { "start": 8, "end": 9, "kind": "oper" },
+      { "start": 9, "end": 10, "kind": "plain" },
+      { "start": 10, "end": 18, "kind": "num" },
+      { "start": 18, "end": 19, "kind": "plain" },
+      { "start": 19, "end": 20, "kind": "oper" },
+      { "start": 20, "end": 21, "kind": "plain" },
+      { "start": 21, "end": 28, "kind": "num" },
+      { "start": 28, "end": 29, "kind": "plain" }
+    ]
   }
 ]

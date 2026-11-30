@@ -170,13 +170,14 @@ export default defineLang(
       ...shared(false),
       ...markupEmphasis,
       lit(["(", "{", "["], undefined, { trans: g.push(markupNested) }),
-      lit([")", "}", "]"], "punct", { trans: g.pop(markup) }),
+      lit("]", "punct", { trans: g.pop(markup) }),
+      lit([")", "}"], undefined),
       hyphenIdent({ prevNot: cs.hyphenIdent }),
     );
 
     afterHash.onDefault(g.popReconsume()).rules(
       lit(["(", "{"], "punct", { trans: g.to(code) }),
-      lit("[", "punct", { trans: g.to(markupNested) }),
+      lit("[", "punct", { trans: g.to(markupArg) }),
     );
 
     code.skipSpaces().rules(lit(";", "punct"), ...codeShared);

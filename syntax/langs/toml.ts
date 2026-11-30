@@ -4,7 +4,6 @@ import {
   hyphenIdent,
   ident,
   lineComment,
-  lineSpan,
   lit,
   p,
   rule,
@@ -30,6 +29,7 @@ export default defineLang(
   },
   (g) => {
     const key = g.mode("key");
+    const tableHeader = g.mode("tableHeader");
     const val = g.mode("val");
     const inlineKey = g.mode("inlineKey");
     const inlineVal = g.mode("inlineVal");
@@ -55,11 +55,7 @@ export default defineLang(
 
     key.skipSpaces().rules(
       lineComment("#"),
-      lineSpan("[", "section", {
-        atLineStart: true,
-        stop: cs.of("#"),
-        trimRight: true,
-      }),
+      lit(["[[", "["], "punct", { atLineStart: true, trans: g.to(tableHeader) }),
       ...keyStrings,
       lit("=", "oper", { trans: g.to(val) }),
       lit("[", "punct", { trans: g.push(arr) }),
@@ -67,6 +63,17 @@ export default defineLang(
       lit(".", "punct"),
       ident({ start: TOML_KEY_START, cont: cs.hyphenIdent, fallback: "prop" }),
     );
+
+    tableHeader
+      .skipSpaces()
+      .onNewline(g.to(key))
+      .rules(
+        lit(["]]", "]"], "punct", { trans: g.to(key) }),
+        string('"', { escape: "backslash", emit: "section" }),
+        string("'", { escape: "none", emit: "section" }),
+        lit(".", "punct"),
+        ident({ start: TOML_KEY_START, cont: cs.hyphenIdent, fallback: "section" }),
+      );
 
     val
       .skipSpaces()

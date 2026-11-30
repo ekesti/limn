@@ -4,271 +4,81 @@
     "lang": "fortran",
     "src": "! Fortran sample\nPROGRAM demo\n  IMPLICIT NONE\n  LOGICAL :: ok = .TRUE.\n  CHARACTER(LEN=8) :: s = 'it''s ok'\n  IF (ok .AND. 1 < 2) PRINT *, s\nEND PROGRAM demo\n",
     "tokens": [
-      {
-        "start": 0,
-        "end": 16,
-        "kind": "cmnt"
-      },
-      {
-        "start": 16,
-        "end": 17,
-        "kind": "plain"
-      },
-      {
-        "start": 17,
-        "end": 24,
-        "kind": "kwd"
-      },
-      {
-        "start": 24,
-        "end": 32,
-        "kind": "plain"
-      },
-      {
-        "start": 32,
-        "end": 40,
-        "kind": "kwd"
-      },
-      {
-        "start": 40,
-        "end": 41,
-        "kind": "plain"
-      },
-      {
-        "start": 41,
-        "end": 45,
-        "kind": "kwd"
-      },
-      {
-        "start": 45,
-        "end": 48,
-        "kind": "plain"
-      },
-      {
-        "start": 48,
-        "end": 55,
-        "kind": "type"
-      },
-      {
-        "start": 55,
-        "end": 56,
-        "kind": "plain"
-      },
-      {
-        "start": 56,
-        "end": 58,
-        "kind": "punct"
-      },
-      {
-        "start": 58,
-        "end": 62,
-        "kind": "plain"
-      },
-      {
-        "start": 62,
-        "end": 63,
-        "kind": "oper"
-      },
-      {
-        "start": 63,
-        "end": 64,
-        "kind": "plain"
-      },
-      {
-        "start": 64,
-        "end": 70,
-        "kind": "const"
-      },
-      {
-        "start": 70,
-        "end": 73,
-        "kind": "plain"
-      },
-      {
-        "start": 73,
-        "end": 82,
-        "kind": "type"
-      },
-      {
-        "start": 82,
-        "end": 83,
-        "kind": "punct"
-      },
-      {
-        "start": 83,
-        "end": 86,
-        "kind": "plain"
-      },
-      {
-        "start": 86,
-        "end": 87,
-        "kind": "oper"
-      },
-      {
-        "start": 87,
-        "end": 88,
-        "kind": "num"
-      },
-      {
-        "start": 88,
-        "end": 89,
-        "kind": "punct"
-      },
-      {
-        "start": 89,
-        "end": 90,
-        "kind": "plain"
-      },
-      {
-        "start": 90,
-        "end": 92,
-        "kind": "punct"
-      },
-      {
-        "start": 92,
-        "end": 95,
-        "kind": "plain"
-      },
-      {
-        "start": 95,
-        "end": 96,
-        "kind": "oper"
-      },
-      {
-        "start": 96,
-        "end": 97,
-        "kind": "plain"
-      },
-      {
-        "start": 97,
-        "end": 100,
-        "kind": "str"
-      },
-      {
-        "start": 100,
-        "end": 102,
-        "kind": "esc"
-      },
-      {
-        "start": 102,
-        "end": 107,
-        "kind": "str"
-      },
-      {
-        "start": 107,
-        "end": 110,
-        "kind": "plain"
-      },
-      {
-        "start": 110,
-        "end": 112,
-        "kind": "kwd"
-      },
-      {
-        "start": 112,
-        "end": 113,
-        "kind": "plain"
-      },
-      {
-        "start": 113,
-        "end": 114,
-        "kind": "punct"
-      },
-      {
-        "start": 114,
-        "end": 117,
-        "kind": "plain"
-      },
-      {
-        "start": 117,
-        "end": 122,
-        "kind": "oper"
-      },
-      {
-        "start": 122,
-        "end": 123,
-        "kind": "plain"
-      },
-      {
-        "start": 123,
-        "end": 124,
-        "kind": "num"
-      },
-      {
-        "start": 124,
-        "end": 125,
-        "kind": "plain"
-      },
-      {
-        "start": 125,
-        "end": 126,
-        "kind": "oper"
-      },
-      {
-        "start": 126,
-        "end": 127,
-        "kind": "plain"
-      },
-      {
-        "start": 127,
-        "end": 128,
-        "kind": "num"
-      },
-      {
-        "start": 128,
-        "end": 129,
-        "kind": "punct"
-      },
-      {
-        "start": 129,
-        "end": 130,
-        "kind": "plain"
-      },
-      {
-        "start": 130,
-        "end": 135,
-        "kind": "kwd"
-      },
-      {
-        "start": 135,
-        "end": 136,
-        "kind": "plain"
-      },
-      {
-        "start": 136,
-        "end": 137,
-        "kind": "oper"
-      },
-      {
-        "start": 137,
-        "end": 138,
-        "kind": "punct"
-      },
-      {
-        "start": 138,
-        "end": 141,
-        "kind": "plain"
-      },
-      {
-        "start": 141,
-        "end": 144,
-        "kind": "kwd"
-      },
-      {
-        "start": 144,
-        "end": 145,
-        "kind": "plain"
-      },
-      {
-        "start": 145,
-        "end": 152,
-        "kind": "kwd"
-      },
-      {
-        "start": 152,
-        "end": 158,
-        "kind": "plain"
-      }
+      { "start": 0, "end": 16, "kind": "cmnt" },
+      { "start": 16, "end": 17, "kind": "plain" },
+      { "start": 17, "end": 24, "kind": "kwd" },
+      { "start": 24, "end": 32, "kind": "plain" },
+      { "start": 32, "end": 40, "kind": "kwd" },
+      { "start": 40, "end": 41, "kind": "plain" },
+      { "start": 41, "end": 45, "kind": "kwd" },
+      { "start": 45, "end": 48, "kind": "plain" },
+      { "start": 48, "end": 55, "kind": "type" },
+      { "start": 55, "end": 56, "kind": "plain" },
+      { "start": 56, "end": 58, "kind": "punct" },
+      { "start": 58, "end": 62, "kind": "plain" },
+      { "start": 62, "end": 63, "kind": "oper" },
+      { "start": 63, "end": 64, "kind": "plain" },
+      { "start": 64, "end": 70, "kind": "const" },
+      { "start": 70, "end": 73, "kind": "plain" },
+      { "start": 73, "end": 82, "kind": "type" },
+      { "start": 82, "end": 83, "kind": "punct" },
+      { "start": 83, "end": 86, "kind": "plain" },
+      { "start": 86, "end": 87, "kind": "oper" },
+      { "start": 87, "end": 88, "kind": "num" },
+      { "start": 88, "end": 89, "kind": "punct" },
+      { "start": 89, "end": 90, "kind": "plain" },
+      { "start": 90, "end": 92, "kind": "punct" },
+      { "start": 92, "end": 95, "kind": "plain" },
+      { "start": 95, "end": 96, "kind": "oper" },
+      { "start": 96, "end": 97, "kind": "plain" },
+      { "start": 97, "end": 100, "kind": "str" },
+      { "start": 100, "end": 102, "kind": "esc" },
+      { "start": 102, "end": 107, "kind": "str" },
+      { "start": 107, "end": 110, "kind": "plain" },
+      { "start": 110, "end": 112, "kind": "kwd" },
+      { "start": 112, "end": 113, "kind": "plain" },
+      { "start": 113, "end": 114, "kind": "punct" },
+      { "start": 114, "end": 117, "kind": "plain" },
+      { "start": 117, "end": 122, "kind": "oper" },
+      { "start": 122, "end": 123, "kind": "plain" },
+      { "start": 123, "end": 124, "kind": "num" },
+      { "start": 124, "end": 125, "kind": "plain" },
+      { "start": 125, "end": 126, "kind": "oper" },
+      { "start": 126, "end": 127, "kind": "plain" },
+      { "start": 127, "end": 128, "kind": "num" },
+      { "start": 128, "end": 129, "kind": "punct" },
+      { "start": 129, "end": 130, "kind": "plain" },
+      { "start": 130, "end": 135, "kind": "kwd" },
+      { "start": 135, "end": 136, "kind": "plain" },
+      { "start": 136, "end": 137, "kind": "oper" },
+      { "start": 137, "end": 138, "kind": "punct" },
+      { "start": 138, "end": 141, "kind": "plain" },
+      { "start": 141, "end": 144, "kind": "kwd" },
+      { "start": 144, "end": 145, "kind": "plain" },
+      { "start": 145, "end": 152, "kind": "kwd" },
+      { "start": 152, "end": 158, "kind": "plain" }
+    ]
+  },
+  {
+    "name": "fortran-double-exp",
+    "lang": "fortran",
+    "src": "real(8) :: x = 1.0d-5 + 2.5D+3\n",
+    "tokens": [
+      { "start": 0, "end": 4, "kind": "type" },
+      { "start": 4, "end": 5, "kind": "punct" },
+      { "start": 5, "end": 6, "kind": "num" },
+      { "start": 6, "end": 7, "kind": "punct" },
+      { "start": 7, "end": 8, "kind": "plain" },
+      { "start": 8, "end": 10, "kind": "punct" },
+      { "start": 10, "end": 13, "kind": "plain" },
+      { "start": 13, "end": 14, "kind": "oper" },
+      { "start": 14, "end": 15, "kind": "plain" },
+      { "start": 15, "end": 21, "kind": "num" },
+      { "start": 21, "end": 22, "kind": "plain" },
+      { "start": 22, "end": 23, "kind": "oper" },
+      { "start": 23, "end": 24, "kind": "plain" },
+      { "start": 24, "end": 30, "kind": "num" },
+      { "start": 30, "end": 31, "kind": "plain" }
     ]
   }
 ]

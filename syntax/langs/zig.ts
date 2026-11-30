@@ -1,4 +1,4 @@
-import { codeLang, lineSpan, sigilIdent } from "../dsl/index.ts";
+import { codeLang, hexFloat, lineSpan, sigilIdent, string } from "../dsl/index.ts";
 
 export default codeLang({
   name: "zig",
@@ -6,7 +6,9 @@ export default codeLang({
   extensions: ["zig"],
   extraRules: [
     lineSpan("\\\\", "str"),
+    string('"', { prefix: "@", escape: "backslash", emit: "plain" }),
     sigilIdent("@", { emit: "func" }),
+    hexFloat({ sep: "_" }),
   ],
   words: {
     keywords:

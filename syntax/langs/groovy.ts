@@ -1,4 +1,4 @@
-import { codeLang } from "../dsl/index.ts";
+import { codeLang, cs, p, rule } from "../dsl/index.ts";
 
 const groovyInterp = { kind: "dollarBrace", bareDollarIdent: true } as const;
 
@@ -7,6 +7,25 @@ export default codeLang({
   aliases: ["gradle"],
   group: "clike",
   extensions: ["groovy", "gradle"],
+  extraRules: [
+    // Groovy dollar-slashy strings: $/.../$ with $$, $/ escapes and $var / ${...} interpolation.
+    rule(
+      p.seq(
+        p.lit("$/").emit("str"),
+        p.repeat(
+          p.choice(
+            p.span(cs.not("$/"), { min: 1 }).emit("str"),
+            p.lit("$$").emit("esc"),
+            p.lit("$/").emit("esc"),
+            p.seq("${", p.balanced("{", "}", { quotes: true })).emit("var"),
+            p.seq("$", p.char(cs.identStart), p.span(cs.identCont)).emit("var"),
+            p.seq(p.notLook("/$"), p.char(cs.of("$/"))).emit("str"),
+          ),
+        ),
+        p.opt(p.lit("/$").emit("str")),
+      ),
+    ),
+  ],
   words: {
     keywords:
       "abstract as assert break case catch class const continue def default do else enum extends final finally for goto if implements import in instanceof interface native new non-sealed package permits private protected public record return sealed static strictfp super switch synchronized this throw throws trait transient try var volatile while yield",

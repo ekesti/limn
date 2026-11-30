@@ -1,4 +1,5 @@
 import {
+  blockComment,
   cs,
   defineLang,
   lineSpan,
@@ -115,9 +116,32 @@ export default defineLang(
       );
 
     inline.onNewline(g.to(lineStart)).rules(
+      blockComment("<!--", "-->"),
       lit("\\", "plain", { nextIn: cs.of("\n") }),
       nextRune("\\", "esc"),
       rule(p.inlineDelim({ delim: p.span(cs.of("`"), { min: 1 }), emit: "str" })),
+      rule(
+        p
+          .seq(
+            "***",
+            p.choice(
+              p.seq(
+                p.notLook(p.char(cs.of(" *\t\n"))),
+                p.repeat(
+                  p.choice(
+                    p.span(cs.not("*\n"), { min: 1 }),
+                    p.seq("**", p.notLook("*")),
+                    p.seq("*", p.notLook("*")),
+                  ),
+                  1,
+                ),
+                "***",
+              ),
+              p.seq(p.char(cs.not(" *\t\n")), p.span(cs.not("\n"))),
+            ),
+          )
+          .emit("kwd"),
+      ),
       ...(["*", "~"] as const).map((q): SyntaxRule => {
         const dd = q + q;
         const kind: TokenKey = q === "*" ? "kwd" : "del";
@@ -144,6 +168,25 @@ export default defineLang(
             .emit(kind),
         );
       }),
+      rule(
+        p
+          .seq(
+            "___",
+            p.notLook(p.char(cs.of(" _\t\n"))),
+            p.repeat(
+              p.choice(
+                p.span(cs.not("_\n"), { min: 1 }),
+                p.seq("__", p.notLook("_")),
+                p.seq("_", p.notLook("_")),
+              ),
+              1,
+            ),
+            "___",
+            p.notLook(p.char(cs.identCont)),
+          )
+          .emit("kwd"),
+        { prevNot: cs.identCont },
+      ),
       rule(
         p
           .seq(

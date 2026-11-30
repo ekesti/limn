@@ -66,6 +66,7 @@ export interface CodeLangInput extends SyntaxLangMeta {
     readonly cont?: CharSet;
   };
   readonly preproc?: "c";
+  readonly bracketAttr?: readonly string[];
   readonly extraRules?: readonly SyntaxRule[];
   readonly extend?: (
     g: GrammarBuilder,
@@ -172,7 +173,10 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
 
       const ppLine = spec.preproc === "c" ? g.mode("ppLine") : undefined;
       const ppInclude = spec.preproc === "c" ? g.mode("ppInclude") : undefined;
-      const ppSkipEol = spec.preproc === "c" ? g.mode("ppSkipEol") : undefined;
+
+      const attrHead = spec.bracketAttr?.length ? g.mode("attrHead") : undefined;
+      const attrBody = spec.bracketAttr?.length ? g.mode("attrBody") : undefined;
+      const attrNested = spec.bracketAttr?.length ? g.mode("attrNested") : undefined;
 
       const rules: SyntaxRule[] = [number({ dotLeading: true })];
 
@@ -195,6 +199,9 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       }
       if (spec.extend) {
         rules.push(...spec.extend(g, { interpExpr: interpExprMode }));
+      }
+      if (spec.bracketAttr?.length && attrHead) {
+        rules.push(lit(spec.bracketAttr, "punct", { trans: g.push(attrHead) }));
       }
 
       if (spec.sigils?.prefixes) {
@@ -299,7 +306,46 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
           );
       }
 
-      if (ppLine && ppInclude && ppSkipEol) {
+      if (attrHead && attrBody && attrNested) {
+        attrHead
+          .skipSpaces()
+          .onDefault(g.toReconsume(attrBody))
+          .rules(
+            lit("]", "punct", { trans: g.pop() }),
+            lit(["::", "\\"], "punct"),
+            rule(
+              p
+                .seq(
+                  p.char(startSet),
+                  p.span(contSet),
+                  p.look(p.choice("::", "\\")),
+                )
+                .emit("var"),
+            ),
+            ident({
+              start: startSet,
+              cont: contSet,
+              fallback: "var",
+              trans: g.to(attrBody),
+            }),
+          );
+        attrBody
+          .skipSpaces()
+          .rules(
+            lit("[", "punct", { trans: g.push(attrNested) }),
+            lit("]", "punct", { trans: g.pop() }),
+            ...rules,
+          );
+        attrNested
+          .skipSpaces()
+          .rules(
+            lit("[", "punct", { trans: g.push(attrNested) }),
+            lit("]", "punct", { trans: g.pop() }),
+            ...rules,
+          );
+      }
+
+      if (ppLine && ppInclude) {
         ppLine
           .skipSpaces()
           .onNewline(g.to(root))
@@ -310,10 +356,9 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
           .onDefault(g.popReconsume())
           .rules(
             rule(p.seq("<", p.span(cs.not(">\n")), ">").emit("str"), {
-              trans: g.to(ppSkipEol),
+              trans: g.to(ppLine),
             }),
           );
-        ppSkipEol.defaultKind("plain").onNewline(g.to(root));
       }
     },
   );

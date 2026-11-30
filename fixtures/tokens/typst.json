@@ -106,5 +106,17 @@
       { "start": 15, "end": 21, "kind": "type" },
       { "start": 21, "end": 28, "kind": "plain" }
     ]
+  },
+  {
+    "name": "typst-markup-arg-parens",
+    "lang": "typst",
+    "src": "#emph[1) hello (world)]\n",
+    "tokens": [
+      { "start": 0, "end": 5, "kind": "func" },
+      { "start": 5, "end": 6, "kind": "punct" },
+      { "start": 6, "end": 22, "kind": "plain" },
+      { "start": 22, "end": 23, "kind": "punct" },
+      { "start": 23, "end": 24, "kind": "plain" }
+    ]
   }
 ]

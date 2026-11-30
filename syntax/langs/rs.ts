@@ -27,8 +27,8 @@ export default codeLang({
   aliases: ["rust"],
   group: "clike",
   extensions: ["rs"],
+  bracketAttr: ["#[", "#!["],
   extraRules: [
-    rule(p.seq("#", p.opt("!"), "[", p.balanced("[", "]", { quotes: true })).emit("var")),
     ...(["br", "cr", "r"] as const).map((pfx) =>
       rule(
         p
@@ -59,6 +59,21 @@ export default codeLang({
     ]),
     lit("'", "punct"),
     lit("@", "oper"),
+    // Rust usize/isize numeric suffixes (stdNum already covers u8..u128, i8..i128, f32, f64).
+    rule(
+      p
+        .seq(
+          p.choice(
+            p.seq(p.litFold("0x"), p.span(cs.hex.union("_"), { min: 1 })),
+            p.seq(p.litFold("0b"), p.span(cs.of("01_"), { min: 1 })),
+            p.seq(p.litFold("0o"), p.span(cs.of("01234567_"), { min: 1 })),
+            p.seq(p.char(cs.digit), p.span(cs.digit.union("_"))),
+          ),
+          p.choice("usize", "isize"),
+          p.notLook(p.char(cs.identCont)),
+        )
+        .emit("num"),
+    ),
   ],
   words: {
     keywords:

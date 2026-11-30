@@ -1,10 +1,12 @@
 import {
+  balancedRule,
   CODE_OPER,
   cs,
   defineLang,
   ident,
   lineComment,
   lit,
+  type ModeRef,
   number,
   p,
   regexLiteral,
@@ -52,11 +54,28 @@ export default defineLang(
   (g) => {
     const root = g.mode("root");
     const rootVal = g.mode("rootVal");
+    const dblStr = g.interpString("dblStr", {
+      close: '"',
+      multiline: true,
+      backslashEscapes: true,
+      extraRules: [
+        balancedRule("${", "}", "var"),
+        balancedRule("@{", "}", "var"),
+        sigilIdent("$", { cont: cs.identCont.union(":"), emit: "var" }),
+        sigilIdent("@", { cont: cs.identCont.union(":"), emit: "var" }),
+      ],
+    });
+    const singleStr = g.interpString("singleStr", {
+      close: "'",
+      multiline: true,
+      escLits: ["\\'", "\\\\"],
+    });
 
     const buildRules = (
       allowRegex: boolean,
       toExpr: Trans | undefined,
       toVal: Trans | undefined,
+      valRetMode: ModeRef,
     ): SyntaxRule[] => {
       const wordTrans: SyntaxWordTrans[] = PERL_EXPR_KWDS.map((kw) => ({
         word: kw,
@@ -76,8 +95,8 @@ export default defineLang(
           { atLineStart: true, trans: toVal },
         ),
         lineComment("#"),
-        string('"', { multiline: true, escape: "backslash", trans: toVal }),
-        string("'", { multiline: true, escape: "backslash", trans: toVal }),
+        lit('"', "str", { trans: g.push(dblStr, { returnTo: valRetMode }) }),
+        lit("'", "str", { trans: g.push(singleStr, { returnTo: valRetMode }) }),
         string("`", { multiline: true, escape: "backslash", trans: toVal }),
       ];
       if (allowRegex) {
@@ -113,10 +132,10 @@ export default defineLang(
       return rules;
     };
 
-    root.skipSpaces().rules(...buildRules(true, undefined, g.to(rootVal)));
+    root.skipSpaces().rules(...buildRules(true, undefined, g.to(rootVal), rootVal));
     rootVal
       .skipSpaces()
       .onNewline(g.to(root))
-      .rules(...buildRules(false, g.to(root), undefined));
+      .rules(...buildRules(false, g.to(root), undefined, rootVal));
   },
 );

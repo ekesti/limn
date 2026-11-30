@@ -62,5 +62,20 @@
       { "start": 103, "end": 104, "kind": "punct" },
       { "start": 104, "end": 105, "kind": "plain" }
     ]
+  },
+  {
+    "name": "cmake-string-var-interp",
+    "lang": "cmake",
+    "src": "message(STATUS \"dir=${CMAKE_SOURCE_DIR}\")\n",
+    "tokens": [
+      { "start": 0, "end": 7, "kind": "kwd" },
+      { "start": 7, "end": 8, "kind": "punct" },
+      { "start": 8, "end": 15, "kind": "plain" },
+      { "start": 15, "end": 20, "kind": "str" },
+      { "start": 20, "end": 39, "kind": "var" },
+      { "start": 39, "end": 40, "kind": "str" },
+      { "start": 40, "end": 41, "kind": "punct" },
+      { "start": 41, "end": 42, "kind": "plain" }
+    ]
   }
 ]

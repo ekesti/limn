@@ -70,5 +70,25 @@
       { "start": 42, "end": 43, "kind": "punct" },
       { "start": 43, "end": 44, "kind": "plain" }
     ]
+  },
+  {
+    "name": "go-hex-floats",
+    "lang": "go",
+    "src": "x := 0x1p-2 + 0x1.8p+3i + 0x.8p-1\n",
+    "tokens": [
+      { "start": 0, "end": 2, "kind": "plain" },
+      { "start": 2, "end": 4, "kind": "oper" },
+      { "start": 4, "end": 5, "kind": "plain" },
+      { "start": 5, "end": 11, "kind": "num" },
+      { "start": 11, "end": 12, "kind": "plain" },
+      { "start": 12, "end": 13, "kind": "oper" },
+      { "start": 13, "end": 14, "kind": "plain" },
+      { "start": 14, "end": 23, "kind": "num" },
+      { "start": 23, "end": 24, "kind": "plain" },
+      { "start": 24, "end": 25, "kind": "oper" },
+      { "start": 25, "end": 26, "kind": "plain" },
+      { "start": 26, "end": 33, "kind": "num" },
+      { "start": 33, "end": 34, "kind": "plain" }
+    ]
   }
 ]

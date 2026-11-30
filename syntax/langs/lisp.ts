@@ -42,7 +42,7 @@ export default defineLang(
       ),
       sigilIdent(":", { cont: LISP_CONT, prevNot: LISP_CONT, emit: "const" }),
       number(),
-      lit(["#'", "#(", "#'", "`", ",@", ",", "'", ")"], "punct"),
+      lit(["#'", "#(", "`", ",@", ",", "'", ")"], "punct"),
     ];
 
     root.skipSpaces().rules(

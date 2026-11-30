@@ -31,5 +31,23 @@
       { "start": 68, "end": 69, "kind": "punct" },
       { "start": 69, "end": 70, "kind": "plain" }
     ]
+  },
+  {
+    "name": "java-hex-floats",
+    "lang": "java",
+    "src": "double h = 0x1.8p-2f + 0x1_0p+3d;\n",
+    "tokens": [
+      { "start": 0, "end": 6, "kind": "type" },
+      { "start": 6, "end": 9, "kind": "plain" },
+      { "start": 9, "end": 10, "kind": "oper" },
+      { "start": 10, "end": 11, "kind": "plain" },
+      { "start": 11, "end": 20, "kind": "num" },
+      { "start": 20, "end": 21, "kind": "plain" },
+      { "start": 21, "end": 22, "kind": "oper" },
+      { "start": 22, "end": 23, "kind": "plain" },
+      { "start": 23, "end": 32, "kind": "num" },
+      { "start": 32, "end": 33, "kind": "punct" },
+      { "start": 33, "end": 34, "kind": "plain" }
+    ]
   }
 ]

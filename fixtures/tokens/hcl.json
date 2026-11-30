@@ -31,5 +31,25 @@
       { "start": 76, "end": 77, "kind": "punct" },
       { "start": 77, "end": 78, "kind": "plain" }
     ]
+  },
+  {
+    "name": "hcl-heredoc",
+    "lang": "hcl",
+    "src": "user_data = <<-EOF\n  echo \"hi\"\nEOF\nport = 80\n",
+    "tokens": [
+      { "start": 0, "end": 10, "kind": "plain" },
+      { "start": 10, "end": 11, "kind": "oper" },
+      { "start": 11, "end": 12, "kind": "plain" },
+      { "start": 12, "end": 15, "kind": "oper" },
+      { "start": 15, "end": 18, "kind": "kwd" },
+      { "start": 18, "end": 19, "kind": "plain" },
+      { "start": 19, "end": 31, "kind": "str" },
+      { "start": 31, "end": 34, "kind": "kwd" },
+      { "start": 34, "end": 40, "kind": "plain" },
+      { "start": 40, "end": 41, "kind": "oper" },
+      { "start": 41, "end": 42, "kind": "plain" },
+      { "start": 42, "end": 44, "kind": "num" },
+      { "start": 44, "end": 45, "kind": "plain" }
+    ]
   }
 ]

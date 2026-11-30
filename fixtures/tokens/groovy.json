@@ -27,5 +27,24 @@
       { "start": 57, "end": 58, "kind": "punct" },
       { "start": 58, "end": 59, "kind": "plain" }
     ]
+  },
+  {
+    "name": "groovy-dollar-slashy",
+    "lang": "groovy",
+    "src": "def s = $/hello $name $$ $/ end/$\n",
+    "tokens": [
+      { "start": 0, "end": 3, "kind": "kwd" },
+      { "start": 3, "end": 6, "kind": "plain" },
+      { "start": 6, "end": 7, "kind": "oper" },
+      { "start": 7, "end": 8, "kind": "plain" },
+      { "start": 8, "end": 16, "kind": "str" },
+      { "start": 16, "end": 21, "kind": "var" },
+      { "start": 21, "end": 22, "kind": "str" },
+      { "start": 22, "end": 24, "kind": "esc" },
+      { "start": 24, "end": 25, "kind": "str" },
+      { "start": 25, "end": 27, "kind": "esc" },
+      { "start": 27, "end": 33, "kind": "str" },
+      { "start": 33, "end": 34, "kind": "plain" }
+    ]
   }
 ]

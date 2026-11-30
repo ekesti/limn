@@ -1,10 +1,11 @@
-import { codeLang, cs, p, rule } from "../dsl/index.ts";
+import { codeLang, cs, hexFloat, p, rule } from "../dsl/index.ts";
 
 export default codeLang({
   name: "lua",
   group: "scripting",
   extensions: ["lua"],
   extraRules: [
+    hexFloat(),
     rule(
       p
         .delimited({

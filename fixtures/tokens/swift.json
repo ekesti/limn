@@ -37,5 +37,25 @@
       { "start": 62, "end": 63, "kind": "punct" },
       { "start": 63, "end": 64, "kind": "plain" }
     ]
+  },
+  {
+    "name": "swift-raw-strings",
+    "lang": "swift",
+    "src": "let a = #\"hello \"world\"\\n\"#; let b = ##\"a \"# b\"##\n",
+    "tokens": [
+      { "start": 0, "end": 3, "kind": "kwd" },
+      { "start": 3, "end": 6, "kind": "plain" },
+      { "start": 6, "end": 7, "kind": "oper" },
+      { "start": 7, "end": 8, "kind": "plain" },
+      { "start": 8, "end": 27, "kind": "str" },
+      { "start": 27, "end": 28, "kind": "punct" },
+      { "start": 28, "end": 29, "kind": "plain" },
+      { "start": 29, "end": 32, "kind": "kwd" },
+      { "start": 32, "end": 35, "kind": "plain" },
+      { "start": 35, "end": 36, "kind": "oper" },
+      { "start": 36, "end": 37, "kind": "plain" },
+      { "start": 37, "end": 49, "kind": "str" },
+      { "start": 49, "end": 50, "kind": "plain" }
+    ]
   }
 ]

@@ -170,5 +170,31 @@
       { "start": 8, "end": 9, "kind": "num" },
       { "start": 9, "end": 10, "kind": "plain" }
     ]
+  },
+  {
+    "name": "yaml-multiline-flow-and-single-quote",
+    "lang": "yaml",
+    "src": "items: [\n  a,\n  b\n]\n'a''b': 'it''s'\n",
+    "tokens": [
+      { "start": 0, "end": 5, "kind": "prop" },
+      { "start": 5, "end": 6, "kind": "punct" },
+      { "start": 6, "end": 7, "kind": "plain" },
+      { "start": 7, "end": 8, "kind": "punct" },
+      { "start": 8, "end": 11, "kind": "plain" },
+      { "start": 11, "end": 12, "kind": "str" },
+      { "start": 12, "end": 13, "kind": "punct" },
+      { "start": 13, "end": 16, "kind": "plain" },
+      { "start": 16, "end": 17, "kind": "str" },
+      { "start": 17, "end": 18, "kind": "plain" },
+      { "start": 18, "end": 19, "kind": "punct" },
+      { "start": 19, "end": 20, "kind": "plain" },
+      { "start": 20, "end": 26, "kind": "prop" },
+      { "start": 26, "end": 27, "kind": "punct" },
+      { "start": 27, "end": 28, "kind": "plain" },
+      { "start": 28, "end": 31, "kind": "str" },
+      { "start": 31, "end": 33, "kind": "esc" },
+      { "start": 33, "end": 35, "kind": "str" },
+      { "start": 35, "end": 36, "kind": "plain" }
+    ]
   }
 ]

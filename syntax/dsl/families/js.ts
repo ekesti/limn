@@ -8,6 +8,7 @@ import {
   type ModeRef,
   number,
   regexLiteral,
+  rule,
   sigilIdent,
   string,
   type SyntaxLang,
@@ -16,6 +17,7 @@ import {
   type Trans,
   trans,
 } from "../lang.ts";
+import { p } from "../pattern.ts";
 import { words } from "../words.ts";
 import {
   jsAfterIdentPat,
@@ -167,7 +169,12 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
         const toExpr = optSet(cur, exprTarget);
         const toVal = optSet(cur, valTarget);
 
-        const rules: SyntaxRule[] = [...comments];
+        const rules: SyntaxRule[] = [
+          ...(mi.name === "expr"
+            ? [rule(p.seq(p.atStart(), "#!", p.span(cs.not("\n"))).emit("cmnt"))]
+            : []),
+          ...comments,
+        ];
         if (mi.isExpr) {
           rules.push(regexLiteral("dgimsuvy", { trans: toVal }));
         }
@@ -216,10 +223,8 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
           lit(".", "punct", { trans: g.push(afterDot, { returnTo: valTarget }) }),
         );
 
-        if (typed) {
-          rules.push(sigilIdent("@", { emit: "var" }));
-        }
         rules.push(
+          sigilIdent("@", { emit: "var" }),
           sigilIdent("#", { cont: JS_CONT, emit: "prop", trans: toVal }),
           lit(["(", "["], "punct", {
             trans: g.push(modeOf("expr"), { returnTo: valTarget }),

@@ -1,16 +1,19 @@
 import {
   CODE_OPER,
   cs,
+  defineDerivedLang,
   defineLang,
   ident,
   lineComment,
   lit,
   type ModeRef,
+  nextRune,
   number,
   p,
   regexLiteral,
   rule,
   sigilIdent,
+  type SyntaxLang,
   type SyntaxRule,
   type SyntaxWordTrans,
   type Trans,
@@ -47,7 +50,7 @@ const rbTable = words({
 
 const RB_CONT = cs.identCont.union("?!");
 
-export default defineLang(
+const rbLang: SyntaxLang = defineLang(
   {
     name: "rb",
     aliases: ["ruby"],
@@ -75,6 +78,14 @@ export default defineLang(
       multiline: true,
       escLits: ["\\'", "\\\\"],
     });
+    const heredocStr = g.mode("heredocStr");
+    heredocStr
+      .defaultKind("str")
+      .onNewline(g.stay())
+      .rules(
+        lit("#{", "kwd", { trans: g.push(interpExpr) }),
+        nextRune("\\", "esc"),
+      );
 
     const buildRules = (
       allowRegex: boolean,
@@ -118,6 +129,45 @@ export default defineLang(
         lineComment("#"),
         lit('"', "str", { trans: g.push(interpStr, { returnTo: valRetMode }) }),
         lit("'", "str", { trans: g.push(singleStr, { returnTo: valRetMode }) }),
+        ...(
+          [
+            ["<<~", " "],
+            ["<<-", " "],
+            ["<<", undefined],
+          ] as const
+        ).flatMap(([open, stripByte]) => {
+          const delimWord = p.seq(p.char(cs.identStart), p.span(cs.identCont, { max: 31 }));
+          const restOfLine = p.span(cs.not("\n")).embed("rb");
+          return [
+            rule(
+              p.heredoc({
+                open,
+                openKind: "oper",
+                space: p.empty(),
+                stripByte,
+                delim: (cap) => p.seq("'", cap(delimWord), "'"),
+                delimKind: "kwd",
+                restOfLine,
+                bodyKind: "str",
+              }),
+              { trans: toVal },
+            ),
+            rule(
+              p.heredoc({
+                open,
+                openKind: "oper",
+                space: p.empty(),
+                stripByte,
+                delim: (cap) => p.choice(p.seq('"', cap(delimWord), '"'), cap(delimWord)),
+                delimKind: "kwd",
+                restOfLine,
+                bodyKind: "plain",
+                bodyEmbed: "rb-heredoc",
+              }),
+              { trans: toVal },
+            ),
+          ];
+        }),
         lit(["...", ".."], "punct", { trans: toVal }),
         lit(".", "punct", { trans: g.push(afterDot, { returnTo: valRetMode }) }),
         ident({
@@ -164,3 +214,16 @@ export default defineLang(
     wireInterpPair(interpNested, interpNestedVal, "punct");
   },
 );
+
+const RB_LANGS: readonly SyntaxLang[] = [
+  rbLang,
+  defineDerivedLang({
+    name: "rb-heredoc",
+    group: "scripting",
+    internal: true,
+    baseLang: "rb",
+    entryMode: "heredocStr",
+  }),
+];
+
+export default RB_LANGS;

@@ -2,7 +2,6 @@ import {
   cs,
   defineLang,
   lineComment,
-  lineSpan,
   lit,
   p,
   rule,
@@ -26,7 +25,15 @@ export default defineLang(
 
     key.skipSpaces().rules(
       lineComment(["#", ";"], { atLineStart: true }),
-      lineSpan("[", "section", { atLineStart: true }),
+      lineComment(["#", ";"], { prevIn: cs.ws }),
+      rule(
+        p.seq(
+          p.lit("[").emit("punct"),
+          p.span(cs.not("]\n")).emit("section"),
+          p.opt(p.lit("]").emit("punct")),
+        ),
+        { atLineStart: true },
+      ),
       rule(
         p.seq(
           p.notLook(p.char(cs.ws)),
@@ -49,13 +56,32 @@ export default defineLang(
           p.seq(
             p.notLook(p.char(cs.ws)),
             p.choice(
-              p.seq(STRICT_NUM.emit("num"), p.span(cs.ws), p.atEol()),
+              p.seq(
+                STRICT_NUM.emit("num"),
+                p.choice(
+                  p.seq(p.span(cs.ws, { min: 1 }), p.look(p.char(cs.of("#;")))),
+                  p.seq(p.span(cs.ws), p.atEol()),
+                ),
+              ),
               p
-                .span(cs.not("\n"), { min: 1 })
+                .repeat(
+                  p.choice(
+                    p.span(cs.not(" \t\n\r"), { min: 1 }),
+                    p.seq(
+                      p.notLook(
+                        p.choice(
+                          p.char(cs.of("\n\r")),
+                          p.seq(p.char(cs.ws), p.char(cs.of("#;"))),
+                        ),
+                      ),
+                      p.char(cs.any),
+                    ),
+                  ),
+                  1,
+                )
                 .classify(iniConsts, "str", { trimRight: true }),
             ),
           ),
-          { trans: g.to(key) },
         ),
       );
   },

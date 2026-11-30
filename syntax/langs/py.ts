@@ -102,6 +102,7 @@ export default defineLang(
       string('"', { escape: "backslash" }),
       string("'", { escape: "backslash" }),
       sigilIdent("@", { emit: "var" }),
+      lit("@", "oper"),
       lit("->", "oper", { trans: g.push(typeExpect) }),
       number({ dotLeading: true }),
       lit(["...", ".."], "punct"),

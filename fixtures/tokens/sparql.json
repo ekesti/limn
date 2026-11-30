@@ -4,231 +4,87 @@
     "lang": "sparql",
     "src": "# SPARQL sample\nPREFIX ex: <http://example.org/>\nSELECT DISTINCT ?name WHERE {\n  ?s ex:name ?name .\n  FILTER (LANG(?name) = \"en\")\n} LIMIT 10\n",
     "tokens": [
-      {
-        "start": 0,
-        "end": 15,
-        "kind": "cmnt"
-      },
-      {
-        "start": 15,
-        "end": 16,
-        "kind": "plain"
-      },
-      {
-        "start": 16,
-        "end": 22,
-        "kind": "kwd"
-      },
-      {
-        "start": 22,
-        "end": 25,
-        "kind": "plain"
-      },
-      {
-        "start": 25,
-        "end": 26,
-        "kind": "punct"
-      },
-      {
-        "start": 26,
-        "end": 27,
-        "kind": "plain"
-      },
-      {
-        "start": 27,
-        "end": 48,
-        "kind": "str"
-      },
-      {
-        "start": 48,
-        "end": 49,
-        "kind": "plain"
-      },
-      {
-        "start": 49,
-        "end": 55,
-        "kind": "kwd"
-      },
-      {
-        "start": 55,
-        "end": 56,
-        "kind": "plain"
-      },
-      {
-        "start": 56,
-        "end": 64,
-        "kind": "kwd"
-      },
-      {
-        "start": 64,
-        "end": 65,
-        "kind": "plain"
-      },
-      {
-        "start": 65,
-        "end": 70,
-        "kind": "var"
-      },
-      {
-        "start": 70,
-        "end": 71,
-        "kind": "plain"
-      },
-      {
-        "start": 71,
-        "end": 76,
-        "kind": "kwd"
-      },
-      {
-        "start": 76,
-        "end": 77,
-        "kind": "plain"
-      },
-      {
-        "start": 77,
-        "end": 78,
-        "kind": "punct"
-      },
-      {
-        "start": 78,
-        "end": 81,
-        "kind": "plain"
-      },
-      {
-        "start": 81,
-        "end": 83,
-        "kind": "var"
-      },
-      {
-        "start": 83,
-        "end": 86,
-        "kind": "plain"
-      },
-      {
-        "start": 86,
-        "end": 87,
-        "kind": "punct"
-      },
-      {
-        "start": 87,
-        "end": 92,
-        "kind": "plain"
-      },
-      {
-        "start": 92,
-        "end": 97,
-        "kind": "var"
-      },
-      {
-        "start": 97,
-        "end": 98,
-        "kind": "plain"
-      },
-      {
-        "start": 98,
-        "end": 99,
-        "kind": "punct"
-      },
-      {
-        "start": 99,
-        "end": 102,
-        "kind": "plain"
-      },
-      {
-        "start": 102,
-        "end": 108,
-        "kind": "func"
-      },
-      {
-        "start": 108,
-        "end": 109,
-        "kind": "plain"
-      },
-      {
-        "start": 109,
-        "end": 110,
-        "kind": "punct"
-      },
-      {
-        "start": 110,
-        "end": 114,
-        "kind": "kwd"
-      },
-      {
-        "start": 114,
-        "end": 115,
-        "kind": "punct"
-      },
-      {
-        "start": 115,
-        "end": 120,
-        "kind": "var"
-      },
-      {
-        "start": 120,
-        "end": 121,
-        "kind": "punct"
-      },
-      {
-        "start": 121,
-        "end": 122,
-        "kind": "plain"
-      },
-      {
-        "start": 122,
-        "end": 123,
-        "kind": "oper"
-      },
-      {
-        "start": 123,
-        "end": 124,
-        "kind": "plain"
-      },
-      {
-        "start": 124,
-        "end": 128,
-        "kind": "str"
-      },
-      {
-        "start": 128,
-        "end": 129,
-        "kind": "punct"
-      },
-      {
-        "start": 129,
-        "end": 130,
-        "kind": "plain"
-      },
-      {
-        "start": 130,
-        "end": 131,
-        "kind": "punct"
-      },
-      {
-        "start": 131,
-        "end": 132,
-        "kind": "plain"
-      },
-      {
-        "start": 132,
-        "end": 137,
-        "kind": "kwd"
-      },
-      {
-        "start": 137,
-        "end": 138,
-        "kind": "plain"
-      },
-      {
-        "start": 138,
-        "end": 140,
-        "kind": "num"
-      },
-      {
-        "start": 140,
-        "end": 141,
-        "kind": "plain"
-      }
+      { "start": 0, "end": 15, "kind": "cmnt" },
+      { "start": 15, "end": 16, "kind": "plain" },
+      { "start": 16, "end": 22, "kind": "kwd" },
+      { "start": 22, "end": 25, "kind": "plain" },
+      { "start": 25, "end": 26, "kind": "punct" },
+      { "start": 26, "end": 27, "kind": "plain" },
+      { "start": 27, "end": 48, "kind": "str" },
+      { "start": 48, "end": 49, "kind": "plain" },
+      { "start": 49, "end": 55, "kind": "kwd" },
+      { "start": 55, "end": 56, "kind": "plain" },
+      { "start": 56, "end": 64, "kind": "kwd" },
+      { "start": 64, "end": 65, "kind": "plain" },
+      { "start": 65, "end": 70, "kind": "var" },
+      { "start": 70, "end": 71, "kind": "plain" },
+      { "start": 71, "end": 76, "kind": "kwd" },
+      { "start": 76, "end": 77, "kind": "plain" },
+      { "start": 77, "end": 78, "kind": "punct" },
+      { "start": 78, "end": 81, "kind": "plain" },
+      { "start": 81, "end": 83, "kind": "var" },
+      { "start": 83, "end": 86, "kind": "plain" },
+      { "start": 86, "end": 87, "kind": "punct" },
+      { "start": 87, "end": 92, "kind": "plain" },
+      { "start": 92, "end": 97, "kind": "var" },
+      { "start": 97, "end": 98, "kind": "plain" },
+      { "start": 98, "end": 99, "kind": "punct" },
+      { "start": 99, "end": 102, "kind": "plain" },
+      { "start": 102, "end": 108, "kind": "func" },
+      { "start": 108, "end": 109, "kind": "plain" },
+      { "start": 109, "end": 110, "kind": "punct" },
+      { "start": 110, "end": 114, "kind": "kwd" },
+      { "start": 114, "end": 115, "kind": "punct" },
+      { "start": 115, "end": 120, "kind": "var" },
+      { "start": 120, "end": 121, "kind": "punct" },
+      { "start": 121, "end": 122, "kind": "plain" },
+      { "start": 122, "end": 123, "kind": "oper" },
+      { "start": 123, "end": 124, "kind": "plain" },
+      { "start": 124, "end": 128, "kind": "str" },
+      { "start": 128, "end": 129, "kind": "punct" },
+      { "start": 129, "end": 130, "kind": "plain" },
+      { "start": 130, "end": 131, "kind": "punct" },
+      { "start": 131, "end": 132, "kind": "plain" },
+      { "start": 132, "end": 137, "kind": "kwd" },
+      { "start": 137, "end": 138, "kind": "plain" },
+      { "start": 138, "end": 140, "kind": "num" },
+      { "start": 140, "end": 141, "kind": "plain" }
+    ]
+  },
+  {
+    "name": "sparql-comparison-vs-iri",
+    "lang": "sparql",
+    "src": "SELECT ?x WHERE { ?s <http://ex/p> ?x . FILTER(?x<10&&?y>5) }\n",
+    "tokens": [
+      { "start": 0, "end": 6, "kind": "kwd" },
+      { "start": 6, "end": 7, "kind": "plain" },
+      { "start": 7, "end": 9, "kind": "var" },
+      { "start": 9, "end": 10, "kind": "plain" },
+      { "start": 10, "end": 15, "kind": "kwd" },
+      { "start": 15, "end": 16, "kind": "plain" },
+      { "start": 16, "end": 17, "kind": "punct" },
+      { "start": 17, "end": 18, "kind": "plain" },
+      { "start": 18, "end": 20, "kind": "var" },
+      { "start": 20, "end": 21, "kind": "plain" },
+      { "start": 21, "end": 34, "kind": "str" },
+      { "start": 34, "end": 35, "kind": "plain" },
+      { "start": 35, "end": 37, "kind": "var" },
+      { "start": 37, "end": 38, "kind": "plain" },
+      { "start": 38, "end": 39, "kind": "punct" },
+      { "start": 39, "end": 40, "kind": "plain" },
+      { "start": 40, "end": 46, "kind": "func" },
+      { "start": 46, "end": 47, "kind": "punct" },
+      { "start": 47, "end": 49, "kind": "var" },
+      { "start": 49, "end": 50, "kind": "oper" },
+      { "start": 50, "end": 52, "kind": "num" },
+      { "start": 52, "end": 54, "kind": "oper" },
+      { "start": 54, "end": 56, "kind": "var" },
+      { "start": 56, "end": 57, "kind": "oper" },
+      { "start": 57, "end": 58, "kind": "num" },
+      { "start": 58, "end": 59, "kind": "punct" },
+      { "start": 59, "end": 60, "kind": "plain" },
+      { "start": 60, "end": 61, "kind": "punct" },
+      { "start": 61, "end": 62, "kind": "plain" }
     ]
   }
 ]

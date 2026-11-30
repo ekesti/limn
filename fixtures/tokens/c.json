@@ -34,5 +34,25 @@
       { "start": 76, "end": 77, "kind": "punct" },
       { "start": 77, "end": 78, "kind": "plain" }
     ]
+  },
+  {
+    "name": "c-include-comment-hexfloat",
+    "lang": "c",
+    "src": "#include <stdio.h> // hdr\ndouble x = 0x1.8p-2f;\n",
+    "tokens": [
+      { "start": 0, "end": 8, "kind": "kwd" },
+      { "start": 8, "end": 9, "kind": "plain" },
+      { "start": 9, "end": 18, "kind": "str" },
+      { "start": 18, "end": 19, "kind": "plain" },
+      { "start": 19, "end": 25, "kind": "cmnt" },
+      { "start": 25, "end": 26, "kind": "plain" },
+      { "start": 26, "end": 32, "kind": "type" },
+      { "start": 32, "end": 35, "kind": "plain" },
+      { "start": 35, "end": 36, "kind": "oper" },
+      { "start": 36, "end": 37, "kind": "plain" },
+      { "start": 37, "end": 46, "kind": "num" },
+      { "start": 46, "end": 47, "kind": "punct" },
+      { "start": 47, "end": 48, "kind": "plain" }
+    ]
   }
 ]

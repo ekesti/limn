@@ -1,9 +1,30 @@
-import { codeLang } from "../dsl/index.ts";
+import { codeLang, cs, p, rule } from "../dsl/index.ts";
 
 export default codeLang({
   name: "swift",
   group: "clike",
   extensions: ["swift"],
+  extraRules: [
+    // Swift extended raw string delimiters (#"""..."""#, #"..."#)
+    rule(
+      p
+        .delimited({
+          capture: p.span(cs.of("#"), { min: 1 }),
+          openAfter: '"""',
+          closePre: '"""',
+        })
+        .emit("str"),
+    ),
+    rule(
+      p
+        .delimited({
+          capture: p.span(cs.of("#"), { min: 1 }),
+          openAfter: '"',
+          closePre: '"',
+        })
+        .emit("str"),
+    ),
+  ],
   words: {
     keywords:
       "actor any as associatedtype async await break case catch class continue default defer do else enum extension fallthrough fileprivate final for func guard if import in init inout internal is isolated lazy let mutating nonisolated nonmutating open operator optional override private protocol public repeat required rethrows return self Self some static struct subscript super switch throw throws try typealias unowned var weak where while",

@@ -8,6 +8,7 @@ import {
   lineComment,
   lit,
   nextRune,
+  number,
   p,
   rule,
   sigil,
@@ -65,8 +66,10 @@ function bashDollarRules(
       lit(["$<", "$^", "$+", "$|"], "var", { trans: tr }),
     );
   } else {
+    const returnTo = tr && "mode" in tr ? tr.mode : undefined;
     rules.push(
       balancedRule("${", "}", "var", { trans: tr }),
+      lit("$((", "kwd", { trans: trans.push("arith", { returnTo }) }),
       delimEmbed({ open: "$(", close: ")", direct: "bash", trans: tr }),
     );
   }
@@ -103,6 +106,8 @@ function buildBashSpec(opts: {
       const argExpectIn = g.mode("argExpectIn");
       const argInTest = g.mode("argInTest");
       const dstr = g.mode("dstr");
+      const arith = g.mode("arith");
+      const arithNested = g.mode("arithNested");
       const heredocStr = makeMode ? undefined : g.mode("heredocStr");
       const makeDollar = makeMode ? g.mode("makeDollar") : undefined;
 
@@ -300,6 +305,35 @@ function buildBashSpec(opts: {
           nextRune("\\", "esc"),
           ...bashDollarRules(makeMode, "makeDollar"),
         );
+
+      if (arith && arithNested) {
+        const arithCommon = [
+          lit("(", "punct", { trans: g.push(arithNested) }),
+          number(),
+          ...bashDollarRules(false, "makeDollar"),
+          lit(
+            [
+              "++", "--", "**", "<<=", ">>=", "<<", ">>", "<=", ">=", "==", "!=",
+              "&&", "||", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=",
+              "+", "-", "*", "/", "%", "&", "|", "^", "~", "!", "=", "<", ">", "?", ":",
+            ],
+            "oper",
+          ),
+          lit(",", "punct"),
+          ident({ fallback: "var" }),
+        ] as const;
+
+        arith
+          .skipSpaces()
+          .rules(
+            lit("))", "kwd", { trans: g.pop() }),
+            lit(")", "punct", { trans: g.pop() }),
+            ...arithCommon,
+          );
+        arithNested
+          .skipSpaces()
+          .rules(lit(")", "punct", { trans: g.pop() }), ...arithCommon);
+      }
 
       if (heredocStr) {
         heredocStr

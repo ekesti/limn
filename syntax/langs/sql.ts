@@ -1,10 +1,26 @@
-import { codeLang } from "../dsl/index.ts";
+import { codeLang, cs, lit, p, rule } from "../dsl/index.ts";
 
 export default codeLang({
   name: "sql",
   aliases: ["postgres", "postgresql", "sqlite", "mysql"],
   group: "clike",
   extensions: ["sql"],
+  extraRules: [
+    // PostgreSQL JSONB path operators (#>, #>>) must not trigger MySQL # comments.
+    lit(["#>>", "#>"], "oper"),
+    // PostgreSQL dollar-quoted strings ($$...$$, $tag$...$tag$)
+    rule(
+      p
+        .delimited({
+          open: "$",
+          capture: p.opt(p.seq(p.char(cs.identStart), p.span(cs.identCont))),
+          openAfter: "$",
+          closePre: "$",
+          closePost: "$",
+        })
+        .emit("str"),
+    ),
+  ],
   words: {
     foldCase: true,
     keywords:

@@ -1,11 +1,11 @@
-import { codeLang, lit } from "../dsl/index.ts";
+import { codeLang, hexFloat, lit } from "../dsl/index.ts";
 
 export default codeLang({
   name: "go",
   aliases: ["golang"],
   group: "clike",
   extensions: ["go"],
-  extraRules: [lit(":=", "oper")],
+  extraRules: [lit(":=", "oper"), hexFloat({ sep: "_", suffix: "i" })],
   words: {
     keywords:
       "break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var",

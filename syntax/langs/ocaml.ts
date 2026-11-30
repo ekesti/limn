@@ -18,6 +18,12 @@ export default codeLang({
   comments: { block: ["(*", "*)"], nested: true },
   strings: [{ quote: '"', multiline: true, escape: "backslash" }],
   extraRules: [
+    // OCaml attributes ([@inline], [@@deriving], [@@@warning]) and PPX extensions ([%test], [%%ext])
+    sigilIdent("@@@", { cont: cs.identCont.union("."), prevIn: cs.of("["), emit: "var" }),
+    sigilIdent("@@", { cont: cs.identCont.union("."), prevIn: cs.of("["), emit: "var" }),
+    sigilIdent("@", { cont: cs.identCont.union("."), prevIn: cs.of("["), emit: "var" }),
+    sigilIdent("%%", { cont: cs.identCont.union("."), prevIn: cs.of("["), emit: "var" }),
+    sigilIdent("%", { cont: cs.identCont.union("."), prevIn: cs.of("["), emit: "var" }),
     // Character literal ('a', '\n') vs polymorphic type variable ('a, 'key)
     rule(
       p.choice(

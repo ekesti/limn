@@ -19,8 +19,18 @@ export default codeLang({
     { quote: "'", escape: "backslash" },
   ],
   extraRules: [
-    // IRI reference (<http://example.org/ns#>)
-    rule(p.seq("<", p.span(cs.not(" \t\r\n<>\"{}|^`\\"), { min: 1 }), ">").emit("str")),
+    // IRI reference (<http://example.org/ns#>) without swallowing comparisons like ?x<10&&?y>5
+    rule(
+      p
+        .seq(
+          "<",
+          p.notLook(p.char(cs.digit)),
+          p.span(cs.not(" \t\r\n<>\"{}|^`\\"), { min: 1 }),
+          ">",
+        )
+        .emit("str"),
+      { prevNot: cs.identCont.union(")]") },
+    ),
     // Query variables (?x, $x)
     sigilIdent("?", { emit: "var" }),
     sigilIdent("$", { emit: "var" }),

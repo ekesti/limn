@@ -58,5 +58,17 @@
       { "start": 20, "end": 29, "kind": "str" },
       { "start": 29, "end": 30, "kind": "plain" }
     ]
+  },
+  {
+    "name": "py-matmul-operator",
+    "lang": "py",
+    "src": "c = a @ b\n",
+    "tokens": [
+      { "start": 0, "end": 2, "kind": "plain" },
+      { "start": 2, "end": 3, "kind": "oper" },
+      { "start": 3, "end": 6, "kind": "plain" },
+      { "start": 6, "end": 7, "kind": "oper" },
+      { "start": 7, "end": 10, "kind": "plain" }
+    ]
   }
 ]

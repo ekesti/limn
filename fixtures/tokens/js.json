@@ -78,5 +78,22 @@
       { "start": 44, "end": 45, "kind": "punct" },
       { "start": 45, "end": 46, "kind": "plain" }
     ]
+  },
+  {
+    "name": "js-hashbang-decorator",
+    "lang": "js",
+    "src": "#!/usr/bin/env node\n@sealed\nclass Foo {}\n",
+    "tokens": [
+      { "start": 0, "end": 19, "kind": "cmnt" },
+      { "start": 19, "end": 20, "kind": "plain" },
+      { "start": 20, "end": 27, "kind": "var" },
+      { "start": 27, "end": 28, "kind": "plain" },
+      { "start": 28, "end": 33, "kind": "kwd" },
+      { "start": 33, "end": 34, "kind": "plain" },
+      { "start": 34, "end": 37, "kind": "type" },
+      { "start": 37, "end": 38, "kind": "plain" },
+      { "start": 38, "end": 40, "kind": "punct" },
+      { "start": 40, "end": 41, "kind": "plain" }
+    ]
   }
 ]

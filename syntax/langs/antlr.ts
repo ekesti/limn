@@ -27,7 +27,7 @@ export default codeLang({
     ),
     // Rule label (#AddExpr)
     sigilIdent("#", { emit: "section" }),
-    // Lexer character set ([a-zA-Z0-9_]+)
+    // Lexer character set ([a-zA-Z0-9_]+) without swallowing parser rule params like expr[int x]
     rule(
       p
         .seq(
@@ -36,6 +36,7 @@ export default codeLang({
           "]",
         )
         .emit("str"),
+      { prevNot: cs.identCont },
     ),
   ],
 });

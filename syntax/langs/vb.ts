@@ -18,7 +18,19 @@ export default codeLang({
   strings: [{ quote: '"', escape: "doubled" }],
   extraRules: [
     // Preprocessor directive (#If, #Else, #End If, #Region, #End Region)
-    rule(p.seq("#", p.span(cs.not("\n"))).emit("var"), { atLineStart: true }),
+    rule(
+      p.seq(
+        p.seq("#", p.span(cs.ws), p.litFold("End")).emit("kwd"),
+        p.span(cs.ws, { min: 1 }),
+        p.choice(p.litFold("Region"), p.litFold("ExternalSource")).emit("kwd"),
+        p.notLook(p.char(cs.identCont)),
+      ),
+      { atLineStart: true },
+    ),
+    rule(
+      p.seq("#", p.span(cs.ws), p.char(cs.identStart), p.span(cs.identCont)).emit("kwd"),
+      { atLineStart: true },
+    ),
     // Hex (&HFF) and octal (&O77) literals
     rule(p.seq("&", p.char(cs.of("hHoO")), p.span(cs.hex, { min: 1 })).emit("num")),
   ],

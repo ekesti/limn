@@ -21,9 +21,34 @@ const yamlColonAhead = p.look(
   p.seq(":", p.choice(p.atLimit(), p.char(cs.of(" \t\n,}]")))),
 );
 
+const yamlQuotedColonAhead = p.look(
+  p.seq(p.span(cs.ws), ":", p.choice(p.atLimit(), p.char(cs.of(" \t\n,}]")))),
+);
+
 const yamlQuoted = [
   string('"', { escape: "backslash", colonKey: true }),
-  string("'", { escape: "none", colonKey: true }),
+  rule(
+    p.choice(
+      p
+        .seq(
+          "'",
+          p.repeat(p.choice(p.span(cs.not("'\n"), { min: 1 }), "''")),
+          "'",
+          yamlQuotedColonAhead,
+        )
+        .emit("prop"),
+      p.seq(
+        p.lit("'").emit("str"),
+        p.repeat(
+          p.choice(
+            p.span(cs.not("'\n"), { min: 1 }).emit("str"),
+            p.lit("''").emit("esc"),
+          ),
+        ),
+        p.opt(p.lit("'").emit("str")),
+      ),
+    ),
+  ),
 ] as const;
 
 const yamlKeyRule = (notFirst: CharSet, stopExtra: string, tr?: Trans) =>
@@ -172,8 +197,12 @@ export default defineLang(
 
     flow
       .skipSpaces()
-      .onNewline(g.reset(lineStart))
       .rules(
+        lit(["---", "..."], "section", {
+          atLineStart: true,
+          requireSpaceAfter: true,
+          trans: g.reset(val),
+        }),
         lineComment("#", { prevIn: cs.of(" \t\n:[,{") }),
         ...yamlQuoted,
         sigil("&", { stop: flowStop, emit: "var" }),

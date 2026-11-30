@@ -1,9 +1,10 @@
-import { codeLang } from "../dsl/index.ts";
+import { codeLang, sigilIdent } from "../dsl/index.ts";
 
 export default codeLang({
   name: "prisma",
   group: "data",
   extensions: ["prisma"],
+  extraRules: [sigilIdent("@@", { emit: "var" })],
   words: {
     keywords: "datasource enum generator model type view",
     types:

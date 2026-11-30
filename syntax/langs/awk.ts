@@ -53,11 +53,12 @@ export default defineLang(
           table: awkTable,
           callParen: true,
           fallback: "plain",
+          kwdTrans: toExpr,
           trans: toVal,
         }),
         number({ trans: toVal }),
-        lit(["(", "[", "{", ",", ";", ":"], "punct", { trans: toExpr }),
-        lit([")", "]", "}"], "punct", { trans: toVal }),
+        lit(["(", "[", "{", "}", ",", ";", ":"], "punct", { trans: toExpr }),
+        lit([")", "]"], "punct", { trans: toVal }),
         lit(CODE_OPER, "oper", { trans: toExpr }),
       );
       return rules;

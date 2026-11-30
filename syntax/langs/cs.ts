@@ -1,4 +1,4 @@
-import { codeLang, lit, string } from "../dsl/index.ts";
+import { codeLang, cs, lit, p, rule, string } from "../dsl/index.ts";
 
 export default codeLang({
   name: "cs",
@@ -22,7 +22,16 @@ export default codeLang({
       exprMode: interpExpr,
       escLits: ['""', "{{", "}}"],
     });
+    const csInterpRawTriple = g.interpString("csInterpRawTriple", {
+      close: '"""',
+      multiline: true,
+      exprOpener: "{",
+      exprMode: interpExpr,
+      escLits: ["{{", "}}"],
+    });
     return [
+      lit('$"""', "str", { trans: g.push(csInterpRawTriple) }),
+      rule(p.delimited({ open: '"', capture: p.span(cs.of('"'), { min: 2 }), closePre: '"' }).emit("str")),
       lit(['$@"', '@$"'], "str", { trans: g.push(csInterpRaw) }),
       lit('$"', "str", { trans: g.push(csInterp) }),
       string('"', { prefix: "@", multiline: true, escape: "doubled" }),
