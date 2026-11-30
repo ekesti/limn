@@ -345,6 +345,7 @@ export interface CompiledModeIR {
   readonly fastQuoted: number[];
   readonly singleLits: SingleLitSlot[];
   readonly chains: number[][];
+  readonly directRules: Map<number, number>;
   readonly action: Uint8Array;
 }
 

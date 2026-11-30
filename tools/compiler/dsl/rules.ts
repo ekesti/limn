@@ -5,7 +5,6 @@ import {
   type RuleCommon,
   type RuleDef,
   type TokenKey,
-  type TransSpec,
   VMOp,
   word,
 } from "./ir.ts";

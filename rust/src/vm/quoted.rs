@@ -46,12 +46,11 @@ pub(super) fn exec_quoted(
             return None;
         }
         let close_seq = &src[body_pos - 1..body_pos + 2];
-        let end = scan_string_kind(
+        let end = scan_triple_quoted(
             src_str,
             pos,
             body_pos + 2,
             close_seq,
-            true,
             raw,
             escapes,
             r.emit,
@@ -217,12 +216,11 @@ pub(super) fn scan_quoted_non_raw(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn scan_string_kind(
+fn scan_triple_quoted(
     src_str: &str,
     start: usize,
     body_pos: usize,
     close_delim: &[u8],
-    multiline: bool,
     raw: bool,
     escapes: bool,
     kind: TokenKind,
@@ -231,12 +229,9 @@ fn scan_string_kind(
     let src = src_str.as_bytes();
     let n = src.len();
     if raw {
-        let mut end = find_bytes(&src[body_pos..], close_delim)
+        let end = find_bytes(&src[body_pos..], close_delim)
             .map(|idx| body_pos + idx + close_delim.len())
             .unwrap_or(n);
-        if !multiline {
-            end = find_nl(src, body_pos, end);
-        }
         e.emit(start, end, kind);
         return end;
     }
@@ -251,12 +246,6 @@ fn scan_string_kind(
             let end = i + clen;
             e.emit(seg_start, end, kind);
             return end;
-        }
-        if c == b'\n' && !multiline {
-            if i > seg_start {
-                e.emit(seg_start, i, kind);
-            }
-            return i;
         }
         if c == b'\\' && i + 1 < n {
             if escapes {

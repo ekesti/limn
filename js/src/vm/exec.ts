@@ -3,7 +3,6 @@ import {
   emitCommentWithTodo,
   hasCallParen,
   isDigit,
-  isIdentCont,
   scanNumber,
 } from "../cursor.js";
 import type { Emitter } from "../engine.js";
@@ -26,7 +25,6 @@ import {
   lookupWordTransSpan,
   matchPrefixFold,
   NF_DOT_LEADING,
-  NF_REQUIRE_NON_IDENT_AFTER,
   OP_COMMENT,
   OP_LIT,
   OP_NUMBER,
@@ -172,10 +170,6 @@ export function execRule(
         return false;
       }
       const end = scanNumber(src, pos);
-      if (r.sub8 & NF_REQUIRE_NON_IDENT_AFTER && end < n) {
-        const c = src.charCodeAt(end);
-        if (isIdentCont(c) || c === 45) return false;
-      }
       e.emit(pos, end, TokenKind.Number);
       execRes.end = end;
       execRes.tr = r.trans;

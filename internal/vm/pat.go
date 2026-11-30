@@ -157,9 +157,6 @@ func runPat(src string, startPos, limit, capStart, capEnd int, startOff uint16, 
 			}
 			return cur, true
 
-		case patOpFail:
-			goto doFail
-
 		case patOpLit:
 			s := cm.strings[code[pc]]
 			pc++
@@ -270,15 +267,9 @@ func runPat(src string, startPos, limit, capStart, capEnd int, startOff uint16, 
 			case 3:
 				ok = cur == 0 || !cursor.IsDigit(src[cur-1])
 			case 4:
-				ok = cur == 0 || isWordSpace(src[cur-1])
-			case 5:
-				ok = cur == 0 || src[cur-1] == '\n'
-			case 6:
 				ok = cur == 0 || src[cur-1] == '\n' || src[cur-1] == ' ' || src[cur-1] == '\t'
-			case 7:
+			case 5:
 				ok = cur >= limit || isWordSpace(src[cur])
-			case 8:
-				ok = cur == 0 || (byteCC[src[cur-1]]&ccIdentCont) == 0
 			}
 			if !ok {
 				goto doFail
@@ -690,9 +681,8 @@ func runPat(src string, startPos, limit, capStart, capEnd int, startOff uint16, 
 
 		case patOpNotInLine:
 			target := code[pc]
-			onlyIfCap := code[pc+1] != 0
-			pc += 2
-			if !onlyIfCap || (capEnd > capStart && src[capStart] == target) {
+			pc++
+			if capEnd > capStart && src[capStart] == target {
 				le := limit
 				if nl := strings.IndexByte(src[cur:limit], '\n'); nl >= 0 {
 					le = cur + nl

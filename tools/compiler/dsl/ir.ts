@@ -119,18 +119,16 @@ export enum VMWordFlag {
   RequireTableHit = 1 << 0,
   CallParen = 1 << 1,
   BangMacro = 1 << 2,
-  HasExtraStart = 1 << 3,
-  HasExtraCont = 1 << 4,
-  HasFallback = 1 << 5,
-  HasWordTrans = 1 << 6,
-  HasPrePat = 1 << 7,
-  HasAfterPat = 1 << 8,
-  HasKwdCallPat = 1 << 9,
+  HasExtraCont = 1 << 3,
+  HasFallback = 1 << 4,
+  HasWordTrans = 1 << 5,
+  HasPrePat = 1 << 6,
+  HasAfterPat = 1 << 7,
+  HasKwdCallPat = 1 << 8,
 }
 
 export enum VMNumFlag {
   DotLeading = 1 << 0,
-  RequireNonIdentAfter = 1 << 1,
 }
 
 export enum VMQuotedFlag {
@@ -247,7 +245,6 @@ export type RuleDef = RuleCommon &
     | {
         readonly op: VMOp.Number;
         readonly dotLeading?: boolean;
-        readonly requireNonIdentAfter?: boolean;
       }
     | {
         readonly op: VMOp.Quoted;

@@ -1,4 +1,4 @@
-import { CCBit, TOKEN_KIND_ID } from "../dsl/ir.ts";
+import { TOKEN_KIND_ID } from "../dsl/ir.ts";
 import { type PatNode, PatOp } from "../dsl/pat.ts";
 
 export interface PatCompileCtx {
@@ -53,8 +53,7 @@ function emitNode(node: PatNode, ctx: PatCompileCtx): void {
       break;
     case "choice": {
       if (node.alts.length === 0) {
-        buf.push(PatOp.Fail);
-        break;
+        throw new Error("pat.choice() requires at least one alternative");
       }
       const endPatches: number[] = [];
       for (let i = 0; i < node.alts.length - 1; i++) {
@@ -214,11 +213,7 @@ function emitNode(node: PatNode, ctx: PatCompileCtx): void {
       buf.push(PatOp.ScanEscape);
       break;
     case "notInLine":
-      buf.push(
-        PatOp.NotInLine,
-        node.byte.charCodeAt(0) & 0xff,
-        node.onlyIfCap ? 1 : 0,
-      );
+      buf.push(PatOp.NotInLine, node.byte.charCodeAt(0) & 0xff);
       break;
     case "skipToLimit":
       buf.push(PatOp.SkipToLimit);
@@ -232,6 +227,3 @@ export function compilePat(node: PatNode, ctx: PatCompileCtx): number {
   ctx.buf.push(PatOp.Ret);
   return start;
 }
-
-export const CC_IDENT_START = CCBit.IdentStart;
-export const CC_IDENT_CONT = CCBit.IdentCont;

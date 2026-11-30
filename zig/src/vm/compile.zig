@@ -54,7 +54,6 @@ const wf_bang_macro = fmt.wf_bang_macro;
 const wf_call_paren = fmt.wf_call_paren;
 const wf_has_after_pat = fmt.wf_has_after_pat;
 const wf_has_extra_cont = fmt.wf_has_extra_cont;
-const wf_has_extra_start = fmt.wf_has_extra_start;
 const wf_has_fallback = fmt.wf_has_fallback;
 const wf_has_kwd_call_pat = fmt.wf_has_kwd_call_pat;
 const wf_has_pre_pat = fmt.wf_has_pre_pat;
@@ -167,11 +166,10 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                 },
                 op_word => {
                     r.sub16 = @as(u16, code[p]) | (@as(u16, code[p + 1]) << 8);
-                    r.cont_cc = code[p + 3];
-                    const t_idx = code[p + 4];
+                    r.cont_cc = code[p + 2];
+                    const t_idx = code[p + 3];
                     if (t_idx != 0xff) r.table_idx = @intCast(t_idx);
-                    p += 5;
-                    if ((r.sub16 & wf_has_extra_start) != 0) p += 1;
+                    p += 4;
                     if ((r.sub16 & wf_has_extra_cont) != 0) {
                         r.extra_cont = final_masks[code[p]];
                         p += 1;

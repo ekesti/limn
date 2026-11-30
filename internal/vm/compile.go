@@ -98,17 +98,12 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 
 		case opWord:
 			r.sub16 = uint16(code[p]) | (uint16(code[p+1]) << 8)
-			r.startCC = code[p+2]
-			r.contCC = code[p+3]
-			tIdx := code[p+4]
+			r.contCC = code[p+2]
+			tIdx := code[p+3]
 			if tIdx != 0xff {
 				r.tableIdx = int8(tIdx)
 			}
-			p += 5
-			if r.sub16&wfHasExtraStart != 0 {
-				r.extraStart = compiledMasks[code[p]]
-				p++
-			}
+			p += 4
 			if r.sub16&wfHasExtraCont != 0 {
 				r.extraCont = compiledMasks[code[p]]
 				p++

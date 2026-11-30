@@ -7,8 +7,8 @@ use super::{
     MF_HAS_NUM_TRANS, OP_COMMENT, OP_LIT, OP_NUMBER, OP_PAT, OP_QUOTED, OP_WORD, QF_COLON_KEY,
     QF_ESCAPES, QF_HAS_PREFIX, QF_MULTILINE, QF_RAW, TR_POP_RECONSUME, TR_PUSH, TR_PUSH_RET,
     TR_STAY, VMRule, VMSpec, VMTrans, VMWordTrans, WF_BANG_MACRO, WF_CALL_PAREN, WF_HAS_AFTER_PAT,
-    WF_HAS_EXTRA_CONT, WF_HAS_EXTRA_START, WF_HAS_FALLBACK, WF_HAS_KWD_CALL_PAT, WF_HAS_PRE_PAT,
-    WF_HAS_WORD_TRANS, has_bit, make_bit_mask, token_kind,
+    WF_HAS_EXTRA_CONT, WF_HAS_FALLBACK, WF_HAS_KWD_CALL_PAT, WF_HAS_PRE_PAT, WF_HAS_WORD_TRANS,
+    has_bit, make_bit_mask, token_kind,
 };
 use crate::{Grammar, TokenKind, WordGroup, WordTable};
 
@@ -119,15 +119,12 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
             }
             OP_WORD => {
                 r.sub16 = u16::from_le_bytes([code[p], code[p + 1]]);
-                r.cont_cc = code[p + 3];
-                let t_idx = code[p + 4];
+                r.cont_cc = code[p + 2];
+                let t_idx = code[p + 3];
                 if t_idx != 0xff {
                     r.table_idx = i8::try_from(t_idx).unwrap_or(-1);
                 }
-                p += 5;
-                if r.sub16 & WF_HAS_EXTRA_START != 0 {
-                    p += 1;
-                }
+                p += 4;
                 if r.sub16 & WF_HAS_EXTRA_CONT != 0 {
                     r.extra_cont = masks[code[p] as usize];
                     p += 1;

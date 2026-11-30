@@ -1,11 +1,11 @@
 use super::{
-    BYTE_CC, CC_IDENT_CONT, CompiledVM, PAT_OP_ANY_UTF8, PAT_OP_ASSERT, PAT_OP_BALANCED,
-    PAT_OP_CAP_RUN, PAT_OP_CHOICE, PAT_OP_CLASS, PAT_OP_COMMIT, PAT_OP_EMBED, PAT_OP_EMIT,
-    PAT_OP_EMIT_TABLE, PAT_OP_FAIL, PAT_OP_JUMP, PAT_OP_LINE_CONT_LIMIT, PAT_OP_LIT,
-    PAT_OP_LIT_FOLD, PAT_OP_LOOK, PAT_OP_MARK, PAT_OP_NOT_CLASS, PAT_OP_NOT_IN_LINE, PAT_OP_RET,
-    PAT_OP_SCAN_CAP_CLOSE, PAT_OP_SCAN_ESCAPE, PAT_OP_SET_LIMIT, PAT_OP_SKIP_TO_LIMIT, PAT_OP_SPAN,
-    PAT_OP_SPAN_NOT, PAT_OP_STD_NUM, PAT_OP_TABLE_BRANCH, PAT_OP_UNTIL, find_nl, has_bit,
-    is_word_space, match_prefix, skip_utf8_char, token_kind,
+    BYTE_CC, CompiledVM, PAT_OP_ANY_UTF8, PAT_OP_ASSERT, PAT_OP_BALANCED, PAT_OP_CAP_RUN,
+    PAT_OP_CHOICE, PAT_OP_CLASS, PAT_OP_COMMIT, PAT_OP_EMBED, PAT_OP_EMIT, PAT_OP_EMIT_TABLE,
+    PAT_OP_JUMP, PAT_OP_LINE_CONT_LIMIT, PAT_OP_LIT, PAT_OP_LIT_FOLD, PAT_OP_LOOK, PAT_OP_MARK,
+    PAT_OP_NOT_CLASS, PAT_OP_NOT_IN_LINE, PAT_OP_RET, PAT_OP_SCAN_CAP_CLOSE, PAT_OP_SCAN_ESCAPE,
+    PAT_OP_SET_LIMIT, PAT_OP_SKIP_TO_LIMIT, PAT_OP_SPAN, PAT_OP_SPAN_NOT, PAT_OP_STD_NUM,
+    PAT_OP_TABLE_BRANCH, PAT_OP_UNTIL, find_nl, has_bit, is_word_space, match_prefix,
+    skip_utf8_char, token_kind,
 };
 use crate::cursor::{
     Cursor, emit_comment_with_todo, find_byte, find_bytes, is_digit, scan_escape, scan_number,
@@ -307,11 +307,8 @@ pub(super) fn run_pat(
                     1 => cur >= limit || src[cur] == b'\n',
                     2 => cur == 0,
                     3 => cur == 0 || !is_digit(src[cur - 1]),
-                    4 => cur == 0 || is_word_space(src[cur - 1]),
-                    5 => cur == 0 || src[cur - 1] == b'\n',
-                    6 => cur == 0 || matches!(src[cur - 1], b'\n' | b' ' | b'\t'),
-                    7 => cur >= limit || is_word_space(src[cur]),
-                    8 => cur == 0 || (BYTE_CC[src[cur - 1] as usize] & CC_IDENT_CONT) == 0,
+                    4 => cur == 0 || matches!(src[cur - 1], b'\n' | b' ' | b'\t'),
+                    5 => cur >= limit || is_word_space(src[cur]),
                     _ => false,
                 };
                 if !ok {
@@ -747,9 +744,8 @@ pub(super) fn run_pat(
 
             PAT_OP_NOT_IN_LINE => {
                 let target = code[pc];
-                let only_if_cap = code[pc + 1] != 0;
-                pc += 2;
-                if !only_if_cap || (cap_end > cap_start && src[cap_start] == target) {
+                pc += 1;
+                if cap_end > cap_start && src[cap_start] == target {
                     let le = find_nl(src, cur, limit);
                     if find_byte(&src[cur..le], target).is_some() {
                         failed = true;
@@ -758,8 +754,6 @@ pub(super) fn run_pat(
             }
 
             PAT_OP_SKIP_TO_LIMIT => cur = limit,
-
-            PAT_OP_FAIL => failed = true,
 
             _ => return None,
         }

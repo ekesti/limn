@@ -53,7 +53,6 @@ import {
   WF_CALL_PAREN,
   WF_HAS_AFTER_PAT,
   WF_HAS_EXTRA_CONT,
-  WF_HAS_EXTRA_START,
   WF_HAS_FALLBACK,
   WF_HAS_KWD_CALL_PAT,
   WF_HAS_PRE_PAT,
@@ -167,11 +166,9 @@ function compileVM(spec: VMSpec): CompiledVM {
       }
       case OP_WORD: {
         sub16 = rd.code[rd.p++]! | (rd.code[rd.p++]! << 8);
-        rd.p++; // startCC (used at compile time)
         contCC = rd.code[rd.p++]!;
         const tIdx = rd.code[rd.p++]!;
         if (tIdx !== 0xff) tableIdx = tIdx;
-        if (sub16 & WF_HAS_EXTRA_START) rd.p++;
         if (sub16 & WF_HAS_EXTRA_CONT) extraCont = masks[rd.code[rd.p++]!]!;
         if (sub16 & WF_HAS_FALLBACK) fallbackKind = rd.code[rd.p++]! as TokenKind;
         if (sub16 & WF_HAS_WORD_TRANS) {

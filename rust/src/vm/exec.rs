@@ -3,14 +3,13 @@ use super::quoted::exec_quoted;
 use super::{
     BYTE_CC, CF_BLOCK, CF_EMIT_TODO, CF_NESTED, CompiledVM, HDR_AT_LINE_START, HDR_BOUNDARY,
     HDR_PREV_NOT, LF_CASE_INSENSITIVE, LF_HAS_NEXT_MASK, LF_REQUIRE_SPACE_AFTER, NF_DOT_LEADING,
-    NF_REQUIRE_NON_IDENT_AFTER, OP_COMMENT, OP_LIT, OP_NUMBER, OP_PAT, OP_QUOTED, OP_WORD, TR_STAY,
-    VMRule, VMTrans, WF_BANG_MACRO, WF_CALL_PAREN, WF_HAS_AFTER_PAT, WF_HAS_EXTRA_CONT,
-    WF_HAS_KWD_CALL_PAT, WF_HAS_PRE_PAT, WF_REQUIRE_TABLE_HIT, find_nl, has_bit, is_word_space,
-    lookup_word_trans, match_prefix, skip_hspace,
+    OP_COMMENT, OP_LIT, OP_NUMBER, OP_PAT, OP_QUOTED, OP_WORD, TR_STAY, VMRule, VMTrans,
+    WF_BANG_MACRO, WF_CALL_PAREN, WF_HAS_AFTER_PAT, WF_HAS_EXTRA_CONT, WF_HAS_KWD_CALL_PAT,
+    WF_HAS_PRE_PAT, WF_REQUIRE_TABLE_HIT, find_nl, has_bit, is_word_space, lookup_word_trans,
+    match_prefix, skip_hspace,
 };
 use crate::cursor::{
-    Cursor, emit_comment_with_todo, find_bytes, has_call_paren, is_digit, is_ident_cont,
-    scan_number,
+    Cursor, emit_comment_with_todo, find_bytes, has_call_paren, is_digit, scan_number,
 };
 use crate::{Emitter, TokenKind};
 
@@ -154,12 +153,6 @@ pub(super) fn exec_rule(
                 return None;
             }
             let end = scan_number(src_str, pos);
-            if r.sub8 & NF_REQUIRE_NON_IDENT_AFTER != 0
-                && end < n
-                && (is_ident_cont(src[end]) || src[end] == b'-')
-            {
-                return None;
-            }
             e.emit(pos, end, TokenKind::Number);
             Some((end, r.trans))
         }

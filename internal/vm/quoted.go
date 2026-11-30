@@ -32,7 +32,7 @@ func execQuoted(src string, pos int, r *vmRule, e *limn.Emitter) (int, vmTrans, 
 			return 0, vmTrans{}, false
 		}
 		closeSeq := src[bodyPos-1 : bodyPos+2]
-		end := scanStringKind(src, pos, bodyPos+2, closeSeq, true, raw, escapes, r.emit, e)
+		end := scanTripleQuoted(src, pos, bodyPos+2, closeSeq, raw, escapes, r.emit, e)
 		return end, r.trans, true
 	}
 
@@ -168,17 +168,12 @@ func quotedColonKind(src string, end int, base limn.TokenKind) limn.TokenKind {
 	return base
 }
 
-func scanStringKind(src string, start, bodyPos int, closeDelim string, multiline, raw, escapes bool, kind limn.TokenKind, e *limn.Emitter) int {
+func scanTripleQuoted(src string, start, bodyPos int, closeDelim string, raw, escapes bool, kind limn.TokenKind, e *limn.Emitter) int {
 	n := len(src)
 	if raw {
 		end := n
 		if idx := strings.Index(src[bodyPos:], closeDelim); idx >= 0 {
 			end = bodyPos + idx + len(closeDelim)
-		}
-		if !multiline {
-			if nl := strings.IndexByte(src[bodyPos:end], '\n'); nl >= 0 {
-				end = bodyPos + nl
-			}
 		}
 		e.Emit(start, end, kind)
 		return end
@@ -194,12 +189,6 @@ func scanStringKind(src string, start, bodyPos int, closeDelim string, multiline
 			end := i + clen
 			e.Emit(segStart, end, kind)
 			return end
-		}
-		if c == '\n' && !multiline {
-			if i > segStart {
-				e.Emit(segStart, i, kind)
-			}
-			return i
 		}
 		if c == '\\' && i+1 < n {
 			if escapes {

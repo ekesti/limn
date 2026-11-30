@@ -2,7 +2,6 @@ import { Cursor, emitCommentWithTodo, isDigit, scanEscape, scanNumber } from "..
 import type { Emitter } from "../engine.js";
 import { TokenKind } from "../token.js";
 import {
-  CC_IDENT_CONT,
   charCC,
   type CompiledVM,
   hasMask,
@@ -18,7 +17,6 @@ import {
   PAT_OP_EMBED,
   PAT_OP_EMIT,
   PAT_OP_EMIT_TABLE,
-  PAT_OP_FAIL,
   PAT_OP_JUMP,
   PAT_OP_LINE_CONT_LIMIT,
   PAT_OP_LIT,
@@ -215,10 +213,6 @@ export function runPat(
         if (usePool) patDepth--;
         return cur;
 
-      case PAT_OP_FAIL:
-        failed = true;
-        break;
-
       case PAT_OP_LIT: {
         const s = cm.strings[code[pc++]!]!;
         const slen = s.length;
@@ -316,16 +310,13 @@ export function runPat(
         else if (kind === 1) ok = cur >= limit || src.charCodeAt(cur) === 10;
         else if (kind === 2) ok = cur === 0;
         else if (kind === 3) ok = cur === 0 || !isDigit(src.charCodeAt(cur - 1));
-        else if (kind === 4) ok = cur === 0 || isWordSpace(src.charCodeAt(cur - 1));
-        else if (kind === 5) ok = cur === 0 || src.charCodeAt(cur - 1) === 10;
-        else if (kind === 6) {
+        else if (kind === 4) {
           if (cur === 0) ok = true;
           else {
             const p = src.charCodeAt(cur - 1);
             ok = p === 10 || p === 32 || p === 9;
           }
-        } else if (kind === 7) ok = cur >= limit || isWordSpace(src.charCodeAt(cur));
-        else if (kind === 8) ok = cur === 0 || (charCC(byteCC, src.charCodeAt(cur - 1)) & CC_IDENT_CONT) === 0;
+        } else if (kind === 5) ok = cur >= limit || isWordSpace(src.charCodeAt(cur));
         if (!ok) failed = true;
         break;
       }
@@ -690,8 +681,7 @@ export function runPat(
 
       case PAT_OP_NOT_IN_LINE: {
         const target = code[pc++]!;
-        const onlyIfCap = code[pc++]! !== 0;
-        if (!onlyIfCap || (capEnd > capStart && src.charCodeAt(capStart) === target)) {
+        if (capEnd > capStart && src.charCodeAt(capStart) === target) {
           const nl = src.indexOf("\n", cur);
           const le = nl >= 0 && nl < limit ? nl : limit;
           const idx = src.indexOf(String.fromCharCode(target), cur);

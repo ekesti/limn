@@ -55,9 +55,9 @@ A `LangSpec` consists of word tables, a deduplicated and pruned rule pool, a ded
 
 ### Language-Agnostic Pattern Micro-VM (`PatOp`)
 
-Rather than adding language-specific branches or special-case opcodes to the host VM, structured constructs (Markdown fenced code blocks and inline code spans, HTML `<script>`/`<style>` embeds, Svelte/Astro/JSX brace expressions, Dockerfile line continuations, HTTP payload sniffing, log timestamps, inline `/regex/flags`, Lua `--[=[...]=]`, Rust `r#"..."#`, C++ `R"delim(...)delim"`, Batch `%VAR%`, and JS/TS arrow-function lookahead) compile into `patCode` using 29 generic micro-opcodes:
+Rather than adding language-specific branches or special-case opcodes to the host VM, structured constructs (Markdown fenced code blocks and inline code spans, HTML `<script>`/`<style>` embeds, Svelte/Astro/JSX brace expressions, Dockerfile line continuations, HTTP payload sniffing, log timestamps, inline `/regex/flags`, Lua `--[=[...]=]`, Rust `r#"..."#`, C++ `R"delim(...)delim"`, Batch `%VAR%`, and JS/TS arrow-function lookahead) compile into `patCode` using 28 generic micro-opcodes:
 
-`Ret`, `Fail`, `Lit`, `LitFold`, `Class`, `NotClass`, `Span`, `SpanNot`, `AnyUtf8`, `Assert`, `Choice`, `Commit`, `Jump`, `Look`, `Mark`, `Emit`, `Embed`, `Balanced`, `Until`, `CapRun`, `ScanCapClose`, `LineContLimit`, `SetLimit`, `TableBranch`, `StdNum`, `NotInLine`, `SkipToLimit`, `ScanEscape`, `EmitTable`.
+`Ret`, `Lit`, `LitFold`, `Class`, `NotClass`, `Span`, `SpanNot`, `AnyUtf8`, `Assert`, `Choice`, `Commit`, `Jump`, `Look`, `Mark`, `Emit`, `Embed`, `Balanced`, `Until`, `CapRun`, `ScanCapClose`, `LineContLimit`, `SetLimit`, `TableBranch`, `StdNum`, `NotInLine`, `SkipToLimit`, `ScanEscape`, `EmitTable`.
 
 `runPat` uses fixed mark slots (`[8]`), compact `u32` backtrack frames (`[8]`), and deferred action buffers (`[8]`) so failed branches roll back cleanly with zero heap allocations. In TypeScript, a small reusable scratch-frame pool preserves zero allocations across re-entrant `Embed` calls. Common hot cases are short-circuited in place without recursion or backtracking:
 

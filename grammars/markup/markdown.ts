@@ -1,5 +1,4 @@
 import {
-  balanced,
   CCBit,
   type LangSpec,
   lit,
@@ -33,7 +32,7 @@ export const MARKDOWN_LANGS: readonly LangSpec[] = [
                 pat.spanBytes(" ", 0, 3),
                 pat.capRun("`~", 3),
                 pat.mark(1),
-                pat.notInLine("`", true),
+                pat.notInLine("`"),
                 pat.spanNot("\n"),
                 pat.mark(2),
                 pat.emit(0, 1, "kwd"),

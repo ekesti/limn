@@ -17,7 +17,6 @@ import {
 } from "../dsl/ir.ts";
 import type { PatNode } from "../dsl/pat.ts";
 import {
-  BYTE_CC,
   canEmitSingle,
   checkTrans,
   collectIdentGuard,
@@ -171,6 +170,7 @@ export function encodeLang(lang: LangSpec): EncodedLang {
     const guardBytes = new Set<number>();
     const guardEntries: Array<readonly [number, number]> = [];
     const litGuards: LitGuardSlot[] = [];
+    const directRules = new Map<number, number>();
     const action = new Uint8Array(256);
 
     for (let b = 0; b < 256; b++) {
@@ -206,7 +206,6 @@ export function encodeLang(lang: LangSpec): EncodedLang {
         } else if (
           r.op === VMOp.Number &&
           !r.dotLeading &&
-          !r.requireNonIdentAfter &&
           !r.atLineStart &&
           !r.prevNot &&
           !r.boundaryBytes
@@ -267,9 +266,9 @@ export function encodeLang(lang: LangSpec): EncodedLang {
           }
           action[b] = VMAct.EmitTransBase + slot;
         } else {
-          // Tentatively mark direct; remap after pruning unused rules.
           referencedRules.add(rIdx);
-          action[b] = VMAct.DirectBase; // placeholder, filled in remap pass
+          directRules.set(b, rIdx);
+          action[b] = VMAct.DirectBase;
         }
       } else {
         if (collectIdentGuard(b, cs, rawPool, fastIdentIdx, guardBytes)) {
@@ -302,7 +301,6 @@ export function encodeLang(lang: LangSpec): EncodedLang {
       identGuardMask = maskStrFromSet(guardBytes);
     }
 
-    // Store raw direct rule indices in a side pass after rule pruning.
     compiledModes.push({
       defaultKind,
       newlineTrans,
@@ -315,6 +313,7 @@ export function encodeLang(lang: LangSpec): EncodedLang {
       fastQuoted,
       singleLits,
       chains,
+      directRules,
       action,
     });
   }
@@ -339,9 +338,7 @@ export function encodeLang(lang: LangSpec): EncodedLang {
   // Finalize action direct tags & remapped rule indices per mode.
   for (let mi = 0; mi < lang.modes.length; mi++) {
     const cm = compiledModes[mi]!;
-    const rIds = modeRuleIds[mi]!;
-    const cands: number[][] = Array.from({ length: 256 }, () => []);
-    for (const rIdx of rIds) registerRuleCands(cands, rawPool[rIdx]!, rIdx);
+    const mName = lang.modes[mi]!.name;
 
     const chainMap = new Map<string, number>();
     cm.chains.forEach((ch, idx) => {
@@ -351,9 +348,8 @@ export function encodeLang(lang: LangSpec): EncodedLang {
     for (let k = 0; k < cm.fastQuoted.length; k++) {
       cm.fastQuoted[k] = oldToNew.get(cm.fastQuoted[k]!)!;
     }
-    for (let b = 0; b < 256; b++) {
-      if (cm.action[b] !== VMAct.DirectBase) continue;
-      const newIdx = oldToNew.get(cands[b]![0]!)!;
+    for (const [b, oldIdx] of cm.directRules) {
+      const newIdx = oldToNew.get(oldIdx)!;
       if (newIdx < MAX_DIRECT_RULES) {
         cm.action[b] = VMAct.DirectBase + newIdx;
       } else {
@@ -361,6 +357,9 @@ export function encodeLang(lang: LangSpec): EncodedLang {
         let cIdx = chainMap.get(key);
         if (cIdx === undefined) {
           cIdx = cm.chains.length;
+          if (cIdx >= 256 - VMAct.ChainBase) {
+            throw new Error(`${lang.name}.${mName}: chain count > ${256 - VMAct.ChainBase}`);
+          }
           cm.chains.push([newIdx]);
           chainMap.set(key, cIdx);
         }
@@ -454,7 +453,6 @@ export function encodeLang(lang: LangSpec): EncodedLang {
         if (r.requireTableHit) sub |= VMWordFlag.RequireTableHit;
         if (r.callParenSpaces) sub |= VMWordFlag.CallParen;
         if (r.bangMacro) sub |= VMWordFlag.BangMacro;
-        if (r.extraStartBytes) sub |= VMWordFlag.HasExtraStart;
         if (r.extraContBytes) sub |= VMWordFlag.HasExtraCont;
         if (r.fallbackKind && r.fallbackKind !== "plain") {
           sub |= VMWordFlag.HasFallback;
@@ -467,11 +465,9 @@ export function encodeLang(lang: LangSpec): EncodedLang {
         code.push(
           sub & 0xff,
           (sub >>> 8) & 0xff,
-          r.startCC,
           r.contCC,
           r.table ?? 0xff,
         );
-        if (r.extraStartBytes) code.push(maskIdx(r.extraStartBytes));
         if (r.extraContBytes) code.push(maskIdx(r.extraContBytes));
         if (sub & VMWordFlag.HasFallback) {
           code.push(TOKEN_KIND_ID[r.fallbackKind!]);
@@ -507,10 +503,7 @@ export function encodeLang(lang: LangSpec): EncodedLang {
         break;
       }
       case VMOp.Number: {
-        let sub = 0;
-        if (r.dotLeading) sub |= VMNumFlag.DotLeading;
-        if (r.requireNonIdentAfter) sub |= VMNumFlag.RequireNonIdentAfter;
-        code.push(sub);
+        code.push(r.dotLeading ? VMNumFlag.DotLeading : 0);
         break;
       }
       case VMOp.Quoted: {

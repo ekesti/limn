@@ -40,7 +40,7 @@ export function execQuoted(src: string, pos: number, r: VMRule, e: Emitter): boo
       return false;
     }
     const closeSeq = src.slice(bodyPos - 1, bodyPos + 2);
-    execRes.end = scanStringKind(src, pos, bodyPos + 2, closeSeq, true, raw, escapes, r.emit, e);
+    execRes.end = scanTripleQuoted(src, pos, bodyPos + 2, closeSeq, raw, escapes, r.emit, e);
     execRes.tr = r.trans;
     return true;
   }
@@ -176,12 +176,11 @@ export function scanQuotedNonRaw(
   return i;
 }
 
-function scanStringKind(
+function scanTripleQuoted(
   src: string,
   start: number,
   bodyPos: number,
   closeDelim: string,
-  multiline: boolean,
   raw: boolean,
   escapes: boolean,
   kind: TokenKind,
@@ -190,11 +189,7 @@ function scanStringKind(
   const n = src.length;
   if (raw) {
     const idx = src.indexOf(closeDelim, bodyPos);
-    let end = idx >= 0 ? idx + closeDelim.length : n;
-    if (!multiline) {
-      const nl = src.indexOf("\n", bodyPos);
-      if (nl >= 0 && nl < end) end = nl;
-    }
+    const end = idx >= 0 ? idx + closeDelim.length : n;
     e.emit(start, end, kind);
     return end;
   }
@@ -209,10 +204,6 @@ function scanStringKind(
       const end = i + clen;
       e.emit(segStart, end, kind);
       return end;
-    }
-    if (c === 10 && !multiline) {
-      if (i > segStart) e.emit(segStart, i, kind);
-      return i;
     }
     if (c === 92 && i + 1 < n) {
       if (escapes) {

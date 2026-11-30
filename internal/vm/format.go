@@ -56,46 +56,44 @@ const (
 
 const (
 	patOpRet           uint8 = 0
-	patOpFail          uint8 = 1
-	patOpLit           uint8 = 2
-	patOpLitFold       uint8 = 3
-	patOpClass         uint8 = 4
-	patOpNotClass      uint8 = 5
-	patOpSpan          uint8 = 6
-	patOpSpanNot       uint8 = 7
-	patOpAnyUtf8       uint8 = 8
-	patOpAssert        uint8 = 9
-	patOpChoice        uint8 = 10
-	patOpCommit        uint8 = 11
-	patOpJump          uint8 = 12
-	patOpLook          uint8 = 13
-	patOpMark          uint8 = 14
-	patOpEmit          uint8 = 15
-	patOpEmbed         uint8 = 16
-	patOpBalanced      uint8 = 17
-	patOpUntil         uint8 = 18
-	patOpCapRun        uint8 = 19
-	patOpScanCapClose  uint8 = 20
-	patOpLineContLimit uint8 = 21
-	patOpSetLimit      uint8 = 22
-	patOpTableBranch   uint8 = 23
-	patOpStdNum        uint8 = 24
-	patOpNotInLine     uint8 = 25
-	patOpSkipToLimit   uint8 = 26
-	patOpScanEscape    uint8 = 27
-	patOpEmitTable     uint8 = 28
+	patOpLit           uint8 = 1
+	patOpLitFold       uint8 = 2
+	patOpClass         uint8 = 3
+	patOpNotClass      uint8 = 4
+	patOpSpan          uint8 = 5
+	patOpSpanNot       uint8 = 6
+	patOpAnyUtf8       uint8 = 7
+	patOpAssert        uint8 = 8
+	patOpChoice        uint8 = 9
+	patOpCommit        uint8 = 10
+	patOpJump          uint8 = 11
+	patOpLook          uint8 = 12
+	patOpMark          uint8 = 13
+	patOpEmit          uint8 = 14
+	patOpEmbed         uint8 = 15
+	patOpBalanced      uint8 = 16
+	patOpUntil         uint8 = 17
+	patOpCapRun        uint8 = 18
+	patOpScanCapClose  uint8 = 19
+	patOpLineContLimit uint8 = 20
+	patOpSetLimit      uint8 = 21
+	patOpTableBranch   uint8 = 22
+	patOpStdNum        uint8 = 23
+	patOpNotInLine     uint8 = 24
+	patOpSkipToLimit   uint8 = 25
+	patOpScanEscape    uint8 = 26
+	patOpEmitTable     uint8 = 27
 )
 
 const (
-	ccAlpha     uint8 = 1 << 0
-	ccDigit     uint8 = 1 << 1
-	ccUnder     uint8 = 1 << 2
-	ccNonASCII  uint8 = 1 << 3
-	ccHyphen    uint8 = 1 << 4
-	ccDot       uint8 = 1 << 5
-	ccColon     uint8 = 1 << 6
-	ccNonSpace  uint8 = 1 << 7
-	ccIdentCont uint8 = ccAlpha | ccDigit | ccUnder | ccNonASCII
+	ccAlpha    uint8 = 1 << 0
+	ccDigit    uint8 = 1 << 1
+	ccUnder    uint8 = 1 << 2
+	ccNonASCII uint8 = 1 << 3
+	ccHyphen   uint8 = 1 << 4
+	ccDot      uint8 = 1 << 5
+	ccColon    uint8 = 1 << 6
+	ccNonSpace uint8 = 1 << 7
 )
 
 var byteCC = buildByteCC()
@@ -144,18 +142,16 @@ const (
 	wfRequireTableHit uint16 = 1 << 0
 	wfCallParen       uint16 = 1 << 1
 	wfBangMacro       uint16 = 1 << 2
-	wfHasExtraStart   uint16 = 1 << 3
-	wfHasExtraCont    uint16 = 1 << 4
-	wfHasFallback     uint16 = 1 << 5
-	wfHasWordTrans    uint16 = 1 << 6
-	wfHasPrePat       uint16 = 1 << 7
-	wfHasAfterPat     uint16 = 1 << 8
-	wfHasKwdCallPat   uint16 = 1 << 9
+	wfHasExtraCont    uint16 = 1 << 3
+	wfHasFallback     uint16 = 1 << 4
+	wfHasWordTrans    uint16 = 1 << 5
+	wfHasPrePat       uint16 = 1 << 6
+	wfHasAfterPat     uint16 = 1 << 7
+	wfHasKwdCallPat   uint16 = 1 << 8
 )
 
 const (
-	nfDotLeading           uint8 = 1 << 0
-	nfRequireNonIdentAfter uint8 = 1 << 1
+	nfDotLeading uint8 = 1 << 0
 )
 
 const (
@@ -254,10 +250,8 @@ type vmRule struct {
 	sub16            uint16
 	lits             []string
 	nextMask         bitMask
-	startCC          uint8
 	contCC           uint8
 	tableIdx         int8
-	extraStart       bitMask
 	extraCont        bitMask
 	fallbackKind     limn.TokenKind
 	wordTrans        []vmWordTrans

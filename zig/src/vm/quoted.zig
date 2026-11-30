@@ -40,7 +40,7 @@ pub fn execQuoted(src: []const u8, pos: usize, r: *const VMRule, e: *Emitter) ?E
     if ((sub & qf_triple) != 0) {
         if (body_pos + 1 >= n or src[body_pos] != q or src[body_pos + 1] != q) return null;
         const close_seq = src[body_pos - 1 .. body_pos + 2];
-        const end = scanStringKind(src, pos, body_pos + 2, close_seq, true, raw, escapes, r.emit, e);
+        const end = scanTripleQuoted(src, pos, body_pos + 2, close_seq, raw, escapes, r.emit, e);
         return .{ .end = end, .tr = r.trans };
     }
 
@@ -160,12 +160,11 @@ pub fn scanQuotedNonRaw(
     return i;
 }
 
-fn scanStringKind(
+fn scanTripleQuoted(
     src: []const u8,
     start: usize,
     body_pos: usize,
     close_delim: []const u8,
-    multiline: bool,
     raw: bool,
     escapes: bool,
     kind: TokenKind,
@@ -173,11 +172,10 @@ fn scanStringKind(
 ) usize {
     const n = src.len;
     if (raw) {
-        var end = if (std.mem.indexOf(u8, src[body_pos..], close_delim)) |idx|
+        const end = if (std.mem.indexOf(u8, src[body_pos..], close_delim)) |idx|
             body_pos + idx + close_delim.len
         else
             n;
-        if (!multiline) end = findNL(src, body_pos, end);
         e.emit(start, end, kind);
         return end;
     }
@@ -192,10 +190,6 @@ fn scanStringKind(
             const end = i + clen;
             e.emit(seg_start, end, kind);
             return end;
-        }
-        if (c == '\n' and !multiline) {
-            if (i > seg_start) e.emit(seg_start, i, kind);
-            return i;
         }
         if (c == '\\' and i + 1 < n) {
             if (escapes) {

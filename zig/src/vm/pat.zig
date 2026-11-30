@@ -7,7 +7,6 @@ const CompiledVM = fmt.CompiledVM;
 const Emitter = fmt.Emitter;
 const TokenKind = fmt.TokenKind;
 const byte_cc = fmt.byte_cc;
-const cc_ident_cont = fmt.cc_ident_cont;
 const findNL = fmt.findNL;
 const hasBit = fmt.hasBit;
 const isWordSpace = fmt.isWordSpace;
@@ -22,7 +21,6 @@ const pat_op_commit = fmt.pat_op_commit;
 const pat_op_embed = fmt.pat_op_embed;
 const pat_op_emit = fmt.pat_op_emit;
 const pat_op_emit_table = fmt.pat_op_emit_table;
-const pat_op_fail = fmt.pat_op_fail;
 const pat_op_jump = fmt.pat_op_jump;
 const pat_op_line_cont_limit = fmt.pat_op_line_cont_limit;
 const pat_op_lit = fmt.pat_op_lit;
@@ -199,8 +197,6 @@ pub fn runPat(
                 return cur;
             },
 
-            pat_op_fail => failed = true,
-
             pat_op_lit => {
                 const s = cm.strings[code[pc]];
                 pc += 1;
@@ -296,11 +292,8 @@ pub fn runPat(
                     1 => cur >= limit or src[cur] == '\n',
                     2 => cur == 0,
                     3 => cur == 0 or !cursor.isDigit(src[cur - 1]),
-                    4 => cur == 0 or isWordSpace(src[cur - 1]),
-                    5 => cur == 0 or src[cur - 1] == '\n',
-                    6 => cur == 0 or src[cur - 1] == '\n' or src[cur - 1] == ' ' or src[cur - 1] == '\t',
-                    7 => cur >= limit or isWordSpace(src[cur]),
-                    8 => cur == 0 or (byte_cc[src[cur - 1]] & cc_ident_cont) == 0,
+                    4 => cur == 0 or src[cur - 1] == '\n' or src[cur - 1] == ' ' or src[cur - 1] == '\t',
+                    5 => cur >= limit or isWordSpace(src[cur]),
                     else => false,
                 };
                 if (!ok) failed = true;
@@ -672,9 +665,8 @@ pub fn runPat(
 
             pat_op_not_in_line => {
                 const target = code[pc];
-                const only_if_cap = code[pc + 1] != 0;
-                pc += 2;
-                if (!only_if_cap or (cap_end > cap_start and src[cap_start] == target)) {
+                pc += 1;
+                if (cap_end > cap_start and src[cap_start] == target) {
                     const le = findNL(src, cur, limit);
                     if (std.mem.indexOfScalar(u8, src[cur..le], target) != null) failed = true;
                 }

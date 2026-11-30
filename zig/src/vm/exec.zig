@@ -29,7 +29,6 @@ const lf_require_space_after = fmt.lf_require_space_after;
 const lookupWordTrans = fmt.lookupWordTrans;
 const matchPrefix = fmt.matchPrefix;
 const nf_dot_leading = fmt.nf_dot_leading;
-const nf_require_non_ident_after = fmt.nf_require_non_ident_after;
 const op_comment = fmt.op_comment;
 const op_lit = fmt.op_lit;
 const op_number = fmt.op_number;
@@ -141,9 +140,6 @@ pub fn execRule(
         op_number => {
             if ((r.sub8 & nf_dot_leading) != 0 and (pos + 1 >= n or !cursor.isDigit(src[pos + 1]))) return null;
             const end = cursor.scanNumber(src, pos);
-            if ((r.sub8 & nf_require_non_ident_after) != 0 and end < n and (cursor.isIdentCont(src[end]) or src[end] == '-')) {
-                return null;
-            }
             e.emit(pos, end, .number);
             return .{ .end = end, .tr = r.trans };
         },

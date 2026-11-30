@@ -121,9 +121,6 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 			return 0, vmTrans{}, false
 		}
 		end := cursor.ScanNumber(src, pos)
-		if r.sub8&nfRequireNonIdentAfter != 0 && end < n && (cursor.IsIdentCont(src[end]) || src[end] == '-') {
-			return 0, vmTrans{}, false
-		}
 		e.Emit(pos, end, limn.Number)
 		return end, r.trans, true
 
