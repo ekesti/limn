@@ -251,7 +251,7 @@ function buildJSLang(opts: {
 
     if (jsx) {
       if (mi.isExpr) {
-        rules.push(lit(["<>"], "punct", toVal));
+        rules.push(lit(["<>"], "punct", tr.push("jsxBody", mi.valState)));
       }
       rules.push(
         lit(["</>"], "punct", toVal),
@@ -288,6 +288,13 @@ function buildJSLang(opts: {
         prefixed("@", CCBit.IdentStart, CCBit.IdentCont, { emit: "var" }),
       );
     }
+    rules.push(
+      prefixed("#", CCBit.IdentStart, CCBit.IdentCont, {
+        extraContBytes: "$",
+        emit: "prop",
+        trans: toVal,
+      }),
+    );
 
     rules.push(
       lit(["(", "["], "punct", tr.push("expr", mi.valState)),
@@ -365,6 +372,11 @@ function buildJSLang(opts: {
       defaultTrans: tr.popReconsume(),
       rules: [
         ...comments,
+        prefixed("#", CCBit.IdentStart, CCBit.IdentCont, {
+          extraContBytes: "$",
+          emit: "prop",
+          trans: tr.pop(),
+        }),
         word(CCBit.IdentStart, CCBit.IdentCont, {
           extraStartBytes: "$",
           extraContBytes: "$",
@@ -457,7 +469,8 @@ function buildJSLang(opts: {
         name: "jsxAttrs",
         skipSpaces: true,
         rules: [
-          lit(["/>", ">"], "punct", tr.pop()),
+          lit(["/>"], "punct", tr.pop()),
+          lit([">"], "punct", tr.set("jsxBody")),
           jsxBraceEmbed(name),
           word(CCBit.IdentCont, CCBit.IdentCont, {
             extraStartBytes: "-:",
@@ -465,6 +478,20 @@ function buildJSLang(opts: {
             fallbackKind: "prop",
             trans: tr.set("jsxAttrEq"),
           }),
+        ],
+      },
+      {
+        name: "jsxBody",
+        rules: [
+          lit(["<>"], "punct", tr.push("jsxBody")),
+          lit(["</>"], "punct", tr.pop()),
+          lit(["</"], "punct", tr.set("jsxCloseTag"), {
+            nextBytes: JSX_TAG_START,
+          }),
+          lit(["<"], "punct", tr.push("jsxOpenTag"), {
+            nextBytes: JSX_TAG_START,
+          }),
+          jsxBraceEmbed(name),
         ],
       },
       {
