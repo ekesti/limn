@@ -5,7 +5,7 @@ const GRAMMARS_DIR = new URL("../../grammars/", import.meta.url);
 
 async function loadGrammars(): Promise<readonly LangSpec[]> {
   const files = readdirSync(GRAMMARS_DIR)
-    .filter((f) => f.endsWith(".ts") && f !== "detect.ts")
+    .filter((f) => f.endsWith(".ts"))
     .sort();
 
   const specs: LangSpec[] = [];

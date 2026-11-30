@@ -71,11 +71,11 @@ function fnv32ASCII(s: string): number {
 }
 
 const rawModel = JSON.parse(
-  readFileSync(new URL("./detect_model.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../detect/model.json", import.meta.url), "utf8"),
 ) as RawDetectModel;
 
 if (rawModel.languages.length !== rawModel.bias.length) {
-  throw new Error("detect_model.json languages/bias length mismatch");
+  throw new Error("tools/detect/model.json languages/bias length mismatch");
 }
 
 export const DETECT_MODEL_NAME = rawModel.name;
@@ -95,12 +95,12 @@ for (let i = 0; i < hashedFeatures.length; i++) {
   const f = hashedFeatures[i]!;
   if (i > 0 && hashedFeatures[i - 1]!.hash === f.hash) {
     throw new Error(
-      `detect_model.json FNV-1a u32 hash collision between ${JSON.stringify(hashedFeatures[i - 1]!.key)} and ${JSON.stringify(f.key)}`,
+      `tools/detect/model.json FNV-1a u32 hash collision between ${JSON.stringify(hashedFeatures[i - 1]!.key)} and ${JSON.stringify(f.key)}`,
     );
   }
   const off = compiledEntries.length;
   if (off > 0xffff) {
-    throw new Error(`detect_model.json entry offset overflow: ${off}`);
+    throw new Error(`tools/detect/model.json entry offset overflow: ${off}`);
   }
   for (const [lang, weight] of f.pairs) {
     compiledEntries.push({ lang, weight });

@@ -7,15 +7,7 @@ Limn compiles declarative specs for all 59 built-in languages (plus 2 internal s
 Dependencies flow strictly downward from declarative sources to the multi-target compiler, then into independent target runtimes:
 
 ```
-grammars/                   Declarative language and detection sources (TypeScript)
-  clike.ts / js.ts /        Systems/C-like, JS/TS/JSX/TSX, Scripting languages
-  scripting.ts
-  data/{config,schema}.ts   TOML, INI, JSON, YAML, GraphQL, Proto, HCL, Prisma, Nginx, CMake
-  markup/{html,markdown,    HTML/XML/Vue/Svelte/Astro, Markdown, CSS/SCSS, TeX/Typst/Mermaid
-          css,docs}.ts
-  shell/{posix,terminal,    Bash/Docker/Make, PowerShell/Bat/Asm, Plain/Diff/Regex/Log/HTTP
-         formats}.ts
-  detect.ts / detect_model.json / index.ts  Detection model (59 languages) and grammar index
+grammars/                   59 flat per-language specs (<lang>.ts, auto-discovered)
 
 themes/                     Declarative color palettes
   index.ts
@@ -23,10 +15,12 @@ themes/                     Declarative color palettes
 tools/
   compiler/                 Multi-target compiler (Bun / TypeScript)
     index.ts                CLI entrypoint wiring grammars + themes -> bytecode -> emitters
-    dsl/                    Pure authoring layer (ir.ts, pat.ts, rules.ts, code-lang.ts)
+    grammars.ts             Auto-discovers grammars/*.ts
+    detect.ts               Detection rule compiler loading tools/detect/model.json
+    dsl/                    Authoring DSL (ir.ts, pat.ts, rules.ts, helpers/, families/)
     bytecode/               Pure compiler layer (pat.ts, dispatch.ts, encode.ts)
     emit/                   Target emitters (common.ts, go.ts, rust.ts, ts.ts, zig.ts)
-  detect/                   Offline language-detection training toolchain & Go highlight scorer
+  detect/                   Offline language-detection training toolchain, Go scorer, and model.json
   release.ts                Version check, bump, and local release helper
 
 Runtime targets             Pure modular VM runtimes (format, compile, scan, exec, quoted, pat):
@@ -57,9 +51,9 @@ A `LangSpec` consists of word tables, a deduplicated and pruned rule pool, a ded
 
 Rather than adding language-specific branches or special-case opcodes to the host VM, structured constructs (Markdown fenced code blocks and inline code spans, HTML `<script>`/`<style>` embeds, Svelte/Astro/JSX brace expressions, Dockerfile line continuations, HTTP payload sniffing, log timestamps, inline `/regex/flags`, Lua `--[=[...]=]`, Rust `r#"..."#`, C++ `R"delim(...)delim"`, Batch `%VAR%`, and JS/TS arrow-function lookahead) compile into `patCode` using 28 generic micro-opcodes:
 
-`Ret`, `Lit`, `LitFold`, `Class`, `NotClass`, `Span`, `SpanNot`, `AnyUtf8`, `Assert`, `Choice`, `Commit`, `Jump`, `Look`, `Mark`, `Emit`, `Embed`, `Balanced`, `Until`, `CapRun`, `ScanCapClose`, `LineContLimit`, `SetLimit`, `TableBranch`, `StdNum`, `NotInLine`, `SkipToLimit`, `ScanEscape`, `EmitTable`.
+`Ret`, `Lit`, `LitFold`, `Class`, `NotClass`, `Span`, `SpanNot`, `AnyUtf8`, `Assert`, `Choice`, `Commit`, `Jump`, `Look`, `Mark`, `Emit`, `Embed`, `Balanced`, `Until`, `CapRun`, `ScanCapClose`, `LineContLimit`, `SetLimit`, `TableHas`, `StdNum`, `SkipToLimit`, `ScanEscape`, `EmitTable`, `ScanIndentBlock`.
 
-`runPat` uses fixed mark slots (`[8]`), compact `u32` backtrack frames (`[8]`), and deferred action buffers (`[8]`) so failed branches roll back cleanly with zero heap allocations. In TypeScript, a small reusable scratch-frame pool preserves zero allocations across re-entrant `Embed` calls. Common hot cases are short-circuited in place without recursion or backtracking:
+`runPat` uses fixed mark slots (`[16]`), compact `u32` backtrack frames (`[16]`), and deferred action buffers (`[16]`, stably sorted by span start on `Ret`) so failed branches roll back cleanly with zero heap allocations. In TypeScript, a small reusable scratch-frame pool preserves zero allocations across re-entrant `Embed` calls. Common hot cases are short-circuited in place without recursion or backtracking:
 
 - 1-op `Look` bodies (`Class`/`Lit` followed by `Ret`) are evaluated inline.
 - `Choice` immediately followed by `Lit` peeks the literal's first byte and jumps directly to `failOff` on mismatch without pushing a backtrack frame.
@@ -111,11 +105,11 @@ Each mode carries a compiler-generated `action[256]` table dispatched by a singl
 
 ## Unified Language Detection
 
-`grammars/detect.ts` loads `grammars/detect_model.json` (trained offline via `tools/detect/`) along with shebang and unambiguous header fast paths across all 59 languages. `tools/compiler/` hashes feature keys with FNV-1a (`u32`, verified collision-free at compile time), sorts them ascending, and emits static `u32`/`u16`/`u8` + packed `int8` tables (`detect_gen.go`, `rust/src/generated/detect.rs`, Base64-encoded `js/src/generated/detect.ts`, and `zig/src/generated/detect.zig`). All four runtimes share the same single-pass `<= 4 KB` scanner and pure-integer L2 scoring formula (`Detect` and `DetectIn`) with zero heap allocations in Go, Rust, and Zig.
+`tools/compiler/detect.ts` loads `tools/detect/model.json` (trained offline via `tools/detect/`) along with shebang and unambiguous header fast paths across all 59 languages. `tools/compiler/` hashes feature keys with FNV-1a (`u32`, verified collision-free at compile time), sorts them ascending, and emits static `u32`/`u16`/`u8` + packed `int8` tables (`detect_gen.go`, `rust/src/generated/detect.rs`, Base64-encoded `js/src/generated/detect.ts`, and `zig/src/generated/detect.zig`). All four runtimes share the same single-pass `<= 4 KB` scanner and pure-integer L2 scoring formula (`Detect` and `DetectIn`) with zero heap allocations in Go, Rust, and Zig.
 
 ## Adding a New Language
 
-1. Add a `LangSpec` (using `tools/compiler/dsl/index.ts`) to the appropriate file under `grammars/`.
-2. Add training data and retrain the detector via `uv run --project tools/detect limn-detect add-lang <lang> ...` (updates `grammars/detect_model.json`).
+1. Add `grammars/<lang>.ts` exporting a default `LangSpec` (using `tools/compiler/dsl/index.ts`).
+2. Add training data and retrain the detector via `uv run --project tools/detect limn-detect add-lang <lang> ...` (updates `tools/detect/model.json`).
 3. Run `just gen` to regenerate bytecode tables, registries, and detection tables across all 4 targets.
-4. Add a golden fixture in `fixtures/tokens/` and run `just check`.
+4. Add `fixtures/tokens/<lang>.json` and run `just check`.

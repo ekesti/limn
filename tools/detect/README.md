@@ -1,6 +1,6 @@
 # tools/detect
 
-Offline language-detection training toolchain for `limn` (generates [`grammars/detect_model.json`](../../grammars/detect_model.json)).
+Offline language-detection training toolchain for `limn` (generates [`model.json`](model.json)).
 
 This is not a general-purpose exact language classifier. It is optimized for syntax highlighting: picking a language whose `limn` tokenizer produces accurate highlight tokens, even when short or ambiguous snippets could belong to a syntax-similar language (such as `c`/`cpp` or `js`/`ts`). It trains a sparse `int8` linear model against `limn`'s own highlighter output via the Go `scorer`, then `tools/compiler/` emits static tables for Go, Rust, TypeScript, and Zig.
 
@@ -16,7 +16,7 @@ Evaluated on a strictly repo-disjoint held-out test set (18,947 samples across 5
 Run commands from the repository root with `uv run --project tools/detect limn-detect ...`:
 
 ```bash
-# Check language parity across limn grammars, configs/languages.json, and grammars/detect_model.json
+# Check language parity across limn grammars, configs/languages.json, and tools/detect/model.json
 uv run --project tools/detect limn-detect check-langs
 
 # Add a language end-to-end (collect -> split -> scorer -> train -> diff -> write model -> just gen -> parity)

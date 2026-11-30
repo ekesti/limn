@@ -8,7 +8,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 REPO_ROOT = ROOT.parent.parent
-MODEL_PATH = REPO_ROOT / "grammars" / "detect_model.json"
+MODEL_PATH = ROOT / "model.json"
 FIXTURES_DIR = REPO_ROOT / "fixtures"
 
 CONFIG_PATH = ROOT / "configs" / "languages.json"

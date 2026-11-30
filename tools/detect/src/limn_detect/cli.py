@@ -45,7 +45,7 @@ def cmd_check_langs(_args: argparse.Namespace) -> None:
 
     print(
         f"limn grammars: {len(limn_langs)} | configs/languages.json: {len(cfg_langs)} | "
-        f"grammars/detect_model.json: {len(model_langs)}"
+        f"tools/detect/model.json: {len(model_langs)}"
     )
     missing_cfg = sorted(set(limn_langs) - set(cfg_langs))
     missing_model = sorted(set(limn_langs) - set(model_langs))
@@ -53,7 +53,7 @@ def cmd_check_langs(_args: argparse.Namespace) -> None:
     if missing_cfg:
         print("  Missing in configs/languages.json:", ", ".join(missing_cfg))
     if missing_model:
-        print("  Missing in grammars/detect_model.json:", ", ".join(missing_model))
+        print("  Missing in tools/detect/model.json:", ", ".join(missing_model))
     if extra_cfg:
         print("  In configs/languages.json but not in limn:", ", ".join(extra_cfg))
     if not missing_cfg and not missing_model and not extra_cfg:
@@ -140,12 +140,12 @@ def cmd_add_lang(args: argparse.Namespace) -> None:
         else:
             eval_model(new_model, split="val")
 
-        print(f"[6/6] Writing grammars/detect_model.json, running codegen, and verifying Go parity...")
+        print(f"[6/6] Writing tools/detect/model.json, running codegen, and verifying Go parity...")
         write_limn_model(new_model)
         run_limn_gen()
         if not args.skip_verify:
             verify_go_parity(MODEL_PATH, split="val", workers=args.workers)
-        print(f"\nLanguage '{lang}' integrated into grammars/detect_model.json and all 4 targets.")
+        print(f"\nLanguage '{lang}' integrated into tools/detect/model.json and all 4 targets.")
     finally:
         if tmp_dir is not None:
             tmp_dir.cleanup()
@@ -230,7 +230,7 @@ def build_parser() -> argparse.ArgumentParser:
     al.add_argument("--skip-verify", action="store_true", help="Skip Go parity & zero-alloc verification")
     al.set_defaults(func=cmd_add_lang)
 
-    cl = sub.add_parser("check-langs", help="Check language parity across limn grammars, configs/languages.json, and grammars/detect_model.json.")
+    cl = sub.add_parser("check-langs", help="Check language parity across limn grammars, configs/languages.json, and tools/detect/model.json.")
     cl.set_defaults(func=cmd_check_langs)
 
     lh = sub.add_parser("list-hf", help="List languages available in bigcode/the-stack-smol-xl.")
@@ -253,7 +253,7 @@ def build_parser() -> argparse.ArgumentParser:
     t.add_argument("--class-balance", type=float, default=0.60, help="Class frequency balance power")
     t.add_argument("--no-auto-scale", action="store_true", help="Do not auto-scale budgets when num_langs > 59")
     t.add_argument("--workers", type=int, default=8)
-    t.add_argument("--apply", action="store_true", help="Write grammars/detect_model.json, run `just gen`, and verify Go parity")
+    t.add_argument("--apply", action="store_true", help="Write tools/detect/model.json, run `just gen`, and verify Go parity")
     t.add_argument("--skip-verify", action="store_true", help="Skip Go parity verification when --apply is set")
     t.set_defaults(func=cmd_train)
 
@@ -265,7 +265,7 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("--no-ood", action="store_true", help="Skip fixtures/ checks")
     e.set_defaults(func=cmd_eval)
 
-    ap = sub.add_parser("apply", help="Write a trained tier JSON to grammars/detect_model.json and run `just gen`.")
+    ap = sub.add_parser("apply", help="Write a trained tier JSON to tools/detect/model.json and run `just gen`.")
     ap.add_argument("--model", default=str(ARTIFACTS_DIR / "detect_62kb.json"))
     ap.add_argument("--verify", action="store_true", help="Verify Go/Python parity and zero allocations")
     ap.add_argument("--bench", action="store_true", help="Run Go BenchmarkDetect -benchmem")

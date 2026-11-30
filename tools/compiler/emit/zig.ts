@@ -7,7 +7,7 @@ import {
   DETECT_MAX_BYTES,
   DETECT_PREFIXES,
   DETECT_SHEBANGS,
-} from "../../../grammars/detect.ts";
+} from "../detect.ts";
 import { ALL_LANGS } from "../grammars.ts";
 import { THEMES, TOKEN_KEYS } from "../../../themes/index.ts";
 import { type EncodedLang, escapeByteStr } from "../bytecode/encode.ts";

@@ -1,4 +1,4 @@
-"""Compact model binary sizing, grammars/detect_model.json writer, codegen, and Go parity verification."""
+"""Compact model binary sizing, tools/detect/model.json writer, codegen, and Go parity verification."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ def pack_binary_blob(model: dict[str, Any]) -> bytes:
 
 
 def write_limn_model(model_path: Path, out_path: Path = MODEL_PATH) -> Path:
-    """Write compact sorted runtime-only JSON to grammars/detect_model.json."""
+    """Write compact sorted runtime-only JSON to tools/detect/model.json."""
     model = json.loads(model_path.read_text(encoding="utf-8"))
     features = sorted(model["features"], key=lambda kv: kv[0])
     payload: dict[str, Any] = {

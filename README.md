@@ -249,7 +249,7 @@ See [`docs/vm.md`](docs/vm.md) for the VM instruction set, bytecode layout, and 
 
 ##### Detector
 
-Instead of hand-written keyword/regex heuristics or trial-highlighting against every grammar (as in `highlight.js`'s `highlightAuto`), [`tools/detect/`](tools/detect) trains a sparse `int8` linear classifier against `limn`'s own tokenizers and exports [`grammars/detect_model.json`](grammars/detect_model.json) (62 KB binary). [`tools/compiler/`](tools/compiler) hashes feature keys with FNV-1a (`u32`) and emits sorted weight tables for every target.
+Instead of hand-written keyword/regex heuristics or trial-highlighting against every grammar (as in `highlight.js`'s `highlightAuto`), [`tools/detect/`](tools/detect) trains a sparse `int8` linear classifier against `limn`'s own tokenizers and exports [`tools/detect/model.json`](tools/detect/model.json) (62 KB binary). [`tools/compiler/`](tools/compiler) hashes feature keys with FNV-1a (`u32`) and emits sorted weight tables for every target.
 
 At runtime, `Detect` checks shebangs and unambiguous headers first, then scores the first 4 KB in a single pass with 0 heap allocations in Go, Rust, and Zig. Its training objective is picking a language that highlights the snippet well rather than guaranteeing exact dialect classification on ambiguous code (on our 19k repo-disjoint test set it reaches 97.3% highlight equivalence and 89.3% exact accuracy across 59 languages). For example, `fn main() {}` may classify as `wgsl` instead of `rs`, while both produce identical highlight tokens.
 

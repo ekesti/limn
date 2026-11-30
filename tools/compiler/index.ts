@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { DETECT_LANGS } from "../../grammars/detect.ts";
+import { DETECT_LANGS } from "./detect.ts";
 import { ALL_LANGS, VM_LANGS } from "./grammars.ts";
 import { THEMES, TOKEN_KEYS } from "../../themes/index.ts";
 import { encodeAllLangs } from "./bytecode/encode.ts";
@@ -26,7 +26,7 @@ function checkSpecs(): void {
   );
   if (missingInDetect.length > 0) {
     console.warn(
-      `[warn] grammars not yet in grammars/detect_model.json: ${missingInDetect.join(", ")} (retrain via tools/detect)`,
+      `[warn] grammars not yet in tools/detect/model.json: ${missingInDetect.join(", ")} (retrain via tools/detect)`,
     );
   }
 }
