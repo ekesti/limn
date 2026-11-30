@@ -1,8 +1,8 @@
-<img width="2400" height="800" alt="header" src="assets/og.png" />
+<img width="2400" height="800" alt="header" src="https://raw.githubusercontent.com/ekesti/limn/main/assets/og.png" />
 
 ### limn
 
-Fast, lightweight, zero-dependency, synchronous syntax highlighter with native runtimes for Go, Rust, JS/TS, Zig, and C. Includes [59 languages and 26 themes](docs/languages.md), built-in language detection, HTML output, and 24-bit ANSI output.
+Fast, lightweight, zero-dependency, synchronous syntax highlighter with native runtimes for Go, Rust, JS/TS, Zig, and C. Includes [59 languages and 26 themes](https://github.com/ekesti/limn/blob/main/docs/languages.md), built-in language detection, HTML output, and 24-bit ANSI output.
 
 [![CI](https://github.com/ekesti/limn/actions/workflows/ci.yml/badge.svg)](https://github.com/ekesti/limn/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/ekesti/limn.svg)](https://pkg.go.dev/github.com/ekesti/limn)
@@ -14,7 +14,7 @@ Fast, lightweight, zero-dependency, synchronous syntax highlighter with native r
 
 #### Performance
 
-End-to-end HTML highlighting throughput on ~3-4 KB source files (higher is better; full tokenization numbers up to 1 GB/s and reproduction steps in [`docs/benchmarks.md`](docs/benchmarks.md)):
+End-to-end HTML highlighting throughput on ~3-4 KB source files (higher is better; full tokenization numbers up to 1 GB/s and reproduction steps in [`docs/benchmarks.md`](https://github.com/ekesti/limn/blob/main/docs/benchmarks.md)):
 
 | Ecosystem | Library | `sample.go` | `sample.js` | `sample.rs` | `sample.json` | vs. limn |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
@@ -104,7 +104,7 @@ fn main() {
 }
 ```
 
-To shrink binary size, disable default features and select only what you need (`all-langs` or individual `lang-*` groups from [`docs/languages.md`](docs/languages.md), plus `detect`, `themes`, and `render`):
+To shrink binary size, disable default features and select only what you need (`all-langs` or individual `lang-*` groups from [`docs/languages.md`](https://github.com/ekesti/limn/blob/main/docs/languages.md), plus `detect`, `themes`, and `render`):
 
 ```toml
 [dependencies]
@@ -243,25 +243,25 @@ Token CSS class suffixes (`--limn-*` / `.limn-*`):
 
 ##### Grammar and VM
 
-Multi-target support does not rely on FFI bindings (other than the C library built from Zig) or maintaining separate per-language parsers for each ecosystem. To keep maintenance low and output identical across targets, all 59 language specs are written once in a small TypeScript DSL (inspired by [monogram](https://github.com/johnsoncodehk/monogram)) under [`syntax/`](syntax), alongside color palettes in [`themes/`](themes). [`tools/compiler/`](tools/compiler) compiles them into bytecode tables and 256-byte dispatch tables for Go, Rust, JS/TS, and Zig. Each target runtime is a small scanner VM that executes those tables directly over UTF-8 bytes without a regex engine.
+Multi-target support does not rely on FFI bindings (other than the C library built from Zig) or maintaining separate per-language parsers for each ecosystem. To keep maintenance low and output identical across targets, all 59 language specs are written once in a small TypeScript DSL (inspired by [monogram](https://github.com/johnsoncodehk/monogram)) under [`syntax/`](https://github.com/ekesti/limn/tree/main/syntax), alongside color palettes in [`themes/`](https://github.com/ekesti/limn/tree/main/themes). [`tools/compiler/`](https://github.com/ekesti/limn/tree/main/tools/compiler) compiles them into bytecode tables and 256-byte dispatch tables for Go, Rust, JS/TS, and Zig. Each target runtime is a small scanner VM that executes those tables directly over UTF-8 bytes without a regex engine.
 
-See [`docs/vm.md`](docs/vm.md) for the VM instruction set, bytecode layout, and steps to add a language.
+See [`docs/vm.md`](https://github.com/ekesti/limn/blob/main/docs/vm.md) for the VM instruction set, bytecode layout, and steps to add a language.
 
 ##### Detector
 
-Instead of hand-written keyword/regex heuristics or trial-highlighting against every grammar (as in `highlight.js`'s `highlightAuto`), [`tools/detect/`](tools/detect) trains a sparse `int8` linear classifier against `limn`'s own tokenizers and exports [`tools/detect/model.json`](tools/detect/model.json) (62 KB binary). [`tools/compiler/`](tools/compiler) hashes feature keys with FNV-1a (`u32`) and emits sorted weight tables for every target.
+Instead of hand-written keyword/regex heuristics or trial-highlighting against every grammar (as in `highlight.js`'s `highlightAuto`), [`tools/detect/`](https://github.com/ekesti/limn/tree/main/tools/detect) trains a sparse `int8` linear classifier against `limn`'s own tokenizers and exports [`tools/detect/model.json`](https://github.com/ekesti/limn/blob/main/tools/detect/model.json) (62 KB binary). [`tools/compiler/`](https://github.com/ekesti/limn/tree/main/tools/compiler) hashes feature keys with FNV-1a (`u32`) and emits sorted weight tables for every target.
 
 At runtime, `Detect` checks shebangs and unambiguous headers first, then scores the first 4 KB in a single pass with 0 heap allocations in Go, Rust, and Zig. Its training objective is picking a language that highlights the snippet well rather than guaranteeing exact dialect classification on ambiguous code (on our 19k repo-disjoint test set it reaches 97.3% highlight equivalence and 89.3% exact accuracy across 59 languages). For example, `fn main() {}` may classify as `wgsl` instead of `rs`, while both produce identical highlight tokens.
 
-See [`tools/detect/README.md`](tools/detect/README.md) for the training pipeline and Go highlight scorer.
+See [`tools/detect/README.md`](https://github.com/ekesti/limn/blob/main/tools/detect/README.md) for the training pipeline and Go highlight scorer.
 
 #### Documentation
 
-- [`docs/languages.md`](docs/languages.md): Supported languages (59), aliases, Cargo groups, and built-in themes (26).
-- [`docs/benchmarks.md`](docs/benchmarks.md): Tokenization throughput, HTML comparison, and reproduction steps.
-- [`docs/vm.md`](docs/vm.md): Scanner VM instruction set, bytecode format, and adding a language.
-- [`tools/detect/README.md`](tools/detect/README.md): Offline detector training toolchain and Go highlight scorer.
+- [`docs/languages.md`](https://github.com/ekesti/limn/blob/main/docs/languages.md): Supported languages (59), aliases, Cargo groups, and built-in themes (26).
+- [`docs/benchmarks.md`](https://github.com/ekesti/limn/blob/main/docs/benchmarks.md): Tokenization throughput, HTML comparison, and reproduction steps.
+- [`docs/vm.md`](https://github.com/ekesti/limn/blob/main/docs/vm.md): Scanner VM instruction set, bytecode format, and adding a language.
+- [`tools/detect/README.md`](https://github.com/ekesti/limn/blob/main/tools/detect/README.md): Offline detector training toolchain and Go highlight scorer.
 
 ### License
 
-[MIT](LICENSE). Made by [Ray](https://github.com/so1ve) & [Ekesti Labs](https://github.com/ekesti) with ♥️
+[MIT](https://github.com/ekesti/limn/blob/main/LICENSE). Made by [Ray](https://github.com/so1ve) & [Ekesti Labs](https://github.com/ekesti) with ♥️
