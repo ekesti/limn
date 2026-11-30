@@ -5,12 +5,17 @@
 [![crates.io](https://img.shields.io/crates/v/limn-hl.svg)](https://crates.io/crates/limn-hl)
 [![npm](https://img.shields.io/npm/v/limn-hl.svg)](https://www.npmjs.com/package/limn-hl)
 
-Fast, lightweight, zero-dependency, synchronous syntax highlighter for Go, Rust, JS/TS, Zig, and C. One declarative grammar spec compiles into bytecode tables for a shared scanner VM, paired with built-in language detection, HTML, and 24-bit ANSI output.
+Fast, lightweight, zero-dependency, synchronous syntax highlighter with native runtimes for Go, Rust, JS/TS, Zig, and C.
 
-- **Native runtimes, zero dependencies**: Go, Rust (`limn-hl`), JS/TS (`limn-hl`), Zig, and C (`liblimn`), plus a Go CLI.
-- **59 languages, 26 themes**: includes embedded languages (`<script>`/`<style>`, Markdown fences, Svelte/Vue/Astro). See [`docs/languages.md`](docs/languages.md).
-- **Built-in language detection**: single-pass 58.5 KB `int8` classifier, 0 allocs in Go/Rust/Zig, 96.6% highlight equivalence across 59 languages.
-- **Lexical scope**: fast bytecode scanning without regex engines; use Tree-sitter or Shiki when you need a full AST or semantic analysis.
+Includes [59 languages and 26 themes](docs/languages.md), built-in language detection, HTML output, and 24-bit ANSI output.
+
+## Disclaimer
+
+`limn` is a lexical highlighter, not a parser or semantic analyzer. It classifies tokens by scanning source text directly (keywords, types, strings, escapes, comments, numbers, regexes, template interpolations, and embedded blocks like `<script>`/`<style>` or Markdown fences) without building an AST or resolving symbols across scopes.
+
+Because of that, its output differs from Tree-sitter or TextMate/Oniguruma highlighters (such as Shiki or syntect). Context-dependent constructs like complex generics, type vs. value disambiguation, and fine-grained TextMate scope hierarchies are intentionally out of scope in exchange for instant startup, zero dependencies, and high throughput. Likewise, `Detect` picks a language whose tokenizer highlights the snippet well rather than acting as a strict dialect classifier on short or ambiguous code.
+
+If you need AST/semantic highlighting or exact VS Code / TextMate scope parity, use Tree-sitter or Shiki instead. `limn` is a better fit for editors, TUIs, CLIs, streaming output, and other real-time or latency-sensitive paths where synchronous highlighting, instant startup, and small footprint matter most.
 
 ## Performance
 
@@ -228,7 +233,7 @@ limn -list-themes
 | HTML | `render.HTML` | `render::html` | `html` (`limn-hl/render`) | `render.html` | `limn_render_html` |
 | ANSI (24-bit) | `render.ANSI` / `WriteANSI` | `render::ansi` / `write_ansi` | `ansi` (`limn-hl/render`) | `render.ansi` | `limn_render_ansi` |
 
-HTML emits inline styles by default. Set `Classes` / `classes` (default prefix `limn`) to emit class spans paired with `CSS` / `css` stylesheets or `CSSVars` / `css_vars` / `cssVars` for light/dark themes; inline `<code>` mode and line-number toggles are also supported.
+HTML emits inline styles by default. Enable `Classes` / `classes` (default prefix `limn`) to emit class spans, and generate stylesheets with `CSS` / `css` or CSS custom properties with `CSSVars` / `css_vars` / `cssVars` for light/dark themes. Inline `<code>` mode and line-number toggles are also supported.
 
 Token CSS class suffixes (`--limn-*` / `.limn-*`):
 
@@ -239,12 +244,28 @@ Token CSS class suffixes (`--limn-*` / `.limn-*`):
 | Identifiers | `func`, `var`, `prop` |
 | Diff and Status | `ins`, `del`, `err` |
 
+## How It Works
+
+### Grammar and VM
+
+Multi-target support does not rely on FFI bindings (other than the C library built from Zig) or maintaining separate per-language parsers for each ecosystem. To keep maintenance low and output identical across targets, all 59 language specs are written once in a small TypeScript DSL (inspired by [monogram](https://github.com/johnsoncodehk/monogram)) under [`grammars/`](grammars), alongside color palettes in [`themes/`](themes). [`tools/compiler/`](tools/compiler) compiles them into bytecode tables and 256-byte dispatch tables for Go, Rust, JS/TS, and Zig. Each target runtime is a small scanner VM that executes those tables directly over UTF-8 bytes without a regex engine.
+
+See [`docs/vm.md`](docs/vm.md) for the VM instruction set, bytecode layout, and steps to add a language.
+
+### Detector
+
+Instead of hand-written keyword/regex heuristics or trial-highlighting against every grammar (as in `highlight.js`'s `highlightAuto`), [`tools/detect/`](tools/detect) trains a sparse `int8` linear classifier against `limn`'s own tokenizers and exports [`grammars/detect_model.json`](grammars/detect_model.json) (58.5 KB). [`tools/compiler/`](tools/compiler) emits sorted weight tables for every target.
+
+At runtime, `Detect` checks shebangs and unambiguous headers first, then scores the first 4 KB in a single pass with 0 heap allocations in Go, Rust, and Zig. Its training objective is picking a language that highlights the snippet well rather than guaranteeing exact dialect classification on ambiguous code (on our 19k repo-disjoint test set it reaches 96.6% highlight equivalence and 89.0% exact accuracy across 59 languages). For example, `fn main() {}` may classify as `wgsl` instead of `rs`, while both produce identical highlight tokens.
+
+See [`tools/detect/README.md`](tools/detect/README.md) for the training pipeline and Go highlight scorer.
+
 ## Documentation
 
-- [`docs/languages.md`](docs/languages.md): All 59 supported languages, aliases, Cargo groups, and 26 built-in themes.
-- [`docs/benchmarks.md`](docs/benchmarks.md): Tokenization throughput, HTML comparison, methodology, and reproduction steps.
-- [`docs/vm.md`](docs/vm.md): Scanner VM bytecode format, architecture, and adding a new language.
-- [`tools/detect/README.md`](tools/detect/README.md): Offline language-detector training toolchain and Go highlight scorer.
+- [`docs/languages.md`](docs/languages.md): Supported languages (59), aliases, Cargo groups, and built-in themes (26).
+- [`docs/benchmarks.md`](docs/benchmarks.md): Tokenization throughput, HTML comparison, and reproduction steps.
+- [`docs/vm.md`](docs/vm.md): Scanner VM instruction set, bytecode format, and adding a language.
+- [`tools/detect/README.md`](tools/detect/README.md): Offline detector training toolchain and Go highlight scorer.
 
 ## License
 
