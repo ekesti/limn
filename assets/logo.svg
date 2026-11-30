@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 62" fill="none">
+  <style>
+    .word { fill: #dbd7ca; }
+    .dot { fill: #5da994; }
+    @media (prefers-color-scheme: light) {
+      .word { fill: #1f2328; }
+      .dot { fill: #25705b; }
+    }
+  </style>
+  <g class="word">
+    <path d="M6 10h8v42H6z"/>
+    <path d="M24 10h8v8h-8zM24 22h8v30h-8z"/>
+    <path d="M42 22h8v4.6c1.6-3.3 4.4-5.2 8-5.2 4.1 0 7.1 1.8 8.8 5.1 1.8-3.3 5-5.1 9.2-5.1 7 0 12 4.4 12 12.2V52h-8V34.8c0-4-2.4-6.4-5.8-6.4-3.2 0-5.2 2.4-5.2 6.4V52h-8V34.8c0-4-2.4-6.4-5.8-6.4-3.2 0-5.2 2.4-5.2 6.4V52h-8V22z"/>
+    <path d="M98 22h8v4.8c1.8-3.4 5-5.4 9-5.4 7.2 0 12 4.6 12 12.4V52h-8V34.8c0-4-2.6-6.4-6.3-6.4-3.9 0-6.7 2.6-6.7 6.8V52h-8V22z"/>
+  </g>
+  <rect class="dot" x="135" y="43" width="9" height="9"/>
+</svg>

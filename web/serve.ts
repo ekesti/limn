@@ -2,7 +2,9 @@ import { cpSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const WEB_DIR = import.meta.dir;
+const ASSETS_DIR = join(WEB_DIR, "..", "assets");
 const DIST_DIR = join(WEB_DIR, "dist");
+const WEB_ASSETS = ["mark.svg", "logo-dark.svg", "logo-light.svg"] as const;
 
 async function bundleApp(minify: boolean): Promise<string> {
   const res = await Bun.build({
@@ -22,11 +24,14 @@ async function bundleApp(minify: boolean): Promise<string> {
 
 async function buildStatic(): Promise<void> {
   rmSync(DIST_DIR, { recursive: true, force: true });
-  mkdirSync(DIST_DIR, { recursive: true });
+  mkdirSync(join(DIST_DIR, "assets"), { recursive: true });
   const js = await bundleApp(true);
   await Bun.write(join(DIST_DIR, "app.js"), js);
   cpSync(join(WEB_DIR, "index.html"), join(DIST_DIR, "index.html"));
   cpSync(join(WEB_DIR, "style.css"), join(DIST_DIR, "style.css"));
+  for (const name of WEB_ASSETS) {
+    cpSync(join(ASSETS_DIR, name), join(DIST_DIR, "assets", name));
+  }
   const kb = (Buffer.byteLength(js) / 1024).toFixed(1);
   console.log(`Built web/dist/ (app.js ${kb} KB)`);
 }
@@ -65,6 +70,14 @@ const server = Bun.serve({
         });
       } catch (err) {
         return new Response(String(err), { status: 500 });
+      }
+    }
+    if (pathname.startsWith("/assets/")) {
+      const name = pathname.slice("/assets/".length);
+      if ((WEB_ASSETS as readonly string[]).includes(name)) {
+        return new Response(Bun.file(join(ASSETS_DIR, name)), {
+          headers: { "content-type": "image/svg+xml; charset=utf-8" },
+        });
       }
     }
     return new Response("Not found", { status: 404 });

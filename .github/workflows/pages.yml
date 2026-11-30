@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "assets/**"
       - "web/**"
       - "js/src/**"
       - ".github/workflows/pages.yml"

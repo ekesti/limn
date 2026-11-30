@@ -122,32 +122,34 @@ body {
 
 .brand-group {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 12px;
   min-width: 0;
 }
 
 .wordmark {
   display: inline-flex;
-  align-items: baseline;
-  gap: 2px;
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.04em;
-  color: var(--text);
+  align-items: center;
   text-decoration: none;
-  line-height: 1;
+  border-radius: 4px;
 }
 
 .wordmark:hover {
   opacity: 0.85;
 }
 
-.wordmark-dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  background: var(--accent);
+.wordmark-img {
+  display: block;
+  height: 30px;
+  width: auto;
+}
+
+html[data-scheme="dark"] .wordmark-light {
+  display: none;
+}
+
+html[data-scheme="light"] .wordmark-dark {
+  display: none;
 }
 
 .brand-meta {
@@ -1037,8 +1039,8 @@ input:focus-visible {
     gap: 8px;
   }
 
-  .wordmark {
-    font-size: 22px;
+  .wordmark-img {
+    height: 26px;
   }
 
   .ghost-btn {
