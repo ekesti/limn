@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en" data-scheme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>limn playground</title>
+    <meta
+      name="description"
+      content="Interactive browser playground for limn: fast, lightweight, zero-dependency syntax highlighter with built-in language detection."
+    />
+    <meta property="og:title" content="limn playground" />
+    <meta
+      property="og:description"
+      content="Try limn's 59 languages, 26 themes, and real-time language detection in the browser."
+    />
+    <meta
+      property="og:image"
+      content="https://raw.githubusercontent.com/ekesti/limn/main/assets/og.png"
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23262626'/%3E%3Ctext x='6' y='23' fill='%23dbd7ca' font-family='system-ui,sans-serif' font-size='18' font-weight='700'%3El%3C/text%3E%3Crect x='17' y='17' width='7' height='7' fill='%235da994'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;1,400&display=swap"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar" role="banner">
+        <div class="brand-group">
+          <a
+            class="wordmark"
+            href="https://github.com/ekesti/limn"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="limn on GitHub"
+          >
+            limn<span class="wordmark-dot" aria-hidden="true"></span>
+          </a>
+          <span class="brand-meta" id="brand-meta">59 langs / 26 themes</span>
+        </div>
+
+        <div class="topbar-links">
+          <button
+            id="scheme-toggle-btn"
+            class="ghost-btn icon-only"
+            type="button"
+            title="Switch light/dark theme"
+            aria-label="Switch light/dark theme"
+          >
+            <svg class="ico ico-sun" viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.35" />
+              <path
+                d="M8 1.6v1.5M8 12.9v1.5M1.6 8h1.5M12.9 8h1.5M3.5 3.5l1.1 1.1M11.4 11.4l1.1 1.1M12.5 3.5l-1.1 1.1M4.6 11.4l-1.1 1.1"
+                stroke="currentColor"
+                stroke-width="1.35"
+                stroke-linecap="round"
+              />
+            </svg>
+            <svg class="ico ico-moon" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                d="M12.8 10.2A5.5 5.5 0 0 1 5.8 3.2a5.5 5.5 0 1 0 7 7Z"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.35"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+
+          <a
+            class="ghost-btn"
+            href="https://github.com/ekesti/limn"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <svg class="ico" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path
+                d="M8 1.2a6.8 6.8 0 0 0-2.15 13.25c.34.06.46-.15.46-.33v-1.17c-1.88.41-2.28-.91-2.28-.91-.31-.78-.75-.99-.75-.99-.62-.42.04-.41.04-.41.68.05 1.04.7 1.04.7.61 1.04 1.6.74 1.99.57.06-.44.24-.74.43-.91-1.5-.17-3.08-.75-3.08-3.34 0-.74.26-1.34.7-1.81-.07-.17-.3-.86.07-1.79 0 0 .57-.18 1.87.69a6.5 6.5 0 0 1 3.4 0c1.3-.87 1.87-.69 1.87-.69.37.93.14 1.62.07 1.79.44.47.7 1.07.7 1.81 0 2.6-1.58 3.17-3.09 3.33.24.21.46.63.46 1.27v1.88c0 .18.12.4.47.33A6.8 6.8 0 0 0 8 1.2Z"
+              />
+            </svg>
+            <span>GitHub</span>
+          </a>
+        </div>
+      </header>
+
+      <section class="workbench" aria-label="Interactive syntax highlighter">
+        <div class="frame-header">
+          <div class="frame-header-left">
+            <div class="picker-wrap">
+              <button
+                id="lang-trigger"
+                class="ghost-btn picker-trigger"
+                type="button"
+                aria-haspopup="dialog"
+                aria-expanded="false"
+                aria-controls="lang-popover"
+              >
+                <span class="live-dot" id="auto-dot" aria-hidden="true"></span>
+                <span class="picker-prefix" id="lang-trigger-label">Auto</span>
+                <span class="picker-sep" id="lang-trigger-sep" aria-hidden="true">/</span>
+                <span class="picker-value" id="lang-trigger-chip">rs</span>
+                <svg class="chev" viewBox="0 0 12 12" aria-hidden="true">
+                  <path
+                    d="M3 4.5 6 7.5 9 4.5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.35"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+
+              <div
+                id="lang-popover"
+                class="popover lang-popover"
+                role="dialog"
+                aria-label="Select language"
+                hidden
+              >
+                <div class="popover-search-wrap">
+                  <input
+                    id="lang-search"
+                    class="popover-search"
+                    type="search"
+                    placeholder="Search 59 languages..."
+                    autocomplete="off"
+                    spellcheck="false"
+                  />
+                </div>
+                <div class="lang-quick" id="lang-quick"></div>
+                <div class="lang-grid" id="lang-grid" role="listbox" aria-label="Languages"></div>
+              </div>
+            </div>
+
+            <span class="header-divider" aria-hidden="true"></span>
+
+            <div class="picker-wrap">
+              <button
+                id="theme-trigger"
+                class="ghost-btn picker-trigger"
+                type="button"
+                aria-haspopup="dialog"
+                aria-expanded="false"
+                aria-controls="theme-popover"
+              >
+                <span class="swatch-dots" id="theme-trigger-dots" aria-hidden="true"></span>
+                <span class="picker-name" id="theme-trigger-label">undefined-theme</span>
+                <svg class="chev" viewBox="0 0 12 12" aria-hidden="true">
+                  <path
+                    d="M3 4.5 6 7.5 9 4.5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.35"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+
+              <div
+                id="theme-popover"
+                class="popover theme-popover"
+                role="dialog"
+                aria-label="Select theme"
+                hidden
+              >
+                <div class="popover-search-wrap">
+                  <input
+                    id="theme-search"
+                    class="popover-search"
+                    type="search"
+                    placeholder="Search 26 themes..."
+                    autocomplete="off"
+                    spellcheck="false"
+                  />
+                </div>
+                <div class="theme-list" id="theme-list" role="listbox" aria-label="Themes"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="frame-header-right">
+            <button
+              id="inspect-btn"
+              class="ghost-btn"
+              type="button"
+              aria-pressed="false"
+              aria-controls="inspector-panel"
+            >
+              <svg class="ico" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <rect x="1.75" y="2.5" width="12.5" height="11" rx="2" stroke="currentColor" stroke-width="1.3" />
+                <path d="M9.5 2.5v11" stroke="currentColor" stroke-width="1.3" />
+              </svg>
+              <span>Inspect</span>
+            </button>
+
+            <button id="copy-html-btn" class="ghost-btn action-copy" type="button">
+              <svg class="ico" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <rect x="5.25" y="5.25" width="8" height="8" rx="1.5" stroke="currentColor" stroke-width="1.3" />
+                <path
+                  d="M10.75 5.25V3.5a1.5 1.5 0 0 0-1.5-1.5H3.5A1.5 1.5 0 0 0 2 3.5v5.75a1.5 1.5 0 0 0 1.5 1.5h1.75"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                />
+              </svg>
+              <span id="copy-html-label">Copy HTML</span>
+            </button>
+
+            <span class="header-divider" aria-hidden="true"></span>
+
+            <button id="clear-btn" class="ghost-btn" type="button">
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <nav class="sample-bar" id="sample-bar" aria-label="Code samples"></nav>
+
+        <div class="workbench-body">
+          <div class="editor-pane">
+            <div class="gutter" id="gutter" aria-hidden="true"></div>
+            <div class="editor-stage" id="editor-stage">
+              <div class="active-line" id="active-line" aria-hidden="true"></div>
+              <pre
+                class="highlight-layer"
+                id="highlight-layer"
+                aria-hidden="true"
+              ></pre>
+              <textarea
+                id="code-input"
+                class="code-input"
+                spellcheck="false"
+                autocapitalize="off"
+                autocomplete="off"
+                autocorrect="off"
+                wrap="off"
+                placeholder="Type or paste code to highlight..."
+                aria-label="Source code editor"
+              ></textarea>
+            </div>
+          </div>
+
+          <aside
+            id="inspector-panel"
+            class="inspector"
+            aria-label="Token and HTML inspector"
+            hidden
+          >
+            <div class="inspector-header">
+              <div class="tabs" role="tablist" aria-label="Inspector view">
+                <button
+                  id="tab-tokens"
+                  class="tab"
+                  type="button"
+                  role="tab"
+                  aria-selected="true"
+                  aria-controls="panel-tokens"
+                >
+                  Tokens
+                </button>
+                <button
+                  id="tab-html"
+                  class="tab"
+                  type="button"
+                  role="tab"
+                  aria-selected="false"
+                  aria-controls="panel-html"
+                >
+                  HTML
+                </button>
+              </div>
+
+              <div class="inspector-options">
+                <label id="opt-plain-wrap" class="check-label">
+                  <input id="show-plain-check" type="checkbox" />
+                  <span>Plain</span>
+                </label>
+                <label id="opt-classes-wrap" class="check-label" hidden>
+                  <input id="html-classes-check" type="checkbox" />
+                  <span>Classes</span>
+                </label>
+              </div>
+            </div>
+
+            <div
+              id="panel-tokens"
+              class="inspector-body"
+              role="tabpanel"
+              aria-labelledby="tab-tokens"
+            >
+              <div id="token-list" class="token-list"></div>
+            </div>
+
+            <div
+              id="panel-html"
+              class="inspector-body"
+              role="tabpanel"
+              aria-labelledby="tab-html"
+              hidden
+            >
+              <pre class="html-preview" id="html-preview"></pre>
+            </div>
+          </aside>
+        </div>
+
+        <footer class="frame-footer" role="status" aria-live="off">
+          <div class="footer-group">
+            <div class="palette-legend" id="palette-legend" aria-hidden="true"></div>
+            <div id="status-timing" class="footer-metrics"></div>
+          </div>
+          <div class="footer-group">
+            <div id="status-counts" class="footer-metrics"></div>
+            <span id="status-cursor" class="footer-cursor">Ln 1, Col 1</span>
+          </div>
+        </footer>
+      </section>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

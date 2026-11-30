@@ -66,6 +66,14 @@ bench-compare:
 # Run full repository verification
 check: gen-check lint test
 
+# Start the interactive browser playground locally
+web:
+    bun web/serve.ts
+
+# Build static playground assets into web/dist/
+web-build:
+    bun web/serve.ts --build
+
 # Verify manifest versions match (and optionally match a tag or version)
 release-check version="":
     bun tools/release.ts check "{{version}}"

@@ -17,6 +17,7 @@ coverage.*
 /node_modules/
 /js/dist/
 /js/node_modules/
+/web/dist/
 
 # zig
 /.zig-cache/
