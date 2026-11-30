@@ -185,7 +185,7 @@ func (e *Emitter) Embed(src string, start, end int, g *Grammar, fallbackKind Tok
 	s.defaultKind = prevKind
 }
 
-const sinkBufSize = 128
+const sinkBufSize = 256
 
 type sink struct {
 	frames      [maxEmbedDepth + 1]Emitter
@@ -232,25 +232,34 @@ func (s *sink) emitBound(base, limit uint32, start, end int, kind TokenKind) {
 		return
 	}
 
-	if s.n >= sinkBufSize-1 {
-		s.flushKeepLast()
-		if s.stop {
+	n := s.n
+	if n >= sinkBufSize-1 {
+		if s.flushKeepLast() {
 			return
 		}
+		n = 1
 	}
 
-	n := s.n
 	if absStart > s.lastEnd {
 		def := s.defaultKind
-		if n > 0 && s.buf[n-1].Kind == def && s.buf[n-1].End == s.lastEnd {
-			s.buf[n-1].End = absStart
+		if kind == def {
+			if n > 0 && s.buf[n-1].Kind == def {
+				s.buf[n-1].End = absEnd
+			} else {
+				s.buf[n] = Token{Start: s.lastEnd, End: absEnd, Kind: def}
+				n++
+			}
 		} else {
-			s.buf[n] = Token{Start: s.lastEnd, End: absStart, Kind: def}
+			if n > 0 && s.buf[n-1].Kind == def {
+				s.buf[n-1].End = absStart
+			} else {
+				s.buf[n] = Token{Start: s.lastEnd, End: absStart, Kind: def}
+				n++
+			}
+			s.buf[n] = Token{Start: absStart, End: absEnd, Kind: kind}
 			n++
 		}
-	}
-
-	if n > 0 && s.buf[n-1].Kind == kind && s.buf[n-1].End == absStart {
+	} else if n > 0 && s.buf[n-1].Kind == kind {
 		s.buf[n-1].End = absEnd
 	} else {
 		s.buf[n] = Token{Start: absStart, End: absEnd, Kind: kind}
@@ -275,8 +284,7 @@ func (s *sink) pushToken(tok Token) {
 		return
 	}
 	if s.n >= sinkBufSize {
-		s.flushKeepLast()
-		if s.stop {
+		if s.flushKeepLast() {
 			return
 		}
 	}
@@ -305,18 +313,19 @@ func (s *sink) flushSlice(toks []Token) {
 	}
 }
 
-func (s *sink) flushKeepLast() {
+func (s *sink) flushKeepLast() bool {
 	if s.n <= 1 {
-		return
+		return s.stop
 	}
 	last := s.buf[s.n-1]
 	s.flushSlice(s.buf[:s.n-1])
 	if s.stop {
 		s.n = 0
-		return
+		return true
 	}
 	s.buf[0] = last
 	s.n = 1
+	return false
 }
 
 func (s *sink) finish() {

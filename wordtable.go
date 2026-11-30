@@ -9,8 +9,8 @@ type WordGroup struct {
 }
 
 type wordSlot struct {
+	tag  uint32
 	off  uint16
-	len  uint8
 	kind TokenKind
 }
 
@@ -85,13 +85,14 @@ func NewWordTable(foldCase bool, groups ...WordGroup) WordTable {
 			}
 		}
 
-		idx := hashWord3(e.word, false) & mask
-		for slots[idx].len != 0 {
+		tag := wordTag(e.word, false)
+		idx := mixWordTag(tag) & mask
+		for slots[idx].tag != 0 {
 			idx = (idx + 1) & mask
 		}
 		slots[idx] = wordSlot{
+			tag:  tag,
 			off:  off,
-			len:  n,
 			kind: e.kind,
 		}
 	}
@@ -135,10 +136,8 @@ func (t *WordTable) lookupSlow(w string) TokenKind {
 			cl += 'a' - 'A'
 		}
 	}
-	h := uint32(c0) | uint32(cm)<<8 | uint32(cl)<<16 | uint32(n)<<24
-	h ^= h >> 16
-	h *= 0x7feb352d
-	h ^= h >> 15
+	tag := uint32(c0) | uint32(cm)<<8 | uint32(cl)<<16 | uint32(n)<<24
+	h := mixWordTag(tag)
 
 	slots := t.slots
 	mask := t.mask
@@ -146,10 +145,13 @@ func (t *WordTable) lookupSlow(w string) TokenKind {
 	idx := h & mask
 	for {
 		s := slots[idx]
-		if s.len == 0 {
+		if s.tag == 0 {
 			return Plain
 		}
-		if int(s.len) == n {
+		if s.tag == tag {
+			if n <= 3 {
+				return s.kind
+			}
 			cand := blob[s.off : int(s.off)+n]
 			if !fold {
 				if cand == w {
@@ -163,7 +165,7 @@ func (t *WordTable) lookupSlow(w string) TokenKind {
 	}
 }
 
-func hashWord3(w string, fold bool) uint32 {
+func wordTag(w string, fold bool) uint32 {
 	n := len(w)
 	c0, cm, cl := w[0], w[n>>1], w[n-1]
 	if fold {
@@ -177,7 +179,10 @@ func hashWord3(w string, fold bool) uint32 {
 			cl += 'a' - 'A'
 		}
 	}
-	h := uint32(c0) | uint32(cm)<<8 | uint32(cl)<<16 | uint32(n)<<24
+	return uint32(c0) | uint32(cm)<<8 | uint32(cl)<<16 | uint32(n)<<24
+}
+
+func mixWordTag(h uint32) uint32 {
 	h ^= h >> 16
 	h *= 0x7feb352d
 	h ^= h >> 15

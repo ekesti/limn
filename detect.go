@@ -2,8 +2,6 @@ package limn
 
 import "strings"
 
-const detectMaxBytes = 4096
-
 func isIdentStart(c byte) bool {
 	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c >= 0x80
 }
@@ -32,9 +30,9 @@ func hasPrefixFold(s, prefix string) bool {
 	return true
 }
 
-func startsWithHTTPMethod(s string) bool {
-	for _, m := range []string{"GET ", "POST ", "PUT ", "DELETE ", "PATCH ", "HEAD ", "OPTIONS ", "HTTP/"} {
-		if strings.HasPrefix(s, m) {
+func containsAnyStr(s string, needles []string) bool {
+	for _, needle := range needles {
+		if strings.Contains(s, needle) {
 			return true
 		}
 	}
@@ -55,8 +53,49 @@ func isSimpleKey(s string) bool {
 	return true
 }
 
+func addDetectHits(scores *[detectLangCount]int, hits []detectHit) {
+	for _, h := range hits {
+		scores[h.lang] += int(h.pts)
+	}
+}
+
+func evalDetectLine(scores *[detectLangCount]int, line string) {
+	for i := range detectLineRules {
+		r := &detectLineRules[i]
+		switch r.kind {
+		case detectLineWrap:
+			if len(line) > 2 && line[0] == r.a[0] {
+				tl := strings.TrimSpace(line)
+				if len(tl) > 2 && tl[len(tl)-1] == r.b[0] && (r.forbid == "" || !strings.ContainsAny(tl, r.forbid)) {
+					addDetectHits(scores, r.hits)
+				}
+			}
+		case detectLineKeySep:
+			if pos := strings.IndexByte(line, r.a[0]); pos > 0 {
+				key := line[:pos]
+				if r.flags&detectLRTrimKey != 0 {
+					key = strings.TrimSpace(key)
+				}
+				if isSimpleKey(key) && (r.flags&detectLRSpaceOrEol == 0 || pos+1 == len(line) || line[pos+1] == ' ') {
+					if r.b != "" && strings.ContainsAny(line, r.b) {
+						addDetectHits(scores, r.altHits)
+					} else {
+						addDetectHits(scores, r.hits)
+					}
+				}
+			}
+		case detectLineContains:
+			if strings.Contains(line, r.a) &&
+				(r.b == "" || strings.Contains(line, r.b)) &&
+				(r.forbid == "" || !strings.Contains(line, r.forbid)) {
+				addDetectHits(scores, r.hits)
+			}
+		}
+	}
+}
+
 // Detect guesses the canonical language name for src using O(1) prefix inspection
-// and a single-pass structural/keyword scorer. Returns "plain" if confidence is low.
+// and a single-pass table-driven scorer. Returns "plain" if confidence is low.
 func Detect(src string) string {
 	if len(src) > detectMaxBytes {
 		src = src[:detectMaxBytes]
@@ -66,106 +105,51 @@ func Detect(src string) string {
 		return "plain"
 	}
 
-	// Strong O(1) header/shebang checks.
 	if strings.HasPrefix(trimmed, "#!") {
-		nl := strings.IndexByte(trimmed, '\n')
-		shebang := trimmed
-		if nl >= 0 {
-			shebang = trimmed[:nl]
+		shebang := trimmed[2:]
+		if nl := strings.IndexByte(shebang, '\n'); nl >= 0 {
+			shebang = shebang[:nl]
 		}
-		switch {
-		case strings.Contains(shebang, "bash"), strings.Contains(shebang, "/sh"), strings.Contains(shebang, "zsh"):
-			return "bash"
-		case strings.Contains(shebang, "python"):
-			return "py"
-		case strings.Contains(shebang, "node"), strings.Contains(shebang, "deno"), strings.Contains(shebang, "bun"):
-			return "js"
-		case strings.Contains(shebang, "ruby"):
-			return "rb"
-		case strings.Contains(shebang, "lua"):
-			return "lua"
-		case strings.Contains(shebang, "php"):
-			return "php"
+		for _, r := range detectShebangs {
+			if strings.Contains(shebang, r.needle) {
+				return r.lang
+			}
 		}
 	}
-	if strings.HasPrefix(trimmed, "<?php") {
-		return "php"
+	for i := range detectPrefixes {
+		r := &detectPrefixes[i]
+		matched := false
+		if r.fold {
+			matched = hasPrefixFold(trimmed, r.prefix)
+		} else {
+			matched = strings.HasPrefix(trimmed, r.prefix)
+		}
+		if !matched {
+			continue
+		}
+		if r.contains != "" && !strings.Contains(trimmed[len(r.prefix):], r.contains) {
+			continue
+		}
+		if len(r.anyOf) > 0 && !containsAnyStr(trimmed, r.anyOf) {
+			continue
+		}
+		return r.lang
 	}
-	if strings.HasPrefix(trimmed, "<?xml") {
-		return "xml"
-	}
-	if hasPrefixFold(trimmed, "<!doctype html") {
-		return "html"
-	}
-	if startsWithHTTPMethod(trimmed) {
-		return "http"
-	}
-	if strings.HasPrefix(trimmed, "---\n") && strings.Contains(trimmed[4:], "\n---") {
-		if strings.Contains(trimmed, "client:") || strings.Contains(trimmed, "set:html") || strings.Contains(trimmed, "<") {
-			return "astro"
+
+	var scores [detectLangCount]int
+	first, last := trimmed[0], trimmed[len(trimmed)-1]
+	for i := range detectWraps {
+		r := &detectWraps[i]
+		if first == r.open && last == r.close {
+			addDetectHits(&scores, r.hits)
+			break
 		}
 	}
 
-	var scores [36]int
-	const (
-		dGo = iota
-		dJS
-		dTS
-		dJSX
-		dTSX
-		dPy
-		dRs
-		dC
-		dCPP
-		dCS
-		dJava
-		dKt
-		dSwift
-		dZig
-		dDart
-		dPHP
-		dSQL
-		dRb
-		dLua
-		dNix
-		dJSON
-		dYAML
-		dTOML
-		dINI
-		dHTML
-		dXML
-		dCSS
-		dSCSS
-		dVue
-		dSvelte
-		dAstro
-		dMD
-		dBash
-		dDocker
-		dMake
-		dDiff
-	)
-	names := [36]string{
-		dGo: "go", dJS: "js", dTS: "ts", dJSX: "jsx", dTSX: "tsx",
-		dPy: "py", dRs: "rs", dC: "c", dCPP: "cpp", dCS: "cs",
-		dJava: "java", dKt: "kt", dSwift: "swift", dZig: "zig", dDart: "dart",
-		dPHP: "php", dSQL: "sql", dRb: "rb", dLua: "lua", dNix: "nix",
-		dJSON: "json", dYAML: "yaml", dTOML: "toml", dINI: "ini",
-		dHTML: "html", dXML: "xml", dCSS: "css", dSCSS: "scss",
-		dVue: "vue", dSvelte: "svelte", dAstro: "astro", dMD: "md",
-		dBash: "bash", dDocker: "docker", dMake: "make", dDiff: "diff",
-	}
-
-	if (trimmed[0] == '{' && trimmed[len(trimmed)-1] == '}') ||
-		(trimmed[0] == '[' && trimmed[len(trimmed)-1] == ']') {
-		scores[dJSON] += 25
-	}
-
-	// Single-pass scan combining line prefixes, syntax markers, and identifier tallies.
 	n := len(src)
 	i := 0
 	atLineStart := true
-	hasJSXTag := false
+	var flags uint32
 
 	for i < n {
 		if atLineStart {
@@ -178,99 +162,28 @@ func Detect(src string) string {
 			}
 			atLineStart = false
 			rest := src[i:]
-			nl := strings.IndexByte(rest, '\n')
 			line := rest
-			if nl >= 0 {
+			if nl := strings.IndexByte(rest, '\n'); nl >= 0 {
 				line = rest[:nl]
 			}
-			switch src[i] {
-			case '#':
-				switch {
-				case strings.HasPrefix(rest, "# "), strings.HasPrefix(rest, "## "), strings.HasPrefix(rest, "### "):
-					scores[dMD] += 35
-				case strings.HasPrefix(rest, "#include "):
-					scores[dC] += 80
-					scores[dCPP] += 80
-				}
-			case '`':
-				if strings.HasPrefix(rest, "```") {
-					scores[dMD] += 50
-				}
-			case '@':
-				switch {
-				case strings.HasPrefix(rest, "@import "), strings.HasPrefix(rest, "@media "), strings.HasPrefix(rest, "@layer "):
-					scores[dCSS] += 45
-					scores[dSCSS] += 45
-				case strings.HasPrefix(rest, "@mixin "), strings.HasPrefix(rest, "@include "), strings.HasPrefix(rest, "@use "):
-					scores[dSCSS] += 90
-				case strings.HasPrefix(rest, "@@ "):
-					scores[dDiff] += 150
-				}
-			case '.':
-				if strings.HasPrefix(rest, ".PHONY:") {
-					scores[dMake] += 120
-				}
-			case '+', '-':
-				if i == lineStartPos && len(rest) > 1 && rest[1] != src[i] {
-					scores[dDiff] += 6
-				}
-			case '$':
-				scores[dSCSS] += 35
-			case '[':
-				tl := strings.TrimSpace(line)
-				if len(tl) > 2 && tl[len(tl)-1] == ']' && !strings.ContainsAny(tl, ",\"'") {
-					scores[dTOML] += 25
-					scores[dINI] += 25
-				}
-			case 'F', 'R', 'E', 'W':
-				if strings.HasPrefix(rest, "FROM ") || strings.HasPrefix(rest, "RUN ") ||
-					strings.HasPrefix(rest, "ENTRYPOINT ") || strings.HasPrefix(rest, "WORKDIR ") {
-					scores[dDocker] += 120
-				}
-			case 'd':
-				if strings.HasPrefix(rest, "diff --git ") {
-					scores[dDiff] += 150
-				}
-			case 'i':
-				switch {
-				case strings.HasPrefix(rest, "ifneq "), strings.HasPrefix(rest, "ifeq "):
-					scores[dMake] += 120
-				case strings.HasPrefix(rest, "import java."), strings.HasPrefix(rest, "import javax."):
-					scores[dJava] += 200
-				case strings.HasPrefix(rest, "import 'package:"):
-					scores[dDart] += 150
-				}
-			case 'p':
-				if strings.HasPrefix(rest, "package ") {
-					scores[dGo] += 70
-					scores[dJava] += 40
-					scores[dKt] += 40
-				}
-			case 'u':
-				if strings.HasPrefix(rest, "using System") {
-					scores[dCS] += 180
+			c0 := src[i]
+			if c0 < 128 {
+				for k := detectLinePrefixIdx[c0]; k < detectLinePrefixIdx[c0+1]; k++ {
+					r := &detectLinePrefixes[k]
+					if r.flags&detectLPAtCol0 != 0 && i != lineStartPos {
+						continue
+					}
+					if !strings.HasPrefix(rest, r.prefix) {
+						continue
+					}
+					if r.flags&detectLPNotRepeat != 0 && (len(rest) <= len(r.prefix) || rest[len(r.prefix)] == c0) {
+						continue
+					}
+					addDetectHits(&scores, r.hits)
+					break
 				}
 			}
-
-			// Single-line key/value heuristics (YAML, TOML, INI, JSON, Nix).
-			if colon := strings.IndexByte(line, ':'); colon > 0 && isSimpleKey(line[:colon]) {
-				if colon+1 == len(line) || line[colon+1] == ' ' {
-					scores[dYAML] += 14
-				}
-			}
-			if eq := strings.IndexByte(line, '='); eq > 0 && isSimpleKey(strings.TrimSpace(line[:eq])) {
-				if strings.ContainsAny(line, `"'[`) {
-					scores[dTOML] += 8
-				} else {
-					scores[dINI] += 8
-				}
-			}
-			if strings.Contains(line, `":`) {
-				scores[dJSON] += 8
-			}
-			if strings.IndexByte(line, ';') >= 0 && strings.IndexByte(line, '=') >= 0 && strings.IndexByte(line, '{') < 0 {
-				scores[dNix] += 8
-			}
+			evalDetectLine(&scores, line)
 		}
 
 		ch := src[i]
@@ -286,218 +199,56 @@ func Detect(src string) string {
 			for i < n && isIdentCont(src[i]) {
 				i++
 			}
-			w := src[start:i]
-			switch w {
-			case "func":
-				scores[dGo] += 45
-				scores[dSwift] += 45
-			case "fmt":
-				if i < n && src[i] == '.' {
-					scores[dGo] += 80
-				}
-			case "chan", "defer", "fallthrough", "go":
-				scores[dGo] += 40
-			case "const", "let", "async", "await", "export", "import":
-				scores[dJS] += 10
-				scores[dTS] += 10
-			case "function", "typeof", "undefined":
-				scores[dJS] += 25
-				scores[dTS] += 20
-			case "console":
-				if strings.HasPrefix(src[i:], ".log") {
-					scores[dJS] += 40
-					scores[dTS] += 30
-				}
-			case "document":
-				if i < n && src[i] == '.' {
-					scores[dJS] += 25
-				}
-			case "interface":
-				scores[dTS] += 45
-				scores[dTSX] += 35
-			case "satisfies":
-				scores[dTS] += 60
-			case "className":
-				if i < n && src[i] == '=' {
-					scores[dJSX] += 60
-					scores[dTSX] += 65
-				}
-			case "def", "None", "True", "False":
-				scores[dPy] += 25
-			case "__init__":
-				scores[dPy] += 100
-			case "elif":
-				scores[dPy] += 30
-				scores[dBash] += 30
-			case "self":
-				if i < n && src[i] == '.' {
-					scores[dPy] += 35
-				}
-			case "mut", "pub", "crate", "match":
-				scores[dRs] += 30
-			case "println":
-				if i < n && src[i] == '!' {
-					scores[dRs] += 90
-				}
-			case "impl":
-				scores[dRs] += 45
-			case "std":
-				if strings.HasPrefix(src[i:], "::") {
-					scores[dCPP] += 90
-				}
-			case "iostream", "vector":
-				scores[dCPP] += 80
-			case "template":
-				if i < n && src[i] == '<' {
-					scores[dCPP] += 70
-				}
-			case "nullptr":
-				scores[dCPP] += 60
-			case "Console":
-				if i < n && src[i] == '.' {
-					scores[dCS] += 90
-				}
-			case "System":
-				if strings.HasPrefix(src[i:], ".out.") {
-					scores[dJava] += 100
-				}
-			case "main":
-				if start >= 19 && src[start-19:start] == "public static void " {
-					scores[dJava] += 150
-				}
-			case "companion":
-				if strings.HasPrefix(src[i:], " object") {
-					scores[dKt] += 120
-				}
-			case "fun":
-				scores[dKt] += 40
-			case "val", "when", "object":
-				scores[dKt] += 25
-			case "guard":
-				if strings.HasPrefix(src[i:], " let ") {
-					scores[dSwift] += 120
-				}
-			case "comptime":
-				scores[dZig] += 120
-			case "orelse":
-				scores[dZig] += 80
-			case "BuildContext":
-				scores[dDart] += 120
-			case "Widget":
-				scores[dDart] += 90
-			case "SELECT", "select":
-				scores[dSQL] += 60
-			case "FROM", "WHERE":
-				scores[dSQL] += 40
-			case "pkgs":
-				scores[dNix] += 80
-			case "mkDerivation":
-				scores[dNix] += 150
-			case "nixpkgs":
-				scores[dNix] += 90
-			case "local":
-				scores[dLua] += 35
-			case "elseif":
-				scores[dLua] += 60
-			case "attr_accessor":
-				scores[dRb] += 120
-			case "end":
-				if i < n && src[i] == '\n' {
-					scores[dRb] += 25
-				}
-			case "echo":
-				scores[dBash] += 25
-			case "then", "fi", "done":
-				scores[dBash] += 30
-			case "esac":
-				scores[dBash] += 80
-			case "struct", "enum":
-				scores[dRs] += 10
-				scores[dGo] += 10
-				scores[dZig] += 15
-				scores[dSwift] += 10
-			case "nil":
-				scores[dGo] += 15
-				scores[dLua] += 15
-				scores[dRb] += 15
-				scores[dSwift] += 15
-			case "xmlns":
-				if i < n && src[i] == '=' {
-					scores[dXML] += 70
-				}
-			case "v":
-				if strings.HasPrefix(src[i:], "-for=") || strings.HasPrefix(src[i:], "-if=") {
-					scores[dVue] += 90
-				}
-			case "on":
-				if strings.HasPrefix(src[i:], ":click") {
-					scores[dSvelte] += 90
+			if ch < 128 {
+				w := src[start:i]
+				for k := detectWordIdx[ch]; k < detectWordIdx[ch+1]; k++ {
+					r := &detectWords[k]
+					if len(r.word) == len(w) && r.word == w {
+						if r.after != "" && !strings.HasPrefix(src[i:], r.after) {
+							continue
+						}
+						if r.before != "" && (start < len(r.before) || src[start-len(r.before):start] != r.before) {
+							continue
+						}
+						addDetectHits(&scores, r.hits)
+						break
+					}
 				}
 			}
 			continue
 		}
 
-		switch ch {
-		case ':':
-			if i+1 < n && src[i+1] == '=' {
-				scores[dGo] += 40
-				i += 2
-				continue
-			}
-			if strings.HasPrefix(src[i:], ": string") || strings.HasPrefix(src[i:], ": number") || strings.HasPrefix(src[i:], ": boolean") {
-				scores[dTS] += 40
-				scores[dTSX] += 30
-			}
-		case '/':
-			if i+1 < n && src[i+1] == '>' {
-				hasJSXTag = true
-				i += 2
-				continue
-			}
-		case '<':
-			rest := src[i:]
-			switch {
-			case strings.HasPrefix(rest, "<template>"):
-				scores[dVue] += 120
-			case strings.HasPrefix(rest, "<script setup"):
-				scores[dVue] += 150
-			case strings.HasPrefix(rest, "<html"):
-				scores[dHTML] += 80
-			case strings.HasPrefix(rest, "<div"), strings.HasPrefix(rest, "<span"):
-				scores[dHTML] += 35
-			case strings.HasPrefix(rest, "<svg"):
-				scores[dXML] += 70
-			}
-		case '{':
-			rest := src[i:]
-			if strings.HasPrefix(rest, "{#if ") || strings.HasPrefix(rest, "{#each ") {
-				scores[dSvelte] += 140
-			}
-		case '@':
-			rest := src[i:]
-			if strings.HasPrefix(rest, "@import(") {
-				scores[dZig] += 120
-			} else if strings.HasPrefix(rest, "@State ") {
-				scores[dSwift] += 80
-			}
-		case '&':
-			if strings.HasPrefix(src[i:], "&mut ") {
-				scores[dRs] += 70
+		step := 1
+		if ch < 128 {
+			for k := detectSymbolIdx[ch]; k < detectSymbolIdx[ch+1]; k++ {
+				r := &detectSymbols[k]
+				if strings.HasPrefix(src[i:], r.token) {
+					flags |= r.flag
+					addDetectHits(&scores, r.hits)
+					step = int(r.advance)
+					break
+				}
 			}
 		}
-		i++
+		i += step
 	}
 
-	if (scores[dJS] > 0 || scores[dTS] > 0) && hasJSXTag {
-		if scores[dTS] > scores[dJS] {
-			scores[dTSX] += scores[dTS] + 30
-		} else {
-			scores[dJSX] += scores[dJS] + 30
+	if flags != 0 {
+		for i := range detectBoosts {
+			r := &detectBoosts[i]
+			if flags&r.reqFlag == 0 {
+				continue
+			}
+			s := scores[r.src]
+			rv := scores[r.rival]
+			if s > 0 && (s > rv || (r.winTie && s == rv)) {
+				scores[r.dst] += s + int(r.bonus)
+			}
 		}
 	}
 
 	bestIdx := -1
-	bestScore := 24
+	bestScore := detectMinScore
 	for idx, s := range scores {
 		if s > bestScore {
 			bestScore = s
@@ -507,5 +258,5 @@ func Detect(src string) string {
 	if bestIdx < 0 {
 		return "plain"
 	}
-	return names[bestIdx]
+	return detectLangNames[bestIdx]
 }
