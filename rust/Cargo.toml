@@ -2,7 +2,7 @@
 name = "limn-hl"
 version = "0.1.1"
 edition = "2024"
-description = "Zero-dependency, native multi-target syntax highlighter compiled from one shared grammar spec, with built-in language detection"
+description = "Fast, lightweight, zero-dependency, native multi-target syntax highlighter compiled from one shared grammar spec, with built-in language detection"
 readme = "../README.md"
 repository = "https://github.com/ekesti/limn"
 license = "MIT"
