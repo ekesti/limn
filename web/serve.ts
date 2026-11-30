@@ -1,4 +1,5 @@
-import { cpSync, mkdirSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { cpSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 const WEB_DIR = import.meta.dir;
@@ -22,18 +23,34 @@ async function bundleApp(minify: boolean): Promise<string> {
   return await out.text();
 }
 
+function contentHash(data: string | Uint8Array): string {
+  return createHash("sha256").update(data).digest("hex").slice(0, 10);
+}
+
 async function buildStatic(): Promise<void> {
   rmSync(DIST_DIR, { recursive: true, force: true });
   mkdirSync(join(DIST_DIR, "assets"), { recursive: true });
   const js = await bundleApp(true);
-  await Bun.write(join(DIST_DIR, "app.js"), js);
-  cpSync(join(WEB_DIR, "index.html"), join(DIST_DIR, "index.html"));
-  cpSync(join(WEB_DIR, "style.css"), join(DIST_DIR, "style.css"));
+  const css = readFileSync(join(WEB_DIR, "style.css"));
+  const jsFile = `app.${contentHash(js)}.js`;
+  const cssFile = `style.${contentHash(css)}.css`;
+  await Bun.write(join(DIST_DIR, jsFile), js);
+  await Bun.write(join(DIST_DIR, cssFile), css);
+
+  const rawHtml = readFileSync(join(WEB_DIR, "index.html"), "utf8");
+  if (!rawHtml.includes("./app.js") || !rawHtml.includes("./style.css")) {
+    throw new Error("web/index.html must reference ./app.js and ./style.css for asset hashing");
+  }
+  const html = rawHtml
+    .replaceAll("./app.js", `./${jsFile}`)
+    .replaceAll("./style.css", `./${cssFile}`);
+  await Bun.write(join(DIST_DIR, "index.html"), html);
+
   for (const name of WEB_ASSETS) {
     cpSync(join(ASSETS_DIR, name), join(DIST_DIR, "assets", name));
   }
   const kb = (Buffer.byteLength(js) / 1024).toFixed(1);
-  console.log(`Built web/dist/ (app.js ${kb} KB)`);
+  console.log(`Built web/dist/ (${jsFile} ${kb} KB, ${cssFile})`);
 }
 
 if (Bun.argv.includes("--build")) {
