@@ -108,7 +108,7 @@ To shrink binary size, disable default features and select only what you need (`
 
 ```toml
 [dependencies]
-limn-hl = { version = "0.1", default-features = false, features = ["lang-js", "render"] }
+limn-hl = { version = "0.2", default-features = false, features = ["lang-js", "render"] }
 ```
 
 ##### JavaScript / TypeScript

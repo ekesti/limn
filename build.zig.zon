@@ -1,6 +1,6 @@
 .{
     .name = .limn,
-    .version = "0.1.1",
+    .version = "0.2.0",
     .fingerprint = 0x6deb3ebdca1efbf3,
     .minimum_zig_version = "0.17.1",
     .dependencies = .{},
