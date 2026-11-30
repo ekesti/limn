@@ -115,7 +115,7 @@ def cmd_add_lang(args: argparse.Namespace) -> None:
         return
 
     tiers = list(SIZE_TIERS) if args.all_tiers else _csv(args.tier)
-    primary_tier = "58kb" if "58kb" in tiers else tiers[0]
+    primary_tier = "41kb" if "41kb" in tiers else tiers[0]
 
     prev_snapshot: Path | None = None
     tmp_dir: tempfile.TemporaryDirectory[str] | None = None
@@ -169,7 +169,7 @@ def cmd_train(args: argparse.Namespace) -> None:
         workers=args.workers,
     )
     if args.apply:
-        primary_tier = "58kb" if "58kb" in written else tiers[0]
+        primary_tier = "41kb" if "41kb" in written else tiers[0]
         write_limn_model(written[primary_tier])
         run_limn_gen()
         if not args.skip_verify:
@@ -223,7 +223,7 @@ def build_parser() -> argparse.ArgumentParser:
     al.add_argument("--target", type=int, default=1200, help="Target raw files to collect")
     al.add_argument("--max-per-repo", type=int, default=40, help="Max files per repository")
     al.add_argument("--max-per-lang", type=int, default=1200, help="Max raw files per language when building splits")
-    al.add_argument("--tier", default="58kb", help="Comma-separated size tier(s) to retrain (20kb,36kb,58kb,88kb,130kb)")
+    al.add_argument("--tier", default="41kb", help="Comma-separated size tier(s) to retrain (24kb,32kb,41kb,52kb,80kb)")
     al.add_argument("--all-tiers", action="store_true", help="Retrain all 5 Pareto size tiers")
     al.add_argument("--workers", type=int, default=16, help="Parallel worker count for scorer & feature extraction")
     al.add_argument("--collect-only", action="store_true", help="Only register language & collect raw data (skip retrain)")
@@ -245,7 +245,7 @@ def build_parser() -> argparse.ArgumentParser:
     b.set_defaults(func=cmd_build)
 
     t = sub.add_parser("train", help="Train 4-stage L2-hypersphere int8 detector model(s).")
-    t.add_argument("--tiers", default="58kb", help="Comma-separated tiers: 20kb,36kb,58kb,88kb,130kb")
+    t.add_argument("--tiers", default="41kb", help="Comma-separated tiers: 24kb,32kb,41kb,52kb,80kb")
     t.add_argument("--all-tiers", action="store_true", help="Train all 5 Pareto tiers")
     t.add_argument("--alpha", type=float, default=0.60, help="CE weight in Highlight-Equiv mixed loss (1.0 = pure CE)")
     t.add_argument("--gamma", type=float, default=6.0, help="Highlight-equivalence sharpening exponent")
@@ -266,7 +266,7 @@ def build_parser() -> argparse.ArgumentParser:
     e.set_defaults(func=cmd_eval)
 
     ap = sub.add_parser("apply", help="Write a trained tier JSON to grammars/detect_model.json and run `just gen`.")
-    ap.add_argument("--model", default=str(ARTIFACTS_DIR / "detect_58kb.json"))
+    ap.add_argument("--model", default=str(ARTIFACTS_DIR / "detect_41kb.json"))
     ap.add_argument("--verify", action="store_true", help="Verify Go/Python parity and zero allocations")
     ap.add_argument("--bench", action="store_true", help="Run Go BenchmarkDetect -benchmem")
     ap.add_argument("--split", choices=["val", "test"], default="val")

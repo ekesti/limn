@@ -36,14 +36,22 @@ def _norm_hash(text: str) -> str:
     return hashlib.sha1(s.encode("utf-8", errors="ignore")).hexdigest()[:16]
 
 
-def _is_license_boilerplate(chunk: str) -> bool:
+def _is_license_boilerplate(chunk: str, *, short: bool = False) -> bool:
     low = chunk.lower()
-    return (
+    if (
         "licensed to the apache software foundation" in low
         or "permission is hereby granted, free of charge" in low
         or "contributor license agreements" in low
         or "distributed under the license is distributed on an" in low
-    )
+        or "unless required by applicable law" in low
+        or "without warranties or conditions of any kind" in low
+        or 'the software is provided "as is"' in low
+        or "redistribution and use in source and binary forms" in low
+        or "gnu general public license" in low
+        or "mozilla public license" in low
+    ):
+        return True
+    return short and ("spdx-license-identifier" in low or "all rights reserved" in low)
 
 
 def _slice_text(text: str, rng: random.Random, kind: str, min_full: int = 15, lang: str = "") -> str | None:
@@ -80,7 +88,7 @@ def _slice_text(text: str, rng: random.Random, kind: str, min_full: int = 15, la
             stripped = chunk.strip()
             if len(stripped) < 20 or sum(1 for c in stripped if c.isalnum()) < 6:
                 continue
-            if lang != "plain" and _is_license_boilerplate(stripped):
+            if lang != "plain" and _is_license_boilerplate(stripped, short=True):
                 continue
             return chunk
         return None
@@ -96,8 +104,6 @@ def _assign_repo_splits(
     repos = list(by_repo.items())
     rng.shuffle(repos)
     total = sum(len(v) for _, v in repos)
-    tgt_val = max(1, int(round(total * val_frac)))
-    tgt_test = max(1, int(round(total * test_frac)))
 
     if len(repos) < 3:
         all_rows = [r for _, rows in repos for r in rows]
@@ -106,22 +112,38 @@ def _assign_repo_splits(
         nt = max(1, int(round(len(all_rows) * test_frac)))
         return all_rows[nv + nt :], all_rows[:nv], all_rows[nv : nv + nt]
 
-    tr: list[dict[str, Any]] = []
-    va: list[dict[str, Any]] = []
-    te: list[dict[str, Any]] = []
-    for _, rows in repos:
-        if len(te) < tgt_test and (len(te) + len(rows) <= tgt_test * 1.4 or len(te) == 0):
-            te.extend(rows)
-        elif len(va) < tgt_val and (len(va) + len(rows) <= tgt_val * 1.4 or len(va) == 0):
-            va.extend(rows)
-        else:
-            tr.extend(rows)
+    # Sort largest repos first (preserving random tie order) and assign each repo
+    # to the split with the largest proportional deficit so huge repos never starve train.
+    repos.sort(key=lambda kv: len(kv[1]), reverse=True)
+    tr_frac = 1.0 - val_frac - test_frac
+    buckets: list[list[dict[str, Any]]] = [[], [], []]  # tr, va, te
+    targets = [tr_frac, val_frac, test_frac]
 
-    if not tr:
-        if len(va) > len(te):
-            tr, va = va, tr
-        else:
-            tr, te = te, tr
+    # Guarantee at least one repo per split using the smallest two repos for val/test if needed.
+    for _, rows in repos:
+        deficits = [targets[i] - (len(buckets[i]) / total) for i in range(3)]
+        pick = max(range(3), key=lambda i: deficits[i])
+        buckets[pick].extend(rows)
+
+    # Ensure non-empty val and test when a single mega-repo took almost everything.
+    tr, va, te = buckets
+    if not va or not te:
+        tr, va, te = [], [], []
+        va.extend(repos[-1][1])
+        te.extend(repos[-2][1])
+        for _, rows in repos[:-2]:
+            deficits = [
+                tr_frac - len(tr) / total,
+                val_frac - len(va) / total,
+                test_frac - len(te) / total,
+            ]
+            pick = max(range(3), key=lambda i: deficits[i])
+            if pick == 0:
+                tr.extend(rows)
+            elif pick == 1:
+                va.extend(rows)
+            else:
+                te.extend(rows)
     return tr, va, te
 
 

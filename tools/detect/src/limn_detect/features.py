@@ -327,7 +327,7 @@ def extract_features(text: str) -> set[str]:
                 j += 1
             if dots == 3 and j - i <= 15:
                 dotted_quad_hits += 1
-            if j - i == 4 and i + 9 < n and b[i + 4] in (45, 47) and _is_digit(b[i + 5]) and _is_digit(b[i + 6]) and b[i + 7] == b[i + 4]:
+            if j - i == 4 and i + 9 < n and b[i + 4] in (45, 47, 46) and _is_digit(b[i + 5]) and _is_digit(b[i + 6]) and b[i + 7] == b[i + 4]:
                 ts_hits += 1
             elif j - i == 2 and i + 7 < n and b[i + 2] == 58 and _is_digit(b[i + 3]) and _is_digit(b[i + 4]) and b[i + 5] == 58:
                 ts_hits += 1

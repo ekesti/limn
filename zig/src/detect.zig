@@ -68,15 +68,30 @@ fn isqrt64(x: i64) i64 {
     return lo;
 }
 
-fn lookupFeat(key: []const u8) ?usize {
+const fnv32_offset: u32 = 2166136261;
+const fnv32_prime: u32 = 16777619;
+
+fn fnv32Feed(init: u32, s: []const u8) u32 {
+    var h = init;
+    for (s) |c| {
+        h ^= c;
+        h *%= fnv32_prime;
+    }
+    return h;
+}
+
+fn lookupHash(h: u32) ?usize {
     var lo: usize = 0;
     var hi: usize = gen.feat_count;
     while (lo < hi) {
         const mid = lo + (hi - lo) / 2;
-        switch (std.mem.order(u8, gen.feats[mid].key, key)) {
-            .lt => lo = mid + 1,
-            .gt => hi = mid,
-            .eq => return mid,
+        const v = gen.feat_hash[mid];
+        if (v < h) {
+            lo = mid + 1;
+        } else if (v > h) {
+            hi = mid;
+        } else {
+            return mid;
         }
     }
     return null;
@@ -87,49 +102,36 @@ const Scorer = struct {
     seen: [(gen.feat_count + 63) / 64]u64 = @splat(0),
     hits: usize = 0,
 
-    fn addKey(self: *Scorer, k: []const u8) void {
-        const id = lookupFeat(k) orelse return;
+    fn addHash(self: *Scorer, h: u32) void {
+        const id = lookupHash(h) orelse return;
         const word = id >> 6;
         const bit: u64 = @as(u64, 1) << @intCast(id & 63);
         if ((self.seen[word] & bit) != 0) return;
         self.seen[word] |= bit;
         self.hits += 1;
-        const f = gen.feats[id];
-        var idx: usize = @as(usize, f.off) * 2;
-        const end: usize = idx + @as(usize, f.cnt) * 2;
+        var idx: usize = @as(usize, gen.feat_off[id]) * 2;
+        const end: usize = idx + @as(usize, gen.feat_cnt[id]) * 2;
         while (idx < end) : (idx += 2) {
             self.scores[gen.entries[idx]] += @as(i32, @as(i8, @bitCast(gen.entries[idx + 1])));
         }
     }
 
+    fn addKey(self: *Scorer, k: []const u8) void {
+        self.addHash(fnv32Feed(fnv32_offset, k));
+    }
+
     fn addPrefixed(self: *Scorer, pfx: []const u8, val: []const u8) void {
-        const total = pfx.len + val.len;
-        if (total > 48) return;
-        var buf: [48]u8 = undefined;
-        @memcpy(buf[0..pfx.len], pfx);
-        @memcpy(buf[pfx.len..total], val);
-        self.addKey(buf[0..total]);
+        self.addHash(fnv32Feed(fnv32Feed(fnv32_offset, pfx), val));
     }
 
     fn addPrefixedSuffix(self: *Scorer, pfx: []const u8, val: []const u8, suf: []const u8) void {
-        const total = pfx.len + val.len + suf.len;
-        if (total > 48) return;
-        var buf: [48]u8 = undefined;
-        @memcpy(buf[0..pfx.len], pfx);
-        @memcpy(buf[pfx.len .. pfx.len + val.len], val);
-        @memcpy(buf[pfx.len + val.len .. total], suf);
-        self.addKey(buf[0..total]);
+        self.addHash(fnv32Feed(fnv32Feed(fnv32Feed(fnv32_offset, pfx), val), suf));
     }
 
     fn addLW2(self: *Scorer, w1: []const u8, w2: []const u8) void {
-        const total = 5 + w1.len + w2.len;
-        if (total > 48) return;
-        var buf: [48]u8 = undefined;
-        @memcpy(buf[0..4], "LW2:");
-        @memcpy(buf[4 .. 4 + w1.len], w1);
-        buf[4 + w1.len] = ' ';
-        @memcpy(buf[5 + w1.len .. total], w2);
-        self.addKey(buf[0..total]);
+        var h = fnv32Feed(fnv32Feed(fnv32_offset, "LW2:"), w1);
+        h = (h ^ ' ') *% fnv32_prime;
+        self.addHash(fnv32Feed(h, w2));
     }
 };
 
@@ -373,7 +375,7 @@ fn scoreDetect(b: []const u8, s: *Scorer) void {
                 if (b[j] == '.') dots += 1;
             }
             if (dots == 3 and j - i <= 15) dotted_quad_hits += 1;
-            if (j - i == 4 and i + 9 < n and (b[i + 4] == '-' or b[i + 4] == '/') and isDigit(b[i + 5]) and isDigit(b[i + 6]) and b[i + 7] == b[i + 4]) {
+            if (j - i == 4 and i + 9 < n and (b[i + 4] == '-' or b[i + 4] == '/' or b[i + 4] == '.') and isDigit(b[i + 5]) and isDigit(b[i + 6]) and b[i + 7] == b[i + 4]) {
                 ts_hits += 1;
             } else if (j - i == 2 and i + 7 < n and b[i + 2] == ':' and isDigit(b[i + 3]) and isDigit(b[i + 4]) and b[i + 5] == ':') {
                 ts_hits += 1;

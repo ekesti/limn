@@ -224,7 +224,6 @@ function renderZigDetect(): string {
     "",
     "pub const ShebangRule = struct { needle: []const u8, lang: [:0]const u8 };",
     "pub const PrefixRule = struct { prefix: []const u8, lang: [:0]const u8, fold: bool };",
-    "pub const Feat = struct { key: []const u8, off: u32, cnt: u8 };",
     "",
     "pub const shebangs: []const ShebangRule = &.{",
     ...DETECT_SHEBANGS.map(
@@ -247,14 +246,28 @@ function renderZigDetect(): string {
     const semi = i + 1 === entryChunks.length ? ";" : "";
     lines.push(`    ++ "${entryChunks[i]!}"${semi}`);
   }
-  lines.push("", `pub const feats = [${DETECT_FEATS.length}]Feat{`);
-  for (let i = 0; i < DETECT_FEATS.length; i += 4) {
-    const chunk = DETECT_FEATS.slice(i, i + 4)
-      .map((f) => `.{ .key = ${JSON.stringify(f.key)}, .off = ${f.off}, .cnt = ${f.cnt} }`)
-      .join(", ");
-    lines.push(`    ${chunk},`);
-  }
-  lines.push("};");
+  const pushNumArr = (decl: string, nums: readonly number[], perLine: number): void => {
+    lines.push("", `${decl}{`);
+    for (let i = 0; i < nums.length; i += perLine) {
+      lines.push(`    ${nums.slice(i, i + perLine).join(", ")},`);
+    }
+    lines.push("};");
+  };
+  pushNumArr(
+    `pub const feat_hash = [${DETECT_FEATS.length}]u32`,
+    DETECT_FEATS.map((f) => f.hash),
+    12,
+  );
+  pushNumArr(
+    `pub const feat_off = [${DETECT_FEATS.length}]u16`,
+    DETECT_FEATS.map((f) => f.off),
+    24,
+  );
+  pushNumArr(
+    `pub const feat_cnt = [${DETECT_FEATS.length}]u8`,
+    DETECT_FEATS.map((f) => f.cnt),
+    32,
+  );
   return lines.join("\n") + "\n";
 }
 

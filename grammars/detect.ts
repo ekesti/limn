@@ -19,7 +19,7 @@ export interface DetectWeight {
 }
 
 export interface DetectFeat {
-  readonly key: string;
+  readonly hash: number;
   readonly off: number;
   readonly cnt: number;
 }
@@ -61,13 +61,13 @@ export const DETECT_PREFIXES: readonly DetectPrefixRule[] = [
   { prefix: "HTTP/2", lang: "http" },
 ];
 
-function asciiCompare(a: string, b: string): number {
-  const n = Math.min(a.length, b.length);
-  for (let i = 0; i < n; i++) {
-    const d = a.charCodeAt(i) - b.charCodeAt(i);
-    if (d !== 0) return d;
+function fnv32ASCII(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i) & 0xff;
+    h = Math.imul(h, 16777619) >>> 0;
   }
-  return a.length - b.length;
+  return h >>> 0;
 }
 
 const rawModel = JSON.parse(
@@ -82,18 +82,30 @@ export const DETECT_MODEL_NAME = rawModel.name;
 export const DETECT_LANGS: readonly string[] = rawModel.languages;
 export const DETECT_BIAS: readonly number[] = rawModel.bias;
 
-const sortedFeatures = [...rawModel.features].sort((a, b) =>
-  asciiCompare(a[0], b[0]),
-);
+const hashedFeatures = rawModel.features.map(([key, pairs]) => ({
+  key,
+  hash: fnv32ASCII(key),
+  pairs,
+}));
+hashedFeatures.sort((a, b) => a.hash - b.hash);
 
 const compiledFeats: DetectFeat[] = [];
 const compiledEntries: DetectWeight[] = [];
-for (const [key, pairs] of sortedFeatures) {
+for (let i = 0; i < hashedFeatures.length; i++) {
+  const f = hashedFeatures[i]!;
+  if (i > 0 && hashedFeatures[i - 1]!.hash === f.hash) {
+    throw new Error(
+      `detect_model.json FNV-1a u32 hash collision between ${JSON.stringify(hashedFeatures[i - 1]!.key)} and ${JSON.stringify(f.key)}`,
+    );
+  }
   const off = compiledEntries.length;
-  for (const [lang, weight] of pairs) {
+  if (off > 0xffff) {
+    throw new Error(`detect_model.json entry offset overflow: ${off}`);
+  }
+  for (const [lang, weight] of f.pairs) {
     compiledEntries.push({ lang, weight });
   }
-  compiledFeats.push({ key, off, cnt: pairs.length });
+  compiledFeats.push({ hash: f.hash, off, cnt: f.pairs.length });
 }
 
 export const DETECT_FEATS: readonly DetectFeat[] = compiledFeats;

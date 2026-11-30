@@ -13,19 +13,28 @@ from .dataset import load_jsonl, rebuild_scorer, run_repo_cmd
 from .paths import CONFIG_PATH, MODEL_PATH, PROCESSED_DIR, REPO_ROOT, SCORER_BIN
 
 
+def _fnv32(s: str) -> int:
+    h = 2166136261
+    for b in s.encode("ascii"):
+        h ^= b
+        h = (h * 16777619) & 0xFFFFFFFF
+    return h
+
+
 def pack_binary_blob(model: dict[str, Any]) -> bytes:
-    """Canonical compact binary format for exact raw & gzip size measurement."""
+    """Canonical compact binary format matching runtime u32-hash + u16-off + u8-cnt + 2B entries."""
     out = bytearray()
     for x in model["bias"]:
         out.extend(struct.pack("<h", int(x)))
+    off = 0
+    entries = bytearray()
     for feat, pairs in model["features"]:
-        kb = feat.encode("ascii")
-        out.append(len(kb))
-        out.extend(kb)
-        out.append(len(pairs))
+        out.extend(struct.pack("<IHB", _fnv32(feat), off, len(pairs)))
         for c, w in pairs:
-            out.append(int(c) & 0xFF)
-            out.append(int(w) & 0xFF)
+            entries.append(int(c) & 0xFF)
+            entries.append(int(w) & 0xFF)
+        off += len(pairs)
+    out.extend(entries)
     return bytes(out)
 
 

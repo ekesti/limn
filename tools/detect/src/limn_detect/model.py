@@ -30,11 +30,11 @@ from .paths import ARTIFACTS_DIR, CACHE_DIR, PROCESSED_DIR, load_languages
 
 # Base (features, nnz) budgets calibrated for 59 languages; auto-scales gently as languages grow.
 SIZE_TIERS: dict[str, tuple[int, int]] = {
-    "20kb": (1000, 5500),
-    "36kb": (1600, 11000),
-    "58kb": (2400, 18000),
-    "88kb": (3300, 28000),
-    "130kb": (4500, 44000),
+    "24kb": (1200, 8000),
+    "32kb": (1600, 11000),
+    "41kb": (2000, 14000),
+    "52kb": (2400, 18000),
+    "80kb": (3300, 28000),
 }
 
 
@@ -443,7 +443,7 @@ def train_tiers(
         f"mF1={m_full['macro_f1']*100:.2f}% equiv={m_full['equiv']*100:.2f}%"
     )
 
-    selected = tiers or ["58kb"]
+    selected = tiers or ["41kb"]
     lang_scale = (num_langs / 59.0) if (auto_scale_budget and num_langs > 59) else 1.0
     written: dict[str, Path] = {}
 

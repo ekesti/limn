@@ -174,18 +174,31 @@ function renderTSRegistry(): string {
 }
 
 function renderTSDetect(): string {
-  const keys = DETECT_FEATS.map((f) => f.key).join("\n");
-  const counts = DETECT_FEATS.map((f) => f.cnt);
-  const entryLangs = DETECT_ENTRIES.map((e) => e.lang);
-  const entryWeights = DETECT_ENTRIES.map((e) => e.weight);
+  const n = DETECT_FEATS.length;
+  const m = DETECT_ENTRIES.length;
+  const blob = new Uint8Array(n * 7 + m * 2);
+  const view = new DataView(blob.buffer);
+  for (let i = 0; i < n; i++) {
+    const f = DETECT_FEATS[i]!;
+    view.setUint32(i * 4, f.hash, true);
+    view.setUint16(n * 4 + i * 2, f.off, true);
+    blob[n * 6 + i] = f.cnt;
+  }
+  const entBase = n * 7;
+  for (let i = 0; i < m; i++) {
+    const e = DETECT_ENTRIES[i]!;
+    blob[entBase + i * 2] = e.lang & 0xff;
+    blob[entBase + i * 2 + 1] = e.weight & 0xff;
+  }
+  const b64 = Buffer.from(blob).toString("base64");
   const lines: string[] = [
     HEADER,
     "",
     `export const DETECT_MAX_BYTES = ${DETECT_MAX_BYTES};`,
     `export const DETECT_LANG_COUNT = ${DETECT_LANGS.length};`,
-    `export const DETECT_FEAT_COUNT = ${DETECT_FEATS.length};`,
+    `export const DETECT_FEAT_COUNT = ${n};`,
     "",
-    `export const DETECT_LANG_NAMES: readonly string[] = [${DETECT_LANGS.map((n) => JSON.stringify(n)).join(", ")}];`,
+    `export const DETECT_LANG_NAMES: readonly string[] = [${DETECT_LANGS.map((l) => JSON.stringify(l)).join(", ")}];`,
     `export const DETECT_LANG_BIAS = new Int16Array([${DETECT_BIAS.join(", ")}]);`,
     "",
     "export const DETECT_SHEBANGS: ReadonlyArray<readonly [string, string]> = [",
@@ -201,10 +214,7 @@ function renderTSDetect(): string {
     ),
     "];",
     "",
-    `export const DETECT_FEAT_KEYS: readonly string[] = ${JSON.stringify(keys)}.split("\\n");`,
-    `export const DETECT_FEAT_COUNTS = new Uint8Array([${counts.join(",")}]);`,
-    `export const DETECT_ENTRY_LANGS = new Uint8Array([${entryLangs.join(",")}]);`,
-    `export const DETECT_ENTRY_WEIGHTS = new Int8Array([${entryWeights.join(",")}]);`,
+    `export const DETECT_BLOB_B64 = ${JSON.stringify(b64)};`,
   ];
   return lines.join("\n") + "\n";
 }

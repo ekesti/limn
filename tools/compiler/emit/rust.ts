@@ -295,12 +295,6 @@ function renderRustDetect(): string {
     "    pub fold: bool,",
     "}",
     "",
-    "pub struct Feat {",
-    "    pub key: &'static str,",
-    "    pub off: u32,",
-    "    pub cnt: u8,",
-    "}",
-    "",
     "pub const SHEBANGS: &[ShebangRule] = &[",
     ...DETECT_SHEBANGS.map(
       (r) =>
@@ -320,14 +314,21 @@ function renderRustDetect(): string {
   for (const chunk of encodeEntryChunks(DETECT_ENTRIES, 64)) {
     lines.push(`${chunk}\\`);
   }
-  lines.push('";', "", "pub const FEATS: &[Feat] = &[");
-  for (let i = 0; i < DETECT_FEATS.length; i += 4) {
-    const chunk = DETECT_FEATS.slice(i, i + 4)
-      .map((f) => `Feat { key: ${JSON.stringify(f.key)}, off: ${f.off}, cnt: ${f.cnt} }`)
-      .join(", ");
-    lines.push(`    ${chunk},`);
-  }
-  lines.push("];");
+  lines.push(
+    '";',
+    "",
+    `pub const FEAT_HASH: [u32; ${DETECT_FEATS.length}] = [`,
+    ...chunkNums(DETECT_FEATS.map((f) => f.hash), 12, "    "),
+    "];",
+    "",
+    `pub const FEAT_OFF: [u16; ${DETECT_FEATS.length}] = [`,
+    ...chunkNums(DETECT_FEATS.map((f) => f.off), 24, "    "),
+    "];",
+    "",
+    `pub const FEAT_CNT: [u8; ${DETECT_FEATS.length}] = [`,
+    ...chunkNums(DETECT_FEATS.map((f) => f.cnt), 32, "    "),
+    "];",
+  );
   return lines.join("\n") + "\n";
 }
 

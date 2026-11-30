@@ -1,10 +1,7 @@
 import type { Registry } from "./engine.js";
 import {
-  DETECT_ENTRY_LANGS,
-  DETECT_ENTRY_WEIGHTS,
+  DETECT_BLOB_B64,
   DETECT_FEAT_COUNT,
-  DETECT_FEAT_COUNTS,
-  DETECT_FEAT_KEYS,
   DETECT_LANG_BIAS,
   DETECT_LANG_COUNT,
   DETECT_LANG_NAMES,
@@ -16,6 +13,89 @@ import {
 const utf8Buf = new Uint8Array(DETECT_MAX_BYTES + 4);
 const scoresBuf = new Int32Array(DETECT_LANG_COUNT);
 const seenBuf = new Uint32Array((DETECT_FEAT_COUNT + 31) >>> 5);
+
+const FNV32_OFFSET = 2166136261;
+
+function fnv32Str(h: number, s: string): number {
+  for (let i = 0; i < s.length; i++) {
+    h = Math.imul(h ^ (s.charCodeAt(i) & 0xff), 16777619);
+  }
+  return h >>> 0;
+}
+
+function fnv32Bytes(h: number, b: Uint8Array, start: number, end: number): number {
+  for (let i = start; i < end; i++) {
+    h = Math.imul(h ^ b[i]!, 16777619);
+  }
+  return h >>> 0;
+}
+
+function fnv32Byte(h: number, c: number): number {
+  return Math.imul(h ^ c, 16777619) >>> 0;
+}
+
+const H_W = fnv32Str(FNV32_OFFSET, "W:");
+const H_WA = fnv32Str(FNV32_OFFSET, "WA:");
+const H_LW = fnv32Str(FNV32_OFFSET, "LW:");
+const H_LW2 = fnv32Str(FNV32_OFFSET, "LW2:");
+const H_LP = fnv32Str(FNV32_OFFSET, "LP:");
+const H_P = fnv32Str(FNV32_OFFSET, "P:");
+const H_S = fnv32Str(FNV32_OFFSET, "S:");
+const H_T = fnv32Str(FNV32_OFFSET, "T:");
+
+function decodeBase64(s: string): Uint8Array {
+  let len = s.length;
+  let pad = 0;
+  if (len > 0 && s.charCodeAt(len - 1) === 61) pad++;
+  if (len > 1 && s.charCodeAt(len - 2) === 61) pad++;
+  const out = new Uint8Array(((len * 3) >>> 2) - pad);
+  const val = (c: number): number => {
+    if (c >= 65 && c <= 90) return c - 65;
+    if (c >= 97 && c <= 122) return c - 71;
+    if (c >= 48 && c <= 57) return c + 4;
+    if (c === 43) return 62;
+    if (c === 47) return 63;
+    return 0;
+  };
+  let o = 0;
+  for (let i = 0; i < len; i += 4) {
+    const a = val(s.charCodeAt(i));
+    const b0 = val(s.charCodeAt(i + 1));
+    const c = val(s.charCodeAt(i + 2));
+    const d = val(s.charCodeAt(i + 3));
+    const tri = (a << 18) | (b0 << 12) | (c << 6) | d;
+    out[o++] = (tri >>> 16) & 0xff;
+    if (o < out.length) out[o++] = (tri >>> 8) & 0xff;
+    if (o < out.length) out[o++] = tri & 0xff;
+  }
+  return out;
+}
+
+interface DetectTable {
+  readonly hashes: Uint32Array;
+  readonly offs: Uint16Array;
+  readonly cnts: Uint8Array;
+  readonly entries: Uint8Array;
+}
+
+let cachedTable: DetectTable | null = null;
+
+function ensureTable(): DetectTable {
+  if (cachedTable !== null) return cachedTable;
+  const raw = decodeBase64(DETECT_BLOB_B64);
+  const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+  const n = DETECT_FEAT_COUNT;
+  const hashes = new Uint32Array(n);
+  const offs = new Uint16Array(n);
+  for (let i = 0; i < n; i++) {
+    hashes[i] = view.getUint32(i * 4, true);
+    offs[i] = view.getUint16(n * 4 + i * 2, true);
+  }
+  const cnts = raw.subarray(n * 6, n * 7);
+  const entries = raw.subarray(n * 7);
+  cachedTable = { hashes, offs, cnts, entries };
+  return cachedTable;
+}
 
 function encodeUTF8Prefix(src: string, out: Uint8Array, limit: number): number {
   let w = 0;
@@ -50,26 +130,6 @@ function encodeUTF8Prefix(src: string, out: Uint8Array, limit: number): number {
   return w < limit ? w : limit;
 }
 
-let featMap: Map<string, number> | null = null;
-let featOffsets: Uint32Array | null = null;
-
-function ensureTable(): { map: Map<string, number>; offsets: Uint32Array } {
-  if (featMap !== null && featOffsets !== null) {
-    return { map: featMap, offsets: featOffsets };
-  }
-  const map = new Map<string, number>();
-  const offsets = new Uint32Array(DETECT_FEAT_COUNT);
-  let off = 0;
-  for (let i = 0; i < DETECT_FEAT_COUNT; i++) {
-    map.set(DETECT_FEAT_KEYS[i]!, i);
-    offsets[i] = off;
-    off += DETECT_FEAT_COUNTS[i]!;
-  }
-  featMap = map;
-  featOffsets = offsets;
-  return { map, offsets };
-}
-
 function isASCIIWS(c: number): boolean {
   return c === 32 || c === 9 || c === 10 || c === 13;
 }
@@ -88,14 +148,6 @@ function isIdentStart(c: number): boolean {
 
 function isIdentCont(c: number): boolean {
   return isAlpha(c) || isDigit(c) || c === 95;
-}
-
-function sliceASCII(b: Uint8Array, start: number, end: number): string {
-  let out = "";
-  for (let i = start; i < end; i++) {
-    out += String.fromCharCode(b[i]!);
-  }
-  return out;
 }
 
 function indexOfByte(
@@ -198,25 +250,43 @@ function detectImpl(src: string, reg: Registry | null): string {
   while (te > ts && isASCIIWS(b[te - 1]!)) te--;
   if (ts >= te) return "plain";
 
-  const { map, offsets } = ensureTable();
+  const { hashes, offs, cnts, entries } = ensureTable();
   scoresBuf.fill(0);
   seenBuf.fill(0);
   let hits = 0;
 
-  const addKey = (k: string): void => {
-    const id = map.get(k);
-    if (id === undefined) return;
+  const addHash = (h: number): void => {
+    let lo = 0;
+    let hi = DETECT_FEAT_COUNT;
+    let id = -1;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      const v = hashes[mid]!;
+      if (v < h) lo = mid + 1;
+      else if (v > h) hi = mid;
+      else {
+        id = mid;
+        break;
+      }
+    }
+    if (id < 0) return;
     const word = id >>> 5;
     const bit = 1 << (id & 31);
     if ((seenBuf[word]! & bit) !== 0) return;
     seenBuf[word] = seenBuf[word]! | bit;
     hits++;
-    const start = offsets[id]!;
-    const end = start + DETECT_FEAT_COUNTS[id]!;
-    for (let idx = start; idx < end; idx++) {
-      const lang = DETECT_ENTRY_LANGS[idx]!;
-      scoresBuf[lang] = scoresBuf[lang]! + DETECT_ENTRY_WEIGHTS[idx]!;
+    let idx = offs[id]! * 2;
+    const end = idx + cnts[id]! * 2;
+    for (; idx < end; idx += 2) {
+      const lang = entries[idx]!;
+      const rawW = entries[idx + 1]!;
+      const w = rawW >= 128 ? rawW - 256 : rawW;
+      scoresBuf[lang] = scoresBuf[lang]! + w;
     }
+  };
+
+  const addKey = (k: string): void => {
+    addHash(fnv32Str(FNV32_OFFSET, k));
   };
 
   const firstB = b[ts]!;
@@ -311,8 +381,7 @@ function detectImpl(src: string, reg: Registry | null): string {
         let j = i + 1;
         while (j < le && isIdentCont(b[j]!)) j++;
         if (j - i <= 24) {
-          const lw = sliceASCII(b, i, j);
-          addKey("LW:" + lw);
+          addHash(fnv32Bytes(H_LW, b, i, j));
           let k = j;
           let hasDot = false;
           while (k < le && (b[k] === 45 || b[k] === 46)) {
@@ -341,12 +410,12 @@ function detectImpl(src: string, reg: Registry | null): string {
                 let k3 = k2 + 1;
                 while (k3 < le && isIdentCont(b[k3]!)) k3++;
                 if (k3 - k2 <= 14) {
-                  addKey("LW2:" + lw + " " + sliceASCII(b, k2, k3));
+                  addHash(fnv32Bytes(fnv32Byte(fnv32Bytes(H_LW2, b, i, j), 32), b, k2, k3));
                 }
               } else if (c2 === 34) {
-                addKey("LW2:" + lw + ' "');
+                addHash(fnv32Byte(fnv32Byte(fnv32Bytes(H_LW2, b, i, j), 32), 34));
               } else if (c2 === 123) {
-                addKey("LW2:" + lw + " {");
+                addHash(fnv32Byte(fnv32Byte(fnv32Bytes(H_LW2, b, i, j), 32), 123));
               }
             }
           }
@@ -367,7 +436,7 @@ function detectImpl(src: string, reg: Registry | null): string {
           j++;
         }
         if (j > i) {
-          addKey("LP:" + sliceASCII(b, i, j));
+          addHash(fnv32Bytes(H_LP, b, i, j));
           if (i === lineStartPos && (c0 === 43 || c0 === 45) && j - i === 1) {
             col0PMLines++;
           }
@@ -420,32 +489,31 @@ function detectImpl(src: string, reg: Registry | null): string {
       if (hasUnder && wlen >= 3) snakeWordCount++;
 
       if (wlen <= 24) {
-        const w = sliceASCII(b, i, j);
-        addKey("W:" + w);
+        addHash(fnv32Bytes(H_W, b, i, j));
         if (j < n) {
           const nx = b[j]!;
           if (nx === 33) {
-            addKey("WA:" + w + "!");
+            addHash(fnv32Byte(fnv32Bytes(H_WA, b, i, j), 33));
           } else if (nx === 58) {
             if (j + 1 < n && b[j + 1] === 58) {
-              addKey("WA:" + w + "::");
+              addHash(fnv32Byte(fnv32Byte(fnv32Bytes(H_WA, b, i, j), 58), 58));
             } else {
-              addKey("WA:" + w + ":");
+              addHash(fnv32Byte(fnv32Bytes(H_WA, b, i, j), 58));
             }
           } else if (nx === 40) {
-            addKey("WA:" + w + "(");
+            addHash(fnv32Byte(fnv32Bytes(H_WA, b, i, j), 40));
           } else if (nx === 46 && j + 1 < n && isAlpha(b[j + 1]!)) {
-            addKey("WA:" + w + ".");
+            addHash(fnv32Byte(fnv32Bytes(H_WA, b, i, j), 46));
           } else if (nx === 61 && (j + 1 >= n || b[j + 1] !== 61)) {
-            addKey("WA:" + w + "=");
+            addHash(fnv32Byte(fnv32Bytes(H_WA, b, i, j), 61));
           } else if (nx === 60 && j + 1 < n && isAlpha(b[j + 1]!)) {
-            addKey("WA:" + w + "<");
+            addHash(fnv32Byte(fnv32Bytes(H_WA, b, i, j), 60));
           } else if ((nx === 34 || nx === 39) && wlen === 1) {
-            addKey("WA:" + w + '"');
+            addHash(fnv32Byte(fnv32Bytes(H_WA, b, i, j), 34));
           } else if (nx === 45 && j + 1 < n && b[j + 1] === 62) {
-            addKey("WA:" + w + "->");
+            addHash(fnv32Byte(fnv32Byte(fnv32Bytes(H_WA, b, i, j), 45), 62));
           } else if (nx === 45 && j + 1 < n && isAlpha(b[j + 1]!) && wlen <= 6) {
-            addKey("WA:" + w + "-");
+            addHash(fnv32Byte(fnv32Bytes(H_WA, b, i, j), 45));
           }
         }
       }
@@ -464,7 +532,7 @@ function detectImpl(src: string, reg: Registry | null): string {
       if (
         j - i === 4 &&
         i + 9 < n &&
-        (b[i + 4] === 45 || b[i + 4] === 47) &&
+        (b[i + 4] === 45 || b[i + 4] === 47 || b[i + 4] === 46) &&
         isDigit(b[i + 5]!) &&
         isDigit(b[i + 6]!) &&
         b[i + 7] === b[i + 4]
@@ -497,13 +565,12 @@ function detectImpl(src: string, reg: Registry | null): string {
     if (c === 34 || c === 39) {
       const q = c;
       punctChars++;
-      const qch = String.fromCharCode(q);
       if (i + 2 < n && b[i + 1] === q && b[i + 2] === q) {
-        addKey("S:" + qch + qch + qch);
+        addHash(fnv32Byte(fnv32Byte(fnv32Byte(H_S, q), q), q));
         i += 3;
         continue;
       }
-      addKey("S:" + qch);
+      addHash(fnv32Byte(H_S, q));
       let j = i + 1;
       while (j < n && j - i < 80 && b[j] !== q && b[j] !== 10) {
         if (b[j] === 92 && j + 1 < n) {
@@ -542,8 +609,8 @@ function detectImpl(src: string, reg: Registry | null): string {
           j++;
         }
         if (j - i <= 24) {
-          addKey("P:" + sliceASCII(b, i, j));
-          addKey("S:" + String.fromCharCode(c));
+          addHash(fnv32Bytes(H_P, b, i, j));
+          addHash(fnv32Byte(H_S, c));
           i = j;
           continue;
         }
@@ -554,7 +621,7 @@ function detectImpl(src: string, reg: Registry | null): string {
       const nx = b[i + 1]!;
       if (nx === 47 && i + 2 < n && isAlpha(b[i + 2]!)) {
         closeTags++;
-        addKey("S:</");
+        addHash(fnv32Byte(fnv32Byte(H_S, 60), 47));
         i += 2;
         continue;
       } else if (isAlpha(nx)) {
@@ -566,10 +633,9 @@ function detectImpl(src: string, reg: Registry | null): string {
         ) {
           if (nx >= 65 && nx <= 90) upperTags++;
           if (j - (i + 1) <= 20) {
-            const tag = sliceASCII(b, i + 1, j);
-            addKey("T:" + tag);
-            const col = tag.indexOf(":");
-            if (col > 0) addKey("T:" + tag.slice(0, col + 1));
+            addHash(fnv32Bytes(H_T, b, i + 1, j));
+            const col = indexOfByte(b, 58, i + 1, j);
+            if (col > i + 1) addHash(fnv32Bytes(H_T, b, i + 1, col + 1));
           }
         }
       }
@@ -588,12 +654,14 @@ function detectImpl(src: string, reg: Registry | null): string {
       j++;
     }
     if (c >= 33 && c < 128) {
-      const sym = sliceASCII(b, i, j);
-      addKey("S:" + sym);
-      if (sym.length === 3 && !(sym[0] === sym[1] && sym[1] === sym[2])) {
-        addKey("S:" + sym.slice(0, 2));
+      const symLen = j - i;
+      addHash(fnv32Bytes(H_S, b, i, j));
+      if (symLen === 3 && (b[i] !== b[i + 1] || b[i + 1] !== b[i + 2])) {
+        addHash(fnv32Bytes(H_S, b, i, i + 2));
       }
-      if (sym.length >= 2 && sym[0] !== sym[1]) addKey("S:" + sym[0]!);
+      if (symLen >= 2 && b[i] !== b[i + 1]) {
+        addHash(fnv32Byte(H_S, b[i]!));
+      }
     }
     nonWSChars += j - i - 1;
     i = j;

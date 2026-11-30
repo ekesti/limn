@@ -2,7 +2,7 @@ use crate::Registry;
 use crate::cursor::{find_byte, find_bytes};
 use crate::generated::detect::{
     DETECT_FEAT_COUNT, DETECT_LANG_BIAS, DETECT_LANG_COUNT, DETECT_LANG_NAMES, DETECT_MAX_BYTES,
-    ENTRIES, FEATS, PREFIXES, SHEBANGS,
+    ENTRIES, FEAT_CNT, FEAT_HASH, FEAT_OFF, PREFIXES, SHEBANGS,
 };
 
 #[inline]
@@ -80,6 +80,18 @@ fn isqrt64(x: i64) -> i64 {
     lo
 }
 
+const FNV32_OFFSET: u32 = 2_166_136_261;
+const FNV32_PRIME: u32 = 16_777_619;
+
+#[inline]
+fn fnv32_feed(mut h: u32, bytes: &[u8]) -> u32 {
+    for &b in bytes {
+        h ^= u32::from(b);
+        h = h.wrapping_mul(FNV32_PRIME);
+    }
+    h
+}
+
 struct Scorer {
     scores: [i32; DETECT_LANG_COUNT],
     seen: [u64; DETECT_FEAT_COUNT.div_ceil(64)],
@@ -95,8 +107,8 @@ impl Scorer {
         }
     }
 
-    fn add_key(&mut self, k: &[u8]) {
-        let Ok(id) = FEATS.binary_search_by_key(&k, |f| f.key.as_bytes()) else {
+    fn add_hash(&mut self, h: u32) {
+        let Ok(id) = FEAT_HASH.binary_search(&h) else {
             return;
         };
         let word = id >> 6;
@@ -106,53 +118,33 @@ impl Scorer {
         }
         self.seen[word] |= bit;
         self.hits += 1;
-        let f = &FEATS[id];
-        let mut i = (f.off as usize) * 2;
-        let end = i + usize::from(f.cnt) * 2;
+        let mut i = usize::from(FEAT_OFF[id]) * 2;
+        let end = i + usize::from(FEAT_CNT[id]) * 2;
         while i < end {
             self.scores[usize::from(ENTRIES[i])] += i32::from(ENTRIES[i + 1] as i8);
             i += 2;
         }
     }
 
+    fn add_key(&mut self, k: &[u8]) {
+        self.add_hash(fnv32_feed(FNV32_OFFSET, k));
+    }
+
     fn add_prefixed(&mut self, pfx: &[u8], val: &[u8]) {
-        let lp = pfx.len();
-        let lv = val.len();
-        if lp + lv > 48 {
-            return;
-        }
-        let mut buf = [0u8; 48];
-        buf[..lp].copy_from_slice(pfx);
-        buf[lp..lp + lv].copy_from_slice(val);
-        self.add_key(&buf[..lp + lv]);
+        self.add_hash(fnv32_feed(fnv32_feed(FNV32_OFFSET, pfx), val));
     }
 
     fn add_prefixed_suffix(&mut self, pfx: &[u8], val: &[u8], suf: &[u8]) {
-        let lp = pfx.len();
-        let lv = val.len();
-        let ls = suf.len();
-        if lp + lv + ls > 48 {
-            return;
-        }
-        let mut buf = [0u8; 48];
-        buf[..lp].copy_from_slice(pfx);
-        buf[lp..lp + lv].copy_from_slice(val);
-        buf[lp + lv..lp + lv + ls].copy_from_slice(suf);
-        self.add_key(&buf[..lp + lv + ls]);
+        self.add_hash(fnv32_feed(
+            fnv32_feed(fnv32_feed(FNV32_OFFSET, pfx), val),
+            suf,
+        ));
     }
 
     fn add_lw2(&mut self, w1: &[u8], w2: &[u8]) {
-        let l1 = w1.len();
-        let l2 = w2.len();
-        if 5 + l1 + l2 > 48 {
-            return;
-        }
-        let mut buf = [0u8; 48];
-        buf[..4].copy_from_slice(b"LW2:");
-        buf[4..4 + l1].copy_from_slice(w1);
-        buf[4 + l1] = b' ';
-        buf[5 + l1..5 + l1 + l2].copy_from_slice(w2);
-        self.add_key(&buf[..5 + l1 + l2]);
+        let h = fnv32_feed(fnv32_feed(FNV32_OFFSET, b"LW2:"), w1);
+        let h = (h ^ u32::from(b' ')).wrapping_mul(FNV32_PRIME);
+        self.add_hash(fnv32_feed(h, w2));
     }
 }
 
@@ -453,7 +445,7 @@ fn score_detect(b: &[u8], s: &mut Scorer) {
             }
             let is_ts = (j - i == 4
                 && i + 9 < n
-                && (b[i + 4] == b'-' || b[i + 4] == b'/')
+                && (b[i + 4] == b'-' || b[i + 4] == b'/' || b[i + 4] == b'.')
                 && b[i + 5].is_ascii_digit()
                 && b[i + 6].is_ascii_digit()
                 && b[i + 7] == b[i + 4])

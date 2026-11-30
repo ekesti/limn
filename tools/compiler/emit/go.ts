@@ -360,12 +360,6 @@ function renderGoDetect(): string {
     "	fold   bool",
     "}",
     "",
-    "type detectFeat struct {",
-    "	key string",
-    "	off uint32",
-    "	cnt uint8",
-    "}",
-    "",
     `var detectLangNames = [${DETECT_LANGS.length}]string{${DETECT_LANGS.map((n) => JSON.stringify(n)).join(", ")}}`,
     "",
     `var detectLangBias = [${DETECT_BIAS.length}]int16{${DETECT_BIAS.join(", ")}}`,
@@ -390,11 +384,28 @@ function renderGoDetect(): string {
     const suffix = i + 1 < entryChunks.length ? " +" : "";
     lines.push(`	"${entryChunks[i]!}"${suffix}`);
   }
-  lines.push("", `var detectFeats = [${DETECT_FEATS.length}]detectFeat{`);
-  for (const f of DETECT_FEATS) {
-    lines.push(`	{${JSON.stringify(f.key)}, ${f.off}, ${f.cnt}},`);
-  }
-  lines.push("}");
+  const pushNumArr = (decl: string, nums: readonly number[], perLine: number): void => {
+    lines.push("", `${decl}{`);
+    for (let i = 0; i < nums.length; i += perLine) {
+      lines.push(`	${nums.slice(i, i + perLine).join(", ")},`);
+    }
+    lines.push("}");
+  };
+  pushNumArr(
+    `var detectFeatHash = [${DETECT_FEATS.length}]uint32`,
+    DETECT_FEATS.map((f) => f.hash),
+    12,
+  );
+  pushNumArr(
+    `var detectFeatOff = [${DETECT_FEATS.length}]uint16`,
+    DETECT_FEATS.map((f) => f.off),
+    24,
+  );
+  pushNumArr(
+    `var detectFeatCnt = [${DETECT_FEATS.length}]uint8`,
+    DETECT_FEATS.map((f) => f.cnt),
+    32,
+  );
   return lines.join("\n") + "\n";
 }
 

@@ -100,14 +100,27 @@ func detectISqrt64(x int64) int64 {
 	return lo
 }
 
-func lookupDetectFeat(key string) int {
+const (
+	fnv32Offset uint32 = 2166136261
+	fnv32Prime  uint32 = 16777619
+)
+
+func fnv32Feed(h uint32, s string) uint32 {
+	for i := 0; i < len(s); i++ {
+		h ^= uint32(s[i])
+		h *= fnv32Prime
+	}
+	return h
+}
+
+func lookupDetectHash(h uint32) int {
 	lo, hi := 0, detectFeatCount
 	for lo < hi {
 		mid := int(uint(lo+hi) >> 1)
-		k := detectFeats[mid].key
-		if k < key {
+		v := detectFeatHash[mid]
+		if v < h {
 			lo = mid + 1
-		} else if k > key {
+		} else if v > h {
 			hi = mid
 		} else {
 			return mid
@@ -119,12 +132,11 @@ func lookupDetectFeat(key string) int {
 type detectScorer struct {
 	scores [detectLangCount]int32
 	seen   [(detectFeatCount + 63) / 64]uint64
-	buf    [48]byte
 	hits   int
 }
 
-func (s *detectScorer) addKey(k string) {
-	id := lookupDetectFeat(k)
+func (s *detectScorer) addHash(h uint32) {
+	id := lookupDetectHash(h)
 	if id < 0 {
 		return
 	}
@@ -135,44 +147,30 @@ func (s *detectScorer) addKey(k string) {
 	}
 	s.seen[word] |= bit
 	s.hits++
-	f := &detectFeats[id]
-	end := (f.off + uint32(f.cnt)) * 2
-	for idx := f.off * 2; idx < end; idx += 2 {
+	off := uint32(detectFeatOff[id])
+	end := (off + uint32(detectFeatCnt[id])) * 2
+	for idx := off * 2; idx < end; idx += 2 {
 		s.scores[detectEntries[idx]] += int32(int8(detectEntries[idx+1]))
 	}
 }
 
+func (s *detectScorer) addKey(k string) {
+	s.addHash(fnv32Feed(fnv32Offset, k))
+}
+
 func (s *detectScorer) addPrefixed(pfx, val string) {
-	lp, lv := len(pfx), len(val)
-	if lp+lv > len(s.buf) {
-		return
-	}
-	copy(s.buf[:lp], pfx)
-	copy(s.buf[lp:lp+lv], val)
-	s.addKey(string(s.buf[:lp+lv]))
+	s.addHash(fnv32Feed(fnv32Feed(fnv32Offset, pfx), val))
 }
 
 func (s *detectScorer) addPrefixedSuffix(pfx, val, suf string) {
-	lp, lv, ls := len(pfx), len(val), len(suf)
-	if lp+lv+ls > len(s.buf) {
-		return
-	}
-	copy(s.buf[:lp], pfx)
-	copy(s.buf[lp:lp+lv], val)
-	copy(s.buf[lp+lv:lp+lv+ls], suf)
-	s.addKey(string(s.buf[:lp+lv+ls]))
+	s.addHash(fnv32Feed(fnv32Feed(fnv32Feed(fnv32Offset, pfx), val), suf))
 }
 
 func (s *detectScorer) addLW2(w1, w2 string) {
-	l1, l2 := len(w1), len(w2)
-	if 5+l1+l2 > len(s.buf) {
-		return
-	}
-	copy(s.buf[:4], "LW2:")
-	copy(s.buf[4:4+l1], w1)
-	s.buf[4+l1] = ' '
-	copy(s.buf[5+l1:5+l1+l2], w2)
-	s.addKey(string(s.buf[:5+l1+l2]))
+	h := fnv32Feed(fnv32Offset, "LW2:")
+	h = fnv32Feed(h, w1)
+	h = (h ^ ' ') * fnv32Prime
+	s.addHash(fnv32Feed(h, w2))
 }
 
 func scoreDetect(b string, s *detectScorer) {
@@ -466,7 +464,7 @@ func scoreDetect(b string, s *detectScorer) {
 			if dots == 3 && j-i <= 15 {
 				dottedQuadHits++
 			}
-			if j-i == 4 && i+9 < n && (b[i+4] == '-' || b[i+4] == '/') && isASCIIDigit(b[i+5]) && isASCIIDigit(b[i+6]) && b[i+7] == b[i+4] {
+			if j-i == 4 && i+9 < n && (b[i+4] == '-' || b[i+4] == '/' || b[i+4] == '.') && isASCIIDigit(b[i+5]) && isASCIIDigit(b[i+6]) && b[i+7] == b[i+4] {
 				tsHits++
 			} else if j-i == 2 && i+7 < n && b[i+2] == ':' && isASCIIDigit(b[i+3]) && isASCIIDigit(b[i+4]) && b[i+5] == ':' {
 				tsHits++
