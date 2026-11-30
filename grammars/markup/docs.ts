@@ -12,7 +12,6 @@ import {
   prefixAlpha,
   prefixed,
   prefixHyphen,
-  prefixIdent,
   quoted,
   spanToEol,
   tr,

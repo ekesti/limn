@@ -11,20 +11,11 @@ import {
   quoted,
   type RuleDef,
   tr,
-  type TransSpec,
   type WordTableDef,
   type WordTransDef,
 } from "./ir.ts";
 import { pat } from "./pat.ts";
-import {
-  balanced,
-  escapeRule,
-  identWord,
-  prefixed,
-  prefixIdent,
-  regexRule,
-  spanToEol,
-} from "./rules.ts";
+import { escapeRule, identWord, prefixIdent } from "./rules.ts";
 
 export type InterpolationKind = "dollarBrace" | "hashBrace" | "backslashParen";
 
@@ -56,17 +47,24 @@ export interface CodeLangInput extends LangMeta {
     readonly contExtra?: string;
   };
   readonly cPreproc?: boolean;
-  readonly cppRawStrings?: boolean;
-  readonly rustRules?: boolean;
-  readonly zigRules?: boolean;
-  readonly phpTags?: boolean;
-  readonly rubyRules?: boolean;
-  readonly luaLongBrackets?: boolean;
-  readonly nixRules?: boolean;
+  readonly extraTables?: readonly WordTableDef[];
+  readonly extraRules?: readonly RuleDef[];
+  readonly extraModes?: readonly ModeDef[];
 }
 
-const CODE_PUNCT = ["{", "}", "(", ")", "[", "]", ",", ";", ":"] as const;
-const CODE_OPER = [
+export const CODE_PUNCT = [
+  "{",
+  "}",
+  "(",
+  ")",
+  "[",
+  "]",
+  ",",
+  ";",
+  ":",
+] as const;
+
+export const CODE_OPER = [
   "+",
   "-",
   "*",
@@ -82,48 +80,6 @@ const CODE_OPER = [
   ">",
   "?",
 ] as const;
-
-const RUBY_EXPR_KWDS = [
-  "return",
-  "when",
-  "if",
-  "unless",
-  "while",
-  "until",
-  "and",
-  "or",
-  "not",
-  "in",
-  "then",
-  "else",
-  "elsif",
-  "case",
-  "do",
-  "begin",
-  "rescue",
-  "ensure",
-  "yield",
-  "raise",
-] as const;
-
-const RUBY_EXPR_SET_OPER = new Set([
-  "=",
-  "~",
-  "!",
-  "&",
-  "|",
-  "?",
-  "+",
-  "-",
-  "*",
-  "/",
-  "%",
-  "<",
-  ">",
-  "^",
-]);
-const RUBY_EXPR_SET_PUNCT = new Set(["(", "[", "{", ",", ";", ":"]);
-const RUBY_EXPR_CLEAR_PUNCT = new Set([")", "]", "}"]);
 
 function buildInterpMode(
   name: string,
@@ -151,19 +107,16 @@ function buildInterpMode(
 }
 
 export function codeLang(spec: CodeLangInput): LangSpec {
-  const isRuby = !!spec.rubyRules;
-
-  const tables: WordTableDef[] = [];
   const mainGroups: Array<["kwd" | "type" | "const", string]> = [];
   if (spec.keywords) mainGroups.push(["kwd", spec.keywords]);
   if (spec.types) mainGroups.push(["type", spec.types]);
   if (spec.constants) mainGroups.push(["const", spec.constants]);
-  tables.push({ foldCase: spec.caseInsensitive, groups: mainGroups });
-  if (spec.rustRules) {
-    tables.push({ groups: [["kwd", "static"]] });
-  }
+  const tables: WordTableDef[] = [
+    { foldCase: spec.caseInsensitive, groups: mainGroups },
+    ...(spec.extraTables ?? []),
+  ];
 
-  const extraModes: ModeDef[] = [];
+  const interpModes: ModeDef[] = [];
   const extraCont =
     (spec.identStartExtra ?? "") + (spec.identContExtra ?? "") || undefined;
 
@@ -172,411 +125,150 @@ export function codeLang(spec: CodeLangInput): LangSpec {
   const multi = spec.multilineQuotes ?? "";
   const raw = spec.rawQuotes ?? "";
 
-  // Build interpolation string modes once.
-  const interpQuoteMeta: Array<{
-    q: string;
-    isMulti: boolean;
-    isRaw: boolean;
-    isInterp: boolean;
-    tripleMode?: string;
-    singleMode?: string;
-  }> = [];
+  const rules: RuleDef[] = [numberRule({ dotLeading: true })];
+
+  if (spec.cPreproc) {
+    rules.push(
+      patRule(
+        { firstBytes: "#" },
+        pat.token(
+          pat.seq(
+            pat.lit("#"),
+            pat.spanBytes(" \t"),
+            pat.lit("include"),
+            pat.notLook(pat.cls(CCBit.IdentCont)),
+          ),
+          "kwd",
+        ),
+        { atLineStart: true, trans: tr.push("ppInclude", "ppLine") },
+      ),
+      patRule(
+        { firstBytes: "#" },
+        pat.token(
+          pat.seq(
+            pat.lit("#"),
+            pat.spanBytes(" \t"),
+            pat.cls(CCBit.IdentStart),
+            pat.span(CCBit.IdentCont),
+          ),
+          "kwd",
+        ),
+        { atLineStart: true, trans: tr.set("ppLine") },
+      ),
+      lit(["#"], "kwd", tr.set("ppLine"), { atLineStart: true }),
+    );
+  }
+
+  if (spec.extraRules?.length) {
+    rules.push(...spec.extraRules);
+  }
+
+  if (spec.prefixIdent?.prefixes) {
+    for (let i = 0; i < spec.prefixIdent.prefixes.length; i++) {
+      rules.push(
+        prefixIdent(spec.prefixIdent.prefixes[i]!, {
+          extraContBytes: spec.prefixIdent.contExtra,
+          emit: "var",
+        }),
+      );
+    }
+  }
+
+  if (spec.lineComments?.length) {
+    rules.push(commentEol(spec.lineComments, { emitTodo: true }));
+  }
+  if (spec.blockComment) {
+    rules.push(
+      commentBlock(spec.blockComment[0], spec.blockComment[1], {
+        nested: spec.nestedBlockComments,
+        emitTodo: true,
+      }),
+    );
+  }
+
   for (let i = 0; i < quotes.length; i++) {
     const q = quotes[i]!;
     const isMulti = multi.includes(q);
     const isRaw = raw.includes(q);
-    const isInterp = interp !== undefined && !isRaw && interp.quotes.includes(q);
-    let tripleMode: string | undefined;
-    let singleMode: string | undefined;
-    if (spec.tripleQuotes && isInterp) {
-      tripleMode = `interpStrTriple_${i}`;
-      extraModes.push(
-        buildInterpMode(tripleMode, q, true, true, spec.stringEscapes, interp.kind),
-      );
-    }
-    if (isInterp) {
-      singleMode = `interpStr_${i}`;
-      extraModes.push(
-        buildInterpMode(singleMode, q, false, isMulti, spec.stringEscapes, interp.kind),
-      );
-    }
-    interpQuoteMeta.push({ q, isMulti, isRaw, isInterp, tripleMode, singleMode });
-  }
+    const isInterp =
+      interp !== undefined && !isRaw && interp.quotes.includes(q);
 
-  const buildCodeRules = (
-    allowRegex: boolean,
-    toExpr?: TransSpec,
-    toVal?: TransSpec,
-    valRetMode?: string,
-  ): RuleDef[] => {
-    const rules: RuleDef[] = [];
-    const valTr = toVal;
-
-    // Leading-dot floats (.5) precede dots and custom prefix rules.
-    rules.push(numberRule({ dotLeading: true, trans: valTr }));
-
-    if (spec.cPreproc) {
-      rules.push(
-        patRule(
-          { firstBytes: "#" },
-          pat.token(
-            pat.seq(
-              pat.lit("#"),
-              pat.spanBytes(" \t"),
-              pat.lit("include"),
-              pat.notLook(pat.cls(CCBit.IdentCont)),
-            ),
-            "kwd",
-          ),
-          { atLineStart: true, trans: tr.push("ppInclude", "ppLine") },
-        ),
-        patRule(
-          { firstBytes: "#" },
-          pat.token(
-            pat.seq(
-              pat.lit("#"),
-              pat.spanBytes(" \t"),
-              pat.cls(CCBit.IdentStart),
-              pat.span(CCBit.IdentCont),
-            ),
-            "kwd",
-          ),
-          { atLineStart: true, trans: tr.set("ppLine") },
-        ),
-        lit(["#"], "kwd", tr.set("ppLine"), { atLineStart: true }),
-      );
-    }
-
-    if (spec.cppRawStrings) {
-      rules.push(
-        patRule(
-          { firstBytes: "R" },
-          pat.seq(
-            pat.mark(0),
-            pat.lit('R"'),
-            pat.capDelim(" \t\n\r\\()", 0, 16),
-            pat.lit("("),
-            pat.scanCapEnclosed(")", '"', 1, 2),
-            pat.emit(0, 2, "str"),
-          ),
-        ),
-      );
-    }
-
-    if (spec.rustRules) {
-      rules.push(
-        patRule(
-          { firstBytes: "#" },
-          pat.seq(
-            pat.mark(0),
-            pat.lit("#"),
-            pat.opt(pat.lit("!")),
-            pat.lit("["),
-            pat.balanced("[", "]", 1, 2, { quotes: true }),
-            pat.emit(0, 2, "var"),
-          ),
-        ),
-      );
-      for (const pfx of ["br", "cr", "r"]) {
-        rules.push(
-          patRule(
-            { firstBytes: pfx[0]! },
-            pat.seq(
-              pat.mark(0),
-              pat.lit(pfx),
-              pat.capRun("#", 1),
-              pat.lit('"'),
-              pat.scanCapEnclosed('"', "", 1, 2),
-              pat.emit(0, 2, "str"),
-            ),
-          ),
+    if (spec.tripleQuotes) {
+      if (isInterp) {
+        const mode = `interpStrTriple_${i}`;
+        interpModes.push(
+          buildInterpMode(mode, q, true, true, spec.stringEscapes, interp.kind),
         );
-      }
-      for (const pfx of ["br", "cr", "r"]) {
+        rules.push(lit([q + q + q], "str", tr.push(mode)));
+      } else {
         rules.push(
-          quoted('"', { prefix: pfx, emit: "str", multiline: true, raw: true }),
-        );
-      }
-      for (const pfx of ["b", "c"]) {
-        rules.push(
-          quoted('"', {
-            prefix: pfx,
+          quoted(q, {
             emit: "str",
+            triple: true,
             multiline: true,
-            escapes: true,
-          }),
-        );
-      }
-      rules.push(
-        // Rust char literal or lifetime ('a, 'static) in a single rule.
-        patRule(
-          { firstBytes: "'" },
-          pat.seq(
-            pat.mark(0),
-            pat.lit("'"),
-            pat.mark(1),
-            pat.choice(
-              pat.seq(
-                pat.look(pat.lit("\\")),
-                pat.scanEscape(),
-                pat.mark(2),
-                pat.lit("'"),
-                pat.mark(3),
-                pat.emit(0, 1, "str"),
-                pat.emit(1, 2, "esc"),
-                pat.emit(2, 3, "str"),
-              ),
-              pat.seq(
-                pat.notLook(pat.bytes("'\n\\")),
-                pat.anyUtf8(),
-                pat.lit("'"),
-                pat.mark(2),
-                pat.emit(0, 2, "str"),
-              ),
-              pat.seq(
-                pat.cls(CCBit.IdentStart),
-                pat.span(CCBit.IdentCont),
-                pat.mark(2),
-                pat.emitTable(0, 2, 1, 2, 1, "type"),
-              ),
-            ),
-          ),
-        ),
-        lit(["'"], "punct"),
-      );
-    }
-
-    if (spec.zigRules) {
-      rules.push(
-        spanToEol("\\\\", "str"),
-        prefixIdent("@", { emit: "func" }),
-      );
-    }
-
-    if (spec.phpTags) {
-      rules.push(lit(["<?php", "<?=", "?>"], "kwd"));
-    }
-
-    if (isRuby) {
-      rules.push(
-        patRule(
-          { firstBytes: "=" },
-          pat.seq(
-            pat.mark(0),
-            pat.lit("=begin"),
-            pat.until("\n=end", 1, { consumeClose: true }),
-            pat.spanNot("\n"),
-            pat.mark(2),
-            pat.emit(0, 2, "cmnt"),
-          ),
-          { atLineStart: true, trans: valTr },
-        ),
-        prefixIdent(":", {
-          extraContBytes: "?!",
-          prevNot: CCBit.IdentCont,
-          emit: "const",
-          trans: valTr,
-        }),
-      );
-      if (allowRegex) {
-        rules.push(
-          regexRule("imxouesn", { allowDoubleSlash: true, trans: valTr }),
-        );
-      }
-    }
-
-    if (spec.luaLongBrackets) {
-      rules.push(
-        patRule(
-          { firstBytes: "-" },
-          pat.seq(
-            pat.mark(0),
-            pat.lit("--["),
-            pat.capRun("=", 0),
-            pat.lit("["),
-            pat.scanCapEnclosed("]", "]", 1, 2),
-            pat.emit(0, 2, "cmnt", { todo: true }),
-          ),
-        ),
-        patRule(
-          { firstBytes: "[" },
-          pat.seq(
-            pat.mark(0),
-            pat.lit("["),
-            pat.capRun("=", 0),
-            pat.lit("["),
-            pat.scanCapEnclosed("]", "]", 1, 2),
-            pat.emit(0, 2, "str"),
-          ),
-        ),
-      );
-    }
-
-    if (spec.nixRules) {
-      rules.push(
-        lit(["''"], "str", tr.push("nixStr")),
-        prefixIdent("<", {
-          extraContBytes: "-./",
-          closeByte: ">".charCodeAt(0),
-          emit: "str",
-        }),
-        patRule(
-          { firstBytes: "." },
-          pat.token(
-            pat.seq(
-              pat.lit("../"),
-              pat.span(CCBit.IdentCont, "/.-+"),
-            ),
-            "str",
-          ),
-        ),
-        patRule(
-          { firstBytes: "/" },
-          pat.token(
-            pat.seq(
-              pat.lit("/"),
-              pat.notLook(pat.bytes("*/")),
-              pat.span(CCBit.IdentCont, "/.-+", 1),
-            ),
-            "str",
-          ),
-          { boundaryBytes: " \t\n=[(" },
-        ),
-      );
-    }
-
-    if (spec.prefixIdent?.prefixes) {
-      for (let i = 0; i < spec.prefixIdent.prefixes.length; i++) {
-        rules.push(
-          prefixIdent(spec.prefixIdent.prefixes[i]!, {
-            extraContBytes: spec.prefixIdent.contExtra,
-            emit: "var",
-            trans: valTr,
+            raw: isRaw,
+            escapes: !isRaw && !!spec.stringEscapes,
           }),
         );
       }
     }
 
-    if (spec.lineComments?.length) {
-      rules.push(commentEol(spec.lineComments, { emitTodo: true }));
-    }
-    if (spec.blockComment) {
-      rules.push(
-        commentBlock(spec.blockComment[0], spec.blockComment[1], {
-          nested: spec.nestedBlockComments,
-          emitTodo: true,
-        }),
+    if (isInterp) {
+      const mode = `interpStr_${i}`;
+      interpModes.push(
+        buildInterpMode(
+          mode,
+          q,
+          false,
+          isMulti,
+          spec.stringEscapes,
+          interp.kind,
+        ),
       );
-    }
-
-    for (const qm of interpQuoteMeta) {
-      if (spec.tripleQuotes) {
-        if (qm.tripleMode) {
-          rules.push(
-            lit([qm.q + qm.q + qm.q], "str", tr.push(qm.tripleMode, valRetMode)),
-          );
-        } else {
-          rules.push(
-            quoted(qm.q, {
-              emit: "str",
-              triple: true,
-              multiline: true,
-              raw: qm.isRaw,
-              escapes: !qm.isRaw && !!spec.stringEscapes,
-              trans: valTr,
-            }),
-          );
-        }
-      }
-
-      if (qm.singleMode) {
-        rules.push(lit([qm.q], "str", tr.push(qm.singleMode, valRetMode)));
-      } else if (!spec.rustRules || qm.q !== "'") {
-        rules.push(
-          quoted(qm.q, {
-            emit: "str",
-            multiline: qm.isMulti,
-            raw: qm.isRaw,
-            escapes: !qm.isRaw && !!spec.stringEscapes,
-            trans: valTr,
-          }),
-        );
-      }
-    }
-
-    if (spec.typeAfterArrow) {
-      rules.push(lit(["->"], "oper", tr.push("typeExpect", valRetMode)));
-    }
-
-    rules.push(
-      lit(["...", ".."], "punct", valTr),
-      lit(["."], "punct", tr.push("afterDot", valRetMode)),
-    );
-
-    const wordTrans: WordTransDef[] = [];
-    for (const kw of (spec.typeAfterKeywords ?? "").split(/\s+/).filter(Boolean)) {
-      wordTrans.push({ word: kw, trans: tr.push("typeExpect", valRetMode) });
-    }
-    if (isRuby) {
-      for (const kw of RUBY_EXPR_KWDS) {
-        wordTrans.push({ word: kw, trans: toExpr ?? tr.stay() });
-      }
-    }
-
-    rules.push(
-      identWord({
-        extraStartBytes: spec.identStartExtra,
-        extraContBytes: extraCont,
-        table: 0,
-        bangMacro: spec.bangMacros,
-        callParenSpaces: true,
-        wordTrans: wordTrans.length > 0 ? wordTrans : undefined,
-        fallbackKind: "plain",
-        trans: valTr,
-      }),
-      numberRule({ trans: valTr }),
-    );
-
-    if (isRuby) {
-      const pSet = CODE_PUNCT.filter((p) => RUBY_EXPR_SET_PUNCT.has(p));
-      const pClear = CODE_PUNCT.filter((p) => RUBY_EXPR_CLEAR_PUNCT.has(p));
-      const oSet = CODE_OPER.filter((o) => RUBY_EXPR_SET_OPER.has(o));
-      const oRest = CODE_OPER.filter((o) => !RUBY_EXPR_SET_OPER.has(o));
-      if (pSet.length) rules.push(lit(pSet, "punct", toExpr));
-      if (pClear.length) rules.push(lit(pClear, "punct", valTr));
-      if (oSet.length) rules.push(lit(oSet, "oper", toExpr));
-      if (oRest.length) rules.push(lit(oRest, "oper"));
+      rules.push(lit([q], "str", tr.push(mode)));
     } else {
-      rules.push(lit(CODE_PUNCT, "punct"), lit(CODE_OPER, "oper"));
+      rules.push(
+        quoted(q, {
+          emit: "str",
+          multiline: isMulti,
+          raw: isRaw,
+          escapes: !isRaw && !!spec.stringEscapes,
+        }),
+      );
     }
-
-    return rules;
-  };
-
-  const modes: ModeDef[] = [];
-  if (isRuby) {
-    modes.push(
-      {
-        name: "root",
-        skipSpaces: true,
-        rules: buildCodeRules(true, undefined, tr.set("rootVal"), "rootVal"),
-      },
-      {
-        name: "rootVal",
-        skipSpaces: true,
-        newlineTrans: tr.set("root"),
-        rules: buildCodeRules(false, tr.set("root"), undefined, "rootVal"),
-      },
-    );
-  } else {
-    modes.push({
-      name: "root",
-      skipSpaces: true,
-      rules: buildCodeRules(false),
-    });
   }
 
-  modes.push(
+  if (spec.typeAfterArrow) {
+    rules.push(lit(["->"], "oper", tr.push("typeExpect")));
+  }
+
+  rules.push(
+    lit(["...", ".."], "punct"),
+    lit(["."], "punct", tr.push("afterDot")),
+  );
+
+  const wordTrans: WordTransDef[] = (spec.typeAfterKeywords ?? "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => ({ word, trans: tr.push("typeExpect") }));
+
+  rules.push(
+    identWord({
+      extraStartBytes: spec.identStartExtra,
+      extraContBytes: extraCont,
+      table: 0,
+      bangMacro: spec.bangMacros,
+      callParenSpaces: true,
+      wordTrans: wordTrans.length > 0 ? wordTrans : undefined,
+      fallbackKind: "plain",
+    }),
+    numberRule(),
+    lit(CODE_PUNCT, "punct"),
+    lit(CODE_OPER, "oper"),
+  );
+
+  const modes: ModeDef[] = [
+    { name: "root", skipSpaces: true, rules },
     {
       name: "afterDot",
       skipSpaces: true,
@@ -605,121 +297,46 @@ export function codeLang(spec: CodeLangInput): LangSpec {
         }),
       ],
     },
-  );
+  ];
 
   if (interp) {
     const openB = interp.kind === "backslashParen" ? "(" : "{";
     const closeB = interp.kind === "backslashParen" ? ")" : "}";
-    if (isRuby) {
-      modes.push(
-        {
-          name: "interpExpr",
-          skipSpaces: true,
-          rules: [
-            lit([openB], "punct", tr.push("interpNested", "interpExprVal")),
-            lit([closeB], "kwd", tr.pop()),
-            ...buildCodeRules(
-              true,
-              undefined,
-              tr.set("interpExprVal"),
-              "interpExprVal",
-            ),
-          ],
-        },
-        {
-          name: "interpExprVal",
-          skipSpaces: true,
-          newlineTrans: tr.set("interpExpr"),
-          rules: [
-            lit([openB], "punct", tr.push("interpNested", "interpExprVal")),
-            lit([closeB], "kwd", tr.pop()),
-            ...buildCodeRules(
-              false,
-              tr.set("interpExpr"),
-              undefined,
-              "interpExprVal",
-            ),
-          ],
-        },
-        {
-          name: "interpNested",
-          skipSpaces: true,
-          rules: [
-            lit([openB], "punct", tr.push("interpNested", "interpNestedVal")),
-            lit([closeB], "punct", tr.pop()),
-            ...buildCodeRules(
-              true,
-              undefined,
-              tr.set("interpNestedVal"),
-              "interpNestedVal",
-            ),
-          ],
-        },
-        {
-          name: "interpNestedVal",
-          skipSpaces: true,
-          newlineTrans: tr.set("interpNested"),
-          rules: [
-            lit([openB], "punct", tr.push("interpNested", "interpNestedVal")),
-            lit([closeB], "punct", tr.pop()),
-            ...buildCodeRules(
-              false,
-              tr.set("interpNested"),
-              undefined,
-              "interpNestedVal",
-            ),
-          ],
-        },
-      );
-    } else {
-      const rootRules = modes[0]!.rules;
-      modes.push(
-        {
-          name: "interpExpr",
-          skipSpaces: true,
-          rules: [
-            lit([openB], "punct", tr.push("interpNested")),
-            lit([closeB], "kwd", tr.pop()),
-            ...rootRules,
-          ],
-        },
-        {
-          name: "interpNested",
-          skipSpaces: true,
-          rules: [
-            lit([openB], "punct", tr.push("interpNested")),
-            lit([closeB], "punct", tr.pop()),
-            ...rootRules,
-          ],
-        },
-      );
-    }
+    modes.push(
+      {
+        name: "interpExpr",
+        skipSpaces: true,
+        rules: [
+          lit([openB], "punct", tr.push("interpNested")),
+          lit([closeB], "kwd", tr.pop()),
+          ...rules,
+        ],
+      },
+      {
+        name: "interpNested",
+        skipSpaces: true,
+        rules: [
+          lit([openB], "punct", tr.push("interpNested")),
+          lit([closeB], "punct", tr.pop()),
+          ...rules,
+        ],
+      },
+    );
   }
 
-  modes.push(...extraModes);
+  modes.push(...interpModes);
 
-  if (spec.nixRules) {
-    modes.push({
-      name: "nixStr",
-      defaultKind: "str",
-      newlineTrans: tr.stay(),
-      rules: [
-        lit(["'''", "''$"], "esc"),
-        escapeRule("''\\", "esc"),
-        lit(["''"], "str", tr.pop()),
-        lit(["${"], "kwd", tr.push("interpExpr")),
-      ],
-    });
+  if (spec.extraModes?.length) {
+    modes.push(...spec.extraModes);
   }
 
   if (spec.cPreproc) {
-    const rootRules = modes[0]!.rules;
     modes.push(
       {
         name: "ppLine",
         skipSpaces: true,
         newlineTrans: tr.set("root"),
-        rules: [lit(["\\\r\n", "\\\n"], "plain"), ...rootRules],
+        rules: [lit(["\\\r\n", "\\\n"], "plain"), ...rules],
       },
       {
         name: "ppInclude",
@@ -729,7 +346,10 @@ export function codeLang(spec: CodeLangInput): LangSpec {
         rules: [
           patRule(
             { firstBytes: "<" },
-            pat.token(pat.seq(pat.lit("<"), pat.spanNot(">\n"), pat.lit(">")), "str"),
+            pat.token(
+              pat.seq(pat.lit("<"), pat.spanNot(">\n"), pat.lit(">")),
+              "str",
+            ),
             { trans: tr.set("ppSkipEol") },
           ),
         ],

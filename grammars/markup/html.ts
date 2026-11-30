@@ -13,10 +13,8 @@ import {
   tr,
   type TransSpec,
   word,
-  WS_BYTES,
 } from "../../tools/compiler/dsl/index.ts";
 
-const HYPHEN_IDENT_CONT = CCBit.IdentCont | CCBit.Hyphen;
 const ASCII_UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const ASCII_LOWER = "abcdefghijklmnopqrstuvwxyz";
 const MARKUP_NAME_START = ASCII_UPPER + ASCII_LOWER + "_";
@@ -248,13 +246,10 @@ function buildMarkupLang(opts: {
           ? word(CCBit.Under, CCBit.IdentCont, {
               extraStartBytes: ASCII_LOWER,
               extraContBytes: "-:.",
-              table: 0,
               fallbackKind: "kwd",
               wordTrans: [
                 { word: "script", trans: tr.set("scriptTag") },
-                { word: "SCRIPT", trans: tr.set("scriptTag") },
                 { word: "style", trans: tr.set("styleTag") },
-                { word: "STYLE", trans: tr.set("styleTag") },
               ],
               trans: tr.set("tagAttrs"),
             })
@@ -306,95 +301,75 @@ function buildMarkupLang(opts: {
         ),
         { trans: tr.pop() },
       );
-    const scriptClose = (targetLookup: string): RuleDef =>
-      tagBodyEmbed("</script", targetLookup);
-    const styleClose = (targetLookup: string): RuleDef =>
-      tagBodyEmbed("</style", targetLookup);
+
+    const embedTagModes = (
+      prefix: string,
+      closeTag: string,
+      defaultLang: string,
+      altLits: readonly string[],
+      altLang: string,
+    ): ModeDef[] => {
+      const base = `${prefix}Tag`;
+      const eq = `${prefix}LangEq`;
+      const val = `${prefix}LangVal`;
+      const alt = `${prefix}TagAlt`;
+      return [
+        {
+          name: base,
+          skipSpaces: true,
+          rules: [
+            lit(["/>"], "punct", tr.pop()),
+            tagBodyEmbed(closeTag, defaultLang),
+            lit(["lang"], "prop", tr.set(eq), {
+              caseInsensitive: true,
+              nextBytes: " \t\n\r=",
+            }),
+            ...attrRules,
+          ],
+        },
+        {
+          name: eq,
+          skipSpaces: true,
+          defaultTrans: tr.setReconsume(base),
+          rules: [lit(["="], "oper", tr.set(val))],
+        },
+        {
+          name: val,
+          skipSpaces: true,
+          defaultTrans: tr.setReconsume(base),
+          rules: [
+            lit(altLits, "str", tr.set(alt), { caseInsensitive: true }),
+            quoted('"', { emit: "str", trans: tr.set(base) }),
+            quoted("'", { emit: "str", trans: tr.set(base) }),
+          ],
+        },
+        {
+          name: alt,
+          skipSpaces: true,
+          rules: [
+            lit(["/>"], "punct", tr.pop()),
+            tagBodyEmbed(closeTag, altLang),
+            ...attrRules,
+          ],
+        },
+      ];
+    };
 
     modes.push(
-      {
-        name: "scriptTag",
-        skipSpaces: true,
-        rules: [
-          lit(["/>"], "punct", tr.pop()),
-          scriptClose("js"),
-          lit(["lang"], "prop", tr.set("scriptLangEq"), {
-            caseInsensitive: true,
-            nextBytes: " \t\n\r=",
-          }),
-          ...attrRules,
-        ],
-      },
-      {
-        name: "scriptLangEq",
-        skipSpaces: true,
-        defaultTrans: tr.setReconsume("scriptTag"),
-        rules: [lit(["="], "oper", tr.set("scriptLangVal"))],
-      },
-      {
-        name: "scriptLangVal",
-        skipSpaces: true,
-        defaultTrans: tr.setReconsume("scriptTag"),
-        rules: [
-          lit(['"ts"', "'ts'", '"typescript"', "'typescript'"], "str", tr.set("scriptTagTS"), {
-            caseInsensitive: true,
-          }),
-          quoted('"', { emit: "str", trans: tr.set("scriptTag") }),
-          quoted("'", { emit: "str", trans: tr.set("scriptTag") }),
-        ],
-      },
-      {
-        name: "scriptTagTS",
-        skipSpaces: true,
-        rules: [
-          lit(["/>"], "punct", tr.pop()),
-          scriptClose("ts"),
-          ...attrRules,
-        ],
-      },
-      {
-        name: "styleTag",
-        skipSpaces: true,
-        rules: [
-          lit(["/>"], "punct", tr.pop()),
-          styleClose("css"),
-          lit(["lang"], "prop", tr.set("styleLangEq"), {
-            caseInsensitive: true,
-            nextBytes: " \t\n\r=",
-          }),
-          ...attrRules,
-        ],
-      },
-      {
-        name: "styleLangEq",
-        skipSpaces: true,
-        defaultTrans: tr.setReconsume("styleTag"),
-        rules: [lit(["="], "oper", tr.set("styleLangVal"))],
-      },
-      {
-        name: "styleLangVal",
-        skipSpaces: true,
-        defaultTrans: tr.setReconsume("styleTag"),
-        rules: [
-          lit(
-            ['"scss"', "'scss'", '"sass"', "'sass'", '"less"', "'less'"],
-            "str",
-            tr.set("styleTagSCSS"),
-            { caseInsensitive: true },
-          ),
-          quoted('"', { emit: "str", trans: tr.set("styleTag") }),
-          quoted("'", { emit: "str", trans: tr.set("styleTag") }),
-        ],
-      },
-      {
-        name: "styleTagSCSS",
-        skipSpaces: true,
-        rules: [
-          lit(["/>"], "punct", tr.pop()),
-          styleClose("scss"),
-          ...attrRules,
-        ],
-      },
+      ...embedTagModes(
+        "script",
+        "</script",
+        "js",
+        ['"ts"', "'ts'", '"typescript"', "'typescript'"],
+        "ts",
+      ),
+      ...embedTagModes(
+        "style",
+        "</style",
+        "css",
+        ['"scss"', "'scss'", '"sass"', "'sass'", '"less"', "'less'"],
+        "scss",
+      ),
     );
   }
 
@@ -403,7 +378,7 @@ function buildMarkupLang(opts: {
     aliases,
     group: "markup",
     extensions,
-    tables: htmlMode ? [{ foldCase: true, groups: [["kwd", "script style"]] }] : [],
+    tables: [],
     modes,
   };
 }

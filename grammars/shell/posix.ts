@@ -1,9 +1,7 @@
 import {
   balanced,
-  bareword,
   CCBit,
   commentEol,
-  escapeRule,
   type LangSpec,
   lit,
   type ModeDef,
@@ -12,7 +10,6 @@ import {
   prefixed,
   quoted,
   type RuleDef,
-  spanToEol,
   tr,
   type TransSpec,
   word,
@@ -23,7 +20,8 @@ import {
 const HYPHEN_IDENT_CONT = CCBit.IdentCont | CCBit.Hyphen;
 const BASH_KEYWORDS =
   "break case continue coproc declare do done elif else esac exit export fi for function if in local readonly return select set then time typeset unset until while";
-const BASH_FUNCS = "builtin command doas env exec nohup sudo";
+const BASH_FUNC_LIST = ["builtin", "command", "doas", "env", "exec", "nohup", "sudo"];
+const BASH_FUNCS = BASH_FUNC_LIST.join(" ");
 const BASH_CONSTS = "true false";
 const BASH_META_SPACE = " \t\n\r;|&<>(){}\"'#=";
 const BASH_FLAG_START =
@@ -40,8 +38,6 @@ const BASH_CMD_INTRO = [
   "coproc",
 ];
 const BASH_EXPECT_IN = ["for", "case", "select"];
-const BASH_FUNC_LIST = ["builtin", "command", "doas", "env", "exec", "nohup", "sudo"];
-
 
 function bashDollarRules(makeMode: boolean, trans?: TransSpec): RuleDef[] {
   const rules: RuleDef[] = [];
@@ -54,22 +50,25 @@ function bashDollarRules(makeMode: boolean, trans?: TransSpec): RuleDef[] {
       balanced("${", "}", "var", { trans }),
       lit(["$<", "$^", "$+", "$|"], "var", trans),
     );
+  } else {
+    rules.push(
+      balanced("${", "}", "var", { trans }),
+      patRule(
+        { firstBytes: "$" },
+        pat.seq(
+          pat.mark(0),
+          pat.lit("$("),
+          pat.mark(1),
+          pat.balanced("(", ")", 2, 3, { quotes: true }),
+          pat.emit(0, 1, "punct"),
+          pat.embedDirect(1, 2, "bash"),
+          pat.emit(2, 3, "punct"),
+        ),
+        trans ? { trans } : undefined,
+      ),
+    );
   }
   rules.push(
-    balanced("${", "}", "var", { trans }),
-    patRule(
-      { firstBytes: "$" },
-      pat.seq(
-        pat.mark(0),
-        pat.lit("$("),
-        pat.mark(1),
-        pat.balanced("(", ")", 2, 3, { quotes: true }),
-        pat.emit(0, 1, "punct"),
-        pat.embedDirect(1, 2, "bash"),
-        pat.emit(2, 3, "punct"),
-      ),
-      trans ? { trans } : undefined,
-    ),
     lit(
       [
         "$?", "$#", "$@", "$*", "$$", "$!",
@@ -300,7 +299,6 @@ function buildBashSpec(opts: {
         ],
       },
       { groups: [["kwd", "in"]] },
-      { groups: [["const", BASH_CONSTS]] },
     ],
     modes,
   };

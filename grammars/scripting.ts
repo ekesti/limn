@@ -1,17 +1,25 @@
 import {
   CCBit,
+  CODE_OPER,
   codeLang,
   commentEol,
   escapeRule,
+  identWord,
   type LangSpec,
   lit,
   type ModeDef,
   numberRule,
+  pat,
+  patRule,
   prefixed,
+  prefixIdent,
   quoted,
+  regexRule,
   type RuleDef,
   tr,
+  type TransSpec,
   word,
+  type WordTransDef,
 } from "../tools/compiler/dsl/index.ts";
 
 const PY_KEYWORDS =
@@ -81,7 +89,7 @@ function buildPythonLang(): LangSpec {
       callParenSpaces: true,
       wordTrans: [{ word: "class", trans: tr.push("typeExpect") }],
     }),
-    lit(["+", "-", "*", "/", "%", "&", "|", "^", "~", "!", "=", "<", ">", "?"], "oper"),
+    lit(CODE_OPER, "oper"),
   ];
 
   const fstrMode = (
@@ -117,12 +125,6 @@ function buildPythonLang(): LangSpec {
         groups: [
           ["kwd", PY_KEYWORDS],
           ["type", PY_TYPES],
-          ["const", PY_CONSTS],
-        ],
-      },
-      {
-        groups: [
-          ["kwd", PY_KEYWORDS],
           ["const", PY_CONSTS],
         ],
       },
@@ -173,7 +175,7 @@ function buildPythonLang(): LangSpec {
         defaultTrans: tr.popReconsume(),
         rules: [
           word(CCBit.IdentStart, CCBit.IdentCont, {
-            table: 1,
+            table: 0,
             fallbackKind: "type",
             trans: tr.pop(),
           }),
@@ -191,32 +193,255 @@ function buildPythonLang(): LangSpec {
   };
 }
 
-export const SCRIPTING_LANGS: readonly LangSpec[] = [
-  buildPythonLang(),
-  codeLang({
+const RUBY_EXPR_KWDS = [
+  "return",
+  "when",
+  "if",
+  "unless",
+  "while",
+  "until",
+  "and",
+  "or",
+  "not",
+  "in",
+  "then",
+  "else",
+  "elsif",
+  "case",
+  "do",
+  "begin",
+  "rescue",
+  "ensure",
+  "yield",
+  "raise",
+] as const;
+
+function buildRubyLang(): LangSpec {
+  const buildRules = (
+    allowRegex: boolean,
+    toExpr: TransSpec | undefined,
+    toVal: TransSpec | undefined,
+    valRetMode: string,
+  ): RuleDef[] => {
+    const wordTrans: WordTransDef[] = [
+      { word: "class", trans: tr.push("typeExpect", valRetMode) },
+      { word: "module", trans: tr.push("typeExpect", valRetMode) },
+      ...RUBY_EXPR_KWDS.map((kw) => ({ word: kw, trans: toExpr ?? tr.stay() })),
+    ];
+    const rules: RuleDef[] = [
+      numberRule({ dotLeading: true, trans: toVal }),
+      patRule(
+        { firstBytes: "=" },
+        pat.seq(
+          pat.mark(0),
+          pat.lit("=begin"),
+          pat.until("\n=end", 1, { consumeClose: true }),
+          pat.spanNot("\n"),
+          pat.mark(2),
+          pat.emit(0, 2, "cmnt"),
+        ),
+        { atLineStart: true, trans: toVal },
+      ),
+      prefixIdent(":", {
+        extraContBytes: "?!",
+        prevNot: CCBit.IdentCont,
+        emit: "const",
+        trans: toVal,
+      }),
+    ];
+    if (allowRegex) {
+      rules.push(regexRule("imxouesn", { allowDoubleSlash: true, trans: toVal }));
+    }
+    rules.push(
+      prefixIdent("$", { extraContBytes: "?!", emit: "var", trans: toVal }),
+      prefixIdent("@", { extraContBytes: "?!", emit: "var", trans: toVal }),
+      commentEol(["#"], { emitTodo: true }),
+      lit(['"'], "str", tr.push("interpStr", valRetMode)),
+      quoted("'", { emit: "str", multiline: true, raw: true, trans: toVal }),
+      lit(["...", ".."], "punct", toVal),
+      lit(["."], "punct", tr.push("afterDot", valRetMode)),
+      identWord({
+        extraContBytes: "?!",
+        table: 0,
+        callParenSpaces: true,
+        wordTrans,
+        fallbackKind: "plain",
+        trans: toVal,
+      }),
+      numberRule({ trans: toVal }),
+      lit(["(", "[", "{", ",", ";", ":"], "punct", toExpr),
+      lit([")", "]", "}"], "punct", toVal),
+      lit(CODE_OPER, "oper", toExpr),
+    );
+    return rules;
+  };
+
+  const interpPair = (base: string, closeKind: "kwd" | "punct"): ModeDef[] => {
+    const valName = `${base}Val`;
+    const lead = [
+      lit(["{"], "punct", tr.push("interpNested", valName)),
+      lit(["}"], closeKind, tr.pop()),
+    ];
+    return [
+      {
+        name: base,
+        skipSpaces: true,
+        rules: [...lead, ...buildRules(true, undefined, tr.set(valName), valName)],
+      },
+      {
+        name: valName,
+        skipSpaces: true,
+        newlineTrans: tr.set(base),
+        rules: [...lead, ...buildRules(false, tr.set(base), undefined, valName)],
+      },
+    ];
+  };
+
+  return {
     name: "rb",
     aliases: ["ruby"],
     group: "scripting",
     extensions: ["rb"],
-    rubyRules: true,
-    keywords:
-      "BEGIN END alias and begin break case class def defined? do else elsif end ensure false for if in module next nil not or redo rescue retry return self super then true undef unless until when while yield require require_relative attr_reader attr_writer attr_accessor include extend prepend raise",
-    constants: "true false nil self __FILE__ __LINE__ __ENCODING__",
-    typeAfterKeywords: "class module",
-    lineComments: ["#"],
-    quotes: "\"'",
-    multilineQuotes: "\"'",
-    rawQuotes: "'",
-    stringEscapes: true,
-    interpolation: { kind: "hashBrace", quotes: '"' },
-    identContExtra: "?!",
-    prefixIdent: { prefixes: "$@", contExtra: "?!" },
+    tables: [
+      {
+        groups: [
+          [
+            "kwd",
+            "BEGIN END alias and begin break case class def defined? do else elsif end ensure false for if in module next nil not or redo rescue retry return self super then true undef unless until when while yield require require_relative attr_reader attr_writer attr_accessor include extend prepend raise",
+          ],
+          ["const", "true false nil self __FILE__ __LINE__ __ENCODING__"],
+        ],
+      },
+    ],
+    modes: [
+      {
+        name: "root",
+        skipSpaces: true,
+        rules: buildRules(true, undefined, tr.set("rootVal"), "rootVal"),
+      },
+      {
+        name: "rootVal",
+        skipSpaces: true,
+        newlineTrans: tr.set("root"),
+        rules: buildRules(false, tr.set("root"), undefined, "rootVal"),
+      },
+      {
+        name: "afterDot",
+        skipSpaces: true,
+        defaultTrans: tr.popReconsume(),
+        rules: [
+          identWord({
+            extraContBytes: "?!",
+            callParenSpaces: true,
+            fallbackKind: "plain",
+            trans: tr.pop(),
+          }),
+        ],
+      },
+      {
+        name: "typeExpect",
+        skipSpaces: true,
+        defaultTrans: tr.popReconsume(),
+        rules: [
+          identWord({
+            extraContBytes: "?!",
+            table: 0,
+            fallbackKind: "type",
+            trans: tr.pop(),
+          }),
+        ],
+      },
+      ...interpPair("interpExpr", "kwd"),
+      ...interpPair("interpNested", "punct"),
+      {
+        name: "interpStr",
+        defaultKind: "str",
+        newlineTrans: tr.stay(),
+        rules: [
+          lit(['"'], "str", tr.pop()),
+          lit(["#{"], "kwd", tr.push("interpExpr")),
+          escapeRule("\\", "esc"),
+        ],
+      },
+    ],
+  };
+}
+
+const LUA_EXTRA_RULES: readonly RuleDef[] = [
+  patRule(
+    { firstBytes: "-" },
+    pat.seq(
+      pat.mark(0),
+      pat.lit("--["),
+      pat.capRun("=", 0),
+      pat.lit("["),
+      pat.scanCapEnclosed("]", "]", 1, 2),
+      pat.emit(0, 2, "cmnt", { todo: true }),
+    ),
+  ),
+  patRule(
+    { firstBytes: "[" },
+    pat.seq(
+      pat.mark(0),
+      pat.lit("["),
+      pat.capRun("=", 0),
+      pat.lit("["),
+      pat.scanCapEnclosed("]", "]", 1, 2),
+      pat.emit(0, 2, "str"),
+    ),
+  ),
+];
+
+const NIX_EXTRA_RULES: readonly RuleDef[] = [
+  lit(["''"], "str", tr.push("nixStr")),
+  prefixIdent("<", {
+    extraContBytes: "-./",
+    closeByte: ">".charCodeAt(0),
+    emit: "str",
   }),
+  patRule(
+    { firstBytes: "." },
+    pat.token(
+      pat.seq(pat.lit("../"), pat.span(CCBit.IdentCont, "/.-+")),
+      "str",
+    ),
+  ),
+  patRule(
+    { firstBytes: "/" },
+    pat.token(
+      pat.seq(
+        pat.lit("/"),
+        pat.notLook(pat.bytes("*/")),
+        pat.span(CCBit.IdentCont, "/.-+", 1),
+      ),
+      "str",
+    ),
+    { boundaryBytes: " \t\n=[(" },
+  ),
+];
+
+const NIX_EXTRA_MODES: readonly ModeDef[] = [
+  {
+    name: "nixStr",
+    defaultKind: "str",
+    newlineTrans: tr.stay(),
+    rules: [
+      lit(["'''", "''$"], "esc"),
+      escapeRule("''\\", "esc"),
+      lit(["''"], "str", tr.pop()),
+      lit(["${"], "kwd", tr.push("interpExpr")),
+    ],
+  },
+];
+
+export const SCRIPTING_LANGS: readonly LangSpec[] = [
+  buildPythonLang(),
+  buildRubyLang(),
   codeLang({
     name: "lua",
     group: "scripting",
     extensions: ["lua"],
-    luaLongBrackets: true,
+    extraRules: LUA_EXTRA_RULES,
     keywords:
       "and break do else elseif end for function goto if in local not or repeat return then until while",
     constants: "true false nil",
@@ -228,7 +453,8 @@ export const SCRIPTING_LANGS: readonly LangSpec[] = [
     name: "nix",
     group: "scripting",
     extensions: ["nix"],
-    nixRules: true,
+    extraRules: NIX_EXTRA_RULES,
+    extraModes: NIX_EXTRA_MODES,
     keywords: "assert else if import in inherit let or rec then with",
     constants: "true false null",
     lineComments: ["#"],

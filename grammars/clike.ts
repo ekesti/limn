@@ -1,4 +1,106 @@
-import { codeLang, type LangSpec } from "../tools/compiler/dsl/index.ts";
+import {
+  CCBit,
+  codeLang,
+  type LangSpec,
+  lit,
+  pat,
+  patRule,
+  prefixIdent,
+  quoted,
+  type RuleDef,
+  spanToEol,
+} from "../tools/compiler/dsl/index.ts";
+
+const CPP_EXTRA_RULES: readonly RuleDef[] = [
+  patRule(
+    { firstBytes: "R" },
+    pat.seq(
+      pat.mark(0),
+      pat.lit('R"'),
+      pat.capDelim(" \t\n\r\\()", 0, 16),
+      pat.lit("("),
+      pat.scanCapEnclosed(")", '"', 1, 2),
+      pat.emit(0, 2, "str"),
+    ),
+  ),
+];
+
+const RUST_EXTRA_RULES: readonly RuleDef[] = [
+  patRule(
+    { firstBytes: "#" },
+    pat.seq(
+      pat.mark(0),
+      pat.lit("#"),
+      pat.opt(pat.lit("!")),
+      pat.lit("["),
+      pat.balanced("[", "]", 1, 2, { quotes: true }),
+      pat.emit(0, 2, "var"),
+    ),
+  ),
+  ...(["br", "cr", "r"] as const).map((pfx) =>
+    patRule(
+      { firstBytes: pfx[0]! },
+      pat.seq(
+        pat.mark(0),
+        pat.lit(pfx),
+        pat.capRun("#", 1),
+        pat.lit('"'),
+        pat.scanCapEnclosed('"', "", 1, 2),
+        pat.emit(0, 2, "str"),
+      ),
+    ),
+  ),
+  ...(["br", "cr", "r"] as const).map((pfx) =>
+    quoted('"', { prefix: pfx, emit: "str", multiline: true, raw: true }),
+  ),
+  ...(["b", "c"] as const).map((pfx) =>
+    quoted('"', { prefix: pfx, emit: "str", multiline: true, escapes: true }),
+  ),
+  // Rust char literal or lifetime ('a, 'static) in a single rule.
+  patRule(
+    { firstBytes: "'" },
+    pat.seq(
+      pat.mark(0),
+      pat.lit("'"),
+      pat.mark(1),
+      pat.choice(
+        pat.seq(
+          pat.look(pat.lit("\\")),
+          pat.scanEscape(),
+          pat.mark(2),
+          pat.lit("'"),
+          pat.mark(3),
+          pat.emit(0, 1, "str"),
+          pat.emit(1, 2, "esc"),
+          pat.emit(2, 3, "str"),
+        ),
+        pat.seq(
+          pat.notLook(pat.bytes("'\n\\")),
+          pat.anyUtf8(),
+          pat.lit("'"),
+          pat.mark(2),
+          pat.emit(0, 2, "str"),
+        ),
+        pat.seq(
+          pat.cls(CCBit.IdentStart),
+          pat.span(CCBit.IdentCont),
+          pat.mark(2),
+          pat.emitTable(0, 2, 1, 2, 1, "type"),
+        ),
+      ),
+    ),
+  ),
+  lit(["'"], "punct"),
+];
+
+const ZIG_EXTRA_RULES: readonly RuleDef[] = [
+  spanToEol("\\\\", "str"),
+  prefixIdent("@", { emit: "func" }),
+];
+
+const PHP_EXTRA_RULES: readonly RuleDef[] = [
+  lit(["<?php", "<?=", "?>"], "kwd"),
+];
 
 export const CLIKE_LANGS: readonly LangSpec[] = [
   codeLang({
@@ -42,7 +144,7 @@ export const CLIKE_LANGS: readonly LangSpec[] = [
     group: "clike",
     extensions: ["cpp", "cc", "cxx", "hpp"],
     cPreproc: true,
-    cppRawStrings: true,
+    extraRules: CPP_EXTRA_RULES,
     keywords:
       "alignas alignof and and_eq asm auto bitand bitor break case catch class compl concept const consteval constexpr constinit const_cast continue co_await co_return co_yield decltype default delete do dynamic_cast else enum explicit export extern final for friend goto if inline mutable namespace new noexcept not not_eq operator or or_eq override private protected public register reinterpret_cast requires return sizeof static static_assert static_cast struct switch template this thread_local throw try typedef typeid typename union using virtual volatile while xor xor_eq",
     types:
@@ -135,7 +237,8 @@ export const CLIKE_LANGS: readonly LangSpec[] = [
     aliases: ["rust"],
     group: "clike",
     extensions: ["rs"],
-    rustRules: true,
+    extraTables: [{ groups: [["kwd", "static"]] }],
+    extraRules: RUST_EXTRA_RULES,
     keywords:
       "as async await break const continue crate dyn else enum extern fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait type union unsafe use where while yield",
     types:
@@ -155,7 +258,7 @@ export const CLIKE_LANGS: readonly LangSpec[] = [
     name: "zig",
     group: "clike",
     extensions: ["zig"],
-    zigRules: true,
+    extraRules: ZIG_EXTRA_RULES,
     keywords:
       "addrspace align allowzero and anyframe anytype asm async await break callconv catch comptime const continue defer else enum errdefer error export extern fn for if inline linksection noalias noinline nosuspend or orelse packed pub resume return struct suspend switch test threadlocal try union unreachable usingnamespace var volatile while",
     types:
@@ -190,7 +293,7 @@ export const CLIKE_LANGS: readonly LangSpec[] = [
     name: "php",
     group: "clike",
     extensions: ["php"],
-    phpTags: true,
+    extraRules: PHP_EXTRA_RULES,
     keywords:
       "abstract and array as break callable case catch class clone const continue declare default die do echo else elseif empty enddeclare endfor endforeach endif endswitch endwhile enum eval exit extends final finally fn for foreach function global goto if implements include include_once instanceof insteadof interface isset list match namespace new or print private protected public readonly require require_once return static switch throw trait try unset use var while xor yield",
     types: "bool float int iterable mixed never object string void self parent",

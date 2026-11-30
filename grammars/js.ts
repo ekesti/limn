@@ -117,7 +117,7 @@ const jsIdentRhsPat: PatNode = pat.seq(
   pat.choice(
     pat.seq(pat.spanBytes(WS_BYTES), pat.lit("=>")),
     pat.tableBranch(
-      3,
+      2,
       0,
       1,
       pat.seq(),
@@ -348,7 +348,7 @@ function buildJSLang(opts: {
         afterPat: { guardBytes: "?=", node: jsAfterIdentPat },
         kwdCallPat:
           mi.name === "objKey"
-            ? { skipTable: 2, guardBytes: "(?", node: jsCallParenPat }
+            ? { skipTable: 1, guardBytes: "(?", node: jsCallParenPat }
             : undefined,
         wordTrans: wt,
         trans: toVal,
@@ -382,7 +382,7 @@ function buildJSLang(opts: {
         word(CCBit.IdentStart, CCBit.IdentCont, {
           extraStartBytes: "$",
           extraContBytes: "$",
-          table: 1,
+          table: 0,
           fallbackKind: "type",
           trans: tr.pop(),
         }),
@@ -503,12 +503,6 @@ function buildJSLang(opts: {
               ["kwd", keywords],
               ["const", JS_CONSTS],
             ],
-      },
-      {
-        groups: [
-          ["kwd", keywords],
-          ["const", JS_CONSTS],
-        ],
       },
       { groups: [["kwd", JS_CONTROL_FLOW]] },
       {
