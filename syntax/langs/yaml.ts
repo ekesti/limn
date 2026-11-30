@@ -1,213 +1,183 @@
 import {
-  commentEol,
-  type LangSpec,
+  type CharSet,
+  cs,
+  defineLang,
+  lineComment,
   lit,
-  pat,
-  PAT_STRICT_NUM,
-  patRule,
-  prefixed,
-  quoted,
-  tr,
-  type TransSpec,
+  p,
+  rule,
+  sigil,
+  STRICT_NUM,
+  string,
+  type Trans,
+  words,
 } from "../dsl/index.ts";
 
-const yamlColonAhead = pat.look(
-  pat.seq(pat.lit(":"), pat.choice(pat.atLimit(), pat.bytes(" \t\n,}]"))),
+const yamlConsts = words({
+  const: "true false yes no on off null ~ True False Null TRUE FALSE NULL",
+});
+
+const yamlColonAhead = p.look(
+  p.seq(":", p.choice(p.atLimit(), p.char(cs.of(" \t\n,}]")))),
 );
 
 const yamlQuoted = [
-  quoted('"', { emit: "str", escapes: true, colonKey: true }),
-  quoted("'", { emit: "str", raw: true, colonKey: true }),
+  string('"', { escape: "backslash", colonKey: true }),
+  string("'", { escape: "none", colonKey: true }),
 ] as const;
 
-const yamlKeyRule = (notFirst: string, stopExtra: string, trans?: TransSpec) =>
-  patRule(
-    { notFirstBytes: notFirst },
-    pat.seq(
-      pat.token(
-        pat.repeat(
-          pat.seq(
-            pat.notLook(
-              pat.choice(
-                pat.bytes("\n\r" + stopExtra),
+const yamlKeyRule = (notFirst: CharSet, stopExtra: string, tr?: Trans) =>
+  rule(
+    p.seq(
+      p.notLook(p.char(notFirst)),
+      p
+        .repeat(
+          p.seq(
+            p.notLook(
+              p.choice(
+                p.char(cs.of("\n\r" + stopExtra)),
                 yamlColonAhead,
-                pat.seq(pat.bytes(" \t"), pat.lit("#")),
+                p.seq(p.char(cs.ws), "#"),
               ),
             ),
-            pat.notCls(""),
+            p.char(cs.any),
           ),
           1,
-        ),
-        "prop",
-        { trimRight: true },
-      ),
+        )
+        .emit("prop", { trimRight: true }),
       yamlColonAhead,
     ),
-    trans ? { trans } : undefined,
+    tr ? { trans: tr } : undefined,
   );
 
-const yamlValRule = (notFirst: string, stopExtra: string) =>
-  patRule(
-    { notFirstBytes: notFirst },
-    pat.choice(
-      pat.seq(
-        pat.token(PAT_STRICT_NUM, "num"),
-        pat.choice(
-          pat.seq(pat.spanBytes(" \t", 1), pat.look(pat.lit("#"))),
-          pat.seq(
-            pat.spanBytes(" \t"),
-            pat.look(pat.choice(pat.atLimit(), pat.bytes("\n\r" + stopExtra))),
-          ),
-        ),
-      ),
-      pat.seq(
-        pat.mark("valStart"),
-        pat.repeat(
-          pat.seq(
-            pat.notLook(
-              pat.choice(
-                pat.bytes("\n\r" + stopExtra),
-                pat.seq(pat.bytes(" \t"), pat.lit("#")),
-              ),
+const yamlValRule = (notFirst: CharSet, stopExtra: string) =>
+  rule(
+    p.seq(
+      p.notLook(p.char(notFirst)),
+      p.choice(
+        p.seq(
+          STRICT_NUM.emit("num"),
+          p.choice(
+            p.seq(p.span(cs.ws, { min: 1 }), p.look("#")),
+            p.seq(
+              p.span(cs.ws),
+              p.look(p.choice(p.atLimit(), p.char(cs.of("\n\r" + stopExtra)))),
             ),
-            pat.notCls(""),
           ),
-          1,
         ),
-        pat.mark("valEnd"),
-        pat.emitTable("valStart", "valEnd", "valStart", "valEnd", 0, "str", {
-          trimRight: true,
-        }),
+        p
+          .repeat(
+            p.seq(
+              p.notLook(
+                p.choice(
+                  p.char(cs.of("\n\r" + stopExtra)),
+                  p.seq(p.char(cs.ws), "#"),
+                ),
+              ),
+              p.char(cs.any),
+            ),
+            1,
+          )
+          .classify(yamlConsts, "str", { trimRight: true }),
       ),
     ),
   );
 
-const yamlLang: LangSpec = {
-  name: "yaml",
-  aliases: ["yml"],
-  group: "data",
-  extensions: ["yaml", "yml"],
-  tables: [
-    {
-      groups: [
-        [
-          "const",
-          "true false yes no on off null ~ True False Null TRUE FALSE NULL",
-        ],
-      ],
-    },
-  ],
-  modes: [
-    {
-      name: "lineStart",
-      skipSpaces: true,
-      newlineTrans: tr.set("lineStart"),
-      defaultTrans: tr.setReconsume("val"),
-      rules: [
-        commentEol(["#"], { emitTodo: true }),
-        lit(["---", "..."], "section", tr.set("val"), {
+export default defineLang(
+  {
+    name: "yaml",
+    aliases: ["yml"],
+    group: "data",
+    extensions: ["yaml", "yml"],
+  },
+  (g) => {
+    const lineStart = g.mode("lineStart");
+    const afterDash = g.mode("afterDash");
+    const val = g.mode("val");
+    const flow = g.mode("flow");
+
+    const flowStop = cs.of(" \t\n\r,]}");
+    const keyNotFirst = cs.of(" \t\n\r\"'[{");
+
+    lineStart
+      .skipSpaces()
+      .onNewline(g.to(lineStart))
+      .onDefault(g.toReconsume(val))
+      .rules(
+        lineComment("#"),
+        lit(["---", "..."], "section", {
           atLineStart: true,
           requireSpaceAfter: true,
+          trans: g.to(val),
         }),
-        lit(["-"], "oper", tr.set("afterDash"), { requireSpaceAfter: true }),
-        yamlKeyRule(" \t\n\r\"'[{", "", tr.set("val")),
-      ],
-    },
-    {
-      name: "afterDash",
-      skipSpaces: true,
-      newlineTrans: tr.set("lineStart"),
-      defaultTrans: tr.setReconsume("val"),
-      rules: [
-        commentEol(["#"], { emitTodo: true }),
-        yamlKeyRule(" \t\n\r\"'[{", "", tr.set("val")),
-      ],
-    },
-    {
-      name: "val",
-      skipSpaces: true,
-      newlineTrans: tr.reset("lineStart"),
-      rules: [
-        commentEol(["#"], { boundaryBytes: " \t\n:", emitTodo: true }),
-        ...yamlQuoted,
-        prefixed("&", 0, 0, { stopBytes: " \t\n\r,]}", emit: "var" }),
-        prefixed("*", 0, 0, { stopBytes: " \t\n\r,]}", emit: "var" }),
-        prefixed("!", 0, 0, {
-          stopBytes: " \t\n\r",
-          requireNonEmptyBody: true,
-          emit: "type",
-        }),
-        lit(["[", "{"], "punct", tr.push("flow")),
-        lit(["]", "}", ",", ":"], "punct"),
-        patRule(
-          { firstBytes: "|>" },
-          pat.seq(
-            pat.mark("idStart"),
-            pat.mark("idEnd"),
-            pat.token(
-              pat.seq(
-                pat.bytes("|>"),
-                pat.choice(
-                  pat.seq(
-                    pat.mark("idStart"),
-                    pat.bytes("123456789"),
-                    pat.mark("idEnd"),
-                    pat.opt(pat.bytes("-+")),
-                  ),
-                  pat.seq(
-                    pat.bytes("-+"),
-                    pat.opt(
-                      pat.seq(
-                        pat.mark("idStart"),
-                        pat.bytes("123456789"),
-                        pat.mark("idEnd"),
-                      ),
-                    ),
-                  ),
-                  pat.seq(),
-                ),
-              ),
-              "oper",
-            ),
-            pat.spanBytes(" \t"),
-            pat.opt(
-              pat.token(pat.seq(pat.lit("#"), pat.spanNot("\n")), "cmnt", {
-                todo: true,
-              }),
-            ),
-            pat.opt(pat.lit("\r")),
-            pat.lit("\n"),
-            pat.scanIndentBlock("bodyStart", "bodyEnd", ["idStart", "idEnd"]),
-            pat.emit("bodyStart", "bodyEnd", "str"),
-          ),
-          { boundaryBytes: " \t\n:", trans: tr.set("lineStart") },
-        ),
-        lit(["|", ">"], "oper", undefined, { boundaryBytes: " \t\n:" }),
-        yamlValRule(" \t\n\r", ""),
-      ],
-    },
-    {
-      name: "flow",
-      skipSpaces: true,
-      newlineTrans: tr.reset("lineStart"),
-      rules: [
-        commentEol(["#"], { boundaryBytes: " \t\n:[,{", emitTodo: true }),
-        ...yamlQuoted,
-        prefixed("&", 0, 0, { stopBytes: " \t\n\r,]}", emit: "var" }),
-        prefixed("*", 0, 0, { stopBytes: " \t\n\r,]}", emit: "var" }),
-        prefixed("!", 0, 0, {
-          stopBytes: " \t\n\r,]}",
-          requireNonEmptyBody: true,
-          emit: "type",
-        }),
-        lit(["[", "{"], "punct", tr.push("flow")),
-        lit(["]", "}"], "punct", tr.pop("val")),
-        lit([",", ":"], "punct"),
-        yamlKeyRule(" \t\n\r,]}", ",]}"),
-        yamlValRule(" \t\n\r,]}", ",]}"),
-      ],
-    },
-  ],
-};
+        lit("-", "oper", { requireSpaceAfter: true, trans: g.to(afterDash) }),
+        yamlKeyRule(keyNotFirst, "", g.to(val)),
+      );
 
-export default yamlLang;
+    afterDash
+      .skipSpaces()
+      .onNewline(g.to(lineStart))
+      .onDefault(g.toReconsume(val))
+      .rules(lineComment("#"), yamlKeyRule(keyNotFirst, "", g.to(val)));
+
+    val
+      .skipSpaces()
+      .onNewline(g.reset(lineStart))
+      .rules(
+        lineComment("#", { prevIn: cs.of(" \t\n:") }),
+        ...yamlQuoted,
+        sigil("&", { stop: flowStop, emit: "var" }),
+        sigil("*", { stop: flowStop, emit: "var" }),
+        sigil("!", { stop: cs.allWs, requireBody: true, emit: "type" }),
+        lit(["[", "{"], "punct", { trans: g.push(flow) }),
+        lit(["]", "}", ",", ":"], "punct"),
+        rule(
+          p.indentBlock({
+            header: (indentDigit) =>
+              p.seq(
+                p
+                  .seq(
+                    p.char(cs.of("|>")),
+                    p.choice(
+                      p.seq(
+                        indentDigit(p.char(cs.range("1", "9"))),
+                        p.opt(p.char(cs.of("-+"))),
+                      ),
+                      p.seq(
+                        p.char(cs.of("-+")),
+                        p.opt(indentDigit(p.char(cs.range("1", "9")))),
+                      ),
+                      p.empty(),
+                    ),
+                  )
+                  .emit("oper"),
+                p.span(cs.ws),
+                p.opt(p.seq("#", p.span(cs.not("\n"))).emit("cmnt", { todo: true })),
+                p.opt("\r"),
+                "\n",
+              ),
+            emit: "str",
+          }),
+          { prevIn: cs.of(" \t\n:"), trans: g.to(lineStart) },
+        ),
+        lit(["|", ">"], "oper", { prevIn: cs.of(" \t\n:") }),
+        yamlValRule(cs.allWs, ""),
+      );
+
+    flow
+      .skipSpaces()
+      .onNewline(g.reset(lineStart))
+      .rules(
+        lineComment("#", { prevIn: cs.of(" \t\n:[,{") }),
+        ...yamlQuoted,
+        sigil("&", { stop: flowStop, emit: "var" }),
+        sigil("*", { stop: flowStop, emit: "var" }),
+        sigil("!", { stop: flowStop, requireBody: true, emit: "type" }),
+        lit(["[", "{"], "punct", { trans: g.push(flow) }),
+        lit(["]", "}"], "punct", { trans: g.pop(val) }),
+        lit([",", ":"], "punct"),
+        yamlKeyRule(flowStop, ",]}"),
+        yamlValRule(flowStop, ",]}"),
+      );
+  },
+);

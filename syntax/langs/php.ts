@@ -3,7 +3,7 @@ import {
   type LangSpec,
   lit,
   type RuleDef,
-} from "../dsl/index.ts";
+} from "../dsl/compat-index.ts";
 
 const PHP_EXTRA_RULES: readonly RuleDef[] = [
   lit(["<?php", "<?=", "?>"], "kwd"),

@@ -216,6 +216,110 @@ export class GrammarBuilder {
       .rules(...items);
   }
 
+  /** Declares a string mode with optional escapes and nested interpolation expressions. */
+  interpString(
+    name: string,
+    opts: {
+      readonly close: string;
+      readonly multiline?: boolean;
+      readonly exprOpener?: string;
+      readonly exprMode?: ModeTarget;
+      readonly escLits?: readonly string[];
+      readonly bareDollarIdent?: boolean;
+      readonly backslashEscapes?: boolean;
+      readonly popFallback?: ModeTarget;
+      readonly extraRules?: readonly SyntaxRule[];
+    },
+  ): ModeBuilder {
+    const items: SyntaxRule[] = [];
+    if (opts.escLits?.length) items.push(lit(opts.escLits, "esc"));
+    items.push(lit(opts.close, "str", { trans: trans.pop(opts.popFallback) }));
+    if (opts.exprOpener) {
+      items.push(
+        lit(opts.exprOpener, "kwd", {
+          trans: trans.push(opts.exprMode ?? "interpExpr"),
+        }),
+      );
+    }
+    if (opts.bareDollarIdent) items.push(sigilIdent("$", { emit: "var" }));
+    if (opts.backslashEscapes) items.push(escapeSeq("\\", "esc"));
+    if (opts.extraRules?.length) items.push(...opts.extraRules);
+    return this.mode(name)
+      .defaultKind("str")
+      .onNewline(opts.multiline ? trans.stay() : trans.pop(opts.popFallback))
+      .rules(...items);
+  }
+
+  /** Declares a reusable post-`.` member access mode (method calls as `func`, suppresses keywords). */
+  afterDot(opts?: {
+    readonly name?: string;
+    readonly start?: CharSet;
+    readonly cont?: CharSet;
+    readonly prefixRules?: readonly SyntaxRule[];
+    readonly checks?: IdentOpts["checks"];
+  }): ModeBuilder {
+    return this.expect(
+      opts?.name ?? "afterDot",
+      ...(opts?.prefixRules ?? []),
+      ident({
+        start: opts?.start,
+        cont: opts?.cont,
+        callParen: true,
+        checks: opts?.checks,
+        fallback: "plain",
+        trans: trans.pop(),
+      }),
+    );
+  }
+
+  /** Declares a reusable mode after type-introducing keywords (`class`, `struct`, `->`). */
+  typeExpect(opts?: {
+    readonly name?: string;
+    readonly start?: CharSet;
+    readonly cont?: CharSet;
+    readonly table?: WordTable;
+    readonly wordTrans?: readonly SyntaxWordTrans[];
+  }): ModeBuilder {
+    return this.expect(
+      opts?.name ?? "typeExpect",
+      ident({
+        start: opts?.start,
+        cont: opts?.cont,
+        table: opts?.table,
+        wordTrans: opts?.wordTrans,
+        fallback: "type",
+        trans: trans.pop(),
+      }),
+    );
+  }
+
+  /** Declares a balanced pair of expression modes (`expr` + `nested`) for string interpolation. */
+  nestedExpr(opts: {
+    readonly open: string;
+    readonly close: string;
+    readonly rules: readonly SyntaxRule[];
+    readonly exprName?: string;
+    readonly nestedName?: string;
+  }): readonly [ModeBuilder, ModeBuilder] {
+    const expr = this.mode(opts.exprName ?? "interpExpr");
+    const nested = this.mode(opts.nestedName ?? "interpNested");
+    expr
+      .skipSpaces()
+      .rules(
+        lit(opts.open, "punct", { trans: trans.push(nested) }),
+        lit(opts.close, "kwd", { trans: trans.pop() }),
+        ...opts.rules,
+      );
+    nested
+      .skipSpaces()
+      .rules(
+        lit(opts.open, "punct", { trans: trans.push(nested) }),
+        lit(opts.close, "punct", { trans: trans.pop() }),
+        ...opts.rules,
+      );
+    return [expr, nested];
+  }
+
   buildModes(): readonly SyntaxModeDef[] {
     return this._modes.map((m) => m.toDef());
   }
@@ -556,6 +660,42 @@ export function sigilIdent(prefix: string, opts?: Omit<SigilOpts, "start">): Syn
 /** Matches a sigil followed by a hyphenated identifier (`@foo-bar`, `#let-x`). */
 export function sigilHyphen(prefix: string, opts?: Omit<SigilOpts, "start">): SyntaxRule {
   return sigil(prefix, { start: cs.identStart, cont: cs.hyphenIdent, ...opts });
+}
+
+/** Matches a balanced delimiter (`{...}`, `$(...)`) whose inner content is tokenized by an embedded grammar. */
+export function delimEmbed(opts: {
+  readonly open: string;
+  readonly close: string;
+  readonly direct?: string;
+  readonly lookup?: string;
+  readonly quotes?: boolean;
+  readonly trans?: Trans;
+}): SyntaxRule {
+  const openByte = opts.open[opts.open.length - 1]!;
+  return rule(
+    p.seq(
+      p.lit(opts.open).emit("punct"),
+      p.balanced(openByte, opts.close, {
+        quotes: opts.quotes ?? true,
+        body: opts.direct
+          ? { embed: opts.direct }
+          : { embedLookup: opts.lookup! },
+        closeKind: "punct",
+      }),
+    ),
+    opts.trans ? { trans: opts.trans } : undefined,
+  );
+}
+
+/** Matches `-` followed by a standard number as `num`, or bare `-` as `oper`. */
+export function negNum(opts?: SyntaxRuleCommon): SyntaxRule {
+  return rule(
+    p.choice(
+      p.seq("-", p.look(p.char(cs.digit.union("."))), p.stdNum()).emit("num"),
+      p.lit("-").emit("oper"),
+    ),
+    opts,
+  );
 }
 
 /** Matches a bareword (maximal run of bytes outside `stop`), with optional number/table/call checks. */

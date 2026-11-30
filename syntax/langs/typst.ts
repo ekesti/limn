@@ -13,7 +13,7 @@ import {
   quoted,
   spanToEol,
   tr,
-} from "../dsl/index.ts";
+} from "../dsl/compat-index.ts";
 
 const typstKwds = [
   "let",

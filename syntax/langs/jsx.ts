@@ -1,4 +1,4 @@
-import { jsLang, type LangSpec } from "../dsl/index.ts";
+import { jsLang, type LangSpec } from "../dsl/compat-index.ts";
 
 const lang: LangSpec = jsLang({
   name: "jsx",

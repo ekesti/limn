@@ -11,7 +11,7 @@ import {
   prefixIdent,
   type RuleDef,
   tr,
-} from "../dsl/index.ts";
+} from "../dsl/compat-index.ts";
 
 const NIX_EXTRA_RULES: readonly RuleDef[] = [
   lit(["''"], "str", tr.push("nixStr")),

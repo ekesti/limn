@@ -1,6 +1,6 @@
-import { type LangSpec, markupLang } from "../dsl/index.ts";
+import { markupLang, type SyntaxLang } from "../dsl/index.ts";
 
-const lang: LangSpec = markupLang({
+const lang: SyntaxLang = markupLang({
   name: "html",
   aliases: ["htm"],
   extensions: ["html", "htm"],

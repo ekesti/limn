@@ -459,3 +459,9 @@ export const STRICT_NUM: Pattern = p.seq(
     ),
   ),
 );
+
+/** Unsigned integer or decimal float (`123`, `3.14`). */
+export const SIMPLE_FLOAT: Pattern = p.seq(
+  p.span(cs.digit, { min: 1 }),
+  p.opt(p.seq(".", p.span(cs.digit, { min: 1 }))),
+);

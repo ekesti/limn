@@ -4,7 +4,7 @@ import {
   prefixIdent,
   type RuleDef,
   spanToEol,
-} from "../dsl/index.ts";
+} from "../dsl/compat-index.ts";
 
 const ZIG_EXTRA_RULES: readonly RuleDef[] = [
   spanToEol("\\\\", "str"),

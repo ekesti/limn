@@ -4,7 +4,7 @@ import {
   pat,
   patRule,
   type RuleDef,
-} from "../dsl/index.ts";
+} from "../dsl/compat-index.ts";
 
 const CPP_EXTRA_RULES: readonly RuleDef[] = [
   patRule(

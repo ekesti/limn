@@ -1,127 +1,106 @@
 import {
-  CCBit,
-  commentEol,
-  HEX_BYTES,
-  hyphenWord,
-  type LangSpec,
+  cs,
+  defineLang,
+  hyphenIdent,
+  ident,
+  lineComment,
+  lineSpan,
   lit,
-  pat,
-  patRule,
-  quoted,
-  spanToEol,
-  tr,
-  word,
+  p,
+  rule,
+  string,
+  words,
 } from "../dsl/index.ts";
 
-const tomlKeyWord = (extra?: Parameters<typeof hyphenWord>[0]) =>
-  word(CCBit.IdentStart | CCBit.Digit, CCBit.IdentCont | CCBit.Hyphen, extra);
+const tomlVals = words({ const: "true false", num: "inf nan" });
+const TOML_KEY_START = cs.identStart.union(cs.digit);
+const TOML_NUM_CONT = cs.hex.union("._-:TZ+xob");
 
-const tomlNumberRule = patRule(
-  { firstBytes: "0123456789+-" },
-  pat.token(
-    pat.seq(
-      pat.opt(pat.bytes("+-")),
-      pat.cls(CCBit.Digit),
-      pat.span(CCBit.Digit, "._-:TZ+xob" + HEX_BYTES),
-    ),
-    "num",
-  ),
+const tomlNumberRule = rule(
+  p
+    .seq(p.opt(p.char(cs.of("+-"))), p.char(cs.digit), p.span(TOML_NUM_CONT))
+    .emit("num"),
 );
 
-const tomlValCommon = [
-  commentEol(["#"], { emitTodo: true }),
-  quoted('"', { triple: true, escapes: true, emit: "str" }),
-  quoted("'", { triple: true, raw: true, emit: "str" }),
-  quoted('"', { escapes: true, emit: "str" }),
-  quoted("'", { raw: true, emit: "str" }),
-  lit(["."], "punct"),
-  tomlNumberRule,
-  hyphenWord({ table: 0 }),
-] as const;
+export default defineLang(
+  {
+    name: "toml",
+    group: "data",
+    extensions: ["toml"],
+  },
+  (g) => {
+    const key = g.mode("key");
+    const val = g.mode("val");
+    const inlineKey = g.mode("inlineKey");
+    const inlineVal = g.mode("inlineVal");
+    const arr = g.mode("arr");
 
-const tomlLang: LangSpec = {
-  name: "toml",
-  group: "data",
-  extensions: ["toml"],
-  tables: [
-    {
-      groups: [
-        ["const", "true false"],
-        ["num", "inf nan"],
-      ],
-    },
-  ],
-  modes: [
-    {
-      name: "key",
-      skipSpaces: true,
-      rules: [
-        commentEol(["#"], { emitTodo: true }),
-        spanToEol("[", "section", {
-          atLineStart: true,
-          stopBytes: "#",
-          trimRight: true,
-        }),
-        quoted('"', { triple: true, escapes: true, emit: "prop" }),
-        quoted("'", { triple: true, raw: true, emit: "prop" }),
-        quoted('"', { escapes: true, emit: "prop" }),
-        quoted("'", { raw: true, emit: "prop" }),
-        lit(["="], "oper", tr.set("val")),
-        lit(["["], "punct", tr.push("arr")),
-        lit(["{"], "punct", tr.push("inlineKey")),
-        lit(["."], "punct"),
-        tomlKeyWord({ fallbackKind: "prop" }),
-      ],
-    },
-    {
-      name: "val",
-      skipSpaces: true,
-      newlineTrans: tr.set("key"),
-      rules: [
-        lit(["="], "oper"),
-        lit(["["], "punct", tr.push("arr", "key")),
-        lit(["{"], "punct", tr.push("inlineKey", "key")),
-        ...tomlValCommon,
-      ],
-    },
-    {
-      name: "inlineKey",
-      skipSpaces: true,
-      rules: [
-        commentEol(["#"], { emitTodo: true }),
-        quoted('"', { triple: true, escapes: true, emit: "prop" }),
-        quoted("'", { triple: true, raw: true, emit: "prop" }),
-        quoted('"', { escapes: true, emit: "prop" }),
-        quoted("'", { raw: true, emit: "prop" }),
-        lit(["="], "oper", tr.set("inlineVal")),
-        lit(["}"], "punct", tr.pop("key")),
-        lit(["."], "punct"),
-        tomlKeyWord({ fallbackKind: "prop" }),
-      ],
-    },
-    {
-      name: "inlineVal",
-      skipSpaces: true,
-      rules: [
-        lit([","], "punct", tr.set("inlineKey")),
-        lit(["}"], "punct", tr.pop("key")),
-        lit(["["], "punct", tr.push("arr")),
-        lit(["{"], "punct", tr.push("inlineKey")),
-        ...tomlValCommon,
-      ],
-    },
-    {
-      name: "arr",
-      skipSpaces: true,
-      rules: [
-        lit(["]"], "punct", tr.pop("key")),
-        lit([","], "punct"),
-        lit(["["], "punct", tr.push("arr")),
-        lit(["{"], "punct", tr.push("inlineKey")),
-        ...tomlValCommon,
-      ],
-    },
-  ],
-};
+    const valCommon = [
+      lineComment("#"),
+      string('"', { triple: true, escape: "backslash" }),
+      string("'", { triple: true, escape: "none" }),
+      string('"', { escape: "backslash" }),
+      string("'", { escape: "none" }),
+      lit(".", "punct"),
+      tomlNumberRule,
+      hyphenIdent({ table: tomlVals }),
+    ] as const;
 
-export default tomlLang;
+    const keyStrings = [
+      string('"', { triple: true, escape: "backslash", emit: "prop" }),
+      string("'", { triple: true, escape: "none", emit: "prop" }),
+      string('"', { escape: "backslash", emit: "prop" }),
+      string("'", { escape: "none", emit: "prop" }),
+    ] as const;
+
+    key.skipSpaces().rules(
+      lineComment("#"),
+      lineSpan("[", "section", {
+        atLineStart: true,
+        stop: cs.of("#"),
+        trimRight: true,
+      }),
+      ...keyStrings,
+      lit("=", "oper", { trans: g.to(val) }),
+      lit("[", "punct", { trans: g.push(arr) }),
+      lit("{", "punct", { trans: g.push(inlineKey) }),
+      lit(".", "punct"),
+      ident({ start: TOML_KEY_START, cont: cs.hyphenIdent, fallback: "prop" }),
+    );
+
+    val
+      .skipSpaces()
+      .onNewline(g.to(key))
+      .rules(
+        lit("=", "oper"),
+        lit("[", "punct", { trans: g.push(arr, { returnTo: key }) }),
+        lit("{", "punct", { trans: g.push(inlineKey, { returnTo: key }) }),
+        ...valCommon,
+      );
+
+    inlineKey.skipSpaces().rules(
+      lineComment("#"),
+      ...keyStrings,
+      lit("=", "oper", { trans: g.to(inlineVal) }),
+      lit("}", "punct", { trans: g.pop(key) }),
+      lit(".", "punct"),
+      ident({ start: TOML_KEY_START, cont: cs.hyphenIdent, fallback: "prop" }),
+    );
+
+    inlineVal.skipSpaces().rules(
+      lit(",", "punct", { trans: g.to(inlineKey) }),
+      lit("}", "punct", { trans: g.pop(key) }),
+      lit("[", "punct", { trans: g.push(arr) }),
+      lit("{", "punct", { trans: g.push(inlineKey) }),
+      ...valCommon,
+    );
+
+    arr.skipSpaces().rules(
+      lit("]", "punct", { trans: g.pop(key) }),
+      lit(",", "punct"),
+      lit("[", "punct", { trans: g.push(arr) }),
+      lit("{", "punct", { trans: g.push(inlineKey) }),
+      ...valCommon,
+    );
+  },
+);

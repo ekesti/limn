@@ -1,75 +1,62 @@
 import {
-  commentEol,
-  type LangSpec,
+  cs,
+  defineLang,
+  lineComment,
+  lineSpan,
   lit,
-  pat,
-  PAT_STRICT_NUM,
-  patRule,
-  quoted,
-  spanToEol,
-  tr,
+  p,
+  rule,
+  STRICT_NUM,
+  string,
+  words,
 } from "../dsl/index.ts";
 
-const iniLang: LangSpec = {
-  name: "ini",
-  aliases: ["conf", "cfg", "properties", "dotenv", "env"],
-  group: "data",
-  extensions: ["ini", "conf", "env"],
-  tables: [{ groups: [["const", "true false yes no on off"]] }],
-  modes: [
-    {
-      name: "key",
-      skipSpaces: true,
-      rules: [
-        commentEol(["#", ";"], { atLineStart: true, emitTodo: true }),
-        spanToEol("[", "section", { atLineStart: true }),
-        patRule(
-          { notFirstBytes: " \t\n=:" },
-          pat.seq(
-            pat.token(pat.spanNot("=:\n", 1), "prop", { trimRight: true }),
-            pat.look(pat.bytes("=:")),
-          ),
-          { trans: tr.set("val") },
-        ),
-      ],
-    },
-    {
-      name: "val",
-      skipSpaces: true,
-      newlineTrans: tr.set("key"),
-      rules: [
-        lit(["=", ":"], "oper"),
-        commentEol(["#", ";"], { boundaryBytes: " \t", emitTodo: true }),
-        quoted('"', { escapes: true, emit: "str" }),
-        quoted("'", { raw: true, emit: "str" }),
-        patRule(
-          { notFirstBytes: " \t\n" },
-          pat.choice(
-            pat.seq(
-              pat.token(PAT_STRICT_NUM, "num"),
-              pat.spanBytes(" \t"),
-              pat.atEol(),
-            ),
-            pat.seq(
-              pat.mark("valStart"),
-              pat.spanNot("\n", 1),
-              pat.mark("valEnd"),
-              pat.emitTable(
-                "valStart",
-                "valEnd",
-                "valStart",
-                "valEnd",
-                0,
-                "str",
-                { trimRight: true },
-              ),
-            ),
-          ),
-          { trans: tr.set("key") },
-        ),
-      ],
-    },
-  ],
-};
+const iniConsts = words({ const: "true false yes no on off" });
 
-export default iniLang;
+export default defineLang(
+  {
+    name: "ini",
+    aliases: ["conf", "cfg", "properties", "dotenv", "env"],
+    group: "data",
+    extensions: ["ini", "conf", "env"],
+  },
+  (g) => {
+    const key = g.mode("key");
+    const val = g.mode("val");
+
+    key.skipSpaces().rules(
+      lineComment(["#", ";"], { atLineStart: true }),
+      lineSpan("[", "section", { atLineStart: true }),
+      rule(
+        p.seq(
+          p.notLook(p.char(cs.ws)),
+          p.span(cs.not("=:\n"), { min: 1 }).emit("prop", { trimRight: true }),
+          p.look(p.char(cs.of("=:"))),
+        ),
+        { trans: g.to(val) },
+      ),
+    );
+
+    val
+      .skipSpaces()
+      .onNewline(g.to(key))
+      .rules(
+        lit(["=", ":"], "oper"),
+        lineComment(["#", ";"], { prevIn: cs.ws }),
+        string('"', { escape: "backslash" }),
+        string("'", { escape: "none" }),
+        rule(
+          p.seq(
+            p.notLook(p.char(cs.ws)),
+            p.choice(
+              p.seq(STRICT_NUM.emit("num"), p.span(cs.ws), p.atEol()),
+              p
+                .span(cs.not("\n"), { min: 1 })
+                .classify(iniConsts, "str", { trimRight: true }),
+            ),
+          ),
+          { trans: g.to(key) },
+        ),
+      );
+  },
+);

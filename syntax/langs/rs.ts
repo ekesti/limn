@@ -8,7 +8,7 @@ import {
   patRule,
   quoted,
   type RuleDef,
-} from "../dsl/index.ts";
+} from "../dsl/compat-index.ts";
 
 function rustCharRule(open: string, extraAlts: readonly PatNode[] = []): RuleDef {
   return patRule(

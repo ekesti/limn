@@ -10,7 +10,7 @@ import {
   type TokenKey,
   tr,
   WS_BYTES,
-} from "../dsl/index.ts";
+} from "../dsl/compat-index.ts";
 
 const lang: LangSpec = {
       name: "md",

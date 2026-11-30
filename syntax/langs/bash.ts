@@ -1,33 +1,31 @@
 import {
-  balanced,
-  CCBit,
-  commentEol,
+  balancedRule,
+  cs,
+  defineDerivedLang,
+  defineLang,
   delimEmbed,
-  HYPHEN_IDENT_CONT,
-  interpStringMode,
-  type LangSpec,
+  ident,
+  lineComment,
   lit,
-  type ModeDef,
-  nextRuneRule,
-  pat,
-  patRule,
-  prefixed,
-  quoted,
-  type RuleDef,
-  tr,
-  type TransSpec,
-  word,
-  type WordTransDef,
+  nextRune,
+  p,
+  rule,
+  sigil,
+  string,
+  type SyntaxLang,
+  type SyntaxRule,
+  type SyntaxWordTrans,
+  type Trans,
+  trans,
+  words,
 } from "../dsl/index.ts";
 
 const BASH_KEYWORDS =
   "break case continue coproc declare do done elif else esac exit export fi for function if in local readonly return select set then time typeset unset until while";
 const BASH_FUNC_LIST = ["builtin", "command", "doas", "env", "exec", "nohup", "sudo"];
-const BASH_FUNCS = BASH_FUNC_LIST.join(" ");
 const BASH_CONSTS = "true false";
-const BASH_META_SPACE = " \t\n\r;|&<>(){}\"'#=";
-const BASH_FLAG_START =
-  "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_-";
+const BASH_META_SPACE = cs.of(" \t\n\r;|&<>(){}\"'#=");
+const BASH_FLAG_START = cs.alpha.union("_-");
 const BASH_CMD_INTRO = [
   "if",
   "elif",
@@ -41,26 +39,35 @@ const BASH_CMD_INTRO = [
 ];
 const BASH_EXPECT_IN = ["for", "case", "select"];
 
-function bashDollarRules(makeMode: boolean, trans?: TransSpec): RuleDef[] {
-  const rules: RuleDef[] = [];
+const bashCmdTable = words({
+  kwd: BASH_KEYWORDS,
+  func: BASH_FUNC_LIST,
+  const: BASH_CONSTS,
+});
+const bashInTable = words({ kwd: "in" });
+const BASH_OPER_CONT = cs.of("|&><=");
+
+function bashDollarRules(
+  makeMode: boolean,
+  makeDollarMode: string,
+  tr?: Trans,
+): SyntaxRule[] {
+  const rules: SyntaxRule[] = [];
   if (makeMode) {
+    const returnTo = tr && "mode" in tr ? tr.mode : undefined;
     rules.push(
-      lit(
-        ["$"],
-        "plain",
-        tr.push("makeDollar", trans && "mode" in trans ? trans.mode : undefined),
-        {
-          nextBytes: "$",
-        },
-      ),
-      balanced("$(", ")", "var", { trans }),
-      balanced("${", "}", "var", { trans }),
-      lit(["$<", "$^", "$+", "$|"], "var", trans),
+      lit("$", "plain", {
+        nextIn: cs.of("$"),
+        trans: trans.push(makeDollarMode, { returnTo }),
+      }),
+      balancedRule("$(", ")", "var", { trans: tr }),
+      balancedRule("${", "}", "var", { trans: tr }),
+      lit(["$<", "$^", "$+", "$|"], "var", { trans: tr }),
     );
   } else {
     rules.push(
-      balanced("${", "}", "var", { trans }),
-      delimEmbed({ open: "$(", close: ")", direct: "bash", trans }),
+      balancedRule("${", "}", "var", { trans: tr }),
+      delimEmbed({ open: "$(", close: ")", direct: "bash", trans: tr }),
     );
   }
   rules.push(
@@ -70,10 +77,10 @@ function bashDollarRules(makeMode: boolean, trans?: TransSpec): RuleDef[] {
         "$0", "$1", "$2", "$3", "$4", "$5", "$6", "$7", "$8", "$9",
       ],
       "var",
-      trans,
+      { trans: tr },
     ),
-    prefixed("$", CCBit.IdentCont, CCBit.IdentCont, { emit: "var", trans }),
-    lit(["$"], "plain", trans),
+    sigil("$", { start: cs.identCont, cont: cs.identCont, emit: "var", trans: tr }),
+    lit("$", "plain", { trans: tr }),
   );
   return rules;
 }
@@ -84,285 +91,220 @@ function buildBashSpec(opts: {
   extensions?: readonly string[];
   internal?: boolean;
   makeMode: boolean;
-}): LangSpec {
+}): SyntaxLang {
   const { name, aliases, extensions, internal, makeMode } = opts;
-  const cmdWordTrans: WordTransDef[] = [
-    ...BASH_CMD_INTRO.map((w) => ({ word: w, trans: tr.set("cmd") })),
-    ...BASH_EXPECT_IN.map((w) => ({ word: w, trans: tr.set("argExpectIn") })),
-    ...BASH_FUNC_LIST.map((w) => ({ word: w, trans: tr.set("cmd") })),
-  ];
 
-  const makeCodeMode = (
-    mName: "cmd" | "assign" | "arg" | "argExpectIn" | "argInTest",
-  ): ModeDef => {
-    const isCmd = mName === "cmd";
-    const isAssign = mName === "assign";
-    const isInTest = mName === "argInTest";
-    const toArg = isCmd ? tr.set("arg") : undefined;
+  return defineLang(
+    { name, aliases, extensions, internal, group: "shell" },
+    (g) => {
+      const cmd = g.mode("cmd");
+      const assign = g.mode("assign");
+      const arg = g.mode("arg");
+      const argExpectIn = g.mode("argExpectIn");
+      const argInTest = g.mode("argInTest");
+      const dstr = g.mode("dstr");
+      const makeDollar = makeMode ? g.mode("makeDollar") : undefined;
 
-    const rules: RuleDef[] = [];
-    if (isAssign) {
-      rules.push(lit([" ", "\t", "\r"], "plain", tr.set("cmd")));
-    }
-    rules.push(
-      lit(["\\\r\n", "\\\n"], "plain", isAssign ? tr.set("cmd") : undefined),
-      commentEol(["#"], { boundaryBytes: " \t\n;", emitTodo: true }),
-      quoted("'", { multiline: true, raw: true, emit: "str", trans: toArg }),
-      lit(['"'], "str", tr.push("dstr", isCmd ? "arg" : mName)),
-      quoted("'", {
-        prefix: "$",
-        multiline: true,
-        escapes: true,
-        emit: "str",
-        trans: toArg,
-      }),
-      patRule(
-        { firstBytes: "`" },
-        pat.seq(
-          pat.token(pat.lit("`"), "punct"),
-          pat.embed(
-            pat.repeat(
-              pat.choice(
-                pat.spanNot("`\\", 1),
-                pat.seq(pat.lit("\\"), pat.notCls("")),
-              ),
-            ),
-            { direct: "bash" },
-          ),
-          pat.opt(pat.token(pat.lit("`"), "punct")),
-        ),
-        toArg ? { trans: toArg } : undefined,
-      ),
-      ...bashDollarRules(makeMode, toArg),
-      ...([true, false] as const).map((stripTabs) =>
-        patRule(
-          { firstBytes: "<" },
-          pat.seq(
-            pat.token(pat.lit(stripTabs ? "<<-" : "<<"), "oper"),
-            pat.spanBytes(" \t"),
-            pat.token(
-              pat.seq(
-                pat.opt(pat.bytes("'\"")),
-                pat.look(pat.cls(CCBit.IdentStart)),
-                pat.mark("delimStart"),
-                pat.spanNot(" \t\n\r'\"\\;|&<>()", 1, 32),
-                pat.mark("delimEnd"),
-                pat.opt(pat.bytes("'\"")),
-              ),
-              "kwd",
-            ),
-            pat.embed(pat.spanNot("\n"), { direct: "bash-args" }),
-            pat.lit("\n"),
-            pat.mark("bodyStart"),
-            pat.scanLineClose(
-              "delimStart",
-              "delimEnd",
-              stripTabs ? "\t" : "",
-              "bodyEnd",
-              "closeEnd",
-            ),
-            pat.emit("bodyStart", "bodyEnd", "str"),
-            pat.emit("bodyEnd", "closeEnd", "kwd"),
-          ),
-          { trans: tr.set("cmd") },
-        ),
-      ),
-      prefixed("-", CCBit.IdentStart | CCBit.Hyphen, HYPHEN_IDENT_CONT, {
-        boundaryBytes: " \t",
-        emit: "prop",
-        trans: toArg,
-      }),
-      lit(["-"], "oper", undefined, { nextBytes: BASH_FLAG_START }),
-      prefixed("|", 0, 0, {
-        extraContBytes: "|&><=",
-        emit: "oper",
-        trans: isInTest ? undefined : tr.set("cmd"),
-      }),
-      prefixed("&", 0, 0, {
-        extraContBytes: "|&><=",
-        emit: "oper",
-        trans: isInTest ? undefined : tr.set("cmd"),
-      }),
-      prefixed(">", 0, 0, {
-        extraContBytes: "|&><=",
-        emit: "oper",
-        trans: toArg,
-      }),
-      prefixed("<", 0, 0, {
-        extraContBytes: "|&><=",
-        emit: "oper",
-        trans: toArg,
-      }),
-      prefixed("!", 0, 0, { extraContBytes: "|&><=", emit: "oper" }),
-      lit(["="], "oper"),
-      lit([";", "{"], "punct", tr.set("cmd")),
-      lit(["["], "punct", tr.set(isCmd ? "argInTest" : "arg")),
-      lit(["]", ")", "}"], "punct", tr.set("arg")),
-      lit(["("], "punct", isCmd ? undefined : tr.set("arg")),
-      patRule(
-        { firstCC: CCBit.Digit },
-        pat.seq(
-          pat.token(pat.span(CCBit.Digit, undefined, 1), "num"),
-          pat.notLook(pat.cls(CCBit.IdentCont)),
-        ),
-        { boundaryBytes: " \t=", trans: toArg },
-      ),
-      word(CCBit.Digit, CCBit.Digit, { boundaryBytes: " \t=" }),
-    );
+      const cmdWordTrans: SyntaxWordTrans[] = [
+        ...BASH_CMD_INTRO.map((w) => ({ word: w, trans: g.to(cmd) })),
+        ...BASH_EXPECT_IN.map((w) => ({ word: w, trans: g.to(argExpectIn) })),
+        ...BASH_FUNC_LIST.map((w) => ({ word: w, trans: g.to(cmd) })),
+      ];
 
-    if (isCmd) {
-      rules.push(
-        prefixed(".", 0, 0, {
-          stopBytes: BASH_META_SPACE,
-          emit: "func",
-          trans: tr.set("arg"),
-        }),
-        prefixed("/", 0, 0, {
-          stopBytes: BASH_META_SPACE,
-          emit: "func",
-          trans: tr.set("arg"),
-        }),
-        patRule(
-          { firstCC: CCBit.IdentStart },
-          pat.token(
-            pat.seq(
-              pat.cls(CCBit.IdentStart),
-              pat.span(CCBit.IdentCont),
-              pat.look(pat.lit("=")),
-            ),
-            "var",
-          ),
-          { trans: tr.set("assign") },
-        ),
-        patRule(
-          { firstCC: CCBit.IdentStart },
-          pat.token(
-            pat.seq(
-              pat.cls(CCBit.IdentStart),
-              pat.span(CCBit.IdentCont, "-"),
-              pat.bytes("/."),
-              pat.spanNot(BASH_META_SPACE),
-            ),
-            "func",
-          ),
-          { trans: tr.set("arg") },
-        ),
-        word(CCBit.IdentStart, CCBit.IdentCont, {
-          extraContBytes: "-",
-          table: 0,
-          fallbackKind: "func",
-          wordTrans: cmdWordTrans,
-          trans: tr.set("arg"),
-        }),
-        lit(["@", "\\"], "plain"),
-      );
-    } else {
-      rules.push(
-        patRule(
-          { firstCC: CCBit.IdentStart },
-          pat.token(
-            pat.seq(
-              pat.cls(CCBit.IdentStart),
-              pat.span(CCBit.IdentCont),
-              pat.look(pat.lit("=")),
-            ),
-            "var",
-          ),
-        ),
-      );
-      if (mName === "argExpectIn") {
+      const modeList = [
+        [cmd, "cmd"],
+        [assign, "assign"],
+        [arg, "arg"],
+        [argExpectIn, "argExpectIn"],
+        [argInTest, "argInTest"],
+      ] as const;
+
+      for (const [m, mName] of modeList) {
+        const isCmd = mName === "cmd";
+        const isAssign = mName === "assign";
+        const isInTest = mName === "argInTest";
+        const toArg = isCmd ? g.to(arg) : undefined;
+
+        const rules: SyntaxRule[] = [];
+        if (isAssign) {
+          rules.push(lit([" ", "\t", "\r"], "plain", { trans: g.to(cmd) }));
+        }
         rules.push(
-          word(CCBit.IdentStart, CCBit.IdentCont, {
-            extraContBytes: "-",
-            table: 1,
-            requireTableHit: true,
-            trans: tr.set("arg"),
+          lit(["\\\r\n", "\\\n"], "plain", {
+            trans: isAssign ? g.to(cmd) : undefined,
           }),
-        );
-      }
-      rules.push(
-        patRule(
-          { firstBytes: "tf" },
-          pat.token(
-            pat.seq(
-              pat.choice(pat.lit("true"), pat.lit("false")),
-              pat.choice(pat.atLimit(), pat.look(pat.bytes(BASH_META_SPACE))),
+          lineComment("#", { prevIn: cs.of(" \t\n;") }),
+          string("'", { multiline: true, escape: "none", trans: toArg }),
+          lit('"', "str", { trans: g.push(dstr, { returnTo: isCmd ? arg : m }) }),
+          string("'", {
+            prefix: "$",
+            multiline: true,
+            escape: "backslash",
+            trans: toArg,
+          }),
+          rule(
+            p.seq(
+              p.lit("`").emit("punct"),
+              p
+                .repeat(
+                  p.choice(
+                    p.span(cs.not("`\\"), { min: 1 }),
+                    p.seq("\\", p.char(cs.any)),
+                  ),
+                )
+                .embed("bash"),
+              p.opt(p.lit("`").emit("punct")),
             ),
-            "const",
+            toArg ? { trans: toArg } : undefined,
           ),
-          { boundaryBytes: " \t=" },
-        ),
-        word(CCBit.IdentStart, CCBit.IdentCont, { extraContBytes: "-" }),
-      );
-    }
+          ...bashDollarRules(makeMode, "makeDollar", toArg),
+          ...([true, false] as const).map((stripTabs) =>
+            rule(
+              p.heredoc({
+                open: stripTabs ? "<<-" : "<<",
+                openKind: "oper",
+                stripByte: stripTabs ? "\t" : undefined,
+                delim: (cap) =>
+                  p.seq(
+                    p.opt(p.char(cs.of("'\""))),
+                    p.look(p.char(cs.identStart)),
+                    cap(p.span(cs.not(" \t\n\r'\"\\;|&<>()"), { min: 1, max: 32 })),
+                    p.opt(p.char(cs.of("'\""))),
+                  ),
+                delimKind: "kwd",
+                restOfLine: p.span(cs.not("\n")).embed("bash-args"),
+                bodyKind: "str",
+              }),
+              { trans: g.to(cmd) },
+            ),
+          ),
+          sigil("-", {
+            start: cs.identStart.union("-"),
+            cont: cs.hyphenIdent,
+            prevIn: cs.ws,
+            emit: "prop",
+            trans: toArg,
+          }),
+          lit("-", "oper", { nextIn: BASH_FLAG_START }),
+          sigil("|", { cont: BASH_OPER_CONT, emit: "oper", trans: isInTest ? undefined : g.to(cmd) }),
+          sigil("&", { cont: BASH_OPER_CONT, emit: "oper", trans: isInTest ? undefined : g.to(cmd) }),
+          sigil(">", { cont: BASH_OPER_CONT, emit: "oper", trans: toArg }),
+          sigil("<", { cont: BASH_OPER_CONT, emit: "oper", trans: toArg }),
+          sigil("!", { cont: BASH_OPER_CONT, emit: "oper" }),
+          lit("=", "oper"),
+          lit([";", "{"], "punct", { trans: g.to(cmd) }),
+          lit("[", "punct", { trans: g.to(isCmd ? argInTest : arg) }),
+          lit(["]", ")", "}"], "punct", { trans: g.to(arg) }),
+          lit("(", "punct", { trans: isCmd ? undefined : g.to(arg) }),
+          rule(
+            p.seq(
+              p.span(cs.digit, { min: 1 }).emit("num"),
+              p.notLook(p.char(cs.identCont)),
+            ),
+            { prevIn: cs.of(" \t="), trans: toArg },
+          ),
+          ident({ start: cs.digit, cont: cs.digit, prevIn: cs.of(" \t=") }),
+        );
 
-    return {
-      name: mName,
-      skipSpaces: !isAssign,
-      newlineTrans: tr.set("cmd"),
-      defaultTrans: isCmd ? tr.set("arg") : undefined,
-      rules,
-    };
-  };
+        if (isCmd) {
+          rules.push(
+            sigil(".", { stop: BASH_META_SPACE, emit: "func", trans: g.to(arg) }),
+            sigil("/", { stop: BASH_META_SPACE, emit: "func", trans: g.to(arg) }),
+            rule(
+              p.seq(p.char(cs.identStart), p.span(cs.identCont), p.look("=")).emit("var"),
+              { trans: g.to(assign) },
+            ),
+            rule(
+              p
+                .seq(
+                  p.char(cs.identStart),
+                  p.span(cs.hyphenIdent),
+                  p.char(cs.of("/.")),
+                  p.span(BASH_META_SPACE.invert()),
+                )
+                .emit("func"),
+              { trans: g.to(arg) },
+            ),
+            ident({
+              cont: cs.hyphenIdent,
+              table: bashCmdTable,
+              fallback: "func",
+              wordTrans: cmdWordTrans,
+              trans: g.to(arg),
+            }),
+            lit(["@", "\\"], "plain"),
+          );
+        } else {
+          rules.push(
+            rule(
+              p.seq(p.char(cs.identStart), p.span(cs.identCont), p.look("=")).emit("var"),
+            ),
+          );
+          if (mName === "argExpectIn") {
+            rules.push(
+              ident({
+                cont: cs.hyphenIdent,
+                table: bashInTable,
+                requireTableHit: true,
+                trans: g.to(arg),
+              }),
+            );
+          }
+          rules.push(
+            rule(
+              p
+                .seq(
+                  p.choice("true", "false"),
+                  p.choice(p.atLimit(), p.look(p.char(BASH_META_SPACE))),
+                )
+                .emit("const"),
+              { prevIn: cs.of(" \t=") },
+            ),
+            ident({ cont: cs.hyphenIdent }),
+          );
+        }
 
-  const modes: ModeDef[] = (
-    ["cmd", "assign", "arg", "argExpectIn", "argInTest"] as const
-  ).map(makeCodeMode);
-  modes.push(
-    interpStringMode({
-      name: "dstr",
-      close: '"',
-      multiline: true,
-      extraRules: [nextRuneRule("\\", "esc"), ...bashDollarRules(makeMode)],
-    }),
+        m.skipSpaces(!isAssign)
+          .onNewline(g.to(cmd))
+          .rules(...rules);
+        if (isCmd) m.onDefault(g.to(arg));
+      }
+
+      dstr
+        .defaultKind("str")
+        .onNewline(g.stay())
+        .rules(
+          lit('"', "str", { trans: g.pop() }),
+          nextRune("\\", "esc"),
+          ...bashDollarRules(makeMode, "makeDollar"),
+        );
+
+      if (makeDollar) {
+        makeDollar
+          .onDefault(g.popReconsume())
+          .rules(
+            lit("$-", "var", { trans: g.pop() }),
+            ...bashDollarRules(false, "makeDollar", g.pop()),
+          );
+      }
+    },
   );
-  if (makeMode) {
-    modes.push({
-      name: "makeDollar",
-      defaultTrans: tr.popReconsume(),
-      rules: [
-        lit(["$-"], "var", tr.pop()),
-        ...bashDollarRules(false, tr.pop()),
-      ],
-    });
-  }
-
-  return {
-    name,
-    aliases,
-    extensions,
-    internal,
-    group: "shell",
-    tables: [
-      {
-        groups: [
-          ["kwd", BASH_KEYWORDS],
-          ["func", BASH_FUNCS],
-          ["const", BASH_CONSTS],
-        ],
-      },
-      { groups: [["kwd", "in"]] },
-    ],
-    modes,
-  };
 }
 
-const BASH_LANGS: readonly LangSpec[] = [
+const BASH_LANGS: readonly SyntaxLang[] = [
   buildBashSpec({
     name: "bash",
     aliases: ["sh", "shell", "zsh", "fish", "console"],
     extensions: ["sh", "bash", "zsh", "fish"],
     makeMode: false,
   }),
-  {
+  defineDerivedLang({
     name: "bash-args",
     group: "shell",
     internal: true,
     baseLang: "bash",
     entryMode: "arg",
-    tables: [],
-    modes: [],
-  },
+  }),
   buildBashSpec({
     name: "bash-make",
     internal: true,

@@ -1,6 +1,6 @@
-import { type LangSpec, stylesheetLang } from "../dsl/index.ts";
+import { stylesheetLang, type SyntaxLang } from "../dsl/index.ts";
 
-const lang: LangSpec = stylesheetLang(
+const lang: SyntaxLang = stylesheetLang(
   { name: "css", group: "markup", extensions: ["css"] },
   false,
 );

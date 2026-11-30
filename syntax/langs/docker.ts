@@ -1,110 +1,78 @@
-import {
-  CCBit,
-  type LangSpec,
-  pat,
-  patRule,
-  WS_BYTES,
-} from "../dsl/index.ts";
+import { cs, defineLang, p, rule, words } from "../dsl/index.ts";
 
-const dockerSpec: LangSpec = {
-  name: "docker",
-  aliases: ["dockerfile"],
-  group: "shell",
-  filenames: ["dockerfile"],
-  tables: [
-    { foldCase: true, groups: [["kwd", "run cmd entrypoint"]] },
-    {
-      foldCase: true,
-      groups: [
-        [
-          "kwd",
-          "add arg copy env expose from healthcheck label maintainer onbuild shell stopsignal user volume workdir",
-        ],
-      ],
-    },
-  ],
-  modes: [
-    {
-      name: "root",
-      rules: [
-        patRule(
-          { allNonNl: true },
-          pat.seq(
-            pat.lineContLimit("\\"),
-            pat.spanBytes(WS_BYTES),
-            pat.choice(
-              pat.token(pat.seq(pat.lit("#"), pat.skipToLimit()), "cmnt", true),
-              pat.seq(
-                pat.token(
-                  pat.seq(
-                    pat.lit("from", true),
-                    pat.notLook(pat.cls(CCBit.IdentCont)),
-                  ),
-                  "kwd",
-                ),
-                pat.spanBytes(WS_BYTES),
-                pat.choice(
-                  pat.seq(
-                    pat.embed(
-                      pat.repeat(
-                        pat.seq(
-                          pat.notLook(
-                            pat.seq(
-                              pat.spanBytes(WS_BYTES, 1),
-                              pat.lit("as", true),
-                              pat.spanBytes(WS_BYTES, 1),
+const bashCmds = words({ foldCase: true, kwd: "run cmd entrypoint" });
+const argCmds = words({
+  foldCase: true,
+  kwd: "add arg copy env expose from healthcheck label maintainer onbuild shell stopsignal user volume workdir",
+});
+
+export default defineLang(
+  {
+    name: "docker",
+    aliases: ["dockerfile"],
+    group: "shell",
+    filenames: ["dockerfile"],
+  },
+  (g) => {
+    const cmdWord = p.span(cs.identCont, { min: 1 });
+    g.mode("root").rules(
+      rule(
+        p.seq(
+          p.notLook("\n"),
+          p.lineCont(
+            "\\",
+            p.seq(
+              p.span(cs.ws),
+              p.choice(
+                p.seq("#", p.toLimit()).emit("cmnt", { todo: true }),
+                p.seq(
+                  p.seq(p.litFold("from"), p.notLook(p.char(cs.identCont))).emit("kwd"),
+                  p.span(cs.ws),
+                  p.choice(
+                    p.seq(
+                      p
+                        .repeat(
+                          p.seq(
+                            p.notLook(
+                              p.seq(
+                                p.span(cs.ws, { min: 1 }),
+                                p.litFold("as"),
+                                p.span(cs.ws, { min: 1 }),
+                              ),
                             ),
+                            p.char(cs.not("\n#")),
                           ),
-                          pat.notCls("\n#"),
-                        ),
-                        1,
-                      ),
-                      { direct: "bash-args" },
+                          1,
+                        )
+                        .embed("bash-args"),
+                      p.span(cs.ws, { min: 1 }),
+                      p.litFold("as").emit("kwd"),
+                      p.span(cs.ws, { min: 1 }),
+                      p.span(cs.not(" \t#\n\r"), { min: 1 }).emit("type"),
+                      p.span(cs.ws),
+                      p.opt(p.seq("#", p.toLimit()).emit("cmnt", { todo: true })),
+                      p.toLimit(),
                     ),
-                    pat.spanBytes(WS_BYTES, 1),
-                    pat.token(pat.lit("as", true), "kwd"),
-                    pat.spanBytes(WS_BYTES, 1),
-                    pat.token(pat.spanNot(" \t#\n\r", 1), "type"),
-                    pat.spanBytes(WS_BYTES),
-                    pat.opt(
-                      pat.token(
-                        pat.seq(pat.lit("#"), pat.skipToLimit()),
-                        "cmnt",
-                        true,
-                      ),
-                    ),
-                    pat.skipToLimit(),
-                  ),
-                  pat.embed(pat.skipToLimit(), { direct: "bash-args" }),
-                ),
-              ),
-              pat.seq(
-                pat.mark("cmdStart"),
-                pat.span(CCBit.IdentCont, undefined, 1),
-                pat.mark("cmdEnd"),
-                pat.choice(
-                  pat.seq(
-                    pat.tableHas(0, "cmdStart", "cmdEnd"),
-                    pat.emit("cmdStart", "cmdEnd", "kwd"),
-                    pat.spanBytes(WS_BYTES),
-                    pat.embed(pat.skipToLimit(), { direct: "bash" }),
-                  ),
-                  pat.seq(
-                    pat.tableHas(1, "cmdStart", "cmdEnd"),
-                    pat.emit("cmdStart", "cmdEnd", "kwd"),
-                    pat.spanBytes(WS_BYTES),
-                    pat.embed(pat.skipToLimit(), { direct: "bash-args" }),
+                    p.toLimit().embed("bash-args"),
                   ),
                 ),
+                p.seq(
+                  cmdWord.inTable(bashCmds).emit("kwd"),
+                  p.span(cs.ws),
+                  p.toLimit().embed("bash"),
+                ),
+                p.seq(
+                  cmdWord.inTable(argCmds).emit("kwd"),
+                  p.span(cs.ws),
+                  p.toLimit().embed("bash-args"),
+                ),
+                p.toLimit(),
               ),
-              pat.skipToLimit(),
             ),
           ),
-          { atLineStart: true },
         ),
-      ],
-    },
-  ],
-};
-
-export default dockerSpec;
+        { atLineStart: true },
+      ),
+    );
+  },
+);

@@ -1,132 +1,98 @@
 import {
-  CCBit,
-  type LangSpec,
+  cs,
+  defineLang,
+  ident,
   lit,
-  pat,
-  type PatNode,
-  patRule,
-  prefixed,
-  quoted,
-  word,
+  p,
+  rule,
+  sigil,
+  string,
+  words,
 } from "../dsl/index.ts";
 
-const LOG_URL_STOP = " \t\n\r\"'<>)]},";
+const LOG_URL_STOP = cs.of(" \t\n\r\"'<>)]},");
 const LOG_UNITS = ["ms", "us", "ns", "kb", "mb", "gb", "s", "m", "h"];
 
-const twoDigits: PatNode = pat.seq(pat.cls(CCBit.Digit), pat.cls(CCBit.Digit));
-const logTimePat: PatNode = pat.seq(
+const logTable = words({
+  foldCase: true,
+  err: "error err fatal panic crit critical alert emerg fail failed",
+  const: "warn warning deprecated true false null nil",
+  ins: "info ok success passed",
+  cmnt: "debug trace verbose",
+});
+
+const twoDigits = p.seq(p.char(cs.digit), p.char(cs.digit));
+const logTimePat = p.seq(
   twoDigits,
-  pat.lit(":"),
+  ":",
   twoDigits,
-  pat.lit(":"),
+  ":",
   twoDigits,
-  pat.notLook(pat.cls(CCBit.Digit, ":")),
-  pat.opt(pat.seq(pat.lit("."), pat.span(CCBit.Digit, undefined, 1))),
+  p.notLook(p.char(cs.digit.union(":"))),
+  p.opt(p.seq(".", p.span(cs.digit, { min: 1 }))),
 );
-const logTimestampPat: PatNode = pat.token(
-  pat.choice(
-    pat.seq(
+
+const logTimestampPat = p
+  .choice(
+    p.seq(
       twoDigits,
       twoDigits,
-      pat.lit("-"),
+      "-",
       twoDigits,
-      pat.lit("-"),
+      "-",
       twoDigits,
-      pat.notLook(pat.cls(CCBit.Digit, "-")),
-      pat.opt(
-        pat.seq(
-          pat.bytes("T "),
+      p.notLook(p.char(cs.digit.union("-"))),
+      p.opt(
+        p.seq(
+          p.char(cs.of("T ")),
           logTimePat,
-          pat.opt(
-            pat.choice(
-              pat.lit("Z"),
-              pat.seq(pat.bytes("+-"), twoDigits, pat.lit(":"), twoDigits),
-            ),
+          p.opt(
+            p.choice("Z", p.seq(p.char(cs.of("+-")), twoDigits, ":", twoDigits)),
           ),
         ),
       ),
     ),
     logTimePat,
-  ),
-  "cmnt",
-);
+  )
+  .emit("cmnt");
 
-const logNumberPat: PatNode = pat.token(
-  pat.choice(
-    pat.seq(pat.look(pat.lit("0x", true)), pat.stdNum()),
-    pat.seq(
-      pat.span(CCBit.Digit, undefined, 1),
-      pat.repeat(pat.seq(pat.bytes(".:"), pat.span(CCBit.Digit, undefined, 1))),
-      pat.opt(
-        pat.choice(
-          pat.lit("%"),
-          pat.seq(
-            pat.choice(...LOG_UNITS.map((u) => pat.lit(u))),
-            pat.notLook(pat.cls(CCBit.IdentCont)),
-          ),
+const logNumberPat = p
+  .choice(
+    p.seq(p.look(p.litFold("0x")), p.stdNum()),
+    p.seq(
+      p.span(cs.digit, { min: 1 }),
+      p.repeat(p.seq(p.char(cs.of(".:")), p.span(cs.digit, { min: 1 }))),
+      p.opt(
+        p.choice(
+          "%",
+          p.seq(p.choice(...LOG_UNITS), p.notLook(p.char(cs.identCont))),
         ),
       ),
     ),
-  ),
-  "num",
+  )
+  .emit("num");
+
+export default defineLang(
+  {
+    name: "log",
+    aliases: ["logs"],
+    group: "shell",
+    extensions: ["log"],
+  },
+  (g) => {
+    const logWordCont = cs.identCont.union(".-");
+    g.mode("root").rules(
+      sigil("http://", { stop: LOG_URL_STOP, emit: "str" }),
+      sigil("https://", { stop: LOG_URL_STOP, emit: "str" }),
+      string('"', { escape: "backslash" }),
+      string("'", { escape: "backslash" }),
+      rule(logTimestampPat, { prevNot: cs.digit }),
+      rule(logNumberPat),
+      rule(p.seq(p.char(cs.identStart), p.span(logWordCont), p.look("=")).emit("prop")),
+      ident({ cont: logWordCont, table: logTable, requireTableHit: true }),
+      ident({ table: logTable }),
+      lit(["[", "]", "(", ")", "{", "}", ",", ";", ":"], "punct"),
+      lit(["=", "-", ">"], "oper"),
+    );
+  },
 );
-
-const logSpec: LangSpec = {
-  name: "log",
-  aliases: ["logs"],
-  group: "shell",
-  extensions: ["log"],
-  tables: [
-    {
-      foldCase: true,
-      groups: [
-        ["err", "error err fatal panic crit critical alert emerg fail failed"],
-        ["const", "warn warning deprecated true false null nil"],
-        ["ins", "info ok success passed"],
-        ["cmnt", "debug trace verbose"],
-      ],
-    },
-  ],
-  modes: [
-    {
-      name: "root",
-      rules: [
-        prefixed("h", 0, 0, {
-          prefix: "http://",
-          stopBytes: LOG_URL_STOP,
-          emit: "str",
-        }),
-        prefixed("h", 0, 0, {
-          prefix: "https://",
-          stopBytes: LOG_URL_STOP,
-          emit: "str",
-        }),
-        quoted('"', { emit: "str", escapes: true }),
-        quoted("'", { emit: "str", escapes: true }),
-        patRule({ firstCC: CCBit.Digit }, logTimestampPat, { prevNot: CCBit.Digit }),
-        patRule({ firstCC: CCBit.Digit }, logNumberPat),
-        patRule(
-          { firstCC: CCBit.IdentStart },
-          pat.token(
-            pat.seq(
-              pat.cls(CCBit.IdentStart),
-              pat.span(CCBit.IdentCont, ".-"),
-              pat.look(pat.lit("=")),
-            ),
-            "prop",
-          ),
-        ),
-        word(CCBit.IdentStart, CCBit.IdentCont, {
-          extraContBytes: ".-",
-          table: 0,
-          requireTableHit: true,
-        }),
-        word(CCBit.IdentStart, CCBit.IdentCont, { table: 0 }),
-        lit(["[", "]", "(", ")", "{", "}", ",", ";", ":"], "punct"),
-        lit(["=", "-", ">"], "oper"),
-      ],
-    },
-  ],
-};
-
-export default logSpec;

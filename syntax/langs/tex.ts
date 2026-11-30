@@ -8,7 +8,7 @@ import {
   prefixAlpha,
   SIMPLE_FLOAT_PAT,
   tr,
-} from "../dsl/index.ts";
+} from "../dsl/compat-index.ts";
 
 const texMathShared = [
   commentEol(["%"], { emitTodo: true }),

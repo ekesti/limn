@@ -7,7 +7,7 @@ import {
   quoted,
   type RuleDef,
   tr,
-} from "../dsl/index.ts";
+} from "../dsl/compat-index.ts";
 
 const CS_EXTRA_RULES: readonly RuleDef[] = [
   lit(['$@"', '@$"'], "str", tr.push("csInterpRaw")),

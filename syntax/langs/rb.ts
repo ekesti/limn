@@ -18,7 +18,7 @@ import {
   type TransSpec,
   typeExpectMode,
   type WordTransDef,
-} from "../dsl/index.ts";
+} from "../dsl/compat-index.ts";
 
 const RUBY_EXPR_KWDS = [
   "return",

@@ -1,11 +1,12 @@
-import type { LangSpec } from "../dsl/index.ts";
+import { defineLang } from "../dsl/index.ts";
 
-const plainSpec: LangSpec = {
-  name: "plain",
-  aliases: ["text", "txt"],
-  group: "shell",
-  tables: [],
-  modes: [{ name: "root", rules: [] }],
-};
-
-export default plainSpec;
+export default defineLang(
+  {
+    name: "plain",
+    aliases: ["text", "txt"],
+    group: "shell",
+  },
+  (g) => {
+    g.mode("root");
+  },
+);

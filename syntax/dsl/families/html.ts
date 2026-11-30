@@ -1,21 +1,22 @@
+import { cs } from "../charset.ts";
 import {
-  CCBit,
-  commentBlock,
-  type LangSpec,
+  barewordRule,
+  blockComment,
+  defineLang,
+  ident,
   lit,
-  type ModeDef,
-  patRule,
-  quoted,
-  type RuleDef,
-  tr,
-  type TransSpec,
-  word,
-} from "../compat.ts";
-import { ASCII_LOWER, ASCII_UPPER, pat } from "../pat.ts";
-import { bareword, prefixed } from "../rules.ts";
+  rule,
+  sigil,
+  string,
+  type SyntaxLang,
+  type SyntaxRule,
+  type Trans,
+} from "../lang.ts";
+import { p } from "../pattern.ts";
 
-const MARKUP_NAME_START = ASCII_UPPER + ASCII_LOWER + "_";
-const ATTR_STOP = " \t\n\r=>/{";
+const MARKUP_NAME_START = cs.alpha.union("_");
+const TAG_CONT = cs.identCont.union("-:.");
+const ATTR_STOP = cs.of(" \t\n\r=>/{");
 const DIRECTIVE_PREFIXES = [
   "v-",
   "on:",
@@ -25,7 +26,7 @@ const DIRECTIVE_PREFIXES = [
   "client:",
   "set:",
   "is:",
-];
+] as const;
 
 export interface MarkupLangOpts {
   readonly name: string;
@@ -41,7 +42,7 @@ export interface MarkupLangOpts {
   readonly directives?: boolean;
 }
 
-export function markupLang(opts: MarkupLangOpts): LangSpec {
+export function markupLang(opts: MarkupLangOpts): SyntaxLang {
   const {
     name,
     aliases,
@@ -56,332 +57,254 @@ export function markupLang(opts: MarkupLangOpts): LangSpec {
     directives = false,
   } = opts;
 
-  const braceEmbedRule = (sveltePrefix: boolean, trans?: TransSpec): RuleDef =>
-    patRule(
-      { firstBytes: "{" },
-      pat.seq(
-        pat.token(pat.lit("{"), "punct"),
-        ...(sveltePrefix
-          ? [
-              pat.opt(
-                pat.token(
-                  pat.seq(pat.bytes("#:/@"), pat.span(CCBit.IdentCont)),
-                  "kwd",
-                ),
-              ),
-            ]
-          : []),
-        pat.mark("bodyStart"),
-        pat.balanced("{", "}", {
-          innerEnd: "bodyEnd",
-          outerEnd: "closeEnd",
-          quotes: true,
-        }),
-        pat.embedLookup("bodyStart", "bodyEnd", braceExprLang),
-        pat.emit("bodyEnd", "closeEnd", "punct"),
-      ),
-      trans ? { trans } : undefined,
-    );
+  return defineLang(
+    { name, aliases, group: "markup", extensions },
+    (g) => {
+      const root = g.mode("root");
+      const closeTagName = g.mode("closeTagName");
+      const openTagName = g.mode("openTagName");
+      const tagAttrs = g.mode("tagAttrs");
+      const attrEq = g.mode("attrEq");
+      const attrVal = g.mode("attrVal");
+      const cdata = xmlMode ? g.mode("cdata") : undefined;
+      const scriptTag = htmlMode ? g.mode("scriptTag") : undefined;
+      const styleTag = htmlMode ? g.mode("styleTag") : undefined;
 
-  const rootRules: RuleDef[] = [];
-  if (frontmatter) {
-    rootRules.push(
-      patRule(
-        { firstBytes: "-" },
-        pat.seq(
-          pat.atByte0(),
-          pat.token(pat.lit("---"), "section"),
-          pat.choice(pat.atLimit(), pat.look(pat.bytes("\r\n"))),
-          pat.opt(pat.lit("\r")),
-          pat.opt(pat.lit("\n")),
-          pat.mark("bodyStart"),
-          pat.until("\n---", "bodyEnd"),
-          pat.choice(
-            pat.seq(
-              pat.lit("\n"),
-              pat.mark("bodyEnd"),
-              pat.token(pat.lit("---"), "section"),
-              pat.embedLookup("bodyStart", "bodyEnd", "ts"),
-            ),
-            pat.embedLookup("bodyStart", "bodyEnd", "ts"),
+      const braceEmbedRule = (sveltePrefix: boolean, tr?: Trans): SyntaxRule =>
+        rule(
+          p.seq(
+            p.lit("{").emit("punct"),
+            ...(sveltePrefix
+              ? [p.opt(p.seq(p.char(cs.of("#:/@")), p.span(cs.identCont)).emit("kwd"))]
+              : []),
+            p.balanced("{", "}", {
+              quotes: true,
+              body: { embedLookup: braceExprLang },
+              closeKind: "punct",
+            }),
           ),
-        ),
-      ),
-    );
-  }
-  if (mustacheJS) {
-    rootRules.push(
-      patRule(
-        { firstBytes: "{" },
-        pat.seq(
-          pat.token(pat.lit("{{"), "punct"),
-          pat.mark("bodyStart"),
-          pat.until("}}", "bodyEnd", { fallbackStop: "</" }),
-          pat.embedLookup("bodyStart", "bodyEnd", "js"),
-          pat.opt(pat.token(pat.lit("}}"), "punct")),
-        ),
-      ),
-    );
-  }
-  if (braceExprJS) {
-    rootRules.push(braceEmbedRule(svelteBlocks));
-  }
-  rootRules.push(
-    prefixed("&", 0, CCBit.IdentCont, {
-      extraContBytes: "#",
-      closeByte: 0x3b,
-      maxLen: 12,
-      requireNonEmptyBody: true,
-      emit: "esc",
-    }),
-    commentBlock("<!--", "-->", { emitTodo: true }),
-  );
-  if (xmlMode) {
-    rootRules.push(lit(["<![CDATA["], "kwd", tr.push("cdata")));
-  }
-  rootRules.push(
-    patRule(
-      { firstBytes: "<" },
-      pat.token(
-        pat.seq(pat.lit("<!"), pat.spanNot(">"), pat.opt(pat.lit(">"))),
-        "section",
-      ),
-    ),
-    patRule(
-      { firstBytes: "<" },
-      pat.token(
-        pat.seq(pat.lit("<?"), pat.spanNot(">"), pat.opt(pat.lit(">"))),
-        "section",
-      ),
-    ),
-    lit(["</"], "punct", tr.push("closeTagName"), {
-      nextBytes: MARKUP_NAME_START,
-    }),
-    lit(["<"], "punct", tr.push("openTagName"), {
-      nextBytes: MARKUP_NAME_START,
-    }),
-  );
+          tr ? { trans: tr } : undefined,
+        );
 
-  const attrRules: RuleDef[] = [];
-  if (braceExprJS) {
-    attrRules.push(braceEmbedRule(false));
-  }
-  if (directives) {
-    for (const dp of DIRECTIVE_PREFIXES) {
-      attrRules.push(
-        prefixed(dp[0]!, 0, 0, {
-          prefix: dp,
-          stopBytes: ATTR_STOP,
-          emit: "kwd",
-          trans: tr.push("attrEq"),
+      const rootRules: SyntaxRule[] = [];
+      if (frontmatter) {
+        rootRules.push(
+          rule(
+            p.seq(
+              p.atStart(),
+              p.lit("---").emit("section"),
+              p.choice(p.atLimit(), p.look(p.char(cs.of("\r\n")))),
+              p.opt("\r"),
+              p.opt("\n"),
+              p.until("\n---", { body: { embedLookup: "ts" } }),
+              p.opt(p.seq("\n", p.lit("---").emit("section"))),
+            ),
+          ),
+        );
+      }
+      if (mustacheJS) {
+        rootRules.push(
+          rule(
+            p.seq(
+              p.lit("{{").emit("punct"),
+              p.until("}}", { fallbackStop: "</", body: { embedLookup: "js" } }),
+              p.opt(p.lit("}}").emit("punct")),
+            ),
+          ),
+        );
+      }
+      if (braceExprJS) {
+        rootRules.push(braceEmbedRule(svelteBlocks));
+      }
+      rootRules.push(
+        sigil("&", {
+          cont: cs.identCont.union("#"),
+          close: ";",
+          maxLen: 12,
+          requireBody: true,
+          emit: "esc",
+        }),
+        blockComment("<!--", "-->"),
+      );
+      if (cdata) {
+        rootRules.push(lit("<![CDATA[", "kwd", { trans: g.push(cdata) }));
+      }
+      rootRules.push(
+        rule(p.seq("<!", p.span(cs.not(">")), p.opt(">")).emit("section")),
+        rule(p.seq("<?", p.span(cs.not(">")), p.opt(">")).emit("section")),
+        lit("</", "punct", {
+          nextIn: MARKUP_NAME_START,
+          trans: g.push(closeTagName),
+        }),
+        lit("<", "punct", {
+          nextIn: MARKUP_NAME_START,
+          trans: g.push(openTagName),
         }),
       );
-    }
-    for (const ch of [":", "@", "#"]) {
+      root.rules(...rootRules);
+
+      const attrRules: SyntaxRule[] = [];
+      if (braceExprJS) attrRules.push(braceEmbedRule(false));
+      if (directives) {
+        for (const dp of DIRECTIVE_PREFIXES) {
+          attrRules.push(
+            sigil(dp, { stop: ATTR_STOP, emit: "kwd", trans: g.push(attrEq) }),
+          );
+        }
+        for (const ch of [":", "@", "#"]) {
+          attrRules.push(
+            sigil(ch, { stop: ATTR_STOP, emit: "kwd", trans: g.push(attrEq) }),
+          );
+        }
+      }
       attrRules.push(
-        prefixed(ch, 0, 0, {
-          stopBytes: ATTR_STOP,
-          emit: "kwd",
-          trans: tr.push("attrEq"),
-        }),
+        barewordRule(ATTR_STOP, { fallback: "prop", trans: g.push(attrEq) }),
       );
-    }
-  }
-  attrRules.push(
-    bareword(ATTR_STOP, {
-      fallbackKind: "prop",
-      trans: tr.push("attrEq"),
-    }),
-  );
 
-  const attrValRules: RuleDef[] = [
-    quoted('"', { emit: "str", multiline: true, trans: tr.pop() }),
-    quoted("'", { emit: "str", multiline: true, trans: tr.pop() }),
-  ];
-  if (braceExprJS || directives) {
-    attrValRules.push(braceEmbedRule(false, tr.pop()));
-  }
-  attrValRules.push(
-    bareword(" \t\n>", {
-      fallbackKind: "str",
-      trans: tr.pop(),
-    }),
-  );
-
-  const modes: ModeDef[] = [
-    { name: "root", rules: rootRules },
-    {
-      name: "closeTagName",
-      defaultTrans: tr.popReconsume(),
-      rules: [
+      closeTagName.onDefault(g.popReconsume()).rules(
         ...(htmlMode
           ? [
-              lit(["script", "style"], "kwd", tr.set("tagAttrs"), {
-                caseInsensitive: true,
-                nextBytes: " \t\n\r>",
+              lit(["script", "style"], "kwd", {
+                foldCase: true,
+                nextIn: cs.of(" \t\n\r>"),
+                trans: g.to(tagAttrs),
               }),
             ]
           : []),
-        word(0, CCBit.IdentCont, {
-          extraStartBytes: ASCII_UPPER,
-          extraContBytes: "-:.",
-          fallbackKind: "type",
-          trans: tr.set("tagAttrs"),
+        ident({
+          start: cs.upper,
+          cont: TAG_CONT,
+          fallback: "type",
+          trans: g.to(tagAttrs),
         }),
-        word(CCBit.Under, CCBit.IdentCont, {
-          extraStartBytes: ASCII_LOWER,
-          extraContBytes: "-:.",
-          fallbackKind: "kwd",
-          trans: tr.set("tagAttrs"),
+        ident({
+          start: cs.lower.union("_"),
+          cont: TAG_CONT,
+          fallback: "kwd",
+          trans: g.to(tagAttrs),
         }),
-      ],
-    },
-    {
-      name: "openTagName",
-      defaultTrans: tr.popReconsume(),
-      rules: [
-        ...(htmlMode
+      );
+
+      openTagName.onDefault(g.popReconsume()).rules(
+        ...(htmlMode && scriptTag && styleTag
           ? [
-              lit(["script"], "kwd", tr.set("scriptTag"), {
-                caseInsensitive: true,
-                nextBytes: " \t\n\r/>",
+              lit("script", "kwd", {
+                foldCase: true,
+                nextIn: cs.of(" \t\n\r/>"),
+                trans: g.to(scriptTag),
               }),
-              lit(["style"], "kwd", tr.set("styleTag"), {
-                caseInsensitive: true,
-                nextBytes: " \t\n\r/>",
+              lit("style", "kwd", {
+                foldCase: true,
+                nextIn: cs.of(" \t\n\r/>"),
+                trans: g.to(styleTag),
               }),
             ]
           : []),
-        word(0, CCBit.IdentCont, {
-          extraStartBytes: ASCII_UPPER,
-          extraContBytes: "-:.",
-          fallbackKind: "type",
-          trans: tr.set("tagAttrs"),
+        ident({
+          start: cs.upper,
+          cont: TAG_CONT,
+          fallback: "type",
+          trans: g.to(tagAttrs),
         }),
-        word(CCBit.Under, CCBit.IdentCont, {
-          extraStartBytes: ASCII_LOWER,
-          extraContBytes: "-:.",
-          fallbackKind: "kwd",
-          trans: tr.set("tagAttrs"),
+        ident({
+          start: cs.lower.union("_"),
+          cont: TAG_CONT,
+          fallback: "kwd",
+          trans: g.to(tagAttrs),
         }),
-      ],
-    },
-    {
-      name: "tagAttrs",
-      skipSpaces: true,
-      rules: [lit(["/>", ">"], "punct", tr.pop()), ...attrRules],
-    },
-    {
-      name: "attrEq",
-      skipSpaces: true,
-      defaultTrans: tr.popReconsume(),
-      rules: [lit(["="], "oper", tr.set("attrVal"))],
-    },
-    {
-      name: "attrVal",
-      skipSpaces: true,
-      defaultTrans: tr.popReconsume(),
-      rules: attrValRules,
-    },
-  ];
-
-  if (xmlMode) {
-    modes.push({
-      name: "cdata",
-      rules: [lit(["]]>"], "kwd", tr.pop())],
-    });
-  }
-
-  if (htmlMode) {
-    const tagBodyEmbed = (closeTag: string, targetLookup: string): RuleDef =>
-      patRule(
-        { firstBytes: ">" },
-        pat.seq(
-          pat.token(pat.lit(">"), "punct"),
-          pat.mark("bodyStart"),
-          pat.until(closeTag, "bodyEnd", { fold: true, tagBoundary: true }),
-          pat.embedLookup("bodyStart", "bodyEnd", targetLookup),
-        ),
-        { trans: tr.pop() },
       );
 
-    const embedTagModes = (
-      prefix: string,
-      closeTag: string,
-      defaultLang: string,
-      altLits: readonly string[],
-      altLang: string,
-    ): ModeDef[] => {
-      const base = `${prefix}Tag`;
-      const eq = `${prefix}LangEq`;
-      const val = `${prefix}LangVal`;
-      const alt = `${prefix}TagAlt`;
-      return [
-        {
-          name: base,
-          skipSpaces: true,
-          rules: [
-            lit(["/>"], "punct", tr.pop()),
+      tagAttrs
+        .skipSpaces()
+        .rules(lit(["/>", ">"], "punct", { trans: g.pop() }), ...attrRules);
+
+      attrEq
+        .skipSpaces()
+        .onDefault(g.popReconsume())
+        .rules(lit("=", "oper", { trans: g.to(attrVal) }));
+
+      attrVal.skipSpaces().onDefault(g.popReconsume()).rules(
+        string('"', { escape: "backslash-skip", multiline: true, trans: g.pop() }),
+        string("'", { escape: "backslash-skip", multiline: true, trans: g.pop() }),
+        ...(braceExprJS || directives ? [braceEmbedRule(false, g.pop())] : []),
+        barewordRule(cs.of(" \t\n>"), { fallback: "str", trans: g.pop() }),
+      );
+
+      if (cdata) {
+        cdata.rules(lit("]]>", "kwd", { trans: g.pop() }));
+      }
+
+      if (htmlMode && scriptTag && styleTag) {
+        const tagBodyEmbed = (closeTag: string, targetLookup: string): SyntaxRule =>
+          rule(
+            p.seq(
+              p.lit(">").emit("punct"),
+              p.until(closeTag, {
+                fold: true,
+                tagBoundary: true,
+                body: { embedLookup: targetLookup },
+              }),
+            ),
+            { trans: g.pop() },
+          );
+
+        const buildEmbedTag = (
+          base: typeof scriptTag,
+          prefix: string,
+          closeTag: string,
+          defaultLang: string,
+          altLits: readonly string[],
+          altLang: string,
+        ) => {
+          const eq = g.mode(`${prefix}LangEq`);
+          const val = g.mode(`${prefix}LangVal`);
+          const alt = g.mode(`${prefix}TagAlt`);
+
+          base.skipSpaces().rules(
+            lit("/>", "punct", { trans: g.pop() }),
             tagBodyEmbed(closeTag, defaultLang),
-            lit(["lang"], "prop", tr.set(eq), {
-              caseInsensitive: true,
-              nextBytes: " \t\n\r=",
+            lit("lang", "prop", {
+              foldCase: true,
+              nextIn: cs.of(" \t\n\r="),
+              trans: g.to(eq),
             }),
             ...attrRules,
-          ],
-        },
-        {
-          name: eq,
-          skipSpaces: true,
-          defaultTrans: tr.setReconsume(base),
-          rules: [lit(["="], "oper", tr.set(val))],
-        },
-        {
-          name: val,
-          skipSpaces: true,
-          defaultTrans: tr.setReconsume(base),
-          rules: [
-            lit(altLits, "str", tr.set(alt), { caseInsensitive: true }),
-            quoted('"', { emit: "str", trans: tr.set(base) }),
-            quoted("'", { emit: "str", trans: tr.set(base) }),
-          ],
-        },
-        {
-          name: alt,
-          skipSpaces: true,
-          rules: [
-            lit(["/>"], "punct", tr.pop()),
+          );
+          eq.skipSpaces()
+            .onDefault(g.toReconsume(base))
+            .rules(lit("=", "oper", { trans: g.to(val) }));
+          val
+            .skipSpaces()
+            .onDefault(g.toReconsume(base))
+            .rules(
+              lit(altLits, "str", { foldCase: true, trans: g.to(alt) }),
+              string('"', { escape: "backslash-skip", trans: g.to(base) }),
+              string("'", { escape: "backslash-skip", trans: g.to(base) }),
+            );
+          alt.skipSpaces().rules(
+            lit("/>", "punct", { trans: g.pop() }),
             tagBodyEmbed(closeTag, altLang),
             ...attrRules,
-          ],
-        },
-      ];
-    };
+          );
+        };
 
-    modes.push(
-      ...embedTagModes(
-        "script",
-        "</script",
-        "js",
-        ['"ts"', "'ts'", '"typescript"', "'typescript'", '"tsx"', "'tsx'"],
-        "ts",
-      ),
-      ...embedTagModes(
-        "style",
-        "</style",
-        "css",
-        ['"scss"', "'scss'", '"sass"', "'sass'", '"less"', "'less'"],
-        "scss",
-      ),
-    );
-  }
-
-  return {
-    name,
-    aliases,
-    group: "markup",
-    extensions,
-    tables: [],
-    modes,
-  };
+        buildEmbedTag(
+          scriptTag,
+          "script",
+          "</script",
+          "js",
+          ['"ts"', "'ts'", '"typescript"', "'typescript'", '"tsx"', "'tsx'"],
+          "ts",
+        );
+        buildEmbedTag(
+          styleTag,
+          "style",
+          "</style",
+          "css",
+          ['"scss"', "'scss'", '"sass"', "'sass'", '"less"', "'less'"],
+          "scss",
+        );
+      }
+    },
+  );
 }

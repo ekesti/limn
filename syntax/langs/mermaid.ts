@@ -8,7 +8,7 @@ import {
   patRule,
   quoted,
   tr,
-} from "../dsl/index.ts";
+} from "../dsl/compat-index.ts";
 
 const mermaidShared = [
   commentEol(["%%"], { emitTodo: true }),

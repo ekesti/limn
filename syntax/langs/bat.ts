@@ -1,200 +1,155 @@
 import {
-  ALNUM_BYTES,
-  ALPHA_BYTES,
-  CCBit,
-  commentEol,
-  identWord,
-  type LangSpec,
+  cs,
+  defineLang,
+  ident,
+  lineComment,
   lit,
-  numberRule,
-  pat,
-  patRule,
-  prefixed,
-  prefixIdent,
-  quoted,
-  tr,
-  type TransSpec,
+  number,
+  p,
+  rule,
+  sigil,
+  sigilIdent,
+  string,
+  type Trans,
+  words,
 } from "../dsl/index.ts";
 
-const batCommon = (
-  clearEchoCmd: TransSpec,
-  atTrans: TransSpec,
-  lparenTrans: TransSpec,
-  punctTrans: TransSpec,
-) =>
-  [
-    commentEol(["::"], {
-      atLineStart: true,
-      emitTodo: true,
-      trans: tr.set("arg"),
-    }),
-    prefixed(":", CCBit.NonSpace, CCBit.NonSpace, {
-      atLineStart: true,
-      emit: "section",
-      trans: tr.set("arg"),
-    }),
-    patRule(
-      { firstBytes: "rR" },
-      pat.token(
-        pat.seq(pat.lit("rem", true), pat.spaceOrEof(), pat.spanNot("\n")),
-        "cmnt",
-        { todo: true },
-      ),
-      { atLineStart: true, trans: tr.set("arg") },
-    ),
-    quoted('"', { raw: true, multiline: false, emit: "str", trans: clearEchoCmd }),
-    patRule(
-      { firstBytes: "%" },
-      pat.token(
-        pat.seq(
-          pat.lit("%"),
-          pat.choice(
-            pat.seq(pat.lit("%"), pat.bytes(ALPHA_BYTES)),
-            pat.seq(pat.lit("~"), pat.spanBytes(ALNUM_BYTES, 1)),
-            pat.cls(CCBit.Digit, "*"),
-            pat.seq(pat.cls(CCBit.IdentStart), pat.span(CCBit.IdentCont), pat.lit("%")),
-          ),
-        ),
-        "var",
-      ),
-      { trans: clearEchoCmd },
-    ),
-    lit(["%"], undefined, clearEchoCmd),
-    prefixIdent("!", {
-      closeByte: "!".charCodeAt(0),
-      emit: "var",
-      trans: clearEchoCmd,
-    }),
-    lit(["!"], undefined, clearEchoCmd),
-    numberRule({ trans: clearEchoCmd }),
-    lit(["&", "|"], "oper", tr.set("cmd")),
-    lit(["@"], "oper", atTrans),
-    lit([">", "<", "="], "oper", clearEchoCmd),
-    lit(["("], "punct", lparenTrans),
-    lit([")"], "punct", clearEchoCmd),
-    lit([".", ","], "punct", punctTrans),
-  ] as const;
+const batCmds = words({
+  foldCase: true,
+  kwd: "echo if for else call start set setlocal endlocal goto exit shift rem",
+});
+const batOnOff = words({ foldCase: true, kwd: "on off" });
+const batIfKwds = words({
+  foldCase: true,
+  kwd: "not exist defined errorlevel equ neq lss leq gtr geq",
+});
+const batIn = words({ foldCase: true, kwd: "in" });
+const batDo = words({ foldCase: true, kwd: "do" });
 
-const batSpec: LangSpec = {
-  name: "bat",
-  aliases: ["cmd", "batch"],
-  group: "shell",
-  extensions: ["bat", "cmd"],
-  tables: [
-    {
-      foldCase: true,
-      groups: [
-        [
-          "kwd",
-          "echo if for else call start set setlocal endlocal goto exit shift rem",
-        ],
-      ],
-    },
-    { foldCase: true, groups: [["kwd", "on off"]] },
-    {
-      foldCase: true,
-      groups: [
-        ["kwd", "not exist defined errorlevel equ neq lss leq gtr geq"],
-      ],
-    },
-    { foldCase: true, groups: [["kwd", "in"]] },
-    { foldCase: true, groups: [["kwd", "do"]] },
-  ],
-  modes: [
-    {
-      name: "cmd",
-      skipSpaces: true,
-      newlineTrans: tr.set("cmd"),
-      rules: [
-        ...batCommon(tr.set("arg"), tr.stay(), tr.set("cmd"), tr.stay()),
-        identWord({
-          table: 0,
-          fallbackKind: "func",
-          trans: tr.set("arg"),
-          wordTrans: [
-            { word: "echo", trans: tr.set("echo") },
-            { word: "if", trans: tr.set("ifCond") },
-            { word: "for", trans: tr.set("forIn") },
-            { word: "else", trans: tr.set("cmd") },
-            { word: "call", trans: tr.set("cmd") },
-            { word: "start", trans: tr.set("cmd") },
-          ],
+export default defineLang(
+  {
+    name: "bat",
+    aliases: ["cmd", "batch"],
+    group: "shell",
+    extensions: ["bat", "cmd"],
+  },
+  (g) => {
+    const cmd = g.mode("cmd");
+    const arg = g.mode("arg");
+    const echo = g.mode("echo");
+    const ifCond = g.mode("ifCond");
+    const forIn = g.mode("forIn");
+    const forDo = g.mode("forDo");
+
+    const common = (
+      clearEchoCmd: Trans,
+      atTrans: Trans,
+      lparenTrans: Trans,
+      punctTrans: Trans,
+    ) =>
+      [
+        lineComment("::", { atLineStart: true, trans: g.to(arg) }),
+        sigil(":", {
+          start: cs.nonSpace,
+          cont: cs.nonSpace,
+          atLineStart: true,
+          emit: "section",
+          trans: g.to(arg),
         }),
-      ],
-    },
-    {
-      name: "arg",
-      skipSpaces: true,
-      newlineTrans: tr.set("cmd"),
-      rules: [
-        ...batCommon(tr.stay(), tr.stay(), tr.set("cmd"), tr.stay()),
-        identWord(),
-      ],
-    },
-    {
-      name: "echo",
-      skipSpaces: true,
-      newlineTrans: tr.set("cmd"),
-      rules: [
-        ...batCommon(tr.set("arg"), tr.set("arg"), tr.set("cmd"), tr.set("arg")),
-        patRule(
-          { firstCC: CCBit.IdentStart },
-          pat.seq(
-            pat.mark("wordStart"),
-            pat.cls(CCBit.IdentStart),
-            pat.span(CCBit.IdentCont),
-            pat.mark("wordEnd"),
-            pat.opt(
-              pat.seq(
-                pat.look(
-                  pat.seq(
-                    pat.spanBytes(" \t"),
-                    pat.choice(pat.atLimit(), pat.bytes("\n\r&|")),
-                  ),
-                ),
-                pat.emitTable(
-                  "wordStart",
-                  "wordEnd",
-                  "wordStart",
-                  "wordEnd",
-                  1,
-                  "plain",
-                ),
+        rule(
+          p.seq(p.litFold("rem"), p.spaceOrEof(), p.span(cs.not("\n"))).emit("cmnt", {
+            todo: true,
+          }),
+          { atLineStart: true, trans: g.to(arg) },
+        ),
+        string('"', { escape: "none", trans: clearEchoCmd }),
+        rule(
+          p
+            .seq(
+              "%",
+              p.choice(
+                p.seq("%", p.char(cs.alpha)),
+                p.seq("~", p.span(cs.alnum, { min: 1 })),
+                p.char(cs.digit.union("*")),
+                p.seq(p.char(cs.identStart), p.span(cs.identCont), "%"),
               ),
+            )
+            .emit("var"),
+          { trans: clearEchoCmd },
+        ),
+        lit("%", undefined, { trans: clearEchoCmd }),
+        sigilIdent("!", { close: "!", emit: "var", trans: clearEchoCmd }),
+        lit("!", undefined, { trans: clearEchoCmd }),
+        number({ trans: clearEchoCmd }),
+        lit(["&", "|"], "oper", { trans: g.to(cmd) }),
+        lit("@", "oper", { trans: atTrans }),
+        lit([">", "<", "="], "oper", { trans: clearEchoCmd }),
+        lit("(", "punct", { trans: lparenTrans }),
+        lit(")", "punct", { trans: clearEchoCmd }),
+        lit([".", ","], "punct", { trans: punctTrans }),
+      ] as const;
+
+    cmd.skipSpaces().onNewline(g.to(cmd)).rules(
+      ...common(g.to(arg), g.stay(), g.to(cmd), g.stay()),
+      ident({
+        table: batCmds,
+        fallback: "func",
+        trans: g.to(arg),
+        wordTrans: [
+          { word: "echo", trans: g.to(echo) },
+          { word: "if", trans: g.to(ifCond) },
+          { word: "for", trans: g.to(forIn) },
+          { word: "else", trans: g.to(cmd) },
+          { word: "call", trans: g.to(cmd) },
+          { word: "start", trans: g.to(cmd) },
+        ],
+      }),
+    );
+
+    arg
+      .skipSpaces()
+      .onNewline(g.to(cmd))
+      .rules(...common(g.stay(), g.stay(), g.to(cmd), g.stay()), ident());
+
+    const wordRun = p.seq(p.char(cs.identStart), p.span(cs.identCont));
+    echo.skipSpaces().onNewline(g.to(cmd)).rules(
+      ...common(g.to(arg), g.to(arg), g.to(cmd), g.to(arg)),
+      rule(
+        p.choice(
+          p.seq(
+            wordRun.classify(batOnOff, "plain"),
+            p.look(
+              p.seq(p.span(cs.ws), p.choice(p.atLimit(), p.char(cs.of("\n\r&|")))),
             ),
           ),
-          { trans: tr.set("arg") },
+          wordRun,
         ),
-      ],
-    },
-    {
-      name: "ifCond",
-      skipSpaces: true,
-      newlineTrans: tr.set("cmd"),
-      rules: [
-        ...batCommon(tr.stay(), tr.stay(), tr.set("cmd"), tr.stay()),
-        identWord({ table: 2 }),
-      ],
-    },
-    {
-      name: "forIn",
-      skipSpaces: true,
-      newlineTrans: tr.set("cmd"),
-      rules: [
-        ...batCommon(tr.stay(), tr.stay(), tr.set("cmd"), tr.stay()),
-        identWord({ table: 3, wordTrans: [{ word: "in", trans: tr.set("forDo") }] }),
-      ],
-    },
-    {
-      name: "forDo",
-      skipSpaces: true,
-      newlineTrans: tr.set("cmd"),
-      rules: [
-        ...batCommon(tr.stay(), tr.stay(), tr.stay(), tr.stay()),
-        identWord({ table: 4, wordTrans: [{ word: "do", trans: tr.set("cmd") }] }),
-      ],
-    },
-  ],
-};
+        { trans: g.to(arg) },
+      ),
+    );
 
-export default batSpec;
+    ifCond
+      .skipSpaces()
+      .onNewline(g.to(cmd))
+      .rules(
+        ...common(g.stay(), g.stay(), g.to(cmd), g.stay()),
+        ident({ table: batIfKwds }),
+      );
+
+    forIn
+      .skipSpaces()
+      .onNewline(g.to(cmd))
+      .rules(
+        ...common(g.stay(), g.stay(), g.to(cmd), g.stay()),
+        ident({ table: batIn, wordTrans: [{ word: "in", trans: g.to(forDo) }] }),
+      );
+
+    forDo
+      .skipSpaces()
+      .onNewline(g.to(cmd))
+      .rules(
+        ...common(g.stay(), g.stay(), g.stay(), g.stay()),
+        ident({ table: batDo, wordTrans: [{ word: "do", trans: g.to(cmd) }] }),
+      );
+  },
+);

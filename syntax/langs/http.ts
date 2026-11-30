@@ -1,88 +1,66 @@
-import {
-  ALL_WS_BYTES,
-  type LangSpec,
-  lit,
-  pat,
-  type PatNode,
-  patRule,
-  tr,
-} from "../dsl/index.ts";
+import { cs, defineLang, lit, p, rule } from "../dsl/index.ts";
 
-const httpBodyPat: PatNode = pat.choice(
-  pat.seq(
-    pat.look(pat.seq(pat.spanBytes(ALL_WS_BYTES), pat.bytes("{["))),
-    pat.embed(pat.skipToLimit(), { lookup: "json" }),
-  ),
-  pat.seq(
-    pat.look(
-      pat.seq(
-        pat.spanBytes(ALL_WS_BYTES),
-        pat.choice(pat.lit("<!DOCTYPE"), pat.lit("<html")),
-      ),
+const httpBodyPat = p.seq(
+  p.notLook("\n"),
+  p.choice(
+    p.seq(
+      p.look(p.seq(p.span(cs.allWs), p.char(cs.of("{[")))),
+      p.toLimit().embedLookup("json"),
     ),
-    pat.embed(pat.skipToLimit(), { lookup: "html" }),
+    p.seq(
+      p.look(p.seq(p.span(cs.allWs), p.choice("<!DOCTYPE", "<html"))),
+      p.toLimit().embedLookup("html"),
+    ),
+    p.seq(
+      p.look(p.seq(p.span(cs.allWs), "<")),
+      p.toLimit().embedLookup("xml"),
+    ),
+    p.toLimit(),
   ),
-  pat.seq(
-    pat.look(pat.seq(pat.spanBytes(ALL_WS_BYTES), pat.lit("<"))),
-    pat.embed(pat.skipToLimit(), { lookup: "xml" }),
-  ),
-  pat.skipToLimit(),
 );
 
-const httpSpec: LangSpec = {
-  name: "http",
-  group: "shell",
-  extensions: ["http"],
-  tables: [],
-  modes: [
-    {
-      name: "firstLine",
-      newlineTrans: tr.set("headers"),
-      rules: [
-        patRule(
-          { notFirstBytes: " \n\r" },
-          pat.seq(
-            pat.token(pat.spanNot(" \n\r", 1), "kwd"),
-            pat.lit(" "),
-            pat.token(pat.spanNot(" \n\r", 1), "str"),
-            pat.opt(
-              pat.seq(pat.lit(" "), pat.token(pat.spanNot("\n\r", 1), "const")),
-            ),
-            pat.spanNot("\n"),
-          ),
-          { atLineStart: true },
-        ),
-      ],
-    },
-    {
-      name: "headers",
-      newlineTrans: tr.set("httpBody"),
-      rules: [
-        lit(["\r"], "plain"),
-        patRule(
-          { notFirstBytes: ":\n\r" },
-          pat.seq(
-            pat.token(pat.spanNot(":\n\r", 1), "prop"),
-            pat.token(pat.lit(":"), "oper"),
-            pat.spanBytes(" \t"),
-            pat.token(pat.spanNot("\n\r"), "str"),
-            pat.opt(pat.lit("\r")),
-            pat.lit("\n"),
-          ),
-          { atLineStart: true },
-        ),
-        patRule(
-          { notFirstBytes: "\n" },
-          pat.seq(pat.spanNot("\n", 1), pat.opt(pat.lit("\n"))),
-          { atLineStart: true },
-        ),
-      ],
-    },
-    {
-      name: "httpBody",
-      rules: [patRule({ allNonNl: true }, httpBodyPat)],
-    },
-  ],
-};
+export default defineLang(
+  {
+    name: "http",
+    group: "shell",
+    extensions: ["http"],
+  },
+  (g) => {
+    const firstLine = g.mode("firstLine");
+    const headers = g.mode("headers");
+    const httpBody = g.mode("httpBody");
 
-export default httpSpec;
+    firstLine.onNewline(g.to(headers)).rules(
+      rule(
+        p.seq(
+          p.span(cs.not(" \n\r"), { min: 1 }).emit("kwd"),
+          " ",
+          p.span(cs.not(" \n\r"), { min: 1 }).emit("str"),
+          p.opt(p.seq(" ", p.span(cs.not("\n\r"), { min: 1 }).emit("const"))),
+          p.span(cs.not("\n")),
+        ),
+        { atLineStart: true },
+      ),
+    );
+
+    headers.onNewline(g.to(httpBody)).rules(
+      lit("\r", "plain"),
+      rule(
+        p.seq(
+          p.span(cs.not(":\n\r"), { min: 1 }).emit("prop"),
+          p.lit(":").emit("oper"),
+          p.span(cs.ws),
+          p.span(cs.not("\n\r")).emit("str"),
+          p.opt("\r"),
+          "\n",
+        ),
+        { atLineStart: true },
+      ),
+      rule(p.seq(p.span(cs.not("\n"), { min: 1 }), p.opt("\n")), {
+        atLineStart: true,
+      }),
+    );
+
+    httpBody.rules(rule(httpBodyPat));
+  },
+);

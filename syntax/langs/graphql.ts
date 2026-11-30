@@ -1,4 +1,4 @@
-import { codeLang, type LangSpec } from "../dsl/index.ts";
+import { codeLang, type LangSpec } from "../dsl/compat-index.ts";
 
 const graphqlLang: LangSpec = codeLang({
   name: "graphql",
