@@ -1,282 +1,733 @@
+import type { Registry } from "./engine.js";
 import {
-  DETECT_BOOSTS,
+  DETECT_ENTRY_LANGS,
+  DETECT_ENTRY_WEIGHTS,
+  DETECT_FEAT_COUNT,
+  DETECT_FEAT_COUNTS,
+  DETECT_FEAT_KEYS,
+  DETECT_LANG_BIAS,
   DETECT_LANG_COUNT,
   DETECT_LANG_NAMES,
-  DETECT_LINE_PREFIX_IDX,
-  DETECT_LINE_PREFIXES,
-  DETECT_LINE_RULES,
   DETECT_MAX_BYTES,
-  DETECT_MIN_SCORE,
   DETECT_PREFIXES,
   DETECT_SHEBANGS,
-  DETECT_SYMBOL_IDX,
-  DETECT_SYMBOLS,
-  DETECT_WORD_IDX,
-  DETECT_WORDS,
-  DETECT_WRAPS,
-  type DetectHits,
-  LINE_CONTAINS,
-  LINE_KEY_SEP,
-  LINE_WRAP,
-  LP_AT_COL0,
-  LP_NOT_REPEAT,
-  LR_SPACE_OR_EOL,
-  LR_TRIM_KEY,
 } from "./generated/detect.js";
 
+const utf8Buf = new Uint8Array(DETECT_MAX_BYTES + 4);
+const scoresBuf = new Int32Array(DETECT_LANG_COUNT);
+const seenBuf = new Uint32Array((DETECT_FEAT_COUNT + 31) >>> 5);
+
+function encodeUTF8Prefix(src: string, out: Uint8Array, limit: number): number {
+  let w = 0;
+  const len = src.length;
+  for (let i = 0; i < len && w < limit; i++) {
+    let cp = src.charCodeAt(i);
+    if (cp < 0x80) {
+      out[w++] = cp;
+    } else if (cp < 0x800) {
+      out[w++] = 0xc0 | (cp >> 6);
+      out[w++] = 0x80 | (cp & 0x3f);
+    } else if (cp >= 0xd800 && cp <= 0xdbff && i + 1 < len) {
+      const lo = src.charCodeAt(i + 1);
+      if (lo >= 0xdc00 && lo <= 0xdfff) {
+        i++;
+        cp = 0x10000 + ((cp - 0xd800) << 10) + (lo - 0xdc00);
+        out[w++] = 0xf0 | (cp >> 18);
+        out[w++] = 0x80 | ((cp >> 12) & 0x3f);
+        out[w++] = 0x80 | ((cp >> 6) & 0x3f);
+        out[w++] = 0x80 | (cp & 0x3f);
+      } else {
+        out[w++] = 0xef;
+        out[w++] = 0xbf;
+        out[w++] = 0xbd;
+      }
+    } else {
+      out[w++] = 0xe0 | (cp >> 12);
+      out[w++] = 0x80 | ((cp >> 6) & 0x3f);
+      out[w++] = 0x80 | (cp & 0x3f);
+    }
+  }
+  return w < limit ? w : limit;
+}
+
+let featMap: Map<string, number> | null = null;
+let featOffsets: Uint32Array | null = null;
+
+function ensureTable(): { map: Map<string, number>; offsets: Uint32Array } {
+  if (featMap !== null && featOffsets !== null) {
+    return { map: featMap, offsets: featOffsets };
+  }
+  const map = new Map<string, number>();
+  const offsets = new Uint32Array(DETECT_FEAT_COUNT);
+  let off = 0;
+  for (let i = 0; i < DETECT_FEAT_COUNT; i++) {
+    map.set(DETECT_FEAT_KEYS[i]!, i);
+    offsets[i] = off;
+    off += DETECT_FEAT_COUNTS[i]!;
+  }
+  featMap = map;
+  featOffsets = offsets;
+  return { map, offsets };
+}
+
+function isASCIIWS(c: number): boolean {
+  return c === 32 || c === 9 || c === 10 || c === 13;
+}
+
+function isAlpha(c: number): boolean {
+  return (c >= 65 && c <= 90) || (c >= 97 && c <= 122);
+}
+
+function isDigit(c: number): boolean {
+  return c >= 48 && c <= 57;
+}
+
 function isIdentStart(c: number): boolean {
-  return (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || c === 95 || c >= 0x80;
+  return isAlpha(c) || c === 95;
 }
 
 function isIdentCont(c: number): boolean {
-  return (
-    (c >= 97 && c <= 122) ||
-    (c >= 65 && c <= 90) ||
-    (c >= 48 && c <= 57) ||
-    c === 95 ||
-    c >= 0x80
-  );
+  return isAlpha(c) || isDigit(c) || c === 95;
 }
 
-function hasPrefixFold(s: string, prefix: string): boolean {
-  if (s.length < prefix.length) return false;
+function sliceASCII(b: Uint8Array, start: number, end: number): string {
+  let out = "";
+  for (let i = start; i < end; i++) {
+    out += String.fromCharCode(b[i]!);
+  }
+  return out;
+}
+
+function sliceASCIILower(b: Uint8Array, start: number, end: number): string {
+  let out = "";
+  for (let i = start; i < end; i++) {
+    let c = b[i]!;
+    if (c >= 65 && c <= 90) c += 32;
+    out += String.fromCharCode(c);
+  }
+  return out;
+}
+
+function indexOfByte(
+  b: Uint8Array,
+  needle: number,
+  from: number,
+  to: number,
+): number {
+  for (let i = from; i < to; i++) {
+    if (b[i] === needle) return i;
+  }
+  return -1;
+}
+
+function startsWithASCII(
+  b: Uint8Array,
+  from: number,
+  to: number,
+  prefix: string,
+  fold: boolean,
+): boolean {
+  if (to - from < prefix.length) return false;
   for (let i = 0; i < prefix.length; i++) {
-    let a = s.charCodeAt(i);
-    let b = prefix.charCodeAt(i);
-    if (a >= 65 && a <= 90) a += 32;
-    if (b >= 65 && b <= 90) b += 32;
-    if (a !== b) return false;
+    let a = b[from + i]!;
+    let p = prefix.charCodeAt(i);
+    if (fold) {
+      if (a >= 65 && a <= 90) a += 32;
+      if (p >= 65 && p <= 90) p += 32;
+    }
+    if (a !== p) return false;
   }
   return true;
 }
 
-function containsAnyChar(s: string, chars: string): boolean {
-  for (let i = 0; i < chars.length; i++) {
-    if (s.indexOf(chars[i]!) >= 0) return true;
+function containsASCII(
+  b: Uint8Array,
+  from: number,
+  to: number,
+  needle: string,
+): boolean {
+  const nl = needle.length;
+  if (nl === 0) return true;
+  const limit = to - nl;
+  const first = needle.charCodeAt(0);
+  outer: for (let i = from; i <= limit; i++) {
+    if (b[i] !== first) continue;
+    for (let j = 1; j < nl; j++) {
+      if (b[i + j] !== needle.charCodeAt(j)) continue outer;
+    }
+    return true;
   }
   return false;
 }
 
-function isSimpleKeySpan(s: string, start: number, end: number): boolean {
-  if (start >= end) return false;
-  for (let i = start; i < end; i++) {
-    const ch = s.charCodeAt(i);
-    if (isIdentCont(ch) || ch === 45 || ch === 46) continue;
-    return false;
+function checkFastPrefix(b: Uint8Array, n: number): string {
+  let ts = 0;
+  while (ts < n && isASCIIWS(b[ts]!)) ts++;
+  let te = n;
+  while (te > ts && isASCIIWS(b[te - 1]!)) te--;
+  if (ts >= te) return "plain";
+
+  if (te - ts >= 2 && b[ts] === 35 && b[ts + 1] === 33) {
+    const nl = indexOfByte(b, 10, ts, te);
+    const le = nl >= 0 ? nl : te;
+    for (let i = 0; i < DETECT_SHEBANGS.length; i++) {
+      const r = DETECT_SHEBANGS[i]!;
+      if (containsASCII(b, ts, le, r[0])) return r[1];
+    }
   }
-  return true;
+  for (let i = 0; i < DETECT_PREFIXES.length; i++) {
+    const r = DETECT_PREFIXES[i]!;
+    if (startsWithASCII(b, ts, te, r[0], r[2])) return r[1];
+  }
+  return "";
 }
 
-function addHits(scores: Int32Array, hits: DetectHits): void {
-  for (let k = 0; k < hits.length; k++) {
-    const h = hits[k]!;
-    scores[h[0]] = scores[h[0]]! + h[1];
-  }
+function isqrtInt(x: number): number {
+  if (x <= 0) return 0;
+  let r = Math.floor(Math.sqrt(x));
+  while ((r + 1) * (r + 1) <= x) r++;
+  while (r * r > x) r--;
+  return r;
 }
 
-function evalLine(scores: Int32Array, line: string): void {
-  for (let k = 0; k < DETECT_LINE_RULES.length; k++) {
-    const r = DETECT_LINE_RULES[k]!;
-    const kind = r[0];
-    if (kind === LINE_WRAP) {
-      if (line.length > 2 && line.charCodeAt(0) === r[2].charCodeAt(0)) {
-        const tl = line.trim();
-        if (
-          tl.length > 2 &&
-          tl.charCodeAt(tl.length - 1) === r[3].charCodeAt(0) &&
-          (r[4] === "" || !containsAnyChar(tl, r[4]))
-        ) {
-          addHits(scores, r[5]);
-        }
-      }
-    } else if (kind === LINE_KEY_SEP) {
-      const pos = line.indexOf(r[2]);
-      if (pos > 0) {
-        let ks = 0;
-        let ke = pos;
-        if ((r[1] & LR_TRIM_KEY) !== 0) {
-          while (ks < ke && line.charCodeAt(ks) <= 32) ks++;
-          while (ke > ks && line.charCodeAt(ke - 1) <= 32) ke--;
-        }
-        if (
-          isSimpleKeySpan(line, ks, ke) &&
-          ((r[1] & LR_SPACE_OR_EOL) === 0 ||
-            pos + 1 === line.length ||
-            line.charCodeAt(pos + 1) === 32)
-        ) {
-          if (r[3] !== "" && containsAnyChar(line, r[3])) {
-            addHits(scores, r[6]);
-          } else {
-            addHits(scores, r[5]);
-          }
-        }
-      }
-    } else if (kind === LINE_CONTAINS) {
-      if (
-        line.includes(r[2]) &&
-        (r[3] === "" || line.includes(r[3])) &&
-        (r[4] === "" || !line.includes(r[4]))
-      ) {
-        addHits(scores, r[5]);
-      }
-    }
-  }
-}
+function detectImpl(src: string, reg: Registry | null): string {
+  const b = utf8Buf;
+  const n = encodeUTF8Prefix(src, b, DETECT_MAX_BYTES);
 
-/**
- * Guesses the canonical language name for src using O(1) prefix inspection
- * and a single-pass table-driven scorer. Returns "plain" if confidence is low.
- */
-export function detect(src: string): string {
-  if (src.length > DETECT_MAX_BYTES) {
-    src = src.slice(0, DETECT_MAX_BYTES);
-  }
-  const trimmed = src.trim();
-  if (trimmed === "") return "plain";
-
-  if (trimmed.startsWith("#!")) {
-    const nl = trimmed.indexOf("\n", 2);
-    const shebang = nl >= 0 ? trimmed.slice(2, nl) : trimmed.slice(2);
-    for (let k = 0; k < DETECT_SHEBANGS.length; k++) {
-      const r = DETECT_SHEBANGS[k]!;
-      if (shebang.includes(r[0])) return r[1];
-    }
-  }
-  for (let k = 0; k < DETECT_PREFIXES.length; k++) {
-    const r = DETECT_PREFIXES[k]!;
-    if (!(r[2] ? hasPrefixFold(trimmed, r[0]) : trimmed.startsWith(r[0]))) {
-      continue;
-    }
-    if (r[3] !== "" && trimmed.indexOf(r[3], r[0].length) < 0) continue;
-    const anyOf = r[4];
-    if (anyOf.length > 0) {
-      let ok = false;
-      for (let j = 0; j < anyOf.length; j++) {
-        if (trimmed.includes(anyOf[j]!)) {
-          ok = true;
-          break;
-        }
-      }
-      if (!ok) continue;
-    }
-    return r[1];
+  const fast = checkFastPrefix(b, n);
+  if (
+    fast !== "" &&
+    (reg === null || fast === "plain" || reg.lookup(fast) !== undefined)
+  ) {
+    return fast;
   }
 
-  const scores = new Int32Array(DETECT_LANG_COUNT);
-  const first = trimmed.charCodeAt(0);
-  const last = trimmed.charCodeAt(trimmed.length - 1);
-  for (let k = 0; k < DETECT_WRAPS.length; k++) {
-    const r = DETECT_WRAPS[k]!;
-    if (first === r[0] && last === r[1]) {
-      addHits(scores, r[2]);
-      break;
+  let ts = 0;
+  while (ts < n && isASCIIWS(b[ts]!)) ts++;
+  let te = n;
+  while (te > ts && isASCIIWS(b[te - 1]!)) te--;
+  if (ts >= te) return "plain";
+
+  const { map, offsets } = ensureTable();
+  scoresBuf.fill(0);
+  seenBuf.fill(0);
+  let hits = 0;
+
+  const addKey = (k: string): void => {
+    const id = map.get(k);
+    if (id === undefined) return;
+    const word = id >>> 5;
+    const bit = 1 << (id & 31);
+    if ((seenBuf[word]! & bit) !== 0) return;
+    seenBuf[word] = seenBuf[word]! | bit;
+    hits++;
+    const start = offsets[id]!;
+    const end = start + DETECT_FEAT_COUNTS[id]!;
+    for (let idx = start; idx < end; idx++) {
+      const lang = DETECT_ENTRY_LANGS[idx]!;
+      scoresBuf[lang] = scoresBuf[lang]! + DETECT_ENTRY_WEIGHTS[idx]!;
     }
+  };
+
+  const firstB = b[ts]!;
+  const lastB = b[te - 1]!;
+  if (firstB === 123 && lastB === 125) addKey("F:wrap_brace");
+  else if (firstB === 91 && lastB === 93) addKey("F:wrap_bracket");
+  else if (firstB === 60 && lastB === 62) addKey("F:wrap_angle");
+
+  if (
+    ts + 4 <= n &&
+    b[ts] === 45 &&
+    b[ts + 1] === 45 &&
+    b[ts + 2] === 45 &&
+    b[ts + 3] === 10 &&
+    containsASCII(b, ts + 4, n, "\n---")
+  ) {
+    addKey("F:frontmatter");
   }
 
-  const n = src.length;
   let i = 0;
+  let nonEmptyLines = 0;
+  let semiEOLLines = 0;
+  let colonEOLLines = 0;
+  let braceEOLLines = 0;
+  let tabIndentLines = 0;
+  let space2IndentLines = 0;
+  let space4IndentLines = 0;
+  let keyColonLines = 0;
+  let keyEqLines = 0;
+  let dotKeyEqLines = 0;
+  let digitBOLLines = 0;
+  let col0PMLines = 0;
+  let bracketLines = 0;
+  let quotedColonHits = 0;
+  let braceCount = 0;
+  let braceDepth = 0;
+  let maxBraceDepth = 0;
+  let punctChars = 0;
+  let alphaChars = 0;
+  let nonASCIIBytes = 0;
+  let nonWSChars = 0;
+  let wordCount = 0;
+  let lowerWordCount = 0;
+  let upperWordCount = 0;
+  let camelWordCount = 0;
+  let snakeWordCount = 0;
+  let prosePunctHits = 0;
+  let tsHits = 0;
+  let dottedQuadHits = 0;
+  let upperTags = 0;
+  let closeTags = 0;
   let atLineStart = true;
-  let flags = 0;
 
   while (i < n) {
+    let c = b[i]!;
+
     if (atLineStart) {
       const lineStartPos = i;
-      while (i < n && (src.charCodeAt(i) === 32 || src.charCodeAt(i) === 9)) {
+      let indentSpaces = 0;
+      if (c === 9) tabIndentLines++;
+      while (i < n && (b[i] === 32 || b[i] === 9)) {
+        if (b[i] === 32) indentSpaces++;
         i++;
       }
       if (i >= n) break;
+      if (b[i] === 10 || b[i] === 13) {
+        i++;
+        continue;
+      }
       atLineStart = false;
-      const nl = src.indexOf("\n", i);
-      const lineEnd = nl >= 0 ? nl : n;
-      const line = src.slice(i, lineEnd);
-      const c0 = src.charCodeAt(i);
-      if (c0 < 128) {
-        const lo = DETECT_LINE_PREFIX_IDX[c0]!;
-        const hi = DETECT_LINE_PREFIX_IDX[c0 + 1]!;
-        for (let k = lo; k < hi; k++) {
-          const r = DETECT_LINE_PREFIXES[k]!;
-          if ((r[1] & LP_AT_COL0) !== 0 && i !== lineStartPos) continue;
-          if (!src.startsWith(r[0], i)) continue;
-          if (
-            (r[1] & LP_NOT_REPEAT) !== 0 &&
-            (i + r[0].length >= n || src.charCodeAt(i + r[0].length) === c0)
-          ) {
-            continue;
+      nonEmptyLines++;
+      if (indentSpaces === 2) space2IndentLines++;
+      else if (indentSpaces === 4) space4IndentLines++;
+
+      const nl = indexOfByte(b, 10, i, n);
+      const le = nl >= 0 ? nl : n;
+      let rle = le;
+      while (rle > i && (b[rle - 1] === 32 || b[rle - 1] === 9 || b[rle - 1] === 13)) {
+        rle--;
+      }
+      if (rle > i) {
+        const endCh = b[rle - 1]!;
+        if (endCh === 59) semiEOLLines++;
+        else if (endCh === 58) colonEOLLines++;
+        else if (endCh === 123 || endCh === 125) braceEOLLines++;
+      }
+
+      const c0 = b[i]!;
+      if (isDigit(c0)) {
+        digitBOLLines++;
+      } else if (isIdentStart(c0)) {
+        let j = i + 1;
+        let hasUp = c0 >= 65 && c0 <= 90;
+        let hasLo = c0 >= 97 && c0 <= 122;
+        while (j < le && isIdentCont(b[j]!)) {
+          const bj = b[j]!;
+          if (bj >= 65 && bj <= 90) hasUp = true;
+          else if (bj >= 97 && bj <= 122) hasLo = true;
+          j++;
+        }
+        if (j - i <= 24) {
+          const lw = sliceASCII(b, i, j);
+          addKey("LW:" + lw);
+          if (hasUp && !hasLo) addKey("LWL:" + lw.toLowerCase());
+          let k = j;
+          let hasDot = false;
+          while (k < le && (b[k] === 45 || b[k] === 46)) {
+            if (b[k] === 46) hasDot = true;
+            k++;
+            while (k < le && isIdentCont(b[k]!)) k++;
           }
-          addHits(scores, r[2]);
-          break;
+          let ks = k;
+          while (ks < le && (b[ks] === 32 || b[ks] === 9)) ks++;
+          if (
+            ks < le &&
+            b[ks] === 58 &&
+            (ks + 1 === le || b[ks + 1] === 32 || b[ks + 1] === 9 || b[ks + 1] === 13)
+          ) {
+            keyColonLines++;
+          } else if (ks < le && b[ks] === 61 && (ks + 1 === le || b[ks + 1] !== 61)) {
+            keyEqLines++;
+            if (hasDot) dotKeyEqLines++;
+          }
+          if (j - i <= 14) {
+            let k2 = j;
+            while (k2 < le && (b[k2] === 32 || b[k2] === 9)) k2++;
+            if (k2 > j && k2 < le) {
+              const c2 = b[k2]!;
+              if (isIdentStart(c2)) {
+                let k3 = k2 + 1;
+                while (k3 < le && isIdentCont(b[k3]!)) k3++;
+                if (k3 - k2 <= 14) {
+                  addKey("LW2:" + lw + " " + sliceASCII(b, k2, k3));
+                }
+              } else if (c2 === 34) {
+                addKey("LW2:" + lw + ' "');
+              } else if (c2 === 123) {
+                addKey("LW2:" + lw + " {");
+              }
+            }
+          }
+        }
+      } else if (c0 >= 33 && c0 < 128) {
+        if (
+          c0 === 91 &&
+          rle - i >= 3 &&
+          b[rle - 1] === 93 &&
+          indexOfByte(b, 44, i + 1, rle - 1) < 0 &&
+          indexOfByte(b, 34, i + 1, rle - 1) < 0 &&
+          indexOfByte(b, 123, i + 1, rle - 1) < 0
+        ) {
+          bracketLines++;
+        }
+        let j = i;
+        while (j < le && j - i < 3 && b[j]! >= 33 && b[j]! < 128 && !isIdentCont(b[j]!)) {
+          j++;
+        }
+        if (j > i) {
+          const lp = sliceASCII(b, i, j);
+          addKey("LP:" + lp);
+          if (lp.length >= 2) addKey("LP:" + lp[0]!);
+          if (i === lineStartPos && (c0 === 43 || c0 === 45) && j - i === 1) {
+            col0PMLines++;
+          }
         }
       }
-      evalLine(scores, line);
+      c = b[i]!;
     }
 
-    const ch = src.charCodeAt(i);
-    if (ch === 10) {
+    if (c === 10) {
       atLineStart = true;
       i++;
       continue;
     }
-
-    if (isIdentStart(ch)) {
-      const start = i;
+    if (c === 32 || c === 9 || c === 13) {
       i++;
-      while (i < n && isIdentCont(src.charCodeAt(i))) i++;
-      if (ch < 128) {
-        const wLen = i - start;
-        const lo = DETECT_WORD_IDX[ch]!;
-        const hi = DETECT_WORD_IDX[ch + 1]!;
-        for (let k = lo; k < hi; k++) {
-          const r = DETECT_WORDS[k]!;
-          if (r[0].length === wLen && src.startsWith(r[0], start)) {
-            if (r[1] !== "" && !src.startsWith(r[1], i)) continue;
-            if (r[2] !== "" && (start < r[2].length || !src.startsWith(r[2], start - r[2].length))) {
-              continue;
-            }
-            addHits(scores, r[3]);
-            break;
-          }
-        }
-      }
       continue;
     }
 
-    let step = 1;
-    if (ch < 128) {
-      const lo = DETECT_SYMBOL_IDX[ch]!;
-      const hi = DETECT_SYMBOL_IDX[ch + 1]!;
-      for (let k = lo; k < hi; k++) {
-        const r = DETECT_SYMBOLS[k]!;
-        if (src.startsWith(r[0], i)) {
-          flags |= r[2];
-          addHits(scores, r[3]);
-          step = r[1];
-          break;
+    nonWSChars++;
+
+    if (c >= 128) {
+      let j = i + 1;
+      while (j < n && b[j]! >= 128) j++;
+      const run = j - i;
+      nonASCIIBytes += run;
+      nonWSChars += run - 1;
+      i = j;
+      continue;
+    }
+
+    if (isIdentStart(c)) {
+      let j = i + 1;
+      let hasUpper = c >= 65 && c <= 90;
+      let hasLower = c >= 97 && c <= 122;
+      let hasUnder = c === 95;
+      while (j < n && isIdentCont(b[j]!)) {
+        const cj = b[j]!;
+        if (cj >= 65 && cj <= 90) hasUpper = true;
+        else if (cj >= 97 && cj <= 122) hasLower = true;
+        else if (cj === 95) hasUnder = true;
+        j++;
+      }
+      const wlen = j - i;
+      alphaChars += wlen;
+      nonWSChars += wlen - 1;
+      wordCount++;
+      if (hasLower && !hasUpper && !hasUnder) lowerWordCount++;
+      if (hasUpper && hasLower) camelWordCount++;
+      if (hasUpper && !hasLower && wlen >= 2) upperWordCount++;
+      if (hasUnder && wlen >= 3) snakeWordCount++;
+
+      if (wlen <= 24) {
+        const w = sliceASCII(b, i, j);
+        addKey("W:" + w);
+        if (hasUpper && !hasLower) addKey("WL:" + w.toLowerCase());
+        if (j < n) {
+          const nx = b[j]!;
+          if (nx === 33) {
+            addKey("WA:" + w + "!");
+          } else if (nx === 58) {
+            if (j + 1 < n && b[j + 1] === 58) {
+              addKey("WA:" + w + "::");
+            } else {
+              addKey("WA:" + w + ":");
+              let t0 = j + 1;
+              while (t0 < n && (b[t0] === 32 || b[t0] === 9)) t0++;
+              if (t0 < n && isIdentStart(b[t0]!)) {
+                let t1 = t0 + 1;
+                while (t1 < n && isIdentCont(b[t1]!)) t1++;
+                if (t1 - t0 <= 16) addKey("TCOL:" + sliceASCII(b, t0, t1));
+              }
+            }
+          } else if (nx === 40) {
+            addKey("WA:" + w + "(");
+          } else if (nx === 46 && j + 1 < n && isAlpha(b[j + 1]!)) {
+            addKey("WA:" + w + ".");
+          } else if (nx === 61 && (j + 1 >= n || b[j + 1] !== 61)) {
+            addKey("WA:" + w + "=");
+          } else if (nx === 60 && j + 1 < n && isAlpha(b[j + 1]!)) {
+            addKey("WA:" + w + "<");
+          } else if ((nx === 34 || nx === 39) && wlen === 1) {
+            addKey("WA:" + w + '"');
+          } else if (nx === 45 && j + 1 < n && b[j + 1] === 62) {
+            addKey("WA:" + w + "->");
+          } else if (nx === 45 && j + 1 < n && isAlpha(b[j + 1]!)) {
+            let k = j + 1;
+            while (k < n && (isIdentCont(b[k]!) || b[k] === 45)) k++;
+            if (k - i <= 24) {
+              addKey("WH:" + sliceASCII(b, i, k));
+              if (wlen <= 6) addKey("WA:" + w + "-");
+            }
+          }
+        }
+      }
+      i = j;
+      continue;
+    }
+
+    if (isDigit(c)) {
+      let j = i + 1;
+      let dots = 0;
+      while (j < n && (isDigit(b[j]!) || b[j] === 46 || b[j] === 95 || b[j] === 120 || b[j] === 88)) {
+        if (b[j] === 46) dots++;
+        j++;
+      }
+      if (dots === 3 && j - i <= 15) dottedQuadHits++;
+      if (
+        j - i === 4 &&
+        i + 9 < n &&
+        (b[i + 4] === 45 || b[i + 4] === 47) &&
+        isDigit(b[i + 5]!) &&
+        isDigit(b[i + 6]!) &&
+        b[i + 7] === b[i + 4]
+      ) {
+        tsHits++;
+      } else if (
+        j - i === 2 &&
+        i + 7 < n &&
+        b[i + 2] === 58 &&
+        isDigit(b[i + 3]!) &&
+        isDigit(b[i + 4]!) &&
+        b[i + 5] === 58
+      ) {
+        tsHits++;
+      } else if (
+        j - i === 6 &&
+        i + 12 < n &&
+        b[i + 6] === 32 &&
+        isDigit(b[i + 7]!) &&
+        isDigit(b[i + 8]!) &&
+        isDigit(b[i + 12]!)
+      ) {
+        tsHits++;
+      }
+      if (j < n && (isAlpha(b[j]!) || b[j] === 37)) {
+        let u = j;
+        while (u < n && (isAlpha(b[u]!) || b[u] === 37) && u - j < 5) u++;
+        if (u >= n || !isIdentCont(b[u]!)) {
+          addKey("U:" + sliceASCII(b, j, u));
+        }
+      }
+      nonWSChars += j - i - 1;
+      i = j;
+      continue;
+    }
+
+    if (c === 34 || c === 39) {
+      const q = c;
+      punctChars++;
+      const qch = String.fromCharCode(q);
+      addKey("S:" + qch);
+      if (i + 2 < n && b[i + 1] === q && b[i + 2] === q) {
+        addKey("S:" + qch + qch + qch);
+        i += 3;
+        continue;
+      }
+      let j = i + 1;
+      while (j < n && j - i < 80 && b[j] !== q && b[j] !== 10) {
+        if (b[j] === 92 && j + 1 < n) {
+          j += 2;
+          continue;
+        }
+        j++;
+      }
+      if (j < n && b[j] === q) {
+        let k = j + 1;
+        while (k < n && (b[k] === 32 || b[k] === 9)) k++;
+        if (k < n && b[k] === 58) quotedColonHits++;
+        i = j + 1;
+        continue;
+      }
+      i++;
+      continue;
+    }
+
+    punctChars++;
+    if (c === 123) {
+      braceCount++;
+      braceDepth++;
+      if (braceDepth > maxBraceDepth) maxBraceDepth = braceDepth;
+    } else if (c === 125) {
+      braceCount++;
+      if (braceDepth > 0) braceDepth--;
+    }
+    if ((c === 46 || c === 44) && i + 1 < n && b[i + 1] === 32) prosePunctHits++;
+
+    if ((c === 64 || c === 36 || c === 35 || c === 92 || c === 58 || c === 37) && i + 1 < n) {
+      const nx = b[i + 1]!;
+      if (isAlpha(nx) || nx === 95) {
+        let j = i + 2;
+        while (j < n && (isIdentCont(b[j]!) || ((c === 64 || c === 35 || c === 36) && b[j] === 45))) {
+          j++;
+        }
+        if (j - i <= 24) {
+          const pw = sliceASCII(b, i, j);
+          const sch = String.fromCharCode(c);
+          addKey("P:" + pw);
+          addKey("S:" + sch);
+          addKey("PFX:" + sch);
+          if (j < n && b[j] === 58) addKey("PFX:" + sch + ":");
+          i = j;
+          continue;
         }
       }
     }
-    i += step;
-  }
 
-  if (flags !== 0) {
-    for (let k = 0; k < DETECT_BOOSTS.length; k++) {
-      const r = DETECT_BOOSTS[k]!;
-      if ((flags & r[0]) === 0) continue;
-      const s = scores[r[1]]!;
-      const rv = scores[r[2]]!;
-      if (s > 0 && (s > rv || (r[5] && s === rv))) {
-        scores[r[3]] = scores[r[3]]! + s + r[4];
+    if (c === 60 && i + 1 < n) {
+      const nx = b[i + 1]!;
+      if (nx === 47 && i + 2 < n && isAlpha(b[i + 2]!)) {
+        closeTags++;
+        let j = i + 2;
+        while (j < n && (isIdentCont(b[j]!) || b[j] === 45 || b[j] === 58)) j++;
+        if (j - i <= 24) addKey("TC:" + sliceASCIILower(b, i + 2, j));
+        addKey("S:</");
+        i = j;
+        continue;
+      } else if (isAlpha(nx)) {
+        let j = i + 1;
+        while (j < n && (isIdentCont(b[j]!) || b[j] === 45 || b[j] === 58)) j++;
+        if (
+          j < n &&
+          (b[j] === 32 || b[j] === 9 || b[j] === 10 || b[j] === 13 || b[j] === 62 || b[j] === 47)
+        ) {
+          if (nx >= 65 && nx <= 90) upperTags++;
+          if (j - (i + 1) <= 20) {
+            const tlow = sliceASCIILower(b, i + 1, j);
+            addKey("T:" + tlow);
+            const col = tlow.indexOf(":");
+            if (col > 0) addKey("T:" + tlow.slice(0, col + 1));
+          }
+        }
       }
     }
+
+    let j = i + 1;
+    while (
+      j < n &&
+      j - i < 3 &&
+      b[j]! >= 33 &&
+      b[j]! < 128 &&
+      !isIdentCont(b[j]!) &&
+      b[j] !== 34 &&
+      b[j] !== 39
+    ) {
+      j++;
+    }
+    if (c >= 33 && c < 128) {
+      const sym = sliceASCII(b, i, j);
+      addKey("S:" + sym);
+      if (sym.length === 3) addKey("S:" + sym.slice(0, 2));
+      if (sym.length >= 2) addKey("S:" + sym[0]!);
+    }
+    nonWSChars += j - i - 1;
+    i = j;
   }
 
-  let bestIdx = -1;
-  let bestScore = DETECT_MIN_SCORE;
-  for (let idx = 0; idx < DETECT_LANG_COUNT; idx++) {
-    const s = scores[idx]!;
-    if (s > bestScore) {
-      bestScore = s;
-      bestIdx = idx;
+  if (nonEmptyLines <= 1) addKey("F:single_line");
+  else if (nonEmptyLines <= 4) addKey("F:few_lines");
+  if (nonEmptyLines > 0) {
+    if (semiEOLLines >= 2 || semiEOLLines / nonEmptyLines >= 0.35) addKey("F:semi_eol");
+    if (colonEOLLines >= 2 || colonEOLLines / nonEmptyLines >= 0.25) addKey("F:colon_eol");
+    if (braceEOLLines >= 2) addKey("F:brace_eol");
+    if (tabIndentLines >= 2) addKey("F:tab_indent");
+    if (space2IndentLines >= 2 || (nonEmptyLines <= 5 && space2IndentLines >= 1)) addKey("F:space2_indent");
+    if (space4IndentLines >= 2 || (nonEmptyLines <= 5 && space4IndentLines >= 1)) addKey("F:space4_indent");
+    if (col0PMLines >= 1) addKey("F:col0_pm");
+    if (col0PMLines >= 3) addKey("F:col0_pm_many");
+    if (keyColonLines >= 2 || (nonEmptyLines <= 5 && keyColonLines >= 1)) addKey("F:key_colon");
+    if (keyEqLines >= 2 || (nonEmptyLines <= 5 && keyEqLines >= 1)) addKey("F:key_eq");
+    if (dotKeyEqLines >= 2 || (nonEmptyLines <= 5 && dotKeyEqLines >= 1)) addKey("F:dot_key_eq");
+    if (digitBOLLines >= 2) addKey("F:digit_bol");
+    if (digitBOLLines >= 2 && digitBOLLines / nonEmptyLines >= 0.5) addKey("F:digit_bol_most");
+  }
+
+  if (bracketLines >= 1) addKey("F:bracket_line");
+  if (quotedColonHits >= 1) addKey("F:quoted_colon");
+  if (quotedColonHits >= 3) addKey("F:quoted_colon_many");
+  if (braceCount === 0) addKey("F:no_braces");
+  else if (braceCount >= 4) addKey("F:many_braces");
+  if (maxBraceDepth >= 2) addKey("F:brace_depth_2");
+  if (maxBraceDepth >= 3) addKey("F:brace_depth_3");
+  if (tsHits >= 1) addKey("F:timestamp");
+  if (tsHits >= 3) addKey("F:timestamp_many");
+  if (dottedQuadHits >= 1) addKey("F:dotted_quad");
+  if (upperTags >= 1) addKey("F:upper_tag");
+  if (closeTags >= 1) addKey("F:close_tag");
+
+  if (nonWSChars > 0) {
+    const punctRatio = punctChars / nonWSChars;
+    const textRatio = (alphaChars + nonASCIIBytes) / nonWSChars;
+    if (punctRatio < 0.06) addKey("F:punct_very_low");
+    else if (punctRatio < 0.14) addKey("F:punct_low");
+    else if (punctRatio > 0.30) addKey("F:punct_high");
+    if (textRatio > 0.78 && punctRatio < 0.08 && (prosePunctHits >= 2 || nonASCIIBytes >= 12)) {
+      addKey("F:prose_like");
+    }
+    if (
+      wordCount >= 4 &&
+      lowerWordCount / wordCount >= 0.65 &&
+      punctRatio < 0.08 &&
+      braceCount === 0
+    ) {
+      addKey("F:prose_sentence");
     }
   }
-  return bestIdx < 0 ? "plain" : DETECT_LANG_NAMES[bestIdx]!;
+  if (wordCount >= 5) {
+    if (camelWordCount / wordCount >= 0.20) addKey("F:camel_case");
+    if (snakeWordCount / wordCount >= 0.20) addKey("F:snake_case");
+    if (upperWordCount / wordCount >= 0.25) addKey("F:upper_words");
+  }
+
+  const mul = hits > 0 ? isqrtInt(hits * 256) : 16;
+  let bestIdx = -1;
+  let bestVal = 0;
+  for (let c = 0; c < DETECT_LANG_COUNT; c++) {
+    const name = DETECT_LANG_NAMES[c]!;
+    if (reg !== null && name !== "plain" && reg.lookup(name) === undefined) {
+      continue;
+    }
+    const val = scoresBuf[c]! * 256 + DETECT_LANG_BIAS[c]! * mul;
+    if (bestIdx < 0 || val > bestVal) {
+      bestIdx = c;
+      bestVal = val;
+    }
+  }
+  return bestIdx >= 0 ? DETECT_LANG_NAMES[bestIdx]! : "plain";
+}
+
+/**
+ * Guesses the canonical language name for src using O(1) prefix inspection
+ * and a sparse int8 linear model. Returns "plain" for prose.
+ */
+export function detect(src: string): string {
+  return detectImpl(src, null);
+}
+
+/**
+ * Guesses the canonical language name for src restricted to grammars
+ * registered in reg (plus "plain").
+ */
+export function detectIn(src: string, reg: Registry): string {
+  return detectImpl(src, reg);
 }

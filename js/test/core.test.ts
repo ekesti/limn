@@ -20,7 +20,8 @@ import {
   tokenizeInto,
   WordTable,
 } from "../src/index.js";
-import { all } from "../src/lang.js";
+import { detect, detectIn } from "../src/detect.js";
+import { all, c, go, js } from "../src/lang.js";
 
 function assertValidPartition(
   label: string,
@@ -235,5 +236,27 @@ describe("core runtime", () => {
         assertValidPartition(name, src, toks);
       }
     }
+  });
+
+  test("detectIn restricts candidates to registry", () => {
+    const sub = new Registry([go(), js(), c()]);
+    expect(
+      detectIn("export interface User { id: string }\nconst x: number = 1;", sub),
+    ).toBe("js");
+    expect(
+      detectIn("#include <iostream>\nint main() { std::cout << 1; }\n", sub),
+    ).toBe("c");
+    expect(detectIn("package main\nfunc main() {}\n", sub)).toBe("go");
+    const py = detectIn("#!/usr/bin/env python3\ndef foo(x):\n    return x + 1\n", sub);
+    expect(py === "plain" || sub.lookup(py) !== undefined).toBe(true);
+    expect(detectIn("just a plain sentence without code markers.", sub)).toBe(
+      "plain",
+    );
+    expect(detectIn("package main\nfunc main() {}\n", new Registry([]))).toBe(
+      "plain",
+    );
+    const full = all();
+    const sample = "package main\nfunc main() {}\n";
+    expect(detectIn(sample, full)).toBe(detect(sample));
   });
 });
