@@ -15,16 +15,19 @@ grammars/                   Declarative language and detection sources (TypeScri
           css,docs}.ts
   shell/{posix,terminal,    Bash/Docker/Make, PowerShell/Bat/Asm, Plain/Diff/Regex/Log/HTTP
          formats}.ts
-  detect.ts / index.ts      Single-source detection rules (36 languages) and grammar index
+  detect.ts / detect_model.json / index.ts  Detection model (59 languages) and grammar index
 
 themes/                     Declarative color palettes
   index.ts
 
-compiler/                   Multi-target compiler (Bun / TypeScript)
-  index.ts                  CLI entrypoint wiring grammars + themes -> bytecode -> emitters
-  dsl/                      Pure authoring layer (ir.ts, pat.ts, rules.ts, code-lang.ts)
-  bytecode/                 Pure compiler layer (pat.ts, dispatch.ts, encode.ts)
-  emit/                     Target emitters (common.ts, go.ts, rust.ts, ts.ts, zig.ts)
+tools/
+  compiler/                 Multi-target compiler (Bun / TypeScript)
+    index.ts                CLI entrypoint wiring grammars + themes -> bytecode -> emitters
+    dsl/                    Pure authoring layer (ir.ts, pat.ts, rules.ts, code-lang.ts)
+    bytecode/               Pure compiler layer (pat.ts, dispatch.ts, encode.ts)
+    emit/                   Target emitters (common.ts, go.ts, rust.ts, ts.ts, zig.ts)
+  detect/                   Offline language-detection training toolchain & Go highlight scorer
+  release.ts                Version check, bump, and local release helper
 
 Runtime targets             Pure modular VM runtimes (format, compile, scan, exec, quoted, pat):
   Go:         internal/vm/*.go            -> detect_gen.go, lang/{grammars,lang}_gen.go, theme/themes_gen.go, cmd/limn/ext_gen.go
@@ -77,7 +80,7 @@ Every rule, per-word `wordTrans`, mode `newlineTrans`, and mode `defaultTrans` e
 
 ## Bytecode Wire Format
 
-`compiler/bytecode/` validates the mode graph, compiles each mode's 256-entry dispatch table and fast-path metadata at build time, prunes rules absorbed into fast actions, and encodes each language into dense pools (`strings`, `masks`, `embeds`, `patCode`, `code`) plus `tables`:
+`tools/compiler/bytecode/` validates the mode graph, compiles each mode's 256-entry dispatch table and fast-path metadata at build time, prunes rules absorbed into fast actions, and encodes each language into dense pools (`strings`, `masks`, `embeds`, `patCode`, `code`) plus `tables`:
 
 1. Header: `[numRules, numModes]`.
 2. Rule records (`0..numRules - 1`): `[op, hdr, prevNot?, boundaryMaskIdx?, trans?, ...opPayload]`. Rule shapes and `PatNode` subtrees are structurally deduplicated across modes.
@@ -108,10 +111,11 @@ Each mode carries a compiler-generated `action[256]` table dispatched by a singl
 
 ## Unified Language Detection
 
-`grammars/detect.ts` is the sole source of truth for all 36 languages' detection rules: shebangs, document prefixes (with optional substring/any-of guards), document bracket wraps, line prefixes, structural line rules (`Wrap`, `KeySep`, `Contains`), identifier weights, symbol markers (with generic flag bits), and post-scan boost rules. `compiler/` pre-sorts line prefixes, words, and symbols by ASCII first byte with 129-entry CSR prefix-sum indices and emits `detect_gen.go`, `rust/src/generated/detect.rs`, `js/src/generated/detect.ts`, and `zig/src/generated/detect.zig`. All four `detect` runtimes are pure table-driven scorers with zero hardcoded language names or language-specific branches.
+`grammars/detect.ts` loads `grammars/detect_model.json` (trained offline via `tools/detect/`) along with shebang and unambiguous header fast paths across all 59 languages. `tools/compiler/` sorts features ASCII-lexicographically and emits static `int8` / `int16` tables (`detect_gen.go`, `rust/src/generated/detect.rs`, `js/src/generated/detect.ts`, and `zig/src/generated/detect.zig`). All four runtimes share the same single-pass `<= 4 KB` scanner and pure-integer L2 scoring formula (`Detect` and `DetectIn`) with zero heap allocations in Go, Rust, and Zig.
 
 ## Adding a New Language
 
-1. Add a `LangSpec` (using `compiler/dsl/index.ts`) to the appropriate file under `grammars/`.
-2. Run `just gen` to regenerate bytecode tables, registries, and detection tables across all 4 targets.
-3. Add a golden fixture in `fixtures/tokens/` and run `just check`.
+1. Add a `LangSpec` (using `tools/compiler/dsl/index.ts`) to the appropriate file under `grammars/`.
+2. Add training data and retrain the detector via `uv run --project tools/detect limn-detect add-lang <lang> ...` (updates `grammars/detect_model.json`).
+3. Run `just gen` to regenerate bytecode tables, registries, and detection tables across all 4 targets.
+4. Add a golden fixture in `fixtures/tokens/` and run `just check`.

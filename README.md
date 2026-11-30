@@ -282,7 +282,7 @@ Token CSS class suffixes (`--limn-*` / `.limn-*`):
 
 ### How Languages Work
 
-All 59 languages and all language-detection rules live once as declarative specs under [`grammars/`](grammars). The compiler in [`compiler/`](compiler) turns them into compact bytecodes and pre-compiled 256-byte dispatch tables for every target, executed by a uniform, zero-dependency scanner VM with no handwritten per-language parsers.
+All 59 languages and the language-detection model live once under [`grammars/`](grammars). The compiler in [`tools/compiler/`](tools/compiler) turns them into compact bytecodes, pre-compiled 256-byte dispatch tables, and sorted `int8` detection tables for every target, executed by a uniform, zero-dependency scanner VM with no handwritten per-language parsers.
 
 Adding a new language requires no runtime changes:
 
