@@ -1,12 +1,12 @@
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
-# Regenerate theme and language spec files from spec/
+# Regenerate theme and grammar files from grammars/, themes/, and compiler/
 gen:
-    bun spec/gen.ts
+    bun compiler/index.ts
 
 # Check generated files are up to date
 gen-check:
-    bun spec/gen.ts --check
+    bun compiler/index.ts --check
 
 # Format sources across all implementations
 fmt:

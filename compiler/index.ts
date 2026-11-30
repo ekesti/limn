@@ -1,11 +1,11 @@
 import { parseArgs } from "node:util";
-import { assertHex, assertUnique, type GeneratedFile } from "./gen/common.ts";
-import { generateGo } from "./gen/go.ts";
-import { generateRust } from "./gen/rust.ts";
-import { generateTS } from "./gen/ts.ts";
-import { generateZig } from "./gen/zig.ts";
-import { ALL_LANGS } from "./langs.ts";
-import { THEMES, TOKEN_KEYS } from "./themes.ts";
+import { THEMES, TOKEN_KEYS } from "../themes/index.ts";
+import { ALL_LANGS } from "../grammars/index.ts";
+import { assertHex, assertUnique, type GeneratedFile } from "./common.ts";
+import { generateGo } from "./go.ts";
+import { generateRust } from "./rust.ts";
+import { generateTS } from "./ts.ts";
+import { generateZig } from "./zig.ts";
 
 function checkSpecs(): void {
   assertUnique(THEMES, "theme");

@@ -46,10 +46,10 @@ jobs:
             bun scripts/release.ts check
           fi
 
-      - name: Check spec and codegen
+      - name: Check grammars and compiler
         run: |
           bunx -p typescript tsc --noEmit
-          bun spec/gen.ts --check
+          bun compiler/index.ts --check
 
       - name: Verify Go
         run: |

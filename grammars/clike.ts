@@ -1,53 +1,8 @@
-import { MODAL_LANGS } from "./modal.ts";
+import type { LangSpec } from "../compiler/ir.ts";
+import { codeLang } from "../compiler/wrappers.ts";
 
-export type LangGroup =
-  "clike" | "data" | "js" | "markup" | "scripting" | "shell";
-
-export interface LangMeta {
-  readonly name: string;
-  readonly group: LangGroup;
-  readonly filenames?: readonly string[];
-  readonly extensions?: readonly string[];
-}
-
-export type InterpolationKind = "dollarBrace" | "hashBrace" | "backslashParen";
-
-export interface StringInterpolationSpec {
-  readonly kind: InterpolationKind;
-  readonly quotes: string;
-}
-
-export interface PrefixIdentSpec {
-  readonly prefixes: string;
-  readonly contExtra?: string;
-}
-
-export interface CodeLangSpec extends LangMeta {
-  readonly aliases?: readonly string[];
-  readonly hasCustomHook?: boolean;
-  readonly keywords?: string;
-  readonly types?: string;
-  readonly constants?: string;
-  readonly typeAfterKeywords?: string;
-  readonly caseInsensitive?: boolean;
-  readonly lineComments?: readonly string[];
-  readonly blockComment?: readonly [string, string];
-  readonly nestedBlockComments?: boolean;
-  readonly quotes?: string;
-  readonly multilineQuotes?: string;
-  readonly rawQuotes?: string;
-  readonly tripleQuotes?: boolean;
-  readonly stringEscapes?: boolean;
-  readonly interpolation?: StringInterpolationSpec;
-  readonly typeAfterArrow?: boolean;
-  readonly bangMacros?: boolean;
-  readonly identStartExtra?: string;
-  readonly identContExtra?: string;
-  readonly prefixIdent?: PrefixIdentSpec;
-}
-
-export const CODE_LANGS: readonly CodeLangSpec[] = [
-  {
+export const CLIKE_LANGS: readonly LangSpec[] = [
+  codeLang({
     name: "go",
     aliases: ["golang"],
     group: "clike",
@@ -64,13 +19,13 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     multilineQuotes: "`",
     rawQuotes: "`",
     stringEscapes: true,
-  },
-  {
+  }),
+  codeLang({
     name: "c",
     aliases: ["h"],
     group: "clike",
     extensions: ["c", "h"],
-    hasCustomHook: true,
+    cPreproc: true,
     keywords:
       "alignas alignof auto break case const constexpr continue default do else enum extern for goto if inline register restrict return sizeof static static_assert struct switch thread_local typedef typeof union volatile while",
     types:
@@ -81,13 +36,14 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     blockComment: ["/*", "*/"],
     quotes: "\"'",
     stringEscapes: true,
-  },
-  {
+  }),
+  codeLang({
     name: "cpp",
     aliases: ["c++", "cc", "cxx", "hpp"],
     group: "clike",
     extensions: ["cpp", "cc", "cxx", "hpp"],
-    hasCustomHook: true,
+    cPreproc: true,
+    cppRawStrings: true,
     keywords:
       "alignas alignof and and_eq asm auto bitand bitor break case catch class compl concept const consteval constexpr constinit const_cast continue co_await co_return co_yield decltype default delete do dynamic_cast else enum explicit export extern final for friend goto if inline mutable namespace new noexcept not not_eq operator or or_eq override private protected public register reinterpret_cast requires return sizeof static static_assert static_cast struct switch template this thread_local throw try typedef typeid typename union using virtual volatile while xor xor_eq",
     types:
@@ -98,13 +54,13 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     blockComment: ["/*", "*/"],
     quotes: "\"'",
     stringEscapes: true,
-  },
-  {
+  }),
+  codeLang({
     name: "cs",
     aliases: ["csharp", "c#"],
     group: "clike",
     extensions: ["cs"],
-    hasCustomHook: true,
+    cPreproc: true,
     keywords:
       "abstract as async await base break case catch checked class const continue default delegate do else enum event explicit extern finally fixed for foreach get goto if implicit in interface internal is lock namespace new operator out override params private protected public readonly ref required return sealed set sizeof stackalloc static struct switch this throw try typeof unchecked unsafe using var virtual volatile when where while yield",
     types:
@@ -115,8 +71,8 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     blockComment: ["/*", "*/"],
     quotes: "\"'",
     stringEscapes: true,
-  },
-  {
+  }),
+  codeLang({
     name: "java",
     group: "clike",
     extensions: ["java"],
@@ -134,8 +90,8 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     stringEscapes: true,
     identStartExtra: "$",
     prefixIdent: { prefixes: "@" },
-  },
-  {
+  }),
+  codeLang({
     name: "kt",
     aliases: ["kotlin", "kts"],
     group: "clike",
@@ -154,8 +110,8 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     stringEscapes: true,
     interpolation: { kind: "dollarBrace", quotes: '"' },
     prefixIdent: { prefixes: "@" },
-  },
-  {
+  }),
+  codeLang({
     name: "swift",
     group: "clike",
     extensions: ["swift"],
@@ -174,13 +130,13 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     interpolation: { kind: "backslashParen", quotes: "\"'" },
     typeAfterArrow: true,
     prefixIdent: { prefixes: "@" },
-  },
-  {
+  }),
+  codeLang({
     name: "rs",
     aliases: ["rust"],
     group: "clike",
     extensions: ["rs"],
-    hasCustomHook: true,
+    rustRules: true,
     keywords:
       "as async await break const continue crate dyn else enum extern fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait type union unsafe use where while yield",
     types:
@@ -195,12 +151,12 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     stringEscapes: true,
     typeAfterArrow: true,
     bangMacros: true,
-  },
-  {
+  }),
+  codeLang({
     name: "zig",
     group: "clike",
     extensions: ["zig"],
-    hasCustomHook: true,
+    zigRules: true,
     keywords:
       "addrspace align allowzero and anyframe anytype asm async await break callconv catch comptime const continue defer else enum errdefer error export extern fn for if inline linksection noalias noinline nosuspend or orelse packed pub resume return struct suspend switch test threadlocal try union unreachable usingnamespace var volatile while",
     types:
@@ -209,8 +165,8 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     lineComments: ["//"],
     quotes: "\"'",
     stringEscapes: true,
-  },
-  {
+  }),
+  codeLang({
     name: "dart",
     group: "clike",
     extensions: ["dart"],
@@ -230,12 +186,12 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     interpolation: { kind: "dollarBrace", quotes: "\"'" },
     identStartExtra: "$",
     prefixIdent: { prefixes: "@" },
-  },
-  {
+  }),
+  codeLang({
     name: "php",
     group: "clike",
     extensions: ["php"],
-    hasCustomHook: true,
+    phpTags: true,
     keywords:
       "abstract and array as break callable case catch class clone const continue declare default die do echo else elseif empty enddeclare endfor endforeach endif endswitch endwhile enum eval exit extends final finally fn for foreach function global goto if implements include include_once instanceof insteadof interface isset list match namespace new or print private protected public readonly require require_once return static switch throw trait try unset use var while xor yield",
     types: "bool float int iterable mixed never object string void self parent",
@@ -250,8 +206,8 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     stringEscapes: true,
     interpolation: { kind: "dollarBrace", quotes: '"' },
     prefixIdent: { prefixes: "$" },
-  },
-  {
+  }),
+  codeLang({
     name: "sql",
     aliases: ["postgres", "postgresql", "sqlite", "mysql"],
     group: "clike",
@@ -267,70 +223,8 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     quotes: "'\"",
     multilineQuotes: "'\"",
     rawQuotes: "'\"",
-  },
-  {
-    name: "rb",
-    aliases: ["ruby"],
-    group: "scripting",
-    extensions: ["rb"],
-    hasCustomHook: true,
-    keywords:
-      "BEGIN END alias and begin break case class def defined? do else elsif end ensure false for if in module next nil not or redo rescue retry return self super then true undef unless until when while yield require require_relative attr_reader attr_writer attr_accessor include extend prepend raise",
-    constants: "true false nil self __FILE__ __LINE__ __ENCODING__",
-    typeAfterKeywords: "class module",
-    lineComments: ["#"],
-    quotes: "\"'",
-    multilineQuotes: "\"'",
-    rawQuotes: "'",
-    stringEscapes: true,
-    interpolation: { kind: "hashBrace", quotes: '"' },
-    identContExtra: "?!",
-    prefixIdent: { prefixes: "$@", contExtra: "?!" },
-  },
-  {
-    name: "lua",
-    group: "scripting",
-    extensions: ["lua"],
-    hasCustomHook: true,
-    keywords:
-      "and break do else elseif end for function goto if in local not or repeat return then until while",
-    constants: "true false nil",
-    lineComments: ["--"],
-    quotes: "\"'",
-    stringEscapes: true,
-  },
-  {
-    name: "nix",
-    group: "scripting",
-    extensions: ["nix"],
-    hasCustomHook: true,
-    keywords: "assert else if import in inherit let or rec then with",
-    constants: "true false null",
-    lineComments: ["#"],
-    blockComment: ["/*", "*/"],
-    quotes: '"',
-    multilineQuotes: '"',
-    stringEscapes: true,
-    interpolation: { kind: "dollarBrace", quotes: '"' },
-    identContExtra: "-'",
-  },
-  {
-    name: "graphql",
-    aliases: ["gql"],
-    group: "data",
-    extensions: ["graphql", "gql"],
-    keywords:
-      "directive enum extend fragment implements input interface mutation on query repeatable schema subscription type union",
-    types: "Boolean Float ID Int String",
-    constants: "true false null",
-    typeAfterKeywords: "type interface input enum union implements",
-    lineComments: ["#"],
-    quotes: '"',
-    tripleQuotes: true,
-    stringEscapes: true,
-    prefixIdent: { prefixes: "$@" },
-  },
-  {
+  }),
+  codeLang({
     name: "scala",
     aliases: ["sc"],
     group: "clike",
@@ -349,8 +243,8 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     stringEscapes: true,
     interpolation: { kind: "dollarBrace", quotes: '"' },
     prefixIdent: { prefixes: "@" },
-  },
-  {
+  }),
+  codeLang({
     name: "groovy",
     aliases: ["gradle"],
     group: "clike",
@@ -369,13 +263,13 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     stringEscapes: true,
     interpolation: { kind: "dollarBrace", quotes: '"' },
     prefixIdent: { prefixes: "@" },
-  },
-  {
+  }),
+  codeLang({
     name: "glsl",
     aliases: ["vert", "frag"],
     group: "clike",
     extensions: ["glsl", "vert", "frag"],
-    hasCustomHook: true,
+    cPreproc: true,
     keywords:
       "attribute break case centroid const continue default discard do else flat for highp if in inout invariant layout lowp mediump noperspective out patch precise return sample smooth struct subroutine switch uniform varying volatile while",
     types:
@@ -386,8 +280,8 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     blockComment: ["/*", "*/"],
     quotes: '"',
     stringEscapes: true,
-  },
-  {
+  }),
+  codeLang({
     name: "wgsl",
     group: "clike",
     extensions: ["wgsl"],
@@ -403,8 +297,8 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     quotes: '"',
     typeAfterArrow: true,
     prefixIdent: { prefixes: "@" },
-  },
-  {
+  }),
+  codeLang({
     name: "solidity",
     aliases: ["sol"],
     group: "clike",
@@ -420,8 +314,8 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     blockComment: ["/*", "*/"],
     quotes: "\"'",
     stringEscapes: true,
-  },
-  {
+  }),
+  codeLang({
     name: "gleam",
     group: "clike",
     extensions: ["gleam"],
@@ -436,165 +330,5 @@ export const CODE_LANGS: readonly CodeLangSpec[] = [
     stringEscapes: true,
     typeAfterArrow: true,
     prefixIdent: { prefixes: "@" },
-  },
-  {
-    name: "proto",
-    aliases: ["protobuf"],
-    group: "data",
-    extensions: ["proto"],
-    keywords:
-      "edition enum export extend extensions import map message oneof option optional package public repeated required reserved returns rpc service stream syntax to weak",
-    types:
-      "bool bytes double fixed32 fixed64 float int32 int64 sfixed32 sfixed64 sint32 sint64 string uint32 uint64",
-    constants: "true false",
-    typeAfterKeywords: "message enum service extend oneof",
-    lineComments: ["//"],
-    blockComment: ["/*", "*/"],
-    quotes: "\"'",
-    stringEscapes: true,
-  },
-  {
-    name: "hcl",
-    aliases: ["terraform", "tf"],
-    group: "data",
-    extensions: ["hcl", "tf"],
-    keywords:
-      "check data dynamic else for if in import locals module moved output provider removed resource terraform variable",
-    types: "any bool list map number object set string tuple",
-    constants: "true false null",
-    lineComments: ["#", "//"],
-    blockComment: ["/*", "*/"],
-    quotes: '"',
-    stringEscapes: true,
-    interpolation: { kind: "dollarBrace", quotes: '"' },
-    identContExtra: "-",
-  },
-  {
-    name: "prisma",
-    group: "data",
-    extensions: ["prisma"],
-    keywords: "datasource enum generator model type view",
-    types:
-      "BigInt Boolean Bytes DateTime Decimal Float Int Json String Unsupported",
-    constants: "true false null",
-    typeAfterKeywords: "model enum type view datasource generator",
-    lineComments: ["//"],
-    blockComment: ["/*", "*/"],
-    quotes: '"',
-    stringEscapes: true,
-    prefixIdent: { prefixes: "@" },
-  },
-  {
-    name: "r",
-    group: "scripting",
-    extensions: ["r"],
-    keywords:
-      "break else for function if in next repeat return while library require source stop warning message",
-    types:
-      "character complex data.frame factor integer list logical matrix numeric vector",
-    constants:
-      "TRUE FALSE NULL NA NaN Inf NA_integer_ NA_real_ NA_complex_ NA_character_",
-    lineComments: ["#"],
-    quotes: "\"'",
-    multilineQuotes: "\"'",
-    stringEscapes: true,
-  },
+  }),
 ];
-
-export interface CustomLangSpec extends LangMeta {
-  readonly module: string;
-}
-
-/** Handwritten in every implementation */
-export const CUSTOM_LANGS: readonly CustomLangSpec[] = [
-  { name: "astro", group: "markup", module: "html", extensions: ["astro"] },
-  { name: "bash", group: "shell", module: "shell", extensions: ["sh", "bash", "zsh", "fish"] },
-  { name: "diff", group: "shell", module: "formats", extensions: ["diff", "patch"] },
-  { name: "docker", group: "shell", module: "shell", filenames: ["dockerfile"] },
-  { name: "html", group: "markup", module: "html", extensions: ["html", "htm"] },
-  { name: "http", group: "shell", module: "formats", extensions: ["http"] },
-  { name: "js", group: "js", module: "js", extensions: ["js", "mjs", "cjs"] },
-  { name: "jsx", group: "js", module: "js", extensions: ["jsx"] },
-  { name: "log", group: "shell", module: "formats", extensions: ["log"] },
-  { name: "make", group: "shell", module: "shell", filenames: ["makefile", "gnumakefile"] },
-  { name: "md", group: "markup", module: "markdown", extensions: ["md", "markdown"] },
-  { name: "plain", group: "shell", module: "formats" },
-  { name: "py", group: "scripting", module: "python", extensions: ["py"] },
-  { name: "regex", group: "shell", module: "formats" },
-  { name: "svelte", group: "markup", module: "html", extensions: ["svelte"] },
-  { name: "ts", group: "js", module: "js", extensions: ["ts", "mts", "cts"] },
-  { name: "tsx", group: "js", module: "js", extensions: ["tsx"] },
-  { name: "vue", group: "markup", module: "html", extensions: ["vue"] },
-  { name: "xml", group: "markup", module: "html", extensions: ["xml", "svg"] },
-  { name: "yaml", group: "data", module: "yaml", extensions: ["yaml", "yml"] },
-];
-
-const CODE_BY_NAME: ReadonlyMap<string, CodeLangSpec> = new Map(
-  CODE_LANGS.map((l) => [l.name, l]),
-);
-const MODAL_NAMES: ReadonlySet<string> = new Set(MODAL_LANGS.map((l) => l.name));
-const CUSTOM_BY_NAME: ReadonlyMap<string, CustomLangSpec> = new Map(
-  CUSTOM_LANGS.map((l) => [l.name, l]),
-);
-
-/** Resolves the module stem owning a language across TS/Zig/Rust targets. */
-export function langModule(name: string, target: "ts" | "zig" | "rust"): string {
-  if (MODAL_NAMES.has(name)) return "modal_gen";
-  const code = CODE_BY_NAME.get(name);
-  if (code) {
-    return target !== "rust" && code.hasCustomHook ? code.group : "specs_gen";
-  }
-  const custom = CUSTOM_BY_NAME.get(name)!;
-  return target === "rust" && name === "regex" ? "regex" : custom.module;
-}
-
-export interface CustomWordConst {
-  readonly key: string;
-  readonly group: LangGroup;
-  readonly value: string;
-}
-
-export const CUSTOM_WORDS: readonly CustomWordConst[] = [
-  {
-    key: "bash-keywords",
-    group: "shell",
-    value:
-      "break case continue coproc declare do done elif else esac exit export fi for function if in local readonly return select set then time typeset unset until while",
-  },
-  {
-    key: "bash-funcs",
-    group: "shell",
-    value: "builtin command doas env exec nohup sudo",
-  },
-  { key: "bash-consts", group: "shell", value: "true false" },
-  {
-    key: "docker-keywords",
-    group: "shell",
-    value:
-      "add arg cmd copy entrypoint env expose from healthcheck label maintainer onbuild run shell stopsignal user volume workdir as",
-  },
-  {
-    key: "make-keywords",
-    group: "shell",
-    value:
-      "define endef else endif export ifdef ifeq ifndef ifneq include override sinclude unexport vpath",
-  },
-  {
-    key: "log-errors",
-    group: "shell",
-    value: "error err fatal panic crit critical alert emerg fail failed",
-  },
-  {
-    key: "log-consts",
-    group: "shell",
-    value: "warn warning deprecated true false null nil",
-  },
-  { key: "log-inserts", group: "shell", value: "info ok success passed" },
-  { key: "log-comments", group: "shell", value: "debug trace verbose" },
-];
-
-export const ALL_LANGS: readonly LangMeta[] = [
-  ...CODE_LANGS,
-  ...MODAL_LANGS,
-  ...CUSTOM_LANGS,
-].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
