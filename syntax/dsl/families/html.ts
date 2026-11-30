@@ -124,6 +124,14 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
           requireBody: true,
           emit: "esc",
         }),
+        lit("<", "punct", {
+          nextIn: MARKUP_NAME_START,
+          trans: g.push(openTagName),
+        }),
+        lit("</", "punct", {
+          nextIn: MARKUP_NAME_START,
+          trans: g.push(closeTagName),
+        }),
         blockComment("<!--", "-->"),
       );
       if (cdata) {
@@ -132,14 +140,6 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
       rootRules.push(
         rule(p.seq("<!", p.span(cs.not(">")), p.opt(">")).emit("section")),
         rule(p.seq("<?", p.span(cs.not(">")), p.opt(">")).emit("section")),
-        lit("</", "punct", {
-          nextIn: MARKUP_NAME_START,
-          trans: g.push(closeTagName),
-        }),
-        lit("<", "punct", {
-          nextIn: MARKUP_NAME_START,
-          trans: g.push(openTagName),
-        }),
       );
       root.rules(...rootRules);
 
@@ -172,15 +172,15 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
             ]
           : []),
         ident({
-          start: cs.upper,
-          cont: TAG_CONT,
-          fallback: "type",
-          trans: g.to(tagAttrs),
-        }),
-        ident({
           start: cs.lower.union("_"),
           cont: TAG_CONT,
           fallback: "kwd",
+          trans: g.to(tagAttrs),
+        }),
+        ident({
+          start: cs.upper,
+          cont: TAG_CONT,
+          fallback: "type",
           trans: g.to(tagAttrs),
         }),
       );
@@ -201,15 +201,15 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
             ]
           : []),
         ident({
-          start: cs.upper,
-          cont: TAG_CONT,
-          fallback: "type",
-          trans: g.to(tagAttrs),
-        }),
-        ident({
           start: cs.lower.union("_"),
           cont: TAG_CONT,
           fallback: "kwd",
+          trans: g.to(tagAttrs),
+        }),
+        ident({
+          start: cs.upper,
+          cont: TAG_CONT,
+          fallback: "type",
           trans: g.to(tagAttrs),
         }),
       );

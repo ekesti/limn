@@ -186,11 +186,11 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 			var nonTableWtMask bitMask
 			var nonTableWT []vmWordTrans
 			for _, wt := range r.wordTrans {
-				if len(wt.word) > 0 {
-					b0 := wt.word[0]
-					wtFirstMask[b0>>6] |= uint64(1) << (b0 & 63)
+				if n := len(wt.word); n > 0 {
+					tag := wtTag(wt.word[0], wt.word[n-1], n)
+					wtFirstMask[tag>>6] |= uint64(1) << (tag & 63)
 					if r.tableIdx < 0 || tables[r.tableIdx].Lookup(wt.word) == limn.Plain {
-						nonTableWtMask[b0>>6] |= uint64(1) << (b0 & 63)
+						nonTableWtMask[tag>>6] |= uint64(1) << (tag & 63)
 						nonTableWT = append(nonTableWT, wt)
 					}
 				}

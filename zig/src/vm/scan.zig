@@ -31,6 +31,7 @@ const act_skip_ws = fmt.act_skip_ws;
 const act_skip_ws_nl = fmt.act_skip_ws_nl;
 const hasBit = fmt.hasBit;
 const lookupWordTrans = fmt.lookupWordTrans;
+const wtTag = fmt.wtTag;
 const qesc_backslash = fmt.qesc_backslash;
 const qesc_none = fmt.qesc_none;
 const skipHSpace = fmt.skipHSpace;
@@ -162,7 +163,7 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
                         e.emit(i, end, k);
                         i = end;
                         line_start = false;
-                        if (fi.word_trans.len > 0 and hasBit(fi.wt_first_mask, b)) {
+                        if (fi.word_trans.len > 0 and hasBit(fi.wt_first_mask, wtTag(b, src[end - 1], w.len))) {
                             if (lookupWordTrans(w, fi.word_trans)) |wt| {
                                 mode = applyTrans(mode, &stack, &sp, wt.trans);
                                 m = &cm.modes[mode];
@@ -234,7 +235,7 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
                         if (!resolved) {
                             kind = k;
                             if (k == .keyword and fi.kwd_trans.op != tr_stay) next_tr = fi.kwd_trans;
-                            if (fi.word_trans.len > 0 and hasBit(fi.wt_first_mask, b)) {
+                            if (fi.word_trans.len > 0 and hasBit(fi.wt_first_mask, wtTag(b, src[end - 1], w.len))) {
                                 if (lookupWordTrans(w, fi.word_trans)) |wt| next_tr = wt.trans;
                             }
                             resolved = true;
@@ -242,7 +243,7 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
                     }
                 }
                 if (!resolved) {
-                    if (fi.non_table_word_trans.len > 0 and hasBit(fi.non_table_wt_mask, b)) {
+                    if (fi.non_table_word_trans.len > 0 and hasBit(fi.non_table_wt_mask, wtTag(b, src[end - 1], w.len))) {
                         if (lookupWordTrans(w, fi.non_table_word_trans)) |wt| next_tr = wt.trans;
                     }
                     if (checks.len > 0) {

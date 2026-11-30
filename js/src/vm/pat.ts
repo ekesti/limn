@@ -65,6 +65,10 @@ function skipCodeNonText(src: string, pos: number, limit: number): number {
   return pos;
 }
 
+function isTagBoundaryByte(c: number): boolean {
+  return c === 62 || c === 32 || c === 9 || c === 10 || c === 13 || c === 47;
+}
+
 function findUntil(
   src: string,
   cur: number,
@@ -81,17 +85,30 @@ function findUntil(
     return idx >= 0 && idx + clen <= limit ? idx : -1;
   }
   const end = limit - clen;
-  for (let i = cur; i <= end; i++) {
-    const ok = fold ? matchPrefixFold(src, i, closeLower) : src.startsWith(closeStr, i);
-    if (!ok) continue;
-    if (tagBoundary) {
-      const after = i + clen;
-      if (after < limit) {
-        const c = src.charCodeAt(after);
-        if (c !== 62 && c !== 32 && c !== 9 && c !== 10 && c !== 13 && c !== 47) continue;
+  const c0 = closeStr.charCodeAt(0);
+  const foldFirst = fold && ((c0 >= 65 && c0 <= 90) || (c0 >= 97 && c0 <= 122));
+  if (!foldFirst) {
+    const firstCh = closeStr[0]!;
+    let i = cur;
+    while (i <= end) {
+      const idx = src.indexOf(firstCh, i);
+      if (idx < 0 || idx > end) return -1;
+      i = idx;
+      const ok = fold ? matchPrefixFold(src, i, closeLower) : src.startsWith(closeStr, i);
+      if (ok && (!tagBoundary || i + clen >= limit || isTagBoundaryByte(src.charCodeAt(i + clen)))) {
+        return i;
       }
+      i++;
     }
-    return i;
+    return -1;
+  }
+  const c0lo = c0 | 32;
+  for (let i = cur; i <= end; i++) {
+    if ((src.charCodeAt(i) | 32) !== c0lo) continue;
+    if (!matchPrefixFold(src, i, closeLower)) continue;
+    if (!tagBoundary || i + clen >= limit || isTagBoundaryByte(src.charCodeAt(i + clen))) {
+      return i;
+    }
   }
   return -1;
 }

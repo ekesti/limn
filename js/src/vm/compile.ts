@@ -54,6 +54,7 @@ import {
   WF_HAS_FALLBACK,
   WF_HAS_KWD_TRANS,
   WF_HAS_WORD_TRANS,
+  wtTag,
 } from "./format.js";
 import { scanVM } from "./scan.js";
 
@@ -243,12 +244,17 @@ function compileVM(spec: VMSpec): CompiledVM {
       if (r.wordTrans.length > 0) {
         wtFirstMask = new Uint8Array(256);
         for (const wt of r.wordTrans) {
-          if (wt.word.length === 0) continue;
-          const b0 = wt.word.charCodeAt(0) & 0xff;
-          wtFirstMask[b0] = 1;
+          const wlen = wt.word.length;
+          if (wlen === 0) continue;
+          const tag = wtTag(
+            wt.word.charCodeAt(0) & 0xff,
+            wt.word.charCodeAt(wlen - 1) & 0xff,
+            wlen,
+          );
+          wtFirstMask[tag] = 1;
           if (r.tableIdx < 0 || tables[r.tableIdx]!.lookup(wt.word) === TokenKind.Plain) {
             if (nonTableWtMask === EMPTY_MASK) nonTableWtMask = new Uint8Array(256);
-            nonTableWtMask[b0] = 1;
+            nonTableWtMask[tag] = 1;
             nonTableWordTrans.push(wt);
           }
         }

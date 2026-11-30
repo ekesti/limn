@@ -251,12 +251,12 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                 var non_table_wt: []const VMWordTrans = &.{};
                 for (r.word_trans) |wt| {
                     if (wt.word.len > 0) {
-                        const b0 = wt.word[0];
-                        wt_first_mask[b0 >> 6] |= @as(u64, 1) << @intCast(b0 & 63);
+                        const tag = fmt.wtTag(wt.word[0], wt.word[wt.word.len - 1], wt.word.len);
+                        wt_first_mask[tag >> 6] |= @as(u64, 1) << @intCast(tag & 63);
                         const in_table = r.table_idx >= 0 and
                             final_tables[@intCast(r.table_idx)].lookup(wt.word) != .plain;
                         if (!in_table) {
-                            non_table_wt_mask[b0 >> 6] |= @as(u64, 1) << @intCast(b0 & 63);
+                            non_table_wt_mask[tag >> 6] |= @as(u64, 1) << @intCast(tag & 63);
                             non_table_wt = non_table_wt ++ &[_]VMWordTrans{wt};
                         }
                     }

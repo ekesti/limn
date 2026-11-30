@@ -734,14 +734,25 @@ export function barewordRule(
     readonly callParen?: boolean;
   },
 ): SyntaxRule {
-  const fb = opts?.fallback ?? "plain";
+  if (!opts?.strictNum) {
+    const wordSet = stop.invert();
+    return ident({
+      start: wordSet,
+      cont: wordSet,
+      table: opts?.table,
+      callParen: opts?.callParen,
+      fallback: opts?.fallback,
+      atLineStart: opts?.atLineStart,
+      prevIn: opts?.prevIn,
+      prevNot: opts?.prevNot,
+      trans: opts?.trans,
+    });
+  }
+  const fb = opts.fallback ?? "plain";
   const run = p.span(stop.invert(), { min: 1 });
   const wordEnd = p.look(p.choice(p.atLimit(), p.char(stop)));
-  const alts: Pattern[] = [];
-  if (opts?.strictNum) {
-    alts.push(p.seq(STRICT_NUM, wordEnd).emit("num"));
-  }
-  if (opts?.table) {
+  const alts: Pattern[] = [p.seq(STRICT_NUM, wordEnd).emit("num")];
+  if (opts.table) {
     if (opts.callParen) {
       alts.push(
         run.classify(opts.table, "plain", { requireHit: true }),
@@ -754,5 +765,5 @@ export function barewordRule(
   } else {
     alts.push(fb !== "plain" ? run.emit(fb) : run);
   }
-  return rule(alts.length === 1 ? alts[0]! : p.choice(...alts), opts);
+  return rule(p.choice(...alts), opts);
 }

@@ -1,4 +1,4 @@
-use super::pat::{PatAction, exec_pat_match, run_pat};
+use super::pat::{PatScratch, exec_pat_match, run_pat};
 use super::quoted::exec_quoted;
 use super::{
     CF_BLOCK, CF_EMIT_TODO, CF_NESTED, CompiledVM, HDR_AT_LINE_START, HDR_PREV_INVERT,
@@ -13,7 +13,7 @@ use crate::cursor::{
 };
 use crate::{Emitter, TokenKind};
 
-#[allow(clippy::too_many_lines)]
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 pub(super) fn exec_rule(
     src_str: &str,
     pos: usize,
@@ -21,6 +21,7 @@ pub(super) fn exec_rule(
     r: &VMRule,
     cm: &CompiledVM,
     e: &mut Emitter<'_>,
+    ps: &mut PatScratch,
 ) -> Option<(usize, VMTrans)> {
     let src = src_str.as_bytes();
     let n = src.len();
@@ -79,7 +80,7 @@ pub(super) fn exec_rule(
                 let p = skip_hspace(src, end);
                 if p < n
                     && has_bit(&chk.guard, src[p])
-                    && exec_pat_match(src_str, p, cm, chk.pat_off)
+                    && exec_pat_match(src_str, p, cm, chk.pat_off, ps)
                 {
                     if chk.kind != TokenKind::Plain {
                         e.emit(pos, end, chk.kind);
@@ -100,7 +101,7 @@ pub(super) fn exec_rule(
                             && (chk.skip_table < 0
                                 || cm.tables[chk.skip_table as usize].lookup_bytes(w)
                                     == TokenKind::Plain)
-                            && exec_pat_match(src_str, p, cm, chk.pat_off)
+                            && exec_pat_match(src_str, p, cm, chk.pat_off, ps)
                         {
                             if chk.kind != TokenKind::Plain {
                                 e.emit(pos, end, chk.kind);
@@ -135,7 +136,7 @@ pub(super) fn exec_rule(
                 let p = skip_hspace(src, end);
                 if p < n
                     && has_bit(&chk.guard, src[p])
-                    && exec_pat_match(src_str, p, cm, chk.pat_off)
+                    && exec_pat_match(src_str, p, cm, chk.pat_off, ps)
                 {
                     kind = chk.kind;
                     break;
@@ -207,11 +208,7 @@ pub(super) fn exec_rule(
             None
         }
 
-        OP_PAT => {
-            let mut acts = [PatAction::default(); 16];
-            run_pat(src_str, pos, n, r.pat_off, cm, Some(e), Some(&mut acts))
-                .map(|end| (end, r.trans))
-        }
+        OP_PAT => run_pat(src_str, pos, n, r.pat_off, cm, Some(e), ps, 0).map(|end| (end, r.trans)),
 
         _ => None,
     }

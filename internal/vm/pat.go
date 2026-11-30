@@ -7,15 +7,19 @@ import (
 	"github.com/ekesti/limn/cursor"
 )
 
+const (
+	actFlagEmbed uint8 = 1 << 0
+	actFlagTodo  uint8 = 1 << 1
+)
+
 type patAction struct {
-	a       int
-	b       int
-	kind    limn.TokenKind
-	mode    uint8
-	arg1    uint8
-	arg2    uint8
-	isEmbed bool
-	todo    bool
+	a     uint32
+	b     uint32
+	kind  limn.TokenKind
+	mode  uint8
+	arg1  uint8
+	arg2  uint8
+	flags uint8
 }
 
 type patBT struct {
@@ -25,8 +29,13 @@ type patBT struct {
 	nActs  uint8
 }
 
-func execPatMatch(src string, pos int, cm *compiledVM, off uint16) bool {
-	_, ok := runPat(src, pos, len(src), off, cm, nil, nil)
+type patScratch struct {
+	bt   [32]patBT
+	acts [16]patAction
+}
+
+func execPatMatch(src string, pos int, cm *compiledVM, off uint16, ps *patScratch) bool {
+	_, ok := runPat(src, pos, len(src), off, cm, nil, ps, 0)
 	return ok
 }
 
@@ -63,6 +72,10 @@ func skipCodeNonText(src string, pos, limit int) int {
 	return pos
 }
 
+func isTagBoundaryByte(c byte) bool {
+	return c == '>' || c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '/'
+}
+
 func findUntil(src string, cur, limit int, closeStr string, fold, tagBoundary bool) int {
 	clen := len(closeStr)
 	if clen == 0 || limit-cur < clen {
@@ -75,20 +88,35 @@ func findUntil(src string, cur, limit int, closeStr string, fold, tagBoundary bo
 		return -1
 	}
 	end := limit - clen
-	for i := cur; i <= end; i++ {
-		if !matchPrefix(src, i, closeStr, fold) {
-			continue
-		}
-		if tagBoundary {
-			after := i + clen
-			if after < limit {
-				c := src[after]
-				if c != '>' && c != ' ' && c != '\t' && c != '\n' && c != '\r' && c != '/' {
-					continue
+	c0 := closeStr[0]
+	foldFirst := fold && ((c0 >= 'A' && c0 <= 'Z') || (c0 >= 'a' && c0 <= 'z'))
+	if !foldFirst {
+		for i := cur; i <= end; {
+			idx := strings.IndexByte(src[i:end+1], c0)
+			if idx < 0 {
+				return -1
+			}
+			i += idx
+			if matchPrefix(src, i, closeStr, fold) {
+				if !tagBoundary || i+clen >= limit || isTagBoundaryByte(src[i+clen]) {
+					return i
 				}
 			}
+			i++
 		}
-		return i
+		return -1
+	}
+	c0lo := c0 | 0x20
+	for i := cur; i <= end; i++ {
+		if (src[i] | 0x20) != c0lo {
+			continue
+		}
+		if !matchPrefix(src, i, closeStr, true) {
+			continue
+		}
+		if !tagBoundary || i+clen >= limit || isTagBoundaryByte(src[i+clen]) {
+			return i
+		}
 	}
 	return -1
 }
@@ -112,22 +140,26 @@ func trimRightHSpace(src string, a, b int) int {
 	return b
 }
 
-func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e *limn.Emitter, acts *[16]patAction) (int, bool) {
+func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e *limn.Emitter, ps *patScratch, btBase int) (int, bool) {
 	code := cm.patCode
 	pc := int(startOff)
 	cur := startPos
 	var marks [16]int
 	nActs := 0
-	var bt [16]patBT
-	sp := 0
+	bt := &ps.bt
+	acts := &ps.acts
+	sp := btBase
 
 	for {
 		op := code[pc]
 		pc++
 		switch op {
 		case patOpRet:
-			if e != nil && acts != nil {
+			if e != nil && nActs > 0 {
 				for i := 1; i < nActs; i++ {
+					if acts[i-1].a <= acts[i].a {
+						continue
+					}
 					act := acts[i]
 					j := i - 1
 					for j >= 0 && acts[j].a > act.a {
@@ -137,28 +169,29 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 					acts[j+1] = act
 				}
 				for i := 0; i < nActs; i++ {
-					act := acts[i]
-					if act.b <= act.a {
+					act := &acts[i]
+					a, b := int(act.a), int(act.b)
+					if b <= a {
 						continue
 					}
-					if act.isEmbed {
+					if act.flags&actFlagEmbed != 0 {
 						switch act.mode {
 						case 0:
-							e.Embed(src, act.a, act.b, cm.embeds[act.arg1](), limn.TokenKind(act.arg2))
+							e.Embed(src, a, b, cm.embeds[act.arg1](), limn.TokenKind(act.arg2))
 						case 1:
-							e.Embed(src, act.a, act.b, e.Lookup(cm.strings[act.arg1]), limn.Plain)
+							e.Embed(src, a, b, e.Lookup(cm.strings[act.arg1]), limn.Plain)
 						case 2:
 							lang := firstWord(src[marks[act.arg1]:marks[act.arg2]])
 							if lang != "" {
-								e.Embed(src, act.a, act.b, e.Lookup(lang), limn.Plain)
+								e.Embed(src, a, b, e.Lookup(lang), limn.Plain)
 							} else {
-								e.Emit(act.a, act.b, limn.Plain)
+								e.Emit(a, b, limn.Plain)
 							}
 						}
-					} else if act.todo {
-						cursor.EmitCommentWithTodo(src, act.a, act.b, e)
+					} else if act.flags&actFlagTodo != 0 {
+						cursor.EmitCommentWithTodo(src, a, b, e)
 					} else if act.kind != limn.Plain {
-						e.Emit(act.a, act.b, act.kind)
+						e.Emit(a, b, act.kind)
 					}
 				}
 			}
@@ -202,9 +235,12 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			if maxLen > 0 && cur+maxLen < endLim {
 				endLim = cur + maxLen
 			}
-			for cur < endLim && hasBit(m, src[cur]) {
-				cur++
+			s := src[cur:endLim]
+			k := 0
+			for k < len(s) && hasBit(m, s[k]) {
+				k++
 			}
+			cur += k
 			if cur-start < minLen {
 				goto doFail
 			}
@@ -262,7 +298,7 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 
 		case patOpCommit:
 			jumpOff := int(uint16(code[pc]) | (uint16(code[pc+1]) << 8))
-			if sp > 0 {
+			if sp > btBase {
 				sp--
 			}
 			pc = jumpOff
@@ -287,7 +323,7 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 				slen := len(s)
 				matched = limit-cur >= slen && ((slen == 1 && src[cur] == s[0]) || (slen > 1 && src[cur:cur+slen] == s))
 			} else {
-				_, matched = runPat(src, cur, limit, subOff, cm, nil, nil)
+				_, matched = runPat(src, cur, limit, subOff, cm, nil, ps, sp)
 			}
 			if matched == neg {
 				goto doFail
@@ -311,8 +347,12 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 					goto doFail
 				}
 			}
-			if acts != nil && nActs < len(acts) {
-				acts[nActs] = patAction{a: a, b: b, kind: kind, todo: flags&1 != 0}
+			if e != nil && nActs < len(acts) {
+				var af uint8
+				if flags&1 != 0 {
+					af = actFlagTodo
+				}
+				acts[nActs] = patAction{a: uint32(a), b: uint32(b), kind: kind, flags: af}
 				nActs++
 			}
 			continue
@@ -340,8 +380,8 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 				}
 				k = fb
 			}
-			if acts != nil && nActs < len(acts) {
-				acts[nActs] = patAction{a: a, b: b, kind: k}
+			if e != nil && nActs < len(acts) {
+				acts[nActs] = patAction{a: uint32(a), b: uint32(b), kind: k}
 				nActs++
 			}
 			continue
@@ -353,8 +393,8 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			arg1 := code[pc+3]
 			arg2 := code[pc+4]
 			pc += 5
-			if acts != nil && nActs < len(acts) {
-				acts[nActs] = patAction{a: a, b: b, mode: mode, arg1: arg1, arg2: arg2, isEmbed: true}
+			if e != nil && nActs < len(acts) {
+				acts[nActs] = patAction{a: uint32(a), b: uint32(b), mode: mode, arg1: arg1, arg2: arg2, flags: actFlagEmbed}
 				nActs++
 			}
 			continue
@@ -745,7 +785,7 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 		}
 
 	doFail:
-		if sp == 0 {
+		if sp == btBase {
 			return 0, false
 		}
 		sp--

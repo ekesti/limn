@@ -44,6 +44,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 		return
 	}
 	var stack [64]uint8
+	var ps patScratch
 	sp := 0
 	mode := cm.startMode
 	m := &cm.modes[mode]
@@ -144,7 +145,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 					e.Emit(i, end, k)
 					i = end
 					lineStart = false
-					if len(fi.wordTrans) > 0 && hasBit(&fi.wtFirstMask, b) {
+					if len(fi.wordTrans) > 0 && hasBit(&fi.wtFirstMask, wtTag(b, src[end-1], len(w))) {
 						if wt, ok := lookupWordTrans(w, fi.wordTrans); ok {
 							mode = applyTrans(mode, &stack, &sp, wt.trans)
 							m = &cm.modes[mode]
@@ -167,7 +168,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 			if i+1 < n && hasBit(&m.identGuardMask, src[i+1]) {
 				matched := false
 				for _, rIdx := range m.chains[m.guardChain[b]] {
-					if end, tr, ok := execRule(src, i, lineStart, &cm.rules[rIdx], cm, e); ok {
+					if end, tr, ok := execRule(src, i, lineStart, &cm.rules[rIdx], cm, e, &ps); ok {
 						i = end
 						lineStart = end > 0 && src[end-1] == '\n'
 						if tr.op != trStay {
@@ -211,7 +212,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 					continue
 				}
 				p := skipHSpace(src, end)
-				if p < n && hasBit(&chk.guard, src[p]) && execPatMatch(src, p, cm, chk.patOff) {
+				if p < n && hasBit(&chk.guard, src[p]) && execPatMatch(src, p, cm, chk.patOff, &ps) {
 					kind = chk.kind
 					preMatched = true
 					break
@@ -227,7 +228,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 						p := skipHSpace(src, end)
 						if p < n && hasBit(&chk.guard, src[p]) &&
 							(chk.skipTable < 0 || cm.tables[chk.skipTable].Lookup(w) == limn.Plain) &&
-							execPatMatch(src, p, cm, chk.patOff) {
+							execPatMatch(src, p, cm, chk.patOff, &ps) {
 							kind = chk.kind
 							preMatched = true
 							break
@@ -238,7 +239,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 						if k == limn.Keyword && fi.kwdTrans.op != trStay {
 							nextTr = fi.kwdTrans
 						}
-						if len(fi.wordTrans) > 0 && hasBit(&fi.wtFirstMask, b) {
+						if len(fi.wordTrans) > 0 && hasBit(&fi.wtFirstMask, wtTag(b, src[end-1], len(w))) {
 							if wt, ok := lookupWordTrans(w, fi.wordTrans); ok {
 								nextTr = wt.trans
 							}
@@ -248,7 +249,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 				}
 			}
 			if !preMatched {
-				if len(fi.nonTableWordTrans) > 0 && hasBit(&fi.nonTableWtMask, b) {
+				if len(fi.nonTableWordTrans) > 0 && hasBit(&fi.nonTableWtMask, wtTag(b, src[end-1], len(w))) {
 					if wt, ok := lookupWordTrans(w, fi.nonTableWordTrans); ok {
 						nextTr = wt.trans
 					}
@@ -259,7 +260,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 						continue
 					}
 					p := skipHSpace(src, end)
-					if p < n && hasBit(&chk.guard, src[p]) && execPatMatch(src, p, cm, chk.patOff) {
+					if p < n && hasBit(&chk.guard, src[p]) && execPatMatch(src, p, cm, chk.patOff, &ps) {
 						kind = chk.kind
 						break
 					}
@@ -346,7 +347,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 			if i+1 < n && hasBit(&lg.mask, src[i+1]) {
 				matched := false
 				for _, rIdx := range m.chains[lg.chainIdx] {
-					if end, tr, ok := execRule(src, i, lineStart, &cm.rules[rIdx], cm, e); ok {
+					if end, tr, ok := execRule(src, i, lineStart, &cm.rules[rIdx], cm, e, &ps); ok {
 						if end > i {
 							i = end
 							lineStart = src[end-1] == '\n'
@@ -401,7 +402,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 
 		matched := false
 		if act < actChainBase {
-			if end, tr, ok := execRule(src, i, lineStart, &cm.rules[act-actDirectBase], cm, e); ok {
+			if end, tr, ok := execRule(src, i, lineStart, &cm.rules[act-actDirectBase], cm, e, &ps); ok {
 				if end > i {
 					i = end
 					lineStart = src[end-1] == '\n'
@@ -414,7 +415,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 			}
 		} else {
 			for _, rIdx := range m.chains[act-actChainBase] {
-				if end, tr, ok := execRule(src, i, lineStart, &cm.rules[rIdx], cm, e); ok {
+				if end, tr, ok := execRule(src, i, lineStart, &cm.rules[rIdx], cm, e, &ps); ok {
 					if end > i {
 						i = end
 						lineStart = src[end-1] == '\n'

@@ -1,5 +1,5 @@
 use super::exec::exec_rule;
-use super::pat::exec_pat_match;
+use super::pat::{PatScratch, exec_pat_match};
 use super::quoted::{
     quoted_colon_kind, scan_quoted_esc_tail, scan_quoted_non_raw, scan_raw_quoted,
 };
@@ -9,7 +9,7 @@ use super::{
     ACT_POP_RECONSUME, ACT_QUOTED_FAST0, ACT_QUOTED_FAST1, ACT_SKIP_WS, ACT_SKIP_WS_NL, CompiledVM,
     Q_ESC_BACKSLASH, Q_ESC_NONE, TR_POP, TR_POP_RECONSUME, TR_PUSH, TR_RESET, TR_SET,
     TR_SET_RECONSUME, TR_STAY, VMTrans, WC_BEFORE_TABLE, WC_ON_FALLBACK, WC_ON_TABLE_HIT, has_bit,
-    lookup_word_trans, skip_hspace, token_kind,
+    lookup_word_trans, skip_hspace, token_kind, wt_tag,
 };
 use crate::cursor::scan_number;
 use crate::{Emitter, TokenKind};
@@ -53,6 +53,7 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
         return;
     }
     let mut stack = [0u8; 64];
+    let mut ps = PatScratch::default();
     let mut sp = 0usize;
     let mut mode = cm.start_mode;
     let mut m = &cm.modes[mode as usize];
@@ -154,7 +155,7 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                         i = end;
                         line_start = false;
                         if !fi.word_trans.is_empty()
-                            && has_bit(&fi.wt_first_mask, b)
+                            && has_bit(&fi.wt_first_mask, wt_tag(b, src[end - 1], w.len()))
                             && let Some(wt) = lookup_word_trans(w, &fi.word_trans)
                         {
                             mode = apply_trans(mode, &mut stack, &mut sp, wt.trans);
@@ -178,9 +179,15 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                 if act == ACT_IDENT_GUARD && i + 1 < n && has_bit(&m.ident_guard_mask, src[i + 1]) {
                     let mut matched = false;
                     for &r_idx in m.chains[m.guard_chain[b as usize] as usize] {
-                        if let Some((end, tr)) =
-                            exec_rule(src_str, i, line_start, &cm.rules[r_idx as usize], cm, e)
-                        {
+                        if let Some((end, tr)) = exec_rule(
+                            src_str,
+                            i,
+                            line_start,
+                            &cm.rules[r_idx as usize],
+                            cm,
+                            e,
+                            &mut ps,
+                        ) {
                             i = end;
                             line_start = end > 0 && src[end - 1] == b'\n';
                             if tr.op != TR_STAY {
@@ -222,7 +229,7 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                     let p = skip_hspace(src, end);
                     if p < n
                         && has_bit(&chk.guard, src[p])
-                        && exec_pat_match(src_str, p, cm, chk.pat_off)
+                        && exec_pat_match(src_str, p, cm, chk.pat_off, &mut ps)
                     {
                         kind = chk.kind;
                         pre_matched = true;
@@ -242,7 +249,7 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                                 && (chk.skip_table < 0
                                     || cm.tables[chk.skip_table as usize].lookup_bytes(w)
                                         == TokenKind::Plain)
-                                && exec_pat_match(src_str, p, cm, chk.pat_off)
+                                && exec_pat_match(src_str, p, cm, chk.pat_off, &mut ps)
                             {
                                 kind = chk.kind;
                                 pre_matched = true;
@@ -255,7 +262,7 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                                 next_tr = fi.kwd_trans;
                             }
                             if !fi.word_trans.is_empty()
-                                && has_bit(&fi.wt_first_mask, b)
+                                && has_bit(&fi.wt_first_mask, wt_tag(b, src[end - 1], w.len()))
                                 && let Some(wt) = lookup_word_trans(w, &fi.word_trans)
                             {
                                 next_tr = wt.trans;
@@ -266,7 +273,7 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                 }
                 if !pre_matched {
                     if !fi.non_table_word_trans.is_empty()
-                        && has_bit(&fi.non_table_wt_mask, b)
+                        && has_bit(&fi.non_table_wt_mask, wt_tag(b, src[end - 1], w.len()))
                         && let Some(wt) = lookup_word_trans(w, &fi.non_table_word_trans)
                     {
                         next_tr = wt.trans;
@@ -278,7 +285,7 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                         let p = skip_hspace(src, end);
                         if p < n
                             && has_bit(&chk.guard, src[p])
-                            && exec_pat_match(src_str, p, cm, chk.pat_off)
+                            && exec_pat_match(src_str, p, cm, chk.pat_off, &mut ps)
                         {
                             kind = chk.kind;
                             break;
@@ -378,9 +385,15 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                 if i + 1 < n && has_bit(&lg.mask, src[i + 1]) {
                     let mut matched = false;
                     for &r_idx in m.chains[lg.chain_idx as usize] {
-                        if let Some((end, tr)) =
-                            exec_rule(src_str, i, line_start, &cm.rules[r_idx as usize], cm, e)
-                        {
+                        if let Some((end, tr)) = exec_rule(
+                            src_str,
+                            i,
+                            line_start,
+                            &cm.rules[r_idx as usize],
+                            cm,
+                            e,
+                            &mut ps,
+                        ) {
                             if end > i {
                                 i = end;
                                 line_start = src[end - 1] == b'\n';
@@ -446,6 +459,7 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                 &cm.rules[(act - ACT_DIRECT_BASE) as usize],
                 cm,
                 e,
+                &mut ps,
             ) {
                 if end > i {
                     i = end;
@@ -459,9 +473,15 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
             }
         } else {
             for &r_idx in m.chains[(act - ACT_CHAIN_BASE) as usize] {
-                if let Some((end, tr)) =
-                    exec_rule(src_str, i, line_start, &cm.rules[r_idx as usize], cm, e)
-                {
+                if let Some((end, tr)) = exec_rule(
+                    src_str,
+                    i,
+                    line_start,
+                    &cm.rules[r_idx as usize],
+                    cm,
+                    e,
+                    &mut ps,
+                ) {
                     if end > i {
                         i = end;
                         line_start = src[end - 1] == b'\n';

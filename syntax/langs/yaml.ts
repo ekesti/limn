@@ -32,15 +32,18 @@ const yamlKeyRule = (notFirst: CharSet, stopExtra: string, tr?: Trans) =>
       p.notLook(p.char(notFirst)),
       p
         .repeat(
-          p.seq(
-            p.notLook(
-              p.choice(
-                p.char(cs.of("\n\r" + stopExtra)),
-                yamlColonAhead,
-                p.seq(p.char(cs.ws), "#"),
+          p.choice(
+            p.span(cs.not(" \t:\n\r" + stopExtra), { min: 1 }),
+            p.seq(
+              p.notLook(
+                p.choice(
+                  p.char(cs.of("\n\r" + stopExtra)),
+                  yamlColonAhead,
+                  p.seq(p.char(cs.ws), "#"),
+                ),
               ),
+              p.char(cs.any),
             ),
-            p.char(cs.any),
           ),
           1,
         )
@@ -67,14 +70,17 @@ const yamlValRule = (notFirst: CharSet, stopExtra: string) =>
         ),
         p
           .repeat(
-            p.seq(
-              p.notLook(
-                p.choice(
-                  p.char(cs.of("\n\r" + stopExtra)),
-                  p.seq(p.char(cs.ws), "#"),
+            p.choice(
+              p.span(cs.not(" \t\n\r" + stopExtra), { min: 1 }),
+              p.seq(
+                p.notLook(
+                  p.choice(
+                    p.char(cs.of("\n\r" + stopExtra)),
+                    p.seq(p.char(cs.ws), "#"),
+                  ),
                 ),
+                p.char(cs.any),
               ),
-              p.char(cs.any),
             ),
             1,
           )

@@ -1,7 +1,6 @@
 package vm
 
 import (
-	"strings"
 	"sync"
 
 	"github.com/ekesti/limn"
@@ -281,17 +280,17 @@ type fastLitGuard struct {
 
 type compiledMode struct {
 	action         [256]uint8
-	guardChain     [256]uint8
-	identGuardMask bitMask
-	litGuards      []fastLitGuard
-	chains         [][]uint8
+	fastSingle     [maxEmitTransSlots]fastSingleLit
 	defaultKind    limn.TokenKind
 	newlineTr      vmTrans
 	defaultTr      vmTrans
 	numTrans       vmTrans
+	identGuardMask bitMask
+	chains         [][]uint8
+	litGuards      []fastLitGuard
+	guardChain     [256]uint8
 	fastIdent      fastIdentInfo
 	fastQuoted     [2]fastQuotedInfo
-	fastSingle     [maxEmitTransSlots]fastSingleLit
 }
 
 type compiledVM struct {
@@ -303,6 +302,10 @@ type compiledVM struct {
 	modes     []compiledMode
 	embeds    []func() *limn.Grammar
 	startMode uint8
+}
+
+func wtTag(first, last byte, n int) byte {
+	return first ^ (last << 3) ^ byte(n*17)
 }
 
 func lookupWordTrans(w string, list []vmWordTrans) (vmWordTrans, bool) {
@@ -326,13 +329,28 @@ func skipHSpace(src string, pos int) int {
 	return pos
 }
 
+func equalFoldASCII(a, b string) bool {
+	for i := 0; i < len(a); i++ {
+		ca, cb := a[i], b[i]
+		if ca == cb {
+			continue
+		}
+		lo := ca | 0x20
+		if lo == (cb|0x20) && lo >= 'a' && lo <= 'z' {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
 func matchPrefix(src string, pos int, pat string, fold bool) bool {
 	if len(src)-pos < len(pat) {
 		return false
 	}
 	s := src[pos : pos+len(pat)]
 	if fold {
-		return strings.EqualFold(s, pat)
+		return equalFoldASCII(s, pat)
 	}
 	return s == pat
 }

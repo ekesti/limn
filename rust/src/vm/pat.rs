@@ -12,16 +12,18 @@ use crate::cursor::{
 };
 use crate::{Emitter, TokenKind};
 
+const ACT_FLAG_EMBED: u8 = 1 << 0;
+const ACT_FLAG_TODO: u8 = 1 << 1;
+
 #[derive(Clone, Copy, Default)]
 pub(super) struct PatAction {
-    a: usize,
-    b: usize,
+    a: u32,
+    b: u32,
     kind: TokenKind,
     mode: u8,
     arg1: u8,
     arg2: u8,
-    is_embed: bool,
-    todo: bool,
+    flags: u8,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -32,9 +34,21 @@ struct PatBT {
     n_acts: u8,
 }
 
+#[derive(Default)]
+pub(super) struct PatScratch {
+    bt: [PatBT; 32],
+    acts: [PatAction; 16],
+}
+
 #[inline]
-pub(super) fn exec_pat_match(src: &str, pos: usize, cm: &CompiledVM, off: u16) -> bool {
-    run_pat(src, pos, src.len(), off, cm, None, None).is_some()
+pub(super) fn exec_pat_match(
+    src: &str,
+    pos: usize,
+    cm: &CompiledVM,
+    off: u16,
+    ps: &mut PatScratch,
+) -> bool {
+    run_pat(src, pos, src.len(), off, cm, None, ps, 0).is_some()
 }
 
 fn skip_code_non_text(src: &[u8], pos: usize, limit: usize) -> usize {
@@ -66,6 +80,11 @@ fn skip_code_non_text(src: &[u8], pos: usize, limit: usize) -> usize {
     pos
 }
 
+#[inline]
+const fn is_tag_boundary_byte(c: u8) -> bool {
+    matches!(c, b'>' | b' ' | b'\t' | b'\n' | b'\r' | b'/')
+}
+
 fn find_until(
     src: &[u8],
     cur: usize,
@@ -82,17 +101,33 @@ fn find_until(
         return find_bytes(&src[cur..limit], close_str).map(|idx| cur + idx);
     }
     let end = limit - clen;
+    let c0 = close_str[0];
+    let fold_first = fold && c0.is_ascii_alphabetic();
+    if !fold_first {
+        let mut i = cur;
+        while i <= end {
+            let idx = find_byte(&src[i..=end], c0)?;
+            i += idx;
+            if match_prefix(src, i, close_str, fold)
+                && (!tag_boundary || i + clen >= limit || is_tag_boundary_byte(src[i + clen]))
+            {
+                return Some(i);
+            }
+            i += 1;
+        }
+        return None;
+    }
+    let c0lo = c0 | 0x20;
     for i in cur..=end {
-        if !match_prefix(src, i, close_str, fold) {
+        if (src[i] | 0x20) != c0lo {
             continue;
         }
-        if tag_boundary {
-            let after = i + clen;
-            if after < limit && !matches!(src[after], b'>' | b' ' | b'\t' | b'\n' | b'\r' | b'/') {
-                continue;
-            }
+        if !match_prefix(src, i, close_str, true) {
+            continue;
         }
-        return Some(i);
+        if !tag_boundary || i + clen >= limit || is_tag_boundary_byte(src[i + clen]) {
+            return Some(i);
+        }
     }
     None
 }
@@ -125,7 +160,8 @@ pub(super) fn run_pat(
     start_off: u16,
     cm: &CompiledVM,
     mut e: Option<&mut Emitter<'_>>,
-    mut acts: Option<&mut [PatAction; 16]>,
+    ps: &mut PatScratch,
+    bt_base: usize,
 ) -> Option<usize> {
     let src = src_str.as_bytes();
     let code = cm.pat_code;
@@ -133,8 +169,7 @@ pub(super) fn run_pat(
     let mut cur = start_pos;
     let mut marks = [0usize; 16];
     let mut n_acts = 0usize;
-    let mut bt = [PatBT::default(); 16];
-    let mut sp = 0usize;
+    let mut sp = bt_base;
 
     loop {
         let op = code[pc];
@@ -143,8 +178,12 @@ pub(super) fn run_pat(
 
         match op {
             PAT_OP_RET => {
-                if let (Some(em), Some(act_buf)) = (e.as_deref_mut(), acts.as_deref_mut()) {
+                if let Some(em) = e.as_deref_mut() {
+                    let act_buf = &mut ps.acts;
                     for i in 1..n_acts {
+                        if act_buf[i - 1].a <= act_buf[i].a {
+                            continue;
+                        }
                         let act = act_buf[i];
                         let mut j = i;
                         while j > 0 && act_buf[j - 1].a > act.a {
@@ -154,23 +193,24 @@ pub(super) fn run_pat(
                         act_buf[j] = act;
                     }
                     for act in &act_buf[..n_acts] {
-                        if act.b <= act.a {
+                        let (a, b) = (act.a as usize, act.b as usize);
+                        if b <= a {
                             continue;
                         }
-                        if act.is_embed {
+                        if act.flags & ACT_FLAG_EMBED != 0 {
                             match act.mode {
                                 0 => {
                                     em.embed(
                                         src_str,
-                                        act.a,
-                                        act.b,
+                                        a,
+                                        b,
                                         Some(cm.embeds[act.arg1 as usize]()),
                                         token_kind(act.arg2),
                                     );
                                 }
                                 1 => {
                                     let g = em.lookup(cm.strings[act.arg1 as usize]);
-                                    em.embed(src_str, act.a, act.b, g, TokenKind::Plain);
+                                    em.embed(src_str, a, b, g, TokenKind::Plain);
                                 }
                                 2 => {
                                     let lang = first_word(
@@ -180,17 +220,17 @@ pub(super) fn run_pat(
                                         && !lang_str.is_empty()
                                     {
                                         let g = em.lookup(lang_str);
-                                        em.embed(src_str, act.a, act.b, g, TokenKind::Plain);
+                                        em.embed(src_str, a, b, g, TokenKind::Plain);
                                     } else {
-                                        em.emit(act.a, act.b, TokenKind::Plain);
+                                        em.emit(a, b, TokenKind::Plain);
                                     }
                                 }
                                 _ => {}
                             }
-                        } else if act.todo {
-                            emit_comment_with_todo(src_str, act.a, act.b, em);
+                        } else if act.flags & ACT_FLAG_TODO != 0 {
+                            emit_comment_with_todo(src_str, a, b, em);
                         } else if act.kind != TokenKind::Plain {
-                            em.emit(act.a, act.b, act.kind);
+                            em.emit(a, b, act.kind);
                         }
                     }
                 }
@@ -283,8 +323,8 @@ pub(super) fn run_pat(
                         continue;
                     }
                 }
-                if sp < bt.len() {
-                    bt[sp] = PatBT {
+                if sp < ps.bt.len() {
+                    ps.bt[sp] = PatBT {
                         cur: cur as u32,
                         limit: limit as u32,
                         fail_pc: fail_off,
@@ -296,7 +336,9 @@ pub(super) fn run_pat(
 
             PAT_OP_COMMIT => {
                 let jump_off = u16::from_le_bytes([code[pc], code[pc + 1]]) as usize;
-                sp = sp.saturating_sub(1);
+                if sp > bt_base {
+                    sp -= 1;
+                }
                 pc = jump_off;
             }
 
@@ -319,7 +361,7 @@ pub(super) fn run_pat(
                         && ((slen == 1 && src[cur] == s[0])
                             || (slen > 1 && &src[cur..cur + slen] == s))
                 } else {
-                    run_pat(src_str, cur, limit, sub_off, cm, None, None).is_some()
+                    run_pat(src_str, cur, limit, sub_off, cm, None, ps, sp).is_some()
                 };
                 if matched == neg {
                     failed = true;
@@ -343,15 +385,12 @@ pub(super) fn run_pat(
                         failed = true;
                     }
                 }
-                if !failed
-                    && let Some(act_buf) = acts.as_deref_mut()
-                    && n_acts < act_buf.len()
-                {
-                    act_buf[n_acts] = PatAction {
-                        a,
-                        b,
+                if !failed && e.is_some() && n_acts < ps.acts.len() {
+                    ps.acts[n_acts] = PatAction {
+                        a: a as u32,
+                        b: b as u32,
                         kind,
-                        todo: flags & 1 != 0,
+                        flags: if flags & 1 != 0 { ACT_FLAG_TODO } else { 0 },
                         ..PatAction::default()
                     };
                     n_acts += 1;
@@ -383,13 +422,10 @@ pub(super) fn run_pat(
                             k = fb;
                         }
                     }
-                    if !failed
-                        && let Some(act_buf) = acts.as_deref_mut()
-                        && n_acts < act_buf.len()
-                    {
-                        act_buf[n_acts] = PatAction {
-                            a,
-                            b,
+                    if !failed && e.is_some() && n_acts < ps.acts.len() {
+                        ps.acts[n_acts] = PatAction {
+                            a: a as u32,
+                            b: b as u32,
                             kind: k,
                             ..PatAction::default()
                         };
@@ -405,16 +441,14 @@ pub(super) fn run_pat(
                 let arg1 = code[pc + 3];
                 let arg2 = code[pc + 4];
                 pc += 5;
-                if let Some(act_buf) = acts.as_deref_mut()
-                    && n_acts < act_buf.len()
-                {
-                    act_buf[n_acts] = PatAction {
-                        a,
-                        b,
+                if e.is_some() && n_acts < ps.acts.len() {
+                    ps.acts[n_acts] = PatAction {
+                        a: a as u32,
+                        b: b as u32,
                         mode,
                         arg1,
                         arg2,
-                        is_embed: true,
+                        flags: ACT_FLAG_EMBED,
                         ..PatAction::default()
                     };
                     n_acts += 1;
@@ -799,11 +833,11 @@ pub(super) fn run_pat(
         }
 
         if failed {
-            if sp == 0 {
+            if sp == bt_base {
                 return None;
             }
             sp -= 1;
-            let f = bt[sp];
+            let f = ps.bt[sp];
             cur = f.cur as usize;
             limit = f.limit as usize;
             pc = f.fail_pc as usize;

@@ -7,7 +7,7 @@ use super::{
     OP_LIT, OP_NUMBER, OP_PAT, OP_QUOTED, OP_WORD, QF_COLON_KEY, QF_ESC_MASK, QF_HAS_PREFIX,
     QF_MULTILINE, TR_POP_RECONSUME, TR_PUSH, TR_PUSH_RET, TR_STAY, VMRule, VMSpec, VMTrans,
     VMWordCheck, VMWordTrans, WF_BANG_MACRO, WF_CALL_PAREN, WF_HAS_FALLBACK, WF_HAS_KWD_TRANS,
-    WF_HAS_WORD_TRANS, has_bit, make_bit_mask, token_kind,
+    WF_HAS_WORD_TRANS, has_bit, make_bit_mask, token_kind, wt_tag,
 };
 use crate::{Grammar, TokenKind, WordGroup, WordTable};
 
@@ -209,12 +209,13 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
             let mut non_table_wt_mask = [0u64; 4];
             let mut non_table_word_trans = Vec::new();
             for wt in &r.word_trans {
-                if let Some(&b0) = wt.word.first() {
-                    wt_first_mask[(b0 >> 6) as usize] |= 1u64 << (b0 & 63);
+                if let (Some(&b0), Some(&bl)) = (wt.word.first(), wt.word.last()) {
+                    let tag = wt_tag(b0, bl, wt.word.len());
+                    wt_first_mask[(tag >> 6) as usize] |= 1u64 << (tag & 63);
                     let in_table = r.table_idx >= 0
                         && tables[r.table_idx as usize].lookup_bytes(wt.word) != TokenKind::Plain;
                     if !in_table {
-                        non_table_wt_mask[(b0 >> 6) as usize] |= 1u64 << (b0 & 63);
+                        non_table_wt_mask[(tag >> 6) as usize] |= 1u64 << (tag & 63);
                         non_table_word_trans.push(wt.clone());
                     }
                 }

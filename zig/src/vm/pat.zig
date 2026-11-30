@@ -40,15 +40,17 @@ const pat_op_table_has = fmt.pat_op_table_has;
 const pat_op_until = fmt.pat_op_until;
 const skipUTF8Char = fmt.skipUTF8Char;
 
+const act_flag_embed: u8 = 1 << 0;
+const act_flag_todo: u8 = 1 << 1;
+
 pub const PatAction = struct {
-    a: usize = 0,
-    b: usize = 0,
+    a: u32 = 0,
+    b: u32 = 0,
     kind: TokenKind = .plain,
     mode: u8 = 0,
     arg1: u8 = 0,
     arg2: u8 = 0,
-    is_embed: bool = false,
-    todo: bool = false,
+    flags: u8 = 0,
 };
 
 const PatBT = struct {
@@ -88,6 +90,10 @@ fn skipCodeNonText(src: []const u8, pos: usize, limit: usize) usize {
     return pos;
 }
 
+inline fn isTagBoundaryByte(c: u8) bool {
+    return c == '>' or c == ' ' or c == '\t' or c == '\n' or c == '\r' or c == '/';
+}
+
 fn findUntil(
     src: []const u8,
     cur: usize,
@@ -102,17 +108,28 @@ fn findUntil(
         return if (std.mem.indexOf(u8, src[cur..limit], close_str)) |idx| cur + idx else null;
     }
     const end = limit - clen;
+    const c0 = close_str[0];
+    const fold_first = fold and std.ascii.isAlphabetic(c0);
+    if (!fold_first) {
+        var i = cur;
+        while (i <= end) {
+            const idx = std.mem.indexOfScalarPos(u8, src[0 .. end + 1], i, c0) orelse return null;
+            i = idx;
+            if (matchPrefix(src, i, close_str, fold) and
+                (!tag_boundary or i + clen >= limit or isTagBoundaryByte(src[i + clen])))
+            {
+                return i;
+            }
+            i += 1;
+        }
+        return null;
+    }
+    const c0lo = c0 | 0x20;
     var i = cur;
     while (i <= end) : (i += 1) {
-        if (!matchPrefix(src, i, close_str, fold)) continue;
-        if (tag_boundary) {
-            const after = i + clen;
-            if (after < limit) {
-                const c = src[after];
-                if (c != '>' and c != ' ' and c != '\t' and c != '\n' and c != '\r' and c != '/') continue;
-            }
-        }
-        return i;
+        if ((src[i] | 0x20) != c0lo) continue;
+        if (!matchPrefix(src, i, close_str, true)) continue;
+        if (!tag_boundary or i + clen >= limit or isTagBoundaryByte(src[i + clen])) return i;
     }
     return null;
 }
@@ -160,6 +177,7 @@ pub fn runPat(
                     if (acts) |ab| {
                         var si: usize = 1;
                         while (si < n_acts) : (si += 1) {
+                            if (ab[si - 1].a <= ab[si].a) continue;
                             const act = ab[si];
                             var sj = si;
                             while (sj > 0 and ab[sj - 1].a > act.a) : (sj -= 1) {
@@ -167,31 +185,33 @@ pub fn runPat(
                             }
                             ab[sj] = act;
                         }
-                        for (ab[0..n_acts]) |act| {
-                            if (act.b <= act.a) continue;
-                            if (act.is_embed) {
+                        for (ab[0..n_acts]) |*act| {
+                            const a: usize = act.a;
+                            const b: usize = act.b;
+                            if (b <= a) continue;
+                            if ((act.flags & act_flag_embed) != 0) {
                                 switch (act.mode) {
                                     0 => {
-                                        em.embed(src, act.a, act.b, cm.embeds[act.arg1](), @fromBackingInt(@intCast(act.arg2)));
+                                        em.embed(src, a, b, cm.embeds[act.arg1](), @fromBackingInt(@intCast(act.arg2)));
                                     },
                                     1 => {
                                         const g = em.lookup(cm.strings[act.arg1]);
-                                        em.embed(src, act.a, act.b, g, .plain);
+                                        em.embed(src, a, b, g, .plain);
                                     },
                                     2 => {
                                         const lang = firstWord(src[marks[act.arg1]..marks[act.arg2]]);
                                         if (lang.len > 0) {
-                                            em.embed(src, act.a, act.b, em.lookup(lang), .plain);
+                                            em.embed(src, a, b, em.lookup(lang), .plain);
                                         } else {
-                                            em.emit(act.a, act.b, .plain);
+                                            em.emit(a, b, .plain);
                                         }
                                     },
                                     else => {},
                                 }
-                            } else if (act.todo) {
-                                cursor.emitCommentWithTodo(src, act.a, act.b, em);
+                            } else if ((act.flags & act_flag_todo) != 0) {
+                                cursor.emitCommentWithTodo(src, a, b, em);
                             } else if (act.kind != .plain) {
-                                em.emit(act.a, act.b, act.kind);
+                                em.emit(a, b, act.kind);
                             }
                         }
                     }
@@ -329,7 +349,12 @@ pub fn runPat(
                 if (!failed) {
                     if (acts) |ab| {
                         if (n_acts < ab.len) {
-                            ab[n_acts] = .{ .a = a, .b = b, .kind = kind, .todo = (flags & 1) != 0 };
+                            ab[n_acts] = .{
+                                .a = @intCast(a),
+                                .b = @intCast(b),
+                                .kind = kind,
+                                .flags = if ((flags & 1) != 0) act_flag_todo else 0,
+                            };
                             n_acts += 1;
                         }
                     }
@@ -362,7 +387,7 @@ pub fn runPat(
                     if (!failed) {
                         if (acts) |ab| {
                             if (n_acts < ab.len) {
-                                ab[n_acts] = .{ .a = a, .b = b, .kind = k };
+                                ab[n_acts] = .{ .a = @intCast(a), .b = @intCast(b), .kind = k };
                                 n_acts += 1;
                             }
                         }
@@ -380,12 +405,12 @@ pub fn runPat(
                 if (acts) |ab| {
                     if (n_acts < ab.len) {
                         ab[n_acts] = .{
-                            .a = a,
-                            .b = b,
+                            .a = @intCast(a),
+                            .b = @intCast(b),
                             .mode = mode,
                             .arg1 = arg1,
                             .arg2 = arg2,
-                            .is_embed = true,
+                            .flags = act_flag_embed,
                         };
                         n_acts += 1;
                     }

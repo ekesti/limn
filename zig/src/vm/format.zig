@@ -240,17 +240,17 @@ pub const FastLitGuard = struct {
 
 pub const CompiledMode = struct {
     action: [256]u8 = @splat(0),
-    guard_chain: [256]u8 = @splat(0),
-    ident_guard_mask: BitMask = empty_mask,
-    lit_guards: []const FastLitGuard = &.{},
-    chains: []const []const u8 = &.{},
+    fast_single: [max_emit_trans_slots]FastSingleLit = @splat(.{}),
     default_kind: TokenKind = .plain,
     newline_tr: VMTrans = .{},
     default_tr: VMTrans = .{},
     num_trans: VMTrans = .{},
+    ident_guard_mask: BitMask = empty_mask,
+    chains: []const []const u8 = &.{},
+    lit_guards: []const FastLitGuard = &.{},
+    guard_chain: [256]u8 = @splat(0),
     fast_ident: FastIdentInfo = .{},
     fast_quoted: [2]FastQuotedInfo = .{ .{}, .{} },
-    fast_single: [max_emit_trans_slots]FastSingleLit = @splat(.{}),
 };
 
 pub const CompiledVM = struct {
@@ -268,6 +268,10 @@ pub const ExecResult = struct {
     end: usize,
     tr: VMTrans,
 };
+
+pub inline fn wtTag(first: u8, last: u8, len: usize) u8 {
+    return first ^ (last << 3) ^ (@as(u8, @truncate(len)) *% 17);
+}
 
 pub fn lookupWordTrans(w: []const u8, list: []const VMWordTrans) ?VMWordTrans {
     for (list) |wt| {

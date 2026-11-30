@@ -7,7 +7,7 @@ import (
 	"github.com/ekesti/limn/cursor"
 )
 
-func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e *limn.Emitter) (int, vmTrans, bool) {
+func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e *limn.Emitter, ps *patScratch) (int, vmTrans, bool) {
 	n := len(src)
 	hdr := r.hdr
 	if hdr&hdrAtLineStart != 0 && !lineStart {
@@ -62,7 +62,7 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 				continue
 			}
 			p := skipHSpace(src, end)
-			if p < n && hasBit(&chk.guard, src[p]) && execPatMatch(src, p, cm, chk.patOff) {
+			if p < n && hasBit(&chk.guard, src[p]) && execPatMatch(src, p, cm, chk.patOff, ps) {
 				if chk.kind != limn.Plain {
 					e.Emit(pos, end, chk.kind)
 				}
@@ -79,7 +79,7 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 					p := skipHSpace(src, end)
 					if p < n && hasBit(&chk.guard, src[p]) &&
 						(chk.skipTable < 0 || cm.tables[chk.skipTable].Lookup(w) == limn.Plain) &&
-						execPatMatch(src, p, cm, chk.patOff) {
+						execPatMatch(src, p, cm, chk.patOff, ps) {
 						if chk.kind != limn.Plain {
 							e.Emit(pos, end, chk.kind)
 						}
@@ -112,7 +112,7 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 				continue
 			}
 			p := skipHSpace(src, end)
-			if p < n && hasBit(&chk.guard, src[p]) && execPatMatch(src, p, cm, chk.patOff) {
+			if p < n && hasBit(&chk.guard, src[p]) && execPatMatch(src, p, cm, chk.patOff, ps) {
 				kind = chk.kind
 				break
 			}
@@ -182,8 +182,7 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 		return 0, vmTrans{}, false
 
 	case opPat:
-		var acts [16]patAction
-		if end, ok := runPat(src, pos, n, r.patOff, cm, e, &acts); ok {
+		if end, ok := runPat(src, pos, n, r.patOff, cm, e, ps, 0); ok {
 			return end, r.trans, true
 		}
 		return 0, vmTrans{}, false

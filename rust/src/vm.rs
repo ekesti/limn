@@ -361,17 +361,17 @@ struct FastLitGuard {
 
 struct CompiledMode {
     action: [u8; 256],
-    guard_chain: [u8; 256],
-    ident_guard_mask: BitMask,
-    lit_guards: Vec<FastLitGuard>,
-    chains: Vec<&'static [u8]>,
+    fast_single: [FastSingleLit; MAX_EMIT_TRANS_SLOTS],
     default_kind: TokenKind,
     newline_tr: VMTrans,
     default_tr: VMTrans,
     num_trans: VMTrans,
+    ident_guard_mask: BitMask,
+    chains: Vec<&'static [u8]>,
+    lit_guards: Vec<FastLitGuard>,
+    guard_chain: [u8; 256],
     fast_ident: FastIdentInfo,
     fast_quoted: [FastQuotedInfo; 2],
-    fast_single: [FastSingleLit; MAX_EMIT_TRANS_SLOTS],
 }
 
 impl Default for CompiledMode {
@@ -409,6 +409,11 @@ fn find_nl(src: &[u8], start: usize, limit: usize) -> usize {
     find_byte(&src[start..limit], b'\n')
         .map(|nl| start + nl)
         .unwrap_or(limit)
+}
+
+#[inline]
+const fn wt_tag(first: u8, last: u8, len: usize) -> u8 {
+    first ^ (last << 3) ^ ((len as u8).wrapping_mul(17))
 }
 
 #[inline]

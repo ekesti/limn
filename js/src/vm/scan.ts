@@ -37,6 +37,7 @@ import {
   WC_BEFORE_TABLE,
   WC_ON_FALLBACK,
   WC_ON_TABLE_HIT,
+  wtTag,
 } from "./format.js";
 import {
   quotedColonKind,
@@ -186,7 +187,10 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
           const k = cm.tables[fi.tableIdx]!.lookupSpan(src, i, end);
           if (k !== TokenKind.Plain) {
             e.emit(i, end, k);
-            if (fi.wordTrans.length > 0 && hasMask(fi.wtFirstMask, b)) {
+            if (
+              fi.wordTrans.length > 0 &&
+              fi.wtFirstMask[wtTag(b & 0xff, src.charCodeAt(end - 1) & 0xff, end - i)]! !== 0
+            ) {
               const wt = lookupWordTransSpan(src, i, end, fi.wordTrans);
               if (wt !== undefined) {
                 const p = applyTransPacked(mode, stack, stackBase, sp, wt.trans);
@@ -275,7 +279,10 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
             if (!resolved) {
               kind = k;
               if (k === TokenKind.Keyword && fi.kwdTrans.op !== TR_STAY) nextTr = fi.kwdTrans;
-              if (fi.wordTrans.length > 0 && hasMask(fi.wtFirstMask, b)) {
+              if (
+              fi.wordTrans.length > 0 &&
+              fi.wtFirstMask[wtTag(b & 0xff, src.charCodeAt(end - 1) & 0xff, end - i)]! !== 0
+            ) {
                 const wt = lookupWordTransSpan(src, i, end, fi.wordTrans);
                 if (wt !== undefined) nextTr = wt.trans;
               }
@@ -284,7 +291,10 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
           }
         }
         if (!resolved) {
-          if (fi.nonTableWordTrans.length > 0 && hasMask(fi.nonTableWtMask, b)) {
+          if (
+            fi.nonTableWordTrans.length > 0 &&
+            fi.nonTableWtMask[wtTag(b & 0xff, src.charCodeAt(end - 1) & 0xff, end - i)]! !== 0
+          ) {
             const wt = lookupWordTransSpan(src, i, end, fi.nonTableWordTrans);
             if (wt !== undefined) nextTr = wt.trans;
           }

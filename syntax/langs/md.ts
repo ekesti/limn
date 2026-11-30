@@ -97,7 +97,12 @@ export default defineLang(
                 p.seq(
                   p.notLook(dd),
                   p.char(cs.not("\n")),
-                  p.repeat(p.seq(p.notLook(p.choice(dd, "\n")), p.char(cs.any))),
+                  p.repeat(
+                    p.choice(
+                      p.span(cs.not(q + "\n"), { min: 1 }),
+                      p.seq(q, p.notLook(q)),
+                    ),
+                  ),
                   dd,
                 ),
                 // Streaming fallback: highlight unclosed **bold / ~~strike to EOL.
@@ -112,7 +117,13 @@ export default defineLang(
           .seq(
             "__",
             p.notLook(p.char(cs.of(" _\t\n"))),
-            p.repeat(p.seq(p.notLook(p.choice("__", "\n")), p.char(cs.any)), 1),
+            p.repeat(
+              p.choice(
+                p.span(cs.not("_\n"), { min: 1 }),
+                p.seq("_", p.notLook("_")),
+              ),
+              1,
+            ),
             "__",
             p.notLook(p.char(cs.identCont)),
           )

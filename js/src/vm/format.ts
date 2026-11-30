@@ -334,6 +334,10 @@ export function skipCodePoint(src: string, pos: number): number {
   return pos + 1;
 }
 
+export function wtTag(first: number, last: number, len: number): number {
+  return (first ^ ((last << 3) & 0xff) ^ ((len * 17) & 0xff)) & 0xff;
+}
+
 export function lookupWordTransSpan(
   src: string,
   start: number,
