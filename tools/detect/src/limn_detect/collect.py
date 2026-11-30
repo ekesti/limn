@@ -89,7 +89,7 @@ def collect_from_stack_smol_xl(
     files = sorted(
         x["path"]
         for x in r.json()
-        if x.get("type") == "file" and (x["path"].endswith(".parquet") or x["path"].endswith(".jsonl"))
+        if x.get("type") == "file" and x["path"].endswith((".parquet", ".jsonl", ".json"))
     )
     if not files:
         raise RuntimeError(f"No data files found at bigcode/the-stack-smol-xl/data/{hf_dir}")
@@ -102,21 +102,62 @@ def collect_from_stack_smol_xl(
         if len(rows) >= target:
             break
         url = f"https://huggingface.co/datasets/bigcode/the-stack-smol-xl/resolve/main/{fp}"
-        resp = sess.get(url, timeout=180)
-        resp.raise_for_status()
-
-        if fp.endswith(".parquet"):
-            pf = pq.ParquetFile(io.BytesIO(resp.content))
-            avail = set(pf.schema_arrow.names)
-            cols = [c for c in ("content", "repository_name", "path") if c in avail]
-            tbl = pf.read(columns=cols)
-            contents = tbl.column("content").to_pylist()
-            repos = tbl.column("repository_name").to_pylist() if "repository_name" in cols else [None] * len(contents)
-            paths = tbl.column("path").to_pylist() if "path" in cols else [""] * len(contents)
-            records = zip(contents, repos, paths)
+        is_parquet = fp.endswith(".parquet")
+        if is_parquet:
+            with sess.get(url, timeout=180) as resp:
+                resp.raise_for_status()
+                pf = pq.ParquetFile(io.BytesIO(resp.content))
+                avail = set(pf.schema_arrow.names)
+                cols = [c for c in ("content", "repository_name", "path") if c in avail]
+                tbl = pf.read(columns=cols)
+                contents = tbl.column("content").to_pylist()
+                repos = tbl.column("repository_name").to_pylist() if "repository_name" in cols else [None] * len(contents)
+                paths = tbl.column("path").to_pylist() if "path" in cols else [""] * len(contents)
+                records = zip(contents, repos, paths)
         else:
-            parsed = [json.loads(line) for line in resp.text.splitlines() if line.strip()]
-            records = ((d.get("content", ""), d.get("repository_name"), d.get("path", "")) for d in parsed)
+            def _iter_json_lines(stream_url: str):
+                buf = bytearray()
+                offset = 0
+                for attempt in range(6):
+                    headers = {"Accept-Encoding": "identity"}
+                    if offset > 0:
+                        headers["Range"] = f"bytes={offset}-"
+                    try:
+                        with sess.get(stream_url, headers=headers, timeout=180, stream=True) as resp:
+                            if offset > 0 and resp.status_code == 416:
+                                break
+                            resp.raise_for_status()
+                            if offset > 0 and resp.status_code != 206:
+                                offset = 0
+                                buf.clear()
+                            for chunk in resp.iter_content(chunk_size=131072):
+                                if not chunk:
+                                    continue
+                                offset += len(chunk)
+                                buf.extend(chunk)
+                                pos = 0
+                                while True:
+                                    nl = buf.find(b"\n", pos)
+                                    if nl < 0:
+                                        break
+                                    line = bytes(buf[pos:nl]).strip()
+                                    pos = nl + 1
+                                    if not line:
+                                        continue
+                                    d = json.loads(line)
+                                    yield (d.get("content", ""), d.get("repository_name"), d.get("path", ""))
+                                if pos:
+                                    del buf[:pos]
+                        break
+                    except (requests.exceptions.ChunkedEncodingError, requests.exceptions.ConnectionError):
+                        if attempt == 5:
+                            raise
+                if buf:
+                    line = bytes(buf).strip()
+                    if line:
+                        d = json.loads(line)
+                        yield (d.get("content", ""), d.get("repository_name"), d.get("path", ""))
+            records = _iter_json_lines(url)
 
         for i, (txt, rp, rel_path) in enumerate(records):
             if len(rows) >= target:
