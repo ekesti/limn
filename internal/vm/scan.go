@@ -136,8 +136,8 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 					e.Emit(i, end, k)
 					i = end
 					lineStart = false
-					if len(fi.wordTrans) > 0 && hasBit(&fi.wtFirstMask, wtTag(b, src[end-1], len(w))) {
-						if wt, ok := lookupWordTrans(w, fi.wordTrans); ok {
+					if len(fi.wordTrans) > 0 && hasBit(&fi.wtFirstMask, wtTag(b, src[end-1], len(w), fi.wordTransFold)) {
+						if wt, ok := lookupWordTrans(w, fi.wordTrans, fi.wordTransFold); ok {
 							mode = applyTrans(mode, &stack, &sp, wt.trans)
 							m = &cm.modes[mode]
 						}
@@ -221,8 +221,8 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 						if k == fi.kindTransKind && fi.kindTrans.op != trStay {
 							nextTr = fi.kindTrans
 						}
-						if len(fi.wordTrans) > 0 && hasBit(&fi.wtFirstMask, wtTag(b, src[end-1], len(w))) {
-							if wt, ok := lookupWordTrans(w, fi.wordTrans); ok {
+						if len(fi.wordTrans) > 0 && hasBit(&fi.wtFirstMask, wtTag(b, src[end-1], len(w), fi.wordTransFold)) {
+							if wt, ok := lookupWordTrans(w, fi.wordTrans, fi.wordTransFold); ok {
 								nextTr = wt.trans
 							}
 						}
@@ -231,8 +231,8 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 				}
 			}
 			if !preMatched {
-				if len(fi.nonTableWordTrans) > 0 && hasBit(&fi.nonTableWtMask, wtTag(b, src[end-1], len(w))) {
-					if wt, ok := lookupWordTrans(w, fi.nonTableWordTrans); ok {
+				if len(fi.nonTableWordTrans) > 0 && hasBit(&fi.nonTableWtMask, wtTag(b, src[end-1], len(w), fi.wordTransFold)) {
+					if wt, ok := lookupWordTrans(w, fi.nonTableWordTrans, fi.wordTransFold); ok {
 						nextTr = wt.trans
 					}
 				}

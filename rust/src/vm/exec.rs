@@ -105,7 +105,7 @@ pub(super) fn exec_rule(
                         tr = r.kind_trans;
                     }
                     if !r.word_trans.is_empty()
-                        && let Some(wt) = lookup_word_trans(w, &r.word_trans)
+                        && let Some(wt) = lookup_word_trans(w, &r.word_trans, r.word_trans_fold)
                     {
                         tr = wt.trans;
                     }
@@ -117,7 +117,7 @@ pub(super) fn exec_rule(
                 return None;
             }
             if !r.word_trans.is_empty()
-                && let Some(wt) = lookup_word_trans(w, &r.word_trans)
+                && let Some(wt) = lookup_word_trans(w, &r.word_trans, r.word_trans_fold)
             {
                 tr = wt.trans;
             }

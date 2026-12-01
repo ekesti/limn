@@ -74,7 +74,7 @@ export interface CodeLangInput extends SyntaxLangMeta {
     readonly rawIdent?: Pattern;
     readonly genericCall?: "<>" | "[]";
     readonly typeAfter?: string;
-    readonly typeAfterArrow?: boolean;
+    readonly typeAfterArrow?: boolean | "spaced";
     readonly funcAfter?: string;
     readonly checks?: readonly SyntaxWordCheck[];
   };
@@ -289,21 +289,32 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       // `root` is declared first so it is always mode 0 (startMode).
       const root = g.mode("root");
       const afterDotMode = spec.afterDot ?? "member";
+      const afterDotPrefixRules: SyntaxRule[] = [
+        ...rawValueRules(g.pop()),
+        ...(spec.dotLeadingNumber === false
+          ? [rule(p.span(cs.digit, { min: 1 }).emit("num"), { trans: g.pop() })]
+          : []),
+      ];
       const afterDot =
         afterDotMode !== false
           ? g.afterDot({
               start: startSet,
               cont: contSet,
               skipSpaces: afterDotMode === "member",
-              prefixRules: rawValueRules(g.pop()),
+              prefixRules: afterDotPrefixRules.length > 0 ? afterDotPrefixRules : undefined,
               checks: genericChecks,
             })
           : undefined;
+      const typeAfterWords = (spec.words.typeAfter ?? "").split(/\s+/).filter(Boolean);
       const typeExpect = g.typeExpect({
         start: startSet,
         cont: contSet,
         table: mainTable,
         prefixRules: rawIdent ? [rule(rawIdent.emit("type"), { trans: g.pop() })] : undefined,
+        wordTrans:
+          typeAfterWords.length > 0
+            ? typeAfterWords.map((word) => ({ word, trans: g.stay() }))
+            : undefined,
       });
       const funcAfterWords = (spec.words.funcAfter ?? "").split(/\s+/).filter(Boolean);
       const funcExpect =
@@ -441,7 +452,12 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       }
 
       if (spec.words.typeAfterArrow) {
-        rules.push(lit("->", "oper", { trans: g.push(typeExpect) }));
+        rules.push(
+          lit("->", "oper", {
+            prevIn: spec.words.typeAfterArrow === "spaced" ? cs.ws : undefined,
+            trans: g.push(typeExpect),
+          }),
+        );
       }
 
       rules.push(
@@ -450,10 +466,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       );
 
       const wordTrans: SyntaxWordTrans[] = [
-        ...(spec.words.typeAfter ?? "")
-          .split(/\s+/)
-          .filter(Boolean)
-          .map((word) => ({ word, trans: g.push(typeExpect) })),
+        ...typeAfterWords.map((word) => ({ word, trans: g.push(typeExpect) })),
         ...(funcExpect
           ? funcAfterWords.map((word) => ({ word, trans: g.push(funcExpect) }))
           : []),

@@ -46,5 +46,21 @@
       { "start": 95, "end": 96, "kind": "punct" },
       { "start": 96, "end": 97, "kind": "plain" }
     ]
+  },
+  {
+    "name": "svelte-block-comment-brace",
+    "lang": "svelte",
+    "src": "<button>{/* comment } */ count}</button>\n",
+    "tokens": [
+      { "start": 0, "end": 1, "kind": "punct" },
+      { "start": 1, "end": 7, "kind": "kwd" },
+      { "start": 7, "end": 9, "kind": "punct" },
+      { "start": 9, "end": 24, "kind": "cmnt" },
+      { "start": 24, "end": 30, "kind": "plain" },
+      { "start": 30, "end": 33, "kind": "punct" },
+      { "start": 33, "end": 39, "kind": "kwd" },
+      { "start": 39, "end": 40, "kind": "punct" },
+      { "start": 40, "end": 41, "kind": "plain" }
+    ]
   }
 ]

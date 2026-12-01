@@ -183,9 +183,11 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
             e.emit(i, end, k);
             if (
               fi.wordTrans.length > 0 &&
-              fi.wtFirstMask[wtTag(b & 0xff, src.charCodeAt(end - 1) & 0xff, end - i)]! !== 0
+              fi.wtFirstMask[
+                wtTag(b & 0xff, src.charCodeAt(end - 1) & 0xff, end - i, fi.wordTransFold)
+              ]! !== 0
             ) {
-              const wt = lookupWordTransSpan(src, i, end, fi.wordTrans);
+              const wt = lookupWordTransSpan(src, i, end, fi.wordTrans, fi.wordTransFold);
               if (wt !== undefined) {
                 const p = applyTransPacked(mode, stack, stackBase, sp, wt.trans);
                 mode = p & 0xff;
@@ -264,10 +266,12 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
               kind = k;
               if (k === fi.kindTransKind && fi.kindTrans.op !== TR_STAY) nextTr = fi.kindTrans;
               if (
-              fi.wordTrans.length > 0 &&
-              fi.wtFirstMask[wtTag(b & 0xff, src.charCodeAt(end - 1) & 0xff, end - i)]! !== 0
-            ) {
-                const wt = lookupWordTransSpan(src, i, end, fi.wordTrans);
+                fi.wordTrans.length > 0 &&
+                fi.wtFirstMask[
+                  wtTag(b & 0xff, src.charCodeAt(end - 1) & 0xff, end - i, fi.wordTransFold)
+                ]! !== 0
+              ) {
+                const wt = lookupWordTransSpan(src, i, end, fi.wordTrans, fi.wordTransFold);
                 if (wt !== undefined) nextTr = wt.trans;
               }
               resolved = true;
@@ -277,9 +281,11 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
         if (!resolved) {
           if (
             fi.nonTableWordTrans.length > 0 &&
-            fi.nonTableWtMask[wtTag(b & 0xff, src.charCodeAt(end - 1) & 0xff, end - i)]! !== 0
+            fi.nonTableWtMask[
+              wtTag(b & 0xff, src.charCodeAt(end - 1) & 0xff, end - i, fi.wordTransFold)
+            ]! !== 0
           ) {
-            const wt = lookupWordTransSpan(src, i, end, fi.nonTableWordTrans);
+            const wt = lookupWordTransSpan(src, i, end, fi.nonTableWordTrans, fi.wordTransFold);
             if (wt !== undefined) nextTr = wt.trans;
           }
           if (fi.checks.length > 0) {

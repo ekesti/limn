@@ -119,6 +119,7 @@ function compileVM(spec: VMSpec): CompiledVM {
     let nextMask: Uint8Array = EMPTY_MASK;
     let contMask: Uint8Array = EMPTY_MASK;
     let tableIdx = -1;
+    let wordTransFold = false;
     let fallbackKind: TokenKind = TokenKind.Plain;
     let wordTrans: VMWordTrans[] = [];
     let kindTransKind: TokenKind = TokenKind.Plain;
@@ -148,7 +149,10 @@ function compileVM(spec: VMSpec): CompiledVM {
         sub8 = rd.code[rd.p++]!;
         contMask = masks[rd.code[rd.p++]!]!;
         const tIdx = rd.code[rd.p++]!;
-        if (tIdx !== 0xff) tableIdx = tIdx;
+        if (tIdx !== 0xff) {
+          tableIdx = tIdx;
+          wordTransFold = !!spec.tables?.[tIdx]?.foldCase;
+        }
         if (sub8 & WF_HAS_FALLBACK) fallbackKind = rd.code[rd.p++]! as TokenKind;
         if (sub8 & WF_HAS_WORD_TRANS) {
           wordTrans = readWordTrans(rd, strings);
@@ -222,6 +226,7 @@ function compileVM(spec: VMSpec): CompiledVM {
       nextMask,
       contMask,
       tableIdx,
+      wordTransFold,
       fallbackKind,
       wordTrans,
       kindTransKind,
@@ -259,6 +264,7 @@ function compileVM(spec: VMSpec): CompiledVM {
             wt.word.charCodeAt(0) & 0xff,
             wt.word.charCodeAt(wlen - 1) & 0xff,
             wlen,
+            r.wordTransFold,
           );
           wtFirstMask[tag] = 1;
           if (r.tableIdx < 0 || tables[r.tableIdx]!.lookup(wt.word) === TokenKind.Plain) {
@@ -282,6 +288,7 @@ function compileVM(spec: VMSpec): CompiledVM {
         checks: r.checks,
         fallbackKind: r.fallbackKind,
         wtFirstMask,
+        wordTransFold: r.wordTransFold,
         wordTrans: r.wordTrans,
         nonTableWtMask,
         nonTableWordTrans,

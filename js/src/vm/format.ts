@@ -189,6 +189,7 @@ export interface VMRule {
   readonly nextMask: Uint8Array;
   readonly contMask: Uint8Array;
   readonly tableIdx: number;
+  readonly wordTransFold: boolean;
   readonly fallbackKind: TokenKind;
   readonly wordTrans: readonly VMWordTrans[];
   readonly kindTransKind: TokenKind;
@@ -208,6 +209,7 @@ export interface FastIdentInfo {
   readonly checks: readonly VMWordCheck[];
   readonly fallbackKind: TokenKind;
   readonly wtFirstMask: Uint8Array;
+  readonly wordTransFold: boolean;
   readonly wordTrans: readonly VMWordTrans[];
   readonly nonTableWtMask: Uint8Array;
   readonly nonTableWordTrans: readonly VMWordTrans[];
@@ -224,6 +226,7 @@ export const DISABLED_FAST_IDENT: FastIdentInfo = {
   checks: [],
   fallbackKind: TokenKind.Plain,
   wtFirstMask: EMPTY_MASK,
+  wordTransFold: false,
   wordTrans: [],
   nonTableWtMask: EMPTY_MASK,
   nonTableWordTrans: [],
@@ -333,8 +336,14 @@ export function skipCodePoint(src: string, pos: number): number {
   return pos + 1;
 }
 
-export function wtTag(first: number, last: number, len: number): number {
-  return (first ^ ((last << 3) & 0xff) ^ ((len * 17) & 0xff)) & 0xff;
+function asciiLower(c: number): number {
+  return c >= 65 && c <= 90 ? c + 32 : c;
+}
+
+export function wtTag(first: number, last: number, len: number, fold = false): number {
+  const f = fold ? asciiLower(first) : first;
+  const l = fold ? asciiLower(last) : last;
+  return (f ^ ((l << 3) & 0xff) ^ ((len * 17) & 0xff)) & 0xff;
 }
 
 export function lookupWordTransSpan(
@@ -342,6 +351,7 @@ export function lookupWordTransSpan(
   start: number,
   end: number,
   list: readonly VMWordTrans[],
+  fold = false,
 ): VMWordTrans | undefined {
   const len = end - start;
   for (let i = 0; i < list.length; i++) {
@@ -349,10 +359,19 @@ export function lookupWordTransSpan(
     const w = wt.word;
     if (w.length !== len) continue;
     let eq = true;
-    for (let j = 0; j < len; j++) {
-      if (src.charCodeAt(start + j) !== w.charCodeAt(j)) {
-        eq = false;
-        break;
+    if (fold) {
+      for (let j = 0; j < len; j++) {
+        if (asciiLower(src.charCodeAt(start + j)) !== asciiLower(w.charCodeAt(j))) {
+          eq = false;
+          break;
+        }
+      }
+    } else {
+      for (let j = 0; j < len; j++) {
+        if (src.charCodeAt(start + j) !== w.charCodeAt(j)) {
+          eq = false;
+          break;
+        }
       }
     }
     if (eq) return wt;

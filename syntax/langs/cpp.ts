@@ -27,7 +27,7 @@ export default codeLang({
       "bool char char8_t char16_t char32_t double float int long short signed unsigned void wchar_t size_t int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t std string string_view vector map unordered_map optional variant span unique_ptr shared_ptr",
     constants: "true false NULL nullptr",
     typeAfter: "class struct enum union typename typedef concept new",
-    typeAfterArrow: true,
+    typeAfterArrow: "spaced",
     genericCall: "<>",
   },
   comments: { line: "//", block: ["/*", "*/"] },

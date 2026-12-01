@@ -12,7 +12,6 @@ export default codeLang({
     constants: "True False Nothing Just Ok Err LT EQ GT",
     cont: cs.identCont.union("'"),
     typeAfter: "type alias",
-    typeAfterArrow: true,
   },
   comments: { line: "--", block: ["{-", "-}"], nested: true },
   strings: [

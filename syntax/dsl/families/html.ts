@@ -41,7 +41,7 @@ function braceEmbedRule(lang: string, svelteBlocks: boolean, tr?: Trans): Syntax
     p.seq(
       p.lit("{").emit("punct"),
       ...(svelteBlocks
-        ? [p.opt(p.seq(p.char(cs.of("#:/@")), p.span(cs.identCont)).emit("kwd"))]
+        ? [p.opt(p.seq(p.char(cs.of("#:/@")), p.span(cs.identCont, { min: 1 })).emit("kwd"))]
         : []),
       p.balanced("{", "}", {
         skip: JS_BALANCED_SKIP,

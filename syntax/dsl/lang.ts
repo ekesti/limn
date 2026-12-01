@@ -240,6 +240,7 @@ export class GrammarBuilder {
   ): ModeBuilder {
     const items: SyntaxRule[] = [];
     if (opts.escLits?.length) items.push(lit(opts.escLits, "esc"));
+    if (opts.extraRules?.length) items.push(...opts.extraRules);
     if (
       opts.close.length === 3 &&
       opts.close[0] === opts.close[1] &&
@@ -264,7 +265,6 @@ export class GrammarBuilder {
     if (opts.bareDollarIdent) items.push(sigilIdent("$", { emit: "var" }));
     if (opts.backslashEscapes) items.push(rule(p.escape().emit("esc")));
     if (opts.backslashSkip) items.push(lit(["\\\\", `\\${opts.close[0]!}`], "str"));
-    if (opts.extraRules?.length) items.push(...opts.extraRules);
     return this.mode(name)
       .defaultKind("str")
       .onNewline(opts.multiline ? trans.stay() : trans.pop(opts.popFallback))

@@ -158,8 +158,8 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
                         e.emit(i, end, k);
                         i = end;
                         line_start = false;
-                        if (fi.word_trans.len > 0 and hasBit(fi.wt_first_mask, wtTag(b, src[end - 1], w.len))) {
-                            if (lookupWordTrans(w, fi.word_trans)) |wt| {
+                        if (fi.word_trans.len > 0 and hasBit(fi.wt_first_mask, wtTag(b, src[end - 1], w.len, fi.word_trans_fold))) {
+                            if (lookupWordTrans(w, fi.word_trans, fi.word_trans_fold)) |wt| {
                                 mode = applyTrans(mode, &stack, &sp, wt.trans);
                                 m = &cm.modes[mode];
                             }
@@ -222,16 +222,16 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
                         if (!resolved) {
                             kind = k;
                             if (k == fi.kind_trans_kind and fi.kind_trans.op != tr_stay) next_tr = fi.kind_trans;
-                            if (fi.word_trans.len > 0 and hasBit(fi.wt_first_mask, wtTag(b, src[end - 1], w.len))) {
-                                if (lookupWordTrans(w, fi.word_trans)) |wt| next_tr = wt.trans;
+                            if (fi.word_trans.len > 0 and hasBit(fi.wt_first_mask, wtTag(b, src[end - 1], w.len, fi.word_trans_fold))) {
+                                if (lookupWordTrans(w, fi.word_trans, fi.word_trans_fold)) |wt| next_tr = wt.trans;
                             }
                             resolved = true;
                         }
                     }
                 }
                 if (!resolved) {
-                    if (fi.non_table_word_trans.len > 0 and hasBit(fi.non_table_wt_mask, wtTag(b, src[end - 1], w.len))) {
-                        if (lookupWordTrans(w, fi.non_table_word_trans)) |wt| next_tr = wt.trans;
+                    if (fi.non_table_word_trans.len > 0 and hasBit(fi.non_table_wt_mask, wtTag(b, src[end - 1], w.len, fi.word_trans_fold))) {
+                        if (lookupWordTrans(w, fi.non_table_word_trans, fi.word_trans_fold)) |wt| next_tr = wt.trans;
                     }
                     if (checks.len > 0) {
                         if (matchWordChecks(src, w, end, checks, wc_on_fallback, cm)) |ck| {

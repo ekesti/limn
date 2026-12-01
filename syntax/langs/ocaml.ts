@@ -13,7 +13,6 @@ export default codeLang({
     constants: "true false None Some Ok Error",
     cont: cs.identCont.union("'"),
     typeAfter: "type module exception class",
-    typeAfterArrow: true,
   },
   comments: { block: ["(*", "*)"], nested: true },
   strings: [{ quote: '"', multiline: true, escape: "backslash" }],

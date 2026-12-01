@@ -235,6 +235,7 @@ struct VMRule {
     next_mask: BitMask,
     cont_mask: BitMask,
     table_idx: i8,
+    word_trans_fold: bool,
     fallback_kind: TokenKind,
     word_trans: Vec<VMWordTrans>,
     kind_trans_kind: TokenKind,
@@ -260,6 +261,7 @@ impl Default for VMRule {
             next_mask: EMPTY_MASK,
             cont_mask: EMPTY_MASK,
             table_idx: -1,
+            word_trans_fold: false,
             fallback_kind: TokenKind::Plain,
             word_trans: Vec::new(),
             kind_trans_kind: TokenKind::Plain,
@@ -283,6 +285,7 @@ struct FastIdentInfo {
     checks: [VMWordCheck; MAX_WORD_CHECKS],
     fallback_kind: TokenKind,
     wt_first_mask: BitMask,
+    word_trans_fold: bool,
     word_trans: Vec<VMWordTrans>,
     non_table_wt_mask: BitMask,
     non_table_word_trans: Vec<VMWordTrans>,
@@ -302,6 +305,7 @@ impl Default for FastIdentInfo {
             checks: [VMWordCheck::default(); MAX_WORD_CHECKS],
             fallback_kind: TokenKind::Plain,
             wt_first_mask: EMPTY_MASK,
+            word_trans_fold: false,
             word_trans: Vec::new(),
             non_table_wt_mask: EMPTY_MASK,
             non_table_word_trans: Vec::new(),
@@ -415,13 +419,27 @@ fn find_nl(src: &[u8], start: usize, limit: usize) -> usize {
 }
 
 #[inline]
-const fn wt_tag(first: u8, last: u8, len: usize) -> u8 {
-    first ^ (last << 3) ^ ((len as u8).wrapping_mul(17))
+const fn wt_tag(first: u8, last: u8, len: usize, fold: bool) -> u8 {
+    let f = if fold {
+        first.to_ascii_lowercase()
+    } else {
+        first
+    };
+    let l = if fold {
+        last.to_ascii_lowercase()
+    } else {
+        last
+    };
+    f ^ (l << 3) ^ ((len as u8).wrapping_mul(17))
 }
 
 #[inline]
-fn lookup_word_trans<'a>(w: &[u8], list: &'a [VMWordTrans]) -> Option<&'a VMWordTrans> {
-    list.iter().find(|wt| wt.word == w)
+fn lookup_word_trans<'a>(w: &[u8], list: &'a [VMWordTrans], fold: bool) -> Option<&'a VMWordTrans> {
+    if fold {
+        list.iter().find(|wt| wt.word.eq_ignore_ascii_case(w))
+    } else {
+        list.iter().find(|wt| wt.word == w)
+    }
 }
 
 #[inline]

@@ -153,7 +153,7 @@ export function execRule(
           }
           if (k === r.kindTransKind && r.kindTrans.op !== TR_STAY) tr = r.kindTrans;
           if (r.wordTrans.length > 0) {
-            const wt = lookupWordTransSpan(src, pos, end, r.wordTrans);
+            const wt = lookupWordTransSpan(src, pos, end, r.wordTrans, r.wordTransFold);
             if (wt !== undefined) tr = wt.trans;
           }
           e.emit(pos, end, k);
@@ -165,7 +165,7 @@ export function execRule(
 
       if (sub & WF_REQUIRE_TABLE_HIT) return false;
       if (r.wordTrans.length > 0) {
-        const wt = lookupWordTransSpan(src, pos, end, r.wordTrans);
+        const wt = lookupWordTransSpan(src, pos, end, r.wordTrans, r.wordTransFold);
         if (wt !== undefined) tr = wt.trans;
       }
 

@@ -136,7 +136,7 @@ pub fn execRule(
                     }
                     if (k == r.kind_trans_kind and r.kind_trans.op != tr_stay) tr = r.kind_trans;
                     if (r.word_trans.len > 0) {
-                        if (lookupWordTrans(w, r.word_trans)) |wt| tr = wt.trans;
+                        if (lookupWordTrans(w, r.word_trans, r.word_trans_fold)) |wt| tr = wt.trans;
                     }
                     e.emit(pos, end, k);
                     return .{ .end = end, .tr = tr };
@@ -144,7 +144,7 @@ pub fn execRule(
             }
             if ((sub & wf_require_table_hit) != 0) return null;
             if (r.word_trans.len > 0) {
-                if (lookupWordTrans(w, r.word_trans)) |wt| tr = wt.trans;
+                if (lookupWordTrans(w, r.word_trans, r.word_trans_fold)) |wt| tr = wt.trans;
             }
             var kind: TokenKind = .plain;
             if (checks.len > 0) {

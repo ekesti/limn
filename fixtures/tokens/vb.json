@@ -85,5 +85,28 @@
       { "start": 50, "end": 52, "kind": "kwd" },
       { "start": 52, "end": 53, "kind": "plain" }
     ]
+  },
+  {
+    "name": "vb-foldcase-typeafter",
+    "lang": "vb",
+    "src": "Public Class Greeter\n  Dim x As CustomType\nEnd Class\n",
+    "tokens": [
+      { "start": 0, "end": 6, "kind": "kwd" },
+      { "start": 6, "end": 7, "kind": "plain" },
+      { "start": 7, "end": 12, "kind": "kwd" },
+      { "start": 12, "end": 13, "kind": "plain" },
+      { "start": 13, "end": 20, "kind": "type" },
+      { "start": 20, "end": 23, "kind": "plain" },
+      { "start": 23, "end": 26, "kind": "kwd" },
+      { "start": 26, "end": 29, "kind": "plain" },
+      { "start": 29, "end": 31, "kind": "kwd" },
+      { "start": 31, "end": 32, "kind": "plain" },
+      { "start": 32, "end": 42, "kind": "type" },
+      { "start": 42, "end": 43, "kind": "plain" },
+      { "start": 43, "end": 46, "kind": "kwd" },
+      { "start": 46, "end": 47, "kind": "plain" },
+      { "start": 47, "end": 52, "kind": "kwd" },
+      { "start": 52, "end": 53, "kind": "plain" }
+    ]
   }
 ]

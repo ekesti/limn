@@ -110,6 +110,7 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
                 let t_idx = code[p + 2];
                 if t_idx != 0xff {
                     r.table_idx = i8::try_from(t_idx).unwrap_or(-1);
+                    r.word_trans_fold = spec.tables[t_idx as usize].fold_case;
                 }
                 p += 3;
                 if r.sub8 & WF_HAS_FALLBACK != 0 {
@@ -223,7 +224,7 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
             let mut non_table_word_trans = Vec::new();
             for wt in &r.word_trans {
                 if let (Some(&b0), Some(&bl)) = (wt.word.first(), wt.word.last()) {
-                    let tag = wt_tag(b0, bl, wt.word.len());
+                    let tag = wt_tag(b0, bl, wt.word.len(), r.word_trans_fold);
                     wt_first_mask[(tag >> 6) as usize] |= 1u64 << (tag & 63);
                     let in_table = r.table_idx >= 0
                         && tables[r.table_idx as usize].lookup_bytes(wt.word) != TokenKind::Plain;
@@ -247,6 +248,7 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
                 checks: r.checks,
                 fallback_kind: r.fallback_kind,
                 wt_first_mask,
+                word_trans_fold: r.word_trans_fold,
                 word_trans: r.word_trans.clone(),
                 non_table_wt_mask,
                 non_table_word_trans,

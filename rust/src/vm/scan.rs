@@ -147,8 +147,12 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                         i = end;
                         line_start = false;
                         if !fi.word_trans.is_empty()
-                            && has_bit(&fi.wt_first_mask, wt_tag(b, src[end - 1], w.len()))
-                            && let Some(wt) = lookup_word_trans(w, &fi.word_trans)
+                            && has_bit(
+                                &fi.wt_first_mask,
+                                wt_tag(b, src[end - 1], w.len(), fi.word_trans_fold),
+                            )
+                            && let Some(wt) =
+                                lookup_word_trans(w, &fi.word_trans, fi.word_trans_fold)
                         {
                             mode = apply_trans(mode, &mut stack, &mut sp, wt.trans);
                             m = &cm.modes[mode as usize];
@@ -241,8 +245,12 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                                 next_tr = fi.kind_trans;
                             }
                             if !fi.word_trans.is_empty()
-                                && has_bit(&fi.wt_first_mask, wt_tag(b, src[end - 1], w.len()))
-                                && let Some(wt) = lookup_word_trans(w, &fi.word_trans)
+                                && has_bit(
+                                    &fi.wt_first_mask,
+                                    wt_tag(b, src[end - 1], w.len(), fi.word_trans_fold),
+                                )
+                                && let Some(wt) =
+                                    lookup_word_trans(w, &fi.word_trans, fi.word_trans_fold)
                             {
                                 next_tr = wt.trans;
                             }
@@ -252,8 +260,12 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                 }
                 if !pre_matched {
                     if !fi.non_table_word_trans.is_empty()
-                        && has_bit(&fi.non_table_wt_mask, wt_tag(b, src[end - 1], w.len()))
-                        && let Some(wt) = lookup_word_trans(w, &fi.non_table_word_trans)
+                        && has_bit(
+                            &fi.non_table_wt_mask,
+                            wt_tag(b, src[end - 1], w.len(), fi.word_trans_fold),
+                        )
+                        && let Some(wt) =
+                            lookup_word_trans(w, &fi.non_table_word_trans, fi.word_trans_fold)
                     {
                         next_tr = wt.trans;
                     }

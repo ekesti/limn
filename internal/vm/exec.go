@@ -86,7 +86,7 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 					tr = r.kindTrans
 				}
 				if len(r.wordTrans) > 0 {
-					if wt, ok := lookupWordTrans(w, r.wordTrans); ok {
+					if wt, ok := lookupWordTrans(w, r.wordTrans, r.wordTransFold); ok {
 						tr = wt.trans
 					}
 				}
@@ -98,7 +98,7 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 			return 0, vmTrans{}, false
 		}
 		if len(r.wordTrans) > 0 {
-			if wt, ok := lookupWordTrans(w, r.wordTrans); ok {
+			if wt, ok := lookupWordTrans(w, r.wordTrans, r.wordTransFold); ok {
 				tr = wt.trans
 			}
 		}

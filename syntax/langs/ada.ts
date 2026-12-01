@@ -12,7 +12,8 @@ export default codeLang({
     types:
       "boolean character wide_character integer natural positive float long_float duration string access",
     constants: "true false null",
-    typeAfter: "type subtype package procedure function task protected",
+    typeAfter: "type subtype package task protected",
+    funcAfter: "procedure function",
   },
   comments: { line: "--" },
   strings: [{ quote: '"', escape: "doubled" }],

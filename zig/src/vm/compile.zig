@@ -156,7 +156,10 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                     r.sub8 = code[p];
                     r.cont_mask = final_masks[code[p + 1]];
                     const t_idx = code[p + 2];
-                    if (t_idx != 0xff) r.table_idx = @intCast(t_idx);
+                    if (t_idx != 0xff) {
+                        r.table_idx = @intCast(t_idx);
+                        r.word_trans_fold = spec.tables[t_idx].fold_case;
+                    }
                     p += 3;
                     if ((r.sub8 & wf_has_fallback) != 0) {
                         r.fallback_kind = @fromBackingInt(@intCast(code[p]));
@@ -263,7 +266,7 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                 var non_table_wt: []const VMWordTrans = &.{};
                 for (r.word_trans) |wt| {
                     if (wt.word.len > 0) {
-                        const tag = fmt.wtTag(wt.word[0], wt.word[wt.word.len - 1], wt.word.len);
+                        const tag = fmt.wtTag(wt.word[0], wt.word[wt.word.len - 1], wt.word.len, r.word_trans_fold);
                         wt_first_mask[tag >> 6] |= @as(u64, 1) << @intCast(tag & 63);
                         const in_table = r.table_idx >= 0 and
                             final_tables[@intCast(r.table_idx)].lookup(wt.word) != .plain;
@@ -287,6 +290,7 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                     .n_checks = r.n_checks,
                     .fallback_kind = r.fallback_kind,
                     .wt_first_mask = wt_first_mask,
+                    .word_trans_fold = r.word_trans_fold,
                     .word_trans = r.word_trans,
                     .non_table_wt_mask = non_table_wt_mask,
                     .non_table_word_trans = non_table_wt,

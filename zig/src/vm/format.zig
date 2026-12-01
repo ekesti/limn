@@ -185,6 +185,7 @@ pub const VMRule = struct {
     next_mask: BitMask = empty_mask,
     cont_mask: BitMask = empty_mask,
     table_idx: i8 = -1,
+    word_trans_fold: bool = false,
     fallback_kind: TokenKind = .plain,
     word_trans: []const VMWordTrans = &.{},
     kind_trans_kind: TokenKind = .plain,
@@ -206,6 +207,7 @@ pub const FastIdentInfo = struct {
     n_checks: u8 = 0,
     fallback_kind: TokenKind = .plain,
     wt_first_mask: BitMask = empty_mask,
+    word_trans_fold: bool = false,
     word_trans: []const VMWordTrans = &.{},
     non_table_wt_mask: BitMask = empty_mask,
     non_table_word_trans: []const VMWordTrans = &.{},
@@ -268,13 +270,16 @@ pub const ExecResult = struct {
     tr: VMTrans,
 };
 
-pub inline fn wtTag(first: u8, last: u8, len: usize) u8 {
-    return first ^ (last << 3) ^ (@as(u8, @truncate(len)) *% 17);
+pub inline fn wtTag(first: u8, last: u8, len: usize, fold: bool) u8 {
+    const f = if (fold) std.ascii.toLower(first) else first;
+    const l = if (fold) std.ascii.toLower(last) else last;
+    return f ^ (l << 3) ^ (@as(u8, @truncate(len)) *% 17);
 }
 
-pub fn lookupWordTrans(w: []const u8, list: []const VMWordTrans) ?VMWordTrans {
+pub fn lookupWordTrans(w: []const u8, list: []const VMWordTrans, fold: bool) ?VMWordTrans {
     for (list) |wt| {
-        if (std.mem.eql(u8, wt.word, w)) return wt;
+        const eq = if (fold) std.ascii.eqlIgnoreCase(wt.word, w) else std.mem.eql(u8, wt.word, w);
+        if (eq) return wt;
     }
     return null;
 }

@@ -87,6 +87,7 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 			tIdx := code[p+2]
 			if tIdx != 0xff {
 				r.tableIdx = int8(tIdx)
+				r.wordTransFold = spec.Tables[tIdx].FoldCase
 			}
 			p += 3
 			if r.sub8&wfHasFallback != 0 {
@@ -196,7 +197,7 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 			var nonTableWT []vmWordTrans
 			for _, wt := range r.wordTrans {
 				if n := len(wt.word); n > 0 {
-					tag := wtTag(wt.word[0], wt.word[n-1], n)
+					tag := wtTag(wt.word[0], wt.word[n-1], n, r.wordTransFold)
 					wtFirstMask[tag>>6] |= uint64(1) << (tag & 63)
 					if r.tableIdx < 0 || tables[r.tableIdx].lookup(wt.word) == limn.Plain {
 						nonTableWtMask[tag>>6] |= uint64(1) << (tag & 63)
@@ -218,6 +219,7 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 				checks:            r.checks,
 				fallbackKind:      r.fallbackKind,
 				wtFirstMask:       wtFirstMask,
+				wordTransFold:     r.wordTransFold,
 				wordTrans:         r.wordTrans,
 				nonTableWtMask:    nonTableWtMask,
 				nonTableWordTrans: nonTableWT,

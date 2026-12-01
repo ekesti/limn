@@ -118,7 +118,17 @@ export default defineLang(
         trans: g.to(arg),
         wordTrans: [
           { word: "foreach", trans: g.to(forIn) },
-          ...["else", "do", "try", "finally", "begin", "process", "end"].map((word) => ({
+          ...[
+            "else",
+            "do",
+            "try",
+            "finally",
+            "begin",
+            "process",
+            "end",
+            "function",
+            "filter",
+          ].map((word) => ({
             word,
             trans: g.to(cmd),
           })),

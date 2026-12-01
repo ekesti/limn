@@ -53,5 +53,36 @@
       { "start": 61, "end": 64, "kind": "var" },
       { "start": 64, "end": 65, "kind": "plain" }
     ]
+  },
+  {
+    "name": "bat-uppercase-for-in-do",
+    "lang": "bat",
+    "src": "ECHO OFF\nFOR %%i IN (1 2 3) DO ECHO %%i\n",
+    "tokens": [
+      { "start": 0, "end": 4, "kind": "kwd" },
+      { "start": 4, "end": 5, "kind": "plain" },
+      { "start": 5, "end": 8, "kind": "kwd" },
+      { "start": 8, "end": 9, "kind": "plain" },
+      { "start": 9, "end": 12, "kind": "kwd" },
+      { "start": 12, "end": 13, "kind": "plain" },
+      { "start": 13, "end": 16, "kind": "var" },
+      { "start": 16, "end": 17, "kind": "plain" },
+      { "start": 17, "end": 19, "kind": "kwd" },
+      { "start": 19, "end": 20, "kind": "plain" },
+      { "start": 20, "end": 21, "kind": "punct" },
+      { "start": 21, "end": 22, "kind": "num" },
+      { "start": 22, "end": 23, "kind": "plain" },
+      { "start": 23, "end": 24, "kind": "num" },
+      { "start": 24, "end": 25, "kind": "plain" },
+      { "start": 25, "end": 26, "kind": "num" },
+      { "start": 26, "end": 27, "kind": "punct" },
+      { "start": 27, "end": 28, "kind": "plain" },
+      { "start": 28, "end": 30, "kind": "kwd" },
+      { "start": 30, "end": 31, "kind": "plain" },
+      { "start": 31, "end": 35, "kind": "kwd" },
+      { "start": 35, "end": 36, "kind": "plain" },
+      { "start": 36, "end": 39, "kind": "var" },
+      { "start": 39, "end": 40, "kind": "plain" }
+    ]
   }
 ]

@@ -13,7 +13,6 @@ export default codeLang({
     constants: "true false null None Some Ok Error",
     cont: cs.identCont.union("'"),
     typeAfter: "type module namespace interface struct class",
-    typeAfterArrow: true,
   },
   comments: { line: "//", block: ["(*", "*)"], nested: true },
   strings: [

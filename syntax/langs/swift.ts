@@ -35,7 +35,7 @@ export default codeLang({
     types:
       "Any AnyObject Bool Character Double Float Int Int8 Int16 Int32 Int64 UInt String Void Array Dictionary Set Optional Result Never",
     constants: "true false nil",
-    typeAfter: "class struct enum protocol extension typealias as is",
+    typeAfter: "actor class struct enum protocol extension typealias as is",
     typeAfterArrow: true,
     funcAfter: "func",
     rawIdent: BACKTICK_IDENT,

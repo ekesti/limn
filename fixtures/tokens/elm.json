@@ -169,5 +169,36 @@
       { "start": 12, "end": 13, "kind": "num" },
       { "start": 13, "end": 14, "kind": "plain" }
     ]
+  },
+  {
+    "name": "elm-type-alias-and-case-arrow",
+    "lang": "elm",
+    "src": "type alias User = { name : String }\nf m = case m of\n  Inc -> x'\n",
+    "tokens": [
+      { "start": 0, "end": 4, "kind": "kwd" },
+      { "start": 4, "end": 5, "kind": "plain" },
+      { "start": 5, "end": 10, "kind": "kwd" },
+      { "start": 10, "end": 11, "kind": "plain" },
+      { "start": 11, "end": 15, "kind": "type" },
+      { "start": 15, "end": 16, "kind": "plain" },
+      { "start": 16, "end": 17, "kind": "oper" },
+      { "start": 17, "end": 18, "kind": "plain" },
+      { "start": 18, "end": 19, "kind": "punct" },
+      { "start": 19, "end": 25, "kind": "plain" },
+      { "start": 25, "end": 26, "kind": "punct" },
+      { "start": 26, "end": 27, "kind": "plain" },
+      { "start": 27, "end": 33, "kind": "type" },
+      { "start": 33, "end": 34, "kind": "plain" },
+      { "start": 34, "end": 35, "kind": "punct" },
+      { "start": 35, "end": 40, "kind": "plain" },
+      { "start": 40, "end": 41, "kind": "oper" },
+      { "start": 41, "end": 42, "kind": "plain" },
+      { "start": 42, "end": 46, "kind": "kwd" },
+      { "start": 46, "end": 49, "kind": "plain" },
+      { "start": 49, "end": 51, "kind": "kwd" },
+      { "start": 51, "end": 58, "kind": "plain" },
+      { "start": 58, "end": 60, "kind": "oper" },
+      { "start": 60, "end": 64, "kind": "plain" }
+    ]
   }
 ]

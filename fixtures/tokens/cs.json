@@ -659,5 +659,24 @@
       { "start": 46, "end": 47, "kind": "punct" },
       { "start": 47, "end": 48, "kind": "plain" }
     ]
+  },
+  {
+    "name": "cs-record-struct",
+    "lang": "cs",
+    "src": "public record struct Foo(int X);\n",
+    "tokens": [
+      { "start": 0, "end": 6, "kind": "kwd" },
+      { "start": 6, "end": 7, "kind": "plain" },
+      { "start": 7, "end": 13, "kind": "kwd" },
+      { "start": 13, "end": 14, "kind": "plain" },
+      { "start": 14, "end": 20, "kind": "kwd" },
+      { "start": 20, "end": 21, "kind": "plain" },
+      { "start": 21, "end": 24, "kind": "type" },
+      { "start": 24, "end": 25, "kind": "punct" },
+      { "start": 25, "end": 28, "kind": "type" },
+      { "start": 28, "end": 30, "kind": "plain" },
+      { "start": 30, "end": 32, "kind": "punct" },
+      { "start": 32, "end": 33, "kind": "plain" }
+    ]
   }
 ]

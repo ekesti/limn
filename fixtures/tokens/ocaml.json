@@ -484,5 +484,38 @@
         "kind": "plain"
       }
     ]
+  },
+  {
+    "name": "ocaml-match-arrow-expr",
+    "lang": "ocaml",
+    "src": "let f x = match x with | Some v -> v + 1 | None -> 0\n",
+    "tokens": [
+      { "start": 0, "end": 3, "kind": "kwd" },
+      { "start": 3, "end": 8, "kind": "plain" },
+      { "start": 8, "end": 9, "kind": "oper" },
+      { "start": 9, "end": 10, "kind": "plain" },
+      { "start": 10, "end": 15, "kind": "kwd" },
+      { "start": 15, "end": 18, "kind": "plain" },
+      { "start": 18, "end": 22, "kind": "kwd" },
+      { "start": 22, "end": 23, "kind": "plain" },
+      { "start": 23, "end": 24, "kind": "oper" },
+      { "start": 24, "end": 25, "kind": "plain" },
+      { "start": 25, "end": 29, "kind": "const" },
+      { "start": 29, "end": 32, "kind": "plain" },
+      { "start": 32, "end": 34, "kind": "oper" },
+      { "start": 34, "end": 37, "kind": "plain" },
+      { "start": 37, "end": 38, "kind": "oper" },
+      { "start": 38, "end": 39, "kind": "plain" },
+      { "start": 39, "end": 40, "kind": "num" },
+      { "start": 40, "end": 41, "kind": "plain" },
+      { "start": 41, "end": 42, "kind": "oper" },
+      { "start": 42, "end": 43, "kind": "plain" },
+      { "start": 43, "end": 47, "kind": "const" },
+      { "start": 47, "end": 48, "kind": "plain" },
+      { "start": 48, "end": 50, "kind": "oper" },
+      { "start": 50, "end": 51, "kind": "plain" },
+      { "start": 51, "end": 52, "kind": "num" },
+      { "start": 52, "end": 53, "kind": "plain" }
+    ]
   }
 ]

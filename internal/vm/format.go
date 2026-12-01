@@ -225,6 +225,7 @@ type vmRule struct {
 	nextMask      bitMask
 	contMask      bitMask
 	tableIdx      int8
+	wordTransFold bool
 	fallbackKind  limn.TokenKind
 	wordTrans     []vmWordTrans
 	kindTransKind limn.TokenKind
@@ -246,6 +247,7 @@ type fastIdentInfo struct {
 	checks            [maxWordChecks]vmWordCheck
 	fallbackKind      limn.TokenKind
 	wtFirstMask       bitMask
+	wordTransFold     bool
 	wordTrans         []vmWordTrans
 	nonTableWtMask    bitMask
 	nonTableWordTrans []vmWordTrans
@@ -303,11 +305,30 @@ type compiledVM struct {
 	startMode uint8
 }
 
-func wtTag(first, last byte, n int) byte {
+func asciiLower(c byte) byte {
+	if c >= 'A' && c <= 'Z' {
+		return c + ('a' - 'A')
+	}
+	return c
+}
+
+func wtTag(first, last byte, n int, fold bool) byte {
+	if fold {
+		first = asciiLower(first)
+		last = asciiLower(last)
+	}
 	return first ^ (last << 3) ^ byte(n*17)
 }
 
-func lookupWordTrans(w string, list []vmWordTrans) (vmWordTrans, bool) {
+func lookupWordTrans(w string, list []vmWordTrans, fold bool) (vmWordTrans, bool) {
+	if fold {
+		for i := range list {
+			if len(list[i].word) == len(w) && equalFoldASCII(list[i].word, w) {
+				return list[i], true
+			}
+		}
+		return vmWordTrans{}, false
+	}
 	for i := range list {
 		if list[i].word == w {
 			return list[i], true
