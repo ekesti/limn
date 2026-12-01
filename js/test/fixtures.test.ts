@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { detect } from "../src/detect.js";
-import { KIND_COUNT, kindName, TokenKind } from "../src/index.js";
+import { detect, detectIn } from "../src/detect.js";
+import { KIND_COUNT, kindName, Registry, TokenKind } from "../src/index.js";
 import { all } from "../src/lang.js";
 import {
   AnsiRenderer,
@@ -119,6 +119,31 @@ describe("golden fixtures", () => {
     expect(cases.length).toBeGreaterThan(0);
     for (const dc of cases) {
       expect(detect(dc.src), `detect mismatch in ${dc.name}`).toBe(dc.want);
+    }
+
+    const parity = loadJson<
+      { name: string; src: string; hits: number; top: { lang: string; score: number }[] }[]
+    >("fixtures/detect_parity.json");
+    const full = all();
+    for (const tc of parity) {
+      expect(detect(tc.src), `parity detect mismatch in ${tc.name}`).toBe(tc.top[0]!.lang);
+      for (let i = 0; i + 1 < tc.top.length; i++) {
+        const a = tc.top[i]!.lang;
+        const b = tc.top[i + 1]!.lang;
+        const gs = [a, b]
+          .filter((n) => n !== "plain")
+          .map((n) => full.lookup(n)!);
+        if (gs.length > 0 && (a === "plain" || b === "plain" || gs.length === 2)) {
+          const got = detectIn(tc.src, new Registry(gs));
+          if (a !== "plain" && b !== "plain") {
+            expect(got, `parity pair (${a},${b}) in ${tc.name}`).toBe(
+              got === "plain" ? "plain" : a,
+            );
+          } else {
+            expect(got, `parity pair (${a},${b}) in ${tc.name}`).toBe(a);
+          }
+        }
+      }
     }
   });
 

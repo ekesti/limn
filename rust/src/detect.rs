@@ -763,3 +763,173 @@ pub fn detect(src: &str) -> &'static str {
 pub fn detect_in(src: &str, reg: &Registry) -> &'static str {
     detect_impl(src, Some(reg))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct MiniJson<'a> {
+        b: &'a [u8],
+        p: usize,
+    }
+
+    impl<'a> MiniJson<'a> {
+        fn ws(&mut self) {
+            while self.p < self.b.len() && self.b[self.p].is_ascii_whitespace() {
+                self.p += 1;
+            }
+        }
+
+        fn expect(&mut self, ch: u8) {
+            self.ws();
+            assert_eq!(self.b[self.p], ch);
+            self.p += 1;
+        }
+
+        fn str_val(&mut self) -> String {
+            self.expect(b'"');
+            let mut out = String::new();
+            while self.b[self.p] != b'"' {
+                if self.b[self.p] == b'\\' {
+                    self.p += 1;
+                    match self.b[self.p] {
+                        b'"' => out.push('"'),
+                        b'\\' => out.push('\\'),
+                        b'n' => out.push('\n'),
+                        b'r' => out.push('\r'),
+                        b't' => out.push('\t'),
+                        other => panic!("unexpected escape: {}", other as char),
+                    }
+                    self.p += 1;
+                } else {
+                    let s = core::str::from_utf8(&self.b[self.p..]).unwrap();
+                    let ch = s.chars().next().unwrap();
+                    out.push(ch);
+                    self.p += ch.len_utf8();
+                }
+            }
+            self.p += 1;
+            out
+        }
+
+        fn int_val(&mut self) -> i32 {
+            self.ws();
+            let start = self.p;
+            if self.b[self.p] == b'-' {
+                self.p += 1;
+            }
+            while self.p < self.b.len() && self.b[self.p].is_ascii_digit() {
+                self.p += 1;
+            }
+            core::str::from_utf8(&self.b[start..self.p])
+                .unwrap()
+                .parse()
+                .unwrap()
+        }
+    }
+
+    #[test]
+    fn detect_score_parity() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("fixtures")
+            .join("detect_parity.json");
+        let raw = std::fs::read_to_string(&path).expect("read detect_parity.json");
+        let mut p = MiniJson {
+            b: raw.as_bytes(),
+            p: 0,
+        };
+        p.expect(b'[');
+        let mut count = 0usize;
+        loop {
+            p.ws();
+            if p.b[p.p] == b']' {
+                break;
+            }
+            if count > 0 {
+                p.expect(b',');
+            }
+            count += 1;
+            p.expect(b'{');
+            let mut name = String::new();
+            let mut src = String::new();
+            let mut hits = 0usize;
+            let mut top: Vec<(String, i32)> = Vec::new();
+            let mut first_field = true;
+            loop {
+                p.ws();
+                if p.b[p.p] == b'}' {
+                    p.p += 1;
+                    break;
+                }
+                if !first_field {
+                    p.expect(b',');
+                }
+                first_field = false;
+                let key = p.str_val();
+                p.expect(b':');
+                match key.as_str() {
+                    "name" => name = p.str_val(),
+                    "src" => src = p.str_val(),
+                    "hits" => hits = p.int_val() as usize,
+                    "top" => {
+                        p.expect(b'[');
+                        let mut first_t = true;
+                        loop {
+                            p.ws();
+                            if p.b[p.p] == b']' {
+                                p.p += 1;
+                                break;
+                            }
+                            if !first_t {
+                                p.expect(b',');
+                            }
+                            first_t = false;
+                            p.expect(b'{');
+                            let mut lang = String::new();
+                            let mut score = 0i32;
+                            let mut first_tf = true;
+                            loop {
+                                p.ws();
+                                if p.b[p.p] == b'}' {
+                                    p.p += 1;
+                                    break;
+                                }
+                                if !first_tf {
+                                    p.expect(b',');
+                                }
+                                first_tf = false;
+                                let tk = p.str_val();
+                                p.expect(b':');
+                                match tk.as_str() {
+                                    "lang" => lang = p.str_val(),
+                                    "score" => score = p.int_val(),
+                                    other => panic!("unexpected top key: {other}"),
+                                }
+                            }
+                            top.push((lang, score));
+                        }
+                    }
+                    other => panic!("unexpected key: {other}"),
+                }
+            }
+
+            let bytes = src.as_bytes();
+            let mut scorer = Scorer::new();
+            score_detect(&bytes[..bytes.len().min(DETECT_MAX_BYTES)], &mut scorer);
+            assert_eq!(scorer.hits, hits, "hits mismatch in {name}");
+            for (lang, want_score) in &top {
+                let idx = DETECT_LANG_NAMES
+                    .iter()
+                    .position(|n| n == lang)
+                    .unwrap_or_else(|| panic!("unknown lang {lang}"));
+                assert_eq!(
+                    scorer.scores[idx], *want_score,
+                    "score[{lang}] mismatch in {name}"
+                );
+            }
+            assert_eq!(detect(&src), top[0].0, "detect() mismatch in {name}");
+        }
+        assert!(count >= 12);
+    }
+}

@@ -1,0 +1,230 @@
+[
+  {
+    "name": "go-tabs",
+    "src": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"hi\")\n\tfor i := 0; i < 3; i++ {\n\t\t_ = i\n\t}\n}\n",
+    "hits": 32,
+    "top": [
+      {
+        "lang": "go",
+        "score": 424
+      },
+      {
+        "lang": "scala",
+        "score": 21
+      },
+      {
+        "lang": "swift",
+        "score": -73
+      }
+    ]
+  },
+  {
+    "name": "json-nested",
+    "src": "{\"a\": {\"b\": {\"c\": 1}}, \"d\": \"2026-12-01 12:34:56\", \"ip\": \"127.0.0.1\"}\n",
+    "hits": 14,
+    "top": [
+      {
+        "lang": "json",
+        "score": 125
+      },
+      {
+        "lang": "julia",
+        "score": 53
+      },
+      {
+        "lang": "asm",
+        "score": 31
+      }
+    ]
+  },
+  {
+    "name": "json-array-crlf",
+    "src": "[\r\n  {\"k\": \"v\\\"1\"},\r\n  {\"k\": \"v2\"},\r\n  {\"k\": \"v3\"}\r\n]\r\n",
+    "hits": 14,
+    "top": [
+      {
+        "lang": "json",
+        "score": 139
+      },
+      {
+        "lang": "js",
+        "score": 41
+      },
+      {
+        "lang": "ts",
+        "score": 40
+      }
+    ]
+  },
+  {
+    "name": "md-frontmatter-utf8",
+    "src": "---\ntitle: Hello World\nauthor: Ray\n---\n# Heading\n\nSome prose with, punctuation. And 中文字符测试内容!\n",
+    "hits": 22,
+    "top": [
+      {
+        "lang": "md",
+        "score": 240
+      },
+      {
+        "lang": "http",
+        "score": 94
+      },
+      {
+        "lang": "mermaid",
+        "score": 42
+      }
+    ]
+  },
+  {
+    "name": "diff-pm",
+    "src": "--- a/foo.txt\n+++ b/foo.txt\n@@ -1,3 +1,3 @@\n-old1\n-old2\n-old3\n+new1\n+new2\n+new3\n",
+    "hits": 18,
+    "top": [
+      {
+        "lang": "diff",
+        "score": 635
+      },
+      {
+        "lang": "plain",
+        "score": 139
+      },
+      {
+        "lang": "fortran",
+        "score": 138
+      }
+    ]
+  },
+  {
+    "name": "toml-dot",
+    "src": "[package]\nname = \"limn\"\nbuild.target = \"x86_64\"\nbuild.opt = 3\n",
+    "hits": 14,
+    "top": [
+      {
+        "lang": "toml",
+        "score": 243
+      },
+      {
+        "lang": "ini",
+        "score": 129
+      },
+      {
+        "lang": "rb",
+        "score": 57
+      }
+    ]
+  },
+  {
+    "name": "log-ts-quad",
+    "src": "2026-12-01 10:00:01 INFO 10.0.0.1 GET /ok\n2026-12-01 10:00:02 WARN 10.0.0.2 POST /x\n2026-12-01 10:00:03 ERROR 10.0.0.3 timeout\n",
+    "hits": 18,
+    "top": [
+      {
+        "lang": "log",
+        "score": 370
+      },
+      {
+        "lang": "perl",
+        "score": 50
+      },
+      {
+        "lang": "fortran",
+        "score": 43
+      }
+    ]
+  },
+  {
+    "name": "tsx-tags-camel",
+    "src": "export const MyComponent = ({ userName }: { userName: string }) => <UserCard title={userName}><span>hi</span></UserCard>;\n",
+    "hits": 32,
+    "top": [
+      {
+        "lang": "tsx",
+        "score": 342
+      },
+      {
+        "lang": "jsx",
+        "score": 277
+      },
+      {
+        "lang": "ts",
+        "score": 241
+      }
+    ]
+  },
+  {
+    "name": "prose-en",
+    "src": "This is a normal English paragraph with lowercase words, commas, and periods. Nothing here looks like source code.\n",
+    "hits": 13,
+    "top": [
+      {
+        "lang": "plain",
+        "score": 148
+      },
+      {
+        "lang": "md",
+        "score": 88
+      },
+      {
+        "lang": "haskell",
+        "score": 51
+      }
+    ]
+  },
+  {
+    "name": "c-snake-upper",
+    "src": "#define MAX_BUF_SIZE 1024\nint compute_total_sum(int first_val, int second_val) {\n  return first_val + second_val;\n}\n",
+    "hits": 19,
+    "top": [
+      {
+        "lang": "c",
+        "score": 197
+      },
+      {
+        "lang": "cpp",
+        "score": 168
+      },
+      {
+        "lang": "glsl",
+        "score": 108
+      }
+    ]
+  },
+  {
+    "name": "sql-upper",
+    "src": "SELECT USER_ID, FULL_NAME FROM ACTIVE_USERS WHERE STATUS = 'OK' ORDER BY CREATED_AT DESC;\n",
+    "hits": 15,
+    "top": [
+      {
+        "lang": "sql",
+        "score": 276
+      },
+      {
+        "lang": "c",
+        "score": 56
+      },
+      {
+        "lang": "perl",
+        "score": 52
+      }
+    ]
+  },
+  {
+    "name": "rust-sigils",
+    "src": "#[derive(Debug)]\npub fn run_all() -> Result<(), String> {\n    let items = vec![1, 2, 3];\n    println!(\"{:?}\", items);\n    Ok(())\n}\n",
+    "hits": 44,
+    "top": [
+      {
+        "lang": "rs",
+        "score": 725
+      },
+      {
+        "lang": "diff",
+        "score": 202
+      },
+      {
+        "lang": "gleam",
+        "score": 122
+      }
+    ]
+  }
+]

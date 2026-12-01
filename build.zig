@@ -81,7 +81,14 @@ pub fn build(b: *std.Build) void {
     c_test_exe.root_module.linkLibrary(static_lib);
     const run_c_tests = b.addRunArtifact(c_test_exe);
 
+    const lib_tests = b.addTest(.{
+        .name = "lib_test",
+        .root_module = limn_mod,
+    });
+    const run_lib_tests = b.addRunArtifact(lib_tests);
+
     const test_step = b.step("test", "Run Zig unit/fixture tests and C ABI tests");
+    test_step.dependOn(&run_lib_tests.step);
     test_step.dependOn(&run_core_tests.step);
     test_step.dependOn(&run_fixtures_tests.step);
     test_step.dependOn(&run_c_tests.step);

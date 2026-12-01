@@ -582,3 +582,41 @@ pub fn detect(src_in: []const u8) [:0]const u8 {
 pub fn detectIn(src_in: []const u8, reg: *const engine.Registry) [:0]const u8 {
     return detectImpl(src_in, reg);
 }
+
+test "detect score parity against python reference" {
+    const alloc = std.testing.allocator;
+    const io = std.testing.io;
+    const bytes = try std.Io.Dir.cwd().readFileAlloc(io, "fixtures/detect_parity.json", alloc, .unlimited);
+    defer alloc.free(bytes);
+
+    const TopEntry = struct { lang: []const u8, score: i32 };
+    const Case = struct {
+        name: []const u8,
+        src: []const u8,
+        hits: usize,
+        top: []const TopEntry,
+    };
+
+    const parsed = try std.json.parseFromSlice([]const Case, alloc, bytes, .{
+        .ignore_unknown_fields = true,
+    });
+    defer parsed.deinit();
+
+    for (parsed.value) |tc| {
+        var scorer: Scorer = .{};
+        scoreDetect(tc.src[0..@min(tc.src.len, gen.max_bytes)], &scorer);
+        try std.testing.expectEqual(tc.hits, scorer.hits);
+        for (tc.top) |want| {
+            var idx: ?usize = null;
+            for (gen.lang_names, 0..) |name, i| {
+                if (std.mem.eql(u8, name, want.lang)) {
+                    idx = i;
+                    break;
+                }
+            }
+            try std.testing.expect(idx != null);
+            try std.testing.expectEqual(want.score, scorer.scores[idx.?]);
+        }
+        try std.testing.expectEqualStrings(tc.top[0].lang, detect(tc.src));
+    }
+}
