@@ -1,8 +1,6 @@
 import {
-  blockComment,
   codeLang,
   cs,
-  lineComment,
   lit,
   p,
   type PatInput,
@@ -77,20 +75,6 @@ export default codeLang({
         .emit("num"),
     ),
   ],
-  extend(g) {
-    // A declaration names the function before its (possibly incomplete) generic parameters.
-    const name = g.expect(
-      "fnName",
-      rule(p.span(cs.allWs, { min: 1 })),
-      lineComment("//"),
-      blockComment("/*", "*/", { nested: true }),
-      rule(
-        p.seq(p.opt("r#"), p.char(cs.identStart), p.span(cs.identCont)).emit("func"),
-        { trans: g.pop() },
-      ),
-    );
-    return [lit("fn", "kwd", { nextIn: cs.allWs.union("/"), trans: g.push(name) })];
-  },
   words: {
     keywords:
       "as async await break const continue crate dyn else enum extern fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait type union unsafe use where while yield",
@@ -99,6 +83,7 @@ export default codeLang({
     constants: "true false None Some Ok Err",
     typeAfter: "struct enum trait type impl",
     typeAfterArrow: true,
+    funcAfter: "fn",
     bangMacros: true,
     genericCall: "<>",
   },

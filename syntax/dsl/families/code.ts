@@ -19,7 +19,7 @@ import {
   type SyntaxRule,
   type SyntaxWordTrans,
 } from "../lang.ts";
-import { p, type Pattern, quotedSkip } from "../pattern.ts";
+import { p, quotedSkip } from "../pattern.ts";
 import { words } from "../words.ts";
 
 export type InterpolationKind =
@@ -53,6 +53,7 @@ export interface CodeLangInput extends SyntaxLangMeta {
     readonly genericCall?: "<>" | "[]";
     readonly typeAfter?: string;
     readonly typeAfterArrow?: boolean;
+    readonly funcAfter?: string;
   };
   readonly comments?: {
     readonly line?: string | readonly string[];
@@ -87,14 +88,19 @@ function interpOpener(kind: InterpolationKind): string {
   }
 }
 
-const genericBracketSkip: Pattern = p.choice(
+const charLitSkip = p.choice(
+  p.seq("'", p.look("\\"), p.escape(), "'"),
+  p.seq("'", p.notLook(p.char(cs.of("'\n\\"))), p.anyUtf8(), "'"),
+);
+
+const genericBracketSkip = p.choice(
   quotedSkip('"', true),
-  quotedSkip("'", true),
+  charLitSkip,
   p.seq("//", p.span(cs.not("\n"))),
   p.seq("/*", p.until("*/", { consumeClose: true })),
 );
 
-const genericAngleSkip: Pattern = p.choice(genericBracketSkip, "->");
+const genericAngleSkip = p.choice(genericBracketSkip, "->");
 
 function genericCallPat(kind: "<>" | "[]") {
   if (kind === "<>") {
@@ -184,6 +190,22 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         cont: contSet,
         table: mainTable,
       });
+      const funcAfterWords = (spec.words.funcAfter ?? "").split(/\s+/).filter(Boolean);
+      const funcExpect =
+        funcAfterWords.length > 0
+          ? g.expect(
+              "funcExpect",
+              ident({
+                start: startSet,
+                cont: contSet,
+                table: spec.words.keywords
+                  ? words({ foldCase: spec.words.foldCase, kwd: spec.words.keywords })
+                  : undefined,
+                fallback: "func",
+                trans: g.pop(),
+              }),
+            )
+          : undefined;
 
       const interpExprMode = interpKind ? g.mode("interpExpr") : undefined;
       const interpNestedMode = interpKind ? g.mode("interpNested") : undefined;
@@ -281,10 +303,15 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         lit(".", "punct", { trans: g.push(afterDot) }),
       );
 
-      const wordTrans: SyntaxWordTrans[] = (spec.words.typeAfter ?? "")
-        .split(/\s+/)
-        .filter(Boolean)
-        .map((word) => ({ word, trans: g.push(typeExpect) }));
+      const wordTrans: SyntaxWordTrans[] = [
+        ...(spec.words.typeAfter ?? "")
+          .split(/\s+/)
+          .filter(Boolean)
+          .map((word) => ({ word, trans: g.push(typeExpect) })),
+        ...(funcExpect
+          ? funcAfterWords.map((word) => ({ word, trans: g.push(funcExpect) }))
+          : []),
+      ];
 
       rules.push(
         ident({
