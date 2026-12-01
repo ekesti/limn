@@ -132,6 +132,7 @@ export function runPat(
   const usePool = patDepth < PAT_MAX_DEPTH;
   const base = usePool ? patDepth * PAT_SLOTS : 0;
   if (usePool) patDepth++;
+  try {
   const marks = usePool ? poolMarks : new Int32Array(PAT_SLOTS);
   const actA = e !== undefined ? (usePool ? poolActA : new Int32Array(PAT_SLOTS)) : undefined;
   const actB = e !== undefined ? (usePool ? poolActB : new Int32Array(PAT_SLOTS)) : undefined;
@@ -222,7 +223,6 @@ export function runPat(
             }
           }
         }
-        if (usePool) patDepth--;
         return cur;
 
       case PAT_OP_LIT: {
@@ -749,13 +749,11 @@ export function runPat(
         break;
 
       default:
-        if (usePool) patDepth--;
         return -1;
     }
 
     if (failed) {
       if (sp === 0) {
-        if (usePool) patDepth--;
         return -1;
       }
       sp--;
@@ -765,5 +763,8 @@ export function runPat(
       pc = btPC[idx]!;
       nActs = btNA[idx]!;
     }
+  }
+  } finally {
+    if (usePool) patDepth--;
   }
 }

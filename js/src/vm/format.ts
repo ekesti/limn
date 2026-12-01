@@ -28,8 +28,8 @@ export interface VMSpec {
   readonly strings?: readonly string[];
   readonly masks?: readonly string[];
   readonly embeds?: ReadonlyArray<() => Grammar>;
-  readonly patCode?: readonly number[];
-  readonly code: readonly number[];
+  readonly patCode?: string | readonly number[];
+  readonly code: string | readonly number[];
 }
 
 export const OP_LIT = 0;

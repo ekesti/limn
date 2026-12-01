@@ -135,9 +135,13 @@ function renderTSGrammars(encodedLangs: readonly EncodedLang[]): string {
       specLines.push(`  embeds: [${embeds.map((n) => camelCase(n)).join(", ")}],`);
     }
     if (patCode.length) {
-      specLines.push(`  patCode: [${patCode.join(",")}],`);
+      specLines.push(
+        `  patCode: ${JSON.stringify(Buffer.from(patCode).toString("base64"))},`,
+      );
     }
-    specLines.push(`  code: [${code.join(",")}],`);
+    specLines.push(
+      `  code: ${JSON.stringify(Buffer.from(code).toString("base64"))},`,
+    );
 
     if (isBase) {
       lines.push(

@@ -1,4 +1,4 @@
-import { type Registry, tokenize } from "../engine.js";
+import { eachSpan, type Registry } from "../engine.js";
 import type { Theme } from "../theme.js";
 import { KIND_COUNT, type Token, TokenKind } from "../token.js";
 
@@ -28,8 +28,14 @@ export class AnsiRenderer {
 
   /** Tokenizes src using reg and returns 24-bit ANSI truecolor output. */
   highlight(reg: Registry, src: string, lang: string): string {
-    const toks = tokenize(src, reg.lookup(lang), reg);
-    return this.render(src, toks);
+    let out = "";
+    const seqs = this.seqs;
+    eachSpan(src, reg.lookup(lang), reg, (start, end, kind) => {
+      const seq = seqs[kind]!;
+      const text = src.slice(start, end);
+      out += seq === "" ? text : seq + text + "\x1b[0m";
+    });
+    return out;
   }
 
   /** Renders pre-computed tokens for src with 24-bit ANSI escape sequences. */

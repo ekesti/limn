@@ -1,3 +1,4 @@
+import { decodeBase64 } from "../base64.js";
 import { Grammar } from "../engine.js";
 import { TokenKind } from "../token.js";
 import { WordTable } from "../wordtable.js";
@@ -59,7 +60,7 @@ import {
 import { scanVM } from "./scan.js";
 
 interface Reader {
-  readonly code: readonly number[];
+  readonly code: Uint8Array | readonly number[];
   p: number;
 }
 
@@ -99,8 +100,16 @@ function compileVM(spec: VMSpec): CompiledVM {
   const strings = spec.strings ?? [];
   const stringsLower = strings.map((s) => s.toLowerCase());
   const masks = (spec.masks ?? []).map(makeMask);
-  const patCode = Uint8Array.from(spec.patCode ?? []);
-  const rd: Reader = { code: spec.code, p: 0 };
+  const patCode =
+    spec.patCode === undefined
+      ? new Uint8Array(0)
+      : typeof spec.patCode === "string"
+        ? decodeBase64(spec.patCode)
+        : Uint8Array.from(spec.patCode);
+  const rd: Reader = {
+    code: typeof spec.code === "string" ? decodeBase64(spec.code) : spec.code,
+    p: 0,
+  };
 
   const numRules = rd.code[rd.p++]!;
   const numModes = rd.code[rd.p++]!;

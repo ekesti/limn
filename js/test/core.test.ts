@@ -12,6 +12,8 @@ import {
 } from "../src/index.js";
 import { detect, detectIn } from "../src/detect.js";
 import { all, c, go, js } from "../src/lang.js";
+import { AnsiRenderer } from "../src/render/index.js";
+import { tokyoNight } from "../src/theme.js";
 
 function assertValidPartition(
   label: string,
@@ -246,5 +248,23 @@ describe("core runtime", () => {
     const full = all();
     const sample = "package main\nfunc main() {}\n";
     expect(detectIn(sample, full)).toBe(detect(sample));
+  });
+
+  test("throwing callback does not corrupt VM pools and AnsiRenderer streams cleanly", () => {
+    const full = all();
+    const mdSrc = "```ts\nconst x = 1;\n```\n";
+    const expected = full.tokenize(mdSrc, "md");
+
+    for (let i = 0; i < 40; i++) {
+      expect(() => {
+        full.eachToken(mdSrc, "md", () => {
+          throw new Error("stop");
+        });
+      }).toThrow("stop");
+    }
+
+    expect(full.tokenize(mdSrc, "md")).toEqual(expected);
+    const ansi = new AnsiRenderer({ theme: tokyoNight, italicComments: true });
+    expect(ansi.highlight(full, mdSrc, "md")).toBe(ansi.render(mdSrc, expected));
   });
 });

@@ -86,6 +86,7 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
   const usePool = scanDepth < SCAN_MAX_DEPTH;
   const stackBase = usePool ? scanDepth * SCAN_STACK_SLOTS : 0;
   if (usePool) scanDepth++;
+  try {
   const stack = usePool ? scanStackPool : new Uint8Array(SCAN_STACK_SLOTS);
   const modes = cm.modes;
   let sp = 0;
@@ -509,5 +510,7 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
       m = modes[mode]!;
     }
   }
-  if (usePool) scanDepth--;
+  } finally {
+    if (usePool) scanDepth--;
+  }
 }
