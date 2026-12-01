@@ -80,8 +80,9 @@ impl HtmlRenderer {
         let per_byte = if self.classes { 7 } else { 10 };
         let mut out = String::with_capacity(src.len() * per_byte + 256);
         self.begin(&mut out, src, lang);
+        let mut esc = HtmlEscaper::new(src);
         each_token(src, reg.lookup(lang), Some(reg), |tok| {
-            self.emit_token(&mut out, src, tok);
+            self.emit_token(&mut out, src, tok, &mut esc);
         });
         self.end(&mut out);
         out
@@ -103,8 +104,9 @@ impl HtmlRenderer {
     pub fn render(&self, src: &str, tokens: &[Token]) -> String {
         let mut out = String::with_capacity(src.len() * 3 + tokens.len() * 36 + 256);
         self.begin(&mut out, src, "");
+        let mut esc = HtmlEscaper::new(src);
         for &tok in tokens {
-            self.emit_token(&mut out, src, tok);
+            self.emit_token(&mut out, src, tok, &mut esc);
         }
         self.end(&mut out);
         out
@@ -181,15 +183,31 @@ impl HtmlRenderer {
     }
 
     #[inline]
-    fn emit_token(&self, out: &mut String, src: &str, tok: Token) {
-        let text = tok.text(src);
+    fn emit_token(&self, out: &mut String, src: &str, tok: Token, esc: &mut HtmlEscaper) {
+        let start = tok.start as usize;
+        let end = tok.end as usize;
+        let text = &src[start..end];
         let (s, e) = self.tag_ranges[tok.kind.index()];
         if s == e {
-            append_escaped_html(out, text);
+            if esc.is_clean(start, end) {
+                out.push_str(text);
+            } else {
+                append_escaped_html(out, text);
+                esc.advance_past(src.as_bytes(), start, end);
+            }
         } else {
-            out.push_str(&self.tag_buf[s..e]);
-            append_escaped_html(out, text);
-            out.push_str("</span>");
+            let open = &self.tag_buf[s..e];
+            if esc.is_clean(start, end) {
+                out.reserve(open.len() + text.len() + 7);
+                out.push_str(open);
+                out.push_str(text);
+                out.push_str("</span>");
+            } else {
+                out.push_str(open);
+                append_escaped_html(out, text);
+                out.push_str("</span>");
+                esc.advance_past(src.as_bytes(), start, end);
+            }
         }
     }
 
@@ -382,6 +400,64 @@ fn theme_num_color(th: &Theme) -> &str {
     } else {
         th.tokens[TokenKind::Comment.index()].hex
     }
+}
+
+struct HtmlEscaper {
+    pos: usize,
+    amp: usize,
+    lt: usize,
+    gt: usize,
+    next: usize,
+}
+
+impl HtmlEscaper {
+    #[inline]
+    fn new(src: &str) -> Self {
+        let b = src.as_bytes();
+        let amp = find_byte_from(b, 0, b'&');
+        let lt = find_byte_from(b, 0, b'<');
+        let gt = find_byte_from(b, 0, b'>');
+        Self {
+            pos: 0,
+            amp,
+            lt,
+            gt,
+            next: amp.min(lt).min(gt),
+        }
+    }
+
+    #[inline]
+    const fn is_clean(&self, start: usize, end: usize) -> bool {
+        start >= self.pos && end <= self.next
+    }
+
+    #[inline]
+    fn advance_past(&mut self, b: &[u8], start: usize, end: usize) {
+        if start < self.pos {
+            return;
+        }
+        self.pos = end;
+        if self.amp < end {
+            self.amp = find_byte_from(b, end, b'&');
+        }
+        if self.lt < end {
+            self.lt = find_byte_from(b, end, b'<');
+        }
+        if self.gt < end {
+            self.gt = find_byte_from(b, end, b'>');
+        }
+        self.next = self.amp.min(self.lt).min(self.gt);
+    }
+}
+
+#[inline]
+fn find_byte_from(bytes: &[u8], from: usize, needle: u8) -> usize {
+    if from >= bytes.len() {
+        return bytes.len();
+    }
+    crate::cursor::find_byte(&bytes[from..], needle)
+        .map(|i| from + i)
+        .unwrap_or(bytes.len())
 }
 
 fn append_escaped_html(out: &mut String, s: &str) {

@@ -1,4 +1,4 @@
-import { type Registry, tokenize } from "../engine.js";
+import { eachSpan, type Registry } from "../engine.js";
 import type { Theme } from "../theme.js";
 import { KIND_COUNT, kindName, type Token, TokenKind } from "../token.js";
 
@@ -47,63 +47,111 @@ export class HtmlRenderer {
 
   /** Tokenizes src using reg and returns HTML markup. */
   highlight(reg: Registry, src: string, lang: string): string {
-    const toks = tokenize(src, reg.lookup(lang), reg);
-    return this.render(src, toks, lang);
+    let out = this.buildOpen(src, lang);
+    const openTags = this.openTags;
+    const n = src.length;
+    let escPos = 0;
+    let nextAmp = indexOfOrLen(src, "&", 0, n);
+    let nextLt = indexOfOrLen(src, "<", 0, n);
+    let nextGt = indexOfOrLen(src, ">", 0, n);
+    let nextEsc = nextAmp < nextLt ? (nextAmp < nextGt ? nextAmp : nextGt) : nextLt < nextGt ? nextLt : nextGt;
+
+    eachSpan(src, reg.lookup(lang), reg, (start, end, kind) => {
+      const open = openTags[kind]!;
+      let text: string;
+      if (start >= escPos && end <= nextEsc) {
+        text = src.slice(start, end);
+      } else {
+        text = escapeHTML(src.slice(start, end));
+        if (start >= escPos) {
+          escPos = end;
+          if (nextAmp < end) nextAmp = indexOfOrLen(src, "&", end, n);
+          if (nextLt < end) nextLt = indexOfOrLen(src, "<", end, n);
+          if (nextGt < end) nextGt = indexOfOrLen(src, ">", end, n);
+          nextEsc = nextAmp < nextLt ? (nextAmp < nextGt ? nextAmp : nextGt) : nextLt < nextGt ? nextLt : nextGt;
+        }
+      }
+      out += open === "" ? text : open + text + "</span>";
+    });
+
+    return out + this.buildClose();
   }
 
   /** Renders pre-computed tokens for src as HTML markup. */
   render(src: string, tokens: readonly Token[], lang = ""): string {
-    let out = "";
-
-    if (this.wrapper !== "none") {
-      const tag = this.wrapper === "code" ? "code" : "pre";
-      out += `<${tag} class="${this.prefix}`;
-      if (lang !== "") {
-        out += ` ${this.prefix}-lang-${escapeAttr(lang)}`;
-      }
-      if (this.lineNumbers) {
-        out += ` ${this.prefix}-numbered`;
-      }
-      out += '"';
-      if (lang !== "") {
-        out += ` data-lang="${escapeAttr(lang)}"`;
-      }
-      if (this.blockStyle !== "") {
-        out += ` style="${this.blockStyle}"`;
-      }
-      out += ">";
-
-      if (this.wrapper === "pre") {
-        if (this.lineNumbers) {
-          let lines = 1;
-          let pos = 0;
-          while ((pos = src.indexOf("\n", pos)) >= 0) {
-            lines++;
-            pos++;
-          }
-          out += this.buildGutter(lines);
-        }
-        out += "<code>";
-      }
-    }
+    let out = this.buildOpen(src, lang);
+    const openTags = this.openTags;
+    const n = src.length;
+    let escPos = 0;
+    let nextAmp = indexOfOrLen(src, "&", 0, n);
+    let nextLt = indexOfOrLen(src, "<", 0, n);
+    let nextGt = indexOfOrLen(src, ">", 0, n);
+    let nextEsc = nextAmp < nextLt ? (nextAmp < nextGt ? nextAmp : nextGt) : nextLt < nextGt ? nextLt : nextGt;
 
     for (let i = 0; i < tokens.length; i++) {
       const tok = tokens[i]!;
-      const text = src.slice(tok.start, tok.end);
-      const open = this.openTags[tok.kind]!;
-      if (open === "") {
-        out += escapeHTML(text);
+      const start = tok.start;
+      const end = tok.end;
+      const open = openTags[tok.kind]!;
+      let text: string;
+      if (start >= escPos && end <= nextEsc) {
+        text = src.slice(start, end);
       } else {
-        out += open + escapeHTML(text) + "</span>";
+        text = escapeHTML(src.slice(start, end));
+        if (start >= escPos) {
+          escPos = end;
+          if (nextAmp < end) nextAmp = indexOfOrLen(src, "&", end, n);
+          if (nextLt < end) nextLt = indexOfOrLen(src, "<", end, n);
+          if (nextGt < end) nextGt = indexOfOrLen(src, ">", end, n);
+          nextEsc = nextAmp < nextLt ? (nextAmp < nextGt ? nextAmp : nextGt) : nextLt < nextGt ? nextLt : nextGt;
+        }
       }
+      out += open === "" ? text : open + text + "</span>";
     }
 
+    return out + this.buildClose();
+  }
+
+  private buildOpen(src: string, lang: string): string {
+    if (this.wrapper === "none") {
+      return "";
+    }
+    const tag = this.wrapper === "code" ? "code" : "pre";
+    let out = `<${tag} class="${this.prefix}`;
+    if (lang !== "") {
+      out += ` ${this.prefix}-lang-${escapeAttr(lang)}`;
+    }
+    if (this.lineNumbers) {
+      out += ` ${this.prefix}-numbered`;
+    }
+    out += '"';
+    if (lang !== "") {
+      out += ` data-lang="${escapeAttr(lang)}"`;
+    }
+    if (this.blockStyle !== "") {
+      out += ` style="${this.blockStyle}"`;
+    }
+    out += ">";
+
     if (this.wrapper === "pre") {
-      out += "</code></pre>";
-    } else if (this.wrapper === "code") {
-      out += "</code>";
+      if (this.lineNumbers) {
+        let lines = 1;
+        let pos = 0;
+        while ((pos = src.indexOf("\n", pos)) >= 0) {
+          lines++;
+          pos++;
+        }
+        out += this.buildGutter(lines);
+      }
+      out += "<code>";
     }
     return out;
+  }
+
+  private buildClose(): string {
+    if (this.wrapper === "pre") return "</code></pre>";
+    if (this.wrapper === "code") return "</code>";
+    return "";
   }
 
   private buildGutter(lines: number): string {
@@ -233,11 +281,17 @@ export function cssVars(theme: Theme | undefined, prefix = ""): string {
   return out;
 }
 
+function indexOfOrLen(src: string, needle: string, from: number, n: number): number {
+  const i = src.indexOf(needle, from);
+  return i >= 0 ? i : n;
+}
+
 function escapeHTML(s: string): string {
   let out = "";
   let last = 0;
   for (let i = 0; i < s.length; i++) {
     const ch = s.charCodeAt(i);
+    if (ch > 62) continue;
     let rep: string;
     if (ch === 38) rep = "&amp;";
     else if (ch === 60) rep = "&lt;";

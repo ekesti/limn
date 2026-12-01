@@ -40,17 +40,22 @@ func NewANSI(opts ANSIOptions) *ANSIRenderer {
 
 func (r *ANSIRenderer) highlightBuf(reg *limn.Registry, src, lang string) *renderBuf {
 	rb := renderPool.Get().(*renderBuf)
-	rb.b = rb.b[:0]
-	rb.toks = rb.toks[:0]
-	rb.toks = limn.TokenizeAppend(rb.toks, src, reg.Lookup(lang), reg)
-	rb.b = r.appendTokens(rb.b, src, rb.toks)
+	rb.toks = limn.TokenizeAppend(rb.toks[:0], src, reg.Lookup(lang), reg)
+	b := ensureCap(rb.b[:0], len(src)+len(rb.toks)*20)
+	for _, tok := range rb.toks {
+		b = r.appendToken(b, src, tok)
+	}
+	rb.b = b
 	return rb
 }
 
 func (r *ANSIRenderer) renderBuf(src string, tokens []limn.Token) *renderBuf {
 	rb := renderPool.Get().(*renderBuf)
-	rb.b = rb.b[:0]
-	rb.b = r.appendTokens(rb.b, src, tokens)
+	b := ensureCap(rb.b[:0], len(src)+len(tokens)*20)
+	for _, tok := range tokens {
+		b = r.appendToken(b, src, tok)
+	}
+	rb.b = b
 	return rb
 }
 
@@ -86,24 +91,14 @@ func (r *ANSIRenderer) Write(w io.Writer, src string, tokens []limn.Token) error
 	return err
 }
 
-func (r *ANSIRenderer) appendTokens(b []byte, src string, toks []limn.Token) []byte {
-	need := len(src) + len(toks)*20
-	if cap(b)-len(b) < need {
-		nb := make([]byte, len(b), len(b)+need)
-		copy(nb, b)
-		b = nb
+func (r *ANSIRenderer) appendToken(b []byte, src string, tok limn.Token) []byte {
+	seq := r.seqs[tok.Kind]
+	if seq == "" {
+		return append(b, tok.Text(src)...)
 	}
-	for _, tok := range toks {
-		seq := r.seqs[tok.Kind]
-		if seq == "" {
-			b = append(b, tok.Text(src)...)
-		} else {
-			b = append(b, seq...)
-			b = append(b, tok.Text(src)...)
-			b = append(b, "\x1b[0m"...)
-		}
-	}
-	return b
+	b = append(b, seq...)
+	b = append(b, tok.Text(src)...)
+	return append(b, "\x1b[0m"...)
 }
 
 func formatANSI(dst []byte, color string, italic bool) int {

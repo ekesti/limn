@@ -115,6 +115,7 @@ pub const HtmlRenderer = struct {
             out: *std.ArrayList(u8),
             src: []const u8,
             renderer: *const HtmlRenderer,
+            esc: HtmlEscaper,
             oom: bool = false,
         };
         var ctx: Ctx = .{
@@ -122,10 +123,11 @@ pub const HtmlRenderer = struct {
             .out = out,
             .src = src,
             .renderer = self,
+            .esc = HtmlEscaper.init(src),
         };
         const EmitterCb = struct {
             fn onToken(c: *Ctx, t: token.Token) bool {
-                c.renderer.emitToken(c.alloc, c.out, c.src, t) catch {
+                c.renderer.emitToken(c.alloc, c.out, c.src, t, &c.esc) catch {
                     c.oom = true;
                     return false;
                 };
@@ -162,8 +164,9 @@ pub const HtmlRenderer = struct {
     ) !void {
         try out.ensureTotalCapacity(allocator, out.items.len + src.len * 3 + tokens.len * 36 + 256);
         try self.begin(allocator, out, src, "");
+        var esc = HtmlEscaper.init(src);
         for (tokens) |t| {
-            try self.emitToken(allocator, out, src, t);
+            try self.emitToken(allocator, out, src, t, &esc);
         }
         try self.end(allocator, out);
     }
@@ -309,18 +312,43 @@ pub const HtmlRenderer = struct {
         out: *std.ArrayList(u8),
         src: []const u8,
         t: token.Token,
+        esc: *HtmlEscaper,
     ) !void {
-        const text = t.text(src);
+        const start: usize = t.start;
+        const end_pos: usize = t.end;
+        const text = src[start..end_pos];
+        const clean = esc.isClean(start, end_pos);
         switch (self.open_tags.entries[t.kind.index()]) {
-            .none => try appendEscapedHtml(allocator, out, text),
+            .none => {
+                if (clean) {
+                    try out.appendSlice(allocator, text);
+                } else {
+                    try appendEscapedHtml(allocator, out, text);
+                    esc.advancePast(src, start, end_pos);
+                }
+            },
             .cached => |sp| {
-                try out.appendSlice(allocator, self.open_tags.buf[sp.start .. sp.start + sp.len]);
-                try appendEscapedHtml(allocator, out, text);
-                try out.appendSlice(allocator, "</span>");
+                const open = self.open_tags.buf[sp.start .. sp.start + sp.len];
+                if (clean) {
+                    try out.ensureUnusedCapacity(allocator, open.len + text.len + 7);
+                    out.appendSliceAssumeCapacity(open);
+                    out.appendSliceAssumeCapacity(text);
+                    out.appendSliceAssumeCapacity("</span>");
+                } else {
+                    try out.appendSlice(allocator, open);
+                    try appendEscapedHtml(allocator, out, text);
+                    try out.appendSlice(allocator, "</span>");
+                    esc.advancePast(src, start, end_pos);
+                }
             },
             .overflow => {
                 try OpenTags.appendOpenTag(allocator, out, self.opts, t.kind);
-                try appendEscapedHtml(allocator, out, text);
+                if (clean) {
+                    try out.appendSlice(allocator, text);
+                } else {
+                    try appendEscapedHtml(allocator, out, text);
+                    esc.advancePast(src, start, end_pos);
+                }
                 try out.appendSlice(allocator, "</span>");
             },
         }
@@ -393,6 +421,45 @@ pub fn cssVars(allocator: std.mem.Allocator, th: *const theme.Theme, prefix: []c
 fn themeNumColor(th: *const theme.Theme) []const u8 {
     return if (th.numbers.hex.len > 0) th.numbers.hex else th.tokens[token.TokenKind.comment.index()].hex;
 }
+
+const HtmlEscaper = struct {
+    pos: usize,
+    amp: usize,
+    lt: usize,
+    gt: usize,
+    next: usize,
+
+    inline fn findFrom(src: []const u8, from: usize, ch: u8) usize {
+        if (from >= src.len) return src.len;
+        return std.mem.indexOfScalarPos(u8, src, from, ch) orelse src.len;
+    }
+
+    inline fn init(src: []const u8) HtmlEscaper {
+        const amp = findFrom(src, 0, '&');
+        const lt = findFrom(src, 0, '<');
+        const gt = findFrom(src, 0, '>');
+        return .{
+            .pos = 0,
+            .amp = amp,
+            .lt = lt,
+            .gt = gt,
+            .next = @min(amp, @min(lt, gt)),
+        };
+    }
+
+    inline fn isClean(self: HtmlEscaper, start: usize, end_pos: usize) bool {
+        return start >= self.pos and end_pos <= self.next;
+    }
+
+    inline fn advancePast(self: *HtmlEscaper, src: []const u8, start: usize, end_pos: usize) void {
+        if (start < self.pos) return;
+        self.pos = end_pos;
+        if (self.amp < end_pos) self.amp = findFrom(src, end_pos, '&');
+        if (self.lt < end_pos) self.lt = findFrom(src, end_pos, '<');
+        if (self.gt < end_pos) self.gt = findFrom(src, end_pos, '>');
+        self.next = @min(self.amp, @min(self.lt, self.gt));
+    }
+};
 
 fn appendEscapedHtml(allocator: std.mem.Allocator, out: *std.ArrayList(u8), s: []const u8) !void {
     var last: usize = 0;

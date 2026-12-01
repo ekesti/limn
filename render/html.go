@@ -92,18 +92,34 @@ func putRenderBuf(rb *renderBuf) {
 
 func (r *HTMLRenderer) highlightBuf(reg *limn.Registry, src, lang string) *renderBuf {
 	rb := renderPool.Get().(*renderBuf)
-	rb.b = rb.b[:0]
-	rb.toks = rb.toks[:0]
-	rb.toks = limn.TokenizeAppend(rb.toks, src, reg.Lookup(lang), reg)
-	rb.b = r.appendTokens(rb.b, src, rb.toks, lang)
+	rb.toks = limn.TokenizeAppend(rb.toks[:0], src, reg.Lookup(lang), reg)
+	rb.b = r.appendTokens(rb.b[:0], src, rb.toks, lang)
 	return rb
 }
 
 func (r *HTMLRenderer) renderBuf(src string, tokens []limn.Token) *renderBuf {
 	rb := renderPool.Get().(*renderBuf)
-	rb.b = rb.b[:0]
-	rb.b = r.appendTokens(rb.b, src, tokens, "")
+	rb.b = r.appendTokens(rb.b[:0], src, tokens, "")
 	return rb
+}
+
+func (r *HTMLRenderer) appendTokens(b []byte, src string, tokens []limn.Token, lang string) []byte {
+	b = ensureCap(b, len(src)*3+len(tokens)*36+256)
+	b = r.appendBegin(b, src, lang)
+	esc := newHTMLEscaper(src)
+	for _, tok := range tokens {
+		b = r.appendToken(b, src, tok, &esc)
+	}
+	return r.appendEnd(b)
+}
+
+func ensureCap(b []byte, need int) []byte {
+	if cap(b)-len(b) < need {
+		nb := make([]byte, len(b), len(b)+need)
+		copy(nb, b)
+		return nb
+	}
+	return b
 }
 
 // Highlight tokenizes src using reg and returns HTML markup.
@@ -138,74 +154,79 @@ func (r *HTMLRenderer) Write(w io.Writer, src string, tokens []limn.Token) error
 	return err
 }
 
-func (r *HTMLRenderer) appendTokens(b []byte, src string, toks []limn.Token, lang string) []byte {
-	need := len(src)*3 + len(toks)*36 + 256
-	if cap(b)-len(b) < need {
-		nb := make([]byte, len(b), len(b)+need)
-		copy(nb, b)
-		b = nb
+func (r *HTMLRenderer) appendBegin(b []byte, src, lang string) []byte {
+	if r.wrapper == WrapperNone {
+		return b
 	}
-
-	if r.wrapper != WrapperNone {
-		tag := "pre"
-		if r.wrapper == WrapperCode {
-			tag = "code"
-		}
-		b = append(b, '<')
-		b = append(b, tag...)
-		b = append(b, ` class="`...)
+	tag := "pre"
+	if r.wrapper == WrapperCode {
+		tag = "code"
+	}
+	b = append(b, '<')
+	b = append(b, tag...)
+	b = append(b, ` class="`...)
+	b = append(b, r.prefix...)
+	if lang != "" {
+		b = append(b, ' ')
 		b = append(b, r.prefix...)
-		if lang != "" {
-			b = append(b, ' ')
-			b = append(b, r.prefix...)
-			b = append(b, "-lang-"...)
-			b = appendEscapedAttr(b, lang)
-		}
-		if r.lineNumbers {
-			b = append(b, ' ')
-			b = append(b, r.prefix...)
-			b = append(b, "-numbered"...)
-		}
+		b = append(b, "-lang-"...)
+		b = appendEscapedAttr(b, lang)
+	}
+	if r.lineNumbers {
+		b = append(b, ' ')
+		b = append(b, r.prefix...)
+		b = append(b, "-numbered"...)
+	}
+	b = append(b, '"')
+	if lang != "" {
+		b = append(b, ` data-lang="`...)
+		b = appendEscapedAttr(b, lang)
 		b = append(b, '"')
-		if lang != "" {
-			b = append(b, ` data-lang="`...)
-			b = appendEscapedAttr(b, lang)
-			b = append(b, '"')
-		}
-		if r.blockStyle != "" {
-			b = append(b, ` style="`...)
-			b = append(b, r.blockStyle...)
-			b = append(b, '"')
-		}
-		b = append(b, '>')
-
-		if r.wrapper == WrapperPre {
-			if r.lineNumbers {
-				lines := 1 + strings.Count(src, "\n")
-				b = r.appendGutter(b, lines)
-			}
-			b = append(b, "<code>"...)
-		}
 	}
-
-	for _, tok := range toks {
-		text := tok.Text(src)
-		open := r.openTags[tok.Kind]
-		if open == "" {
-			b = appendEscapedHTML(b, text)
-		} else {
-			b = append(b, open...)
-			b = appendEscapedHTML(b, text)
-			b = append(b, "</span>"...)
-		}
+	if r.blockStyle != "" {
+		b = append(b, ` style="`...)
+		b = append(b, r.blockStyle...)
+		b = append(b, '"')
 	}
+	b = append(b, '>')
 
+	if r.wrapper == WrapperPre {
+		if r.lineNumbers {
+			lines := 1 + strings.Count(src, "\n")
+			b = r.appendGutter(b, lines)
+		}
+		b = append(b, "<code>"...)
+	}
+	return b
+}
+
+func (r *HTMLRenderer) appendToken(b []byte, src string, tok limn.Token, esc *htmlEscaper) []byte {
+	start, end := int(tok.Start), int(tok.End)
+	text := src[start:end]
+	open := r.openTags[tok.Kind]
+	if open != "" {
+		b = append(b, open...)
+	}
+	if esc.isClean(start, end) {
+		b = append(b, text...)
+	} else {
+		b = appendEscapedHTML(b, text)
+		esc.advancePast(src, start, end)
+	}
+	if open != "" {
+		b = append(b, "</span>"...)
+	}
+	return b
+}
+
+func (r *HTMLRenderer) appendEnd(b []byte) []byte {
 	switch r.wrapper {
 	case WrapperPre:
-		b = append(b, "</code></pre>"...)
+		return append(b, "</code></pre>"...)
 	case WrapperCode:
-		b = append(b, "</code>"...)
+		return append(b, "</code>"...)
 	case WrapperNone:
+		return b
 	}
 	return b
 }
@@ -412,6 +433,57 @@ func themeNumColor(t *theme.Theme) string {
 		return t.Numbers
 	}
 	return t.Tokens[limn.Comment]
+}
+
+type htmlEscaper struct {
+	pos  int
+	amp  int
+	lt   int
+	gt   int
+	next int
+}
+
+func indexByteFrom(s string, from int, b byte) int {
+	if from >= len(s) {
+		return len(s)
+	}
+	if i := strings.IndexByte(s[from:], b); i >= 0 {
+		return from + i
+	}
+	return len(s)
+}
+
+func newHTMLEscaper(src string) htmlEscaper {
+	amp := indexByteFrom(src, 0, '&')
+	lt := indexByteFrom(src, 0, '<')
+	gt := indexByteFrom(src, 0, '>')
+	return htmlEscaper{
+		amp:  amp,
+		lt:   lt,
+		gt:   gt,
+		next: min(amp, min(lt, gt)),
+	}
+}
+
+func (e *htmlEscaper) isClean(start, end int) bool {
+	return start >= e.pos && end <= e.next
+}
+
+func (e *htmlEscaper) advancePast(src string, start, end int) {
+	if start < e.pos {
+		return
+	}
+	e.pos = end
+	if e.amp < end {
+		e.amp = indexByteFrom(src, end, '&')
+	}
+	if e.lt < end {
+		e.lt = indexByteFrom(src, end, '<')
+	}
+	if e.gt < end {
+		e.gt = indexByteFrom(src, end, '>')
+	}
+	e.next = min(e.amp, min(e.lt, e.gt))
 }
 
 func appendEscapedHTML(dst []byte, s string) []byte {

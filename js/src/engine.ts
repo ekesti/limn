@@ -101,6 +101,9 @@ class Sink {
   private readonly dst: Token[] | undefined;
   private readonly fnEach: ((tok: Token) => void) | undefined;
   private readonly fnWhile: ((tok: Token) => boolean) | undefined;
+  private readonly fnSpan:
+    | ((start: number, end: number, kind: TokenKind) => void)
+    | undefined;
 
   constructor(
     reg: Registry | undefined,
@@ -108,12 +111,14 @@ class Sink {
     dst: Token[] | undefined,
     fnEach: ((tok: Token) => void) | undefined,
     fnWhile: ((tok: Token) => boolean) | undefined,
+    fnSpan?: (start: number, end: number, kind: TokenKind) => void,
   ) {
     this.reg = reg;
     this.srcLen = srcLen;
     this.dst = dst;
     this.fnEach = fnEach;
     this.fnWhile = fnWhile;
+    this.fnSpan = fnSpan;
   }
 
   emitBound(
@@ -231,6 +236,10 @@ class Sink {
 
   private flushPending(): void {
     this.hasPending = false;
+    if (this.fnSpan !== undefined) {
+      this.fnSpan(this.pendingStart, this.pendingEnd, this.pendingKind);
+      return;
+    }
     const tok: Token = {
       start: this.pendingStart,
       end: this.pendingEnd,
@@ -345,16 +354,30 @@ function runScan(
   dst: Token[] | undefined,
   fnEach: ((tok: Token) => void) | undefined,
   fnWhile: ((tok: Token) => boolean) | undefined,
+  fnSpan?: (start: number, end: number, kind: TokenKind) => void,
 ): void {
   if (src.length === 0) {
     return;
   }
-  const s = new Sink(reg, src.length, dst, fnEach, fnWhile);
+  const s = new Sink(reg, src.length, dst, fnEach, fnWhile, fnSpan);
   if (grammar !== undefined) {
     const root = new Emitter(s, 0, src.length);
     grammar.scan(src, root);
   }
   s.finish();
+}
+
+/** Internal zero-allocation span streamer used by built-in renderers. */
+export function eachSpan(
+  src: string,
+  grammar: Grammar | undefined,
+  reg: Registry | undefined,
+  fn: (start: number, end: number, kind: TokenKind) => void,
+): void {
+  if (src.length === 0) {
+    return;
+  }
+  runScan(src, grammar, reg, undefined, undefined, undefined, fn);
 }
 
 /** Streams tokens for src using grammar (and reg for embedded sub-languages). */
