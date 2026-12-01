@@ -4,6 +4,7 @@ import {
   defineDerivedLang,
   defineLang,
   delimEmbed,
+  HASH_BALANCED_SKIP,
   ident,
   lineComment,
   lit,
@@ -70,7 +71,13 @@ function bashDollarRules(
     rules.push(
       balancedRule("${", "}", "var", { trans: tr }),
       lit("$((", "kwd", { trans: trans.push("arith", { returnTo }) }),
-      delimEmbed({ open: "$(", close: ")", direct: "bash", trans: tr }),
+      delimEmbed({
+        open: "$(",
+        close: ")",
+        direct: "bash",
+        skip: HASH_BALANCED_SKIP,
+        trans: tr,
+      }),
     );
   }
   rules.push(
@@ -216,20 +223,33 @@ function buildBashSpec(opts: {
           ...(makeMode
             ? []
             : [
-                delimEmbed({ open: "<(", close: ")", direct: "bash", trans: toArg }),
-                delimEmbed({ open: ">(", close: ")", direct: "bash", trans: toArg }),
+                delimEmbed({
+                  open: "<(",
+                  close: ")",
+                  direct: "bash",
+                  skip: HASH_BALANCED_SKIP,
+                  trans: toArg,
+                }),
+                delimEmbed({
+                  open: ">(",
+                  close: ")",
+                  direct: "bash",
+                  skip: HASH_BALANCED_SKIP,
+                  trans: toArg,
+                }),
               ]),
           sigil("|", { cont: BASH_OPER_CONT, emit: "oper", trans: isInTest ? undefined : g.to(cmd) }),
+          lit(["&>>", "&>"], "oper", { trans: toArg }),
           sigil("&", { cont: BASH_OPER_CONT, emit: "oper", trans: isInTest ? undefined : g.to(cmd) }),
           sigil(">", { cont: BASH_OPER_CONT, emit: "oper", trans: toArg }),
           sigil("<", { cont: BASH_OPER_CONT, emit: "oper", trans: toArg }),
           sigil("!", { cont: BASH_OPER_CONT, emit: "oper" }),
-          lit("=", "oper"),
+          lit(["=~", "="], "oper"),
           lit([";", "{"], "punct", { trans: g.to(cmd) }),
           lit("[", "punct", { trans: g.to(isCmd ? argInTest : arg) }),
           lit(")", "punct", { trans: g.to(cmd) }),
           lit(["]", "}"], "punct", { trans: g.to(arg) }),
-          ...(isCmd
+          ...(isCmd || mName === "argExpectIn"
             ? [lit("((", "kwd", { trans: g.push(arith, { returnTo: arg }) })]
             : []),
           lit("(", "punct", { trans: isCmd ? undefined : g.to(arg) }),
@@ -329,7 +349,7 @@ function buildBashSpec(opts: {
             ],
             "oper",
           ),
-          lit(",", "punct"),
+          lit([",", ";"], "punct"),
           ident({ fallback: "var" }),
         ] as const;
 

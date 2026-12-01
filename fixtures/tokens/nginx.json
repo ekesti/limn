@@ -77,5 +77,28 @@
       { "start": 153, "end": 154, "kind": "punct" },
       { "start": 154, "end": 155, "kind": "plain" }
     ]
+  },
+  {
+    "name": "nginx-numeric-capture-vars",
+    "lang": "nginx",
+    "src": "proxy_pass http://127.0.0.1:8080/$1;\nrewrite ^/old/(.*)$ /new/$1 permanent;\n",
+    "tokens": [
+      { "start": 0, "end": 10, "kind": "kwd" },
+      { "start": 10, "end": 33, "kind": "plain" },
+      { "start": 33, "end": 35, "kind": "var" },
+      { "start": 35, "end": 36, "kind": "punct" },
+      { "start": 36, "end": 37, "kind": "plain" },
+      { "start": 37, "end": 44, "kind": "kwd" },
+      { "start": 44, "end": 51, "kind": "plain" },
+      { "start": 51, "end": 52, "kind": "punct" },
+      { "start": 52, "end": 54, "kind": "plain" },
+      { "start": 54, "end": 55, "kind": "punct" },
+      { "start": 55, "end": 62, "kind": "plain" },
+      { "start": 62, "end": 64, "kind": "var" },
+      { "start": 64, "end": 65, "kind": "plain" },
+      { "start": 65, "end": 74, "kind": "const" },
+      { "start": 74, "end": 75, "kind": "punct" },
+      { "start": 75, "end": 76, "kind": "plain" }
+    ]
   }
 ]
