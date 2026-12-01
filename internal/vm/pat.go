@@ -501,13 +501,14 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 		case patOpScanDelimClose:
 			capStart := marks[code[pc]]
 			capEnd := marks[code[pc+1]]
-			preB := code[pc+2]
+			preStr := cm.strings[code[pc+2]]
 			postB := code[pc+3]
 			bodyEndSlot := code[pc+4]
 			closeEndSlot := code[pc+5]
 			pc += 6
 			capStr := src[capStart:capEnd]
 			capLen := capEnd - capStart
+			preLen := len(preStr)
 			needPost := 0
 			if postB != 0 {
 				needPost = 1
@@ -516,17 +517,22 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			closeEnd := limit
 			pos := cur
 			for pos < limit {
-				rel := strings.IndexByte(src[pos:limit], preB)
+				var rel int
+				if preLen == 1 {
+					rel = strings.IndexByte(src[pos:limit], preStr[0])
+				} else {
+					rel = strings.Index(src[pos:limit], preStr)
+				}
 				if rel < 0 {
 					break
 				}
-				qPos := pos + rel + 1
+				qPos := pos + rel + preLen
 				if qPos+capLen+needPost <= limit && src[qPos:qPos+capLen] == capStr && (needPost == 0 || src[qPos+capLen] == postB) {
 					bodyEnd = pos + rel
 					closeEnd = qPos + capLen + needPost
 					break
 				}
-				pos = qPos
+				pos += rel + 1
 			}
 			marks[bodyEndSlot] = bodyEnd
 			marks[closeEndSlot] = closeEnd

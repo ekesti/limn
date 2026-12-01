@@ -529,21 +529,21 @@ export function runPat(
       case PAT_OP_SCAN_DELIM_CLOSE: {
         const capStart = marks[base + code[pc++]!]!;
         const capEnd = marks[base + code[pc++]!]!;
-        const preB = code[pc++]!;
+        const preStr = cm.strings[code[pc++]!]!;
         const postB = code[pc++]!;
         const bodyEndSlot = code[pc++]!;
         const closeEndSlot = code[pc++]!;
         const capStr = src.slice(capStart, capEnd);
         const capLen = capEnd - capStart;
-        const preStr = String.fromCharCode(preB);
+        const preLen = preStr.length;
         const needPost = postB !== 0 ? 1 : 0;
         let bodyEnd = limit;
         let closeEnd = limit;
         let pos = cur;
         while (pos < limit) {
           const rel = src.indexOf(preStr, pos);
-          if (rel < 0 || rel >= limit) break;
-          const qPos = rel + 1;
+          if (rel < 0 || rel + preLen > limit) break;
+          const qPos = rel + preLen;
           if (
             qPos + capLen + needPost <= limit &&
             src.startsWith(capStr, qPos) &&
@@ -553,7 +553,7 @@ export function runPat(
             closeEnd = qPos + capLen + needPost;
             break;
           }
-          pos = qPos;
+          pos = rel + 1;
         }
         marks[base + bodyEndSlot] = bodyEnd;
         marks[base + closeEndSlot] = closeEnd;

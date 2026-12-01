@@ -20,7 +20,6 @@ export default codeLang({
     { quote: '"', multiline: true, escape: "backslash", interp: "hashBrace" },
     { quote: "'", multiline: true, escape: "backslash", interp: "hashBrace" },
   ],
-  interpExpr: "hashBrace",
   sigils: { prefixes: "@" },
   extraRules: [
     // Elixir sigils (~r/.../, ~s"...", ~w(...)a, ~S"...")

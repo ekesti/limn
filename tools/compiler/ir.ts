@@ -351,7 +351,7 @@ export enum PatOp {
   Balanced = 15, // openB, closeB, flags(1=requireClose,2=stopMask,4=hasSkip), stopMaskIdx?, skipGuardMaskIdx?, skipOff(u16)?, innerEndSlot, outerEndSlot
   Until = 16, // closeStrIdx, flags(1=fold,2=afterMask,4=consumeClose,8=hasFb), afterMaskIdx?, fbStrIdx?, endSlot
   ScanFenceClose = 17, // capA, capB, maxLead, bodyEndSlot, closeEndSlot
-  ScanDelimClose = 18, // capA, capB, preByte, postByte, bodyEndSlot, closeEndSlot
+  ScanDelimClose = 18, // capA, capB, preStrIdx, postByte, bodyEndSlot, closeEndSlot
   ScanInlineClose = 19, // capA, capB, bodyEndSlot, closeEndSlot
   ScanLineClose = 20, // capA, capB, stripByte, bodyEndSlot, closeEndSlot
   ScanIndentBlock = 21, // indentA(0xff=none), indentB, bodyStartSlot, bodyEndSlot
@@ -453,7 +453,7 @@ export type PatNode =
       readonly p: "scanDelimClose";
       readonly capA: string;
       readonly capB: string;
-      readonly preByte: number;
+      readonly pre: string;
       readonly postByte: number;
       readonly bodyEndSlot?: string;
       readonly closeEndSlot?: string;

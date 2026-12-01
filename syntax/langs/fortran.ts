@@ -1,4 +1,4 @@
-import { codeLang, cs, p, rule } from "../dsl/index.ts";
+import { codeLang, cs, lit, p, rule } from "../dsl/index.ts";
 
 export default codeLang({
   name: "fortran",
@@ -29,26 +29,23 @@ export default codeLang({
         )
         .emit("num"),
     ),
-    rule(p.litFold(".true.").emit("const")),
-    rule(p.litFold(".false.").emit("const")),
-    rule(
-      p
-        .choice(
-          ...[
-            ".and.",
-            ".or.",
-            ".not.",
-            ".eqv.",
-            ".neqv.",
-            ".eq.",
-            ".ne.",
-            ".lt.",
-            ".le.",
-            ".gt.",
-            ".ge.",
-          ].map((op) => p.litFold(op)),
-        )
-        .emit("oper"),
+    lit([".true.", ".false."], "const", { foldCase: true }),
+    lit(
+      [
+        ".and.",
+        ".or.",
+        ".not.",
+        ".eqv.",
+        ".neqv.",
+        ".eq.",
+        ".ne.",
+        ".lt.",
+        ".le.",
+        ".gt.",
+        ".ge.",
+      ],
+      "oper",
+      { foldCase: true },
     ),
   ],
 });

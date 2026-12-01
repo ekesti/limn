@@ -568,22 +568,23 @@ pub(super) fn run_pat(
             PAT_OP_SCAN_DELIM_CLOSE => {
                 let cap_start = marks[code[pc] as usize];
                 let cap_end = marks[code[pc + 1] as usize];
-                let pre_b = code[pc + 2];
+                let pre_str = cm.strings[code[pc + 2] as usize].as_bytes();
                 let post_b = code[pc + 3];
                 let body_end_slot = code[pc + 4] as usize;
                 let close_end_slot = code[pc + 5] as usize;
                 pc += 6;
                 let cap_str = &src[cap_start..cap_end];
                 let cap_len = cap_end - cap_start;
+                let pre_len = pre_str.len();
                 let need_post = usize::from(post_b != 0);
                 let mut body_end = limit;
                 let mut close_end = limit;
                 let mut pos = cur;
                 while pos < limit {
-                    let Some(rel) = find_byte(&src[pos..limit], pre_b) else {
+                    let Some(rel) = find_bytes(&src[pos..limit], pre_str) else {
                         break;
                     };
-                    let q_pos = pos + rel + 1;
+                    let q_pos = pos + rel + pre_len;
                     if q_pos + cap_len + need_post <= limit
                         && &src[q_pos..q_pos + cap_len] == cap_str
                         && (need_post == 0 || src[q_pos + cap_len] == post_b)
@@ -592,7 +593,7 @@ pub(super) fn run_pat(
                         close_end = q_pos + cap_len + need_post;
                         break;
                     }
-                    pos = q_pos;
+                    pos += rel + 1;
                 }
                 marks[body_end_slot] = body_end;
                 marks[close_end_slot] = close_end;

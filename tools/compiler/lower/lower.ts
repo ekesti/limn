@@ -335,6 +335,14 @@ function lowerPatternNode(
       };
     }
     case "delimited": {
+      if (ast.closePre.length === 0) {
+        throw new Error(`${ctx.langName}: p.delimited closePre must be non-empty`);
+      }
+      if (ast.closePost && ast.closePost.length > 1) {
+        throw new Error(
+          `${ctx.langName}: p.delimited closePost must be at most 1 byte (got ${JSON.stringify(ast.closePost)})`,
+        );
+      }
       const capA = allocSlot(st, "delimA");
       const capB = allocSlot(st, "delimB");
       const items: PatNode[] = [];
@@ -349,7 +357,7 @@ function lowerPatternNode(
         p: "scanDelimClose",
         capA,
         capB,
-        preByte: ast.closePre ? ast.closePre.charCodeAt(0) & 0xff : 0,
+        pre: ast.closePre,
         postByte: ast.closePost ? ast.closePost.charCodeAt(0) & 0xff : 0,
       });
       return { p: "seq", items };

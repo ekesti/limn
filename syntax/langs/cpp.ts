@@ -1,4 +1,7 @@
-import { codeLang, cs, p, rule } from "../dsl/index.ts";
+import { type CharSet, codeLang, cs, p, rule } from "../dsl/index.ts";
+
+const sepDigits = (set: CharSet) =>
+  p.seq(p.char(set), p.repeat(p.choice(p.char(set), p.seq("'", p.char(set)))));
 
 export default codeLang({
   name: "cpp",
@@ -12,47 +15,11 @@ export default codeLang({
       p
         .seq(
           p.choice(
-            p.seq(
-              p.litFold("0x"),
-              p.char(cs.hex),
-              p.repeat(p.choice(p.char(cs.hex), p.seq("'", p.char(cs.hex)))),
-              p.opt(
-                p.seq(
-                  ".",
-                  p.opt(
-                    p.seq(
-                      p.char(cs.hex),
-                      p.repeat(p.choice(p.char(cs.hex), p.seq("'", p.char(cs.hex)))),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            p.seq(
-              p.litFold("0b"),
-              p.char(cs.of("01")),
-              p.repeat(p.choice(p.char(cs.of("01")), p.seq("'", p.char(cs.of("01"))))),
-            ),
-            p.seq(
-              p.char(cs.digit),
-              p.repeat(p.choice(p.char(cs.digit), p.seq("'", p.char(cs.digit)))),
-              p.opt(
-                p.seq(
-                  ".",
-                  p.char(cs.digit),
-                  p.repeat(p.choice(p.char(cs.digit), p.seq("'", p.char(cs.digit)))),
-                ),
-              ),
-            ),
+            p.seq(p.litFold("0x"), sepDigits(cs.hex), p.opt(p.seq(".", p.opt(sepDigits(cs.hex))))),
+            p.seq(p.litFold("0b"), sepDigits(cs.of("01"))),
+            p.seq(sepDigits(cs.digit), p.opt(p.seq(".", sepDigits(cs.digit)))),
           ),
-          p.opt(
-            p.seq(
-              p.char(cs.of("eEpP")),
-              p.opt(p.char(cs.of("+-"))),
-              p.char(cs.digit),
-              p.repeat(p.choice(p.char(cs.digit), p.seq("'", p.char(cs.digit)))),
-            ),
-          ),
+          p.opt(p.seq(p.char(cs.of("eEpP")), p.opt(p.char(cs.of("+-"))), sepDigits(cs.digit))),
           p.span(cs.of("uUlLfFzZ")),
         )
         .emit("num"),

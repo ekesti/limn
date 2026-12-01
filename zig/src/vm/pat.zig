@@ -511,20 +511,24 @@ pub fn runPat(
             pat_op_scan_delim_close => {
                 const cap_start = marks[code[pc]];
                 const cap_end = marks[code[pc + 1]];
-                const pre_b = code[pc + 2];
+                const pre_str = cm.strings[code[pc + 2]];
                 const post_b = code[pc + 3];
                 const body_end_slot = code[pc + 4];
                 const close_end_slot = code[pc + 5];
                 pc += 6;
                 const cap_str = src[cap_start..cap_end];
                 const cap_len = cap_end - cap_start;
+                const pre_len = pre_str.len;
                 const need_post: usize = if (post_b != 0) 1 else 0;
                 var body_end = limit;
                 var close_end = limit;
                 var pos = cur;
                 while (pos < limit) {
-                    const rel = std.mem.indexOfScalar(u8, src[pos..limit], pre_b) orelse break;
-                    const q_pos = pos + rel + 1;
+                    const rel = (if (pre_len == 1)
+                        std.mem.indexOfScalar(u8, src[pos..limit], pre_str[0])
+                    else
+                        std.mem.indexOf(u8, src[pos..limit], pre_str)) orelse break;
+                    const q_pos = pos + rel + pre_len;
                     if (q_pos + cap_len + need_post <= limit and
                         std.mem.eql(u8, src[q_pos .. q_pos + cap_len], cap_str) and
                         (need_post == 0 or src[q_pos + cap_len] == post_b))
@@ -533,7 +537,7 @@ pub fn runPat(
                         close_end = q_pos + cap_len + need_post;
                         break;
                     }
-                    pos = q_pos;
+                    pos += rel + 1;
                 }
                 marks[body_end_slot] = body_end;
                 marks[close_end_slot] = close_end;

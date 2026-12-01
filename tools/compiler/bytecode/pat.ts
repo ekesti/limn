@@ -390,7 +390,7 @@ function emitNode(
         PatOp.ScanDelimClose,
         getSlot(alloc, node.capA),
         getSlot(alloc, node.capB),
-        node.preByte,
+        ctx.strIdx(node.pre),
         node.postByte,
         bodyEnd,
         closeEnd,

@@ -33,6 +33,7 @@ export default codeLang({
     constants: "true false nil",
     typeAfter: "class struct enum protocol extension typealias as is",
     typeAfterArrow: true,
+    funcAfter: "func",
     genericCall: "<>",
   },
   comments: { line: "//", block: ["/*", "*/"], nested: true },

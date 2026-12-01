@@ -1,36 +1,18 @@
 import {
-  CODE_OPER,
-  defineLang,
-  ident,
-  lineComment,
+  codeLang,
   lit,
-  number,
   sigilIdent,
   string,
   type SyntaxRule,
-  words,
 } from "../dsl/index.ts";
 
-const pyTable = words({
-  kwd: "and as assert async await break case class continue def del elif else except finally for from global if import in is lambda match nonlocal not or pass raise return try while with yield",
-  type: "bool bytearray bytes complex dict float frozenset int list memoryview object range set slice str tuple type",
-  const: "True False None Ellipsis NotImplemented",
-});
-
-export default defineLang(
-  {
-    name: "py",
-    aliases: ["python", "python3"],
-    group: "scripting",
-    extensions: ["py"],
-  },
-  (g) => {
-    const root = g.mode("root");
-    const expr = g.mode("expr");
-    const nestedBrace = g.mode("nestedBrace");
-    const afterDot = g.afterDot();
-    const typeExpect = g.typeExpect({ table: pyTable });
-
+export default codeLang({
+  name: "py",
+  aliases: ["python", "python3"],
+  group: "scripting",
+  extensions: ["py"],
+  interpExpr: "brace",
+  extend: (g, { interpExpr }) => {
     const fstr = (
       name: string,
       quote: '"' | "'",
@@ -41,7 +23,7 @@ export default defineLang(
         close: triple ? quote + quote + quote : quote,
         multiline: triple,
         exprOpener: "{",
-        exprMode: expr,
+        exprMode: interpExpr,
         escLits: ["{{", "}}"],
         backslashEscapes: escapes,
       });
@@ -55,10 +37,10 @@ export default defineLang(
     const fstrS3E = fstr("fstr_s3e", "'", true, true);
     const fstrS3R = fstr("fstr_s3r", "'", true, false);
 
-    const prefixRules: SyntaxRule[] = [];
+    const rules: SyntaxRule[] = [];
     for (const pfx of ["f", "fr", "rf"] as const) {
       const raw = pfx.includes("r");
-      prefixRules.push(
+      rules.push(
         lit(`${pfx}"""`, "str", {
           foldCase: true,
           trans: g.push(raw ? fstrD3R : fstrD3E),
@@ -78,7 +60,7 @@ export default defineLang(
       );
     }
     for (const pfx of ["r", "rb", "br"] as const) {
-      prefixRules.push(
+      rules.push(
         string('"', { prefix: { text: pfx, fold: true }, triple: true, escape: "none", multiline: true }),
         string("'", { prefix: { text: pfx, fold: true }, triple: true, escape: "none", multiline: true }),
         string('"', { prefix: { text: pfx, fold: true }, escape: "none" }),
@@ -86,62 +68,33 @@ export default defineLang(
       );
     }
     for (const pfx of ["b", "u"] as const) {
-      prefixRules.push(
+      rules.push(
         string('"', { prefix: { text: pfx, fold: true }, triple: true, escape: "backslash", multiline: true }),
         string("'", { prefix: { text: pfx, fold: true }, triple: true, escape: "backslash", multiline: true }),
         string('"', { prefix: { text: pfx, fold: true }, escape: "backslash" }),
         string("'", { prefix: { text: pfx, fold: true }, escape: "backslash" }),
       );
     }
-
-    const sharedCodeRules: SyntaxRule[] = [
-      lineComment("#"),
-      ...prefixRules,
-      string('"', { triple: true, escape: "backslash", multiline: true }),
-      string("'", { triple: true, escape: "backslash", multiline: true }),
-      string('"', { escape: "backslash" }),
-      string("'", { escape: "backslash" }),
-      sigilIdent("@", { emit: "var" }),
-      lit("@", "oper"),
-      lit("->", "oper", { trans: g.push(typeExpect) }),
-      number({ dotLeading: true }),
-      lit(["...", ".."], "punct"),
-      lit(".", "punct", { trans: g.push(afterDot) }),
-      number(),
-      ident({
-        table: pyTable,
-        callParen: true,
-        wordTrans: [{ word: "class", trans: g.push(typeExpect) }],
-      }),
-      lit(CODE_OPER, "oper"),
-    ];
-
-    root
-      .skipSpaces()
-      .rules(
-        ...sharedCodeRules,
-        lit(["{", "}", "(", ")", "[", "]", ",", ";", ":"], "punct"),
-      );
-
-    const exprBodyRules: SyntaxRule[] = [
-      ...sharedCodeRules,
-      lit(["(", ")", "[", "]", ",", ";", ":"], "punct"),
-    ];
-
-    expr
-      .skipSpaces()
-      .rules(
-        lit("{", "punct", { trans: g.push(nestedBrace) }),
-        lit("}", "kwd", { trans: g.pop() }),
-        ...exprBodyRules,
-      );
-
-    nestedBrace
-      .skipSpaces()
-      .rules(
-        lit("{", "punct", { trans: g.push(nestedBrace) }),
-        lit("}", "punct", { trans: g.pop() }),
-        ...exprBodyRules,
-      );
+    return rules;
   },
-);
+  extraRules: [
+    sigilIdent("@", { emit: "var" }),
+    lit("@", "oper"),
+  ],
+  words: {
+    keywords:
+      "and as assert async await break case class continue def del elif else except finally for from global if import in is lambda match nonlocal not or pass raise return try while with yield",
+    types:
+      "bool bytearray bytes complex dict float frozenset int list memoryview object range set slice str tuple type",
+    constants: "True False None Ellipsis NotImplemented",
+    typeAfter: "class",
+    typeAfterArrow: true,
+  },
+  comments: { line: "#" },
+  strings: [
+    { quote: '"', triple: true, escape: "backslash" },
+    { quote: "'", triple: true, escape: "backslash" },
+    { quote: '"', escape: "backslash" },
+    { quote: "'", escape: "backslash" },
+  ],
+});

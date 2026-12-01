@@ -30,6 +30,7 @@ import { words } from "../words.ts";
 
 export type InterpolationKind =
   | "dollarBrace"
+  | "dollarParen"
   | "hashBrace"
   | "backslashParen"
   | "brace";
@@ -85,6 +86,8 @@ function interpOpener(kind: InterpolationKind): string {
   switch (kind) {
     case "dollarBrace":
       return "${";
+    case "dollarParen":
+      return "$(";
     case "hashBrace":
       return "#{";
     case "brace":
@@ -347,8 +350,9 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       root.skipSpaces().rules(...rules);
 
       if (interpKind && interpExprMode && interpNestedMode) {
-        const openB = interpKind === "backslashParen" ? "(" : "{";
-        const closeB = interpKind === "backslashParen" ? ")" : "}";
+        const parenInterp = interpKind === "backslashParen" || interpKind === "dollarParen";
+        const openB = parenInterp ? "(" : "{";
+        const closeB = parenInterp ? ")" : "}";
         interpExprMode
           .skipSpaces()
           .rules(
