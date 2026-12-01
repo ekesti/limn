@@ -215,26 +215,26 @@ type vmWordCheck struct {
 }
 
 type vmRule struct {
-	op           uint8
-	hdr          uint8
-	prevMask     bitMask
-	trans        vmTrans
-	emit         limn.TokenKind
-	sub8         uint8
-	lits         []string
-	nextMask     bitMask
-	contMask     bitMask
-	tableIdx     int8
+	op            uint8
+	hdr           uint8
+	prevMask      bitMask
+	trans         vmTrans
+	emit          limn.TokenKind
+	sub8          uint8
+	lits          []string
+	nextMask      bitMask
+	contMask      bitMask
+	tableIdx      int8
 	fallbackKind  limn.TokenKind
 	wordTrans     []vmWordTrans
 	kindTransKind limn.TokenKind
 	kindTrans     vmTrans
-	nChecks      uint8
-	checks       [maxWordChecks]vmWordCheck
-	quoteByte    byte
-	open         string
-	closeStr     string
-	patOff       uint16
+	nChecks       uint8
+	checks        [maxWordChecks]vmWordCheck
+	quoteByte     byte
+	open          string
+	closeStr      string
+	patOff        uint16
 }
 
 type fastIdentInfo struct {
