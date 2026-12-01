@@ -26,6 +26,7 @@ const rbLang: SyntaxLang = regexCodeLang({
     exprKeywords:
       "return when if unless while until and or not in then else elsif case do begin rescue ensure yield raise",
     typeAfter: "class module",
+    funcAfter: "def",
   },
   regex: { flags: "imxouesn", allowDoubleSlash: true },
   interpBraces: true,
@@ -73,7 +74,7 @@ const rbLang: SyntaxLang = regexCodeLang({
         p
           .seq("%", p.opt(p.char(cs.of("qQwWiIrxs"))), rbPercentBody, p.span(cs.of("imxouesn")))
           .emit("str"),
-        { trans: toVal },
+        { prevNot: cs.identCont.union(")]}"), trans: toVal },
       ),
       lit("::", "punct", { trans: toExpr }),
       sigilIdent(":", { cont: RB_CONT, prevNot: cs.identCont, emit: "const", trans: toVal }),

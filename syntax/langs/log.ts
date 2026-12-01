@@ -56,21 +56,24 @@ const logTimestampPat = p
   )
   .emit("cmnt");
 
-const logNumberPat = p
-  .choice(
-    p.seq(p.look(p.litFold("0x")), p.stdNum()),
-    p.seq(
-      p.span(cs.digit, { min: 1 }),
-      p.repeat(p.seq(p.char(cs.of(".:")), p.span(cs.digit, { min: 1 }))),
-      p.opt(
-        p.choice(
-          "%",
-          p.seq(p.choice(...LOG_UNITS), p.notLook(p.char(cs.identCont))),
+const logNumberPat = p.seq(
+  p
+    .choice(
+      p.seq(p.look(p.litFold("0x")), p.stdNum()),
+      p.seq(
+        p.span(cs.digit, { min: 1 }),
+        p.repeat(p.seq(p.char(cs.of(".:")), p.span(cs.digit, { min: 1 }))),
+        p.opt(
+          p.choice(
+            "%",
+            p.seq(p.choice(...LOG_UNITS), p.notLook(p.char(cs.identCont))),
+          ),
         ),
       ),
-    ),
-  )
-  .emit("num");
+    )
+    .emit("num"),
+  p.notLook(p.char(cs.identCont.union("-"))),
+);
 
 export default defineLang(
   {
@@ -87,7 +90,7 @@ export default defineLang(
       string('"', { escape: "backslash" }),
       string("'", { escape: "backslash" }),
       rule(logTimestampPat, { prevNot: cs.digit }),
-      rule(logNumberPat),
+      rule(logNumberPat, { prevNot: cs.identCont.union("-") }),
       rule(p.seq(p.char(cs.identStart), p.span(logWordCont), p.look("=")).emit("prop")),
       ident({ table: logTable }),
       lit(["[", "]", "(", ")", "{", "}", ",", ";", ":"], "punct"),

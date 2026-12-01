@@ -5,6 +5,7 @@ export default codeLang({
   aliases: ["g4"],
   group: "data",
   extensions: ["g4"],
+  afterDot: false,
   words: {
     keywords:
       "catch channels finally fragment grammar import lexer locals mode options parser private protected public returns throws tokens",

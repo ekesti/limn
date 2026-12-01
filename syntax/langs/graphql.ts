@@ -5,6 +5,7 @@ export default codeLang({
   aliases: ["gql"],
   group: "data",
   extensions: ["graphql", "gql"],
+  afterDot: false,
   words: {
     keywords:
       "directive enum extend fragment implements input interface mutation on query repeatable schema subscription type union",

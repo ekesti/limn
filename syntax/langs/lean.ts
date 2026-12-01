@@ -18,6 +18,7 @@ export default codeLang({
   comments: { line: "--", block: ["/-", "-/"], nested: true },
   strings: [{ quote: '"', multiline: true, escape: "backslash" }],
   rules: (g, ctx) => [
+    lit(":=", "oper"),
     bracketAttr(g, ctx, ["@["]),
     charLiteral({ prevNot: cs.identCont }),
     lit("'", "punct"),

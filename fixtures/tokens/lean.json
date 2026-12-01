@@ -31,8 +31,7 @@
       { "start": 89, "end": 92, "kind": "plain" },
       { "start": 92, "end": 93, "kind": "oper" },
       { "start": 93, "end": 96, "kind": "plain" },
-      { "start": 96, "end": 97, "kind": "punct" },
-      { "start": 97, "end": 98, "kind": "oper" },
+      { "start": 96, "end": 98, "kind": "oper" },
       { "start": 98, "end": 99, "kind": "plain" },
       { "start": 99, "end": 101, "kind": "kwd" },
       { "start": 101, "end": 104, "kind": "plain" },
@@ -62,8 +61,7 @@
       { "start": 27, "end": 30, "kind": "type" },
       { "start": 30, "end": 31, "kind": "punct" },
       { "start": 31, "end": 32, "kind": "plain" },
-      { "start": 32, "end": 33, "kind": "punct" },
-      { "start": 33, "end": 34, "kind": "oper" },
+      { "start": 32, "end": 34, "kind": "oper" },
       { "start": 34, "end": 37, "kind": "plain" }
     ]
   }

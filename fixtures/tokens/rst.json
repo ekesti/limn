@@ -95,5 +95,17 @@
         "kind": "plain"
       }
     ]
+  },
+  {
+    "name": "rst-role-at-line-start",
+    "lang": "rst",
+    "src": ":func:`tokenize` is fast.\n:param x: value\n",
+    "tokens": [
+      { "start": 0, "end": 6, "kind": "func" },
+      { "start": 6, "end": 16, "kind": "str" },
+      { "start": 16, "end": 26, "kind": "plain" },
+      { "start": 26, "end": 35, "kind": "prop" },
+      { "start": 35, "end": 42, "kind": "plain" }
+    ]
   }
 ]

@@ -4,6 +4,7 @@ export default codeLang({
   name: "prisma",
   group: "data",
   extensions: ["prisma"],
+  afterDot: false,
   rules: [sigilIdent("@@", { emit: "var" })],
   words: {
     keywords: "datasource enum generator model type view",

@@ -21,6 +21,7 @@ export default regexCodeLang({
     constants: "__FILE__ __LINE__ __PACKAGE__ __SUB__ __END__ __DATA__ ARGV STDIN STDOUT STDERR",
     exprKeywords:
       "return if unless elsif while until and or not xor print say die warn grep map split",
+    funcAfter: "sub",
   },
   regex: { flags: "msixpodualngc", allowDoubleSlash: true },
   rules: (g) => {

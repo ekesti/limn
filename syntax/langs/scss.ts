@@ -31,6 +31,7 @@ const lang: SyntaxLang = stylesheetLang({
     const strRules = [
       lit('"', "str", { trans: g.push(dbl) }),
       lit("'", "str", { trans: g.push(sgl) }),
+      lit("#{", "kwd", { trans: g.push(interp) }),
     ];
     interp.rules(lit("}", "kwd", { trans: g.pop() }), ...exprRules(strRules));
     return strRules;

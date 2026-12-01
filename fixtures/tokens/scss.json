@@ -162,5 +162,36 @@
       { "start": 98, "end": 99, "kind": "punct" },
       { "start": 99, "end": 100, "kind": "plain" }
     ]
+  },
+  {
+    "name": "scss-interp-selectors",
+    "lang": "scss",
+    "src": ".icon-#{$name}:hover { margin-#{$side}: #{$size}; color: red; }\n",
+    "tokens": [
+      { "start": 0, "end": 6, "kind": "type" },
+      { "start": 6, "end": 8, "kind": "kwd" },
+      { "start": 8, "end": 13, "kind": "var" },
+      { "start": 13, "end": 20, "kind": "kwd" },
+      { "start": 20, "end": 21, "kind": "plain" },
+      { "start": 21, "end": 22, "kind": "punct" },
+      { "start": 22, "end": 30, "kind": "plain" },
+      { "start": 30, "end": 32, "kind": "kwd" },
+      { "start": 32, "end": 37, "kind": "var" },
+      { "start": 37, "end": 38, "kind": "kwd" },
+      { "start": 38, "end": 39, "kind": "punct" },
+      { "start": 39, "end": 40, "kind": "plain" },
+      { "start": 40, "end": 42, "kind": "kwd" },
+      { "start": 42, "end": 47, "kind": "var" },
+      { "start": 47, "end": 48, "kind": "kwd" },
+      { "start": 48, "end": 49, "kind": "punct" },
+      { "start": 49, "end": 50, "kind": "plain" },
+      { "start": 50, "end": 55, "kind": "prop" },
+      { "start": 55, "end": 56, "kind": "punct" },
+      { "start": 56, "end": 60, "kind": "plain" },
+      { "start": 60, "end": 61, "kind": "punct" },
+      { "start": 61, "end": 62, "kind": "plain" },
+      { "start": 62, "end": 63, "kind": "punct" },
+      { "start": 63, "end": 64, "kind": "plain" }
+    ]
   }
 ]

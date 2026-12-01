@@ -3,6 +3,7 @@ import {
   cs,
   defineLang,
   hyphenIdent,
+  ident,
   lineComment,
   lit,
   nextRune,
@@ -191,7 +192,7 @@ export default defineLang(
       lineComment("//"),
       string('"', { multiline: true, escape: "backslash" }),
       number(),
-      hyphenIdent({ callParen: true, fallback: "var" }),
+      ident({ start: cs.alpha, cont: cs.alnum, callParen: true, fallback: "var" }),
       lit(["^", "_", "+", "-", "=", "<", ">", "*", "/", "&", "|", "!"], "oper"),
       lit(["(", ")", "[", "]", "{", "}", ",", ";"], "punct"),
     );

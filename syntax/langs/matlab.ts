@@ -5,6 +5,7 @@ export default codeLang({
   aliases: ["octave"],
   group: "scripting",
   extensions: ["m"],
+  afterDot: "noSpace",
   words: {
     keywords:
       "arguments break case catch classdef continue else elseif end enumeration events for function global if methods otherwise parfor persistent properties return spmd switch try while",

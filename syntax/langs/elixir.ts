@@ -12,6 +12,7 @@ export default codeLang({
       "true false nil __MODULE__ __DIR__ __ENV__ __CALLER__ __STACKTRACE__",
     cont: cs.identCont.union("?!"),
     typeAfter: "defmodule defprotocol defimpl defstruct alias",
+    funcAfter: "def defp defmacro defmacrop defguard defguardp",
   },
   comments: { line: "#" },
   strings: [

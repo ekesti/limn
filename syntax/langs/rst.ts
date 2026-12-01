@@ -44,6 +44,7 @@ export default defineLang(
       p.seq(
         p.span(cs.ws),
         p.seq(":", p.span(cs.not(":\n"), { min: 1 }), ":").emit("prop"),
+        p.notLook("`"),
       ),
       { atLineStart: true, trans: g.to(inline) },
     );

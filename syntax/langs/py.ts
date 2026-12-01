@@ -20,7 +20,7 @@ export default codeLang({
   group: "scripting",
   extensions: ["py"],
   afterDot: "noSpace",
-  rules: [sigilIdent("@", { emit: "var" }), lit("@", "oper")],
+  rules: [lit(":=", "oper"), sigilIdent("@", { emit: "var" }), lit("@", "oper")],
   words: {
     keywords:
       "and as assert async await break case class continue def del elif else except finally for from global if import in is lambda match nonlocal not or pass raise return try while with yield",

@@ -99,6 +99,34 @@ export default defineLang(
               ),
             ),
             p.seq(
+              p.seq(p.litFold("healthcheck"), p.notLook(p.char(cs.identCont))).emit("kwd"),
+              p.span(cs.ws),
+              p.choice(
+                p.seq(p.litFold("none").emit("kwd"), p.spaceOrEof(), restOfContLine),
+                p.seq(
+                  p
+                    .repeat(
+                      p.seq(
+                        "--",
+                        p.span(cs.not(" \t\n\r\\")),
+                        p.repeat(p.choice(p.span(cs.ws, { min: 1 }), p.seq("\\", p.opt("\r"), "\n"))),
+                      ),
+                    )
+                    .embed("bash-args"),
+                  p.litFold("cmd").emit("kwd"),
+                  p.spaceOrEof(),
+                  p.span(cs.ws),
+                  restOfContLine.embed("bash"),
+                ),
+                restOfContLine.embed("bash-args"),
+              ),
+            ),
+            p.seq(
+              p.seq(p.litFold("onbuild"), p.notLook(p.char(cs.identCont))).emit("kwd"),
+              p.span(cs.ws, { min: 1 }),
+              restOfContLine.embed("docker"),
+            ),
+            p.seq(
               cmdWord.classify(bashCmds, "plain", { requireHit: true }),
               p.span(cs.ws),
               restOfContLine.embed("bash"),

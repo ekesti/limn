@@ -4,6 +4,7 @@ import {
   lineComment,
   lit,
   nextRune,
+  p,
   rule,
   sigil,
   SIMPLE_FLOAT,
@@ -41,6 +42,12 @@ export default defineLang(
 
     text.rules(
       lineComment("%"),
+      rule(
+        p.seq(
+          p.seq("\\verb", p.opt("*")).emit("func"),
+          p.inlineDelim({ delim: p.char(cs.not(" \t\r\n*")), emit: "str" }),
+        ),
+      ),
       sigil("\\", { start: cs.alpha, cont: cs.alpha, emit: "func", table: texTable }),
       lit("\\[", "kwd", { trans: g.push(mathBracket) }),
       lit("\\(", "kwd", { trans: g.push(mathParen) }),

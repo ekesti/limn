@@ -31,6 +31,7 @@ export interface RegexCodeLangInput extends SyntaxLangMeta {
     readonly cont?: CharSet;
     readonly exprKeywords?: string | "all";
     readonly typeAfter?: string;
+    readonly funcAfter?: string;
   };
   readonly regex: {
     readonly flags: string;
@@ -59,6 +60,7 @@ export function regexCodeLang(spec: RegexCodeLangInput): SyntaxLang {
       ? spec.words.exprKeywords.split(/\s+/).filter(Boolean)
       : [];
   const typeAfterWords = (spec.words.typeAfter ?? "").split(/\s+/).filter(Boolean);
+  const funcAfterWords = (spec.words.funcAfter ?? "").split(/\s+/).filter(Boolean);
   const exprPunct = spec.exprPunct ?? ["(", "[", "{", ",", ";", ":"];
   const valPunct = spec.valPunct ?? [")", "]", "}"];
 
@@ -78,6 +80,13 @@ export function regexCodeLang(spec: RegexCodeLangInput): SyntaxLang {
       const afterDot = spec.afterDot ? g.afterDot({ cont }) : undefined;
       const typeExpect =
         typeAfterWords.length > 0 ? g.typeExpect({ cont, table }) : undefined;
+      const funcExpect =
+        funcAfterWords.length > 0
+          ? g.expect(
+              "funcExpect",
+              ident({ cont, table, fallback: "func", trans: g.pop() }),
+            )
+          : undefined;
       const interpExpr = spec.interpBraces ? g.mode("interpExpr") : undefined;
       const interpExprVal = spec.interpBraces ? g.mode("interpExprVal") : undefined;
       const interpNested = spec.interpBraces ? g.mode("interpNested") : undefined;
@@ -96,6 +105,12 @@ export function regexCodeLang(spec: RegexCodeLangInput): SyntaxLang {
             ? typeAfterWords.map((word) => ({
                 word,
                 trans: g.push(typeExpect, { returnTo: valRetMode }),
+              }))
+            : []),
+          ...(funcExpect
+            ? funcAfterWords.map((word) => ({
+                word,
+                trans: g.push(funcExpect, { returnTo: valRetMode }),
               }))
             : []),
           ...exprKwdList.map((word) => ({ word, trans: toExpr ?? g.stay() })),

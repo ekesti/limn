@@ -4,6 +4,7 @@ export default codeLang({
   name: "elm",
   group: "functional",
   extensions: ["elm"],
+  afterDot: "noSpace",
   words: {
     keywords:
       "alias as case else exposing if import in infix infixl infixr let module of port then type where",

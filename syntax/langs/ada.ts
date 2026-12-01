@@ -18,6 +18,7 @@ export default codeLang({
   comments: { line: "--" },
   strings: [{ quote: '"', escape: "doubled" }],
   rules: [
+    lit(":=", "oper"),
     // Ada based numeric literals (16#FF_00#, 2#1010#, 16#F.F#E+2)
     rule(
       p

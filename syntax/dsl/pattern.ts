@@ -442,11 +442,13 @@ function digitRun(set: CharSet): Pattern {
   );
 }
 
-/** Strict numeric literal pattern (`[+-]?(0x...|digits(.digits)?(e[+-]?digits)?)`). */
+/** Strict numeric literal pattern (`[+-]?(0x...|0o...|0b...|digits(.digits)?(e[+-]?digits)?)`). */
 export const STRICT_NUM: Pattern = p.seq(
   p.opt(p.char(cs.of("+-"))),
   p.choice(
     p.seq(p.choice("0x", "0X"), digitRun(cs.hex)),
+    p.seq(p.choice("0o", "0O"), digitRun(cs.range("0", "7"))),
+    p.seq(p.choice("0b", "0B"), digitRun(cs.of("01"))),
     p.seq(
       digitRun(cs.digit),
       p.opt(p.seq(".", digitRun(cs.digit))),

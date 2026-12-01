@@ -517,5 +517,26 @@
       { "start": 51, "end": 52, "kind": "num" },
       { "start": 52, "end": 53, "kind": "plain" }
     ]
+  },
+  {
+    "name": "ocaml-float-dot-newline",
+    "lang": "ocaml",
+    "src": "let x = 1.\nlet y = 2.\n",
+    "tokens": [
+      { "start": 0, "end": 3, "kind": "kwd" },
+      { "start": 3, "end": 6, "kind": "plain" },
+      { "start": 6, "end": 7, "kind": "oper" },
+      { "start": 7, "end": 8, "kind": "plain" },
+      { "start": 8, "end": 9, "kind": "num" },
+      { "start": 9, "end": 10, "kind": "punct" },
+      { "start": 10, "end": 11, "kind": "plain" },
+      { "start": 11, "end": 14, "kind": "kwd" },
+      { "start": 14, "end": 17, "kind": "plain" },
+      { "start": 17, "end": 18, "kind": "oper" },
+      { "start": 18, "end": 19, "kind": "plain" },
+      { "start": 19, "end": 20, "kind": "num" },
+      { "start": 20, "end": 21, "kind": "punct" },
+      { "start": 21, "end": 22, "kind": "plain" }
+    ]
   }
 ]

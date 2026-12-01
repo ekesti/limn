@@ -5,6 +5,7 @@ export default codeLang({
   aliases: ["ml", "mli"],
   group: "functional",
   extensions: ["ml", "mli"],
+  afterDot: "noSpace",
   words: {
     keywords:
       "and as assert asr begin class constraint do done downto else end exception external for fun function functor if in include inherit initializer land lazy let lor lsl lsr lxor match method mod module mutable new nonrec object of open or private rec sig struct then to try type val virtual when while with",

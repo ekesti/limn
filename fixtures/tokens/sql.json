@@ -412,5 +412,40 @@
       { "start": 93, "end": 94, "kind": "punct" },
       { "start": 94, "end": 95, "kind": "plain" }
     ]
+  },
+  {
+    "name": "sql-pg-contains-array-void",
+    "lang": "sql",
+    "src": "CREATE FUNCTION f() RETURNS void AS $$SELECT tags @> ARRAY['a']$$ LANGUAGE sql;\nSELECT tags @> ARRAY['a'];\n",
+    "tokens": [
+      { "start": 0, "end": 6, "kind": "kwd" },
+      { "start": 6, "end": 7, "kind": "plain" },
+      { "start": 7, "end": 15, "kind": "kwd" },
+      { "start": 15, "end": 16, "kind": "plain" },
+      { "start": 16, "end": 17, "kind": "func" },
+      { "start": 17, "end": 19, "kind": "punct" },
+      { "start": 19, "end": 20, "kind": "plain" },
+      { "start": 20, "end": 27, "kind": "kwd" },
+      { "start": 27, "end": 28, "kind": "plain" },
+      { "start": 28, "end": 32, "kind": "type" },
+      { "start": 32, "end": 33, "kind": "plain" },
+      { "start": 33, "end": 35, "kind": "kwd" },
+      { "start": 35, "end": 36, "kind": "plain" },
+      { "start": 36, "end": 65, "kind": "str" },
+      { "start": 65, "end": 66, "kind": "plain" },
+      { "start": 66, "end": 74, "kind": "kwd" },
+      { "start": 74, "end": 78, "kind": "plain" },
+      { "start": 78, "end": 79, "kind": "punct" },
+      { "start": 79, "end": 80, "kind": "plain" },
+      { "start": 80, "end": 86, "kind": "kwd" },
+      { "start": 86, "end": 92, "kind": "plain" },
+      { "start": 92, "end": 94, "kind": "oper" },
+      { "start": 94, "end": 95, "kind": "plain" },
+      { "start": 95, "end": 100, "kind": "kwd" },
+      { "start": 100, "end": 101, "kind": "punct" },
+      { "start": 101, "end": 104, "kind": "str" },
+      { "start": 104, "end": 106, "kind": "punct" },
+      { "start": 106, "end": 107, "kind": "plain" }
+    ]
   }
 ]

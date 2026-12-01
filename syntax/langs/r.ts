@@ -4,6 +4,7 @@ export default codeLang({
   name: "r",
   group: "scripting",
   extensions: ["r"],
+  afterDot: false,
   rules: [
     hexFloat(),
     // R 4.0+ raw strings: r"(...)", r"---(...)---", R'[...]', r"{...}"
@@ -31,7 +32,7 @@ export default codeLang({
     // Backtick-quoted non-syntactic identifiers (`a b`, `if`)
     string("`", { escape: "backslash-skip", emit: "plain" }),
     // Infix operators (%in%, %>%, %*%, %%, %/%)
-    rule(p.seq("%", p.span(cs.not("%\n"), { min: 1 }), "%").emit("oper")),
+    rule(p.seq("%", p.span(cs.not("% \t\r\n")), "%").emit("oper")),
   ],
   words: {
     keywords:

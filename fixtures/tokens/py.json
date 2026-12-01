@@ -447,5 +447,36 @@
       { "start": 51, "end": 52, "kind": "punct" },
       { "start": 52, "end": 53, "kind": "plain" }
     ]
+  },
+  {
+    "name": "py-walrus-trail-dot",
+    "lang": "py",
+    "src": "x = 1.\nif (n := len(y)) > 0: return n\n",
+    "tokens": [
+      { "start": 0, "end": 2, "kind": "plain" },
+      { "start": 2, "end": 3, "kind": "oper" },
+      { "start": 3, "end": 4, "kind": "plain" },
+      { "start": 4, "end": 5, "kind": "num" },
+      { "start": 5, "end": 6, "kind": "punct" },
+      { "start": 6, "end": 7, "kind": "plain" },
+      { "start": 7, "end": 9, "kind": "kwd" },
+      { "start": 9, "end": 10, "kind": "plain" },
+      { "start": 10, "end": 11, "kind": "punct" },
+      { "start": 11, "end": 13, "kind": "plain" },
+      { "start": 13, "end": 15, "kind": "oper" },
+      { "start": 15, "end": 16, "kind": "plain" },
+      { "start": 16, "end": 19, "kind": "func" },
+      { "start": 19, "end": 20, "kind": "punct" },
+      { "start": 20, "end": 21, "kind": "plain" },
+      { "start": 21, "end": 23, "kind": "punct" },
+      { "start": 23, "end": 24, "kind": "plain" },
+      { "start": 24, "end": 25, "kind": "oper" },
+      { "start": 25, "end": 26, "kind": "plain" },
+      { "start": 26, "end": 27, "kind": "num" },
+      { "start": 27, "end": 28, "kind": "punct" },
+      { "start": 28, "end": 29, "kind": "plain" },
+      { "start": 29, "end": 35, "kind": "kwd" },
+      { "start": 35, "end": 38, "kind": "plain" }
+    ]
   }
 ]

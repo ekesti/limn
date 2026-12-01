@@ -95,5 +95,23 @@
       { "start": 38, "end": 40, "kind": "punct" },
       { "start": 40, "end": 41, "kind": "plain" }
     ]
+  },
+  {
+    "name": "js-trail-dot-newline",
+    "lang": "js",
+    "src": "const x = 1.\nreturn x;\n",
+    "tokens": [
+      { "start": 0, "end": 5, "kind": "kwd" },
+      { "start": 5, "end": 8, "kind": "plain" },
+      { "start": 8, "end": 9, "kind": "oper" },
+      { "start": 9, "end": 10, "kind": "plain" },
+      { "start": 10, "end": 11, "kind": "num" },
+      { "start": 11, "end": 12, "kind": "punct" },
+      { "start": 12, "end": 13, "kind": "plain" },
+      { "start": 13, "end": 19, "kind": "kwd" },
+      { "start": 19, "end": 21, "kind": "plain" },
+      { "start": 21, "end": 22, "kind": "punct" },
+      { "start": 22, "end": 23, "kind": "plain" }
+    ]
   }
 ]

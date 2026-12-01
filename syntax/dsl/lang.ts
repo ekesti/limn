@@ -218,6 +218,7 @@ export class GrammarBuilder {
   expect(name: string, ...items: readonly SyntaxRule[]): ModeBuilder {
     return this.mode(name)
       .skipSpaces()
+      .onNewline(trans.pop())
       .onDefault(trans.popReconsume())
       .rules(...items);
   }
@@ -282,6 +283,7 @@ export class GrammarBuilder {
   }): ModeBuilder {
     return this.mode(opts?.name ?? "afterDot")
       .skipSpaces(opts?.skipSpaces ?? true)
+      .onNewline(trans.pop())
       .onDefault(trans.popReconsume())
       .rules(
         ...(opts?.prefixRules ?? []),

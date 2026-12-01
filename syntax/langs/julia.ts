@@ -7,6 +7,7 @@ export default codeLang({
   aliases: ["jl"],
   group: "scripting",
   extensions: ["jl"],
+  afterDot: "noSpace",
   rules: [
     hexFloat({ sep: "_" }),
     // Character literal ('a', '\n') without swallowing matrix transpose A'

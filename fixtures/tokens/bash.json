@@ -1280,5 +1280,33 @@
       { "start": 68, "end": 69, "kind": "num" },
       { "start": 69, "end": 70, "kind": "plain" }
     ]
+  },
+  {
+    "name": "bash-version-ip-decimal",
+    "lang": "bash",
+    "src": "VERSION=1.2.3\nIP=127.0.0.1\nPORT=8080/tcp\nN=1.5\nexit 0\nsleep 1.5\n",
+    "tokens": [
+      { "start": 0, "end": 7, "kind": "var" },
+      { "start": 7, "end": 8, "kind": "oper" },
+      { "start": 8, "end": 14, "kind": "plain" },
+      { "start": 14, "end": 16, "kind": "var" },
+      { "start": 16, "end": 17, "kind": "oper" },
+      { "start": 17, "end": 27, "kind": "plain" },
+      { "start": 27, "end": 31, "kind": "var" },
+      { "start": 31, "end": 32, "kind": "oper" },
+      { "start": 32, "end": 41, "kind": "plain" },
+      { "start": 41, "end": 42, "kind": "var" },
+      { "start": 42, "end": 43, "kind": "oper" },
+      { "start": 43, "end": 46, "kind": "num" },
+      { "start": 46, "end": 47, "kind": "plain" },
+      { "start": 47, "end": 51, "kind": "kwd" },
+      { "start": 51, "end": 52, "kind": "plain" },
+      { "start": 52, "end": 53, "kind": "num" },
+      { "start": 53, "end": 54, "kind": "plain" },
+      { "start": 54, "end": 59, "kind": "func" },
+      { "start": 59, "end": 60, "kind": "plain" },
+      { "start": 60, "end": 63, "kind": "num" },
+      { "start": 63, "end": 64, "kind": "plain" }
+    ]
   }
 ]

@@ -17,6 +17,7 @@ export default codeLang({
   comments: { line: "--", block: ["/*", "*/"] },
   strings: [{ quote: '"', escape: "doubled" }],
   rules: [
+    lit(":=", "oper"),
     // Single-character std_logic / character literal ('0', '1', 'Z', 'U')
     rule(p.seq("'", p.char(cs.not("'\n")), "'").emit("str")),
     // VHDL attribute (clk'event, sig'range)

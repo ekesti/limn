@@ -925,5 +925,27 @@
       { "start": 16, "end": 17, "kind": "num" },
       { "start": 17, "end": 18, "kind": "plain" }
     ]
+  },
+  {
+    "name": "yaml-octal-binary",
+    "lang": "yaml",
+    "src": "oct: 0o755\nbin: 0b1010\nhex: 0x1f\n",
+    "tokens": [
+      { "start": 0, "end": 3, "kind": "prop" },
+      { "start": 3, "end": 4, "kind": "punct" },
+      { "start": 4, "end": 5, "kind": "plain" },
+      { "start": 5, "end": 10, "kind": "num" },
+      { "start": 10, "end": 11, "kind": "plain" },
+      { "start": 11, "end": 14, "kind": "prop" },
+      { "start": 14, "end": 15, "kind": "punct" },
+      { "start": 15, "end": 16, "kind": "plain" },
+      { "start": 16, "end": 22, "kind": "num" },
+      { "start": 22, "end": 23, "kind": "plain" },
+      { "start": 23, "end": 26, "kind": "prop" },
+      { "start": 26, "end": 27, "kind": "punct" },
+      { "start": 27, "end": 28, "kind": "plain" },
+      { "start": 28, "end": 32, "kind": "num" },
+      { "start": 32, "end": 33, "kind": "plain" }
+    ]
   }
 ]

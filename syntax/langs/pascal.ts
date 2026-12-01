@@ -1,4 +1,4 @@
-import { blockComment, codeLang, cs, p, rule } from "../dsl/index.ts";
+import { blockComment, codeLang, cs, lit, p, rule } from "../dsl/index.ts";
 
 export default codeLang({
   name: "pascal",
@@ -17,6 +17,7 @@ export default codeLang({
   comments: { line: "//", block: ["(*", "*)"] },
   strings: [{ quote: "'", escape: "doubled" }],
   rules: [
+    lit(":=", "oper"),
     // Compiler directive ({$IFDEF DEBUG}, {$MODE OBJFPC})
     rule(p.seq("{$", p.until("}", { consumeClose: true })).emit("var")),
     // Brace block comment ({ ... })

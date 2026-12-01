@@ -213,6 +213,9 @@ function buildBashSpec(opts: {
               ),
             ];
           }),
+          ...(makeMode && isCmd
+            ? [rule(p.span(cs.of("@-+"), { min: 1 }).emit("oper"), { atLineStart: true })]
+            : []),
           sigil("-", {
             start: cs.identStart.union("-"),
             cont: cs.hyphenIdent,
@@ -256,12 +259,17 @@ function buildBashSpec(opts: {
           lit("(", "punct", { trans: isCmd ? undefined : g.to(arg) }),
           rule(
             p.seq(
-              p.span(cs.digit, { min: 1 }).emit("num"),
-              p.notLook(p.char(cs.identCont)),
+              p
+                .seq(
+                  p.span(cs.digit, { min: 1 }),
+                  p.opt(p.seq(".", p.span(cs.digit, { min: 1 }))),
+                )
+                .emit("num"),
+              p.notLook(p.char(cs.identCont.union("./-:"))),
             ),
             { prevIn: cs.of(" \t=("), trans: toArg },
           ),
-          ident({ start: cs.digit, cont: cs.digit, prevIn: cs.of(" \t=(") }),
+          ident({ start: cs.digit, cont: cs.digit.union("."), prevIn: cs.of(" \t=(") }),
         );
 
         const bashVarAssignLook = p.choice(
