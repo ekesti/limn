@@ -3,7 +3,7 @@ import { charLiteral, codeLang, cs, lit, p, rule, sigilIdent } from "../dsl/inde
 export default codeLang({
   name: "fsharp",
   aliases: ["fs", "fsx", "fsi"],
-  group: "clike",
+  group: "functional",
   extensions: ["fs", "fsx", "fsi"],
   words: {
     keywords:

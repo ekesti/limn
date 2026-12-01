@@ -3,7 +3,7 @@ import { bracketAttr, charLiteral, codeLang, cs, lit } from "../dsl/index.ts";
 export default codeLang({
   name: "lean",
   aliases: ["lean4"],
-  group: "clike",
+  group: "functional",
   extensions: ["lean"],
   words: {
     keywords:

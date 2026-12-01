@@ -20,7 +20,7 @@ export default defineLang(
   {
     name: "prolog",
     aliases: ["plg", "pro"],
-    group: "scripting",
+    group: "functional",
     extensions: ["plg", "pro", "prolog"],
   },
   (g) => {

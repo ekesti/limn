@@ -3,7 +3,7 @@ import { codeLang, cs, p, pairedDelimBody, rule, sigilIdent } from "../dsl/index
 export default codeLang({
   name: "elixir",
   aliases: ["ex", "exs"],
-  group: "scripting",
+  group: "functional",
   extensions: ["ex", "exs"],
   words: {
     keywords:

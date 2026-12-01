@@ -1,4 +1,4 @@
-import { type LangGroup, TOKEN_KIND_ID } from "../ir.ts";
+import { LANG_GROUPS, TOKEN_KIND_ID } from "../ir.ts";
 import {
   DETECT_BIAS,
   DETECT_ENTRIES,
@@ -8,7 +8,7 @@ import {
   DETECT_PREFIXES,
   DETECT_SHEBANGS,
 } from "../detect.ts";
-import { ALL_LANGS, VM_LANGS } from "../grammars.ts";
+import { ALL_LANGS } from "../grammars.ts";
 import { THEMES, TOKEN_KEYS } from "../../../themes/index.ts";
 import { type EncodedLang, escapeByteStr } from "../bytecode/encode.ts";
 import {
@@ -100,19 +100,15 @@ function chunkNums(
 }
 
 function renderRustGrammars(encodedLangs: readonly EncodedLang[]): string {
-  const anyVMFeat = [...new Set(VM_LANGS.map((l) => l.group))]
-    .sort()
-    .map((g) => `feature = "lang-${g}"`)
-    .join(", ");
   const lines: string[] = [
     ...RUST_HEADER,
     "",
-    `#[cfg(any(${anyVMFeat}))]`,
+    '#[cfg(feature = "__lang")]',
     "use std::sync::OnceLock;",
     "",
-    `#[cfg(any(${anyVMFeat}))]`,
+    '#[cfg(feature = "__lang")]',
     "use crate::Grammar;",
-    `#[cfg(any(${anyVMFeat}))]`,
+    '#[cfg(feature = "__lang")]',
     "use crate::vm;",
   ];
 
@@ -201,18 +197,14 @@ function renderRustGrammars(encodedLangs: readonly EncodedLang[]): string {
 }
 
 function renderRustGeneratedMod(): string {
-  const vmFeatExpr = [...new Set(VM_LANGS.map((l) => l.group))]
-    .sort()
-    .map((g) => `feature = "lang-${g}"`)
-    .join(", ");
   const lines: string[] = [
     ...RUST_HEADER,
     "",
     '#[cfg(feature = "detect")]',
     "pub(crate) mod detect;",
-    `#[cfg(any(${vmFeatExpr}))]`,
+    '#[cfg(feature = "__lang")]',
     "pub(crate) mod grammars;",
-    `#[cfg(any(${vmFeatExpr}))]`,
+    '#[cfg(feature = "__lang")]',
     "pub mod lang;",
     '#[cfg(feature = "themes")]',
     "pub(crate) mod themes;",
@@ -221,14 +213,14 @@ function renderRustGeneratedMod(): string {
 }
 
 function renderRustRegistry(): string {
+  const featDoc = LANG_GROUPS.map((g) => `\`lang-${g}\``).join(", ");
   const lines: string[] = [
     ...RUST_HEADER,
     "",
     "//! Built-in language grammars for limn.",
     "//!",
     "//! Each language grammar initializes lazily via [`std::sync::OnceLock`] and is",
-    "//! gated behind modular Cargo features (`lang-clike`, `lang-js`,",
-    "//! `lang-scripting`, `lang-data`, `lang-markup`, `lang-shell`).",
+    `//! gated behind modular Cargo features (${featDoc}).`,
     "",
     "use std::sync::OnceLock;",
     "",
@@ -236,15 +228,7 @@ function renderRustRegistry(): string {
     "",
   ];
 
-  const groups: readonly LangGroup[] = [
-    "clike",
-    "data",
-    "js",
-    "markup",
-    "scripting",
-    "shell",
-  ];
-  for (const group of groups) {
+  for (const group of LANG_GROUPS) {
     const list = ALL_LANGS.filter((l) => l.group === group)
       .map((l) => snakeCase(l.name))
       .sort();
@@ -267,7 +251,7 @@ function renderRustRegistry(): string {
     `        let mut grammars = Vec::with_capacity(${ALL_LANGS.length});`,
     "",
   );
-  for (const group of groups) {
+  for (const group of LANG_GROUPS) {
     const fns = ALL_LANGS.filter((l) => l.group === group)
       .map((l) => l.name)
       .sort();

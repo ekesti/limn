@@ -3,7 +3,7 @@ import { codeLang, cs, p, rule, sigilIdent, string } from "../dsl/index.ts";
 export default codeLang({
   name: "erlang",
   aliases: ["erl", "hrl"],
-  group: "scripting",
+  group: "functional",
   extensions: ["erl", "hrl", "escript"],
   afterDot: false,
   words: {

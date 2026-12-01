@@ -3,7 +3,7 @@ import { codeLang, cs, p, rule } from "../dsl/index.ts";
 export default codeLang({
   name: "vb",
   aliases: ["vbnet", "vba", "vbs"],
-  group: "clike",
+  group: "app",
   extensions: ["vb", "vbs", "bas", "cls"],
   words: {
     foldCase: true,

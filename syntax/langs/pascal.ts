@@ -3,7 +3,7 @@ import { blockComment, codeLang, cs, p, rule } from "../dsl/index.ts";
 export default codeLang({
   name: "pascal",
   aliases: ["pas", "delphi", "dpr"],
-  group: "clike",
+  group: "systems",
   extensions: ["pas", "pp", "dpr", "inc"],
   words: {
     foldCase: true,

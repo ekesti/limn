@@ -60,6 +60,10 @@ jobs:
         run: |
           cargo fmt --manifest-path rust/Cargo.toml --check
           cargo clippy --manifest-path rust/Cargo.toml --all-targets --all-features -- -D warnings
+          cargo clippy --manifest-path rust/Cargo.toml --no-default-features -- -D warnings
+          for feat in $(sed -n 's/^\(lang-[a-z0-9-]*\)[[:space:]]*=.*/\1/p' rust/Cargo.toml); do
+            cargo clippy --manifest-path rust/Cargo.toml --no-default-features --features "$feat" -- -D warnings
+          done
           cargo test --manifest-path rust/Cargo.toml --all-features
           cargo test --manifest-path rust/Cargo.toml --no-default-features
           cargo publish --manifest-path rust/Cargo.toml --dry-run

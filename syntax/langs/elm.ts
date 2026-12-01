@@ -2,7 +2,7 @@ import { charLiteral, codeLang, cs, lit } from "../dsl/index.ts";
 
 export default codeLang({
   name: "elm",
-  group: "clike",
+  group: "functional",
   extensions: ["elm"],
   words: {
     keywords:

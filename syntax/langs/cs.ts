@@ -3,7 +3,7 @@ import { codeLang, cPreproc, cs, lit, p, rule } from "../dsl/index.ts";
 export default codeLang({
   name: "cs",
   aliases: ["csharp", "c#"],
-  group: "clike",
+  group: "app",
   extensions: ["cs"],
   rules: (g, ctx) => {
     const interpExpr2 = g.mode("interpExpr2").skipSpaces();

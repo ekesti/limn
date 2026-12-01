@@ -2,7 +2,7 @@ import { codeLang, cs, hexFloat, p } from "../dsl/index.ts";
 
 export default codeLang({
   name: "wgsl",
-  group: "clike",
+  group: "systems",
   extensions: ["wgsl"],
   rules: [hexFloat({ suffix: "fh" })],
   words: {

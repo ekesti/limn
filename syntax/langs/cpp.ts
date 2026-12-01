@@ -3,7 +3,7 @@ import { codeLang, cPreproc, cs, p, rule, sepNumber } from "../dsl/index.ts";
 export default codeLang({
   name: "cpp",
   aliases: ["c++", "cc", "cxx", "hpp"],
-  group: "clike",
+  group: "systems",
   extensions: ["cpp", "cc", "cxx", "hpp"],
   rules: (g, ctx) => [
     ...cPreproc(g, ctx),

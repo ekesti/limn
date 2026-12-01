@@ -4,7 +4,7 @@ const dartInterp = { open: "${", bareDollar: true } as const;
 
 export default codeLang({
   name: "dart",
-  group: "clike",
+  group: "app",
   extensions: ["dart"],
   words: {
     keywords:

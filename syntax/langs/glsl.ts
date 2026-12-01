@@ -3,7 +3,7 @@ import { codeLang, cPreproc, cs, p } from "../dsl/index.ts";
 export default codeLang({
   name: "glsl",
   aliases: ["vert", "frag"],
-  group: "clike",
+  group: "systems",
   extensions: ["glsl", "vert", "frag"],
   rules: (g, ctx) => cPreproc(g, ctx),
   words: {

@@ -3,7 +3,7 @@ import { codeLang, cs, lit, p, rule, sigilIdent } from "../dsl/index.ts";
 export default codeLang({
   name: "ada",
   aliases: ["adb", "ads"],
-  group: "clike",
+  group: "systems",
   extensions: ["adb", "ads", "ada"],
   words: {
     foldCase: true,

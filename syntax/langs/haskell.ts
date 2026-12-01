@@ -3,7 +3,7 @@ import { charLiteral, codeLang, cs, lit } from "../dsl/index.ts";
 export default codeLang({
   name: "haskell",
   aliases: ["hs"],
-  group: "clike",
+  group: "functional",
   extensions: ["hs", "lhs"],
   afterDot: "noSpace",
   words: {

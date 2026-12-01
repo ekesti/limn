@@ -3,7 +3,7 @@ import { codeLang, cs, p, rule, sigilIdent } from "../dsl/index.ts";
 export default codeLang({
   name: "verilog",
   aliases: ["sv", "systemverilog"],
-  group: "clike",
+  group: "systems",
   extensions: ["v", "sv", "vh", "svh"],
   words: {
     keywords:

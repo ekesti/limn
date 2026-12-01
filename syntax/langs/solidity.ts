@@ -3,7 +3,7 @@ import { codeLang } from "../dsl/index.ts";
 export default codeLang({
   name: "solidity",
   aliases: ["sol"],
-  group: "clike",
+  group: "app",
   extensions: ["sol"],
   words: {
     keywords:

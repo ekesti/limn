@@ -2,7 +2,7 @@ import { codeLang, cs, hexFloat, p } from "../dsl/index.ts";
 
 export default codeLang({
   name: "java",
-  group: "clike",
+  group: "app",
   extensions: ["java"],
   rules: [hexFloat({ sep: "_", suffix: "fFdD" })],
   words: {

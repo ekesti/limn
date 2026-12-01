@@ -25,6 +25,10 @@ lint:
     golangci-lint run ./...
     cargo fmt --manifest-path rust/Cargo.toml --check
     cargo clippy --manifest-path rust/Cargo.toml --all-targets --all-features -- -D warnings
+    cargo clippy --manifest-path rust/Cargo.toml --no-default-features -- -D warnings
+    for feat in $(sed -n 's/^\(lang-[a-z0-9-]*\)[[:space:]]*=.*/\1/p' rust/Cargo.toml); do \
+      cargo clippy --manifest-path rust/Cargo.toml --no-default-features --features "$feat" -- -D warnings; \
+    done
     zig fmt --check build.zig build.zig.zon zig
     zig build
 

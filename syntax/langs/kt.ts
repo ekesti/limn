@@ -5,7 +5,7 @@ const ktInterp = { open: "${", bareDollar: true } as const;
 export default codeLang({
   name: "kt",
   aliases: ["kotlin", "kts"],
-  group: "clike",
+  group: "app",
   extensions: ["kt", "kts"],
   words: {
     keywords:

@@ -27,7 +27,7 @@ export default defineLang(
   {
     name: "asm",
     aliases: ["s", "nasm", "assembly"],
-    group: "shell",
+    group: "systems",
     extensions: ["asm", "s", "nasm"],
   },
   (g) => {

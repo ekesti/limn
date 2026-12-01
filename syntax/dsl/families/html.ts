@@ -109,7 +109,7 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
   const { name, aliases, extensions, embedTags = false, directives, extend } = opts;
 
   return defineLang(
-    { name, aliases, group: "markup", extensions },
+    { name, aliases, group: "web", extensions },
     (g) => {
       const root = g.mode("root");
       const closeTagName = g.mode("closeTagName");

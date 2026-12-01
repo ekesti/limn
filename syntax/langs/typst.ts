@@ -42,7 +42,7 @@ export default defineLang(
   {
     name: "typst",
     aliases: ["typ"],
-    group: "markup",
+    group: "docs",
     extensions: ["typ", "typst"],
   },
   (g) => {

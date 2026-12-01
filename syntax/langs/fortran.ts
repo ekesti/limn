@@ -3,7 +3,7 @@ import { codeLang, cs, lit, p, rule } from "../dsl/index.ts";
 export default codeLang({
   name: "fortran",
   aliases: ["f90", "f95", "f03", "f77"],
-  group: "clike",
+  group: "systems",
   extensions: ["f90", "f95", "f03", "f08", "f", "for"],
   words: {
     foldCase: true,

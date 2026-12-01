@@ -2,7 +2,7 @@ import { codeLang, cs, hexFloat, lineSpan, p, sigilIdent } from "../dsl/index.ts
 
 export default codeLang({
   name: "zig",
-  group: "clike",
+  group: "systems",
   extensions: ["zig"],
   dotLeadingNumber: false,
   rules: [

@@ -5,7 +5,7 @@ const SCM_CONT = cs.identCont.union("-?!*+/<>=");
 export default lispLang({
   name: "scheme",
   aliases: ["scm", "racket", "rkt"],
-  group: "scripting",
+  group: "functional",
   extensions: ["scm", "ss", "rkt"],
   words: {
     keywords:

@@ -2,7 +2,7 @@ import { codeLang } from "../dsl/index.ts";
 
 export default codeLang({
   name: "gleam",
-  group: "clike",
+  group: "functional",
   extensions: ["gleam"],
   words: {
     keywords:

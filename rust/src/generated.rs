@@ -2,9 +2,9 @@
 
 #[cfg(feature = "detect")]
 pub(crate) mod detect;
-#[cfg(any(feature = "lang-clike", feature = "lang-data", feature = "lang-js", feature = "lang-markup", feature = "lang-scripting", feature = "lang-shell"))]
+#[cfg(feature = "__lang")]
 pub(crate) mod grammars;
-#[cfg(any(feature = "lang-clike", feature = "lang-data", feature = "lang-js", feature = "lang-markup", feature = "lang-scripting", feature = "lang-shell"))]
+#[cfg(feature = "__lang")]
 pub mod lang;
 #[cfg(feature = "themes")]
 pub(crate) mod themes;

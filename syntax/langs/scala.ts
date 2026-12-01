@@ -5,7 +5,7 @@ const scalaInterp = { open: "${", bareDollar: true } as const;
 export default codeLang({
   name: "scala",
   aliases: ["sc"],
-  group: "clike",
+  group: "app",
   extensions: ["scala", "sc"],
   words: {
     keywords:

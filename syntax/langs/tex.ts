@@ -29,7 +29,7 @@ export default defineLang(
   {
     name: "tex",
     aliases: ["latex"],
-    group: "markup",
+    group: "docs",
     extensions: ["tex", "latex"],
   },
   (g) => {

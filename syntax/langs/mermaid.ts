@@ -23,7 +23,7 @@ export default defineLang(
   {
     name: "mermaid",
     aliases: ["mmd"],
-    group: "markup",
+    group: "docs",
     extensions: ["mermaid", "mmd"],
   },
   (g) => {

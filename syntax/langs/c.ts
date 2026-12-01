@@ -3,7 +3,7 @@ import { codeLang, cPreproc, cs, p, sepNumber } from "../dsl/index.ts";
 export default codeLang({
   name: "c",
   aliases: ["h"],
-  group: "clike",
+  group: "systems",
   extensions: ["c", "h"],
   rules: (g, ctx) => [...cPreproc(g, ctx), sepNumber({ sep: "'", suffix: "uUlLfF" })],
   words: {

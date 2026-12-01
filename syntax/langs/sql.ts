@@ -3,7 +3,7 @@ import { codeLang, cs, lit, p, rule, string } from "../dsl/index.ts";
 export default codeLang({
   name: "sql",
   aliases: ["postgres", "postgresql", "sqlite", "mysql"],
-  group: "clike",
+  group: "data",
   extensions: ["sql"],
   rules: [
     // MySQL / BigQuery backtick-quoted identifiers (`select`, `user`)

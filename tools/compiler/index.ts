@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 import { DETECT_LANGS } from "./detect.ts";
 import { ALL_LANGS, VM_LANGS } from "./grammars.ts";
 import { THEMES, TOKEN_KEYS } from "../../themes/index.ts";
-import { encodeAllLangs } from "./bytecode/encode.ts";
+import { encodeAllLangs, type EncodedLang } from "./bytecode/encode.ts";
 import { assertHex, assertUnique, type GeneratedFile } from "./emit/common.ts";
 import { generateGo } from "./emit/go.ts";
 import { generateRust } from "./emit/rust.ts";
@@ -31,6 +31,34 @@ function checkSpecs(): void {
   }
 }
 
+function checkRustFeatureDeps(encodedLangs: readonly EncodedLang[]): void {
+  const byName = new Map(encodedLangs.map((e) => [e.spec.name, e.spec]));
+  const allowsGroup = (target: { group: string; rustCfg?: string }, group: string): boolean => {
+    if (!target.rustCfg) return target.group === group;
+    return target.rustCfg.includes(`feature = "lang-${group}"`);
+  };
+  for (const enc of encodedLangs) {
+    const src = enc.spec;
+    const srcGroup = src.group;
+    if (enc.baseLang) {
+      const base = byName.get(enc.baseLang);
+      if (!base || !allowsGroup(base, srcGroup)) {
+        throw new Error(
+          `rust feature dependency error: ${src.name} (lang-${srcGroup}) uses baseLang ${enc.baseLang} which is not enabled under lang-${srcGroup}`,
+        );
+      }
+    }
+    for (const depName of enc.embeds) {
+      const dep = byName.get(depName);
+      if (!dep || !allowsGroup(dep, srcGroup)) {
+        throw new Error(
+          `rust feature dependency error: ${src.name} (lang-${srcGroup}) directly embeds ${depName} which is not enabled under lang-${srcGroup}`,
+        );
+      }
+    }
+  }
+}
+
 async function main(): Promise<void> {
   const { values } = parseArgs({
     args: Bun.argv.slice(2),
@@ -40,6 +68,7 @@ async function main(): Promise<void> {
   checkSpecs();
 
   const encodedLangs = encodeAllLangs(VM_LANGS);
+  checkRustFeatureDeps(encodedLangs);
   const outputs: GeneratedFile[] = [
     ...generateGo(encodedLangs),
     ...generateRust(encodedLangs),

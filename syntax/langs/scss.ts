@@ -9,7 +9,7 @@ import {
 const lang: SyntaxLang = stylesheetLang({
   name: "scss",
   aliases: ["sass", "less"],
-  group: "markup",
+  group: "web",
   extensions: ["scss", "sass", "less"],
   rootHexColors: true,
   extraComments: [lineComment("//", { words: false })],

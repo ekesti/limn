@@ -5,7 +5,7 @@ const LISP_CONT = cs.identCont.union("-?!*+/<>=");
 export default lispLang({
   name: "lisp",
   aliases: ["common-lisp", "cl", "el", "elisp"],
-  group: "scripting",
+  group: "functional",
   extensions: ["lisp", "lsp", "cl", "el"],
   words: {
     foldCase: true,

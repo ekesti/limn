@@ -14,7 +14,7 @@ const phpHeredocDelim = p.seq(p.char(cs.identStart), p.span(cs.identCont, { max:
 
 const phpLang: SyntaxLang = codeLang({
   name: "php",
-  group: "clike",
+  group: "app",
   extensions: ["php"],
   afterDot: false,
   rules: (g, ctx) => {
@@ -86,7 +86,7 @@ const PHP_LANGS: readonly SyntaxLang[] = [
   phpLang,
   defineDerivedLang({
     name: "php-heredoc",
-    group: "clike",
+    group: "app",
     internal: true,
     baseLang: "php",
     entryMode: "heredocStr",

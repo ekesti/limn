@@ -5,7 +5,7 @@ const CLJ_CONT = cs.identCont.union("-?!*+/<>=.");
 export default lispLang({
   name: "clojure",
   aliases: ["clj", "cljs", "cljc", "edn"],
-  group: "scripting",
+  group: "functional",
   extensions: ["clj", "cljs", "cljc", "edn"],
   words: {
     keywords:

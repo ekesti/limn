@@ -2,7 +2,7 @@ import { BACKTICK_IDENT, codeLang, cs, hexFloat, p, rule, sigil } from "../dsl/i
 
 export default codeLang({
   name: "swift",
-  group: "clike",
+  group: "app",
   extensions: ["swift"],
   dotLeadingNumber: false,
   rules: [

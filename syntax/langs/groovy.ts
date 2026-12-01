@@ -5,7 +5,7 @@ const groovyInterp = { open: "${", bareDollar: true } as const;
 export default codeLang({
   name: "groovy",
   aliases: ["gradle"],
-  group: "clike",
+  group: "app",
   extensions: ["groovy", "gradle"],
   rules: [
     // Groovy dollar-slashy strings: $/.../$ with $$, $/ escapes and $var / ${...} interpolation.

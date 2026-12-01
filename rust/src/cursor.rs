@@ -29,15 +29,7 @@ pub(crate) fn find_byte(haystack: &[u8], needle: u8) -> Option<usize> {
 }
 
 /// Searches `haystack` for the first occurrence of subslice `needle`.
-#[cfg(any(
-    feature = "detect",
-    feature = "lang-clike",
-    feature = "lang-data",
-    feature = "lang-js",
-    feature = "lang-markup",
-    feature = "lang-scripting",
-    feature = "lang-shell",
-))]
+#[cfg(any(feature = "detect", feature = "__lang"))]
 #[inline]
 #[must_use]
 pub(crate) fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
@@ -64,14 +56,7 @@ pub(crate) fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     None
 }
 
-#[cfg(any(
-    feature = "lang-clike",
-    feature = "lang-data",
-    feature = "lang-js",
-    feature = "lang-markup",
-    feature = "lang-scripting",
-    feature = "lang-shell",
-))]
+#[cfg(feature = "__lang")]
 mod vm_scan {
     use super::find_bytes;
     use crate::wordtable::WordTable;
@@ -306,12 +291,5 @@ mod vm_scan {
     }
 }
 
-#[cfg(any(
-    feature = "lang-clike",
-    feature = "lang-data",
-    feature = "lang-js",
-    feature = "lang-markup",
-    feature = "lang-scripting",
-    feature = "lang-shell",
-))]
+#[cfg(feature = "__lang")]
 pub(crate) use vm_scan::*;

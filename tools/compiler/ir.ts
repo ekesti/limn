@@ -1,10 +1,16 @@
-export type LangGroup =
-  | "clike"
-  | "data"
-  | "js"
-  | "markup"
-  | "scripting"
-  | "shell";
+export const LANG_GROUPS = [
+  "app",
+  "data",
+  "docs",
+  "functional",
+  "js",
+  "scripting",
+  "shell",
+  "systems",
+  "web",
+] as const;
+
+export type LangGroup = (typeof LANG_GROUPS)[number];
 
 export interface LangMeta {
   readonly name: string;

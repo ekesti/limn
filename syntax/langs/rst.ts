@@ -12,7 +12,7 @@ export default defineLang(
   {
     name: "rst",
     aliases: ["restructuredtext"],
-    group: "markup",
+    group: "docs",
     extensions: ["rst", "rest"],
   },
   (g) => {

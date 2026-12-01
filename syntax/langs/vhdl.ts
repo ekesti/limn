@@ -3,7 +3,7 @@ import { codeLang, cs, lit, p, rule, sigilIdent } from "../dsl/index.ts";
 export default codeLang({
   name: "vhdl",
   aliases: ["vhd"],
-  group: "clike",
+  group: "systems",
   extensions: ["vhd", "vhdl"],
   words: {
     foldCase: true,

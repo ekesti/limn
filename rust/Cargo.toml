@@ -20,21 +20,28 @@ required-features = ["all-langs", "detect", "render", "themes"]
 
 [features]
 default = ["all-langs", "detect", "render", "themes"]
+__lang = []
 all-langs = [
-  "lang-clike",
+  "lang-app",
   "lang-data",
+  "lang-docs",
+  "lang-functional",
   "lang-js",
-  "lang-markup",
   "lang-scripting",
   "lang-shell",
+  "lang-systems",
+  "lang-web",
 ]
 detect = []
-lang-clike = []
-lang-data = []
-lang-js = []
-lang-markup = []
-lang-scripting = []
-lang-shell = []
+lang-app = ["__lang"]
+lang-data = ["__lang"]
+lang-docs = ["__lang"]
+lang-functional = ["__lang"]
+lang-js = ["__lang"]
+lang-scripting = ["__lang"]
+lang-shell = ["__lang"]
+lang-systems = ["__lang"]
+lang-web = ["__lang"]
 render = ["themes"]
 themes = []
 

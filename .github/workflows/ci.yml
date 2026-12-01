@@ -49,6 +49,9 @@ jobs:
       clippy-command: |
         cargo clippy --all-targets --all-features -- -D warnings
         cargo clippy --no-default-features -- -D warnings
+        for feat in $(sed -n 's/^\(lang-[a-z0-9-]*\)[[:space:]]*=.*/\1/p' Cargo.toml); do
+          cargo clippy --no-default-features --features "$feat" -- -D warnings
+        done
       test-command: |
         cargo test --all-features
         cargo test --no-default-features

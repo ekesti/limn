@@ -3,7 +3,7 @@ import { codeLang, hexFloat, lit } from "../dsl/index.ts";
 export default codeLang({
   name: "go",
   aliases: ["golang"],
-  group: "clike",
+  group: "systems",
   extensions: ["go"],
   rules: [lit(":=", "oper"), hexFloat({ sep: "_", suffix: "i" })],
   words: {

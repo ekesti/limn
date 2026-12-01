@@ -3,7 +3,7 @@ import { charLiteral, codeLang, cs, lit, p, rule, sigilIdent } from "../dsl/inde
 export default codeLang({
   name: "ocaml",
   aliases: ["ml", "mli"],
-  group: "clike",
+  group: "functional",
   extensions: ["ml", "mli"],
   words: {
     keywords:

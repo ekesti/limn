@@ -2,7 +2,7 @@ import { stylesheetLang, type SyntaxLang } from "../dsl/index.ts";
 
 const lang: SyntaxLang = stylesheetLang({
   name: "css",
-  group: "markup",
+  group: "web",
   extensions: ["css"],
 });
 

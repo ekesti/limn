@@ -15,7 +15,7 @@ export default defineLang(
   {
     name: "md",
     aliases: ["markdown"],
-    group: "markup",
+    group: "docs",
     extensions: ["md", "markdown"],
   },
   (g) => {

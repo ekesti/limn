@@ -13,7 +13,7 @@ import {
 export default codeLang({
   name: "rs",
   aliases: ["rust"],
-  group: "clike",
+  group: "systems",
   extensions: ["rs"],
   dotLeadingNumber: false,
   rules: (g, ctx) => [
