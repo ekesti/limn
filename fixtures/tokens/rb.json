@@ -4,24 +4,96 @@
     "lang": "rb",
     "src": "=begin\ndoc\n=end\ndef empty?; \"#{@x}\"; :ok; end\n",
     "tokens": [
-      { "start": 0, "end": 15, "kind": "cmnt" },
-      { "start": 15, "end": 16, "kind": "plain" },
-      { "start": 16, "end": 19, "kind": "kwd" },
-      { "start": 19, "end": 26, "kind": "plain" },
-      { "start": 26, "end": 27, "kind": "punct" },
-      { "start": 27, "end": 28, "kind": "plain" },
-      { "start": 28, "end": 29, "kind": "str" },
-      { "start": 29, "end": 31, "kind": "kwd" },
-      { "start": 31, "end": 33, "kind": "var" },
-      { "start": 33, "end": 34, "kind": "kwd" },
-      { "start": 34, "end": 35, "kind": "str" },
-      { "start": 35, "end": 36, "kind": "punct" },
-      { "start": 36, "end": 37, "kind": "plain" },
-      { "start": 37, "end": 40, "kind": "const" },
-      { "start": 40, "end": 41, "kind": "punct" },
-      { "start": 41, "end": 42, "kind": "plain" },
-      { "start": 42, "end": 45, "kind": "kwd" },
-      { "start": 45, "end": 46, "kind": "plain" }
+      {
+        "start": 0,
+        "end": 15,
+        "kind": "cmnt"
+      },
+      {
+        "start": 15,
+        "end": 16,
+        "kind": "plain"
+      },
+      {
+        "start": 16,
+        "end": 19,
+        "kind": "kwd"
+      },
+      {
+        "start": 19,
+        "end": 26,
+        "kind": "plain"
+      },
+      {
+        "start": 26,
+        "end": 27,
+        "kind": "punct"
+      },
+      {
+        "start": 27,
+        "end": 28,
+        "kind": "plain"
+      },
+      {
+        "start": 28,
+        "end": 29,
+        "kind": "str"
+      },
+      {
+        "start": 29,
+        "end": 31,
+        "kind": "kwd"
+      },
+      {
+        "start": 31,
+        "end": 33,
+        "kind": "var"
+      },
+      {
+        "start": 33,
+        "end": 34,
+        "kind": "kwd"
+      },
+      {
+        "start": 34,
+        "end": 35,
+        "kind": "str"
+      },
+      {
+        "start": 35,
+        "end": 36,
+        "kind": "punct"
+      },
+      {
+        "start": 36,
+        "end": 37,
+        "kind": "plain"
+      },
+      {
+        "start": 37,
+        "end": 40,
+        "kind": "const"
+      },
+      {
+        "start": 40,
+        "end": 41,
+        "kind": "punct"
+      },
+      {
+        "start": 41,
+        "end": 42,
+        "kind": "plain"
+      },
+      {
+        "start": 42,
+        "end": 45,
+        "kind": "kwd"
+      },
+      {
+        "start": 45,
+        "end": 46,
+        "kind": "plain"
+      }
     ]
   },
   {
@@ -29,31 +101,131 @@
     "lang": "rb",
     "src": "Foo::Bar.new(:ok)\n@@count = 1\ns = 'it\\'s \\n' + \"hi\"\n",
     "tokens": [
-      { "start": 0, "end": 3, "kind": "plain" },
-      { "start": 3, "end": 5, "kind": "punct" },
-      { "start": 5, "end": 8, "kind": "plain" },
-      { "start": 8, "end": 9, "kind": "punct" },
-      { "start": 9, "end": 12, "kind": "func" },
-      { "start": 12, "end": 13, "kind": "punct" },
-      { "start": 13, "end": 16, "kind": "const" },
-      { "start": 16, "end": 17, "kind": "punct" },
-      { "start": 17, "end": 18, "kind": "plain" },
-      { "start": 18, "end": 25, "kind": "var" },
-      { "start": 25, "end": 26, "kind": "plain" },
-      { "start": 26, "end": 27, "kind": "oper" },
-      { "start": 27, "end": 28, "kind": "plain" },
-      { "start": 28, "end": 29, "kind": "num" },
-      { "start": 29, "end": 32, "kind": "plain" },
-      { "start": 32, "end": 33, "kind": "oper" },
-      { "start": 33, "end": 34, "kind": "plain" },
-      { "start": 34, "end": 37, "kind": "str" },
-      { "start": 37, "end": 39, "kind": "esc" },
-      { "start": 39, "end": 44, "kind": "str" },
-      { "start": 44, "end": 45, "kind": "plain" },
-      { "start": 45, "end": 46, "kind": "oper" },
-      { "start": 46, "end": 47, "kind": "plain" },
-      { "start": 47, "end": 51, "kind": "str" },
-      { "start": 51, "end": 52, "kind": "plain" }
+      {
+        "start": 0,
+        "end": 3,
+        "kind": "plain"
+      },
+      {
+        "start": 3,
+        "end": 5,
+        "kind": "punct"
+      },
+      {
+        "start": 5,
+        "end": 8,
+        "kind": "plain"
+      },
+      {
+        "start": 8,
+        "end": 9,
+        "kind": "punct"
+      },
+      {
+        "start": 9,
+        "end": 12,
+        "kind": "func"
+      },
+      {
+        "start": 12,
+        "end": 13,
+        "kind": "punct"
+      },
+      {
+        "start": 13,
+        "end": 16,
+        "kind": "const"
+      },
+      {
+        "start": 16,
+        "end": 17,
+        "kind": "punct"
+      },
+      {
+        "start": 17,
+        "end": 18,
+        "kind": "plain"
+      },
+      {
+        "start": 18,
+        "end": 25,
+        "kind": "var"
+      },
+      {
+        "start": 25,
+        "end": 26,
+        "kind": "plain"
+      },
+      {
+        "start": 26,
+        "end": 27,
+        "kind": "oper"
+      },
+      {
+        "start": 27,
+        "end": 28,
+        "kind": "plain"
+      },
+      {
+        "start": 28,
+        "end": 29,
+        "kind": "num"
+      },
+      {
+        "start": 29,
+        "end": 32,
+        "kind": "plain"
+      },
+      {
+        "start": 32,
+        "end": 33,
+        "kind": "oper"
+      },
+      {
+        "start": 33,
+        "end": 34,
+        "kind": "plain"
+      },
+      {
+        "start": 34,
+        "end": 37,
+        "kind": "str"
+      },
+      {
+        "start": 37,
+        "end": 39,
+        "kind": "esc"
+      },
+      {
+        "start": 39,
+        "end": 44,
+        "kind": "str"
+      },
+      {
+        "start": 44,
+        "end": 45,
+        "kind": "plain"
+      },
+      {
+        "start": 45,
+        "end": 46,
+        "kind": "oper"
+      },
+      {
+        "start": 46,
+        "end": 47,
+        "kind": "plain"
+      },
+      {
+        "start": 47,
+        "end": 51,
+        "kind": "str"
+      },
+      {
+        "start": 51,
+        "end": 52,
+        "kind": "plain"
+      }
     ]
   },
   {
@@ -61,10 +233,26 @@
     "lang": "rb",
     "src": "=beginning\n=begin\nhi\n=end\n",
     "tokens": [
-      { "start": 0, "end": 1, "kind": "oper" },
-      { "start": 1, "end": 11, "kind": "plain" },
-      { "start": 11, "end": 25, "kind": "cmnt" },
-      { "start": 25, "end": 26, "kind": "plain" }
+      {
+        "start": 0,
+        "end": 1,
+        "kind": "oper"
+      },
+      {
+        "start": 1,
+        "end": 11,
+        "kind": "plain"
+      },
+      {
+        "start": 11,
+        "end": 25,
+        "kind": "cmnt"
+      },
+      {
+        "start": 25,
+        "end": 26,
+        "kind": "plain"
+      }
     ]
   },
   {
@@ -72,30 +260,233 @@
     "lang": "rb",
     "src": "s = <<~EOF\n  hello #{name + 1}\nEOF\nx = <<'RAW'\n  #{raw}\nRAW\n",
     "tokens": [
-      { "start": 0, "end": 2, "kind": "plain" },
-      { "start": 2, "end": 3, "kind": "oper" },
-      { "start": 3, "end": 4, "kind": "plain" },
-      { "start": 4, "end": 7, "kind": "oper" },
-      { "start": 7, "end": 10, "kind": "kwd" },
-      { "start": 10, "end": 11, "kind": "plain" },
-      { "start": 11, "end": 19, "kind": "str" },
-      { "start": 19, "end": 21, "kind": "kwd" },
-      { "start": 21, "end": 26, "kind": "plain" },
-      { "start": 26, "end": 27, "kind": "oper" },
-      { "start": 27, "end": 28, "kind": "plain" },
-      { "start": 28, "end": 29, "kind": "num" },
-      { "start": 29, "end": 30, "kind": "kwd" },
-      { "start": 30, "end": 31, "kind": "str" },
-      { "start": 31, "end": 34, "kind": "kwd" },
-      { "start": 34, "end": 37, "kind": "plain" },
-      { "start": 37, "end": 38, "kind": "oper" },
-      { "start": 38, "end": 39, "kind": "plain" },
-      { "start": 39, "end": 41, "kind": "oper" },
-      { "start": 41, "end": 46, "kind": "kwd" },
-      { "start": 46, "end": 47, "kind": "plain" },
-      { "start": 47, "end": 56, "kind": "str" },
-      { "start": 56, "end": 59, "kind": "kwd" },
-      { "start": 59, "end": 60, "kind": "plain" }
+      {
+        "start": 0,
+        "end": 2,
+        "kind": "plain"
+      },
+      {
+        "start": 2,
+        "end": 3,
+        "kind": "oper"
+      },
+      {
+        "start": 3,
+        "end": 4,
+        "kind": "plain"
+      },
+      {
+        "start": 4,
+        "end": 7,
+        "kind": "oper"
+      },
+      {
+        "start": 7,
+        "end": 10,
+        "kind": "kwd"
+      },
+      {
+        "start": 10,
+        "end": 11,
+        "kind": "plain"
+      },
+      {
+        "start": 11,
+        "end": 19,
+        "kind": "str"
+      },
+      {
+        "start": 19,
+        "end": 21,
+        "kind": "kwd"
+      },
+      {
+        "start": 21,
+        "end": 26,
+        "kind": "plain"
+      },
+      {
+        "start": 26,
+        "end": 27,
+        "kind": "oper"
+      },
+      {
+        "start": 27,
+        "end": 28,
+        "kind": "plain"
+      },
+      {
+        "start": 28,
+        "end": 29,
+        "kind": "num"
+      },
+      {
+        "start": 29,
+        "end": 30,
+        "kind": "kwd"
+      },
+      {
+        "start": 30,
+        "end": 31,
+        "kind": "str"
+      },
+      {
+        "start": 31,
+        "end": 34,
+        "kind": "kwd"
+      },
+      {
+        "start": 34,
+        "end": 37,
+        "kind": "plain"
+      },
+      {
+        "start": 37,
+        "end": 38,
+        "kind": "oper"
+      },
+      {
+        "start": 38,
+        "end": 39,
+        "kind": "plain"
+      },
+      {
+        "start": 39,
+        "end": 41,
+        "kind": "oper"
+      },
+      {
+        "start": 41,
+        "end": 46,
+        "kind": "kwd"
+      },
+      {
+        "start": 46,
+        "end": 47,
+        "kind": "plain"
+      },
+      {
+        "start": 47,
+        "end": 56,
+        "kind": "str"
+      },
+      {
+        "start": 56,
+        "end": 59,
+        "kind": "kwd"
+      },
+      {
+        "start": 59,
+        "end": 60,
+        "kind": "plain"
+      }
+    ]
+  },
+  {
+    "name": "rb-percent-literals",
+    "lang": "rb",
+    "src": "a = %w[foo bar]; s = %q(don't); r = %r/a\\/b/i; x = 1\n",
+    "tokens": [
+      {
+        "start": 0,
+        "end": 2,
+        "kind": "plain"
+      },
+      {
+        "start": 2,
+        "end": 3,
+        "kind": "oper"
+      },
+      {
+        "start": 3,
+        "end": 4,
+        "kind": "plain"
+      },
+      {
+        "start": 4,
+        "end": 15,
+        "kind": "str"
+      },
+      {
+        "start": 15,
+        "end": 16,
+        "kind": "punct"
+      },
+      {
+        "start": 16,
+        "end": 19,
+        "kind": "plain"
+      },
+      {
+        "start": 19,
+        "end": 20,
+        "kind": "oper"
+      },
+      {
+        "start": 20,
+        "end": 21,
+        "kind": "plain"
+      },
+      {
+        "start": 21,
+        "end": 30,
+        "kind": "str"
+      },
+      {
+        "start": 30,
+        "end": 31,
+        "kind": "punct"
+      },
+      {
+        "start": 31,
+        "end": 34,
+        "kind": "plain"
+      },
+      {
+        "start": 34,
+        "end": 35,
+        "kind": "oper"
+      },
+      {
+        "start": 35,
+        "end": 36,
+        "kind": "plain"
+      },
+      {
+        "start": 36,
+        "end": 45,
+        "kind": "str"
+      },
+      {
+        "start": 45,
+        "end": 46,
+        "kind": "punct"
+      },
+      {
+        "start": 46,
+        "end": 49,
+        "kind": "plain"
+      },
+      {
+        "start": 49,
+        "end": 50,
+        "kind": "oper"
+      },
+      {
+        "start": 50,
+        "end": 51,
+        "kind": "plain"
+      },
+      {
+        "start": 51,
+        "end": 52,
+        "kind": "num"
+      },
+      {
+        "start": 52,
+        "end": 53,
+        "kind": "plain"
+      }
     ]
   }
 ]

@@ -4,18 +4,163 @@
     "lang": "diff",
     "src": "diff --git a/x.go b/x.go\n--- a/x.go\n+++ a/x.go\n@@ -1,2 +1,2 @@\n-old\n+new\n",
     "tokens": [
-      { "start": 0, "end": 24, "kind": "section" },
-      { "start": 24, "end": 25, "kind": "plain" },
-      { "start": 25, "end": 35, "kind": "section" },
-      { "start": 35, "end": 36, "kind": "plain" },
-      { "start": 36, "end": 46, "kind": "section" },
-      { "start": 46, "end": 47, "kind": "plain" },
-      { "start": 47, "end": 62, "kind": "kwd" },
-      { "start": 62, "end": 63, "kind": "plain" },
-      { "start": 63, "end": 67, "kind": "del" },
-      { "start": 67, "end": 68, "kind": "plain" },
-      { "start": 68, "end": 72, "kind": "ins" },
-      { "start": 72, "end": 73, "kind": "plain" }
+      {
+        "start": 0,
+        "end": 24,
+        "kind": "section"
+      },
+      {
+        "start": 24,
+        "end": 25,
+        "kind": "plain"
+      },
+      {
+        "start": 25,
+        "end": 35,
+        "kind": "section"
+      },
+      {
+        "start": 35,
+        "end": 36,
+        "kind": "plain"
+      },
+      {
+        "start": 36,
+        "end": 46,
+        "kind": "section"
+      },
+      {
+        "start": 46,
+        "end": 47,
+        "kind": "plain"
+      },
+      {
+        "start": 47,
+        "end": 62,
+        "kind": "kwd"
+      },
+      {
+        "start": 62,
+        "end": 63,
+        "kind": "plain"
+      },
+      {
+        "start": 63,
+        "end": 67,
+        "kind": "del"
+      },
+      {
+        "start": 67,
+        "end": 68,
+        "kind": "plain"
+      },
+      {
+        "start": 68,
+        "end": 72,
+        "kind": "ins"
+      },
+      {
+        "start": 72,
+        "end": 73,
+        "kind": "plain"
+      }
+    ]
+  },
+  {
+    "name": "diff-git-extended-headers",
+    "lang": "diff",
+    "src": "diff --git a/x b/x\nnew file mode 100644\nrename from a\nrename to b\n--- /dev/null\n+++ b/x\n@@ -0,0 +1 @@\n+hi\n\\ No newline at end of file\n",
+    "tokens": [
+      {
+        "start": 0,
+        "end": 18,
+        "kind": "section"
+      },
+      {
+        "start": 18,
+        "end": 19,
+        "kind": "plain"
+      },
+      {
+        "start": 19,
+        "end": 39,
+        "kind": "section"
+      },
+      {
+        "start": 39,
+        "end": 40,
+        "kind": "plain"
+      },
+      {
+        "start": 40,
+        "end": 53,
+        "kind": "section"
+      },
+      {
+        "start": 53,
+        "end": 54,
+        "kind": "plain"
+      },
+      {
+        "start": 54,
+        "end": 65,
+        "kind": "section"
+      },
+      {
+        "start": 65,
+        "end": 66,
+        "kind": "plain"
+      },
+      {
+        "start": 66,
+        "end": 79,
+        "kind": "section"
+      },
+      {
+        "start": 79,
+        "end": 80,
+        "kind": "plain"
+      },
+      {
+        "start": 80,
+        "end": 87,
+        "kind": "section"
+      },
+      {
+        "start": 87,
+        "end": 88,
+        "kind": "plain"
+      },
+      {
+        "start": 88,
+        "end": 101,
+        "kind": "kwd"
+      },
+      {
+        "start": 101,
+        "end": 102,
+        "kind": "plain"
+      },
+      {
+        "start": 102,
+        "end": 105,
+        "kind": "ins"
+      },
+      {
+        "start": 105,
+        "end": 106,
+        "kind": "plain"
+      },
+      {
+        "start": 106,
+        "end": 133,
+        "kind": "cmnt"
+      },
+      {
+        "start": 133,
+        "end": 134,
+        "kind": "plain"
+      }
     ]
   }
 ]

@@ -53,6 +53,16 @@ const rbLang: SyntaxLang = regexCodeLang({
 
     const delimWord = p.seq(p.char(cs.identStart), p.span(cs.identCont, { max: 31 }));
     const restOfLine = p.span(cs.not("\n")).embed("rb");
+    const rbEsc = p.seq("\\", p.anyUtf8());
+    const rbPercentBody = p.choice(
+      p.seq("(", p.balanced("(", ")", { skip: rbEsc })),
+      p.seq("[", p.balanced("[", "]", { skip: rbEsc })),
+      p.seq("{", p.balanced("{", "}", { skip: rbEsc })),
+      p.seq("<", p.balanced("<", ">", { skip: rbEsc })),
+      ...["/", "|", "!", "#"].map((d) =>
+        p.seq(d, p.repeat(p.choice(rbEsc, p.char(cs.not(d)))), d),
+      ),
+    );
 
     return ({ toExpr, toVal, valRetMode }) => [
       rule(
@@ -65,6 +75,13 @@ const rbLang: SyntaxLang = regexCodeLang({
           )
           .emit("cmnt"),
         { atLineStart: true, trans: toVal },
+      ),
+      // Ruby percent literals (%w[...], %q(...), %Q(...), %i[...], %r/.../, %(...))
+      rule(
+        p
+          .seq("%", p.opt(p.char(cs.of("qQwWiIrxs"))), rbPercentBody, p.span(cs.of("imxouesn")))
+          .emit("str"),
+        { trans: toVal },
       ),
       lit("::", "punct", { trans: toExpr }),
       sigilIdent(":", { cont: RB_CONT, prevNot: cs.identCont, emit: "const", trans: toVal }),

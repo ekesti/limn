@@ -244,6 +244,10 @@ mod vm_scan {
             {
                 return pos + 5;
             }
+            if matches!(ch, b'j' | b'J' | b'h') && (pos + 1 == n || !is_ident_cont(bytes[pos + 1]))
+            {
+                return pos + 1;
+            }
             if matches!(ch, b'n' | b'i' | b'u' | b'f' | b'l' | b'L') {
                 pos += 1;
                 while pos < n && is_digit(bytes[pos]) {

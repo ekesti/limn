@@ -48,7 +48,7 @@ const yamlQuoted = [
       p.lit('"').emit("prop"),
     ),
   ),
-  string('"', { escape: "backslash" }),
+  string('"', { multiline: true, escape: "backslash" }),
   rule(
     p
       .seq(
@@ -59,7 +59,7 @@ const yamlQuoted = [
       )
       .emit("prop"),
   ),
-  string("'", { escape: "doubled" }),
+  string("'", { multiline: true, escape: "doubled" }),
 ] as const;
 
 const yamlKeyRule = (notFirst: CharSet, stopExtra: string, tr?: Trans) =>

@@ -1,10 +1,12 @@
-import { codeLang, cs, p, rule } from "../dsl/index.ts";
+import { codeLang, cs, p, rule, string } from "../dsl/index.ts";
 
 export default codeLang({
   name: "swift",
   group: "clike",
   extensions: ["swift"],
   rules: [
+    // Backtick-escaped identifiers (`class`, `default`)
+    string("`", { emit: "plain" }),
     // Swift extended raw string delimiters (#"""..."""#, #"..."#)
     rule(
       p

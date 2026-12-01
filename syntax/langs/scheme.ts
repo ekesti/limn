@@ -1,4 +1,4 @@
-import { cs, lispLang, p, rule, sigilIdent } from "../dsl/index.ts";
+import { cs, lispLang, lit, p, rule, sigilIdent } from "../dsl/index.ts";
 
 const SCM_CONT = cs.identCont.union("-?!*+/<>=");
 
@@ -18,6 +18,19 @@ export default lispLang({
   blockComment: true,
   rules: [
     rule(p.seq("#lang", p.span(cs.not("\n"))).emit("section"), { atLineStart: true }),
+    // Datum comment (#;) must not trigger `;` line comment
+    lit("#;", "cmnt"),
+    // Radix numbers (#xFF, #b1010, #o77, #d123)
+    rule(
+      p
+        .seq(
+          "#",
+          p.char(cs.of("bBoOdDxX")),
+          p.span(cs.hex.union("+-./"), { min: 1 }),
+          p.notLook(p.char(SCM_CONT)),
+        )
+        .emit("num"),
+    ),
     // Booleans (#t, #f, #true, #false)
     rule(
       p.seq("#", p.choice("true", "false", "t", "f"), p.notLook(p.char(SCM_CONT))).emit("const"),

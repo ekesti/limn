@@ -117,6 +117,11 @@ fn scanNumSuffix(src: []const u8, pos_in: usize) usize {
                 pos += 1;
                 while (pos < src.len and isDigit(src[pos])) pos += 1;
             },
+            'j', 'J', 'h' => {
+                if (pos + 1 == src.len or !isIdentCont(src[pos + 1])) {
+                    return pos + 1;
+                }
+            },
             'n', 'f', 'l', 'L' => {
                 pos += 1;
                 while (pos < src.len and isDigit(src[pos])) pos += 1;

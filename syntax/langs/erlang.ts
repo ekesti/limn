@@ -15,6 +15,10 @@ export default codeLang({
   rules: [
     // Module attributes (-module, -export, -define, -record, -spec, -type)
     sigilIdent("-", { atLineStart: true, emit: "kwd" }),
+    // Base-N integer literals (16#FF, 2#1010_0101, 36#Z)
+    rule(
+      p.seq(p.span(cs.digit, { min: 1 }), "#", p.span(cs.alnum.union("_"), { min: 1 })).emit("num"),
+    ),
     // Character literal ($a, $\n, $\x1b)
     rule(
       p
@@ -27,7 +31,7 @@ export default codeLang({
     // Macro invocation (?MODULE, ?LINE, ?FOO)
     sigilIdent("?", { emit: "const" }),
     // Record name (#state, #user)
-    sigilIdent("#", { emit: "type" }),
+    sigilIdent("#", { prevNot: cs.digit, emit: "type" }),
     // Quoted atom ('foo-bar')
     string("'", { escape: "backslash", emit: "const" }),
   ],

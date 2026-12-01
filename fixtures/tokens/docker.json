@@ -4,24 +4,96 @@
     "lang": "docker",
     "src": "FROM golang:1.24 AS build\nWORKDIR /src\nRUN echo \"hi\" && go build ./...\n",
     "tokens": [
-      { "start": 0, "end": 4, "kind": "kwd" },
-      { "start": 4, "end": 17, "kind": "plain" },
-      { "start": 17, "end": 19, "kind": "kwd" },
-      { "start": 19, "end": 20, "kind": "plain" },
-      { "start": 20, "end": 25, "kind": "type" },
-      { "start": 25, "end": 26, "kind": "plain" },
-      { "start": 26, "end": 33, "kind": "kwd" },
-      { "start": 33, "end": 39, "kind": "plain" },
-      { "start": 39, "end": 42, "kind": "kwd" },
-      { "start": 42, "end": 43, "kind": "plain" },
-      { "start": 43, "end": 47, "kind": "func" },
-      { "start": 47, "end": 48, "kind": "plain" },
-      { "start": 48, "end": 52, "kind": "str" },
-      { "start": 52, "end": 53, "kind": "plain" },
-      { "start": 53, "end": 55, "kind": "oper" },
-      { "start": 55, "end": 56, "kind": "plain" },
-      { "start": 56, "end": 58, "kind": "func" },
-      { "start": 58, "end": 71, "kind": "plain" }
+      {
+        "start": 0,
+        "end": 4,
+        "kind": "kwd"
+      },
+      {
+        "start": 4,
+        "end": 17,
+        "kind": "plain"
+      },
+      {
+        "start": 17,
+        "end": 19,
+        "kind": "kwd"
+      },
+      {
+        "start": 19,
+        "end": 20,
+        "kind": "plain"
+      },
+      {
+        "start": 20,
+        "end": 25,
+        "kind": "type"
+      },
+      {
+        "start": 25,
+        "end": 26,
+        "kind": "plain"
+      },
+      {
+        "start": 26,
+        "end": 33,
+        "kind": "kwd"
+      },
+      {
+        "start": 33,
+        "end": 39,
+        "kind": "plain"
+      },
+      {
+        "start": 39,
+        "end": 42,
+        "kind": "kwd"
+      },
+      {
+        "start": 42,
+        "end": 43,
+        "kind": "plain"
+      },
+      {
+        "start": 43,
+        "end": 47,
+        "kind": "func"
+      },
+      {
+        "start": 47,
+        "end": 48,
+        "kind": "plain"
+      },
+      {
+        "start": 48,
+        "end": 52,
+        "kind": "str"
+      },
+      {
+        "start": 52,
+        "end": 53,
+        "kind": "plain"
+      },
+      {
+        "start": 53,
+        "end": 55,
+        "kind": "oper"
+      },
+      {
+        "start": 55,
+        "end": 56,
+        "kind": "plain"
+      },
+      {
+        "start": 56,
+        "end": 58,
+        "kind": "func"
+      },
+      {
+        "start": 58,
+        "end": 71,
+        "kind": "plain"
+      }
     ]
   },
   {
@@ -29,16 +101,56 @@
     "lang": "docker",
     "src": "FROM alpine:3.20 AS builder\nRUN echo hi\n",
     "tokens": [
-      { "start": 0, "end": 4, "kind": "kwd" },
-      { "start": 4, "end": 17, "kind": "plain" },
-      { "start": 17, "end": 19, "kind": "kwd" },
-      { "start": 19, "end": 20, "kind": "plain" },
-      { "start": 20, "end": 27, "kind": "type" },
-      { "start": 27, "end": 28, "kind": "plain" },
-      { "start": 28, "end": 31, "kind": "kwd" },
-      { "start": 31, "end": 32, "kind": "plain" },
-      { "start": 32, "end": 36, "kind": "func" },
-      { "start": 36, "end": 40, "kind": "plain" }
+      {
+        "start": 0,
+        "end": 4,
+        "kind": "kwd"
+      },
+      {
+        "start": 4,
+        "end": 17,
+        "kind": "plain"
+      },
+      {
+        "start": 17,
+        "end": 19,
+        "kind": "kwd"
+      },
+      {
+        "start": 19,
+        "end": 20,
+        "kind": "plain"
+      },
+      {
+        "start": 20,
+        "end": 27,
+        "kind": "type"
+      },
+      {
+        "start": 27,
+        "end": 28,
+        "kind": "plain"
+      },
+      {
+        "start": 28,
+        "end": 31,
+        "kind": "kwd"
+      },
+      {
+        "start": 31,
+        "end": 32,
+        "kind": "plain"
+      },
+      {
+        "start": 32,
+        "end": 36,
+        "kind": "func"
+      },
+      {
+        "start": 36,
+        "end": 40,
+        "kind": "plain"
+      }
     ]
   },
   {
@@ -46,18 +158,66 @@
     "lang": "docker",
     "src": "FROM alpine\tAS\tbuilder # stage\nRUN echo ok\n",
     "tokens": [
-      { "start": 0, "end": 4, "kind": "kwd" },
-      { "start": 4, "end": 12, "kind": "plain" },
-      { "start": 12, "end": 14, "kind": "kwd" },
-      { "start": 14, "end": 15, "kind": "plain" },
-      { "start": 15, "end": 22, "kind": "type" },
-      { "start": 22, "end": 23, "kind": "plain" },
-      { "start": 23, "end": 30, "kind": "cmnt" },
-      { "start": 30, "end": 31, "kind": "plain" },
-      { "start": 31, "end": 34, "kind": "kwd" },
-      { "start": 34, "end": 35, "kind": "plain" },
-      { "start": 35, "end": 39, "kind": "func" },
-      { "start": 39, "end": 43, "kind": "plain" }
+      {
+        "start": 0,
+        "end": 4,
+        "kind": "kwd"
+      },
+      {
+        "start": 4,
+        "end": 12,
+        "kind": "plain"
+      },
+      {
+        "start": 12,
+        "end": 14,
+        "kind": "kwd"
+      },
+      {
+        "start": 14,
+        "end": 15,
+        "kind": "plain"
+      },
+      {
+        "start": 15,
+        "end": 22,
+        "kind": "type"
+      },
+      {
+        "start": 22,
+        "end": 23,
+        "kind": "plain"
+      },
+      {
+        "start": 23,
+        "end": 30,
+        "kind": "cmnt"
+      },
+      {
+        "start": 30,
+        "end": 31,
+        "kind": "plain"
+      },
+      {
+        "start": 31,
+        "end": 34,
+        "kind": "kwd"
+      },
+      {
+        "start": 34,
+        "end": 35,
+        "kind": "plain"
+      },
+      {
+        "start": 35,
+        "end": 39,
+        "kind": "func"
+      },
+      {
+        "start": 39,
+        "end": 43,
+        "kind": "plain"
+      }
     ]
   },
   {
@@ -65,10 +225,63 @@
     "lang": "docker",
     "src": "FROM alpine as\n",
     "tokens": [
-      { "start": 0, "end": 4, "kind": "kwd" },
-      { "start": 4, "end": 12, "kind": "plain" },
-      { "start": 12, "end": 14, "kind": "kwd" },
-      { "start": 14, "end": 15, "kind": "plain" }
+      {
+        "start": 0,
+        "end": 4,
+        "kind": "kwd"
+      },
+      {
+        "start": 4,
+        "end": 12,
+        "kind": "plain"
+      },
+      {
+        "start": 12,
+        "end": 14,
+        "kind": "kwd"
+      },
+      {
+        "start": 14,
+        "end": 15,
+        "kind": "plain"
+      }
+    ]
+  },
+  {
+    "name": "docker-comment-trailing-backslash",
+    "lang": "docker",
+    "src": "# comment \\\nRUN echo hi\n",
+    "tokens": [
+      {
+        "start": 0,
+        "end": 11,
+        "kind": "cmnt"
+      },
+      {
+        "start": 11,
+        "end": 12,
+        "kind": "plain"
+      },
+      {
+        "start": 12,
+        "end": 15,
+        "kind": "kwd"
+      },
+      {
+        "start": 15,
+        "end": 16,
+        "kind": "plain"
+      },
+      {
+        "start": 16,
+        "end": 20,
+        "kind": "func"
+      },
+      {
+        "start": 20,
+        "end": 24,
+        "kind": "plain"
+      }
     ]
   }
 ]

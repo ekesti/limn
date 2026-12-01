@@ -2,7 +2,7 @@ import { codeLang, type CodeStringSpec, lit, sigilIdent } from "../dsl/index.ts"
 
 function pyStrings(
   prefix: CodeStringSpec["prefix"],
-  escape: "none" | "backslash",
+  escape: "backslash" | "backslash-skip",
   interp?: boolean,
 ): CodeStringSpec[] {
   const base = interp ? { escape, interp: "{" as const, escLits: ["{{", "}}"] } : { escape };
@@ -32,8 +32,8 @@ export default codeLang({
   comments: { line: "#" },
   strings: [
     ...pyStrings({ text: "f", fold: true }, "backslash", true),
-    ...pyStrings({ text: ["fr", "rf"], fold: true }, "none", true),
-    ...pyStrings({ text: ["r", "rb", "br"], fold: true }, "none"),
+    ...pyStrings({ text: ["fr", "rf"], fold: true }, "backslash-skip", true),
+    ...pyStrings({ text: ["r", "rb", "br"], fold: true }, "backslash-skip"),
     ...pyStrings({ text: ["b", "u"], fold: true }, "backslash"),
     ...pyStrings(undefined, "backslash"),
   ],

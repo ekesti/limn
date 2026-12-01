@@ -188,22 +188,28 @@ function scanTripleQuoted(
   e: Emitter,
 ): number {
   const n = src.length;
+  const c0 = closeDelim.charCodeAt(0);
+  const clen = closeDelim.length;
   if (escMode === QESC_NONE) {
     const idx = src.indexOf(closeDelim, bodyPos);
-    const end = idx >= 0 ? idx + closeDelim.length : n;
+    let end = idx >= 0 ? idx + clen : n;
+    for (let extra = 0; extra < 2 && end < n && src.charCodeAt(end) === c0; extra++) {
+      end++;
+    }
     e.emit(start, end, kind);
     return end;
   }
 
   const emitEsc = escMode === QESC_BACKSLASH;
-  const c0 = closeDelim.charCodeAt(0);
-  const clen = closeDelim.length;
   let segStart = start;
   let i = bodyPos;
   while (i < n) {
     const c = src.charCodeAt(i);
     if (c === c0 && src.startsWith(closeDelim, i)) {
-      const end = i + clen;
+      let end = i + clen;
+      for (let extra = 0; extra < 2 && end < n && src.charCodeAt(end) === c0; extra++) {
+        end++;
+      }
       e.emit(segStart, end, kind);
       return end;
     }

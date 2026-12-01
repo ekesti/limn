@@ -111,6 +111,12 @@ function scanNumSuffix(src: string, pos: number): number {
       return pos + 5;
     }
     if (
+      (ch === 106 || ch === 74 || ch === 104) &&
+      (pos + 1 === n || !isIdentCont(src.charCodeAt(pos + 1)))
+    ) {
+      return pos + 1;
+    }
+    if (
       ch === 110 ||
       ch === 105 ||
       ch === 117 ||

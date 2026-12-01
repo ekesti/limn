@@ -55,11 +55,21 @@ function normalizeWords(list: WordList): string {
 /** Defines a reusable keyword/type/constant lookup table for `ident()` and `classify()`. */
 export function words(spec: WordTableSpec): WordTable {
   const groups: Array<readonly [TokenKey, string]> = [];
+  const seen = new Map<string, TokenKey>();
   for (const key of GROUP_KEYS) {
     const raw = spec[key as keyof Omit<WordTableSpec, "foldCase">];
     if (raw === undefined) continue;
     const text = normalizeWords(raw);
-    if (text.length > 0) groups.push([key, text]);
+    if (text.length === 0) continue;
+    for (const w of text.split(/\s+/)) {
+      const k = spec.foldCase ? w.toLowerCase() : w;
+      const prev = seen.get(k);
+      if (prev !== undefined) {
+        throw new Error(`duplicate word ${JSON.stringify(w)} in groups ${prev} and ${key}`);
+      }
+      seen.set(k, key);
+    }
+    groups.push([key, text]);
   }
   return {
     __brand: "WordTable",

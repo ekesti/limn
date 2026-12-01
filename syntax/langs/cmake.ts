@@ -5,6 +5,8 @@ import {
   defineLang,
   lineComment,
   lit,
+  p,
+  rule,
   sigilIdent,
   words,
 } from "../dsl/index.ts";
@@ -42,7 +44,30 @@ export default defineLang(
     });
 
     const shared = [
+      // CMake bracket comments (#[[...]], #[=[...]=]) and bracket arguments ([[...]], [=[...]=])
+      rule(
+        p
+          .delimited({
+            open: "#[",
+            capture: p.span(cs.of("=")),
+            openAfter: "[",
+            closePre: "]",
+            closePost: "]",
+          })
+          .emit("cmnt", { todo: true }),
+      ),
       lineComment("#"),
+      rule(
+        p
+          .delimited({
+            open: "[",
+            capture: p.span(cs.of("=")),
+            openAfter: "[",
+            closePre: "]",
+            closePost: "]",
+          })
+          .emit("str"),
+      ),
       lit('"', "str", { trans: g.push(dblStr) }),
       lit("(", "punct", { trans: g.push(arg) }),
       lit(")", "punct", { trans: g.pop(cmd) }),

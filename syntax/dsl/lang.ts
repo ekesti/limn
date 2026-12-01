@@ -232,13 +232,27 @@ export class GrammarBuilder {
       readonly escLits?: readonly string[];
       readonly bareDollarIdent?: boolean;
       readonly backslashEscapes?: boolean;
+      readonly backslashSkip?: boolean;
       readonly popFallback?: ModeTarget;
       readonly extraRules?: readonly SyntaxRule[];
     },
   ): ModeBuilder {
     const items: SyntaxRule[] = [];
     if (opts.escLits?.length) items.push(lit(opts.escLits, "esc"));
-    items.push(lit(opts.close, "str", { trans: trans.pop(opts.popFallback) }));
+    if (
+      opts.close.length === 3 &&
+      opts.close[0] === opts.close[1] &&
+      opts.close[0] === opts.close[2]
+    ) {
+      const q = opts.close[0]!;
+      items.push(
+        rule(p.seq(opts.close, p.opt(q), p.opt(q)).emit("str"), {
+          trans: trans.pop(opts.popFallback),
+        }),
+      );
+    } else {
+      items.push(lit(opts.close, "str", { trans: trans.pop(opts.popFallback) }));
+    }
     if (opts.exprOpener) {
       items.push(
         lit(opts.exprOpener, "kwd", {
@@ -248,6 +262,7 @@ export class GrammarBuilder {
     }
     if (opts.bareDollarIdent) items.push(sigilIdent("$", { emit: "var" }));
     if (opts.backslashEscapes) items.push(rule(p.escape().emit("esc")));
+    if (opts.backslashSkip) items.push(nextRune("\\", "str"));
     if (opts.extraRules?.length) items.push(...opts.extraRules);
     return this.mode(name)
       .defaultKind("str")

@@ -250,5 +250,92 @@
         "kind": "plain"
       }
     ]
+  },
+  {
+    "name": "erlang-based-int-and-record",
+    "lang": "erlang",
+    "src": "X = 16#FF, R = #rec{a = 1}.\n",
+    "tokens": [
+      {
+        "start": 0,
+        "end": 2,
+        "kind": "plain"
+      },
+      {
+        "start": 2,
+        "end": 3,
+        "kind": "oper"
+      },
+      {
+        "start": 3,
+        "end": 4,
+        "kind": "plain"
+      },
+      {
+        "start": 4,
+        "end": 9,
+        "kind": "num"
+      },
+      {
+        "start": 9,
+        "end": 10,
+        "kind": "punct"
+      },
+      {
+        "start": 10,
+        "end": 13,
+        "kind": "plain"
+      },
+      {
+        "start": 13,
+        "end": 14,
+        "kind": "oper"
+      },
+      {
+        "start": 14,
+        "end": 15,
+        "kind": "plain"
+      },
+      {
+        "start": 15,
+        "end": 19,
+        "kind": "type"
+      },
+      {
+        "start": 19,
+        "end": 20,
+        "kind": "punct"
+      },
+      {
+        "start": 20,
+        "end": 22,
+        "kind": "plain"
+      },
+      {
+        "start": 22,
+        "end": 23,
+        "kind": "oper"
+      },
+      {
+        "start": 23,
+        "end": 24,
+        "kind": "plain"
+      },
+      {
+        "start": 24,
+        "end": 25,
+        "kind": "num"
+      },
+      {
+        "start": 25,
+        "end": 27,
+        "kind": "punct"
+      },
+      {
+        "start": 27,
+        "end": 28,
+        "kind": "plain"
+      }
+    ]
   }
 ]

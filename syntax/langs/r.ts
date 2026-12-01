@@ -1,10 +1,34 @@
-import { codeLang, cs, p, rule } from "../dsl/index.ts";
+import { codeLang, cs, p, rule, string } from "../dsl/index.ts";
 
 export default codeLang({
   name: "r",
   group: "scripting",
   extensions: ["r"],
   rules: [
+    // R 4.0+ raw strings: r"(...)", r"---(...)---", R'[...]', r"{...}"
+    ...(
+      [
+        ["(", ")"],
+        ["[", "]"],
+        ["{", "}"],
+      ] as const
+    ).flatMap(([openB, closeB]) =>
+      (['"', "'"] as const).map((q) =>
+        rule(
+          p
+            .delimited({
+              open: p.choice(`r${q}`, `R${q}`),
+              capture: p.span(cs.of("-")),
+              openAfter: openB,
+              closePre: closeB,
+              closePost: q,
+            })
+            .emit("str"),
+        ),
+      ),
+    ),
+    // Backtick-quoted non-syntactic identifiers (`a b`, `if`)
+    string("`", { escape: "backslash-skip", emit: "plain" }),
     // Infix operators (%in%, %>%, %*%, %%, %/%)
     rule(p.seq("%", p.span(cs.not("%\n"), { min: 1 }), "%").emit("oper")),
   ],

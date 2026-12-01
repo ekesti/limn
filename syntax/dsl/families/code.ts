@@ -367,6 +367,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
             exprMode: open ? interpExprMode : undefined,
             bareDollarIdent: bareDollar,
             backslashEscapes: esc === "backslash",
+            backslashSkip: esc === "backslash-skip",
             escLits: escLits.length > 0 ? escLits : undefined,
             extraRules,
           });

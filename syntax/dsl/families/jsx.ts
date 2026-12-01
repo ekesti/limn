@@ -1,8 +1,10 @@
 import { cs } from "../charset.ts";
 import {
+  blockComment,
   delimEmbed,
   type GrammarBuilder,
   ident,
+  lineComment,
   lit,
   type ModeRef,
   string,
@@ -29,6 +31,7 @@ export function addJsxModes(
   g: GrammarBuilder,
   langName: string,
   typed = false,
+  typeName?: ModeRef,
 ): JsxModes {
   const jsxCloseTag = g.mode("jsxCloseTag");
   const jsxCloseEnd = g.mode("jsxCloseEnd");
@@ -74,10 +77,18 @@ export function addJsxModes(
   );
 
   jsxAttrs.skipSpaces().rules(
+    lineComment("//"),
+    blockComment("/*", "*/"),
     lit("/>", "punct", { trans: g.pop() }),
     lit(">", "punct", { trans: g.to(jsxBody) }),
     ...(typed
       ? [
+          // Rescue TSX generic arrow functions (<T,>, <T = X>, <T extends Foo>) from jsxAttrs.
+          lit(",", "punct", { trans: g.pop() }),
+          lit("=", "oper", { trans: g.pop() }),
+          ...(typeName
+            ? [lit("extends", "kwd", { requireSpaceAfter: true, trans: g.to(typeName) })]
+            : []),
           delimEmbed({
             open: "<",
             close: ">",
@@ -112,8 +123,8 @@ export function addJsxModes(
     .skipSpaces()
     .onDefault(g.toReconsume(jsxAttrs))
     .rules(
-      string('"', { escape: "backslash-skip", multiline: true, trans: g.to(jsxAttrs) }),
-      string("'", { escape: "backslash-skip", multiline: true, trans: g.to(jsxAttrs) }),
+      string('"', { escape: "none", multiline: true, trans: g.to(jsxAttrs) }),
+      string("'", { escape: "none", multiline: true, trans: g.to(jsxAttrs) }),
       jsxBraceEmbed(langName, g.to(jsxAttrs)),
     );
 

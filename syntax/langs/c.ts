@@ -16,6 +16,8 @@ export default codeLang({
   },
   comments: { line: "//", block: ["/*", "*/"] },
   strings: [
+    { quote: '"', prefix: ["u8", "u", "U", "L"], escape: "backslash" },
+    { quote: "'", prefix: ["u8", "u", "U", "L"], escape: "backslash" },
     { quote: '"', escape: "backslash" },
     { quote: "'", escape: "backslash" },
   ],

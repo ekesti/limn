@@ -17,7 +17,7 @@ export default defineLang(
     const cmdWord = p.span(cs.identCont, { min: 1 });
     const restOfContLine = p.repeat(
       p.choice(
-        p.seq("\\", "\n"),
+        p.seq("\\", p.opt("\r"), "\n"),
         p.span(cs.not("\\\n"), { min: 1 }),
         "\\",
       ),
@@ -28,7 +28,7 @@ export default defineLang(
           p.notLook("\n"),
           p.span(cs.ws),
           p.choice(
-            p.seq("#", restOfContLine).emit("cmnt", { todo: true }),
+            p.seq("#", p.span(cs.not("\n"))).emit("cmnt", { todo: true }),
             p.seq(
               p.seq(p.litFold("from"), p.notLook(p.char(cs.identCont))).emit("kwd"),
               p.span(cs.ws),
@@ -44,7 +44,7 @@ export default defineLang(
                             p.spaceOrEof(),
                           ),
                         ),
-                        p.choice(p.seq("\\", "\n"), p.char(cs.not("\n#"))),
+                        p.choice(p.seq("\\", p.opt("\r"), "\n"), p.char(cs.not("\n#"))),
                       ),
                       1,
                     )
@@ -58,7 +58,7 @@ export default defineLang(
                     ),
                   ),
                   p.span(cs.ws),
-                  p.opt(p.seq("#", restOfContLine).emit("cmnt", { todo: true })),
+                  p.opt(p.seq("#", p.span(cs.not("\n"))).emit("cmnt", { todo: true })),
                   restOfContLine,
                 ),
                 restOfContLine.embed("bash-args"),

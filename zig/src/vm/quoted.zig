@@ -179,24 +179,32 @@ fn scanTripleQuoted(
     e: *Emitter,
 ) usize {
     const n = src.len;
+    const c0 = close_delim[0];
+    const clen = close_delim.len;
     if (esc_mode == qesc_none) {
-        const end = if (std.mem.indexOf(u8, src[body_pos..], close_delim)) |idx|
-            body_pos + idx + close_delim.len
+        var end: usize = if (std.mem.indexOf(u8, src[body_pos..], close_delim)) |idx|
+            body_pos + idx + clen
         else
             n;
+        var extra: usize = 0;
+        while (extra < 2 and end < n and src[end] == c0) : (extra += 1) {
+            end += 1;
+        }
         e.emit(start, end, kind);
         return end;
     }
 
     const emit_esc = esc_mode == qesc_backslash;
-    const c0 = close_delim[0];
-    const clen = close_delim.len;
     var seg_start = start;
     var i = body_pos;
     while (i < n) {
         const c = src[i];
         if (c == c0 and std.mem.startsWith(u8, src[i..], close_delim)) {
-            const end = i + clen;
+            var end = i + clen;
+            var extra: usize = 0;
+            while (extra < 2 and end < n and src[end] == c0) : (extra += 1) {
+                end += 1;
+            }
             e.emit(seg_start, end, kind);
             return end;
         }

@@ -12,12 +12,15 @@ import {
 } from "../dsl/index.ts";
 
 const tomlVals = words({ const: "true false", num: "inf nan" });
-const TOML_KEY_START = cs.identStart.union(cs.digit);
+const TOML_KEY_START = cs.identStart.union(cs.digit, "-");
 const TOML_NUM_CONT = cs.hex.union("._-:TZ+xob");
 
 const tomlNumberRule = rule(
   p
-    .seq(p.opt(p.char(cs.of("+-"))), p.char(cs.digit), p.span(TOML_NUM_CONT))
+    .choice(
+      p.seq(p.opt(p.char(cs.of("+-"))), p.char(cs.digit), p.span(TOML_NUM_CONT)),
+      p.seq(p.char(cs.of("+-")), p.choice("inf", "nan"), p.notLook(p.char(cs.hyphenIdent))),
+    )
     .emit("num"),
 );
 

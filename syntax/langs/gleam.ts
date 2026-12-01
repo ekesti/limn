@@ -7,7 +7,7 @@ export default codeLang({
   words: {
     keywords:
       "as assert case const echo else fn if import let opaque panic pub todo type use",
-    types: "BitArray Bool Float Int List Nil Option Result String UtfCodepoint",
+    types: "BitArray Bool Float Int List Option Result String UtfCodepoint",
     constants: "True False Ok Error Some None Nil",
     typeAfter: "type",
     typeAfterArrow: true,

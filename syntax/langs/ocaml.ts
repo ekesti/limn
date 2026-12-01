@@ -1,4 +1,4 @@
-import { charLiteral, codeLang, cs, lit, sigilIdent } from "../dsl/index.ts";
+import { charLiteral, codeLang, cs, lit, p, rule, sigilIdent } from "../dsl/index.ts";
 
 export default codeLang({
   name: "ocaml",
@@ -18,6 +18,18 @@ export default codeLang({
   comments: { block: ["(*", "*)"], nested: true },
   strings: [{ quote: '"', multiline: true, escape: "backslash" }],
   rules: [
+    // OCaml quoted strings ({|...|}, {tag|...|tag})
+    rule(
+      p
+        .delimited({
+          open: "{",
+          capture: p.span(cs.lower.union("_")),
+          openAfter: "|",
+          closePre: "|",
+          closePost: "}",
+        })
+        .emit("str"),
+    ),
     // OCaml attributes ([@inline], [@@deriving], [@@@warning]) and PPX extensions ([%test], [%%ext])
     sigilIdent("@@@", { cont: cs.identCont.union("."), prevIn: cs.of("["), emit: "var" }),
     sigilIdent("@@", { cont: cs.identCont.union("."), prevIn: cs.of("["), emit: "var" }),

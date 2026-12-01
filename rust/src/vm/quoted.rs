@@ -202,23 +202,33 @@ fn scan_triple_quoted(
 ) -> usize {
     let src = src_str.as_bytes();
     let n = src.len();
+    let c0 = close_delim[0];
+    let clen = close_delim.len();
     if esc_mode == Q_ESC_NONE {
-        let end = find_bytes(&src[body_pos..], close_delim)
-            .map(|idx| body_pos + idx + close_delim.len())
+        let mut end = find_bytes(&src[body_pos..], close_delim)
+            .map(|idx| body_pos + idx + clen)
             .unwrap_or(n);
+        let mut extra = 0;
+        while extra < 2 && end < n && src[end] == c0 {
+            end += 1;
+            extra += 1;
+        }
         e.emit(start, end, kind);
         return end;
     }
 
     let escapes = esc_mode == Q_ESC_BACKSLASH;
-    let c0 = close_delim[0];
-    let clen = close_delim.len();
     let mut seg_start = start;
     let mut i = body_pos;
     while i < n {
         let c = src[i];
         if c == c0 && src[i..].starts_with(close_delim) {
-            let end = i + clen;
+            let mut end = i + clen;
+            let mut extra = 0;
+            while extra < 2 && end < n && src[end] == c0 {
+                end += 1;
+                extra += 1;
+            }
             e.emit(seg_start, end, kind);
             return end;
         }

@@ -1,4 +1,6 @@
-import { bracketAttr, codeLang, cs, lit } from "../dsl/index.ts";
+import { bracketAttr, codeLang, cs, lit, p, rule } from "../dsl/index.ts";
+
+const phpHeredocDelim = p.seq(p.char(cs.identStart), p.span(cs.identCont));
 
 export default codeLang({
   name: "php",
@@ -7,6 +9,27 @@ export default codeLang({
   rules: (g, ctx) => [
     bracketAttr(g, ctx, ["#["]),
     lit(["<?php", "<?=", "?>"], "kwd"),
+    // PHP nowdoc (<<<'NOW' ... NOW) and heredoc (<<<EOT / <<<"EOT" ... EOT)
+    rule(
+      p
+        .delimited({
+          open: p.seq("<<<", p.span(cs.ws), "'"),
+          capture: phpHeredocDelim,
+          openAfter: p.seq("'", p.span(cs.ws), p.look(p.seq(p.opt("\r"), "\n"))),
+          closePre: "\n",
+        })
+        .emit("str"),
+    ),
+    rule(
+      p
+        .delimited({
+          open: p.seq("<<<", p.span(cs.ws), p.opt('"')),
+          capture: phpHeredocDelim,
+          openAfter: p.seq(p.opt('"'), p.span(cs.ws), p.look(p.seq(p.opt("\r"), "\n"))),
+          closePre: "\n",
+        })
+        .emit("str"),
+    ),
   ],
   words: {
     keywords:

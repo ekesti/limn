@@ -1,4 +1,4 @@
-import { charLiteral, codeLang, cs, lit, sigilIdent } from "../dsl/index.ts";
+import { charLiteral, codeLang, cs, hexFloat, lit, sigilIdent } from "../dsl/index.ts";
 
 const jlInterp = { open: "$(", bareDollar: true } as const;
 
@@ -8,6 +8,7 @@ export default codeLang({
   group: "scripting",
   extensions: ["jl"],
   rules: [
+    hexFloat({ sep: "_" }),
     // Character literal ('a', '\n') without swallowing matrix transpose A'
     charLiteral({ prevNot: cs.identCont.union(")]}") }),
     // Symbol (:foo)

@@ -164,24 +164,30 @@ func scanQuotedSkip(src string, pos, scanStart int, q byte, multiline bool, emit
 
 func scanTripleQuoted(src string, start, bodyPos int, closeDelim string, escMode uint8, kind limn.TokenKind, e *limn.Emitter) int {
 	n := len(src)
+	c0 := closeDelim[0]
+	clen := len(closeDelim)
 	if escMode == qEscNone {
 		end := n
 		if idx := strings.Index(src[bodyPos:], closeDelim); idx >= 0 {
-			end = bodyPos + idx + len(closeDelim)
+			end = bodyPos + idx + clen
+			for extra := 0; extra < 2 && end < n && src[end] == c0; extra++ {
+				end++
+			}
 		}
 		e.Emit(start, end, kind)
 		return end
 	}
 
 	escapes := escMode == qEscBackslash
-	c0 := closeDelim[0]
-	clen := len(closeDelim)
 	segStart := start
 	i := bodyPos
 	for i < n {
 		c := src[i]
 		if c == c0 && strings.HasPrefix(src[i:], closeDelim) {
 			end := i + clen
+			for extra := 0; extra < 2 && end < n && src[end] == c0; extra++ {
+				end++
+			}
 			e.Emit(segStart, end, kind)
 			return end
 		}

@@ -99,6 +99,9 @@ func scanNumSuffix(src string, pos int) int {
 		if (ch == 'i' || ch == 'u') && pos+5 <= n && src[pos+1:pos+5] == "size" && (pos+5 == n || !isIdentCont(src[pos+5])) {
 			return pos + 5
 		}
+		if (ch == 'j' || ch == 'J' || ch == 'h') && (pos+1 == n || !isIdentCont(src[pos+1])) {
+			return pos + 1
+		}
 		if ch == 'n' || ch == 'i' || ch == 'u' || ch == 'f' || ch == 'l' || ch == 'L' {
 			pos++
 			for pos < n && isDigit(src[pos]) {

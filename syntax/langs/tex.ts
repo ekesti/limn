@@ -36,10 +36,14 @@ export default defineLang(
     const text = g.mode("text");
     const mathInline = g.mode("mathInline");
     const mathDisplay = g.mode("mathDisplay");
+    const mathParen = g.mode("mathParen");
+    const mathBracket = g.mode("mathBracket");
 
     text.rules(
       lineComment("%"),
       sigil("\\", { start: cs.alpha, cont: cs.alpha, emit: "func", table: texTable }),
+      lit("\\[", "kwd", { trans: g.push(mathBracket) }),
+      lit("\\(", "kwd", { trans: g.push(mathParen) }),
       nextRune("\\", "esc"),
       lit("$$", "kwd", { trans: g.push(mathDisplay) }),
       lit("$", "kwd", { trans: g.push(mathInline) }),
@@ -53,5 +57,11 @@ export default defineLang(
       .rules(lit("$", "kwd", { trans: g.pop(text) }), ...texMathShared);
 
     mathDisplay.rules(lit("$$", "kwd", { trans: g.pop(text) }), ...texMathShared);
+
+    mathParen
+      .onNewline(g.pop(text))
+      .rules(lit("\\)", "kwd", { trans: g.pop(text) }), ...texMathShared);
+
+    mathBracket.rules(lit("\\]", "kwd", { trans: g.pop(text) }), ...texMathShared);
   },
 );

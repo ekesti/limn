@@ -8,7 +8,7 @@ const httpBodyPat = p.seq(
       p.span(cs.any).embedLookup("json"),
     ),
     p.seq(
-      p.look(p.seq(p.span(cs.allWs), p.choice("<!DOCTYPE", "<html"))),
+      p.look(p.seq(p.span(cs.allWs), p.choice(p.litFold("<!doctype"), p.litFold("<html")))),
       p.span(cs.any).embedLookup("html"),
     ),
     p.seq(

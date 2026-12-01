@@ -222,15 +222,18 @@ function buildBashSpec(opts: {
           lit([";", "{"], "punct", { trans: g.to(cmd) }),
           lit("[", "punct", { trans: g.to(isCmd ? argInTest : arg) }),
           lit(["]", ")", "}"], "punct", { trans: g.to(arg) }),
+          ...(isCmd
+            ? [lit("((", "kwd", { trans: g.push(arith, { returnTo: arg }) })]
+            : []),
           lit("(", "punct", { trans: isCmd ? undefined : g.to(arg) }),
           rule(
             p.seq(
               p.span(cs.digit, { min: 1 }).emit("num"),
               p.notLook(p.char(cs.identCont)),
             ),
-            { prevIn: cs.of(" \t="), trans: toArg },
+            { prevIn: cs.of(" \t=("), trans: toArg },
           ),
-          ident({ start: cs.digit, cont: cs.digit, prevIn: cs.of(" \t=") }),
+          ident({ start: cs.digit, cont: cs.digit, prevIn: cs.of(" \t=(") }),
         );
 
         if (isCmd) {

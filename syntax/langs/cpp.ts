@@ -27,7 +27,7 @@ export default codeLang({
     rule(
       p
         .delimited({
-          open: 'R"',
+          open: p.choice('u8R"', 'uR"', 'UR"', 'LR"', 'R"'),
           capture: p.span(cs.not(" \t\n\r\\()"), { max: 16 }),
           openAfter: "(",
           closePre: ")",
@@ -48,6 +48,8 @@ export default codeLang({
   },
   comments: { line: "//", block: ["/*", "*/"] },
   strings: [
+    { quote: '"', prefix: ["u8", "u", "U", "L"], escape: "backslash" },
+    { quote: "'", prefix: ["u8", "u", "U", "L"], escape: "backslash" },
     { quote: '"', escape: "backslash" },
     { quote: "'", escape: "backslash" },
   ],

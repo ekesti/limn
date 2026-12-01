@@ -27,10 +27,11 @@ import {
 } from "./js-patterns.ts";
 import { addJsxModes, JSX_TAG_START } from "./jsx.ts";
 
-const JS_KEYWORDS =
-  "as async await break case catch class const continue debugger default delete do else enum export extends finally for from function get if import in instanceof let new of return set static super switch this throw try typeof var void while with yield";
+const JS_COMMON_KEYWORDS =
+  "as async await break case catch class const continue debugger default delete do else enum export extends finally for from function get if import in instanceof let new of return set static super switch this throw try typeof var while with yield";
+const JS_KEYWORDS = JS_COMMON_KEYWORDS + " void";
 const TS_KEYWORDS =
-  JS_KEYWORDS +
+  JS_COMMON_KEYWORDS +
   " abstract asserts declare implements infer interface is keyof module namespace override private protected public readonly satisfies type using";
 const TS_TYPES =
   "any bigint boolean never number object string symbol unknown void";
@@ -160,7 +161,7 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
         backslashEscapes: true,
       });
 
-      const jsxModes = jsx ? addJsxModes(g, name, typed) : undefined;
+      const jsxModes = jsx ? addJsxModes(g, name, typed, typeName) : undefined;
 
       for (const mi of JS_CODE_MODES) {
         const cur = modeOf(mi.name);

@@ -1,4 +1,4 @@
-import { codeLang, cs, lit, p, rule } from "../dsl/index.ts";
+import { codeLang, cs, lit, p, rule, string } from "../dsl/index.ts";
 
 export default codeLang({
   name: "sql",
@@ -6,6 +6,8 @@ export default codeLang({
   group: "clike",
   extensions: ["sql"],
   rules: [
+    // MySQL / BigQuery backtick-quoted identifiers (`select`, `user`)
+    string("`", { escape: "doubled", emit: "plain" }),
     // PostgreSQL JSONB path operators (#>, #>>) must not trigger MySQL # comments.
     lit(["#>>", "#>"], "oper"),
     // PostgreSQL dollar-quoted strings ($$...$$, $tag$...$tag$)

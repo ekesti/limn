@@ -40,6 +40,30 @@ export default regexCodeLang({
       escLits: ["\\'", "\\\\"],
     });
 
+    const perlEsc = p.seq("\\", p.anyUtf8());
+    const perlFlat = (d: string) => p.repeat(p.choice(perlEsc, p.char(cs.not(d + "\n"))));
+    const perlQuoteBody = p.choice(
+      p.seq("(", p.balanced("(", ")", { skip: perlEsc })),
+      p.seq("[", p.balanced("[", "]", { skip: perlEsc })),
+      p.seq("{", p.balanced("{", "}", { skip: perlEsc })),
+      p.seq("<", p.balanced("<", ">", { skip: perlEsc })),
+      ...["/", "|", "!", "#"].map((d) => p.seq(d, perlFlat(d), d)),
+    );
+    const perlSubstBody = p.choice(
+      ...["/", "|", "!", "#"].map((d) => p.seq(d, perlFlat(d), d, perlFlat(d), d)),
+      p.seq(
+        "{",
+        p.balanced("{", "}", { skip: perlEsc }),
+        p.span(cs.ws),
+        "{",
+        p.balanced("{", "}", { skip: perlEsc }),
+      ),
+    );
+    const perlMatchBody = p.choice(
+      ...["/", "|", "!", "#"].map((d) => p.seq(d, perlFlat(d), d)),
+      p.seq("{", p.balanced("{", "}", { skip: perlEsc })),
+    );
+
     return ({ toExpr, toVal, valRetMode }) => [
       // POD documentation block (=pod / =head1 ... =cut)
       rule(
@@ -52,6 +76,21 @@ export default regexCodeLang({
           )
           .emit("cmnt"),
         { atLineStart: true, trans: toVal },
+      ),
+      // Substitution / transliteration (s///, tr///, y///) and quote-like operators (q, qq, qw, qx, qr, m)
+      rule(
+        p.seq(p.choice("tr", "s", "y"), perlSubstBody, p.span(cs.of("msixpodualngcer"))).emit("str"),
+        { prevNot: cs.identCont.union(">"), trans: toVal },
+      ),
+      rule(
+        p
+          .seq(p.choice("qq", "qw", "qx", "qr", "q"), perlQuoteBody, p.span(cs.of("msixpodualngc")))
+          .emit("str"),
+        { prevNot: cs.identCont.union(">"), trans: toVal },
+      ),
+      rule(
+        p.seq("m", perlMatchBody, p.span(cs.of("msixpodualngc"))).emit("str"),
+        { prevNot: cs.identCont.union(">"), trans: toVal },
       ),
       lit('"', "str", { trans: g.push(dblStr, { returnTo: valRetMode }) }),
       lit("'", "str", { trans: g.push(singleStr, { returnTo: valRetMode }) }),
