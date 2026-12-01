@@ -208,11 +208,17 @@ function buildBashSpec(opts: {
           sigil("-", {
             start: cs.identStart.union("-"),
             cont: cs.hyphenIdent,
-            prevIn: cs.ws,
+            prevIn: cs.ws.union("|("),
             emit: "prop",
             trans: toArg,
           }),
           lit("-", "oper", { nextIn: BASH_FLAG_START }),
+          ...(makeMode
+            ? []
+            : [
+                delimEmbed({ open: "<(", close: ")", direct: "bash", trans: toArg }),
+                delimEmbed({ open: ">(", close: ")", direct: "bash", trans: toArg }),
+              ]),
           sigil("|", { cont: BASH_OPER_CONT, emit: "oper", trans: isInTest ? undefined : g.to(cmd) }),
           sigil("&", { cont: BASH_OPER_CONT, emit: "oper", trans: isInTest ? undefined : g.to(cmd) }),
           sigil(">", { cont: BASH_OPER_CONT, emit: "oper", trans: toArg }),
@@ -221,7 +227,8 @@ function buildBashSpec(opts: {
           lit("=", "oper"),
           lit([";", "{"], "punct", { trans: g.to(cmd) }),
           lit("[", "punct", { trans: g.to(isCmd ? argInTest : arg) }),
-          lit(["]", ")", "}"], "punct", { trans: g.to(arg) }),
+          lit(")", "punct", { trans: g.to(cmd) }),
+          lit(["]", "}"], "punct", { trans: g.to(arg) }),
           ...(isCmd
             ? [lit("((", "kwd", { trans: g.push(arith, { returnTo: arg }) })]
             : []),

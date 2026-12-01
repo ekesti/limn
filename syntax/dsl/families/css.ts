@@ -86,6 +86,17 @@ export function stylesheetLang(
         ),
       );
 
+      const cssEscChar = p.seq("\\", p.char(cs.not("\n")));
+      const cssClassIdent = rule(
+        p
+          .seq(
+            ".",
+            p.choice(p.char(CSS_START), cssEscChar),
+            p.repeat(p.choice(p.span(CSS_CONT, { min: 1 }), cssEscChar)),
+          )
+          .emit("type"),
+      );
+
       const sharedTail: SyntaxRule[] = [
         lit(["(", ")", "[", "]", ",", ";", ":"], "punct"),
         lit(
@@ -105,13 +116,13 @@ export function stylesheetLang(
           { prevNot: cs.identCont },
         ),
         lit("!important", "kwd"),
-        prefixCss(".", { emit: "type" }),
+        cssClassIdent,
         cssCustomProp,
       ];
 
       root.skipSpaces().rules(
         ...sharedHead,
-        cssHashRule(false),
+        cssHashRule(isScss),
         lit("{", "punct", { trans: g.push(block) }),
         lit("}", "punct"),
         prefixCss("::", { emit: "kwd" }),
@@ -126,6 +137,8 @@ export function stylesheetLang(
         }),
       );
 
+      const cssBlockSelectorLook = p.seq(p.span(cs.not(";{}\n")), "{");
+
       block.skipSpaces().rules(
         ...sharedHead,
         cssHashRule(true),
@@ -133,11 +146,27 @@ export function stylesheetLang(
         lit("}", "punct", { trans: g.pop() }),
         prefixCss("::", { emit: "kwd" }),
         prefixCss(":", { emit: "kwd", prevNot: cs.identCont }),
+        rule(
+          p.seq(
+            p.seq(":", p.char(CSS_START), p.span(CSS_CONT)).emit("kwd"),
+            p.look(cssBlockSelectorLook),
+          ),
+        ),
         ...sharedTail,
         cssFuncCall,
         cssIdent({
           table: CSS_CONSTS,
-          checks: [{ when: "onFallback", match: ":", emit: "prop" }],
+          checks: [
+            {
+              when: "onFallback",
+              match: p.seq(
+                ":",
+                p.notLook(":"),
+                p.choice(p.char(cs.ws), p.notLook(cssBlockSelectorLook)),
+              ),
+              emit: "prop",
+            },
+          ],
         }),
       );
     },

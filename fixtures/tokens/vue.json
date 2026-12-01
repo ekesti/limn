@@ -56,7 +56,7 @@
       { "start": 141, "end": 143, "kind": "var" },
       { "start": 143, "end": 144, "kind": "punct" },
       { "start": 144, "end": 145, "kind": "plain" },
-      { "start": 145, "end": 149, "kind": "type" },
+      { "start": 145, "end": 149, "kind": "num" },
       { "start": 149, "end": 150, "kind": "punct" },
       { "start": 150, "end": 151, "kind": "plain" },
       { "start": 151, "end": 153, "kind": "type" },

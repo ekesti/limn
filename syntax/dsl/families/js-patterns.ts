@@ -19,6 +19,18 @@ const jsBalancedSkip: Pattern = p.choice(
   "=>",
 );
 
+const tsAngleSkip: Pattern = p.choice(
+  jsBalancedSkip,
+  p.seq(
+    "{",
+    p.balanced("{", "}", {
+      skip: jsBalancedSkip,
+      requireClose: true,
+      stop: cs.of("\n"),
+    }),
+  ),
+);
+
 // Declarative lookahead patterns (FIRST guard masks are inferred automatically).
 export const jsPropColonPat: Pattern = p.choice(
   p.seq(":", p.notLook(":")),
@@ -36,7 +48,7 @@ const jsRetTypeAtom: Pattern = p.choice(
   p.seq(
     "<",
     p.balanced("<", ">", {
-      skip: jsBalancedSkip,
+      skip: tsAngleSkip,
       requireClose: true,
       stop: cs.of("\n;{"),
     }),
@@ -63,7 +75,7 @@ const jsParenArrowPat: Pattern = p.seq(
 const jsGenericArrowPat: Pattern = p.seq(
   "<",
   p.balanced("<", ">", {
-    skip: jsBalancedSkip,
+    skip: tsAngleSkip,
     requireClose: true,
     stop: cs.of("\n;{"),
   }),
@@ -112,7 +124,7 @@ const tsGenericCallPat: Pattern = p.limit(
     "<",
     p.notLook(p.char(cs.of(" \t\r\n="))),
     p.balanced("<", ">", {
-      skip: jsBalancedSkip,
+      skip: tsAngleSkip,
       requireClose: true,
       stop: cs.of("\n;{}"),
     }),

@@ -103,5 +103,18 @@
       { "start": 44, "end": 54, "kind": "kwd" },
       { "start": 54, "end": 55, "kind": "plain" }
     ]
+  },
+  {
+    "name": "md-link-balanced-parens",
+    "lang": "md",
+    "src": "See [wiki](https://en.wikipedia.org/wiki/C_(programming_language)).\n",
+    "tokens": [
+      { "start": 0, "end": 4, "kind": "plain" },
+      { "start": 4, "end": 10, "kind": "func" },
+      { "start": 10, "end": 11, "kind": "punct" },
+      { "start": 11, "end": 65, "kind": "str" },
+      { "start": 65, "end": 66, "kind": "punct" },
+      { "start": 66, "end": 68, "kind": "plain" }
+    ]
   }
 ]

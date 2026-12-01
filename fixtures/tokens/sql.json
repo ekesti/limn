@@ -311,5 +311,38 @@
         "kind": "plain"
       }
     ]
+  },
+  {
+    "name": "sql-create-function",
+    "lang": "sql",
+    "src": "CREATE OR REPLACE FUNCTION add_one(x integer) RETURNS integer AS $$ BEGIN RETURN x + 1; END; $$ LANGUAGE plpgsql;\n",
+    "tokens": [
+      { "start": 0, "end": 6, "kind": "kwd" },
+      { "start": 6, "end": 7, "kind": "plain" },
+      { "start": 7, "end": 9, "kind": "kwd" },
+      { "start": 9, "end": 10, "kind": "plain" },
+      { "start": 10, "end": 17, "kind": "kwd" },
+      { "start": 17, "end": 18, "kind": "plain" },
+      { "start": 18, "end": 26, "kind": "kwd" },
+      { "start": 26, "end": 27, "kind": "plain" },
+      { "start": 27, "end": 34, "kind": "func" },
+      { "start": 34, "end": 35, "kind": "punct" },
+      { "start": 35, "end": 37, "kind": "plain" },
+      { "start": 37, "end": 44, "kind": "type" },
+      { "start": 44, "end": 45, "kind": "punct" },
+      { "start": 45, "end": 46, "kind": "plain" },
+      { "start": 46, "end": 53, "kind": "kwd" },
+      { "start": 53, "end": 54, "kind": "plain" },
+      { "start": 54, "end": 61, "kind": "type" },
+      { "start": 61, "end": 62, "kind": "plain" },
+      { "start": 62, "end": 64, "kind": "kwd" },
+      { "start": 64, "end": 65, "kind": "plain" },
+      { "start": 65, "end": 95, "kind": "str" },
+      { "start": 95, "end": 96, "kind": "plain" },
+      { "start": 96, "end": 104, "kind": "kwd" },
+      { "start": 104, "end": 112, "kind": "plain" },
+      { "start": 112, "end": 113, "kind": "punct" },
+      { "start": 113, "end": 114, "kind": "plain" }
+    ]
   }
 ]

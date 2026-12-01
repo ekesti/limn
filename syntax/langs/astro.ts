@@ -6,7 +6,7 @@ export default markupLang({
   embedTags: true,
   directives: ["client:", "set:", "is:"],
   extend: () => {
-    const brace = braceExprRules("ts");
+    const brace = braceExprRules("tsx");
     return {
       root: [frontmatterRule("ts"), ...(brace.root ?? [])],
       attrs: brace.attrs,

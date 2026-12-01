@@ -396,5 +396,29 @@
         "kind": "plain"
       }
     ]
+  },
+  {
+    "name": "py-raw-fstring-backslash-interp",
+    "lang": "py",
+    "src": "p = rf\"C:\\logs\\{name}\\out.txt\"\nq = rf\"say \\\"hi\\\" {x}\"\n",
+    "tokens": [
+      { "start": 0, "end": 2, "kind": "plain" },
+      { "start": 2, "end": 3, "kind": "oper" },
+      { "start": 3, "end": 4, "kind": "plain" },
+      { "start": 4, "end": 15, "kind": "str" },
+      { "start": 15, "end": 16, "kind": "kwd" },
+      { "start": 16, "end": 20, "kind": "plain" },
+      { "start": 20, "end": 21, "kind": "kwd" },
+      { "start": 21, "end": 30, "kind": "str" },
+      { "start": 30, "end": 33, "kind": "plain" },
+      { "start": 33, "end": 34, "kind": "oper" },
+      { "start": 34, "end": 35, "kind": "plain" },
+      { "start": 35, "end": 49, "kind": "str" },
+      { "start": 49, "end": 50, "kind": "kwd" },
+      { "start": 50, "end": 51, "kind": "plain" },
+      { "start": 51, "end": 52, "kind": "kwd" },
+      { "start": 52, "end": 53, "kind": "str" },
+      { "start": 53, "end": 54, "kind": "plain" }
+    ]
   }
 ]

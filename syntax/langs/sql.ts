@@ -26,7 +26,7 @@ export default codeLang({
   words: {
     foldCase: true,
     keywords:
-      "add all alter and any as asc begin between by case check column commit constraint create cross default delete desc distinct drop else end except exists explain foreign from full group having if in index inner insert intersect into is join key left like limit not nullif offset on or order outer primary recursive references returning right rollback select set table then to transaction truncate union unique update using values view when where with",
+      "add all alter and any as asc begin between by case check column commit constraint create cross declare default delete desc distinct drop else end except exists explain foreign from full function group having if in index inner insert intersect into is join key language left like limit not nullif offset on or order outer primary procedure recursive references replace return returning returns right rollback select set table then to transaction trigger truncate union unique update using values view when where with",
     types:
       "bigint binary bit blob boolean char clob date datetime decimal double float int integer json jsonb nchar numeric nvarchar real serial smallint text time timestamp uuid varbinary varchar",
     constants: "true false null",

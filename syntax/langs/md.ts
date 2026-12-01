@@ -173,8 +173,14 @@ export default defineLang(
           p.choice(
             p.seq(
               p.lit("(").emit("punct"),
-              p.span(cs.not(")\n")).emit("str"),
-              p.opt(p.lit(")").emit("punct")),
+              p.choice(
+                p.balanced("(", ")", {
+                  stop: cs.of("\n"),
+                  body: { emit: "str" },
+                  closeKind: "punct",
+                }),
+                p.span(cs.not(")\n")).emit("str"),
+              ),
             ),
             p.seq("[", p.span(cs.not("]\n")), "]").emit("type"),
           ),
