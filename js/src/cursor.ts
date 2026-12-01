@@ -1,13 +1,7 @@
 import type { Emitter } from "./engine.js";
 import { TokenKind } from "./token.js";
 
-/** Reports whether UTF-16 code unit c can start an ASCII or non-ASCII identifier. */
-export function isIdentStart(c: number): boolean {
-  return (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || c === 95 || c >= 0x80;
-}
-
-/** Reports whether UTF-16 code unit c can continue an ASCII or non-ASCII identifier. */
-export function isIdentCont(c: number): boolean {
+function isIdentCont(c: number): boolean {
   return (
     (c >= 97 && c <= 122) ||
     (c >= 65 && c <= 90) ||
@@ -22,8 +16,7 @@ export function isDigit(c: number): boolean {
   return c >= 48 && c <= 57;
 }
 
-/** Reports whether code unit c is an ASCII hexadecimal digit. */
-export function isHexDigit(c: number): boolean {
+function isHexDigit(c: number): boolean {
   return (c >= 48 && c <= 57) || (c >= 97 && c <= 102) || (c >= 65 && c <= 70);
 }
 
@@ -37,48 +30,7 @@ export class Cursor {
     this.pos = pos;
   }
 
-  eof(): boolean {
-    return this.pos >= this.src.length;
-  }
-
-  peek(): number {
-    if (this.pos >= this.src.length) {
-      return 0;
-    }
-    return this.src.charCodeAt(this.pos);
-  }
-
-  hasPrefix(prefix: string): boolean {
-    return this.src.startsWith(prefix, this.pos);
-  }
-
-  skipWhitespace(): void {
-    const s = this.src;
-    const n = s.length;
-    while (this.pos < n) {
-      const ch = s.charCodeAt(this.pos);
-      if (ch === 32 || ch === 9 || ch === 10 || ch === 13) {
-        this.pos++;
-      } else {
-        return;
-      }
-    }
-  }
-
-  scanUntil(delim: string): boolean {
-    if (this.pos >= this.src.length) {
-      return false;
-    }
-    const idx = this.src.indexOf(delim, this.pos);
-    if (idx >= 0) {
-      this.pos = idx + delim.length;
-      return true;
-    }
-    this.pos = this.src.length;
-    return false;
-  }
-
-  scanUntilByte(code: number): boolean {
+  private scanUntilByte(code: number): boolean {
     const s = this.src;
     const n = s.length;
     for (let i = this.pos; i < n; i++) {
@@ -91,7 +43,7 @@ export class Cursor {
     return false;
   }
 
-  scanQuoted(quoteCode: number, multiline: boolean, raw: boolean): void {
+  private scanQuoted(quoteCode: number, multiline: boolean, raw: boolean): void {
     const s = this.src;
     const n = s.length;
     if (this.pos >= n || s.charCodeAt(this.pos) !== quoteCode) {

@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"github.com/ekesti/limn"
-	"github.com/ekesti/limn/cursor"
 )
 
 const (
@@ -189,7 +188,7 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 							}
 						}
 					} else if act.flags&actFlagTodo != 0 {
-						cursor.EmitCommentWithTodo(src, a, b, e)
+						emitCommentWithTodo(src, a, b, e)
 					} else if act.kind != limn.Plain {
 						e.Emit(a, b, act.kind)
 					}
@@ -373,7 +372,7 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 					goto doFail
 				}
 			}
-			k := cm.tables[tIdx].Lookup(src[la:lb])
+			k := cm.tables[tIdx].lookup(src[la:lb])
 			if k == limn.Plain {
 				if flags&2 != 0 {
 					goto doFail
@@ -443,9 +442,9 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 				marks[innerSlot] = cur - 1
 				marks[outerSlot] = cur
 			} else {
-				c := cursor.Cursor{Src: src[:limit], Pos: cur}
-				closed := c.ScanBalanced(openB, closeB, flags&1 != 0)
-				cur = c.Pos
+				c := scanCursor{src: src[:limit], pos: cur}
+				closed := c.scanBalanced(openB, closeB, flags&1 != 0)
+				cur = c.pos
 				if closed {
 					marks[innerSlot] = cur - 1
 				} else {
@@ -752,16 +751,16 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			a := marks[code[pc+1]]
 			b := marks[code[pc+2]]
 			pc += 3
-			if cm.tables[tIdx].Lookup(src[a:b]) == limn.Plain {
+			if cm.tables[tIdx].lookup(src[a:b]) == limn.Plain {
 				goto doFail
 			}
 			continue
 
 		case patOpStdNum:
-			if cur >= limit || (!cursor.IsDigit(src[cur]) && (src[cur] != '.' || cur+1 >= limit || !cursor.IsDigit(src[cur+1]))) {
+			if cur >= limit || (!isDigit(src[cur]) && (src[cur] != '.' || cur+1 >= limit || !isDigit(src[cur+1]))) {
 				goto doFail
 			}
-			end := cursor.ScanNumber(src, cur)
+			end := scanNumber(src, cur)
 			if end > limit {
 				end = limit
 			}
@@ -776,7 +775,7 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			if cur >= limit {
 				goto doFail
 			}
-			end := cursor.ScanEscape(src, cur)
+			end := scanEscape(src, cur)
 			if end > limit {
 				end = limit
 			}

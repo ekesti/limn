@@ -1,30 +1,6 @@
 const std = @import("std");
 const limn = @import("limn");
 
-test "wordtable comptime and runtime" {
-    const wt_ct = comptime limn.WordTable.initComptime(true, &.{
-        .{ .kind = .keyword, .words = "SELECT FROM WHERE" },
-        .{ .kind = .constant, .words = "TRUE FALSE" },
-    });
-    try std.testing.expect(!wt_ct.isEmpty());
-    try std.testing.expectEqual(limn.TokenKind.keyword, wt_ct.lookup("select"));
-    try std.testing.expectEqual(limn.TokenKind.keyword, wt_ct.lookup("From"));
-    try std.testing.expectEqual(limn.TokenKind.constant, wt_ct.lookup("true"));
-    try std.testing.expectEqual(limn.TokenKind.plain, wt_ct.lookup("missing"));
-    try std.testing.expectEqual(limn.TokenKind.plain, wt_ct.lookup(""));
-
-    const alloc = std.testing.allocator;
-    const wt_rt = try limn.WordTable.init(alloc, false, &.{
-        .{ .kind = .type, .words = "int str" },
-    });
-    defer wt_rt.deinit();
-    try std.testing.expectEqual(limn.TokenKind.type, wt_rt.lookup("int"));
-    try std.testing.expectEqual(limn.TokenKind.plain, wt_rt.lookup("INT"));
-    try std.testing.expectEqual(limn.TokenKind.plain, wt_rt.lookup("bool"));
-
-    try std.testing.expect(limn.WordTable.empty.isEmpty());
-}
-
 fn scanCustomInner(src: []const u8, e: *limn.Emitter) void {
     if (src.len > 0) e.emit(0, src.len, .number);
 }

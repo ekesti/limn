@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"github.com/ekesti/limn"
-	"github.com/ekesti/limn/cursor"
 )
 
 func execQuoted(src string, pos int, r *vmRule, e *limn.Emitter) (int, vmTrans, bool) {
@@ -126,7 +125,7 @@ func scanQuotedEscTail(src string, start, escPos int, q byte, multiline bool, ki
 			if j > segStart {
 				e.Emit(segStart, j, kind)
 			}
-			escEnd := cursor.ScanEscape(src, j)
+			escEnd := scanEscape(src, j)
 			e.Emit(j, escEnd, limn.Escape)
 			j = escEnd
 			segStart = j
@@ -156,7 +155,7 @@ func scanQuotedNonRaw(src string, pos, scanStart int, q byte, multiline, escapes
 		if c == '\\' && i+1 < n {
 			if escapes {
 				hasEsc = true
-				i = cursor.ScanEscape(src, i)
+				i = scanEscape(src, i)
 			} else {
 				i += 2
 			}
@@ -183,7 +182,7 @@ func scanQuotedNonRaw(src string, pos, scanStart int, q byte, multiline, escapes
 			if j > segStart {
 				e.Emit(segStart, j, kind)
 			}
-			escEnd := cursor.ScanEscape(src, j)
+			escEnd := scanEscape(src, j)
 			e.Emit(j, escEnd, limn.Escape)
 			j = escEnd
 			segStart = j
@@ -233,7 +232,7 @@ func scanTripleQuoted(src string, start, bodyPos int, closeDelim string, escMode
 				if i > segStart {
 					e.Emit(segStart, i, kind)
 				}
-				escEnd := cursor.ScanEscape(src, i)
+				escEnd := scanEscape(src, i)
 				e.Emit(i, escEnd, limn.Escape)
 				i = escEnd
 				segStart = i

@@ -16,4 +16,3 @@ export {
   splitLines,
   type Token,
 } from "./token.js";
-export { WordTable, type WordGroup } from "./wordtable.js";

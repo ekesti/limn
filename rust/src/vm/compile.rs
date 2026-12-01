@@ -9,7 +9,8 @@ use super::{
     VMWordCheck, VMWordTrans, WF_BANG_MACRO, WF_CALL_PAREN, WF_HAS_FALLBACK, WF_HAS_KWD_TRANS,
     WF_HAS_WORD_TRANS, has_bit, make_bit_mask, token_kind, wt_tag,
 };
-use crate::{Grammar, TokenKind, WordGroup, WordTable};
+use crate::wordtable::{WordGroup, WordTable};
+use crate::{Grammar, TokenKind};
 
 fn read_trans(code: &[u8], p: &mut usize) -> VMTrans {
     let mut op = code[*p];

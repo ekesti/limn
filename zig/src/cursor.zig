@@ -6,43 +6,7 @@ pub const Cursor = struct {
     src: []const u8,
     pos: usize = 0,
 
-    pub fn init(src: []const u8, pos: usize) Cursor {
-        return .{ .src = src, .pos = pos };
-    }
-
-    pub inline fn eof(self: Cursor) bool {
-        return self.pos >= self.src.len;
-    }
-
-    pub inline fn peek(self: Cursor) u8 {
-        if (self.pos >= self.src.len) return 0;
-        return self.src[self.pos];
-    }
-
-    pub fn hasPrefix(self: Cursor, prefix: []const u8) bool {
-        return std.mem.startsWith(u8, self.src[self.pos..], prefix);
-    }
-
-    pub fn skipWhitespace(self: *Cursor) void {
-        while (self.pos < self.src.len) {
-            switch (self.src[self.pos]) {
-                ' ', '\t', '\n', '\r' => self.pos += 1,
-                else => return,
-            }
-        }
-    }
-
-    pub fn scanUntil(self: *Cursor, delim: []const u8) bool {
-        if (self.pos >= self.src.len) return false;
-        if (std.mem.indexOfPos(u8, self.src, self.pos, delim)) |idx| {
-            self.pos = idx + delim.len;
-            return true;
-        }
-        self.pos = self.src.len;
-        return false;
-    }
-
-    pub fn scanUntilByte(self: *Cursor, b: u8) bool {
+    fn scanUntilByte(self: *Cursor, b: u8) bool {
         if (self.pos >= self.src.len) return false;
         if (std.mem.indexOfScalarPos(u8, self.src, self.pos, b)) |idx| {
             self.pos = idx + 1;
@@ -52,7 +16,7 @@ pub const Cursor = struct {
         return false;
     }
 
-    pub fn scanQuoted(self: *Cursor, quote: u8, multiline: bool, raw: bool) void {
+    fn scanQuoted(self: *Cursor, quote: u8, multiline: bool, raw: bool) void {
         if (self.pos >= self.src.len or self.src[self.pos] != quote) return;
         self.pos += 1;
         if (raw and multiline) {
@@ -151,16 +115,12 @@ pub fn emitCommentWithTodo(src: []const u8, start: usize, end: usize, e: *engine
     if (cur < end) e.emit(cur, end, .comment);
 }
 
-pub inline fn isIdentStart(c: u8) bool {
-    return (c >= 'a' and c <= 'z') or (c >= 'A' and c <= 'Z') or c == '_' or c >= 0x80;
-}
-
-pub inline fn isIdentCont(c: u8) bool {
+inline fn isIdentCont(c: u8) bool {
     return (c >= 'a' and c <= 'z') or (c >= 'A' and c <= 'Z') or (c >= '0' and c <= '9') or c == '_' or c >= 0x80;
 }
 
 pub const isDigit = std.ascii.isDigit;
-pub const isHexDigit = std.ascii.isHex;
+const isHexDigit = std.ascii.isHex;
 
 pub fn scanNumber(src: []const u8, pos: usize) usize {
     const n = src.len;

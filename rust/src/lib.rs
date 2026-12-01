@@ -1,6 +1,6 @@
 //! Fast, lightweight, zero-dependency, synchronous syntax highlighter.
 
-pub mod cursor;
+mod cursor;
 #[cfg(feature = "detect")]
 mod detect;
 mod engine;
@@ -20,6 +20,14 @@ mod token;
     feature = "lang-shell",
 ))]
 mod vm;
+#[cfg(any(
+    feature = "lang-clike",
+    feature = "lang-data",
+    feature = "lang-js",
+    feature = "lang-markup",
+    feature = "lang-scripting",
+    feature = "lang-shell",
+))]
 mod wordtable;
 
 #[cfg(feature = "detect")]
@@ -37,4 +45,3 @@ pub use engine::{
 ))]
 pub use generated::lang;
 pub use token::{KIND_COUNT, Token, TokenKind, split_lines};
-pub use wordtable::{WordGroup, WordTable};

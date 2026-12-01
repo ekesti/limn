@@ -17,10 +17,6 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./cursor": {
-      "types": "./dist/cursor.d.ts",
-      "default": "./dist/cursor.js"
-    },
     "./detect": {
       "types": "./dist/detect.d.ts",
       "default": "./dist/detect.js"

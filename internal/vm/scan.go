@@ -1,9 +1,6 @@
 package vm
 
-import (
-	"github.com/ekesti/limn"
-	"github.com/ekesti/limn/cursor"
-)
+import "github.com/ekesti/limn"
 
 func applyTrans(mode uint8, stack *[64]uint8, sp *int, tr vmTrans) uint8 {
 	if tr.op == trSet {
@@ -135,7 +132,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 			}
 			w := src[i:end]
 			if fi.tableIdx >= 0 {
-				if k := cm.tables[fi.tableIdx].Lookup(w); k != limn.Plain {
+				if k := cm.tables[fi.tableIdx].lookup(w); k != limn.Plain {
 					e.Emit(i, end, k)
 					i = end
 					lineStart = false
@@ -209,7 +206,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 				}
 			}
 			if !preMatched && fi.tableIdx >= 0 {
-				if k := cm.tables[fi.tableIdx].Lookup(w); k != limn.Plain {
+				if k := cm.tables[fi.tableIdx].lookup(w); k != limn.Plain {
 					for ci := uint8(0); ci < fi.nChecks; ci++ {
 						chk := &fi.checks[ci]
 						if chk.when != wcOnTableHit {
@@ -217,7 +214,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 						}
 						p := skipHSpace(src, end)
 						if p < n && hasBit(&chk.guard, src[p]) &&
-							(chk.skipTable < 0 || cm.tables[chk.skipTable].Lookup(w) == limn.Plain) &&
+							(chk.skipTable < 0 || cm.tables[chk.skipTable].lookup(w) == limn.Plain) &&
 							execPatMatch(src, p, cm, chk.patOff, &ps) {
 							kind = chk.kind
 							preMatched = true
@@ -287,7 +284,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 			continue
 
 		case actNumberFast:
-			end := cursor.ScanNumber(src, i)
+			end := scanNumber(src, i)
 			e.Emit(i, end, limn.Number)
 			i = end
 			lineStart = false

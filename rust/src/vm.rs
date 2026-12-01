@@ -7,7 +7,8 @@ mod scan;
 pub use compile::build_vm_grammar;
 
 use crate::cursor::find_byte;
-use crate::{Grammar, TokenKind, WordTable};
+use crate::wordtable::WordTable;
+use crate::{Grammar, TokenKind};
 
 pub struct Table {
     pub fold_case: bool,

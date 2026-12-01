@@ -294,7 +294,7 @@ type compiledMode struct {
 }
 
 type compiledVM struct {
-	tables    []limn.WordTable
+	tables    []wordTable
 	strings   []string
 	masks     []bitMask
 	patCode   []byte

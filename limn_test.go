@@ -14,55 +14,6 @@ func TestTokenSize(t *testing.T) {
 	}
 }
 
-func TestWordTable(t *testing.T) {
-	wt := limn.NewWordTable(false,
-		limn.WordGroup{Kind: limn.Keyword, Words: "func var const return if else"},
-		limn.WordGroup{Kind: limn.Type, Words: "int string bool"},
-		limn.WordGroup{Kind: limn.Constant, Words: "true false nil"},
-	)
-
-	cases := []struct {
-		word string
-		want limn.TokenKind
-	}{
-		{"func", limn.Keyword},
-		{"return", limn.Keyword},
-		{"string", limn.Type},
-		{"nil", limn.Constant},
-		{"FUNC", limn.Plain},
-		{"unknownIdentifier", limn.Plain},
-		{"a", limn.Plain},
-		{"", limn.Plain},
-	}
-	for _, tc := range cases {
-		if got := wt.Lookup(tc.word); got != tc.want {
-			t.Errorf("Lookup(%q) = %v, want %v", tc.word, got, tc.want)
-		}
-	}
-
-	folded := limn.NewWordTable(true,
-		limn.WordGroup{Kind: limn.Keyword, Words: "SELECT FROM WHERE"},
-		limn.WordGroup{Kind: limn.Constant, Words: "NULL TRUE"},
-	)
-	for _, w := range []string{"select", "SELECT", "SeLeCt", "from", "where"} {
-		if got := folded.Lookup(w); got != limn.Keyword {
-			t.Errorf("folded.Lookup(%q) = %v, want Keyword", w, got)
-		}
-	}
-	if got := folded.Lookup("null"); got != limn.Constant {
-		t.Errorf("folded.Lookup(\"null\") = %v, want Constant", got)
-	}
-
-	allocs := testing.AllocsPerRun(100, func() {
-		_ = wt.Lookup("func")
-		_ = wt.Lookup("notakeyword")
-		_ = folded.Lookup("SeLeCt")
-	})
-	if allocs != 0 {
-		t.Fatalf("WordTable.Lookup allocs = %v, want 0", allocs)
-	}
-}
-
 func TestEnginePartitionCoalesceAndSplitLines(t *testing.T) {
 	g := limn.NewGrammar("demo", func(src string, e *limn.Emitter) {
 		// Intentionally emit adjacent same-kind tokens, out-of-order overlap, and gaps.
@@ -179,20 +130,5 @@ func BenchmarkDetect(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		_ = limn.Detect(src)
-	}
-}
-
-func BenchmarkWordTableLookup(b *testing.B) {
-	wt := limn.NewWordTable(false,
-		limn.WordGroup{Kind: limn.Keyword, Words: "break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var"},
-		limn.WordGroup{Kind: limn.Type, Words: "any bool byte comparable error float64 int int64 rune string uint uint64 uintptr"},
-		limn.WordGroup{Kind: limn.Constant, Words: "true false nil iota"},
-	)
-	words := []string{"func", "return", "myVariable", "err", "string", "anotherIdent", "if", "value"}
-	b.ReportAllocs()
-	for b.Loop() {
-		for _, w := range words {
-			_ = wt.Lookup(w)
-		}
 	}
 }

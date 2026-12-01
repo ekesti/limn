@@ -2,9 +2,9 @@ use crate::TokenKind;
 
 /// Associates a whitespace-separated list of words with a [`TokenKind`].
 #[derive(Copy, Clone, Debug)]
-pub struct WordGroup<'a> {
-    pub kind: TokenKind,
-    pub words: &'a str,
+pub(crate) struct WordGroup<'a> {
+    pub(crate) kind: TokenKind,
+    pub(crate) words: &'a str,
 }
 
 #[derive(Copy, Clone, Debug, Default)]
@@ -16,7 +16,7 @@ struct WordSlot {
 
 /// Compact open-addressed lookup table for keywords, types, and constants.
 #[derive(Clone, Debug)]
-pub struct WordTable {
+pub(crate) struct WordTable {
     blob: Box<str>,
     slots: Box<[WordSlot]>,
     len_mask: [u32; 256],
@@ -29,7 +29,7 @@ impl WordTable {
     /// Later groups override earlier ones if the same word appears multiple
     /// times.
     #[must_use]
-    pub fn new(fold_case: bool, groups: &[WordGroup<'_>]) -> Self {
+    pub(crate) fn new(fold_case: bool, groups: &[WordGroup<'_>]) -> Self {
         let mut entries: Vec<(String, TokenKind)> = Vec::new();
         for g in groups {
             if g.kind == TokenKind::Plain || g.words.is_empty() {
@@ -107,19 +107,6 @@ impl WordTable {
             max_len,
             fold_case,
         }
-    }
-
-    /// Returns `true` if the table contains no words.
-    #[must_use]
-    pub const fn is_empty(&self) -> bool {
-        self.slots.is_empty()
-    }
-
-    /// Returns the [`TokenKind`] for `w`, or [`TokenKind::Plain`] if not found.
-    #[inline]
-    #[must_use]
-    pub fn lookup(&self, w: &str) -> TokenKind {
-        self.lookup_bytes(w.as_bytes())
     }
 
     /// Returns the [`TokenKind`] for `bytes`, avoiding UTF-8 boundary slicing.

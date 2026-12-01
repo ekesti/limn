@@ -60,15 +60,13 @@ fn insertSlot(slots: []WordSlot, bytes: []const u8, off: u16, kind: TokenKind) v
     };
 }
 
-/// Compact open-addressed lookup table for keywords, types, and constants.
-/// Supports both zero-cost comptime static construction and runtime construction.
+/// Compact open-addressed comptime lookup table for keywords, types, and constants.
 pub const WordTable = struct {
     blob: []const u8,
     slots: []const WordSlot,
     len_mask: [256]u32,
     max_len: usize,
     fold_case: bool,
-    allocator: ?std.mem.Allocator = null,
 
     pub const empty: WordTable = .{
         .blob = "",
@@ -76,15 +74,7 @@ pub const WordTable = struct {
         .len_mask = @splat(0),
         .max_len = 0,
         .fold_case = false,
-        .allocator = null,
     };
-
-    pub fn deinit(self: WordTable) void {
-        if (self.allocator) |alloc| {
-            if (self.blob.len > 0) alloc.free(self.blob);
-            if (self.slots.len > 0) alloc.free(self.slots);
-        }
-    }
 
     /// Compiles groups at comptime into static .rodata with zero runtime init.
     pub fn initComptime(comptime fold_case: bool, comptime groups: []const WordGroup) WordTable {
@@ -149,81 +139,7 @@ pub const WordTable = struct {
             .len_mask = len_mask,
             .max_len = max_len,
             .fold_case = fold_case,
-            .allocator = null,
         };
-    }
-
-    /// Compiles groups at runtime using allocator.
-    pub fn init(allocator: std.mem.Allocator, fold_case: bool, groups: []const WordGroup) !WordTable {
-        const Entry = struct { word: []const u8, kind: TokenKind };
-        var entries: std.ArrayList(Entry) = .empty;
-        defer entries.deinit(allocator);
-        var temp_strings: std.ArrayList([]u8) = .empty;
-        defer {
-            for (temp_strings.items) |s| allocator.free(s);
-            temp_strings.deinit(allocator);
-        }
-
-        for (groups) |g| {
-            if (g.kind == .plain or g.words.len == 0) continue;
-            var it = std.mem.tokenizeAny(u8, g.words, " \t\r\n");
-            while (it.next()) |raw| {
-                const word: []const u8 = if (fold_case) blk: {
-                    const lower = try std.ascii.allocLowerString(allocator, raw);
-                    try temp_strings.append(allocator, lower);
-                    break :blk lower;
-                } else raw;
-
-                var updated = false;
-                for (entries.items) |*e| {
-                    if (std.mem.eql(u8, e.word, word)) {
-                        e.kind = g.kind;
-                        updated = true;
-                        break;
-                    }
-                }
-                if (!updated) {
-                    try entries.append(allocator, .{ .word = word, .kind = g.kind });
-                }
-            }
-        }
-
-        if (entries.items.len == 0) return empty;
-
-        const size = tableSizeFor(entries.items.len);
-        const slots = try allocator.alloc(WordSlot, size);
-        errdefer allocator.free(slots);
-        @memset(slots, WordSlot{});
-
-        var sb: std.ArrayList(u8) = .empty;
-        errdefer sb.deinit(allocator);
-
-        var len_mask: [256]u32 = @splat(0);
-        var max_len: usize = 0;
-
-        for (entries.items) |entry| {
-            const bytes = entry.word;
-            if (bytes.len == 0 or bytes.len > 255 or sb.items.len + bytes.len > 65535) continue;
-            const off: u16 = @intCast(sb.items.len);
-            try sb.appendSlice(allocator, bytes);
-            max_len = @max(max_len, bytes.len);
-            recordLenMask(&len_mask, fold_case, bytes[0], bytes.len);
-            insertSlot(slots, bytes, off, entry.kind);
-        }
-
-        const blob = try sb.toOwnedSlice(allocator);
-        return .{
-            .blob = blob,
-            .slots = slots,
-            .len_mask = len_mask,
-            .max_len = max_len,
-            .fold_case = fold_case,
-            .allocator = allocator,
-        };
-    }
-
-    pub fn isEmpty(self: *const WordTable) bool {
-        return self.slots.len == 0;
     }
 
     pub inline fn lookup(self: *const WordTable, word: []const u8) TokenKind {

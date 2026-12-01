@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"github.com/ekesti/limn"
-	"github.com/ekesti/limn/cursor"
 )
 
 func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e *limn.Emitter, ps *patScratch) (int, vmTrans, bool) {
@@ -66,7 +65,7 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 			}
 		}
 		if r.tableIdx >= 0 {
-			if k := cm.tables[r.tableIdx].Lookup(w); k != limn.Plain {
+			if k := cm.tables[r.tableIdx].lookup(w); k != limn.Plain {
 				for ci := uint8(0); ci < r.nChecks; ci++ {
 					chk := &r.checks[ci]
 					if chk.when != wcOnTableHit {
@@ -74,7 +73,7 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 					}
 					p := skipHSpace(src, end)
 					if p < n && hasBit(&chk.guard, src[p]) &&
-						(chk.skipTable < 0 || cm.tables[chk.skipTable].Lookup(w) == limn.Plain) &&
+						(chk.skipTable < 0 || cm.tables[chk.skipTable].lookup(w) == limn.Plain) &&
 						execPatMatch(src, p, cm, chk.patOff, ps) {
 						if chk.kind != limn.Plain {
 							e.Emit(pos, end, chk.kind)
@@ -117,7 +116,7 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 				break
 			}
 		}
-		if kind == limn.Plain && sub&wfCallParen != 0 && cursor.HasCallParen(src, end) {
+		if kind == limn.Plain && sub&wfCallParen != 0 && hasCallParen(src, end) {
 			kind = limn.Func
 		}
 		if kind == limn.Plain {
@@ -129,10 +128,10 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 		return end, tr, true
 
 	case opNumber:
-		if r.sub8&nfDotLeading != 0 && (pos+1 >= n || !cursor.IsDigit(src[pos+1])) {
+		if r.sub8&nfDotLeading != 0 && (pos+1 >= n || !isDigit(src[pos+1])) {
 			return 0, vmTrans{}, false
 		}
-		end := cursor.ScanNumber(src, pos)
+		end := scanNumber(src, pos)
 		e.Emit(pos, end, limn.Number)
 		return end, r.trans, true
 
@@ -146,9 +145,9 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 			}
 			var end int
 			if r.sub8&cfNested != 0 {
-				cur := cursor.Cursor{Src: src, Pos: pos + len(r.open)}
-				cur.ScanNestedComment(r.open, r.closeStr)
-				end = cur.Pos
+				cur := scanCursor{src: src, pos: pos + len(r.open)}
+				cur.scanNestedComment(r.open, r.closeStr)
+				end = cur.pos
 			} else {
 				after := pos + len(r.open)
 				if idx := strings.Index(src[after:], r.closeStr); idx >= 0 {
@@ -158,7 +157,7 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 				}
 			}
 			if r.sub8&cfEmitTodo != 0 {
-				cursor.EmitCommentWithTodo(src, pos, end, e)
+				emitCommentWithTodo(src, pos, end, e)
 			} else {
 				e.Emit(pos, end, limn.Comment)
 			}
@@ -172,7 +171,7 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 					end = after + nl
 				}
 				if r.sub8&cfEmitTodo != 0 {
-					cursor.EmitCommentWithTodo(src, pos, end, e)
+					emitCommentWithTodo(src, pos, end, e)
 				} else {
 					e.Emit(pos, end, limn.Comment)
 				}

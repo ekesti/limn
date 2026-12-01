@@ -1,10 +1,6 @@
-use limn::cursor::{
-    Cursor, emit_comment_with_todo, has_call_paren, is_digit, is_ident_cont, is_ident_start,
-    scan_number,
-};
 use limn::{
-    Grammar, Registry, Token, TokenKind, WordGroup, WordTable, each_token, each_token_while,
-    split_lines, tokenize, tokenize_into,
+    Grammar, Registry, Token, TokenKind, each_token, each_token_while, split_lines, tokenize,
+    tokenize_into,
 };
 
 fn assert_valid_partition(label: &str, src: &str, toks: &[Token]) {
@@ -46,39 +42,38 @@ fn assert_valid_partition(label: &str, src: &str, toks: &[Token]) {
 
 #[test]
 fn custom_grammar_and_registry_ops() {
-    let words = WordTable::new(
-        false,
-        &[WordGroup {
-            kind: TokenKind::Keyword,
-            words: "let return",
-        }],
-    );
-    let mini = Grammar::new("mini", &["mn"], move |src, e| {
+    let mini = Grammar::new("mini", &["mn"], |src, e| {
         let bytes = src.as_bytes();
-        let mut cur = Cursor { src, pos: 0 };
-        while !cur.eof() {
-            let start = cur.pos;
+        let mut pos = 0;
+        while pos < bytes.len() {
+            let start = pos;
             let b = bytes[start];
             if b == b'/' && start + 1 < bytes.len() && bytes[start + 1] == b'*' {
-                cur.pos += 2;
-                cur.scan_until("*/");
-                emit_comment_with_todo(src, start, cur.pos, e);
-            } else if is_ident_start(b) {
-                cur.pos += 1;
-                while cur.pos < bytes.len() && is_ident_cont(bytes[cur.pos]) {
-                    cur.pos += 1;
+                pos = src[start + 2..]
+                    .find("*/")
+                    .map(|idx| start + 2 + idx + 2)
+                    .unwrap_or(bytes.len());
+                e.emit(start, pos, TokenKind::Comment);
+            } else if b.is_ascii_alphabetic() || b == b'_' {
+                pos += 1;
+                while pos < bytes.len()
+                    && (bytes[pos].is_ascii_alphanumeric() || bytes[pos] == b'_')
+                {
+                    pos += 1;
                 }
-                let kind = words.lookup(&src[start..cur.pos]);
-                if kind != TokenKind::Plain {
-                    e.emit(start, cur.pos, kind);
-                } else if has_call_paren(src, cur.pos) {
-                    e.emit(start, cur.pos, TokenKind::Func);
+                match &src[start..pos] {
+                    "let" | "return" => e.emit(start, pos, TokenKind::Keyword),
+                    _ if bytes.get(pos) == Some(&b'(') => e.emit(start, pos, TokenKind::Func),
+                    _ => {}
                 }
-            } else if is_digit(b) {
-                cur.pos = scan_number(src, start);
-                e.emit(start, cur.pos, TokenKind::Number);
+            } else if b.is_ascii_digit() {
+                pos += 1;
+                while pos < bytes.len() && bytes[pos].is_ascii_digit() {
+                    pos += 1;
+                }
+                e.emit(start, pos, TokenKind::Number);
             } else {
-                cur.pos += 1;
+                pos += 1;
             }
         }
     });
@@ -87,16 +82,24 @@ fn custom_grammar_and_registry_ops() {
     assert!(reg.lookup("MN").is_some());
     assert_eq!(reg.names(), vec!["mini"]);
 
-    let src = "/* TODO */ let x = add(1, 2);";
+    let src = "/* note */ let x = add(1, 2);";
     let toks = reg.tokenize(src, "mini");
     assert_valid_partition("mini", src, &toks);
     assert!(
         toks.iter()
-            .any(|t| t.kind == TokenKind::Error && t.text(src) == "TODO")
+            .any(|t| t.kind == TokenKind::Comment && t.text(src) == "/* note */")
+    );
+    assert!(
+        toks.iter()
+            .any(|t| t.kind == TokenKind::Keyword && t.text(src) == "let")
     );
     assert!(
         toks.iter()
             .any(|t| t.kind == TokenKind::Func && t.text(src) == "add")
+    );
+    assert!(
+        toks.iter()
+            .any(|t| t.kind == TokenKind::Number && t.text(src) == "1")
     );
 
     let custom2 = Grammar::new("plain2", &[], |_, _| {});

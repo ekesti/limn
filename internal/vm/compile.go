@@ -33,13 +33,9 @@ func readWordTrans(code []byte, p *int, strs []string) []vmWordTrans {
 
 // BuildGrammar decodes a precompiled Spec into a reusable Grammar.
 func BuildGrammar(spec Spec) *limn.Grammar {
-	tables := make([]limn.WordTable, len(spec.Tables))
+	tables := make([]wordTable, len(spec.Tables))
 	for i, ts := range spec.Tables {
-		groups := make([]limn.WordGroup, len(ts.Groups))
-		for j, g := range ts.Groups {
-			groups[j] = limn.WordGroup{Kind: g.Kind, Words: g.Words}
-		}
-		tables[i] = limn.NewWordTable(ts.FoldCase, groups...)
+		tables[i] = newWordTable(ts.FoldCase, ts.Groups...)
 	}
 
 	compiledMasks := make([]bitMask, len(spec.Masks))
@@ -189,7 +185,7 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 				if n := len(wt.word); n > 0 {
 					tag := wtTag(wt.word[0], wt.word[n-1], n)
 					wtFirstMask[tag>>6] |= uint64(1) << (tag & 63)
-					if r.tableIdx < 0 || tables[r.tableIdx].Lookup(wt.word) == limn.Plain {
+					if r.tableIdx < 0 || tables[r.tableIdx].lookup(wt.word) == limn.Plain {
 						nonTableWtMask[tag>>6] |= uint64(1) << (tag & 63)
 						nonTableWT = append(nonTableWT, wt)
 					}

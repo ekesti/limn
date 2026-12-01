@@ -1,14 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import {
-  Cursor,
-  emitCommentWithTodo,
-  hasCallParen,
-  isDigit,
-  isIdentCont,
-  isIdentStart,
-  scanNumber,
-} from "../src/cursor.js";
-import {
   eachToken,
   eachTokenWhile,
   Grammar,
@@ -18,7 +9,6 @@ import {
   TokenKind,
   tokenize,
   tokenizeInto,
-  WordTable,
 } from "../src/index.js";
 import { detect, detectIn } from "../src/detect.js";
 import { all, c, go, js } from "../src/lang.js";
@@ -54,34 +44,8 @@ function assertValidPartition(
 }
 
 describe("core runtime", () => {
-  test("wordtable lookup case-sensitive and fold-case", () => {
-    const sensitive = new WordTable(false, {
-      kind: TokenKind.Keyword,
-      words: "let return",
-    });
-    expect(sensitive.isEmpty()).toBe(false);
-    expect(sensitive.lookup("let")).toBe(TokenKind.Keyword);
-    expect(sensitive.lookup("LET")).toBe(TokenKind.Plain);
-    expect(sensitive.lookupSpan("let x", 0, 3)).toBe(TokenKind.Keyword);
-
-    const folded = new WordTable(true, {
-      kind: TokenKind.Keyword,
-      words: "SELECT from",
-    });
-    expect(folded.lookup("select")).toBe(TokenKind.Keyword);
-    expect(folded.lookup("FROM")).toBe(TokenKind.Keyword);
-    expect(folded.lookup("missing")).toBe(TokenKind.Plain);
-
-    const empty = new WordTable(false);
-    expect(empty.isEmpty()).toBe(true);
-    expect(empty.lookup("let")).toBe(TokenKind.Plain);
-  });
-
   test("custom grammar, emitter coalescing/clipping, embed, and registry ops", () => {
-    const words = new WordTable(false, {
-      kind: TokenKind.Keyword,
-      words: "let return",
-    });
+    const keywords = new Set(["let", "return"]);
     const inner = new Grammar("inner", (src, e) => {
       if (src.length > 0) {
         e.emit(0, src.length, TokenKind.Number);
@@ -90,48 +54,65 @@ describe("core runtime", () => {
     const mini = new Grammar(
       "mini",
       (src, e) => {
-        const cur = new Cursor(src, 0);
-        while (!cur.eof() && !e.stopped()) {
-          const start = cur.pos;
+        let pos = 0;
+        while (pos < src.length && !e.stopped()) {
+          const start = pos;
           const b = src.charCodeAt(start);
           if (
             b === 47 &&
             start + 1 < src.length &&
             src.charCodeAt(start + 1) === 42
           ) {
-            cur.pos += 2;
-            cur.scanUntil("*/");
-            emitCommentWithTodo(src, start, cur.pos, e);
+            const close = src.indexOf("*/", start + 2);
+            pos = close >= 0 ? close + 2 : src.length;
+            e.emit(start, pos, TokenKind.Comment);
           } else if (b === 123) {
-            cur.pos++;
-            cur.scanBalanced(123, 125, true);
-            const end = cur.pos;
+            const close = src.indexOf("}", start + 1);
+            pos = close >= 0 ? close + 1 : src.length;
             e.embed(
               src,
               start + 1,
-              end - 1,
+              close >= 0 ? close : pos,
               e.lookup("inner"),
               TokenKind.Plain,
             );
-          } else if (isIdentStart(b)) {
-            cur.pos++;
+          } else if (
+            (b >= 65 && b <= 90) ||
+            (b >= 97 && b <= 122) ||
+            b === 95
+          ) {
+            pos++;
+            while (pos < src.length) {
+              const c = src.charCodeAt(pos);
+              if (
+                (c >= 65 && c <= 90) ||
+                (c >= 97 && c <= 122) ||
+                (c >= 48 && c <= 57) ||
+                c === 95
+              ) {
+                pos++;
+              } else {
+                break;
+              }
+            }
+            const word = src.slice(start, pos);
+            if (keywords.has(word)) {
+              e.emit(start, pos, TokenKind.Keyword);
+            } else if (src.charCodeAt(pos) === 40) {
+              e.emit(start, pos, TokenKind.Func);
+            }
+          } else if (b >= 48 && b <= 57) {
+            pos++;
             while (
-              cur.pos < src.length &&
-              isIdentCont(src.charCodeAt(cur.pos))
+              pos < src.length &&
+              src.charCodeAt(pos) >= 48 &&
+              src.charCodeAt(pos) <= 57
             ) {
-              cur.pos++;
+              pos++;
             }
-            const kind = words.lookupSpan(src, start, cur.pos);
-            if (kind !== TokenKind.Plain) {
-              e.emit(start, cur.pos, kind);
-            } else if (hasCallParen(src, cur.pos)) {
-              e.emit(start, cur.pos, TokenKind.Func);
-            }
-          } else if (isDigit(b)) {
-            cur.pos = scanNumber(src, start);
-            e.emit(start, cur.pos, TokenKind.Number);
+            e.emit(start, pos, TokenKind.Number);
           } else {
-            cur.pos++;
+            pos++;
           }
         }
       },
@@ -142,13 +123,20 @@ describe("core runtime", () => {
     expect(reg.lookup("MN")?.name).toBe("mini");
     expect(reg.names()).toEqual(["inner", "mini"]);
 
-    const src = "/* TODO */ let x = add(1, 2); {99}";
+    const src = "/* note */ let x = add(1, 2); {99}";
     const toks = reg.tokenize(src, "mini");
     assertValidPartition("mini", src, toks);
     expect(
       toks.some(
         (t) =>
-          t.kind === TokenKind.Error && src.slice(t.start, t.end) === "TODO",
+          t.kind === TokenKind.Comment &&
+          src.slice(t.start, t.end) === "/* note */",
+      ),
+    ).toBe(true);
+    expect(
+      toks.some(
+        (t) =>
+          t.kind === TokenKind.Keyword && src.slice(t.start, t.end) === "let",
       ),
     ).toBe(true);
     expect(

@@ -1,22 +1,20 @@
-package limn
+package vm
 
-import "strings"
+import (
+	"strings"
 
-// WordGroup associates a whitespace-separated list of words with a TokenKind.
-type WordGroup struct {
-	Kind  TokenKind
-	Words string
-}
+	"github.com/ekesti/limn"
+)
 
 type wordSlot struct {
 	tag  uint32
 	off  uint16
-	kind TokenKind
+	kind limn.TokenKind
 }
 
-// WordTable is a compact, pointer-free (noscan) open-addressed lookup table for
+// wordTable is a compact, pointer-free (noscan) open-addressed lookup table for
 // language keywords, types, and constants.
-type WordTable struct {
+type wordTable struct {
 	blob     string
 	slots    []wordSlot
 	mask     uint32
@@ -25,18 +23,16 @@ type WordTable struct {
 	foldCase bool
 }
 
-// NewWordTable compiles word groups into an open-addressed WordTable.
-// Later groups override earlier ones if the same word appears in multiple groups.
-func NewWordTable(foldCase bool, groups ...WordGroup) WordTable {
+func newWordTable(foldCase bool, groups ...WordGroupSpec) wordTable {
 	type entry struct {
 		word string
-		kind TokenKind
+		kind limn.TokenKind
 	}
 	var entries []entry
 	seen := make(map[string]int)
 
 	for _, g := range groups {
-		if g.Kind == Plain || g.Words == "" {
+		if g.Kind == limn.Plain || g.Words == "" {
 			continue
 		}
 		for _, w := range strings.Fields(g.Words) {
@@ -53,7 +49,7 @@ func NewWordTable(foldCase bool, groups ...WordGroup) WordTable {
 	}
 
 	if len(entries) == 0 {
-		return WordTable{foldCase: foldCase}
+		return wordTable{foldCase: foldCase}
 	}
 
 	// Size power-of-two table at <= 40% load factor for short probe chains.
@@ -97,7 +93,7 @@ func NewWordTable(foldCase bool, groups ...WordGroup) WordTable {
 		}
 	}
 
-	return WordTable{
+	return wordTable{
 		blob:     sb.String(),
 		slots:    slots,
 		mask:     mask,
@@ -107,21 +103,15 @@ func NewWordTable(foldCase bool, groups ...WordGroup) WordTable {
 	}
 }
 
-// Empty reports whether the table contains no words.
-func (t *WordTable) Empty() bool {
-	return len(t.slots) == 0
-}
-
-// Lookup returns the TokenKind for w, or Plain if w is not in the table.
-func (t *WordTable) Lookup(w string) TokenKind {
+func (t *wordTable) lookup(w string) limn.TokenKind {
 	n := len(w)
 	if uint(n-1) >= t.maxLen || (n < 32 && t.lenMask[w[0]]&(1<<uint(n)) == 0) {
-		return Plain
+		return limn.Plain
 	}
 	return t.lookupSlow(w)
 }
 
-func (t *WordTable) lookupSlow(w string) TokenKind {
+func (t *wordTable) lookupSlow(w string) limn.TokenKind {
 	n := len(w)
 	fold := t.foldCase
 	c0, cm, cl := w[0], w[n>>1], w[n-1]
@@ -146,7 +136,7 @@ func (t *WordTable) lookupSlow(w string) TokenKind {
 	for {
 		s := slots[idx]
 		if s.tag == 0 {
-			return Plain
+			return limn.Plain
 		}
 		if s.tag == tag {
 			if n <= 3 {

@@ -43,7 +43,6 @@ export class WordTable {
   private readonly lenMask = new Uint32Array(128);
   private readonly maxLen: number = 0;
   private readonly foldCase: boolean;
-  private readonly emptyTable: boolean;
 
   constructor(foldCase: boolean, ...groups: readonly WordGroup[]) {
     this.foldCase = foldCase;
@@ -66,7 +65,6 @@ export class WordTable {
       this.slotKind = new Uint8Array(0);
       this.slotWord = [];
       this.mask = 0;
-      this.emptyTable = true;
       return;
     }
 
@@ -107,12 +105,6 @@ export class WordTable {
     this.slotWord = slotWord;
     this.mask = mask;
     this.maxLen = maxLen;
-    this.emptyTable = false;
-  }
-
-  /** Reports whether the table contains no words. */
-  isEmpty(): boolean {
-    return this.emptyTable;
   }
 
   /** Returns the TokenKind for word, or TokenKind.Plain if absent. */

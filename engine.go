@@ -428,3 +428,18 @@ func (r *Registry) TokenizeAppend(dst []Token, src, lang string) []Token {
 func (r *Registry) Tokenize(src, lang string) []Token {
 	return Tokenize(src, r.Lookup(lang), r)
 }
+
+func asciiToLowerString(s string) string {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 'A' && s[i] <= 'Z' {
+			b := []byte(s)
+			for j := i; j < len(b); j++ {
+				if b[j] >= 'A' && b[j] <= 'Z' {
+					b[j] += 'a' - 'A'
+				}
+			}
+			return string(b)
+		}
+	}
+	return s
+}
