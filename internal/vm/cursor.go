@@ -94,10 +94,16 @@ func emitCommentWithTodo(src string, start, end int, e *limn.Emitter) {
 
 func scanNumSuffix(src string, pos int) int {
 	n := len(src)
-	if pos < n && (src[pos] == 'n' || src[pos] == 'i' || src[pos] == 'u' || src[pos] == 'f' || src[pos] == 'l' || src[pos] == 'L') {
-		pos++
-		for pos < n && isDigit(src[pos]) {
+	if pos < n {
+		ch := src[pos]
+		if (ch == 'i' || ch == 'u') && pos+5 <= n && src[pos+1:pos+5] == "size" && (pos+5 == n || !isIdentCont(src[pos+5])) {
+			return pos + 5
+		}
+		if ch == 'n' || ch == 'i' || ch == 'u' || ch == 'f' || ch == 'l' || ch == 'L' {
 			pos++
+			for pos < n && isDigit(src[pos]) {
+				pos++
+			}
 		}
 	}
 	return pos

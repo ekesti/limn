@@ -1,26 +1,14 @@
 import {
+  charLiteral,
   codeLang,
   cs,
   lit,
   p,
-  type PatInput,
   rule,
+  sigilIdent,
   string,
-  type SyntaxRule,
   words,
 } from "../dsl/index.ts";
-
-const rustStaticLifetime = words({ kwd: "static" });
-
-function rustCharRule(open: string, extraAlts: readonly PatInput[] = []): SyntaxRule {
-  return rule(
-    p.choice(
-      p.seq(p.lit(open).emit("str"), p.look("\\"), p.escape().emit("esc"), p.lit("'").emit("str")),
-      p.seq(open, p.notLook(p.char(cs.of("'\n\\"))), p.anyUtf8(), "'").emit("str"),
-      ...extraAlts,
-    ),
-  );
-}
 
 export default codeLang({
   name: "rs",
@@ -29,51 +17,25 @@ export default codeLang({
   extensions: ["rs"],
   bracketAttr: ["#[", "#!["],
   extraRules: [
-    ...(["br", "cr", "r"] as const).map((pfx) =>
-      rule(
-        p
-          .delimited({
-            open: pfx,
-            capture: p.span(cs.of("#"), { min: 1 }),
-            openAfter: '"',
-            closePre: '"',
-          })
-          .emit("str"),
-      ),
-    ),
-    ...(["br", "cr", "r"] as const).map((pfx) =>
-      string('"', { prefix: pfx, multiline: true, escape: "none" }),
-    ),
-    ...(["b", "c"] as const).map((pfx) =>
-      string('"', { prefix: pfx, multiline: true, escape: "backslash" }),
-    ),
-    // Rust raw identifier (r#type, r#match) consumed as plain so keywords stay unhighlighted.
-    rule(p.seq("r#", p.char(cs.identStart), p.span(cs.identCont))),
-    rustCharRule("b'"),
-    rustCharRule("'", [
-      p.classifySpan(
-        (key) => p.seq("'", key(p.seq(p.char(cs.identStart), p.span(cs.identCont)))),
-        rustStaticLifetime,
-        "type",
-      ),
-    ]),
-    lit("'", "punct"),
-    lit("@", "oper"),
-    // Rust usize/isize numeric suffixes (stdNum already covers u8..u128, i8..i128, f32, f64).
     rule(
       p
-        .seq(
-          p.choice(
-            p.seq(p.litFold("0x"), p.span(cs.hex.union("_"), { min: 1 })),
-            p.seq(p.litFold("0b"), p.span(cs.of("01_"), { min: 1 })),
-            p.seq(p.litFold("0o"), p.span(cs.of("01234567_"), { min: 1 })),
-            p.seq(p.char(cs.digit), p.span(cs.digit.union("_"))),
-          ),
-          p.choice("usize", "isize"),
-          p.notLook(p.char(cs.identCont)),
-        )
-        .emit("num"),
+        .delimited({
+          open: p.choice("br", "cr", "r"),
+          capture: p.span(cs.of("#")),
+          openAfter: '"',
+          closePre: '"',
+        })
+        .emit("str"),
     ),
+    string('"', { prefix: "b", multiline: true, escape: "backslash" }),
+    string('"', { prefix: "c", multiline: true, escape: "backslash" }),
+    // Rust raw identifier (r#type, r#match) consumed as plain so keywords stay unhighlighted.
+    sigilIdent("r#"),
+    charLiteral({ prefix: "b" }),
+    charLiteral(),
+    sigilIdent("'", { table: words({ kwd: "static" }), emit: "type" }),
+    lit("'", "punct"),
+    lit("@", "oper"),
   ],
   words: {
     keywords:

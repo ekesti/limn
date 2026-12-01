@@ -1,4 +1,4 @@
-import { codeLang, cs, lit, p, rule, sigilIdent } from "../dsl/index.ts";
+import { charLiteral, codeLang, cs, lit, sigilIdent } from "../dsl/index.ts";
 
 export default codeLang({
   name: "ocaml",
@@ -25,13 +25,7 @@ export default codeLang({
     sigilIdent("%%", { cont: cs.identCont.union("."), prevIn: cs.of("["), emit: "var" }),
     sigilIdent("%", { cont: cs.identCont.union("."), prevIn: cs.of("["), emit: "var" }),
     // Character literal ('a', '\n') vs polymorphic type variable ('a, 'key)
-    rule(
-      p.choice(
-        p.seq(p.lit("'").emit("str"), p.look("\\"), p.escape().emit("esc"), p.lit("'").emit("str")),
-        p.seq("'", p.notLook(p.char(cs.of("'\n\\"))), p.anyUtf8(), "'").emit("str"),
-      ),
-      { prevNot: cs.identCont },
-    ),
+    charLiteral({ prevNot: cs.identCont }),
     sigilIdent("'", { prevNot: cs.identCont, emit: "type" }),
     // Polymorphic variant (`Tag)
     sigilIdent("`", { emit: "const" }),

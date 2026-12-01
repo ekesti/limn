@@ -577,6 +577,20 @@ export function balancedRule(
   return rule(emit !== "plain" ? body.emit(emit) : body, opts);
 }
 
+/** Matches a single-character literal (`'x'`, `'\n'`, `b'x'`) without consuming lifetimes or primes. */
+export function charLiteral(
+  opts?: SyntaxRuleCommon & { readonly prefix?: string },
+): SyntaxRule {
+  const open = `${opts?.prefix ?? ""}'`;
+  return rule(
+    p.choice(
+      p.seq(p.lit(open).emit("str"), p.look("\\"), p.escape().emit("esc"), p.lit("'").emit("str")),
+      p.seq(open, p.notLook(p.char(cs.of("'\n\\"))), p.anyUtf8(), "'").emit("str"),
+    ),
+    opts,
+  );
+}
+
 /** Matches an escape sequence (`\...` via `p.escape()`, or custom prefix + 1 optional byte). */
 export function escapeSeq(prefix = "\\", emit: TokenKey = "esc"): SyntaxRule {
   return prefix === "\\"

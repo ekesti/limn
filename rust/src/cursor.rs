@@ -232,10 +232,23 @@ mod vm_scan {
 
     const fn scan_num_suffix(bytes: &[u8], mut pos: usize) -> usize {
         let n = bytes.len();
-        if pos < n && matches!(bytes[pos], b'n' | b'i' | b'u' | b'f' | b'l' | b'L') {
-            pos += 1;
-            while pos < n && is_digit(bytes[pos]) {
+        if pos < n {
+            let ch = bytes[pos];
+            if matches!(ch, b'i' | b'u')
+                && pos + 5 <= n
+                && bytes[pos + 1] == b's'
+                && bytes[pos + 2] == b'i'
+                && bytes[pos + 3] == b'z'
+                && bytes[pos + 4] == b'e'
+                && (pos + 5 == n || !is_ident_cont(bytes[pos + 5]))
+            {
+                return pos + 5;
+            }
+            if matches!(ch, b'n' | b'i' | b'u' | b'f' | b'l' | b'L') {
                 pos += 1;
+                while pos < n && is_digit(bytes[pos]) {
+                    pos += 1;
+                }
             }
         }
         pos

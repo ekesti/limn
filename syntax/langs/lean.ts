@@ -1,4 +1,4 @@
-import { codeLang, cs, lit, p, rule } from "../dsl/index.ts";
+import { charLiteral, codeLang, cs, lit } from "../dsl/index.ts";
 
 export default codeLang({
   name: "lean",
@@ -19,13 +19,7 @@ export default codeLang({
   comments: { line: "--", block: ["/-", "-/"], nested: true },
   strings: [{ quote: '"', multiline: true, escape: "backslash" }],
   extraRules: [
-    rule(
-      p.choice(
-        p.seq(p.lit("'").emit("str"), p.look("\\"), p.escape().emit("esc"), p.lit("'").emit("str")),
-        p.seq("'", p.notLook(p.char(cs.of("'\n\\"))), p.anyUtf8(), "'").emit("str"),
-      ),
-      { prevNot: cs.identCont },
-    ),
+    charLiteral({ prevNot: cs.identCont }),
     lit("'", "punct"),
   ],
 });

@@ -100,6 +100,17 @@ function scanNumSuffix(src: string, pos: number): number {
   if (pos < n) {
     const ch = src.charCodeAt(pos);
     if (
+      (ch === 105 || ch === 117) &&
+      pos + 5 <= n &&
+      src.charCodeAt(pos + 1) === 115 &&
+      src.charCodeAt(pos + 2) === 105 &&
+      src.charCodeAt(pos + 3) === 122 &&
+      src.charCodeAt(pos + 4) === 101 &&
+      (pos + 5 === n || !isIdentCont(src.charCodeAt(pos + 5)))
+    ) {
+      return pos + 5;
+    }
+    if (
       ch === 110 ||
       ch === 105 ||
       ch === 117 ||

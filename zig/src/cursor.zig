@@ -110,7 +110,14 @@ fn scanNumSuffix(src: []const u8, pos_in: usize) usize {
     var pos = pos_in;
     if (pos < src.len) {
         switch (src[pos]) {
-            'n', 'i', 'u', 'f', 'l', 'L' => {
+            'i', 'u' => {
+                if (pos + 5 <= src.len and std.mem.eql(u8, src[pos + 1 .. pos + 5], "size") and (pos + 5 == src.len or !isIdentCont(src[pos + 5]))) {
+                    return pos + 5;
+                }
+                pos += 1;
+                while (pos < src.len and isDigit(src[pos])) pos += 1;
+            },
+            'n', 'f', 'l', 'L' => {
                 pos += 1;
                 while (pos < src.len and isDigit(src[pos])) pos += 1;
             },

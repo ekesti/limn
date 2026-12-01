@@ -1,4 +1,4 @@
-import { codeLang, cs, lit, p, rule, sigilIdent, string } from "../dsl/index.ts";
+import { charLiteral, codeLang, cs, lit, sigilIdent, string } from "../dsl/index.ts";
 
 export default codeLang({
   name: "julia",
@@ -46,13 +46,7 @@ export default codeLang({
   sigils: { prefixes: "@" },
   extraRules: [
     // Character literal ('a', '\n') without swallowing matrix transpose A'
-    rule(
-      p.choice(
-        p.seq(p.lit("'").emit("str"), p.look("\\"), p.escape().emit("esc"), p.lit("'").emit("str")),
-        p.seq("'", p.notLook(p.char(cs.of("'\n\\"))), p.anyUtf8(), "'").emit("str"),
-      ),
-      { prevNot: cs.identCont.union(")]}") },
-    ),
+    charLiteral({ prevNot: cs.identCont.union(")]}") }),
     // Symbol (:foo)
     sigilIdent(":", { prevNot: cs.identCont.union(":"), emit: "const" }),
     lit("'", "oper"),
