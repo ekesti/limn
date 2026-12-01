@@ -144,10 +144,6 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 		case opComment:
 			r.sub8 = code[p]
 			p++
-			if r.sub8&cfHasTable != 0 {
-				r.tableIdx = int8(code[p])
-				p++
-			}
 			if r.sub8&cfBlock != 0 {
 				r.open = spec.Strings[code[p]]
 				r.closeStr = spec.Strings[code[p+1]]

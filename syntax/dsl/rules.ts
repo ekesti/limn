@@ -1,7 +1,7 @@
 import type { LangMeta, TokenKey } from "../../tools/compiler/ir.ts";
 import { type CharSet, cs } from "./charset.ts";
 import { p, type PatInput, type Pattern, toPattern } from "./pattern.ts";
-import { type WordTable, words } from "./words.ts";
+import type { WordTable } from "./words.ts";
 
 /** Typed handle to a mode declared inside `defineLang`. */
 export interface ModeRef {
@@ -109,7 +109,6 @@ export type SyntaxRule = SyntaxRuleCommon &
         readonly open?: string;
         readonly close?: string;
         readonly nested?: boolean;
-        readonly words?: WordTable;
       }
     | {
         readonly r: "pat";
@@ -157,9 +156,6 @@ export const CODE_OPER = [
   ">",
   "?",
 ] as const;
-
-/** Default word table highlighted inside comments (`TODO`/`FIXME`/`BUG`/`XXX`/`HACK`). */
-export const COMMENT_TODO_WORDS = words({ err: "TODO FIXME BUG XXX HACK" });
 
 export function lit(
   lits: string | readonly string[],
@@ -287,13 +283,12 @@ export function string(quote: string, opts?: StringRuleOpts): SyntaxRule {
 
 export function lineComment(
   prefixes: string | readonly string[],
-  opts?: SyntaxRuleCommon & { readonly words?: WordTable | false },
+  opts?: SyntaxRuleCommon,
 ): SyntaxRule {
   return {
     r: "comment",
     block: false,
     lits: typeof prefixes === "string" ? [prefixes] : prefixes,
-    words: opts?.words === false ? undefined : (opts?.words ?? COMMENT_TODO_WORDS),
     atLineStart: opts?.atLineStart,
     prevIn: opts?.prevIn,
     prevNot: opts?.prevNot,
@@ -304,7 +299,7 @@ export function lineComment(
 export function blockComment(
   open: string,
   close: string,
-  opts?: SyntaxRuleCommon & { readonly nested?: boolean; readonly words?: WordTable | false },
+  opts?: SyntaxRuleCommon & { readonly nested?: boolean },
 ): SyntaxRule {
   return {
     r: "comment",
@@ -312,7 +307,6 @@ export function blockComment(
     open,
     close,
     nested: opts?.nested,
-    words: opts?.words === false ? undefined : (opts?.words ?? COMMENT_TODO_WORDS),
     atLineStart: opts?.atLineStart,
     prevIn: opts?.prevIn,
     prevNot: opts?.prevNot,

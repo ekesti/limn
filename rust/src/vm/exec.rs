@@ -7,9 +7,7 @@ use super::{
     WC_BEFORE_TABLE, WC_ON_FALLBACK, WC_ON_TABLE_HIT, WF_CALL_PAREN, WF_REQUIRE_TABLE_HIT, find_nl,
     has_bit, is_word_space, lookup_word_trans, match_prefix,
 };
-use crate::cursor::{
-    emit_span_with_table, find_bytes, has_call_paren, is_digit, scan_nested_comment, scan_number,
-};
+use crate::cursor::{find_bytes, has_call_paren, is_digit, scan_nested_comment, scan_number};
 use crate::{Emitter, TokenKind};
 
 #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
@@ -175,35 +173,13 @@ pub(super) fn exec_rule(
                         .map(|idx| after + idx + r.close_str.len())
                         .unwrap_or(n)
                 };
-                if r.table_idx >= 0 {
-                    emit_span_with_table(
-                        src_str,
-                        pos,
-                        end,
-                        TokenKind::Comment,
-                        &cm.tables[r.table_idx as usize],
-                        e,
-                    );
-                } else {
-                    e.emit(pos, end, TokenKind::Comment);
-                }
+                e.emit(pos, end, TokenKind::Comment);
                 return Some((end, r.trans));
             }
             for &lit in &r.lits {
                 if src[pos..].starts_with(lit) {
                     let end = find_nl(src, pos + lit.len(), n);
-                    if r.table_idx >= 0 {
-                        emit_span_with_table(
-                            src_str,
-                            pos,
-                            end,
-                            TokenKind::Comment,
-                            &cm.tables[r.table_idx as usize],
-                            e,
-                        );
-                    } else {
-                        e.emit(pos, end, TokenKind::Comment);
-                    }
+                    e.emit(pos, end, TokenKind::Comment);
                     return Some((end, r.trans));
                 }
             }

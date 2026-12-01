@@ -38,7 +38,6 @@ const pat_op_until = fmt.pat_op_until;
 const skipUTF8Char = fmt.skipUTF8Char;
 
 const act_flag_embed: u8 = 1 << 0;
-const act_flag_word_table: u8 = 1 << 1;
 
 pub const PatAction = struct {
     a: u32 = 0,
@@ -167,8 +166,6 @@ pub fn runPat(
                                     },
                                     else => {},
                                 }
-                            } else if ((act.flags & act_flag_word_table) != 0) {
-                                cursor.emitSpanWithTable(src, a, b, act.kind, &cm.tables[act.arg1], em);
                             } else if (act.kind != .plain) {
                                 em.emit(a, b, act.kind);
                             }
@@ -301,12 +298,7 @@ pub fn runPat(
                 const kind: TokenKind = @fromBackingInt(@intCast(code[pc + 2]));
                 const flags = code[pc + 3];
                 pc += 4;
-                var t_idx: u8 = 0;
                 if ((flags & 1) != 0) {
-                    t_idx = code[pc];
-                    pc += 1;
-                }
-                if ((flags & 2) != 0) {
                     b = trimRightHSpace(src, a, b);
                     if (b <= a) failed = true;
                 }
@@ -317,8 +309,6 @@ pub fn runPat(
                                 .a = @intCast(a),
                                 .b = @intCast(b),
                                 .kind = kind,
-                                .arg1 = t_idx,
-                                .flags = if ((flags & 1) != 0) act_flag_word_table else 0,
                             };
                             n_acts += 1;
                         }

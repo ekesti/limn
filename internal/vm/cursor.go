@@ -3,13 +3,7 @@ package vm
 import (
 	"strings"
 	"unicode/utf8"
-
-	"github.com/ekesti/limn"
 )
-
-func isIdentCont(c byte) bool {
-	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c >= 0x80
-}
 
 func isDigit(c byte) bool {
 	return c >= '0' && c <= '9'
@@ -35,42 +29,6 @@ func scanNestedComment(src string, pos int, open, close string) int {
 		pos += closeIdx + len(close)
 	}
 	return pos
-}
-
-func emitSpanWithTable(src string, start, end int, baseKind limn.TokenKind, wt *wordTable, e *limn.Emitter) {
-	if start >= end {
-		return
-	}
-	minB, maxB := wt.minFirst, wt.maxFirst
-	if minB > maxB {
-		e.Emit(start, end, baseKind)
-		return
-	}
-	cur := start
-	for i := start; i < end; i++ {
-		ch := src[i]
-		if ch < minB || ch > maxB || wt.lenMask[ch] == 0 {
-			continue
-		}
-		if i > start && isIdentCont(src[i-1]) {
-			continue
-		}
-		j := i + 1
-		for j < end && isIdentCont(src[j]) {
-			j++
-		}
-		if k := wt.lookup(src[i:j]); k != limn.Plain {
-			if i > cur {
-				e.Emit(cur, i, baseKind)
-			}
-			e.Emit(i, j, k)
-			cur = j
-		}
-		i = j - 1
-	}
-	if cur < end {
-		e.Emit(cur, end, baseKind)
-	}
 }
 
 func scanNumber(src string, pos int) int {

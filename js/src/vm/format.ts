@@ -100,7 +100,6 @@ export const QF_PREFIX_FOLD = 1 << 5;
 
 export const CF_BLOCK = 1 << 0;
 export const CF_NESTED = 1 << 1;
-export const CF_HAS_TABLE = 1 << 2;
 
 export const MF_HAS_LIT_GUARD = 1 << 0;
 export const MF_HAS_DEFAULT_KIND = 1 << 1;

@@ -95,7 +95,6 @@ pub const qf_prefix_fold: u8 = 1 << 5;
 
 pub const cf_block: u8 = 1 << 0;
 pub const cf_nested: u8 = 1 << 1;
-pub const cf_has_table: u8 = 1 << 2;
 
 pub const mf_has_lit_guard: u8 = 1 << 0;
 pub const mf_has_default_kind: u8 = 1 << 1;

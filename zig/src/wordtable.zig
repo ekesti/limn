@@ -39,16 +39,11 @@ fn tableSizeFor(count: usize) usize {
     return size;
 }
 
-fn recordLenMask(len_mask: *[256]u32, min_first: *u8, max_first: *u8, fold_case: bool, first: u8, n: usize) void {
+fn recordLenMask(len_mask: *[256]u32, fold_case: bool, first: u8, n: usize) void {
     const bit: u32 = if (n < 32) @as(u32, 1) << @intCast(n) else 1;
     len_mask[first] |= bit;
-    min_first.* = @min(min_first.*, first);
-    max_first.* = @max(max_first.*, first);
     if (fold_case and first >= 'a' and first <= 'z') {
-        const up = std.ascii.toUpper(first);
-        len_mask[up] |= bit;
-        min_first.* = @min(min_first.*, up);
-        max_first.* = @max(max_first.*, up);
+        len_mask[std.ascii.toUpper(first)] |= bit;
     }
 }
 
@@ -70,8 +65,6 @@ pub const WordTable = struct {
     slots: []const WordSlot,
     len_mask: [256]u32,
     max_len: usize,
-    min_first: u8,
-    max_first: u8,
     fold_case: bool,
 
     pub const empty: WordTable = .{
@@ -79,8 +72,6 @@ pub const WordTable = struct {
         .slots = &.{},
         .len_mask = @splat(0),
         .max_len = 0,
-        .min_first = 255,
-        .max_first = 0,
         .fold_case = false,
     };
 
@@ -129,8 +120,6 @@ pub const WordTable = struct {
         var blob: []const u8 = "";
         var len_mask: [256]u32 = @splat(0);
         var max_len: usize = 0;
-        var min_first: u8 = 255;
-        var max_first: u8 = 0;
 
         for (entries) |entry| {
             const bytes = entry.word;
@@ -138,7 +127,7 @@ pub const WordTable = struct {
             const off: u16 = @intCast(blob.len);
             blob = blob ++ bytes;
             max_len = @max(max_len, bytes.len);
-            recordLenMask(&len_mask, &min_first, &max_first, fold_case, bytes[0], bytes.len);
+            recordLenMask(&len_mask, fold_case, bytes[0], bytes.len);
             insertSlot(&slots_arr, bytes, off, entry.kind);
         }
 
@@ -148,8 +137,6 @@ pub const WordTable = struct {
             .slots = &frozen_slots,
             .len_mask = len_mask,
             .max_len = max_len,
-            .min_first = min_first,
-            .max_first = max_first,
             .fold_case = fold_case,
         };
     }

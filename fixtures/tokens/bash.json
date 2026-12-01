@@ -16,16 +16,6 @@
       },
       {
         "start": 20,
-        "end": 22,
-        "kind": "cmnt"
-      },
-      {
-        "start": 22,
-        "end": 26,
-        "kind": "err"
-      },
-      {
-        "start": 26,
         "end": 32,
         "kind": "cmnt"
       },

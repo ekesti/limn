@@ -402,11 +402,7 @@
     "lang": "go",
     "src": "// TODO: fix BUG here\n",
     "tokens": [
-      { "start": 0, "end": 3, "kind": "cmnt" },
-      { "start": 3, "end": 7, "kind": "err" },
-      { "start": 7, "end": 13, "kind": "cmnt" },
-      { "start": 13, "end": 16, "kind": "err" },
-      { "start": 16, "end": 21, "kind": "cmnt" },
+      { "start": 0, "end": 21, "kind": "cmnt" },
       { "start": 21, "end": 22, "kind": "plain" }
     ]
   },

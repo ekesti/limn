@@ -6,7 +6,6 @@ import {
   ACT_IDENT_FAST,
   ACT_IDENT_SIMPLE,
   CF_BLOCK,
-  CF_HAS_TABLE,
   type CompiledMode,
   type CompiledVM,
   DISABLED_FAST_IDENT,
@@ -205,7 +204,6 @@ function compileVM(spec: VMSpec): CompiledVM {
         break;
       case OP_COMMENT:
         sub8 = rd.code[rd.p++]!;
-        if (sub8 & CF_HAS_TABLE) tableIdx = rd.code[rd.p++]!;
         if (sub8 & CF_BLOCK) {
           open = strings[rd.code[rd.p++]!]!;
           closeStr = strings[rd.code[rd.p++]!]!;

@@ -194,21 +194,13 @@ pub fn execRule(
                         end = after + idx + r.close_str.len;
                     }
                 }
-                if (r.table_idx >= 0) {
-                    cursor.emitSpanWithTable(src, pos, end, .comment, &cm.tables[@intCast(r.table_idx)], e);
-                } else {
-                    e.emit(pos, end, .comment);
-                }
+                e.emit(pos, end, .comment);
                 return .{ .end = end, .tr = r.trans };
             }
             for (r.lits) |lit| {
                 if (std.mem.startsWith(u8, src[pos..], lit)) {
                     const end = findNL(src, pos + lit.len, n);
-                    if (r.table_idx >= 0) {
-                        cursor.emitSpanWithTable(src, pos, end, .comment, &cm.tables[@intCast(r.table_idx)], e);
-                    } else {
-                        e.emit(pos, end, .comment);
-                    }
+                    e.emit(pos, end, .comment);
                     return .{ .end = end, .tr = r.trans };
                 }
             }

@@ -6,10 +6,7 @@ import (
 	"github.com/ekesti/limn"
 )
 
-const (
-	actFlagEmbed     uint8 = 1 << 0
-	actFlagWordTable uint8 = 1 << 1
-)
+const actFlagEmbed uint8 = 1 << 0
 
 type patAction struct {
 	a     uint32
@@ -155,8 +152,6 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 								e.Emit(a, b, limn.Plain)
 							}
 						}
-					} else if act.flags&actFlagWordTable != 0 {
-						emitSpanWithTable(src, a, b, act.kind, &cm.tables[act.arg1], e)
 					} else if act.kind != limn.Plain {
 						e.Emit(a, b, act.kind)
 					}
@@ -308,23 +303,14 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			kind := limn.TokenKind(code[pc+2])
 			flags := code[pc+3]
 			pc += 4
-			var tIdx uint8
 			if flags&1 != 0 {
-				tIdx = code[pc]
-				pc++
-			}
-			if flags&2 != 0 {
 				b = trimRightHSpace(src, a, b)
 				if b <= a {
 					goto doFail
 				}
 			}
 			if e != nil && nActs < len(acts) {
-				var af uint8
-				if flags&1 != 0 {
-					af = actFlagWordTable
-				}
-				acts[nActs] = patAction{a: uint32(a), b: uint32(b), kind: kind, arg1: tIdx, flags: af}
+				acts[nActs] = patAction{a: uint32(a), b: uint32(b), kind: kind}
 				nActs++
 			}
 			continue

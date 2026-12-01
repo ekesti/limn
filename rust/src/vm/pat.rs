@@ -7,13 +7,10 @@ use super::{
     PAT_OP_STD_NUM, PAT_OP_UNTIL, find_nl, has_bit, is_word_space, match_prefix, skip_utf8_char,
     token_kind,
 };
-use crate::cursor::{
-    emit_span_with_table, find_byte, find_bytes, is_digit, scan_escape, scan_number,
-};
+use crate::cursor::{find_byte, find_bytes, is_digit, scan_escape, scan_number};
 use crate::{Emitter, TokenKind};
 
 const ACT_FLAG_EMBED: u8 = 1 << 0;
-const ACT_FLAG_WORD_TABLE: u8 = 1 << 1;
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct PatAction {
@@ -194,15 +191,6 @@ pub(super) fn run_pat(
                                 }
                                 _ => {}
                             }
-                        } else if act.flags & ACT_FLAG_WORD_TABLE != 0 {
-                            emit_span_with_table(
-                                src_str,
-                                a,
-                                b,
-                                act.kind,
-                                &cm.tables[act.arg1 as usize],
-                                em,
-                            );
                         } else if act.kind != TokenKind::Plain {
                             em.emit(a, b, act.kind);
                         }
@@ -353,12 +341,7 @@ pub(super) fn run_pat(
                 let kind = token_kind(code[pc + 2]);
                 let flags = code[pc + 3];
                 pc += 4;
-                let mut t_idx = 0u8;
                 if flags & 1 != 0 {
-                    t_idx = code[pc];
-                    pc += 1;
-                }
-                if flags & 2 != 0 {
                     b = trim_right_hspace(src, a, b);
                     if b <= a {
                         failed = true;
@@ -369,12 +352,6 @@ pub(super) fn run_pat(
                         a: a as u32,
                         b: b as u32,
                         kind,
-                        arg1: t_idx,
-                        flags: if flags & 1 != 0 {
-                            ACT_FLAG_WORD_TABLE
-                        } else {
-                            0
-                        },
                         ..PatAction::default()
                     };
                     n_acts += 1;

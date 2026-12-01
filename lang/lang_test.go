@@ -268,16 +268,11 @@ func TestCodeEdgeCases(t *testing.T) {
 		}
 	}
 
-	// 5. TODO markers in comments.
+	// 5. Comments stay intact without splitting TODO/BUG markers.
 	todoSrc := "// TODO: fix BUG here\n"
-	var sawTodo bool
-	for _, tok := range reg.Tokenize(todoSrc, "go") {
-		if tok.Text(todoSrc) == "TODO" && tok.Kind == limn.Error {
-			sawTodo = true
-		}
-	}
-	if !sawTodo {
-		t.Errorf("expected TODO inside comment to be highlighted as Error")
+	todoToks := reg.Tokenize(todoSrc, "go")
+	if len(todoToks) != 2 || todoToks[0].Kind != limn.Comment || todoToks[0].Text(todoSrc) != "// TODO: fix BUG here" {
+		t.Errorf("go comment tokens = %+v, want single Comment span", todoToks)
 	}
 
 	// 6. JS/TS arrow functions, optional chaining calls, Option B Plain keys/props, and syntactic types.
@@ -440,6 +435,10 @@ func TestCodeEdgeCases(t *testing.T) {
 	if got := kindAtOffset("js", swSrc, swCaseDef, swCaseDef+len("default")); got != limn.Keyword {
 		t.Errorf("switch clause default = %v, want Keyword", got)
 	}
+
+	// Dockerfile FROM line only treats whitespace-preceded # as a comment.
+	assertSpan("docker", "FROM alpine:3.20#notcomment\n", "#notcomment", limn.Plain)
+	assertSpan("docker", "FROM alpine:3.20 # comment\n", "# comment", limn.Comment)
 }
 
 func FuzzAllLanguages(f *testing.F) {

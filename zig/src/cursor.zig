@@ -1,7 +1,4 @@
 const std = @import("std");
-const engine = @import("engine.zig");
-const TokenKind = @import("token.zig").TokenKind;
-const WordTable = @import("wordtable.zig").WordTable;
 
 pub fn scanNestedComment(src: []const u8, start: usize, open: []const u8, close: []const u8) usize {
     var pos = start;
@@ -17,50 +14,6 @@ pub fn scanNestedComment(src: []const u8, start: usize, open: []const u8, close:
         pos += close_idx + close.len;
     }
     return pos;
-}
-
-pub fn emitSpanWithTable(
-    src: []const u8,
-    start: usize,
-    end: usize,
-    base_kind: TokenKind,
-    wt: *const WordTable,
-    e: *engine.Emitter,
-) void {
-    if (start >= end) return;
-    const min_b = wt.min_first;
-    const max_b = wt.max_first;
-    if (min_b > max_b) {
-        e.emit(start, end, base_kind);
-        return;
-    }
-    var cur = start;
-    var i = start;
-    while (i < end) {
-        const ch = src[i];
-        if (ch < min_b or ch > max_b or wt.len_mask[ch] == 0) {
-            i += 1;
-            continue;
-        }
-        if (i > start and isIdentCont(src[i - 1])) {
-            i += 1;
-            continue;
-        }
-        var j = i + 1;
-        while (j < end and isIdentCont(src[j])) j += 1;
-        const k = wt.lookup(src[i..j]);
-        if (k != .plain) {
-            if (i > cur) e.emit(cur, i, base_kind);
-            e.emit(i, j, k);
-            cur = j;
-        }
-        i = j;
-    }
-    if (cur < end) e.emit(cur, end, base_kind);
-}
-
-inline fn isIdentCont(c: u8) bool {
-    return (c >= 'a' and c <= 'z') or (c >= 'A' and c <= 'Z') or (c >= '0' and c <= '9') or c == '_' or c >= 0x80;
 }
 
 pub const isDigit = std.ascii.isDigit;

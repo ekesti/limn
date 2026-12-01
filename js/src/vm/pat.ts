@@ -1,4 +1,4 @@
-import { emitSpanWithTable, isDigit, scanEscape, scanNumber } from "../cursor.js";
+import { isDigit, scanEscape, scanNumber } from "../cursor.js";
 import type { Emitter } from "../engine.js";
 import { TokenKind } from "../token.js";
 import {
@@ -208,15 +208,6 @@ export function runPat(
                   e.emit(a, b, TokenKind.Plain);
                 }
               }
-            } else if (fl & 1) {
-              emitSpanWithTable(
-                src,
-                a,
-                b,
-                actKind![idx]! as TokenKind,
-                cm.tables[actArg1![idx]!]!,
-                e,
-              );
             } else {
               const k = actKind![idx]! as TokenKind;
               if (k !== TokenKind.Plain) e.emit(a, b, k);
@@ -348,8 +339,7 @@ export function runPat(
         let b = marks[base + code[pc++]!]!;
         const kind = code[pc++]!;
         const flags = code[pc++]!;
-        const tIdx = flags & 1 ? code[pc++]! : 0;
-        if (flags & 2) {
+        if (flags & 1) {
           b = trimRightHSpace(src, a, b);
           if (b <= a) failed = true;
         }
@@ -358,8 +348,8 @@ export function runPat(
           actA[idx] = a;
           actB![idx] = b;
           actKind![idx] = kind;
-          actArg1![idx] = tIdx;
-          actFlags![idx] = flags & 1;
+          actArg1![idx] = 0;
+          actFlags![idx] = 0;
           nActs++;
         }
         break;

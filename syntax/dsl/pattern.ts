@@ -5,7 +5,7 @@ import type { WordTable } from "./words.ts";
 export type PatInput = Pattern | string;
 
 export type BodyAction =
-  | { readonly emit: TokenKey; readonly words?: WordTable; readonly trimRight?: boolean }
+  | { readonly emit: TokenKey; readonly trimRight?: boolean }
   | { readonly embed: string; readonly fallback?: TokenKey }
   | { readonly embedLookup: string };
 
@@ -15,7 +15,6 @@ export interface SpanOpts {
 }
 
 export interface EmitOpts {
-  readonly words?: WordTable;
   readonly trimRight?: boolean;
 }
 
@@ -106,7 +105,6 @@ export type PatternAST =
       readonly k: "emit";
       readonly inner: Pattern;
       readonly kind: TokenKey;
-      readonly words?: WordTable;
       readonly trimRight?: boolean;
     }
   | {
@@ -211,13 +209,12 @@ export class Pattern {
     this.ast = ast;
   }
 
-  /** Emits the matched span as `kind`, optionally highlighting sub-words via `words`. */
+  /** Emits the matched span as `kind`. */
   emit(kind: TokenKey, opts?: EmitOpts): Pattern {
     return new Pattern({
       k: "emit",
       inner: this,
       kind,
-      words: opts?.words,
       trimRight: opts?.trimRight,
     });
   }

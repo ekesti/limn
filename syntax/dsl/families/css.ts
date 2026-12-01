@@ -152,7 +152,7 @@ export function stylesheetLang(opts: StylesheetLangOpts): SyntaxLang {
     ];
 
     const buildHead = (stringRules: readonly SyntaxRule[]): SyntaxRule[] => [
-      blockComment("/*", "*/", { words: false }),
+      blockComment("/*", "*/"),
       ...extraComments,
       ...stringRules,
       cssPrefixed("@", { emit: "kwd" }),

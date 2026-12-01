@@ -59,8 +59,6 @@ pub(crate) fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 #[cfg(feature = "__lang")]
 mod vm_scan {
     use super::find_bytes;
-    use crate::wordtable::WordTable;
-    use crate::{Emitter, TokenKind};
 
     /// Scans a nested block comment starting at `pos` after the opening `open`
     /// delimiter.
@@ -84,61 +82,6 @@ mod vm_scan {
             pos += close_idx + close.len();
         }
         pos
-    }
-
-    /// Emits `[start, end)` as `base_kind`, highlighting standalone words
-    /// matched by `wt`.
-    pub(crate) fn emit_span_with_table(
-        src: &str,
-        start: usize,
-        end: usize,
-        base_kind: TokenKind,
-        wt: &WordTable,
-        e: &mut Emitter<'_>,
-    ) {
-        if start >= end {
-            return;
-        }
-        let (min_b, max_b) = wt.first_bounds();
-        if min_b > max_b {
-            e.emit(start, end, base_kind);
-            return;
-        }
-        let bytes = src.as_bytes();
-        let mut cur = start;
-        let mut i = start;
-        while i < end {
-            let ch = bytes[i];
-            if ch < min_b || ch > max_b || !wt.has_first(ch) {
-                i += 1;
-                continue;
-            }
-            if i > start && is_ident_cont(bytes[i - 1]) {
-                i += 1;
-                continue;
-            }
-            let mut j = i + 1;
-            while j < end && is_ident_cont(bytes[j]) {
-                j += 1;
-            }
-            let k = wt.lookup_bytes(&bytes[i..j]);
-            if k != TokenKind::Plain {
-                if i > cur {
-                    e.emit(cur, i, base_kind);
-                }
-                e.emit(i, j, k);
-                cur = j;
-            }
-            i = j;
-        }
-        if cur < end {
-            e.emit(cur, end, base_kind);
-        }
-    }
-
-    #[inline]
-    const fn is_ident_cont(c: u8) -> bool {
-        c.is_ascii_alphanumeric() || c == b'_' || c >= 0x80
     }
 
     /// Returns `true` if `c` is an ASCII decimal digit.

@@ -128,9 +128,8 @@ const (
 )
 
 const (
-	cfBlock    uint8 = 1 << 0
-	cfNested   uint8 = 1 << 1
-	cfHasTable uint8 = 1 << 2
+	cfBlock  uint8 = 1 << 0
+	cfNested uint8 = 1 << 1
 )
 
 const (

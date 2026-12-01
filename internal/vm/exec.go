@@ -156,11 +156,7 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 					end = n
 				}
 			}
-			if r.tableIdx >= 0 {
-				emitSpanWithTable(src, pos, end, limn.Comment, &cm.tables[r.tableIdx], e)
-			} else {
-				e.Emit(pos, end, limn.Comment)
-			}
+			e.Emit(pos, end, limn.Comment)
 			return end, r.trans, true
 		}
 		for _, lit := range r.lits {
@@ -170,11 +166,7 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 				if nl := strings.IndexByte(src[after:], '\n'); nl >= 0 {
 					end = after + nl
 				}
-				if r.tableIdx >= 0 {
-					emitSpanWithTable(src, pos, end, limn.Comment, &cm.tables[r.tableIdx], e)
-				} else {
-					e.Emit(pos, end, limn.Comment)
-				}
+				e.Emit(pos, end, limn.Comment)
 				return end, r.trans, true
 			}
 		}

@@ -93,7 +93,6 @@ function allocSlot(st: PatLowerState, prefix: string): string {
 }
 
 function lowerBodyAction(
-  ctx: LowerCtx,
   a: string,
   b: string,
   action: BodyAction,
@@ -104,7 +103,6 @@ function lowerBodyAction(
       a,
       b,
       kind: action.emit,
-      table: action.words !== undefined ? internTable(ctx, action.words) : undefined,
       trimRight: action.trimRight,
     };
   }
@@ -185,7 +183,6 @@ function lowerPatternNode(
         p: "token",
         body: lowerPatternNode(ctx, st, ast.inner),
         kind: ast.kind,
-        table: ast.words !== undefined ? internTable(ctx, ast.words) : undefined,
         trimRight: ast.trimRight,
       };
     case "classify": {
@@ -299,7 +296,7 @@ function lowerPatternNode(
           outerEndSlot: outerEnd,
         },
       ];
-      if (ast.body) items.push(lowerBodyAction(ctx, bodyStart, innerEnd, ast.body));
+      if (ast.body) items.push(lowerBodyAction(bodyStart, innerEnd, ast.body));
       if (ast.closeKind) {
         items.push({ p: "emit", a: innerEnd, b: outerEnd, kind: ast.closeKind });
       }
@@ -329,7 +326,7 @@ function lowerPatternNode(
             consumeClose: ast.consumeClose,
             endSlot: end,
           },
-          lowerBodyAction(ctx, start, end, ast.body),
+          lowerBodyAction(start, end, ast.body),
         ],
       };
     }
@@ -654,7 +651,6 @@ function lowerRule(ctx: LowerCtx, modeName: string, rule: SyntaxRule): RuleDef {
         open: rule.open,
         close: rule.close,
         nested: rule.nested,
-        table: rule.words !== undefined ? internTable(ctx, rule.words) : undefined,
       };
 
     case "pat": {

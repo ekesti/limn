@@ -94,7 +94,6 @@ const QF_PREFIX_FOLD: u8 = 1 << 5;
 
 const CF_BLOCK: u8 = 1 << 0;
 const CF_NESTED: u8 = 1 << 1;
-const CF_HAS_TABLE: u8 = 1 << 2;
 
 const MF_HAS_LIT_GUARD: u8 = 1 << 0;
 const MF_HAS_DEFAULT_KIND: u8 = 1 << 1;

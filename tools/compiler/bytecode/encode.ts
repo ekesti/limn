@@ -601,9 +601,7 @@ export function encodeLang(
         let sub = 0;
         if (r.block) sub |= VMCommentFlag.Block;
         if (r.nested) sub |= VMCommentFlag.Nested;
-        if (r.table !== undefined) sub |= VMCommentFlag.HasTable;
         code.push(sub);
-        if (r.table !== undefined) code.push(r.table);
         if (r.block) {
           code.push(strIdx(r.open!), strIdx(r.close!));
         } else {

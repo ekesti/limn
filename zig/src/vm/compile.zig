@@ -21,7 +21,6 @@ const WordTable = fmt.WordTable;
 const act_ident_fast = fmt.act_ident_fast;
 const act_ident_simple = fmt.act_ident_simple;
 const cf_block = fmt.cf_block;
-const cf_has_table = fmt.cf_has_table;
 const hasBit = fmt.hasBit;
 const hdr_prev_mask = fmt.hdr_prev_mask;
 const hdr_trans = fmt.hdr_trans;
@@ -215,10 +214,6 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                 op_comment => {
                     r.sub8 = code[p];
                     p += 1;
-                    if ((r.sub8 & cf_has_table) != 0) {
-                        r.table_idx = @intCast(code[p]);
-                        p += 1;
-                    }
                     if ((r.sub8 & cf_block) != 0) {
                         r.open = spec.strings[code[p]];
                         r.close_str = spec.strings[code[p + 1]];

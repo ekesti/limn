@@ -1,17 +1,3 @@
-import type { Emitter } from "./engine.js";
-import { TokenKind } from "./token.js";
-import type { WordTable } from "./wordtable.js";
-
-function isIdentCont(c: number): boolean {
-  return (
-    (c >= 97 && c <= 122) ||
-    (c >= 65 && c <= 90) ||
-    (c >= 48 && c <= 57) ||
-    c === 95 ||
-    c >= 0x80
-  );
-}
-
 /** Reports whether code unit c is an ASCII decimal digit. */
 export function isDigit(c: number): boolean {
   return c >= 48 && c <= 57;
@@ -44,53 +30,6 @@ export function scanNestedComment(
     pos = closeIdx + close.length;
   }
   return pos;
-}
-
-/** Emits span [start, end) with baseKind, replacing standalone word hits from wt with their mapped TokenKind. */
-export function emitSpanWithTable(
-  src: string,
-  start: number,
-  end: number,
-  baseKind: TokenKind,
-  wt: WordTable,
-  e: Emitter,
-): void {
-  if (start >= end) {
-    return;
-  }
-  const minB = wt.minFirst;
-  const maxB = wt.maxFirst;
-  if (minB > maxB) {
-    e.emit(start, end, baseKind);
-    return;
-  }
-  const lm = wt.lenMask;
-  let cur = start;
-  for (let i = start; i < end; i++) {
-    const ch = src.charCodeAt(i);
-    if (ch < minB || ch > maxB || (ch < 128 && lm[ch] === 0)) {
-      continue;
-    }
-    if (i > start && isIdentCont(src.charCodeAt(i - 1))) {
-      continue;
-    }
-    let j = i + 1;
-    while (j < end && isIdentCont(src.charCodeAt(j))) {
-      j++;
-    }
-    const k = wt.lookupSpan(src, i, j);
-    if (k !== TokenKind.Plain) {
-      if (i > cur) {
-        e.emit(cur, i, baseKind);
-      }
-      e.emit(i, j, k);
-      cur = j;
-    }
-    i = j - 1;
-  }
-  if (cur < end) {
-    e.emit(cur, end, baseKind);
-  }
 }
 
 /** Scans a numeric literal (decimal, 0x/0b/0o, leading-dot float, exponent). */

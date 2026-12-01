@@ -190,7 +190,6 @@ export enum VMQuotedFlag {
 export enum VMCommentFlag {
   Block = 1 << 0,
   Nested = 1 << 1,
-  HasTable = 1 << 2,
 }
 
 export enum VMModeFlag {
@@ -319,7 +318,6 @@ export type RuleDef = RuleCommon &
         readonly open?: string;
         readonly close?: string;
         readonly nested?: boolean;
-        readonly table?: number;
       }
     | {
         readonly op: VMOp.Pat;
@@ -361,7 +359,7 @@ export enum PatOp {
   Jump = 9, // u16 off
   Look = 10, // neg(0/1), u16 subOff
   Mark = 11, // slot(0..15)
-  Emit = 12, // slotA, slotB, kind, flags(1=hasTable, 2=trimRight), tableIdx?
+  Emit = 12, // slotA, slotB, kind, flags(1=trimRight)
   EmitTable = 13, // slotA, slotB, lookupA, lookupB, tableIdx, fallbackKind, flags(1=trimRight, 2=requireHit)
   Embed = 14, // slotA, slotB, mode(0=direct,1=lookup,2=captureSlice), arg1, arg2
   Balanced = 15, // openB, closeB, flags(1=requireClose,2=stopMask,4=hasSkip), stopMaskIdx?, skipGuardMaskIdx?, skipOff(u16)?, innerEndSlot, outerEndSlot
@@ -400,14 +398,12 @@ export type PatNode =
       readonly a: string;
       readonly b: string;
       readonly kind: TokenKey;
-      readonly table?: number;
       readonly trimRight?: boolean;
     }
   | {
       readonly p: "token";
       readonly body: PatNode;
       readonly kind: TokenKey;
-      readonly table?: number;
       readonly trimRight?: boolean;
     }
   | {

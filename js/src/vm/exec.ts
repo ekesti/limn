@@ -1,5 +1,4 @@
 import {
-  emitSpanWithTable,
   hasCallParen,
   isDigit,
   scanNestedComment,
@@ -217,11 +216,7 @@ export function execRule(
           const idx = src.indexOf(r.closeStr, pos + r.open.length);
           end = idx >= 0 ? idx + r.closeStr.length : n;
         }
-        if (r.tableIdx >= 0) {
-          emitSpanWithTable(src, pos, end, TokenKind.Comment, cm.tables[r.tableIdx]!, e);
-        } else {
-          e.emit(pos, end, TokenKind.Comment);
-        }
+        e.emit(pos, end, TokenKind.Comment);
         execRes.end = end;
         execRes.tr = r.trans;
         return true;
@@ -231,11 +226,7 @@ export function execRule(
         if (!src.startsWith(lit, pos)) continue;
         const nl = src.indexOf("\n", pos + lit.length);
         const end = nl >= 0 ? nl : n;
-        if (r.tableIdx >= 0) {
-          emitSpanWithTable(src, pos, end, TokenKind.Comment, cm.tables[r.tableIdx]!, e);
-        } else {
-          e.emit(pos, end, TokenKind.Comment);
-        }
+        e.emit(pos, end, TokenKind.Comment);
         execRes.end = end;
         execRes.tr = r.trans;
         return true;

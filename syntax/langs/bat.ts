@@ -1,5 +1,4 @@
 import {
-  COMMENT_TODO_WORDS,
   cs,
   defineLang,
   ident,
@@ -60,9 +59,7 @@ export default defineLang(
           trans: g.to(arg),
         }),
         rule(
-          p.seq(p.litFold("rem"), p.spaceOrEof(), p.span(cs.not("\n"))).emit("cmnt", {
-            words: COMMENT_TODO_WORDS,
-          }),
+          p.seq(p.litFold("rem"), p.spaceOrEof(), p.span(cs.not("\n"))).emit("cmnt"),
           { atLineStart: true, trans: g.to(arg) },
         ),
         string('"', { escape: "none", trans: clearEchoCmd }),

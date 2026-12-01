@@ -115,7 +115,7 @@ export default defineLang(
       .skipSpaces()
       .onNewline(g.to(root))
       .rules(
-        lineComment("#"),
+        lineComment("#", { prevIn: cs.ws }),
         contRule,
         lit("as", "kwd", { foldCase: true, requireSpaceAfter: true, trans: g.to(fromStage) }),
         rule(
@@ -123,9 +123,12 @@ export default defineLang(
             .repeat(
               p.seq(
                 p.notLook(
-                  p.seq(p.span(cs.ws, { min: 1 }), p.litFold("as"), p.spaceOrEof()),
+                  p.seq(
+                    p.span(cs.ws, { min: 1 }),
+                    p.choice("#", p.seq(p.litFold("as"), p.spaceOrEof())),
+                  ),
                 ),
-                p.choice(contNL, p.char(cs.not("\n#"))),
+                p.choice(contNL, p.char(cs.not("\n"))),
               ),
               1,
             )
@@ -143,6 +146,9 @@ export default defineLang(
         }),
       );
 
-    fromAfterStage.skipSpaces().onNewline(g.to(root)).rules(lineComment("#"), contRule);
+    fromAfterStage
+      .skipSpaces()
+      .onNewline(g.to(root))
+      .rules(lineComment("#", { prevIn: cs.ws }), contRule);
   },
 );

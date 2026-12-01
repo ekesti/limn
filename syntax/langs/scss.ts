@@ -13,7 +13,7 @@ const lang: SyntaxLang = stylesheetLang({
   group: "web",
   extensions: ["scss", "sass", "less"],
   rootHexColors: true,
-  extraComments: [lineComment("//", { words: false })],
+  extraComments: [lineComment("//")],
   extraHead: [cssPrefixed("$", { emit: "var" })],
   strings: (g, exprRules) => {
     const interp = g.mode("scssInterp").skipSpaces();

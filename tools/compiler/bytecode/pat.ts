@@ -233,9 +233,7 @@ function emitNode(
       buf.push(PatOp.Mark, getSlot(alloc, node.slot));
       break;
     case "emit": {
-      let flags = 0;
-      if (node.table !== undefined) flags |= 1;
-      if (node.trimRight) flags |= 2;
+      const flags = node.trimRight ? 1 : 0;
       buf.push(
         PatOp.Emit,
         getSlot(alloc, node.a),
@@ -243,7 +241,6 @@ function emitNode(
         TOKEN_KIND_ID[node.kind],
         flags,
       );
-      if (node.table !== undefined) buf.push(node.table);
       break;
     }
     case "token": {
@@ -252,11 +249,8 @@ function emitNode(
       buf.push(PatOp.Mark, s0);
       emitNode(node.body, ctx, alloc, skipOffsets);
       buf.push(PatOp.Mark, s1);
-      let flags = 0;
-      if (node.table !== undefined) flags |= 1;
-      if (node.trimRight) flags |= 2;
+      const flags = node.trimRight ? 1 : 0;
       buf.push(PatOp.Emit, s0, s1, TOKEN_KIND_ID[node.kind], flags);
-      if (node.table !== undefined) buf.push(node.table);
       alloc.tempDepth -= 2;
       break;
     }
