@@ -2,13 +2,17 @@
 
 ### limn
 
-Fast, lightweight, zero-dependency, synchronous syntax highlighter with native runtimes for Go, Rust, JS/TS, Zig, and C. Includes [built-in languages and themes](https://github.com/ekesti/limn/blob/main/docs/languages.md), built-in language detection, HTML output, and 24-bit ANSI output. Try it in the [online playground](https://ekesti.github.io/limn/).
-
 [![Playground](https://img.shields.io/badge/playground-live-5da994)](https://ekesti.github.io/limn/)
 [![CI](https://github.com/ekesti/limn/actions/workflows/ci.yml/badge.svg)](https://github.com/ekesti/limn/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/ekesti/limn.svg)](https://pkg.go.dev/github.com/ekesti/limn)
 [![crates.io](https://img.shields.io/crates/v/limn-hl.svg)](https://crates.io/crates/limn-hl)
 [![npm](https://img.shields.io/npm/v/limn-hl.svg)](https://www.npmjs.com/package/limn-hl)
+
+A synchronous lexical syntax highlighter. Try it in the [online playground](https://ekesti.github.io/limn/).
+
+- **Unified.** One shared grammar spec compiled into native runtimes for Go, Rust, JS/TS, and Zig (plus a prebuilt C99 ABI library), producing identical tokens across targets.
+- **Compact.** Zero runtime dependencies, bytecode-driven grammars, selective imports, and scanning at hundreds of MB/s.
+- **Self-contained.** Ships with [built-in languages and themes](https://github.com/ekesti/limn/blob/main/docs/languages.md), offline language detection, HTML and 24-bit ANSI renderers, and zero-copy token streaming.
 
 > [!NOTE]
 > `limn` is a lexical highlighter. It does not build an AST or resolve symbols across scopes; use Tree-sitter or Shiki if you need semantic highlighting or TextMate scope parity.
@@ -171,7 +175,7 @@ pub fn highlight(alloc: std.mem.Allocator, src: []const u8) !void {
 
 ##### C
 
-Build the C99 static and shared libraries with Zig:
+Download prebuilt C99 shared libraries (`liblimn` + `limn.h`) for Linux, macOS, and Windows from [GitHub Releases](https://github.com/ekesti/limn/releases), or build static and shared libraries from source with Zig:
 
 ```sh
 zig build -Doptimize=ReleaseFast
