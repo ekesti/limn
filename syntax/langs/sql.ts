@@ -33,6 +33,8 @@ export default codeLang({
   },
   comments: { line: ["--", "#"], block: ["/*", "*/"] },
   strings: [
+    // PostgreSQL C-style escape string (E'it\'s ok\n')
+    { quote: "'", prefix: { text: "e", fold: true }, multiline: true, escape: "backslash" },
     { quote: "'", multiline: true, escape: "doubled" },
     { quote: '"', multiline: true, escape: "doubled" },
   ],

@@ -470,6 +470,9 @@ function lowerPatternNode(
         { p: "token", body: loweredDelim, kind: ast.delimKind },
       ];
       if (ast.restOfLine) items.push(lowerPatternNode(ctx, st, ast.restOfLine));
+      const closeFlags =
+        (ast.strip === "space" ? 1 : ast.strip === "tab" ? 2 : ast.strip === "ws" ? 3 : 0) |
+        (ast.allowTrail ? 4 : 0);
       items.push(
         { p: "lit", s: "\n" },
         { p: "mark", slot: bodyStart },
@@ -477,7 +480,7 @@ function lowerPatternNode(
           p: "scanLineClose",
           capA: delimStart,
           capB: delimEnd,
-          stripByte: ast.stripByte ? ast.stripByte.charCodeAt(0) & 0xff : 0,
+          flags: closeFlags,
           bodyEndSlot: bodyEnd,
           closeEndSlot: closeEnd,
         },

@@ -84,17 +84,17 @@ const rbLang: SyntaxLang = regexCodeLang({
       lit("'", "str", { trans: g.push(singleStr, { returnTo: valRetMode }) }),
       ...(
         [
-          ["<<~", " "],
-          ["<<-", " "],
+          ["<<~", "ws"],
+          ["<<-", "ws"],
           ["<<", undefined],
         ] as const
-      ).flatMap(([open, stripByte]) => [
+      ).flatMap(([open, strip]) => [
         rule(
           p.heredoc({
             open,
             openKind: "oper",
             space: p.empty(),
-            stripByte,
+            strip,
             delim: (cap) => p.seq("'", cap(delimWord), "'"),
             delimKind: "kwd",
             restOfLine,
@@ -107,7 +107,7 @@ const rbLang: SyntaxLang = regexCodeLang({
             open,
             openKind: "oper",
             space: p.empty(),
-            stripByte,
+            strip,
             delim: (cap) => p.choice(p.seq('"', cap(delimWord), '"'), cap(delimWord)),
             delimKind: "kwd",
             restOfLine,

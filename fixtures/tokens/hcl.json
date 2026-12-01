@@ -51,5 +51,46 @@
       { "start": 42, "end": 44, "kind": "num" },
       { "start": 44, "end": 45, "kind": "plain" }
     ]
+  },
+  {
+    "name": "hcl-heredoc-interp-and-escape",
+    "lang": "hcl",
+    "src": "locals {\n  s = \"literal $${x} and ${var.y}\"\n  h = <<-EOF\n    echo $${lit} ${var.name}\n  EOF\n}\n",
+    "tokens": [
+      { "start": 0, "end": 6, "kind": "kwd" },
+      { "start": 6, "end": 7, "kind": "plain" },
+      { "start": 7, "end": 8, "kind": "punct" },
+      { "start": 8, "end": 13, "kind": "plain" },
+      { "start": 13, "end": 14, "kind": "oper" },
+      { "start": 14, "end": 15, "kind": "plain" },
+      { "start": 15, "end": 24, "kind": "str" },
+      { "start": 24, "end": 27, "kind": "esc" },
+      { "start": 27, "end": 34, "kind": "str" },
+      { "start": 34, "end": 36, "kind": "kwd" },
+      { "start": 36, "end": 39, "kind": "plain" },
+      { "start": 39, "end": 40, "kind": "punct" },
+      { "start": 40, "end": 41, "kind": "plain" },
+      { "start": 41, "end": 42, "kind": "kwd" },
+      { "start": 42, "end": 43, "kind": "str" },
+      { "start": 43, "end": 48, "kind": "plain" },
+      { "start": 48, "end": 49, "kind": "oper" },
+      { "start": 49, "end": 50, "kind": "plain" },
+      { "start": 50, "end": 53, "kind": "oper" },
+      { "start": 53, "end": 56, "kind": "kwd" },
+      { "start": 56, "end": 57, "kind": "plain" },
+      { "start": 57, "end": 66, "kind": "str" },
+      { "start": 66, "end": 69, "kind": "esc" },
+      { "start": 69, "end": 74, "kind": "str" },
+      { "start": 74, "end": 76, "kind": "kwd" },
+      { "start": 76, "end": 79, "kind": "plain" },
+      { "start": 79, "end": 80, "kind": "punct" },
+      { "start": 80, "end": 84, "kind": "plain" },
+      { "start": 84, "end": 85, "kind": "kwd" },
+      { "start": 85, "end": 86, "kind": "str" },
+      { "start": 86, "end": 91, "kind": "kwd" },
+      { "start": 91, "end": 92, "kind": "plain" },
+      { "start": 92, "end": 93, "kind": "punct" },
+      { "start": 93, "end": 94, "kind": "plain" }
+    ]
   }
 ]

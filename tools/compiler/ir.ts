@@ -362,7 +362,7 @@ export enum PatOp {
   ScanFenceClose = 17, // capA, capB, maxLead, bodyEndSlot, closeEndSlot
   ScanDelimClose = 18, // capA, capB, preStrIdx, postByte, bodyEndSlot, closeEndSlot
   ScanInlineClose = 19, // capA, capB, bodyEndSlot, closeEndSlot
-  ScanLineClose = 20, // capA, capB, stripByte, bodyEndSlot, closeEndSlot
+  ScanLineClose = 20, // capA, capB, flags(1=stripSpace,2=stripTab,4=allowTrail), bodyEndSlot, closeEndSlot
   ScanIndentBlock = 21, // blockStartSlot, indentA(0xff=none), indentB, prefixByte(0=none), bodyStartSlot, bodyEndSlot
   SetLimit = 22, // maxBytes (u16)
   StdNum = 23,
@@ -477,7 +477,7 @@ export type PatNode =
       readonly p: "scanLineClose";
       readonly capA: string;
       readonly capB: string;
-      readonly stripByte: number;
+      readonly flags: number;
       readonly bodyEndSlot?: string;
       readonly closeEndSlot?: string;
     }

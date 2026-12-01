@@ -1,37 +1,64 @@
-import { bracketAttr, codeLang, cs, lit, p, rule } from "../dsl/index.ts";
+import {
+  bracketAttr,
+  codeLang,
+  cs,
+  defineDerivedLang,
+  lit,
+  p,
+  rule,
+  sigilIdent,
+  type SyntaxLang,
+} from "../dsl/index.ts";
 
-const phpHeredocDelim = p.seq(p.char(cs.identStart), p.span(cs.identCont));
+const phpHeredocDelim = p.seq(p.char(cs.identStart), p.span(cs.identCont, { max: 31 }));
 
-export default codeLang({
+const phpLang: SyntaxLang = codeLang({
   name: "php",
   group: "clike",
   extensions: ["php"],
   afterDot: false,
-  rules: (g, ctx) => [
-    bracketAttr(g, ctx, ["#["]),
-    lit(["<?php", "<?=", "?>"], "kwd"),
-    // PHP nowdoc (<<<'NOW' ... NOW) and heredoc (<<<EOT / <<<"EOT" ... EOT)
-    rule(
-      p
-        .delimited({
-          open: p.seq("<<<", p.span(cs.ws), "'"),
-          capture: phpHeredocDelim,
-          openAfter: p.seq("'", p.span(cs.ws), p.look(p.seq(p.opt("\r"), "\n"))),
-          closePre: "\n",
-        })
-        .emit("str"),
-    ),
-    rule(
-      p
-        .delimited({
-          open: p.seq("<<<", p.span(cs.ws), p.opt('"')),
-          capture: phpHeredocDelim,
-          openAfter: p.seq(p.opt('"'), p.span(cs.ws), p.look(p.seq(p.opt("\r"), "\n"))),
-          closePre: "\n",
-        })
-        .emit("str"),
-    ),
-  ],
+  rules: (g, ctx) => {
+    g.mode("heredocStr")
+      .defaultKind("str")
+      .onNewline(g.stay())
+      .rules(
+        rule(p.escape().emit("esc")),
+        lit("${", "kwd", { trans: g.push(ctx.interpExpr!) }),
+        lit("{", "kwd", { nextIn: cs.of("$"), trans: g.push(ctx.interpExpr!) }),
+        sigilIdent("$", { emit: "var" }),
+      );
+
+    return [
+      bracketAttr(g, ctx, ["#["]),
+      lit(["<?php", "<?=", "?>"], "kwd"),
+      // PHP 7.3+ flexible nowdoc (<<<'NOW' ... NOW) and interpolated heredoc (<<<EOT / <<<"EOT" ... EOT)
+      rule(
+        p.heredoc({
+          open: "<<<",
+          openKind: "oper",
+          delim: (cap) => p.seq("'", cap(phpHeredocDelim), "'"),
+          delimKind: "kwd",
+          restOfLine: p.span(cs.of(" \t\r")),
+          strip: "ws",
+          allowTrail: true,
+          bodyKind: "str",
+        }),
+      ),
+      rule(
+        p.heredoc({
+          open: "<<<",
+          openKind: "oper",
+          delim: (cap) => p.choice(p.seq('"', cap(phpHeredocDelim), '"'), cap(phpHeredocDelim)),
+          delimKind: "kwd",
+          restOfLine: p.span(cs.of(" \t\r")),
+          strip: "ws",
+          allowTrail: true,
+          bodyKind: "plain",
+          bodyEmbed: "php-heredoc",
+        }),
+      ),
+    ];
+  },
   words: {
     keywords:
       "abstract and array as break callable case catch class clone const continue declare default die do echo else elseif empty enddeclare endfor endforeach endif endswitch endwhile enum eval exit extends final finally fn for foreach function global goto if implements include include_once instanceof insteadof interface isset list match namespace new or print private protected public readonly require require_once return static switch throw trait try unset use var while xor yield",
@@ -54,3 +81,16 @@ export default codeLang({
   ],
   sigils: { prefixes: "$" },
 });
+
+const PHP_LANGS: readonly SyntaxLang[] = [
+  phpLang,
+  defineDerivedLang({
+    name: "php-heredoc",
+    group: "clike",
+    internal: true,
+    baseLang: "php",
+    entryMode: "heredocStr",
+  }),
+];
+
+export default PHP_LANGS;

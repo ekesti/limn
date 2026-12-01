@@ -564,12 +564,15 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 		case patOpScanLineClose:
 			capStart := marks[code[pc]]
 			capEnd := marks[code[pc+1]]
-			stripB := code[pc+2]
+			flags := code[pc+2]
 			bodyEndSlot := code[pc+3]
 			closeEndSlot := code[pc+4]
 			pc += 5
 			capStr := src[capStart:capEnd]
 			capLen := capEnd - capStart
+			stripSpace := (flags & 1) != 0
+			stripTab := (flags & 2) != 0
+			allowTrail := (flags & 4) != 0
 			bodyEnd := limit
 			closeEnd := limit
 			pos := cur
@@ -579,8 +582,8 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 					le = pos + nl
 				}
 				j := pos
-				if stripB != 0 {
-					for j < le && src[j] == stripB {
+				if stripSpace || stripTab {
+					for j < le && ((stripSpace && src[j] == ' ') || (stripTab && src[j] == '\t')) {
 						j++
 					}
 				}
@@ -588,7 +591,25 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 				if contentEnd > j && src[contentEnd-1] == '\r' {
 					contentEnd--
 				}
-				if contentEnd-j == capLen && src[j:contentEnd] == capStr {
+				if allowTrail {
+					if contentEnd-j >= capLen && src[j:j+capLen] == capStr {
+						after := j + capLen
+						isWord := false
+						if after < contentEnd {
+							b := src[after]
+							isWord = (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_' || b >= 0x80
+						}
+						if !isWord {
+							bodyEnd = pos
+							if after == contentEnd {
+								closeEnd = le
+							} else {
+								closeEnd = after
+							}
+							break
+						}
+					}
+				} else if contentEnd-j == capLen && src[j:contentEnd] == capStr {
 					bodyEnd = pos
 					closeEnd = le
 					break

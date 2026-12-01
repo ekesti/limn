@@ -64,6 +64,8 @@ export interface InlineDelimOpts {
   readonly emit: TokenKey;
 }
 
+export type HeredocStrip = "space" | "tab" | "ws";
+
 export interface HeredocOpts {
   readonly open: string;
   readonly openKind: TokenKey;
@@ -71,7 +73,8 @@ export interface HeredocOpts {
   readonly delim: (capture: (pat: PatInput) => Pattern) => PatInput;
   readonly delimKind: TokenKey;
   readonly restOfLine?: PatInput;
-  readonly stripByte?: string;
+  readonly strip?: HeredocStrip;
+  readonly allowTrail?: boolean;
   readonly bodyKind: TokenKey;
   readonly bodyEmbed?: string;
   readonly closeKind?: TokenKey;
@@ -180,7 +183,8 @@ export type PatternAST =
       readonly delim: Pattern;
       readonly delimKind: TokenKey;
       readonly restOfLine?: Pattern;
-      readonly stripByte: string;
+      readonly strip?: HeredocStrip;
+      readonly allowTrail?: boolean;
       readonly bodyKind: TokenKey;
       readonly bodyEmbed?: string;
       readonly closeKind: TokenKey;
@@ -408,7 +412,8 @@ export const p = {
       delim: toPattern(opts.delim(capture)),
       delimKind: opts.delimKind,
       restOfLine: opts.restOfLine !== undefined ? toPattern(opts.restOfLine) : undefined,
-      stripByte: opts.stripByte ?? "",
+      strip: opts.strip,
+      allowTrail: opts.allowTrail,
       bodyKind: opts.bodyKind,
       bodyEmbed: opts.bodyEmbed,
       closeKind: opts.closeKind ?? opts.delimKind,

@@ -161,7 +161,11 @@ export default defineLang(
       .skipSpaces()
       .onNewline(g.to(lineStart))
       .onDefault(g.toReconsume(val))
-      .rules(lineComment("#"), yamlKeyRule(keyNotFirst, "", g.to(val)));
+      .rules(
+        lineComment("#"),
+        lit("-", "oper", { requireSpaceAfter: true, trans: g.to(afterDash) }),
+        yamlKeyRule(keyNotFirst, "", g.to(val)),
+      );
 
     val
       .skipSpaces()

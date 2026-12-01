@@ -627,20 +627,25 @@ pub(super) fn run_pat(
             PAT_OP_SCAN_LINE_CLOSE => {
                 let cap_start = marks[code[pc] as usize];
                 let cap_end = marks[code[pc + 1] as usize];
-                let strip_b = code[pc + 2];
+                let flags = code[pc + 2];
                 let body_end_slot = code[pc + 3] as usize;
                 let close_end_slot = code[pc + 4] as usize;
                 pc += 5;
                 let cap_str = &src[cap_start..cap_end];
                 let cap_len = cap_end - cap_start;
+                let strip_space = (flags & 1) != 0;
+                let strip_tab = (flags & 2) != 0;
+                let allow_trail = (flags & 4) != 0;
                 let mut body_end = limit;
                 let mut close_end = limit;
                 let mut pos = cur;
                 while pos < limit {
                     let le = find_nl(src, pos, limit);
                     let mut j = pos;
-                    if strip_b != 0 {
-                        while j < le && src[j] == strip_b {
+                    if strip_space || strip_tab {
+                        while j < le
+                            && ((strip_space && src[j] == b' ') || (strip_tab && src[j] == b'\t'))
+                        {
                             j += 1;
                         }
                     }
@@ -648,7 +653,20 @@ pub(super) fn run_pat(
                     if content_end > j && src[content_end - 1] == b'\r' {
                         content_end -= 1;
                     }
-                    if content_end - j == cap_len && &src[j..content_end] == cap_str {
+                    if allow_trail {
+                        if content_end - j >= cap_len && &src[j..j + cap_len] == cap_str {
+                            let after = j + cap_len;
+                            let is_word = after < content_end && {
+                                let b = src[after];
+                                b.is_ascii_alphanumeric() || b == b'_' || b >= 0x80
+                            };
+                            if !is_word {
+                                body_end = pos;
+                                close_end = if after == content_end { le } else { after };
+                                break;
+                            }
+                        }
+                    } else if content_end - j == cap_len && &src[j..content_end] == cap_str {
                         body_end = pos;
                         close_end = le;
                         break;

@@ -421,7 +421,7 @@ function emitNode(
         PatOp.ScanLineClose,
         getSlot(alloc, node.capA),
         getSlot(alloc, node.capB),
-        node.stripByte,
+        node.flags,
         bodyEnd,
         closeEnd,
       );

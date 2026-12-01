@@ -583,11 +583,14 @@ export function runPat(
       case PAT_OP_SCAN_LINE_CLOSE: {
         const capStart = marks[base + code[pc++]!]!;
         const capEnd = marks[base + code[pc++]!]!;
-        const stripB = code[pc++]!;
+        const flags = code[pc++]!;
         const bodyEndSlot = code[pc++]!;
         const closeEndSlot = code[pc++]!;
         const capStr = src.slice(capStart, capEnd);
         const capLen = capEnd - capStart;
+        const stripSpace = (flags & 1) !== 0;
+        const stripTab = (flags & 2) !== 0;
+        const allowTrail = (flags & 4) !== 0;
         let bodyEnd = limit;
         let closeEnd = limit;
         let pos = cur;
@@ -595,12 +598,32 @@ export function runPat(
           const nl = src.indexOf("\n", pos);
           const le = nl >= 0 && nl < limit ? nl : limit;
           let j = pos;
-          if (stripB !== 0) {
-            while (j < le && src.charCodeAt(j) === stripB) j++;
+          if (stripSpace || stripTab) {
+            while (j < le) {
+              const ch = src.charCodeAt(j);
+              if ((stripSpace && ch === 32) || (stripTab && ch === 9)) j++;
+              else break;
+            }
           }
           let contentEnd = le;
           if (contentEnd > j && src.charCodeAt(contentEnd - 1) === 13) contentEnd--;
-          if (contentEnd - j === capLen && src.startsWith(capStr, j)) {
+          if (allowTrail) {
+            if (contentEnd - j >= capLen && src.startsWith(capStr, j)) {
+              const after = j + capLen;
+              const b = after < contentEnd ? src.charCodeAt(after) : 0;
+              const isWord =
+                (b >= 97 && b <= 122) ||
+                (b >= 65 && b <= 90) ||
+                (b >= 48 && b <= 57) ||
+                b === 95 ||
+                b >= 128;
+              if (after === contentEnd || !isWord) {
+                bodyEnd = pos;
+                closeEnd = after === contentEnd ? le : after;
+                break;
+              }
+            }
+          } else if (contentEnd - j === capLen && src.startsWith(capStr, j)) {
             bodyEnd = pos;
             closeEnd = le;
             break;

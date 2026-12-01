@@ -560,24 +560,40 @@ pub fn runPat(
             pat_op_scan_line_close => {
                 const cap_start = marks[code[pc]];
                 const cap_end = marks[code[pc + 1]];
-                const strip_b = code[pc + 2];
+                const flags = code[pc + 2];
                 const body_end_slot = code[pc + 3];
                 const close_end_slot = code[pc + 4];
                 pc += 5;
                 const cap_str = src[cap_start..cap_end];
                 const cap_len = cap_end - cap_start;
+                const strip_space = (flags & 1) != 0;
+                const strip_tab = (flags & 2) != 0;
+                const allow_trail = (flags & 4) != 0;
                 var body_end = limit;
                 var close_end = limit;
                 var pos = cur;
                 while (pos < limit) {
                     const le = findNL(src, pos, limit);
                     var j = pos;
-                    if (strip_b != 0) {
-                        while (j < le and src[j] == strip_b) j += 1;
+                    if (strip_space or strip_tab) {
+                        while (j < le and ((strip_space and src[j] == ' ') or (strip_tab and src[j] == '\t'))) j += 1;
                     }
                     var content_end = le;
                     if (content_end > j and src[content_end - 1] == '\r') content_end -= 1;
-                    if (content_end - j == cap_len and std.mem.eql(u8, src[j..content_end], cap_str)) {
+                    if (allow_trail) {
+                        if (content_end - j >= cap_len and std.mem.eql(u8, src[j .. j + cap_len], cap_str)) {
+                            const after = j + cap_len;
+                            const is_word = if (after < content_end) blk: {
+                                const b = src[after];
+                                break :blk (b >= 'a' and b <= 'z') or (b >= 'A' and b <= 'Z') or (b >= '0' and b <= '9') or b == '_' or b >= 0x80;
+                            } else false;
+                            if (!is_word) {
+                                body_end = pos;
+                                close_end = if (after == content_end) le else after;
+                                break;
+                            }
+                        }
+                    } else if (content_end - j == cap_len and std.mem.eql(u8, src[j..content_end], cap_str)) {
                         body_end = pos;
                         close_end = le;
                         break;

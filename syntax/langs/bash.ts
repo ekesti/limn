@@ -173,7 +173,7 @@ function buildBashSpec(opts: {
           ...bashDollarRules(makeMode, "makeDollar", toArg),
           ...([true, false] as const).flatMap((stripTabs) => {
             const open = stripTabs ? "<<-" : "<<";
-            const stripByte = stripTabs ? "\t" : undefined;
+            const strip = stripTabs ? ("tab" as const) : undefined;
             const restOfLine = p.span(cs.not("\n")).embed("bash-args");
             const delimWord = p.span(cs.not(" \t\n\r'\"\\;|&<>()"), {
               min: 1,
@@ -184,7 +184,7 @@ function buildBashSpec(opts: {
                 p.heredoc({
                   open,
                   openKind: "oper",
-                  stripByte,
+                  strip,
                   delim: (cap) =>
                     p.choice(
                       p.seq("'", p.look(p.char(cs.identStart)), cap(delimWord), "'"),
@@ -201,7 +201,7 @@ function buildBashSpec(opts: {
                 p.heredoc({
                   open,
                   openKind: "oper",
-                  stripByte,
+                  strip,
                   delim: (cap) => p.seq(p.look(p.char(cs.identStart)), cap(delimWord)),
                   delimKind: "kwd",
                   restOfLine,

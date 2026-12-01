@@ -34,7 +34,7 @@ export default defineLang(
         p.heredoc({
           open: stripTabs ? "<<-" : "<<",
           openKind: "oper",
-          stripByte: stripTabs ? "\t" : undefined,
+          strip: stripTabs ? "tab" : undefined,
           delim: (cap) =>
             p.choice(
               p.seq("'", p.look(p.char(cs.identStart)), cap(dockerDelimWord), "'"),

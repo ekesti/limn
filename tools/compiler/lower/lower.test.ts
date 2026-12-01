@@ -211,7 +211,7 @@ describe("lowerLang + encodeLang integration", () => {
             p.heredoc({
               open: "<<-",
               openKind: "oper",
-              stripByte: "\t",
+              strip: "tab",
               delim: (cap) =>
                 p.seq(
                   p.opt(p.char(cs.of("'\""))),

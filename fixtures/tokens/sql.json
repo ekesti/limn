@@ -344,5 +344,29 @@
       { "start": 112, "end": 113, "kind": "punct" },
       { "start": 113, "end": 114, "kind": "plain" }
     ]
+  },
+  {
+    "name": "sql-pg-escape-string",
+    "lang": "sql",
+    "src": "SELECT E'it\\'s ok\\n', 'a''b' FROM t;\n",
+    "tokens": [
+      { "start": 0, "end": 6, "kind": "kwd" },
+      { "start": 6, "end": 7, "kind": "plain" },
+      { "start": 7, "end": 11, "kind": "str" },
+      { "start": 11, "end": 13, "kind": "esc" },
+      { "start": 13, "end": 17, "kind": "str" },
+      { "start": 17, "end": 19, "kind": "esc" },
+      { "start": 19, "end": 20, "kind": "str" },
+      { "start": 20, "end": 21, "kind": "punct" },
+      { "start": 21, "end": 22, "kind": "plain" },
+      { "start": 22, "end": 24, "kind": "str" },
+      { "start": 24, "end": 26, "kind": "esc" },
+      { "start": 26, "end": 28, "kind": "str" },
+      { "start": 28, "end": 29, "kind": "plain" },
+      { "start": 29, "end": 33, "kind": "kwd" },
+      { "start": 33, "end": 35, "kind": "plain" },
+      { "start": 35, "end": 36, "kind": "punct" },
+      { "start": 36, "end": 37, "kind": "plain" }
+    ]
   }
 ]
