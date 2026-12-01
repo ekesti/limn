@@ -193,39 +193,30 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 				}
 			}
 			var wtFirstMask bitMask
-			var nonTableWtMask bitMask
-			var nonTableWT []vmWordTrans
 			for _, wt := range r.wordTrans {
 				if n := len(wt.word); n > 0 {
 					tag := wtTag(wt.word[0], wt.word[n-1], n, r.wordTransFold)
 					wtFirstMask[tag>>6] |= uint64(1) << (tag & 63)
-					if r.tableIdx < 0 || tables[r.tableIdx].lookup(wt.word) == limn.Plain {
-						nonTableWtMask[tag>>6] |= uint64(1) << (tag & 63)
-						nonTableWT = append(nonTableWT, wt)
-					}
 				}
 			}
 			simple := r.nChecks == 0 &&
 				r.fallbackKind == limn.Plain &&
 				r.trans.op == trStay &&
-				r.kindTrans.op == trStay &&
-				len(nonTableWT) == 0
+				r.kindTrans.op == trStay
 			m.fastIdent = fastIdentInfo{
-				cont:              cont,
-				tableIdx:          r.tableIdx,
-				simple:            simple,
-				callParen:         r.sub8&wfCallParen != 0,
-				nChecks:           r.nChecks,
-				checks:            r.checks,
-				fallbackKind:      r.fallbackKind,
-				wtFirstMask:       wtFirstMask,
-				wordTransFold:     r.wordTransFold,
-				wordTrans:         r.wordTrans,
-				nonTableWtMask:    nonTableWtMask,
-				nonTableWordTrans: nonTableWT,
-				kindTransKind:     r.kindTransKind,
-				kindTrans:         r.kindTrans,
-				trans:             r.trans,
+				cont:          cont,
+				tableIdx:      r.tableIdx,
+				simple:        simple,
+				callParen:     r.sub8&wfCallParen != 0,
+				nChecks:       r.nChecks,
+				checks:        r.checks,
+				fallbackKind:  r.fallbackKind,
+				wtFirstMask:   wtFirstMask,
+				wordTransFold: r.wordTransFold,
+				wordTrans:     r.wordTrans,
+				kindTransKind: r.kindTransKind,
+				kindTrans:     r.kindTrans,
+				trans:         r.trans,
 			}
 		}
 		if mflags&mfHasIdentGuard != 0 {

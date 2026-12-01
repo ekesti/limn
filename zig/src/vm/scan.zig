@@ -235,9 +235,6 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
                     }
                 }
                 if (!resolved) {
-                    if (fi.non_table_word_trans.len > 0 and hasBit(fi.non_table_wt_mask, wtTag(b, src[end - 1], w.len, fi.word_trans_fold))) {
-                        if (lookupWordTrans(w, fi.non_table_word_trans, fi.word_trans_fold)) |wt| next_tr = wt.trans;
-                    }
                     if (checks.len > 0) {
                         if (matchWordChecks(src, w, end, checks, wc_on_fallback, cm)) |ck| {
                             end = ck.end;

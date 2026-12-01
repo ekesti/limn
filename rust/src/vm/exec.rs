@@ -121,12 +121,6 @@ pub(super) fn exec_rule(
             if sub & WF_REQUIRE_TABLE_HIT != 0 {
                 return None;
             }
-            if !demoted
-                && !r.word_trans.is_empty()
-                && let Some(wt) = lookup_word_trans(w, &r.word_trans, r.word_trans_fold)
-            {
-                tr = wt.trans;
-            }
             for chk in &r.checks[..r.n_checks as usize] {
                 if chk.when != WC_ON_FALLBACK {
                     continue;

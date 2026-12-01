@@ -262,25 +262,16 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                     }
                 }
                 var wt_first_mask: BitMask = fmt.empty_mask;
-                var non_table_wt_mask: BitMask = fmt.empty_mask;
-                var non_table_wt: []const VMWordTrans = &.{};
                 for (r.word_trans) |wt| {
                     if (wt.word.len > 0) {
                         const tag = fmt.wtTag(wt.word[0], wt.word[wt.word.len - 1], wt.word.len, r.word_trans_fold);
                         wt_first_mask[tag >> 6] |= @as(u64, 1) << @intCast(tag & 63);
-                        const in_table = r.table_idx >= 0 and
-                            final_tables[@intCast(r.table_idx)].lookup(wt.word) != .plain;
-                        if (!in_table) {
-                            non_table_wt_mask[tag >> 6] |= @as(u64, 1) << @intCast(tag & 63);
-                            non_table_wt = non_table_wt ++ &[_]VMWordTrans{wt};
-                        }
                     }
                 }
                 const simple = r.n_checks == 0 and
                     r.fallback_kind == .plain and
                     r.trans.op == tr_stay and
-                    r.kind_trans.op == tr_stay and
-                    non_table_wt.len == 0;
+                    r.kind_trans.op == tr_stay;
                 m.fast_ident = FastIdentInfo{
                     .cont = cont,
                     .table_idx = r.table_idx,
@@ -292,8 +283,6 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                     .wt_first_mask = wt_first_mask,
                     .word_trans_fold = r.word_trans_fold,
                     .word_trans = r.word_trans,
-                    .non_table_wt_mask = non_table_wt_mask,
-                    .non_table_word_trans = non_table_wt,
                     .kind_trans_kind = r.kind_trans_kind,
                     .kind_trans = r.kind_trans,
                     .trans = r.trans,

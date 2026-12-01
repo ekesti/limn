@@ -297,6 +297,22 @@ describe("lowerLang + encodeLang integration", () => {
       ),
     ).toThrow(/prevIn and prevNot/);
 
+    expect(() =>
+      encodeLang(
+        lowerLang(
+          defineLang({ name: "bad-wordtrans", group: "data" }, (g) => {
+            const next = g.mode("next");
+            g.mode("root").rules(
+              ident({
+                table: words({ kwd: "if" }),
+                wordTrans: [{ word: "missing", trans: g.to(next) }],
+              }),
+            );
+          }),
+        ),
+      ),
+    ).toThrow(/not in the rule's word table/);
+
     expect(inferFirstMask({ p: "lit", s: "" })).toBe("");
   });
 });

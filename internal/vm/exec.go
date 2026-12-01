@@ -102,11 +102,6 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 		if sub&wfRequireTableHit != 0 {
 			return 0, vmTrans{}, false
 		}
-		if !demoted && len(r.wordTrans) > 0 {
-			if wt, ok := lookupWordTrans(w, r.wordTrans, r.wordTransFold); ok {
-				tr = wt.trans
-			}
-		}
 		for ci := uint8(0); ci < r.nChecks; ci++ {
 			chk := &r.checks[ci]
 			if chk.when != wcOnFallback {

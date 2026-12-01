@@ -153,9 +153,6 @@ pub fn execRule(
                 }
             }
             if ((sub & wf_require_table_hit) != 0) return null;
-            if (!demoted and r.word_trans.len > 0) {
-                if (lookupWordTrans(w, r.word_trans, r.word_trans_fold)) |wt| tr = wt.trans;
-            }
             var kind: TokenKind = .plain;
             if (checks.len > 0) {
                 if (matchWordChecks(src, w, end, checks, wc_on_fallback, cm)) |ck| {

@@ -78,8 +78,26 @@ export function encodeLang(lang: LangSpec): EncodedLang {
       checkTrans(lang.name, modeIdx, r.trans);
       if (r.op === VMOp.Word) {
         checkTrans(lang.name, modeIdx, r.kindTrans?.trans);
-        if (r.wordTrans) {
+        if (r.wordTrans?.length) {
+          if (r.table === undefined || r.table < 0 || r.table >= lang.tables.length) {
+            throw new Error(
+              `${lang.name}.${m.name}: wordTrans requires a valid word table`,
+            );
+          }
+          const tbl = lang.tables[r.table]!;
+          const tableWords = new Set<string>();
+          for (const [, ws] of tbl.groups) {
+            for (const w of ws.split(/\s+/)) {
+              if (w) tableWords.add(tbl.foldCase ? w.toLowerCase() : w);
+            }
+          }
           for (const wt of r.wordTrans) {
+            const key = tbl.foldCase ? wt.word.toLowerCase() : wt.word;
+            if (!tableWords.has(key)) {
+              throw new Error(
+                `${lang.name}.${m.name}: wordTrans word ${JSON.stringify(wt.word)} is not in the rule's word table`,
+              );
+            }
             checkTrans(lang.name, modeIdx, wt.trans);
           }
         }

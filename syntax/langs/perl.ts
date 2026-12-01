@@ -17,7 +17,7 @@ export default regexCodeLang({
   extensions: ["pl", "pm", "t"],
   words: {
     keywords:
-      "BEGIN CHECK END INIT UNITCHECK and cmp continue default do else elsif eq eval for foreach given goto grep gt ge if last le local lt map my ne next no or our package print redo ref require return say state sub unless until use wantarray when while xor die warn defined undef bless tie untie shift unshift push pop splice keys values each delete exists",
+      "BEGIN CHECK END INIT UNITCHECK and cmp continue default do else elsif eq eval for foreach given goto grep gt ge if last le local lt map my ne next no not or our package print redo ref require return say split state sub unless until use wantarray when while xor die warn defined undef bless tie untie shift unshift push pop splice keys values each delete exists",
     constants: "__FILE__ __LINE__ __PACKAGE__ __SUB__ __END__ __DATA__ ARGV STDIN STDOUT STDERR",
     exprKeywords:
       "return if unless elsif while until and or not xor print say die warn grep map split",

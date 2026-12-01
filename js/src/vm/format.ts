@@ -210,8 +210,6 @@ export interface FastIdentInfo {
   readonly wtFirstMask: Uint8Array;
   readonly wordTransFold: boolean;
   readonly wordTrans: readonly VMWordTrans[];
-  readonly nonTableWtMask: Uint8Array;
-  readonly nonTableWordTrans: readonly VMWordTrans[];
   readonly kindTransKind: TokenKind;
   readonly kindTrans: VMTrans;
   readonly trans: VMTrans;
@@ -227,8 +225,6 @@ export const DISABLED_FAST_IDENT: FastIdentInfo = {
   wtFirstMask: EMPTY_MASK,
   wordTransFold: false,
   wordTrans: [],
-  nonTableWtMask: EMPTY_MASK,
-  nonTableWordTrans: [],
   kindTransKind: TokenKind.Plain,
   kindTrans: STAY_TRANS,
   trans: STAY_TRANS,

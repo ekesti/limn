@@ -236,11 +236,6 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 				}
 			}
 			if !preMatched {
-				if len(fi.nonTableWordTrans) > 0 && hasBit(&fi.nonTableWtMask, wtTag(b, src[end-1], len(w), fi.wordTransFold)) {
-					if wt, ok := lookupWordTrans(w, fi.nonTableWordTrans, fi.wordTransFold); ok {
-						nextTr = wt.trans
-					}
-				}
 				for ci := uint8(0); ci < fi.nChecks; ci++ {
 					chk := &fi.checks[ci]
 					if chk.when != wcOnFallback {

@@ -170,10 +170,6 @@ export function execRule(
       }
 
       if (sub & WF_REQUIRE_TABLE_HIT) return false;
-      if (!demoted && r.wordTrans.length > 0) {
-        const wt = lookupWordTransSpan(src, pos, end, r.wordTrans, r.wordTransFold);
-        if (wt !== undefined) tr = wt.trans;
-      }
 
       let kind: TokenKind = TokenKind.Plain;
       if (r.checks.length > 0) {

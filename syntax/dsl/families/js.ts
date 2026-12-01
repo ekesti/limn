@@ -64,12 +64,12 @@ const JS_TYPE_INTRO = [
   "class",
   "enum",
   "extends",
-  "implements",
   "new",
   "instanceof",
 ];
 const TS_TYPE_INTRO = [
   ...JS_TYPE_INTRO,
+  "implements",
   "interface",
   "type",
   "as",

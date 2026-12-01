@@ -246,12 +246,10 @@ type fastIdentInfo struct {
 	nChecks           uint8
 	checks            [maxWordChecks]vmWordCheck
 	fallbackKind      limn.TokenKind
-	wtFirstMask       bitMask
-	wordTransFold     bool
-	wordTrans         []vmWordTrans
-	nonTableWtMask    bitMask
-	nonTableWordTrans []vmWordTrans
-	kindTransKind     limn.TokenKind
+	wtFirstMask   bitMask
+	wordTransFold bool
+	wordTrans     []vmWordTrans
+	kindTransKind limn.TokenKind
 	kindTrans         vmTrans
 	trans             vmTrans
 }

@@ -220,25 +220,16 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
                 }
             }
             let mut wt_first_mask = [0u64; 4];
-            let mut non_table_wt_mask = [0u64; 4];
-            let mut non_table_word_trans = Vec::new();
             for wt in &r.word_trans {
                 if let (Some(&b0), Some(&bl)) = (wt.word.first(), wt.word.last()) {
                     let tag = wt_tag(b0, bl, wt.word.len(), r.word_trans_fold);
                     wt_first_mask[(tag >> 6) as usize] |= 1u64 << (tag & 63);
-                    let in_table = r.table_idx >= 0
-                        && tables[r.table_idx as usize].lookup_bytes(wt.word) != TokenKind::Plain;
-                    if !in_table {
-                        non_table_wt_mask[(tag >> 6) as usize] |= 1u64 << (tag & 63);
-                        non_table_word_trans.push(wt.clone());
-                    }
                 }
             }
             let simple = r.n_checks == 0
                 && r.fallback_kind == TokenKind::Plain
                 && r.trans.op == TR_STAY
-                && r.kind_trans.op == TR_STAY
-                && non_table_word_trans.is_empty();
+                && r.kind_trans.op == TR_STAY;
             m.fast_ident = FastIdentInfo {
                 cont,
                 table_idx: r.table_idx,
@@ -250,8 +241,6 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
                 wt_first_mask,
                 word_trans_fold: r.word_trans_fold,
                 word_trans: r.word_trans.clone(),
-                non_table_wt_mask,
-                non_table_word_trans,
                 kind_trans_kind: r.kind_trans_kind,
                 kind_trans: r.kind_trans,
                 trans: r.trans,

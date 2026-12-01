@@ -285,15 +285,6 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
           }
         }
         if (!resolved) {
-          if (
-            fi.nonTableWordTrans.length > 0 &&
-            fi.nonTableWtMask[
-              wtTag(b & 0xff, src.charCodeAt(end - 1) & 0xff, end - i, fi.wordTransFold)
-            ]! !== 0
-          ) {
-            const wt = lookupWordTransSpan(src, i, end, fi.nonTableWordTrans, fi.wordTransFold);
-            if (wt !== undefined) nextTr = wt.trans;
-          }
           if (fi.checks.length > 0) {
             const ck = matchWordChecks(src, i, end, fi.checks, WC_ON_FALLBACK, cm);
             if (ck >= 0) {

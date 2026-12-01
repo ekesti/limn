@@ -257,8 +257,6 @@ function compileVM(spec: VMSpec): CompiledVM {
     if (mflags & MF_HAS_FAST_IDENT) {
       const r = rules[rd.code[rd.p++]!]!;
       let wtFirstMask: Uint8Array = EMPTY_MASK;
-      let nonTableWtMask: Uint8Array = EMPTY_MASK;
-      const nonTableWordTrans: VMWordTrans[] = [];
       if (r.wordTrans.length > 0) {
         wtFirstMask = new Uint8Array(256);
         for (const wt of r.wordTrans) {
@@ -271,19 +269,13 @@ function compileVM(spec: VMSpec): CompiledVM {
             r.wordTransFold,
           );
           wtFirstMask[tag] = 1;
-          if (r.tableIdx < 0 || tables[r.tableIdx]!.lookup(wt.word) === TokenKind.Plain) {
-            if (nonTableWtMask === EMPTY_MASK) nonTableWtMask = new Uint8Array(256);
-            nonTableWtMask[tag] = 1;
-            nonTableWordTrans.push(wt);
-          }
         }
       }
       const simple =
         r.checks.length === 0 &&
         r.fallbackKind === TokenKind.Plain &&
         r.trans.op === TR_STAY &&
-        r.kindTrans.op === TR_STAY &&
-        nonTableWordTrans.length === 0;
+        r.kindTrans.op === TR_STAY;
       fastIdent = {
         cont: r.contMask,
         tableIdx: r.tableIdx,
@@ -294,8 +286,6 @@ function compileVM(spec: VMSpec): CompiledVM {
         wtFirstMask,
         wordTransFold: r.wordTransFold,
         wordTrans: r.wordTrans,
-        nonTableWtMask,
-        nonTableWordTrans,
         kindTransKind: r.kindTransKind,
         kindTrans: r.kindTrans,
         trans: r.trans,

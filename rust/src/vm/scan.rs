@@ -264,16 +264,6 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                     }
                 }
                 if !pre_matched {
-                    if !fi.non_table_word_trans.is_empty()
-                        && has_bit(
-                            &fi.non_table_wt_mask,
-                            wt_tag(b, src[end - 1], w.len(), fi.word_trans_fold),
-                        )
-                        && let Some(wt) =
-                            lookup_word_trans(w, &fi.non_table_word_trans, fi.word_trans_fold)
-                    {
-                        next_tr = wt.trans;
-                    }
                     for chk in &fi.checks[..fi.n_checks as usize] {
                         if chk.when != WC_ON_FALLBACK {
                             continue;
