@@ -4,6 +4,7 @@ import {
   lit,
   nextRune,
   p,
+  pairedDelimBody,
   regexCodeLang,
   rule,
   sigilIdent,
@@ -53,16 +54,7 @@ const rbLang: SyntaxLang = regexCodeLang({
 
     const delimWord = p.seq(p.char(cs.identStart), p.span(cs.identCont, { max: 31 }));
     const restOfLine = p.span(cs.not("\n")).embed("rb");
-    const rbEsc = p.seq("\\", p.anyUtf8());
-    const rbPercentBody = p.choice(
-      p.seq("(", p.balanced("(", ")", { skip: rbEsc })),
-      p.seq("[", p.balanced("[", "]", { skip: rbEsc })),
-      p.seq("{", p.balanced("{", "}", { skip: rbEsc })),
-      p.seq("<", p.balanced("<", ">", { skip: rbEsc })),
-      ...["/", "|", "!", "#"].map((d) =>
-        p.seq(d, p.repeat(p.choice(rbEsc, p.char(cs.not(d)))), d),
-      ),
-    );
+    const rbPercentBody = pairedDelimBody();
 
     return ({ toExpr, toVal, valRetMode }) => [
       rule(

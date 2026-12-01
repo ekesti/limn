@@ -133,6 +133,8 @@ const tsGenericCallPat: Pattern = p.limit(
   ),
 );
 
+export const tsCallPat: Pattern = p.choice(jsCallParenPat, tsGenericCallPat);
+
 export const tsAfterIdentPat: Pattern = p.choice(
   jsOptCallPat,
   tsGenericCallPat,

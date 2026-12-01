@@ -88,5 +88,48 @@
       { "start": 23, "end": 24, "kind": "punct" },
       { "start": 24, "end": 25, "kind": "plain" }
     ]
+  },
+  {
+    "name": "html-attr-backslash-and-json-script",
+    "lang": "html",
+    "src": "<input title=\"C:\\dir\\\" /><p>hello</p>\n<script type=\"application/json\">{\"a\": 1, \"b\": true}</script>\n",
+    "tokens": [
+      { "start": 0, "end": 1, "kind": "punct" },
+      { "start": 1, "end": 6, "kind": "kwd" },
+      { "start": 6, "end": 7, "kind": "plain" },
+      { "start": 7, "end": 12, "kind": "prop" },
+      { "start": 12, "end": 13, "kind": "oper" },
+      { "start": 13, "end": 22, "kind": "str" },
+      { "start": 22, "end": 23, "kind": "plain" },
+      { "start": 23, "end": 26, "kind": "punct" },
+      { "start": 26, "end": 27, "kind": "kwd" },
+      { "start": 27, "end": 28, "kind": "punct" },
+      { "start": 28, "end": 33, "kind": "plain" },
+      { "start": 33, "end": 35, "kind": "punct" },
+      { "start": 35, "end": 36, "kind": "kwd" },
+      { "start": 36, "end": 37, "kind": "punct" },
+      { "start": 37, "end": 38, "kind": "plain" },
+      { "start": 38, "end": 39, "kind": "punct" },
+      { "start": 39, "end": 45, "kind": "kwd" },
+      { "start": 45, "end": 46, "kind": "plain" },
+      { "start": 46, "end": 50, "kind": "prop" },
+      { "start": 50, "end": 51, "kind": "oper" },
+      { "start": 51, "end": 69, "kind": "str" },
+      { "start": 69, "end": 71, "kind": "punct" },
+      { "start": 71, "end": 74, "kind": "prop" },
+      { "start": 74, "end": 75, "kind": "punct" },
+      { "start": 75, "end": 76, "kind": "plain" },
+      { "start": 76, "end": 77, "kind": "num" },
+      { "start": 77, "end": 78, "kind": "punct" },
+      { "start": 78, "end": 79, "kind": "plain" },
+      { "start": 79, "end": 82, "kind": "prop" },
+      { "start": 82, "end": 83, "kind": "punct" },
+      { "start": 83, "end": 84, "kind": "plain" },
+      { "start": 84, "end": 88, "kind": "const" },
+      { "start": 88, "end": 91, "kind": "punct" },
+      { "start": 91, "end": 97, "kind": "kwd" },
+      { "start": 97, "end": 98, "kind": "punct" },
+      { "start": 98, "end": 99, "kind": "plain" }
+    ]
   }
 ]

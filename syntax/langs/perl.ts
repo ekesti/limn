@@ -3,6 +3,7 @@ import {
   cs,
   lit,
   p,
+  pairedDelimBody,
   regexCodeLang,
   rule,
   sigilIdent,
@@ -42,13 +43,7 @@ export default regexCodeLang({
 
     const perlEsc = p.seq("\\", p.anyUtf8());
     const perlFlat = (d: string) => p.repeat(p.choice(perlEsc, p.char(cs.not(d + "\n"))));
-    const perlQuoteBody = p.choice(
-      p.seq("(", p.balanced("(", ")", { skip: perlEsc })),
-      p.seq("[", p.balanced("[", "]", { skip: perlEsc })),
-      p.seq("{", p.balanced("{", "}", { skip: perlEsc })),
-      p.seq("<", p.balanced("<", ">", { skip: perlEsc })),
-      ...["/", "|", "!", "#"].map((d) => p.seq(d, perlFlat(d), d)),
-    );
+    const perlQuoteBody = pairedDelimBody({ singleLineFlat: true });
     const perlSubstBody = p.choice(
       ...["/", "|", "!", "#"].map((d) => p.seq(d, perlFlat(d), d, perlFlat(d), d)),
       p.seq(

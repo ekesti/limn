@@ -489,3 +489,38 @@ export const BALANCED_QUOTES: Pattern = p.choice(
   quotedSkip("'", false),
   quotedSkip("`", true, true),
 );
+
+/** Skips JS/TS quotes and comments (`//`, `/* ... *\/`) inside `p.balanced`. */
+export const JS_BALANCED_SKIP: Pattern = p.choice(
+  quotedSkip('"', false),
+  quotedSkip("'", false),
+  quotedSkip("`", true),
+  lineCommentSkip("//"),
+  blockCommentSkip("/*", "*/"),
+);
+
+/** Skips shell quotes and `#` comments inside `p.balanced`. */
+export const HASH_BALANCED_SKIP: Pattern = p.choice(
+  quotedSkip('"', true),
+  quotedSkip("'", true, true),
+  quotedSkip("`", true),
+  lineCommentSkip("#"),
+);
+
+/** Matches paired-delimiter (`()`, `[]`, `{}`, `<>`) or flat-delimiter bodies with `\` escapes (Ruby/Perl/Elixir). */
+export function pairedDelimBody(opts?: {
+  readonly flat?: readonly string[];
+  readonly singleLineFlat?: boolean;
+}): Pattern {
+  const esc = p.seq("\\", p.anyUtf8());
+  const flatDelims = opts?.flat ?? ["/", "|", "!", "#"];
+  const flatBody = (d: string) =>
+    p.repeat(p.choice(esc, p.char(cs.not(opts?.singleLineFlat ? d + "\n" : d))));
+  return p.choice(
+    p.seq("(", p.balanced("(", ")", { skip: esc })),
+    p.seq("[", p.balanced("[", "]", { skip: esc })),
+    p.seq("{", p.balanced("{", "}", { skip: esc })),
+    p.seq("<", p.balanced("<", ">", { skip: esc })),
+    ...flatDelims.map((d) => p.seq(d, flatBody(d), d)),
+  );
+}

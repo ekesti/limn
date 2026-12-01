@@ -11,6 +11,7 @@ import {
   type SyntaxRule,
   type Trans,
 } from "../lang.ts";
+import { JS_BALANCED_SKIP } from "../pattern.ts";
 
 export const JSX_TAG_START = cs.alpha.union("_$");
 const JSX_TAG_LOWER = cs.lower.union("_$", cs.nonAscii);
@@ -18,7 +19,13 @@ const JSX_TAG_CONT = cs.identCont.union(".-");
 const JSX_ATTR_SET = cs.identCont.union("-:");
 
 function jsxBraceEmbed(target: string, tr?: Trans): SyntaxRule {
-  return delimEmbed({ open: "{", close: "}", direct: target, trans: tr });
+  return delimEmbed({
+    open: "{",
+    close: "}",
+    direct: target,
+    skip: JS_BALANCED_SKIP,
+    trans: tr,
+  });
 }
 
 export interface JsxModes {

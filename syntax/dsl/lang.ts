@@ -692,6 +692,7 @@ export function delimEmbed(opts: {
   readonly close: string;
   readonly direct?: string;
   readonly lookup?: string;
+  readonly skip?: Pattern;
   readonly stop?: CharSet;
   readonly trans?: Trans;
 }): SyntaxRule {
@@ -700,7 +701,7 @@ export function delimEmbed(opts: {
     p.seq(
       p.lit(opts.open).emit("punct"),
       p.balanced(openByte, opts.close, {
-        skip: BALANCED_QUOTES,
+        skip: opts.skip ?? BALANCED_QUOTES,
         stop: opts.stop,
         body: opts.direct
           ? { embed: opts.direct }
@@ -709,6 +710,34 @@ export function delimEmbed(opts: {
       }),
     ),
     opts.trans ? { trans: opts.trans } : undefined,
+  );
+}
+
+/** Matches hexadecimal, binary, decimal, and floating-point literals with a custom digit separator (e.g. C23/C++14 `'`). */
+export function sepNumber(opts: {
+  readonly sep: string;
+  readonly suffix?: string;
+}): SyntaxRule {
+  const digits = (set: CharSet) =>
+    p.seq(p.char(set), p.repeat(p.choice(p.char(set), p.seq(opts.sep, p.char(set)))));
+  return rule(
+    p
+      .seq(
+        p.choice(
+          p.seq(
+            p.litFold("0x"),
+            p.choice(
+              p.seq(digits(cs.hex), p.opt(p.seq(".", p.opt(digits(cs.hex))))),
+              p.seq(".", digits(cs.hex)),
+            ),
+          ),
+          p.seq(p.litFold("0b"), digits(cs.of("01"))),
+          p.seq(digits(cs.digit), p.opt(p.seq(".", digits(cs.digit)))),
+        ),
+        p.opt(p.seq(p.char(cs.of("eEpP")), p.opt(p.char(cs.of("+-"))), digits(cs.digit))),
+        ...(opts.suffix ? [p.span(cs.of(opts.suffix))] : []),
+      )
+      .emit("num"),
   );
 }
 

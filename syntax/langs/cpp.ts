@@ -1,7 +1,4 @@
-import { type CharSet, codeLang, cPreproc, cs, p, rule } from "../dsl/index.ts";
-
-const sepDigits = (set: CharSet) =>
-  p.seq(p.char(set), p.repeat(p.choice(p.char(set), p.seq("'", p.char(set)))));
+import { codeLang, cPreproc, cs, p, rule, sepNumber } from "../dsl/index.ts";
 
 export default codeLang({
   name: "cpp",
@@ -10,20 +7,7 @@ export default codeLang({
   extensions: ["cpp", "cc", "cxx", "hpp"],
   rules: (g, ctx) => [
     ...cPreproc(g, ctx),
-    // C++14 digit separators in numeric literals (1'000'000, 0xFF'FF, 3.14'15f)
-    rule(
-      p
-        .seq(
-          p.choice(
-            p.seq(p.litFold("0x"), sepDigits(cs.hex), p.opt(p.seq(".", p.opt(sepDigits(cs.hex))))),
-            p.seq(p.litFold("0b"), sepDigits(cs.of("01"))),
-            p.seq(sepDigits(cs.digit), p.opt(p.seq(".", sepDigits(cs.digit)))),
-          ),
-          p.opt(p.seq(p.char(cs.of("eEpP")), p.opt(p.char(cs.of("+-"))), sepDigits(cs.digit))),
-          p.span(cs.of("uUlLfFzZ")),
-        )
-        .emit("num"),
-    ),
+    sepNumber({ sep: "'", suffix: "uUlLfFzZ" }),
     rule(
       p
         .delimited({

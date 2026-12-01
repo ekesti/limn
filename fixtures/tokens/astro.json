@@ -80,5 +80,27 @@
       { "start": 53, "end": 54, "kind": "punct" },
       { "start": 54, "end": 55, "kind": "plain" }
     ]
+  },
+  {
+    "name": "astro-comment-brace-in-expr",
+    "lang": "astro",
+    "src": "<div>{/* } */ name}<span>hi</span></div>\n",
+    "tokens": [
+      { "start": 0, "end": 1, "kind": "punct" },
+      { "start": 1, "end": 4, "kind": "kwd" },
+      { "start": 4, "end": 6, "kind": "punct" },
+      { "start": 6, "end": 13, "kind": "cmnt" },
+      { "start": 13, "end": 18, "kind": "plain" },
+      { "start": 18, "end": 20, "kind": "punct" },
+      { "start": 20, "end": 24, "kind": "kwd" },
+      { "start": 24, "end": 25, "kind": "punct" },
+      { "start": 25, "end": 27, "kind": "plain" },
+      { "start": 27, "end": 29, "kind": "punct" },
+      { "start": 29, "end": 33, "kind": "kwd" },
+      { "start": 33, "end": 36, "kind": "punct" },
+      { "start": 36, "end": 39, "kind": "kwd" },
+      { "start": 39, "end": 40, "kind": "punct" },
+      { "start": 40, "end": 41, "kind": "plain" }
+    ]
   }
 ]

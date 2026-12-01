@@ -24,6 +24,7 @@ import {
   jsCallParenPat,
   jsPropColonPat,
   tsAfterIdentPat,
+  tsCallPat,
 } from "./js-patterns.ts";
 import { addJsxModes, JSX_TAG_START } from "./jsx.ts";
 
@@ -32,7 +33,7 @@ const JS_COMMON_KEYWORDS =
 const JS_KEYWORDS = JS_COMMON_KEYWORDS + " void";
 const TS_KEYWORDS =
   JS_COMMON_KEYWORDS +
-  " abstract asserts declare implements infer interface is keyof module namespace override private protected public readonly satisfies type using";
+  " abstract accessor asserts declare implements infer interface is keyof module namespace override private protected public readonly satisfies type using";
 const TS_TYPES =
   "any bigint boolean never number object string symbol unknown void";
 const JS_CONSTS = "true false null undefined NaN Infinity";
@@ -291,7 +292,7 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
                 { when: "beforeTable" as const, match: jsPropColonPat, emit: "plain" as const },
                 {
                   when: "onTableHit" as const,
-                  match: jsCallParenPat,
+                  match: typed ? tsCallPat : jsCallParenPat,
                   emit: "func" as const,
                   skipTable: JS_CONTROL_FLOW,
                 },

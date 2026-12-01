@@ -1,4 +1,4 @@
-import { codeLang, cs, p, rule, sigilIdent } from "../dsl/index.ts";
+import { codeLang, cs, p, pairedDelimBody, rule, sigilIdent } from "../dsl/index.ts";
 
 export default codeLang({
   name: "elixir",
@@ -22,19 +22,13 @@ export default codeLang({
   ],
   sigils: { prefixes: "@" },
   rules: [
-    // Elixir sigils (~r/.../, ~s"...", ~w(...)a, ~S"...")
+    // Elixir sigils (~r/.../, ~s"...", ~w(...)a, ~r<...>i, ~s|...|)
     rule(
       p
         .seq(
           "~",
           p.char(cs.alpha),
-          p.choice(
-            p.seq("/", p.repeat(p.choice(p.seq("\\", p.anyUtf8()), p.char(cs.not("/\n")))), "/"),
-            p.seq('"', p.repeat(p.choice(p.seq("\\", p.anyUtf8()), p.char(cs.not('"\n')))), '"'),
-            p.seq("(", p.balanced("(", ")")),
-            p.seq("[", p.balanced("[", "]")),
-            p.seq("{", p.balanced("{", "}")),
-          ),
+          pairedDelimBody({ flat: ["/", '"', "'", "|"], singleLineFlat: true }),
           p.span(cs.alpha),
         )
         .emit("str"),

@@ -1294,5 +1294,44 @@
       { "start": 135, "end": 136, "kind": "punct" },
       { "start": 136, "end": 137, "kind": "plain" }
     ]
+  },
+  {
+    "name": "tsx-comment-brace-in-jsx",
+    "lang": "tsx",
+    "src": "const el = <div>{/* } comment */}<span>hi</span></div>;\nconst b = <div>{\n  // }\n  name\n}</div>;\n",
+    "tokens": [
+      { "start": 0, "end": 5, "kind": "kwd" },
+      { "start": 5, "end": 9, "kind": "plain" },
+      { "start": 9, "end": 10, "kind": "oper" },
+      { "start": 10, "end": 11, "kind": "plain" },
+      { "start": 11, "end": 12, "kind": "punct" },
+      { "start": 12, "end": 15, "kind": "var" },
+      { "start": 15, "end": 17, "kind": "punct" },
+      { "start": 17, "end": 32, "kind": "cmnt" },
+      { "start": 32, "end": 34, "kind": "punct" },
+      { "start": 34, "end": 38, "kind": "var" },
+      { "start": 38, "end": 39, "kind": "punct" },
+      { "start": 39, "end": 41, "kind": "plain" },
+      { "start": 41, "end": 43, "kind": "punct" },
+      { "start": 43, "end": 47, "kind": "var" },
+      { "start": 47, "end": 50, "kind": "punct" },
+      { "start": 50, "end": 53, "kind": "var" },
+      { "start": 53, "end": 55, "kind": "punct" },
+      { "start": 55, "end": 56, "kind": "plain" },
+      { "start": 56, "end": 61, "kind": "kwd" },
+      { "start": 61, "end": 64, "kind": "plain" },
+      { "start": 64, "end": 65, "kind": "oper" },
+      { "start": 65, "end": 66, "kind": "plain" },
+      { "start": 66, "end": 67, "kind": "punct" },
+      { "start": 67, "end": 70, "kind": "var" },
+      { "start": 70, "end": 72, "kind": "punct" },
+      { "start": 72, "end": 75, "kind": "plain" },
+      { "start": 75, "end": 79, "kind": "cmnt" },
+      { "start": 79, "end": 87, "kind": "plain" },
+      { "start": 87, "end": 90, "kind": "punct" },
+      { "start": 90, "end": 93, "kind": "var" },
+      { "start": 93, "end": 95, "kind": "punct" },
+      { "start": 95, "end": 96, "kind": "plain" }
+    ]
   }
 ]

@@ -319,5 +319,40 @@
         "kind": "plain"
       }
     ]
+  },
+  {
+    "name": "c-c23-digit-separators",
+    "lang": "c",
+    "src": "int a = 1'000'000; int b = 0xFF'FF; int c = 0b1010'0101; double d = 0x.8p-1;\n",
+    "tokens": [
+      { "start": 0, "end": 3, "kind": "type" },
+      { "start": 3, "end": 6, "kind": "plain" },
+      { "start": 6, "end": 7, "kind": "oper" },
+      { "start": 7, "end": 8, "kind": "plain" },
+      { "start": 8, "end": 17, "kind": "num" },
+      { "start": 17, "end": 18, "kind": "punct" },
+      { "start": 18, "end": 19, "kind": "plain" },
+      { "start": 19, "end": 22, "kind": "type" },
+      { "start": 22, "end": 25, "kind": "plain" },
+      { "start": 25, "end": 26, "kind": "oper" },
+      { "start": 26, "end": 27, "kind": "plain" },
+      { "start": 27, "end": 34, "kind": "num" },
+      { "start": 34, "end": 35, "kind": "punct" },
+      { "start": 35, "end": 36, "kind": "plain" },
+      { "start": 36, "end": 39, "kind": "type" },
+      { "start": 39, "end": 42, "kind": "plain" },
+      { "start": 42, "end": 43, "kind": "oper" },
+      { "start": 43, "end": 44, "kind": "plain" },
+      { "start": 44, "end": 55, "kind": "num" },
+      { "start": 55, "end": 56, "kind": "punct" },
+      { "start": 56, "end": 57, "kind": "plain" },
+      { "start": 57, "end": 63, "kind": "type" },
+      { "start": 63, "end": 66, "kind": "plain" },
+      { "start": 66, "end": 67, "kind": "oper" },
+      { "start": 67, "end": 68, "kind": "plain" },
+      { "start": 68, "end": 75, "kind": "num" },
+      { "start": 75, "end": 76, "kind": "punct" },
+      { "start": 76, "end": 77, "kind": "plain" }
+    ]
   }
 ]

@@ -15,7 +15,7 @@ import {
   type Trans,
   trans,
 } from "../lang.ts";
-import { BALANCED_QUOTES, p } from "../pattern.ts";
+import { JS_BALANCED_SKIP, p } from "../pattern.ts";
 
 const MARKUP_NAME_START = cs.alpha.union("_");
 const TAG_CONT = cs.identCont.union("-:.");
@@ -44,7 +44,7 @@ function braceEmbedRule(lang: string, svelteBlocks: boolean, tr?: Trans): Syntax
         ? [p.opt(p.seq(p.char(cs.of("#:/@")), p.span(cs.identCont)).emit("kwd"))]
         : []),
       p.balanced("{", "}", {
-        skip: BALANCED_QUOTES,
+        skip: JS_BALANCED_SKIP,
         body: { embedLookup: lang },
         closeKind: "punct",
       }),
@@ -217,8 +217,8 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
         .rules(lit("=", "oper", { trans: g.to(attrVal) }));
 
       attrVal.skipSpaces().onDefault(g.popReconsume()).rules(
-        string('"', { escape: "backslash-skip", multiline: true, trans: g.pop() }),
-        string("'", { escape: "backslash-skip", multiline: true, trans: g.pop() }),
+        string('"', { escape: "none", multiline: true, trans: g.pop() }),
+        string("'", { escape: "none", multiline: true, trans: g.pop() }),
         ...(ext?.attrVal ?? []),
         barewordRule(cs.of(" \t\n>"), { fallback: "str", trans: g.pop() }),
       );
@@ -237,22 +237,38 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
             { trans: g.pop() },
           );
 
+        interface EmbedTagVariant {
+          readonly name: string;
+          readonly lits: readonly string[];
+          readonly lang: string;
+        }
+
         const buildEmbedTag = (
           base: typeof scriptTag,
           prefix: string,
           closeTag: string,
           defaultLang: string,
-          altLits: readonly string[],
-          altLang: string,
+          attrNames: readonly string[],
+          variants: readonly EmbedTagVariant[],
         ) => {
           const eq = g.mode(`${prefix}LangEq`);
           const val = g.mode(`${prefix}LangVal`);
-          const alt = g.mode(`${prefix}TagAlt`);
+          const variantRules: SyntaxRule[] = [];
+
+          for (const v of variants) {
+            const mode = g.mode(`${prefix}Tag_${v.name}`);
+            mode.skipSpaces().rules(
+              lit("/>", "punct", { trans: g.pop() }),
+              tagBodyEmbed(closeTag, v.lang),
+              ...attrRules,
+            );
+            variantRules.push(lit(v.lits, "str", { foldCase: true, trans: g.to(mode) }));
+          }
 
           base.skipSpaces().rules(
             lit("/>", "punct", { trans: g.pop() }),
             tagBodyEmbed(closeTag, defaultLang),
-            lit("lang", "prop", {
+            lit(attrNames, "prop", {
               foldCase: true,
               nextIn: cs.of(" \t\n\r="),
               trans: g.to(eq),
@@ -266,15 +282,10 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
             .skipSpaces()
             .onDefault(g.toReconsume(base))
             .rules(
-              lit(altLits, "str", { foldCase: true, trans: g.to(alt) }),
-              string('"', { escape: "backslash-skip", trans: g.to(base) }),
-              string("'", { escape: "backslash-skip", trans: g.to(base) }),
+              ...variantRules,
+              string('"', { escape: "none", trans: g.to(base) }),
+              string("'", { escape: "none", trans: g.to(base) }),
             );
-          alt.skipSpaces().rules(
-            lit("/>", "punct", { trans: g.pop() }),
-            tagBodyEmbed(closeTag, altLang),
-            ...attrRules,
-          );
         };
 
         buildEmbedTag(
@@ -282,16 +293,42 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
           "script",
           "</script",
           "js",
-          ['"ts"', "'ts'", '"typescript"', "'typescript'", '"tsx"', "'tsx'"],
-          "ts",
+          ["lang", "type"],
+          [
+            { name: "tsx", lits: ['"tsx"', "'tsx'"], lang: "tsx" },
+            { name: "jsx", lits: ['"jsx"', "'jsx'"], lang: "jsx" },
+            {
+              name: "ts",
+              lits: ['"ts"', "'ts'", '"typescript"', "'typescript'"],
+              lang: "ts",
+            },
+            {
+              name: "json",
+              lits: [
+                '"application/json"',
+                "'application/json'",
+                '"application/ld+json"',
+                "'application/ld+json'",
+                '"importmap"',
+                "'importmap'",
+              ],
+              lang: "json",
+            },
+          ],
         );
         buildEmbedTag(
           styleTag,
           "style",
           "</style",
           "css",
-          ['"scss"', "'scss'", '"sass"', "'sass'", '"less"', "'less'"],
-          "scss",
+          ["lang"],
+          [
+            {
+              name: "scss",
+              lits: ['"scss"', "'scss'", '"sass"', "'sass'", '"less"', "'less'"],
+              lang: "scss",
+            },
+          ],
         );
       }
     },
