@@ -1,5 +1,5 @@
 import { cs } from "../charset.ts";
-import { p, type Pattern } from "../pattern.ts";
+import { BALANCED_CODE, p, type Pattern } from "../pattern.ts";
 
 const JS_IDENT_START = cs.identStart.union("$");
 const JS_IDENT_CONT = cs.identCont.union("$");
@@ -15,10 +15,17 @@ export const jsOptCallPat: Pattern = p.seq("?.", p.span(cs.ws), "(");
 export const jsCallParenPat: Pattern = p.choice("(", jsOptCallPat);
 
 const jsRetTypeAtom: Pattern = p.choice(
-  p.seq("(", p.balanced("(", ")", { skipCode: true })),
-  p.seq("[", p.balanced("[", "]", { skipCode: true })),
-  p.seq("{", p.balanced("{", "}", { skipCode: true })),
-  p.seq("<", p.balanced("<", ">", { skipCode: true, stop: cs.of("\n;{") })),
+  p.seq("(", p.balanced("(", ")", { skip: BALANCED_CODE, requireClose: true })),
+  p.seq("[", p.balanced("[", "]", { skip: BALANCED_CODE, requireClose: true })),
+  p.seq("{", p.balanced("{", "}", { skip: BALANCED_CODE, requireClose: true })),
+  p.seq(
+    "<",
+    p.balanced("<", ">", {
+      skip: BALANCED_CODE,
+      requireClose: true,
+      stop: cs.of("\n;{"),
+    }),
+  ),
   p.seq(p.notLook("=>"), p.char(cs.not("\n;,)"))),
 );
 
@@ -29,14 +36,22 @@ const jsArrowTail: Pattern = p.choice(
 
 const jsParenArrowPat: Pattern = p.seq(
   "(",
-  p.balanced("(", ")", { skipCode: true, stop: cs.of(";") }),
+  p.balanced("(", ")", {
+    skip: BALANCED_CODE,
+    requireClose: true,
+    stop: cs.of(";"),
+  }),
   p.span(cs.ws),
   jsArrowTail,
 );
 
 const jsGenericArrowPat: Pattern = p.seq(
   "<",
-  p.balanced("<", ">", { skipCode: true, stop: cs.of("\n;{") }),
+  p.balanced("<", ">", {
+    skip: BALANCED_CODE,
+    requireClose: true,
+    stop: cs.of("\n;{"),
+  }),
   p.span(cs.ws),
   jsParenArrowPat,
 );
@@ -81,7 +96,11 @@ const tsGenericCallPat: Pattern = p.limit(
   p.seq(
     "<",
     p.notLook(p.char(cs.of(" \t\r\n="))),
-    p.balanced("<", ">", { skipCode: true, stop: cs.of("\n;{}") }),
+    p.balanced("<", ">", {
+      skip: BALANCED_CODE,
+      requireClose: true,
+      stop: cs.of("\n;{}"),
+    }),
     p.span(cs.ws),
     "(",
   ),

@@ -145,9 +145,7 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 			}
 			var end int
 			if r.sub8&cfNested != 0 {
-				cur := scanCursor{src: src, pos: pos + len(r.open)}
-				cur.scanNestedComment(r.open, r.closeStr)
-				end = cur.pos
+				end = scanNestedComment(src, pos+len(r.open), r.open, r.closeStr)
 			} else {
 				after := pos + len(r.open)
 				if idx := strings.Index(src[after:], r.closeStr); idx >= 0 {

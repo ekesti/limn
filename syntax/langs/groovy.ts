@@ -1,4 +1,4 @@
-import { codeLang, cs, p, rule } from "../dsl/index.ts";
+import { BALANCED_QUOTES, codeLang, cs, p, rule } from "../dsl/index.ts";
 
 const groovyInterp = { kind: "dollarBrace", bareDollarIdent: true } as const;
 
@@ -17,7 +17,7 @@ export default codeLang({
             p.span(cs.not("$/"), { min: 1 }).emit("str"),
             p.lit("$$").emit("esc"),
             p.lit("$/").emit("esc"),
-            p.seq("${", p.balanced("{", "}", { quotes: true })).emit("var"),
+            p.seq("${", p.balanced("{", "}", { skip: BALANCED_QUOTES })).emit("var"),
             p.seq("$", p.char(cs.identStart), p.span(cs.identCont)).emit("var"),
             p.seq(p.notLook("/$"), p.char(cs.of("$/"))).emit("str"),
           ),

@@ -61,12 +61,9 @@ export const PAT_OP_SCAN_DELIM_CLOSE = 18;
 export const PAT_OP_SCAN_INLINE_CLOSE = 19;
 export const PAT_OP_SCAN_LINE_CLOSE = 20;
 export const PAT_OP_SCAN_INDENT_BLOCK = 21;
-export const PAT_OP_LINE_CONT_LIMIT = 22;
-export const PAT_OP_SET_LIMIT = 23;
-export const PAT_OP_TABLE_HAS = 24;
-export const PAT_OP_STD_NUM = 25;
-export const PAT_OP_SKIP_TO_LIMIT = 26;
-export const PAT_OP_SCAN_ESCAPE = 27;
+export const PAT_OP_SET_LIMIT = 22;
+export const PAT_OP_STD_NUM = 23;
+export const PAT_OP_SCAN_ESCAPE = 24;
 
 export const HDR_AT_LINE_START = 1 << 0;
 export const HDR_PREV_MASK = 1 << 1;

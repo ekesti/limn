@@ -15,64 +15,66 @@ export default defineLang(
   },
   (g) => {
     const cmdWord = p.span(cs.identCont, { min: 1 });
+    const restOfContLine = p.repeat(
+      p.choice(
+        p.seq("\\", "\n"),
+        p.span(cs.not("\\\n"), { min: 1 }),
+        "\\",
+      ),
+    );
     g.mode("root").rules(
       rule(
         p.seq(
           p.notLook("\n"),
-          p.lineCont(
-            "\\",
+          p.span(cs.ws),
+          p.choice(
+            p.seq("#", restOfContLine).emit("cmnt", { todo: true }),
             p.seq(
+              p.seq(p.litFold("from"), p.notLook(p.char(cs.identCont))).emit("kwd"),
               p.span(cs.ws),
               p.choice(
-                p.seq("#", p.toLimit()).emit("cmnt", { todo: true }),
                 p.seq(
-                  p.seq(p.litFold("from"), p.notLook(p.char(cs.identCont))).emit("kwd"),
-                  p.span(cs.ws),
-                  p.choice(
-                    p.seq(
-                      p
-                        .repeat(
+                  p
+                    .repeat(
+                      p.seq(
+                        p.notLook(
                           p.seq(
-                            p.notLook(
-                              p.seq(
-                                p.span(cs.ws, { min: 1 }),
-                                p.litFold("as"),
-                                p.spaceOrEof(),
-                              ),
-                            ),
-                            p.char(cs.not("\n#")),
+                            p.span(cs.ws, { min: 1 }),
+                            p.litFold("as"),
+                            p.spaceOrEof(),
                           ),
-                          1,
-                        )
-                        .embed("bash-args"),
-                      p.span(cs.ws, { min: 1 }),
-                      p.litFold("as").emit("kwd"),
-                      p.opt(
-                        p.seq(
-                          p.span(cs.ws, { min: 1 }),
-                          p.span(cs.not(" \t#\n\r"), { min: 1 }).emit("type"),
                         ),
+                        p.choice(p.seq("\\", "\n"), p.char(cs.not("\n#"))),
                       ),
-                      p.span(cs.ws),
-                      p.opt(p.seq("#", p.toLimit()).emit("cmnt", { todo: true })),
-                      p.toLimit(),
+                      1,
+                    )
+                    .embed("bash-args"),
+                  p.span(cs.ws, { min: 1 }),
+                  p.litFold("as").emit("kwd"),
+                  p.opt(
+                    p.seq(
+                      p.span(cs.ws, { min: 1 }),
+                      p.span(cs.not(" \t#\n\r"), { min: 1 }).emit("type"),
                     ),
-                    p.toLimit().embed("bash-args"),
                   ),
-                ),
-                p.seq(
-                  cmdWord.inTable(bashCmds).emit("kwd"),
                   p.span(cs.ws),
-                  p.toLimit().embed("bash"),
+                  p.opt(p.seq("#", restOfContLine).emit("cmnt", { todo: true })),
+                  restOfContLine,
                 ),
-                p.seq(
-                  cmdWord.inTable(argCmds).emit("kwd"),
-                  p.span(cs.ws),
-                  p.toLimit().embed("bash-args"),
-                ),
-                p.toLimit(),
+                restOfContLine.embed("bash-args"),
               ),
             ),
+            p.seq(
+              cmdWord.classify(bashCmds, "plain", { requireHit: true }),
+              p.span(cs.ws),
+              restOfContLine.embed("bash"),
+            ),
+            p.seq(
+              cmdWord.classify(argCmds, "plain", { requireHit: true }),
+              p.span(cs.ws),
+              restOfContLine.embed("bash-args"),
+            ),
+            restOfContLine,
           ),
         ),
         { atLineStart: true },

@@ -52,7 +52,7 @@ function normalizeWords(list: WordList): string {
   return typeof list === "string" ? list.trim() : list.join(" ").trim();
 }
 
-/** Defines a reusable keyword/type/constant lookup table for `ident()`, `classify()`, and `inTable()`. */
+/** Defines a reusable keyword/type/constant lookup table for `ident()` and `classify()`. */
 export function words(spec: WordTableSpec): WordTable {
   const groups: Array<readonly [TokenKey, string]> = [];
   for (const key of GROUP_KEYS) {

@@ -5,17 +5,17 @@ const httpBodyPat = p.seq(
   p.choice(
     p.seq(
       p.look(p.seq(p.span(cs.allWs), p.char(cs.of("{[")))),
-      p.toLimit().embedLookup("json"),
+      p.span(cs.any).embedLookup("json"),
     ),
     p.seq(
       p.look(p.seq(p.span(cs.allWs), p.choice("<!DOCTYPE", "<html"))),
-      p.toLimit().embedLookup("html"),
+      p.span(cs.any).embedLookup("html"),
     ),
     p.seq(
       p.look(p.seq(p.span(cs.allWs), "<")),
-      p.toLimit().embedLookup("xml"),
+      p.span(cs.any).embedLookup("xml"),
     ),
-    p.toLimit(),
+    p.span(cs.any),
   ),
 );
 

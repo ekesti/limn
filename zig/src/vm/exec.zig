@@ -171,9 +171,7 @@ pub fn execRule(
                 if (!std.mem.startsWith(u8, src[pos..], r.open)) return null;
                 var end: usize = n;
                 if ((r.sub8 & cf_nested) != 0) {
-                    var c = cursor.Cursor{ .src = src, .pos = pos + r.open.len };
-                    c.scanNestedComment(r.open, r.close_str);
-                    end = c.pos;
+                    end = cursor.scanNestedComment(src, pos + r.open.len, r.open, r.close_str);
                 } else {
                     const after = pos + r.open.len;
                     if (std.mem.indexOf(u8, src[after..], r.close_str)) |idx| {

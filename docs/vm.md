@@ -12,7 +12,7 @@ syntax/                     Declarative Frontend DSL v2 (TypeScript)
   dsl/                      Declarative authoring primitives & language-family templates
     charset.ts              256-byte CharSet algebra (cs.*)
     words.ts                Named WordTable declarations (words(...))
-    pattern.ts              Tree-structured Pattern AST (p.*, .emit/.classify/.embed/.inTable)
+    pattern.ts              Tree-structured Pattern AST (p.*, .emit/.classify/.embed)
     lang.ts                 defineLang / ModeRef / Trans / core rule constructors
     families/               Reusable family templates (code.ts, css.ts, html.ts, js*.ts)
 
@@ -47,8 +47,8 @@ Each VM runtime is split into 6 focused modules mirroring each other across all 
 Grammar authors write pure declarative specs using `defineLang` and never manage trigger byte masks, character-class bitfields, integer table indices, raw mode strings, or manual mark slots:
 
 - **`CharSet` (`cs`)**: Immutable 256-byte set algebra (`cs.identStart`, `cs.identCont`, `cs.hyphenIdent`, `cs.of(...)`, `cs.not(...)`, `.union()`, `.exclude()`, `.invert()`) compiled directly to canonical sorted inclusive byte-range masks (`RangeMask`).
-- **`WordTable` (`words`)**: Named keyword/type/constant tables passed by reference to `ident()`, `.classify()`, `p.classifySpan()`, and `.inTable()`, automatically collected and deduplicated during lowering.
-- **Tree-Structured `Pattern` (`p`)**: Fluent semantic decorators (`.emit()`, `.classify()`, `.embed()`, `.embedLookup()`, `.inTable()`) and explicit-capture structural combinators (`p.delimited`, `p.fenced`, `p.inlineDelim`, `p.heredoc`, `p.balanced`, `p.until`, `p.indentBlock`). Lowering allocates internal mark slots automatically.
+- **`WordTable` (`words`)**: Named keyword/type/constant tables passed by reference to `ident()`, `.classify()`, and `p.classifySpan()`, automatically collected and deduplicated during lowering.
+- **Tree-Structured `Pattern` (`p`)**: Fluent semantic decorators (`.emit()`, `.classify()`, `.embed()`, `.embedLookup()`) and explicit-capture structural combinators (`p.delimited`, `p.fenced`, `p.inlineDelim`, `p.heredoc`, `p.balanced`, `p.until`, `p.indentBlock`). Lowering allocates internal mark slots automatically.
 - **Typed `ModeRef` Handles**: `g.mode("name")`, `g.expect("name", ...)`, `g.interpString(...)`, `g.afterDot(...)`, `g.typeExpect(...)` validate every transition target at compile time.
 - **Automatic FIRST-Byte Inference (`tools/compiler/lower/first.ts`)**: Statically computes the trigger mask (`firstMask`) for every `rule(pattern)` and the 1-byte `guardMask` for every `Word` lookahead check, including sound narrowing through `p.look()` and single-byte `p.notLook()`.
 
@@ -73,7 +73,7 @@ Every rule header supports `AtLineStart`, a unified `PrevMask` (with optional `P
 
 Structured constructs (Markdown/Typst fenced code blocks, Markdown inline code spans, HTML `<script>`/`<style>` embeds, Svelte/Astro/JSX brace expressions, Dockerfile line continuations, HTTP payload sniffing, log timestamps, inline `/regex/flags`, Lua `--[=[...]=]`, Rust `r#"..."#`, C++ `R"delim(...)delim"`, Bash heredocs, YAML block scalars, Batch `%VAR%`, and JS/TS arrow-function lookahead) compile into `patCode` using 28 orthogonal micro-opcodes:
 
-`Ret`, `Lit`, `LitFold`, `Class`, `Span`, `AnyUtf8`, `Assert`, `Choice`, `Commit`, `Jump`, `Look`, `Mark`, `Emit`, `EmitTable`, `Embed`, `Balanced`, `Until`, `ScanFenceClose`, `ScanDelimClose`, `ScanInlineClose`, `ScanLineClose`, `ScanIndentBlock`, `LineContLimit`, `SetLimit`, `TableHas`, `StdNum`, `SkipToLimit`, `ScanEscape`.
+`Ret`, `Lit`, `LitFold`, `Class`, `Span`, `AnyUtf8`, `Assert`, `Choice`, `Commit`, `Jump`, `Look`, `Mark`, `Emit`, `EmitTable`, `Embed`, `Balanced`, `Until`, `ScanFenceClose`, `ScanDelimClose`, `ScanInlineClose`, `ScanLineClose`, `ScanIndentBlock`, `SetLimit`, `StdNum`, `ScanEscape`.
 
 All `Class` and `Span` operations use unified 256-bit masks (negation is simply the complemented mask at compile time). Dynamic-delimiter scanners (`ScanFenceClose`, `ScanDelimClose`, `ScanInlineClose`, `ScanLineClose`, `ScanIndentBlock`) take explicit mark-slot operands with zero implicit global capture state.
 

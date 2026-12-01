@@ -73,109 +73,31 @@ pub(crate) fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     feature = "lang-shell",
 ))]
 mod vm_scan {
-    use super::{find_byte, find_bytes};
+    use super::find_bytes;
     use crate::{Emitter, TokenKind};
 
-    /// Zero-allocation byte scanner over a source string slice.
-    #[derive(Copy, Clone, Debug)]
-    pub(crate) struct Cursor<'a> {
-        pub(crate) src: &'a str,
-        pub(crate) pos: usize,
-    }
-
-    impl Cursor<'_> {
-        fn scan_until_byte(&mut self, b: u8) -> bool {
-            if self.pos >= self.src.len() {
-                return false;
+    /// Scans a nested block comment starting at `pos` after the opening `open`
+    /// delimiter.
+    pub(crate) fn scan_nested_comment(
+        bytes: &[u8],
+        mut pos: usize,
+        open: &[u8],
+        close: &[u8],
+    ) -> usize {
+        let mut depth = 1usize;
+        while pos < bytes.len() && depth > 0 {
+            let Some(close_idx) = find_bytes(&bytes[pos..], close) else {
+                return bytes.len();
+            };
+            if let Some(open_idx) = find_bytes(&bytes[pos..pos + close_idx], open) {
+                depth += 1;
+                pos += open_idx + open.len();
+                continue;
             }
-            if let Some(idx) = find_byte(&self.src.as_bytes()[self.pos..], b) {
-                self.pos += idx + 1;
-                true
-            } else {
-                self.pos = self.src.len();
-                false
-            }
+            depth -= 1;
+            pos += close_idx + close.len();
         }
-
-        fn scan_quoted(&mut self, quote: u8, multiline: bool, raw: bool) {
-            let bytes = self.src.as_bytes();
-            if self.pos >= bytes.len() || bytes[self.pos] != quote {
-                return;
-            }
-            self.pos += 1;
-            if raw && multiline {
-                self.scan_until_byte(quote);
-                return;
-            }
-            while self.pos < bytes.len() {
-                let ch = bytes[self.pos];
-                if ch == quote {
-                    self.pos += 1;
-                    return;
-                }
-                if ch == b'\n' && !multiline {
-                    return;
-                }
-                if ch == b'\\' && !raw {
-                    self.pos += 1;
-                    if self.pos < bytes.len() {
-                        if bytes[self.pos] == b'\n' && !multiline {
-                            return;
-                        }
-                        self.pos += 1;
-                    }
-                    continue;
-                }
-                self.pos += 1;
-            }
-        }
-
-        /// Scans a balanced delimited region starting immediately after the
-        /// opening byte, tracking nesting depth of `open`/`close`.
-        pub(crate) fn scan_balanced(&mut self, open: u8, close: u8, handle_quotes: bool) -> bool {
-            let bytes = self.src.as_bytes();
-            let mut depth = 1usize;
-            while self.pos < bytes.len() {
-                let ch = bytes[self.pos];
-                if ch == open {
-                    depth += 1;
-                    self.pos += 1;
-                } else if ch == close {
-                    depth -= 1;
-                    self.pos += 1;
-                    if depth == 0 {
-                        return true;
-                    }
-                } else if handle_quotes && matches!(ch, b'"' | b'\'' | b'`') {
-                    self.scan_quoted(ch, ch == b'`', ch == b'`');
-                } else {
-                    self.pos += 1;
-                }
-            }
-            false
-        }
-
-        /// Scans a nested block comment starting after the opening `open`
-        /// delimiter.
-        pub(crate) fn scan_nested_comment(&mut self, open: &str, close: &str) {
-            let bytes = self.src.as_bytes();
-            let open_b = open.as_bytes();
-            let close_b = close.as_bytes();
-            let mut depth = 1usize;
-            while self.pos < bytes.len() && depth > 0 {
-                let Some(close_idx) = find_bytes(&bytes[self.pos..], close_b) else {
-                    self.pos = bytes.len();
-                    return;
-                };
-                if let Some(open_idx) = find_bytes(&bytes[self.pos..self.pos + close_idx], open_b) {
-                    depth += 1;
-                    self.pos += open_idx + open_b.len();
-                    continue;
-                }
-                depth -= 1;
-                self.pos += close_idx + close_b.len();
-            }
-        }
+        pos
     }
 
     /// Emits a comment span `[start, end)` while highlighting standalone

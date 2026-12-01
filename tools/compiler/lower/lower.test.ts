@@ -9,7 +9,7 @@ import {
   sigil,
   string,
 } from "../../../syntax/dsl/lang.ts";
-import { p, STRICT_NUM } from "../../../syntax/dsl/pattern.ts";
+import { BALANCED_QUOTES, p, STRICT_NUM } from "../../../syntax/dsl/pattern.ts";
 import { words } from "../../../syntax/dsl/words.ts";
 import { encodeLang } from "../bytecode/encode.ts";
 import { bytesFromRangeMask, VMOp, VMQuotedEsc, VMWordCheckWhen } from "../ir.ts";
@@ -239,7 +239,7 @@ describe("lowerLang + encodeLang integration", () => {
             p.seq(
               p.lit("{").emit("punct"),
               p.balanced("{", "}", {
-                quotes: true,
+                skip: BALANCED_QUOTES,
                 body: { embedLookup: "js" },
                 closeKind: "punct",
               }),

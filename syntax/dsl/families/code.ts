@@ -19,7 +19,7 @@ import {
   type SyntaxRule,
   type SyntaxWordTrans,
 } from "../lang.ts";
-import { p } from "../pattern.ts";
+import { BALANCED_CODE, p } from "../pattern.ts";
 import { words } from "../words.ts";
 
 export type InterpolationKind =
@@ -95,7 +95,11 @@ function genericCallPat(kind: "<>" | "[]") {
         p.opt("::"),
         "<",
         p.notLook(p.char(cs.of(" \t\r\n="))),
-        p.balanced("<", ">", { skipCode: true, stop: cs.of("\n;{}") }),
+        p.balanced("<", ">", {
+          skip: BALANCED_CODE,
+          requireClose: true,
+          stop: cs.of("\n;{}"),
+        }),
         p.span(cs.ws),
         "(",
       ),
@@ -106,7 +110,11 @@ function genericCallPat(kind: "<>" | "[]") {
     p.seq(
       "[",
       p.notLook(p.char(cs.of(" \t\r\n]"))),
-      p.balanced("[", "]", { skipCode: true, stop: cs.of("\n;{}") }),
+      p.balanced("[", "]", {
+        skip: BALANCED_CODE,
+        requireClose: true,
+        stop: cs.of("\n;{}"),
+      }),
       p.span(cs.ws),
       "(",
     ),

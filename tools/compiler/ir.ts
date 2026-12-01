@@ -348,19 +348,16 @@ export enum PatOp {
   Emit = 12, // slotA, slotB, kind, flags(1=todo, 2=trimRight)
   EmitTable = 13, // slotA, slotB, lookupA, lookupB, tableIdx, fallbackKind, flags(1=trimRight, 2=requireHit)
   Embed = 14, // slotA, slotB, mode(0=direct,1=lookup,2=firstWordSlice), arg1, arg2
-  Balanced = 15, // openB, closeB, flags(1=quotes,2=skipCode,4=stopMask), stopMaskIdx?, innerEndSlot, outerEndSlot
-  Until = 16, // closeStrIdx, flags(1=fold,2=tagBoundary,4=consumeClose,8=hasFb), fbStrIdx?, endSlot
+  Balanced = 15, // openB, closeB, flags(1=requireClose,2=stopMask,4=hasSkip), stopMaskIdx?, skipGuardMaskIdx?, skipOff(u16)?, innerEndSlot, outerEndSlot
+  Until = 16, // closeStrIdx, flags(1=fold,2=afterMask,4=consumeClose,8=hasFb), afterMaskIdx?, fbStrIdx?, endSlot
   ScanFenceClose = 17, // capA, capB, maxLead, bodyEndSlot, closeEndSlot
   ScanDelimClose = 18, // capA, capB, preByte, postByte, bodyEndSlot, closeEndSlot
   ScanInlineClose = 19, // capA, capB, bodyEndSlot, closeEndSlot
   ScanLineClose = 20, // capA, capB, stripByte, bodyEndSlot, closeEndSlot
   ScanIndentBlock = 21, // indentA(0xff=none), indentB, bodyStartSlot, bodyEndSlot
-  LineContLimit = 22, // contByte
-  SetLimit = 23, // maxBytes (u16)
-  TableHas = 24, // tableIdx, slotA, slotB
-  StdNum = 25,
-  SkipToLimit = 26,
-  ScanEscape = 27,
+  SetLimit = 22, // maxBytes (u16)
+  StdNum = 23,
+  ScanEscape = 24,
 }
 
 export type PatAssertKind = 0 | 1 | 2 | 3;
@@ -428,9 +425,10 @@ export type PatNode =
       readonly p: "balanced";
       readonly open: string;
       readonly close: string;
-      readonly quotes?: boolean;
-      readonly skipCode?: boolean;
+      readonly requireClose?: boolean;
       readonly stopMask?: RangeMask;
+      readonly skipGuardMask?: RangeMask;
+      readonly skip?: PatNode;
       readonly innerEndSlot?: string;
       readonly outerEndSlot?: string;
     }
@@ -438,7 +436,7 @@ export type PatNode =
       readonly p: "until";
       readonly close: string;
       readonly fold?: boolean;
-      readonly tagBoundary?: boolean;
+      readonly afterMask?: RangeMask;
       readonly consumeClose?: boolean;
       readonly fallbackStop?: string;
       readonly endSlot?: string;
@@ -482,14 +480,6 @@ export type PatNode =
       readonly bodyStartSlot: string;
       readonly bodyEndSlot: string;
     }
-  | { readonly p: "lineContLimit"; readonly contByte: string }
   | { readonly p: "setLimit"; readonly maxBytes: number }
-  | {
-      readonly p: "tableHas";
-      readonly table: number;
-      readonly a: string;
-      readonly b: string;
-    }
   | { readonly p: "stdNum" }
-  | { readonly p: "scanEscape" }
-  | { readonly p: "skipToLimit" };
+  | { readonly p: "scanEscape" };

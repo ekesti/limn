@@ -9,7 +9,7 @@ use super::{
     match_prefix, skip_hspace,
 };
 use crate::cursor::{
-    Cursor, emit_comment_with_todo, find_bytes, has_call_paren, is_digit, scan_number,
+    emit_comment_with_todo, find_bytes, has_call_paren, is_digit, scan_nested_comment, scan_number,
 };
 use crate::{Emitter, TokenKind};
 
@@ -172,15 +172,7 @@ pub(super) fn exec_rule(
                     return None;
                 }
                 let end = if r.sub8 & CF_NESTED != 0 {
-                    let mut c = Cursor {
-                        src: src_str,
-                        pos: pos + r.open.len(),
-                    };
-                    c.scan_nested_comment(
-                        std::str::from_utf8(r.open).unwrap_or(""),
-                        std::str::from_utf8(r.close_str).unwrap_or(""),
-                    );
-                    c.pos
+                    scan_nested_comment(src, pos + r.open.len(), r.open, r.close_str)
                 } else {
                     let after = pos + r.open.len();
                     find_bytes(&src[after..], r.close_str)

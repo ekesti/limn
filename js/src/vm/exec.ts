@@ -1,8 +1,8 @@
 import {
-  Cursor,
   emitCommentWithTodo,
   hasCallParen,
   isDigit,
+  scanNestedComment,
   scanNumber,
 } from "../cursor.js";
 import type { Emitter } from "../engine.js";
@@ -197,9 +197,7 @@ export function execRule(
         if (!src.startsWith(r.open, pos)) return false;
         let end: number;
         if (r.sub8 & CF_NESTED) {
-          const cur = new Cursor(src, pos + r.open.length);
-          cur.scanNestedComment(r.open, r.closeStr);
-          end = cur.pos;
+          end = scanNestedComment(src, pos + r.open.length, r.open, r.closeStr);
         } else {
           const idx = src.indexOf(r.closeStr, pos + r.open.length);
           end = idx >= 0 ? idx + r.closeStr.length : n;

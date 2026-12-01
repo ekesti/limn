@@ -20,111 +20,29 @@ function isHexDigit(c: number): boolean {
   return (c >= 48 && c <= 57) || (c >= 97 && c <= 102) || (c >= 65 && c <= 70);
 }
 
-/** Scanner cursor over a source string. */
-export class Cursor {
-  readonly src: string;
-  pos: number;
-
-  constructor(src: string, pos = 0) {
-    this.src = src;
-    this.pos = pos;
+export function scanNestedComment(
+  src: string,
+  pos: number,
+  open: string,
+  close: string,
+): number {
+  const n = src.length;
+  let depth = 1;
+  while (pos < n && depth > 0) {
+    const closeIdx = src.indexOf(close, pos);
+    if (closeIdx < 0) {
+      return n;
+    }
+    const openIdx = src.indexOf(open, pos);
+    if (openIdx >= 0 && openIdx < closeIdx) {
+      depth++;
+      pos = openIdx + open.length;
+      continue;
+    }
+    depth--;
+    pos = closeIdx + close.length;
   }
-
-  private scanUntilByte(code: number): boolean {
-    const s = this.src;
-    const n = s.length;
-    for (let i = this.pos; i < n; i++) {
-      if (s.charCodeAt(i) === code) {
-        this.pos = i + 1;
-        return true;
-      }
-    }
-    this.pos = n;
-    return false;
-  }
-
-  private scanQuoted(quoteCode: number, multiline: boolean, raw: boolean): void {
-    const s = this.src;
-    const n = s.length;
-    if (this.pos >= n || s.charCodeAt(this.pos) !== quoteCode) {
-      return;
-    }
-    this.pos++;
-    if (raw && multiline) {
-      this.scanUntilByte(quoteCode);
-      return;
-    }
-    while (this.pos < n) {
-      const ch = s.charCodeAt(this.pos);
-      if (ch === quoteCode) {
-        this.pos++;
-        return;
-      }
-      if (ch === 10 && !multiline) {
-        return;
-      }
-      if (ch === 92 && !raw) {
-        this.pos++;
-        if (this.pos < n) {
-          if (s.charCodeAt(this.pos) === 10 && !multiline) {
-            return;
-          }
-          this.pos++;
-        }
-        continue;
-      }
-      this.pos++;
-    }
-  }
-
-  scanBalanced(
-    openCode: number,
-    closeCode: number,
-    handleQuotes: boolean,
-  ): boolean {
-    const s = this.src;
-    const n = s.length;
-    let depth = 1;
-    while (this.pos < n && depth > 0) {
-      const ch = s.charCodeAt(this.pos);
-      if (ch === openCode) {
-        depth++;
-        this.pos++;
-      } else if (ch === closeCode) {
-        depth--;
-        this.pos++;
-        if (depth === 0) {
-          return true;
-        }
-      } else if (handleQuotes && (ch === 34 || ch === 39 || ch === 96)) {
-        this.scanQuoted(ch, ch === 96, ch === 96);
-      } else {
-        this.pos++;
-      }
-    }
-    return depth === 0;
-  }
-
-  scanNestedComment(open: string, close: string): void {
-    const s = this.src;
-    const n = s.length;
-    let depth = 1;
-    while (this.pos < n && depth > 0) {
-      const closeIdx = s.indexOf(close, this.pos);
-      if (closeIdx < 0) {
-        this.pos = n;
-        return;
-      }
-      const openIdx = s.indexOf(open, this.pos);
-      if (openIdx >= 0 && openIdx < closeIdx) {
-        depth++;
-        this.pos = openIdx + open.length;
-        continue;
-      }
-      depth--;
-      this.pos = closeIdx + close.length;
-    }
-  }
+  return pos;
 }
 
 /** Emits comment span [start, end) highlighting standalone TODO/FIXME/BUG/XXX/HACK markers as Error. */

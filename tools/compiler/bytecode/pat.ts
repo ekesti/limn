@@ -4,6 +4,7 @@ export interface PatCompileCtx {
   readonly strIdx: (s: string) => number;
   readonly maskIdx: (mask: RangeMask) => number;
   readonly embedIdx: (name: string) => number;
+  readonly subPatOff: (node: PatNode) => number;
   readonly buf: number[];
 }
 
@@ -92,10 +93,6 @@ function buildSlotAlloc(root: PatNode): SlotAlloc {
           reads.add(node.firstWordSlots[1]);
         }
         break;
-      case "tableHas":
-        reads.add(node.a);
-        reads.add(node.b);
-        break;
     }
   };
 
@@ -147,7 +144,12 @@ function patchU16(buf: number[], at: number, target: number): void {
   buf[at + 1] = (target >>> 8) & 0xff;
 }
 
-function emitNode(node: PatNode, ctx: PatCompileCtx, alloc: SlotAlloc): void {
+function emitNode(
+  node: PatNode,
+  ctx: PatCompileCtx,
+  alloc: SlotAlloc,
+  skipOffsets: ReadonlyMap<PatNode, number>,
+): void {
   const { buf } = ctx;
   switch (node.p) {
     case "lit":
@@ -171,7 +173,7 @@ function emitNode(node: PatNode, ctx: PatCompileCtx, alloc: SlotAlloc): void {
       buf.push(PatOp.Assert, node.kind);
       break;
     case "seq":
-      for (const it of node.items) emitNode(it, ctx, alloc);
+      for (const it of node.items) emitNode(it, ctx, alloc, skipOffsets);
       break;
     case "choice": {
       if (node.alts.length === 0) {
@@ -181,19 +183,19 @@ function emitNode(node: PatNode, ctx: PatCompileCtx, alloc: SlotAlloc): void {
       for (let i = 0; i < node.alts.length - 1; i++) {
         buf.push(PatOp.Choice, 0, 0);
         const failPatch = buf.length - 2;
-        emitNode(node.alts[i]!, ctx, alloc);
+        emitNode(node.alts[i]!, ctx, alloc, skipOffsets);
         buf.push(PatOp.Commit, 0, 0);
         endPatches.push(buf.length - 2);
         patchU16(buf, failPatch, buf.length);
       }
-      emitNode(node.alts[node.alts.length - 1]!, ctx, alloc);
+      emitNode(node.alts[node.alts.length - 1]!, ctx, alloc, skipOffsets);
       for (const p of endPatches) patchU16(buf, p, buf.length);
       break;
     }
     case "opt": {
       buf.push(PatOp.Choice, 0, 0);
       const failPatch = buf.length - 2;
-      emitNode(node.item, ctx, alloc);
+      emitNode(node.item, ctx, alloc, skipOffsets);
       buf.push(PatOp.Commit, 0, 0);
       const endPatch = buf.length - 2;
       patchU16(buf, failPatch, buf.length);
@@ -202,11 +204,11 @@ function emitNode(node: PatNode, ctx: PatCompileCtx, alloc: SlotAlloc): void {
     }
     case "repeat": {
       const min = node.min ?? 0;
-      for (let i = 0; i < min; i++) emitNode(node.item, ctx, alloc);
+      for (let i = 0; i < min; i++) emitNode(node.item, ctx, alloc, skipOffsets);
       const loopStart = buf.length;
       buf.push(PatOp.Choice, 0, 0);
       const failPatch = buf.length - 2;
-      emitNode(node.item, ctx, alloc);
+      emitNode(node.item, ctx, alloc, skipOffsets);
       buf.push(PatOp.Commit, loopStart & 0xff, (loopStart >>> 8) & 0xff);
       patchU16(buf, failPatch, buf.length);
       break;
@@ -215,7 +217,7 @@ function emitNode(node: PatNode, ctx: PatCompileCtx, alloc: SlotAlloc): void {
       buf.push(PatOp.Jump, 0, 0);
       const skipPatch = buf.length - 2;
       const subStart = buf.length;
-      emitNode(node.item, ctx, alloc);
+      emitNode(node.item, ctx, alloc, skipOffsets);
       buf.push(PatOp.Ret);
       patchU16(buf, skipPatch, buf.length);
       buf.push(
@@ -246,7 +248,7 @@ function emitNode(node: PatNode, ctx: PatCompileCtx, alloc: SlotAlloc): void {
       const s0 = allocTemp(alloc);
       const s1 = allocTemp(alloc);
       buf.push(PatOp.Mark, s0);
-      emitNode(node.body, ctx, alloc);
+      emitNode(node.body, ctx, alloc, skipOffsets);
       buf.push(PatOp.Mark, s1);
       let flags = 0;
       if (node.todo) flags |= 1;
@@ -305,7 +307,7 @@ function emitNode(node: PatNode, ctx: PatCompileCtx, alloc: SlotAlloc): void {
       const s0 = allocTemp(alloc);
       const s1 = allocTemp(alloc);
       buf.push(PatOp.Mark, s0);
-      emitNode(node.body, ctx, alloc);
+      emitNode(node.body, ctx, alloc, skipOffsets);
       buf.push(PatOp.Mark, s1);
       if (node.direct) {
         buf.push(
@@ -326,9 +328,9 @@ function emitNode(node: PatNode, ctx: PatCompileCtx, alloc: SlotAlloc): void {
     }
     case "balanced": {
       let flags = 0;
-      if (node.quotes) flags |= 1;
-      if (node.skipCode) flags |= 2;
-      if (node.stopMask) flags |= 4;
+      if (node.requireClose) flags |= 1;
+      if (node.stopMask) flags |= 2;
+      if (node.skip && node.skipGuardMask) flags |= 4;
       buf.push(
         PatOp.Balanced,
         node.open.charCodeAt(0) & 0xff,
@@ -336,6 +338,14 @@ function emitNode(node: PatNode, ctx: PatCompileCtx, alloc: SlotAlloc): void {
         flags,
       );
       if (node.stopMask) buf.push(ctx.maskIdx(node.stopMask));
+      if (node.skip && node.skipGuardMask) {
+        const skipOff = skipOffsets.get(node.skip)!;
+        buf.push(
+          ctx.maskIdx(node.skipGuardMask),
+          skipOff & 0xff,
+          (skipOff >>> 8) & 0xff,
+        );
+      }
       let temps = 0;
       const inner = resolveOutSlot(alloc, node.innerEndSlot, () => temps++);
       const outer = resolveOutSlot(alloc, node.outerEndSlot, () => temps++);
@@ -346,10 +356,11 @@ function emitNode(node: PatNode, ctx: PatCompileCtx, alloc: SlotAlloc): void {
     case "until": {
       let flags = 0;
       if (node.fold) flags |= 1;
-      if (node.tagBoundary) flags |= 2;
+      if (node.afterMask) flags |= 2;
       if (node.consumeClose) flags |= 4;
       if (node.fallbackStop) flags |= 8;
       buf.push(PatOp.Until, ctx.strIdx(node.close), flags);
+      if (node.afterMask) buf.push(ctx.maskIdx(node.afterMask));
       if (node.fallbackStop) buf.push(ctx.strIdx(node.fallbackStop));
       let temps = 0;
       buf.push(resolveOutSlot(alloc, node.endSlot, () => temps++));
@@ -428,22 +439,11 @@ function emitNode(node: PatNode, ctx: PatCompileCtx, alloc: SlotAlloc): void {
       );
       break;
     }
-    case "lineContLimit":
-      buf.push(PatOp.LineContLimit, node.contByte.charCodeAt(0) & 0xff);
-      break;
     case "setLimit":
       buf.push(
         PatOp.SetLimit,
         node.maxBytes & 0xff,
         (node.maxBytes >>> 8) & 0xff,
-      );
-      break;
-    case "tableHas":
-      buf.push(
-        PatOp.TableHas,
-        node.table,
-        getSlot(alloc, node.a),
-        getSlot(alloc, node.b),
       );
       break;
     case "stdNum":
@@ -452,16 +452,47 @@ function emitNode(node: PatNode, ctx: PatCompileCtx, alloc: SlotAlloc): void {
     case "scanEscape":
       buf.push(PatOp.ScanEscape);
       break;
-    case "skipToLimit":
-      buf.push(PatOp.SkipToLimit);
-      break;
   }
 }
 
+function precompileSkipPats(
+  root: PatNode,
+  ctx: PatCompileCtx,
+  out: Map<PatNode, number>,
+): void {
+  const walk = (node: PatNode): void => {
+    switch (node.p) {
+      case "seq":
+        for (const it of node.items) walk(it);
+        break;
+      case "choice":
+        for (const alt of node.alts) walk(alt);
+        break;
+      case "opt":
+      case "repeat":
+      case "look":
+        walk(node.item);
+        break;
+      case "token":
+      case "embedBody":
+        walk(node.body);
+        break;
+      case "balanced":
+        if (node.skip && !out.has(node.skip)) {
+          out.set(node.skip, ctx.subPatOff(node.skip));
+        }
+        break;
+    }
+  };
+  walk(root);
+}
+
 export function compilePat(node: PatNode, ctx: PatCompileCtx): number {
+  const skipOffsets = new Map<PatNode, number>();
+  precompileSkipPats(node, ctx, skipOffsets);
   const start = ctx.buf.length;
   const alloc = buildSlotAlloc(node);
-  emitNode(node, ctx, alloc);
+  emitNode(node, ctx, alloc, skipOffsets);
   ctx.buf.push(PatOp.Ret);
   return start;
 }

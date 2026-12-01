@@ -55,12 +55,9 @@ pub const pat_op_scan_delim_close: u8 = 18;
 pub const pat_op_scan_inline_close: u8 = 19;
 pub const pat_op_scan_line_close: u8 = 20;
 pub const pat_op_scan_indent_block: u8 = 21;
-pub const pat_op_line_cont_limit: u8 = 22;
-pub const pat_op_set_limit: u8 = 23;
-pub const pat_op_table_has: u8 = 24;
-pub const pat_op_std_num: u8 = 25;
-pub const pat_op_skip_to_limit: u8 = 26;
-pub const pat_op_scan_escape: u8 = 27;
+pub const pat_op_set_limit: u8 = 22;
+pub const pat_op_std_num: u8 = 23;
+pub const pat_op_scan_escape: u8 = 24;
 
 pub const hdr_at_line_start: u8 = 1 << 0;
 pub const hdr_prev_mask: u8 = 1 << 1;

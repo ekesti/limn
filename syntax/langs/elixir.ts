@@ -32,9 +32,9 @@ export default codeLang({
           p.choice(
             p.seq("/", p.repeat(p.choice(p.seq("\\", p.anyUtf8()), p.char(cs.not("/\n")))), "/"),
             p.seq('"', p.repeat(p.choice(p.seq("\\", p.anyUtf8()), p.char(cs.not('"\n')))), '"'),
-            p.seq("(", p.balanced("(", ")", { quotes: false })),
-            p.seq("[", p.balanced("[", "]", { quotes: false })),
-            p.seq("{", p.balanced("{", "}", { quotes: false })),
+            p.seq("(", p.balanced("(", ")")),
+            p.seq("[", p.balanced("[", "]")),
+            p.seq("{", p.balanced("{", "}")),
           ),
           p.span(cs.alpha),
         )

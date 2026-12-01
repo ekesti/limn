@@ -1,4 +1,4 @@
-import { Cursor, emitCommentWithTodo, isDigit, scanEscape, scanNumber } from "../cursor.js";
+import { emitCommentWithTodo, isDigit, scanEscape, scanNumber } from "../cursor.js";
 import type { Emitter } from "../engine.js";
 import { TokenKind } from "../token.js";
 import {
@@ -16,7 +16,6 @@ import {
   PAT_OP_EMIT,
   PAT_OP_EMIT_TABLE,
   PAT_OP_JUMP,
-  PAT_OP_LINE_CONT_LIMIT,
   PAT_OP_LIT,
   PAT_OP_LIT_FOLD,
   PAT_OP_LOOK,
@@ -29,45 +28,11 @@ import {
   PAT_OP_SCAN_INLINE_CLOSE,
   PAT_OP_SCAN_LINE_CLOSE,
   PAT_OP_SET_LIMIT,
-  PAT_OP_SKIP_TO_LIMIT,
   PAT_OP_SPAN,
   PAT_OP_STD_NUM,
-  PAT_OP_TABLE_HAS,
   PAT_OP_UNTIL,
   skipCodePoint,
 } from "./format.js";
-
-function skipCodeNonText(src: string, pos: number, limit: number): number {
-  const b = src.charCodeAt(pos);
-  if (b === 34 || b === 39 || b === 96) {
-    let cur = pos + 1;
-    while (cur < limit) {
-      if (src.charCodeAt(cur) === 92 && cur + 1 < limit) {
-        cur += 2;
-        continue;
-      }
-      if (src.charCodeAt(cur) === b) return cur + 1;
-      cur++;
-    }
-    return limit;
-  }
-  if (b === 47 && pos + 1 < limit) {
-    const nx = src.charCodeAt(pos + 1);
-    if (nx === 47) {
-      const nl = src.indexOf("\n", pos + 2);
-      return nl >= 0 && nl < limit ? nl : limit;
-    }
-    if (nx === 42) {
-      const idx = src.indexOf("*/", pos + 2);
-      return idx >= 0 && idx + 2 <= limit ? idx + 2 : limit;
-    }
-  }
-  return pos;
-}
-
-function isTagBoundaryByte(c: number): boolean {
-  return c === 62 || c === 32 || c === 9 || c === 10 || c === 13 || c === 47;
-}
 
 function findUntil(
   src: string,
@@ -76,11 +41,11 @@ function findUntil(
   closeStr: string,
   closeLower: string,
   fold: boolean,
-  tagBoundary: boolean,
+  afterMask: Uint8Array | undefined,
 ): number {
   const clen = closeStr.length;
   if (clen === 0 || limit - cur < clen) return -1;
-  if (!fold && !tagBoundary) {
+  if (!fold && afterMask === undefined) {
     const idx = src.indexOf(closeStr, cur);
     return idx >= 0 && idx + clen <= limit ? idx : -1;
   }
@@ -95,7 +60,12 @@ function findUntil(
       if (idx < 0 || idx > end) return -1;
       i = idx;
       const ok = fold ? matchPrefixFold(src, i, closeLower) : src.startsWith(closeStr, i);
-      if (ok && (!tagBoundary || i + clen >= limit || isTagBoundaryByte(src.charCodeAt(i + clen)))) {
+      if (
+        ok &&
+        (afterMask === undefined ||
+          i + clen >= limit ||
+          hasMask(afterMask, src.charCodeAt(i + clen)))
+      ) {
         return i;
       }
       i++;
@@ -106,7 +76,11 @@ function findUntil(
   for (let i = cur; i <= end; i++) {
     if ((src.charCodeAt(i) | 32) !== c0lo) continue;
     if (!matchPrefixFold(src, i, closeLower)) continue;
-    if (!tagBoundary || i + clen >= limit || isTagBoundaryByte(src.charCodeAt(i + clen))) {
+    if (
+      afterMask === undefined ||
+      i + clen >= limit ||
+      hasMask(afterMask, src.charCodeAt(i + clen))
+    ) {
       return i;
     }
   }
@@ -446,40 +420,42 @@ export function runPat(
         const openB = code[pc++]!;
         const closeB = code[pc++]!;
         const flags = code[pc++]!;
-        const stopMask = flags & 4 ? cm.masks[code[pc++]!]! : undefined;
+        const requireClose = (flags & 1) !== 0;
+        const stopMask = flags & 2 ? cm.masks[code[pc++]!]! : undefined;
+        let skipGuard: Uint8Array | undefined;
+        let skipOff = 0;
+        if (flags & 4) {
+          skipGuard = cm.masks[code[pc++]!]!;
+          skipOff = code[pc++]! | (code[pc++]! << 8);
+        }
         const innerSlot = code[pc++]!;
         const outerSlot = code[pc++]!;
-        if (flags & 2) {
-          let depth = 1;
-          let hitStop = false;
-          while (cur < limit && depth > 0) {
-            const next = skipCodeNonText(src, cur, limit);
-            if (next !== cur) {
+        let depth = 1;
+        let hitStop = false;
+        while (cur < limit && depth > 0) {
+          const ch = src.charCodeAt(cur);
+          if (skipGuard !== undefined && hasMask(skipGuard, ch)) {
+            const next = runPat(src, cur, limit, skipOff, cm, undefined);
+            if (next > cur) {
               cur = next;
               continue;
             }
-            const ch = src.charCodeAt(cur);
-            if (stopMask !== undefined && hasMask(stopMask, ch)) {
-              hitStop = true;
-              break;
-            }
-            if (ch === openB) depth++;
-            else if (ch === closeB && (closeB !== 62 || cur === 0 || src.charCodeAt(cur - 1) !== 61)) {
-              depth--;
-            }
-            cur++;
           }
-          if (hitStop || depth !== 0) {
-            failed = true;
-          } else {
-            marks[base + innerSlot] = cur - 1;
-            marks[base + outerSlot] = cur;
+          if (stopMask !== undefined && hasMask(stopMask, ch)) {
+            hitStop = true;
+            break;
           }
+          if (ch === openB) depth++;
+          else if (ch === closeB) depth--;
+          cur++;
+        }
+        if (depth === 0) {
+          marks[base + innerSlot] = cur - 1;
+          marks[base + outerSlot] = cur;
+        } else if (requireClose || hitStop) {
+          failed = true;
         } else {
-          const c = new Cursor(limit === src.length ? src : src.slice(0, limit), cur);
-          const closed = c.scanBalanced(openB, closeB, (flags & 1) !== 0);
-          cur = c.pos;
-          marks[base + innerSlot] = closed ? cur - 1 : cur;
+          marks[base + innerSlot] = cur;
           marks[base + outerSlot] = cur;
         }
         break;
@@ -490,9 +466,10 @@ export function runPat(
         const closeStr = cm.strings[closeIdx]!;
         const closeLower = cm.stringsLower[closeIdx]!;
         const flags = code[pc++]!;
+        const afterMask = flags & 2 ? cm.masks[code[pc++]!]! : undefined;
         const fbStr = flags & 8 ? cm.strings[code[pc++]!]! : "";
         const endSlot = code[pc++]!;
-        let idx = findUntil(src, cur, limit, closeStr, closeLower, (flags & 1) !== 0, (flags & 2) !== 0);
+        let idx = findUntil(src, cur, limit, closeStr, closeLower, (flags & 1) !== 0, afterMask);
         if (idx >= 0) {
           if (flags & 4) idx += closeStr.length;
           marks[base + endSlot] = idx;
@@ -722,29 +699,9 @@ export function runPat(
         break;
       }
 
-      case PAT_OP_LINE_CONT_LIMIT: {
-        const contB = code[pc++]!;
-        let nl = src.indexOf("\n", cur);
-        let end = nl >= 0 && nl < limit ? nl : limit;
-        while (end < limit && end > cur && src.charCodeAt(end - 1) === contB) {
-          nl = src.indexOf("\n", end + 1);
-          end = nl >= 0 && nl < limit ? nl : limit;
-        }
-        limit = end;
-        break;
-      }
-
       case PAT_OP_SET_LIMIT: {
         const maxBytes = code[pc++]! | (code[pc++]! << 8);
         if (cur + maxBytes < limit) limit = cur + maxBytes;
-        break;
-      }
-
-      case PAT_OP_TABLE_HAS: {
-        const tIdx = code[pc++]!;
-        const a = marks[base + code[pc++]!]!;
-        const b = marks[base + code[pc++]!]!;
-        if (cm.tables[tIdx]!.lookupSpan(src, a, b) === TokenKind.Plain) failed = true;
         break;
       }
 
@@ -769,10 +726,6 @@ export function runPat(
           const end = scanEscape(src, cur);
           cur = end > limit ? limit : end;
         }
-        break;
-
-      case PAT_OP_SKIP_TO_LIMIT:
-        cur = limit;
         break;
 
       default:

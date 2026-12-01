@@ -77,12 +77,9 @@ const (
 	patOpScanInlineClose uint8 = 19
 	patOpScanLineClose   uint8 = 20
 	patOpScanIndentBlock uint8 = 21
-	patOpLineContLimit   uint8 = 22
-	patOpSetLimit        uint8 = 23
-	patOpTableHas        uint8 = 24
-	patOpStdNum          uint8 = 25
-	patOpSkipToLimit     uint8 = 26
-	patOpScanEscape      uint8 = 27
+	patOpSetLimit        uint8 = 22
+	patOpStdNum          uint8 = 23
+	patOpScanEscape      uint8 = 24
 )
 
 const (

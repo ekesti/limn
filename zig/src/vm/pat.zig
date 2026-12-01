@@ -20,7 +20,6 @@ const pat_op_embed = fmt.pat_op_embed;
 const pat_op_emit = fmt.pat_op_emit;
 const pat_op_emit_table = fmt.pat_op_emit_table;
 const pat_op_jump = fmt.pat_op_jump;
-const pat_op_line_cont_limit = fmt.pat_op_line_cont_limit;
 const pat_op_lit = fmt.pat_op_lit;
 const pat_op_lit_fold = fmt.pat_op_lit_fold;
 const pat_op_look = fmt.pat_op_look;
@@ -33,10 +32,8 @@ const pat_op_scan_indent_block = fmt.pat_op_scan_indent_block;
 const pat_op_scan_inline_close = fmt.pat_op_scan_inline_close;
 const pat_op_scan_line_close = fmt.pat_op_scan_line_close;
 const pat_op_set_limit = fmt.pat_op_set_limit;
-const pat_op_skip_to_limit = fmt.pat_op_skip_to_limit;
 const pat_op_span = fmt.pat_op_span;
 const pat_op_std_num = fmt.pat_op_std_num;
-const pat_op_table_has = fmt.pat_op_table_has;
 const pat_op_until = fmt.pat_op_until;
 const skipUTF8Char = fmt.skipUTF8Char;
 
@@ -64,47 +61,17 @@ pub inline fn execPatMatch(src: []const u8, pos: usize, cm: *const CompiledVM, o
     return runPat(src, pos, src.len, off, cm, null, null) != null;
 }
 
-fn skipCodeNonText(src: []const u8, pos: usize, limit: usize) usize {
-    const b = src[pos];
-    if (b == '"' or b == '\'' or b == '`') {
-        var cur = pos + 1;
-        while (cur < limit) {
-            if (src[cur] == '\\' and cur + 1 < limit) {
-                cur += 2;
-                continue;
-            }
-            if (src[cur] == b) return cur + 1;
-            cur += 1;
-        }
-        return limit;
-    }
-    if (b == '/' and pos + 1 < limit) {
-        if (src[pos + 1] == '/') return findNL(src, pos + 2, limit);
-        if (src[pos + 1] == '*') {
-            if (std.mem.indexOf(u8, src[pos + 2 .. limit], "*/")) |idx| {
-                return pos + 2 + idx + 2;
-            }
-            return limit;
-        }
-    }
-    return pos;
-}
-
-inline fn isTagBoundaryByte(c: u8) bool {
-    return c == '>' or c == ' ' or c == '\t' or c == '\n' or c == '\r' or c == '/';
-}
-
 fn findUntil(
     src: []const u8,
     cur: usize,
     limit: usize,
     close_str: []const u8,
     fold: bool,
-    tag_boundary: bool,
+    after_mask: ?BitMask,
 ) ?usize {
     const clen = close_str.len;
     if (clen == 0 or limit - cur < clen) return null;
-    if (!fold and !tag_boundary) {
+    if (!fold and after_mask == null) {
         return if (std.mem.indexOf(u8, src[cur..limit], close_str)) |idx| cur + idx else null;
     }
     const end = limit - clen;
@@ -116,7 +83,7 @@ fn findUntil(
             const idx = std.mem.indexOfScalarPos(u8, src[0 .. end + 1], i, c0) orelse return null;
             i = idx;
             if (matchPrefix(src, i, close_str, fold) and
-                (!tag_boundary or i + clen >= limit or isTagBoundaryByte(src[i + clen])))
+                (after_mask == null or i + clen >= limit or hasBit(after_mask.?, src[i + clen])))
             {
                 return i;
             }
@@ -129,7 +96,7 @@ fn findUntil(
     while (i <= end) : (i += 1) {
         if ((src[i] | 0x20) != c0lo) continue;
         if (!matchPrefix(src, i, close_str, true)) continue;
-        if (!tag_boundary or i + clen >= limit or isTagBoundaryByte(src[i + clen])) return i;
+        if (after_mask == null or i + clen >= limit or hasBit(after_mask.?, src[i + clen])) return i;
     }
     return null;
 }
@@ -422,48 +389,56 @@ pub fn runPat(
                 const close_b = code[pc + 1];
                 const flags = code[pc + 2];
                 pc += 3;
+                const require_close = (flags & 1) != 0;
                 var stop_mask: ?BitMask = null;
-                if ((flags & 4) != 0) {
+                if ((flags & 2) != 0) {
                     stop_mask = cm.masks[code[pc]];
                     pc += 1;
+                }
+                var skip_guard: ?BitMask = null;
+                var skip_off: u16 = 0;
+                if ((flags & 4) != 0) {
+                    skip_guard = cm.masks[code[pc]];
+                    skip_off = @as(u16, code[pc + 1]) | (@as(u16, code[pc + 2]) << 8);
+                    pc += 3;
                 }
                 const inner_slot = code[pc];
                 const outer_slot = code[pc + 1];
                 pc += 2;
-                if ((flags & 2) != 0) {
-                    var depth: usize = 1;
-                    var hit_stop = false;
-                    while (cur < limit and depth > 0) {
-                        const next = skipCodeNonText(src, cur, limit);
-                        if (next != cur) {
-                            cur = next;
-                            continue;
-                        }
-                        const ch = src[cur];
-                        if (stop_mask) |sm| {
-                            if (hasBit(sm, ch)) {
-                                hit_stop = true;
-                                break;
+                var depth: usize = 1;
+                var hit_stop = false;
+                while (cur < limit and depth > 0) {
+                    const ch = src[cur];
+                    if (skip_guard) |sg| {
+                        if (hasBit(sg, ch)) {
+                            if (runPat(src, cur, limit, skip_off, cm, null, null)) |next| {
+                                if (next > cur) {
+                                    cur = next;
+                                    continue;
+                                }
                             }
                         }
-                        if (ch == open_b) {
-                            depth += 1;
-                        } else if (ch == close_b and (close_b != '>' or cur == 0 or src[cur - 1] != '=')) {
-                            depth -= 1;
+                    }
+                    if (stop_mask) |sm| {
+                        if (hasBit(sm, ch)) {
+                            hit_stop = true;
+                            break;
                         }
-                        cur += 1;
                     }
-                    if (hit_stop or depth != 0) {
-                        failed = true;
-                    } else {
-                        marks[inner_slot] = cur - 1;
-                        marks[outer_slot] = cur;
+                    if (ch == open_b) {
+                        depth += 1;
+                    } else if (ch == close_b) {
+                        depth -= 1;
                     }
+                    cur += 1;
+                }
+                if (depth == 0) {
+                    marks[inner_slot] = cur - 1;
+                    marks[outer_slot] = cur;
+                } else if (require_close or hit_stop) {
+                    failed = true;
                 } else {
-                    var c = cursor.Cursor{ .src = src[0..limit], .pos = cur };
-                    const closed = c.scanBalanced(open_b, close_b, (flags & 1) != 0);
-                    cur = c.pos;
-                    marks[inner_slot] = if (closed) cur - 1 else cur;
+                    marks[inner_slot] = cur;
                     marks[outer_slot] = cur;
                 }
             },
@@ -472,6 +447,11 @@ pub fn runPat(
                 const close_str = cm.strings[code[pc]];
                 const flags = code[pc + 1];
                 pc += 2;
+                var after_mask: ?BitMask = null;
+                if ((flags & 2) != 0) {
+                    after_mask = cm.masks[code[pc]];
+                    pc += 1;
+                }
                 var fb_str: []const u8 = "";
                 if ((flags & 8) != 0) {
                     fb_str = cm.strings[code[pc]];
@@ -479,7 +459,7 @@ pub fn runPat(
                 }
                 const end_slot = code[pc];
                 pc += 1;
-                if (findUntil(src, cur, limit, close_str, (flags & 1) != 0, (flags & 2) != 0)) |idx_in| {
+                if (findUntil(src, cur, limit, close_str, (flags & 1) != 0, after_mask)) |idx_in| {
                     const idx = if ((flags & 4) != 0) idx_in + close_str.len else idx_in;
                     marks[end_slot] = idx;
                     cur = idx;
@@ -688,28 +668,10 @@ pub fn runPat(
                 }
             },
 
-            pat_op_line_cont_limit => {
-                const cont_b = code[pc];
-                pc += 1;
-                var end = findNL(src, cur, limit);
-                while (end < limit and end > cur and src[end - 1] == cont_b) {
-                    end = findNL(src, end + 1, limit);
-                }
-                limit = end;
-            },
-
             pat_op_set_limit => {
                 const max_bytes: usize = @as(u16, code[pc]) | (@as(u16, code[pc + 1]) << 8);
                 pc += 2;
                 if (cur + max_bytes < limit) limit = cur + max_bytes;
-            },
-
-            pat_op_table_has => {
-                const t_idx = code[pc];
-                const a = marks[code[pc + 1]];
-                const b = marks[code[pc + 2]];
-                pc += 3;
-                if (cm.tables[t_idx].lookup(src[a..b]) == .plain) failed = true;
             },
 
             pat_op_std_num => {
@@ -727,8 +689,6 @@ pub fn runPat(
                     cur = @min(cursor.scanEscape(src, cur), limit);
                 }
             },
-
-            pat_op_skip_to_limit => cur = limit,
 
             else => return null,
         }

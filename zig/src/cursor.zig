@@ -1,84 +1,21 @@
 const std = @import("std");
 const engine = @import("engine.zig");
 
-/// Zero-allocation byte scanner over a source slice.
-pub const Cursor = struct {
-    src: []const u8,
-    pos: usize = 0,
-
-    fn scanUntilByte(self: *Cursor, b: u8) bool {
-        if (self.pos >= self.src.len) return false;
-        if (std.mem.indexOfScalarPos(u8, self.src, self.pos, b)) |idx| {
-            self.pos = idx + 1;
-            return true;
+pub fn scanNestedComment(src: []const u8, start: usize, open: []const u8, close: []const u8) usize {
+    var pos = start;
+    var depth: usize = 1;
+    while (pos < src.len and depth > 0) {
+        const close_idx = std.mem.indexOf(u8, src[pos..], close) orelse return src.len;
+        if (std.mem.indexOf(u8, src[pos .. pos + close_idx], open)) |open_idx| {
+            depth += 1;
+            pos += open_idx + open.len;
+            continue;
         }
-        self.pos = self.src.len;
-        return false;
+        depth -= 1;
+        pos += close_idx + close.len;
     }
-
-    fn scanQuoted(self: *Cursor, quote: u8, multiline: bool, raw: bool) void {
-        if (self.pos >= self.src.len or self.src[self.pos] != quote) return;
-        self.pos += 1;
-        if (raw and multiline) {
-            _ = self.scanUntilByte(quote);
-            return;
-        }
-        while (self.pos < self.src.len) {
-            const ch = self.src[self.pos];
-            if (ch == quote) {
-                self.pos += 1;
-                return;
-            }
-            if (ch == '\n' and !multiline) return;
-            if (ch == '\\' and !raw) {
-                self.pos += 1;
-                if (self.pos < self.src.len) {
-                    if (self.src[self.pos] == '\n' and !multiline) return;
-                    self.pos += 1;
-                }
-                continue;
-            }
-            self.pos += 1;
-        }
-    }
-
-    pub fn scanBalanced(self: *Cursor, open: u8, close: u8, handle_quotes: bool) bool {
-        var depth: usize = 1;
-        while (self.pos < self.src.len) {
-            const ch = self.src[self.pos];
-            if (ch == open) {
-                depth += 1;
-                self.pos += 1;
-            } else if (ch == close) {
-                depth -= 1;
-                self.pos += 1;
-                if (depth == 0) return true;
-            } else if (handle_quotes and (ch == '"' or ch == '\'' or ch == '`')) {
-                self.scanQuoted(ch, ch == '`', ch == '`');
-            } else {
-                self.pos += 1;
-            }
-        }
-        return false;
-    }
-
-    pub fn scanNestedComment(self: *Cursor, open: []const u8, close: []const u8) void {
-        var depth: usize = 1;
-        while (self.pos < self.src.len and depth > 0) {
-            const close_idx = std.mem.indexOf(u8, self.src[self.pos..], close) orelse {
-                self.pos = self.src.len;
-                return;
-            };
-            if (std.mem.indexOf(u8, self.src[self.pos .. self.pos + close_idx], open)) |open_idx| {
-                depth += 1;
-                self.pos += open_idx + open.len;
-                continue;
-            }
-            depth -= 1;
-            self.pos += close_idx + close.len;
-        }
-    }
-};
+    return pos;
+}
 
 pub fn emitCommentWithTodo(src: []const u8, start: usize, end: usize, e: *engine.Emitter) void {
     if (start >= end) return;

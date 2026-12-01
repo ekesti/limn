@@ -38,49 +38,12 @@ func execPatMatch(src string, pos int, cm *compiledVM, off uint16, ps *patScratc
 	return ok
 }
 
-func skipCodeNonText(src string, pos, limit int) int {
-	b := src[pos]
-	if b == '"' || b == '\'' || b == '`' {
-		cur := pos + 1
-		for cur < limit {
-			if src[cur] == '\\' && cur+1 < limit {
-				cur += 2
-				continue
-			}
-			if src[cur] == b {
-				return cur + 1
-			}
-			cur++
-		}
-		return limit
-	}
-	if b == '/' && pos+1 < limit {
-		if src[pos+1] == '/' {
-			if nl := strings.IndexByte(src[pos+2:limit], '\n'); nl >= 0 {
-				return pos + 2 + nl
-			}
-			return limit
-		}
-		if src[pos+1] == '*' {
-			if idx := strings.Index(src[pos+2:limit], "*/"); idx >= 0 {
-				return pos + 2 + idx + 2
-			}
-			return limit
-		}
-	}
-	return pos
-}
-
-func isTagBoundaryByte(c byte) bool {
-	return c == '>' || c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '/'
-}
-
-func findUntil(src string, cur, limit int, closeStr string, fold, tagBoundary bool) int {
+func findUntil(src string, cur, limit int, closeStr string, fold bool, afterMask *bitMask) int {
 	clen := len(closeStr)
 	if clen == 0 || limit-cur < clen {
 		return -1
 	}
-	if !fold && !tagBoundary {
+	if !fold && afterMask == nil {
 		if idx := strings.Index(src[cur:limit], closeStr); idx >= 0 {
 			return cur + idx
 		}
@@ -97,7 +60,7 @@ func findUntil(src string, cur, limit int, closeStr string, fold, tagBoundary bo
 			}
 			i += idx
 			if matchPrefix(src, i, closeStr, fold) {
-				if !tagBoundary || i+clen >= limit || isTagBoundaryByte(src[i+clen]) {
+				if afterMask == nil || i+clen >= limit || hasBit(afterMask, src[i+clen]) {
 					return i
 				}
 			}
@@ -113,7 +76,7 @@ func findUntil(src string, cur, limit int, closeStr string, fold, tagBoundary bo
 		if !matchPrefix(src, i, closeStr, true) {
 			continue
 		}
-		if !tagBoundary || i+clen >= limit || isTagBoundaryByte(src[i+clen]) {
+		if afterMask == nil || i+clen >= limit || hasBit(afterMask, src[i+clen]) {
 			return i
 		}
 	}
@@ -403,53 +366,53 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			closeB := code[pc+1]
 			flags := code[pc+2]
 			pc += 3
+			requireClose := flags&1 != 0
+			hasStop := flags&2 != 0
+			hasSkip := flags&4 != 0
 			var stopMask bitMask
-			hasStop := flags&4 != 0
 			if hasStop {
 				stopMask = cm.masks[code[pc]]
 				pc++
 			}
+			var skipGuard bitMask
+			var skipOff uint16
+			if hasSkip {
+				skipGuard = cm.masks[code[pc]]
+				skipOff = uint16(code[pc+1]) | (uint16(code[pc+2]) << 8)
+				pc += 3
+			}
 			innerSlot := code[pc]
 			outerSlot := code[pc+1]
 			pc += 2
-			if flags&2 != 0 {
-				depth := 1
-				failed := false
-				for cur < limit && depth > 0 {
-					next := skipCodeNonText(src, cur, limit)
-					if next != cur {
+			depth := 1
+			hitStop := false
+			for cur < limit && depth > 0 {
+				ch := src[cur]
+				if hasSkip && hasBit(&skipGuard, ch) {
+					if next, ok := runPat(src, cur, limit, skipOff, cm, nil, ps, sp); ok && next > cur {
 						cur = next
 						continue
 					}
-					ch := src[cur]
-					if hasStop && hasBit(&stopMask, ch) {
-						failed = true
-						break
-					}
-					switch ch {
-					case openB:
-						depth++
-					case closeB:
-						if closeB != '>' || cur == 0 || src[cur-1] != '=' {
-							depth--
-						}
-					}
-					cur++
 				}
-				if failed || depth != 0 {
-					goto doFail
+				if hasStop && hasBit(&stopMask, ch) {
+					hitStop = true
+					break
 				}
+				switch ch {
+				case openB:
+					depth++
+				case closeB:
+					depth--
+				}
+				cur++
+			}
+			if depth == 0 {
 				marks[innerSlot] = cur - 1
 				marks[outerSlot] = cur
+			} else if requireClose || hitStop {
+				goto doFail
 			} else {
-				c := scanCursor{src: src[:limit], pos: cur}
-				closed := c.scanBalanced(openB, closeB, flags&1 != 0)
-				cur = c.pos
-				if closed {
-					marks[innerSlot] = cur - 1
-				} else {
-					marks[innerSlot] = cur
-				}
+				marks[innerSlot] = cur
 				marks[outerSlot] = cur
 			}
 			continue
@@ -458,6 +421,11 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			closeStr := cm.strings[code[pc]]
 			flags := code[pc+1]
 			pc += 2
+			var afterMask *bitMask
+			if flags&2 != 0 {
+				afterMask = &cm.masks[code[pc]]
+				pc++
+			}
 			fbStr := ""
 			if flags&8 != 0 {
 				fbStr = cm.strings[code[pc]]
@@ -465,7 +433,7 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			}
 			endSlot := code[pc]
 			pc++
-			idx := findUntil(src, cur, limit, closeStr, flags&1 != 0, flags&2 != 0)
+			idx := findUntil(src, cur, limit, closeStr, flags&1 != 0, afterMask)
 			if idx >= 0 {
 				if flags&4 != 0 {
 					idx += len(closeStr)
@@ -720,39 +688,11 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			}
 			continue
 
-		case patOpLineContLimit:
-			contB := code[pc]
-			pc++
-			end := limit
-			if nl := strings.IndexByte(src[cur:limit], '\n'); nl >= 0 {
-				end = cur + nl
-			}
-			for end < limit && end > cur && src[end-1] == contB {
-				if nextNL := strings.IndexByte(src[end+1:limit], '\n'); nextNL >= 0 {
-					end = end + 1 + nextNL
-				} else {
-					end = limit
-					break
-				}
-			}
-			limit = end
-			continue
-
 		case patOpSetLimit:
 			maxBytes := int(uint16(code[pc]) | (uint16(code[pc+1]) << 8))
 			pc += 2
 			if cur+maxBytes < limit {
 				limit = cur + maxBytes
-			}
-			continue
-
-		case patOpTableHas:
-			tIdx := code[pc]
-			a := marks[code[pc+1]]
-			b := marks[code[pc+2]]
-			pc += 3
-			if cm.tables[tIdx].lookup(src[a:b]) == limn.Plain {
-				goto doFail
 			}
 			continue
 
@@ -765,10 +705,6 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 				end = limit
 			}
 			cur = end
-			continue
-
-		case patOpSkipToLimit:
-			cur = limit
 			continue
 
 		case patOpScanEscape:

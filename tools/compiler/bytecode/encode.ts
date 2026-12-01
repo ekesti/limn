@@ -430,7 +430,6 @@ export function encodeLang(lang: LangSpec): EncodedLang {
 
   const patCode: number[] = [];
   const patMap = new Map<string, number>();
-  const patCtx: PatCompileCtx = { strIdx, maskIdx, embedIdx, buf: patCode };
   const patOff = (node: PatNode): number => {
     const key = JSON.stringify(node);
     let off = patMap.get(key);
@@ -439,6 +438,13 @@ export function encodeLang(lang: LangSpec): EncodedLang {
       patMap.set(key, off);
     }
     return off;
+  };
+  const patCtx: PatCompileCtx = {
+    strIdx,
+    maskIdx,
+    embedIdx,
+    subPatOff: patOff,
+    buf: patCode,
   };
 
   const code: number[] = [rulePool.length, lang.modes.length];

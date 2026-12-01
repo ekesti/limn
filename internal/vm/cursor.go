@@ -19,98 +19,22 @@ func isHexDigit(c byte) bool {
 	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
 }
 
-type scanCursor struct {
-	src string
-	pos int
-}
-
-func (c *scanCursor) scanUntilByte(b byte) bool {
-	if c.pos >= len(c.src) {
-		return false
-	}
-	if idx := strings.IndexByte(c.src[c.pos:], b); idx >= 0 {
-		c.pos += idx + 1
-		return true
-	}
-	c.pos = len(c.src)
-	return false
-}
-
-func (c *scanCursor) scanQuoted(quote byte, multiline, raw bool) {
-	if c.pos >= len(c.src) || c.src[c.pos] != quote {
-		return
-	}
-	c.pos++
-	if raw && multiline {
-		c.scanUntilByte(quote)
-		return
-	}
-	for c.pos < len(c.src) {
-		ch := c.src[c.pos]
-		if ch == quote {
-			c.pos++
-			return
-		}
-		if ch == '\n' && !multiline {
-			return
-		}
-		if ch == '\\' && !raw {
-			c.pos++
-			if c.pos < len(c.src) {
-				if c.src[c.pos] == '\n' && !multiline {
-					return
-				}
-				c.pos++
-			}
-			continue
-		}
-		c.pos++
-	}
-}
-
-func (c *scanCursor) scanBalanced(open, close byte, handleQuotes bool) bool {
+func scanNestedComment(src string, pos int, open, close string) int {
 	depth := 1
-	for c.pos < len(c.src) {
-		ch := c.src[c.pos]
-		switch ch {
-		case open:
-			depth++
-			c.pos++
-		case close:
-			depth--
-			c.pos++
-			if depth == 0 {
-				return true
-			}
-		case '"', '\'', '`':
-			if handleQuotes {
-				c.scanQuoted(ch, ch == '`', ch == '`')
-			} else {
-				c.pos++
-			}
-		default:
-			c.pos++
-		}
-	}
-	return false
-}
-
-func (c *scanCursor) scanNestedComment(open, close string) {
-	depth := 1
-	for c.pos < len(c.src) && depth > 0 {
-		closeIdx := strings.Index(c.src[c.pos:], close)
+	for pos < len(src) && depth > 0 {
+		closeIdx := strings.Index(src[pos:], close)
 		if closeIdx < 0 {
-			c.pos = len(c.src)
-			return
+			return len(src)
 		}
-		if openIdx := strings.Index(c.src[c.pos:c.pos+closeIdx], open); openIdx >= 0 {
+		if openIdx := strings.Index(src[pos:pos+closeIdx], open); openIdx >= 0 {
 			depth++
-			c.pos += openIdx + len(open)
+			pos += openIdx + len(open)
 			continue
 		}
 		depth--
-		c.pos += closeIdx + len(close)
+		pos += closeIdx + len(close)
 	}
+	return pos
 }
 
 func emitCommentWithTodo(src string, start, end int, e *limn.Emitter) {

@@ -56,12 +56,9 @@ const PAT_OP_SCAN_DELIM_CLOSE: u8 = 18;
 const PAT_OP_SCAN_INLINE_CLOSE: u8 = 19;
 const PAT_OP_SCAN_LINE_CLOSE: u8 = 20;
 const PAT_OP_SCAN_INDENT_BLOCK: u8 = 21;
-const PAT_OP_LINE_CONT_LIMIT: u8 = 22;
-const PAT_OP_SET_LIMIT: u8 = 23;
-const PAT_OP_TABLE_HAS: u8 = 24;
-const PAT_OP_STD_NUM: u8 = 25;
-const PAT_OP_SKIP_TO_LIMIT: u8 = 26;
-const PAT_OP_SCAN_ESCAPE: u8 = 27;
+const PAT_OP_SET_LIMIT: u8 = 22;
+const PAT_OP_STD_NUM: u8 = 23;
+const PAT_OP_SCAN_ESCAPE: u8 = 24;
 
 const HDR_AT_LINE_START: u8 = 1 << 0;
 const HDR_PREV_MASK: u8 = 1 << 1;

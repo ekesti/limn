@@ -1,6 +1,13 @@
 import type { LangMeta, TokenKey } from "../../tools/compiler/ir.ts";
 import { type CharSet, cs } from "./charset.ts";
-import { p, type PatInput, Pattern, STRICT_NUM, toPattern } from "./pattern.ts";
+import {
+  BALANCED_QUOTES,
+  p,
+  type PatInput,
+  Pattern,
+  STRICT_NUM,
+  toPattern,
+} from "./pattern.ts";
 import type { WordTable } from "./words.ts";
 
 /** Typed handle to a mode declared inside `defineLang`. */
@@ -563,7 +570,9 @@ export function balancedRule(
 ): SyntaxRule {
   const body = p.seq(
     open,
-    p.balanced(open[open.length - 1]!, close, { quotes: opts?.quotes }),
+    p.balanced(open[open.length - 1]!, close, {
+      skip: opts?.quotes ? BALANCED_QUOTES : undefined,
+    }),
   );
   return rule(emit !== "plain" ? body.emit(emit) : body, opts);
 }
@@ -703,7 +712,7 @@ export function delimEmbed(opts: {
     p.seq(
       p.lit(opts.open).emit("punct"),
       p.balanced(openByte, opts.close, {
-        quotes: opts.quotes ?? true,
+        skip: (opts.quotes ?? true) ? BALANCED_QUOTES : undefined,
         stop: opts.stop,
         body: opts.direct
           ? { embed: opts.direct }

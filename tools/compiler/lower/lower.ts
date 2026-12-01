@@ -147,8 +147,6 @@ function lowerPatternNode(
       return { p: "stdNum" };
     case "escape":
       return { p: "scanEscape" };
-    case "toLimit":
-      return { p: "skipToLimit" };
     case "seq":
       return {
         p: "seq",
@@ -178,14 +176,6 @@ function lowerPatternNode(
         p: "seq",
         items: [
           { p: "setLimit", maxBytes: ast.maxBytes },
-          lowerPatternNode(ctx, st, ast.inner),
-        ],
-      };
-    case "lineCont":
-      return {
-        p: "seq",
-        items: [
-          { p: "lineContLimit", contByte: ast.contByte },
           lowerPatternNode(ctx, st, ast.inner),
         ],
       };
@@ -277,29 +267,18 @@ function lowerPatternNode(
         fallback: ast.fallback,
         lookup: ast.lookup,
       };
-    case "inTable": {
-      const a = allocSlot(st, "tblA");
-      const b = allocSlot(st, "tblB");
-      const tableIdx = internTable(ctx, ast.table);
-      return {
-        p: "seq",
-        items: [
-          { p: "mark", slot: a },
-          lowerPatternNode(ctx, st, ast.inner),
-          { p: "mark", slot: b },
-          { p: "tableHas", table: tableIdx, a, b },
-        ],
-      };
-    }
     case "balanced": {
+      const skip = ast.skip ? lowerPatternNode(ctx, st, ast.skip) : undefined;
+      const skipGuardMask = skip ? inferFirstMask(skip) : undefined;
       if (!ast.body && !ast.closeKind) {
         return {
           p: "balanced",
           open: ast.open,
           close: ast.close,
-          quotes: ast.quotes,
-          skipCode: ast.skipCode,
+          requireClose: ast.requireClose,
           stopMask: ast.stop?.mask,
+          skipGuardMask,
+          skip,
         };
       }
       const bodyStart = allocSlot(st, "balStart");
@@ -311,9 +290,10 @@ function lowerPatternNode(
           p: "balanced",
           open: ast.open,
           close: ast.close,
-          quotes: ast.quotes,
-          skipCode: ast.skipCode,
+          requireClose: ast.requireClose,
           stopMask: ast.stop?.mask,
+          skipGuardMask,
+          skip,
           innerEndSlot: innerEnd,
           outerEndSlot: outerEnd,
         },
@@ -330,7 +310,7 @@ function lowerPatternNode(
           p: "until",
           close: ast.close,
           fold: ast.fold,
-          tagBoundary: ast.tagBoundary,
+          afterMask: ast.afterIn?.mask,
           consumeClose: ast.consumeClose,
           fallbackStop: ast.fallbackStop,
         };
@@ -345,7 +325,7 @@ function lowerPatternNode(
             p: "until",
             close: ast.close,
             fold: ast.fold,
-            tagBoundary: ast.tagBoundary,
+            afterMask: ast.afterIn?.mask,
             consumeClose: ast.consumeClose,
             fallbackStop: ast.fallbackStop,
             endSlot: end,

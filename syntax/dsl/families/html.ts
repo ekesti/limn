@@ -12,7 +12,7 @@ import {
   type SyntaxRule,
   type Trans,
 } from "../lang.ts";
-import { p } from "../pattern.ts";
+import { BALANCED_QUOTES, p } from "../pattern.ts";
 
 const MARKUP_NAME_START = cs.alpha.union("_");
 const TAG_CONT = cs.identCont.union("-:.");
@@ -78,7 +78,7 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
               ? [p.opt(p.seq(p.char(cs.of("#:/@")), p.span(cs.identCont)).emit("kwd"))]
               : []),
             p.balanced("{", "}", {
-              quotes: true,
+              skip: BALANCED_QUOTES,
               body: { embedLookup: braceExprLang },
               closeKind: "punct",
             }),
@@ -250,7 +250,7 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
               p.lit(">").emit("punct"),
               p.until(closeTag, {
                 fold: true,
-                tagBoundary: true,
+                afterIn: cs.of("> \t\n\r/"),
                 body: { embedLookup: targetLookup },
               }),
             ),

@@ -1,14 +1,14 @@
 use super::{
-    CompiledVM, PAT_OP_ANY_UTF8, PAT_OP_ASSERT, PAT_OP_BALANCED, PAT_OP_CHOICE, PAT_OP_CLASS,
-    PAT_OP_COMMIT, PAT_OP_EMBED, PAT_OP_EMIT, PAT_OP_EMIT_TABLE, PAT_OP_JUMP,
-    PAT_OP_LINE_CONT_LIMIT, PAT_OP_LIT, PAT_OP_LIT_FOLD, PAT_OP_LOOK, PAT_OP_MARK, PAT_OP_RET,
-    PAT_OP_SCAN_DELIM_CLOSE, PAT_OP_SCAN_ESCAPE, PAT_OP_SCAN_FENCE_CLOSE, PAT_OP_SCAN_INDENT_BLOCK,
-    PAT_OP_SCAN_INLINE_CLOSE, PAT_OP_SCAN_LINE_CLOSE, PAT_OP_SET_LIMIT, PAT_OP_SKIP_TO_LIMIT,
-    PAT_OP_SPAN, PAT_OP_STD_NUM, PAT_OP_TABLE_HAS, PAT_OP_UNTIL, find_nl, has_bit, is_word_space,
-    match_prefix, skip_utf8_char, token_kind,
+    BitMask, CompiledVM, PAT_OP_ANY_UTF8, PAT_OP_ASSERT, PAT_OP_BALANCED, PAT_OP_CHOICE,
+    PAT_OP_CLASS, PAT_OP_COMMIT, PAT_OP_EMBED, PAT_OP_EMIT, PAT_OP_EMIT_TABLE, PAT_OP_JUMP,
+    PAT_OP_LIT, PAT_OP_LIT_FOLD, PAT_OP_LOOK, PAT_OP_MARK, PAT_OP_RET, PAT_OP_SCAN_DELIM_CLOSE,
+    PAT_OP_SCAN_ESCAPE, PAT_OP_SCAN_FENCE_CLOSE, PAT_OP_SCAN_INDENT_BLOCK,
+    PAT_OP_SCAN_INLINE_CLOSE, PAT_OP_SCAN_LINE_CLOSE, PAT_OP_SET_LIMIT, PAT_OP_SPAN,
+    PAT_OP_STD_NUM, PAT_OP_UNTIL, find_nl, has_bit, is_word_space, match_prefix, skip_utf8_char,
+    token_kind,
 };
 use crate::cursor::{
-    Cursor, emit_comment_with_todo, find_byte, find_bytes, is_digit, scan_escape, scan_number,
+    emit_comment_with_todo, find_byte, find_bytes, is_digit, scan_escape, scan_number,
 };
 use crate::{Emitter, TokenKind};
 
@@ -51,53 +51,19 @@ pub(super) fn exec_pat_match(
     run_pat(src, pos, src.len(), off, cm, None, ps, 0).is_some()
 }
 
-fn skip_code_non_text(src: &[u8], pos: usize, limit: usize) -> usize {
-    let b = src[pos];
-    if matches!(b, b'"' | b'\'' | b'`') {
-        let mut cur = pos + 1;
-        while cur < limit {
-            if src[cur] == b'\\' && cur + 1 < limit {
-                cur += 2;
-                continue;
-            }
-            if src[cur] == b {
-                return cur + 1;
-            }
-            cur += 1;
-        }
-        return limit;
-    }
-    if b == b'/' && pos + 1 < limit {
-        if src[pos + 1] == b'/' {
-            return find_nl(src, pos + 2, limit);
-        }
-        if src[pos + 1] == b'*' {
-            return find_bytes(&src[pos + 2..limit], b"*/")
-                .map(|idx| pos + 2 + idx + 2)
-                .unwrap_or(limit);
-        }
-    }
-    pos
-}
-
-#[inline]
-const fn is_tag_boundary_byte(c: u8) -> bool {
-    matches!(c, b'>' | b' ' | b'\t' | b'\n' | b'\r' | b'/')
-}
-
 fn find_until(
     src: &[u8],
     cur: usize,
     limit: usize,
     close_str: &[u8],
     fold: bool,
-    tag_boundary: bool,
+    after_mask: Option<&BitMask>,
 ) -> Option<usize> {
     let clen = close_str.len();
     if clen == 0 || limit - cur < clen {
         return None;
     }
-    if !fold && !tag_boundary {
+    if !fold && after_mask.is_none() {
         return find_bytes(&src[cur..limit], close_str).map(|idx| cur + idx);
     }
     let end = limit - clen;
@@ -109,7 +75,7 @@ fn find_until(
             let idx = find_byte(&src[i..=end], c0)?;
             i += idx;
             if match_prefix(src, i, close_str, fold)
-                && (!tag_boundary || i + clen >= limit || is_tag_boundary_byte(src[i + clen]))
+                && after_mask.is_none_or(|m| i + clen >= limit || has_bit(m, src[i + clen]))
             {
                 return Some(i);
             }
@@ -125,7 +91,7 @@ fn find_until(
         if !match_prefix(src, i, close_str, true) {
             continue;
         }
-        if !tag_boundary || i + clen >= limit || is_tag_boundary_byte(src[i + clen]) {
+        if after_mask.is_none_or(|m| i + clen >= limit || has_bit(m, src[i + clen])) {
             return Some(i);
         }
     }
@@ -460,55 +426,57 @@ pub(super) fn run_pat(
                 let close_b = code[pc + 1];
                 let flags = code[pc + 2];
                 pc += 3;
-                let stop_mask = if flags & 4 != 0 {
+                let require_close = flags & 1 != 0;
+                let stop_mask = if flags & 2 != 0 {
                     let m = cm.masks[code[pc] as usize];
                     pc += 1;
                     Some(m)
                 } else {
                     None
                 };
+                let skip = if flags & 4 != 0 {
+                    let guard = cm.masks[code[pc] as usize];
+                    let off = u16::from_le_bytes([code[pc + 1], code[pc + 2]]);
+                    pc += 3;
+                    Some((guard, off))
+                } else {
+                    None
+                };
                 let inner_slot = code[pc] as usize;
                 let outer_slot = code[pc + 1] as usize;
                 pc += 2;
-                if flags & 2 != 0 {
-                    let mut depth = 1usize;
-                    let mut hit_stop = false;
-                    while cur < limit && depth > 0 {
-                        let next = skip_code_non_text(src, cur, limit);
-                        if next != cur {
-                            cur = next;
-                            continue;
-                        }
-                        let ch = src[cur];
-                        if let Some(sm) = &stop_mask
-                            && has_bit(sm, ch)
-                        {
-                            hit_stop = true;
-                            break;
-                        }
-                        if ch == open_b {
-                            depth += 1;
-                        } else if ch == close_b
-                            && (close_b != b'>' || cur == 0 || src[cur - 1] != b'=')
-                        {
-                            depth -= 1;
-                        }
-                        cur += 1;
+                let mut depth = 1usize;
+                let mut hit_stop = false;
+                while cur < limit && depth > 0 {
+                    let ch = src[cur];
+                    if let Some((guard, off)) = &skip
+                        && has_bit(guard, ch)
+                        && let Some(next) = run_pat(src_str, cur, limit, *off, cm, None, ps, sp)
+                        && next > cur
+                    {
+                        cur = next;
+                        continue;
                     }
-                    if hit_stop || depth != 0 {
-                        failed = true;
-                    } else {
-                        marks[inner_slot] = cur - 1;
-                        marks[outer_slot] = cur;
+                    if let Some(sm) = &stop_mask
+                        && has_bit(sm, ch)
+                    {
+                        hit_stop = true;
+                        break;
                     }
+                    if ch == open_b {
+                        depth += 1;
+                    } else if ch == close_b {
+                        depth -= 1;
+                    }
+                    cur += 1;
+                }
+                if depth == 0 {
+                    marks[inner_slot] = cur - 1;
+                    marks[outer_slot] = cur;
+                } else if require_close || hit_stop {
+                    failed = true;
                 } else {
-                    let mut c = Cursor {
-                        src: &src_str[..limit],
-                        pos: cur,
-                    };
-                    let closed = c.scan_balanced(open_b, close_b, flags & 1 != 0);
-                    cur = c.pos;
-                    marks[inner_slot] = if closed { cur - 1 } else { cur };
+                    marks[inner_slot] = cur;
                     marks[outer_slot] = cur;
                 }
             }
@@ -517,6 +485,13 @@ pub(super) fn run_pat(
                 let close_str = cm.strings[code[pc] as usize].as_bytes();
                 let flags = code[pc + 1];
                 pc += 2;
+                let after_mask = if flags & 2 != 0 {
+                    let m = &cm.masks[code[pc] as usize];
+                    pc += 1;
+                    Some(m)
+                } else {
+                    None
+                };
                 let fb_str = if flags & 8 != 0 {
                     let s = cm.strings[code[pc] as usize].as_bytes();
                     pc += 1;
@@ -527,7 +502,7 @@ pub(super) fn run_pat(
                 let end_slot = code[pc] as usize;
                 pc += 1;
                 if let Some(mut idx) =
-                    find_until(src, cur, limit, close_str, flags & 1 != 0, flags & 2 != 0)
+                    find_until(src, cur, limit, close_str, flags & 1 != 0, after_mask)
                 {
                     if flags & 4 != 0 {
                         idx += close_str.len();
@@ -780,31 +755,11 @@ pub(super) fn run_pat(
                 }
             }
 
-            PAT_OP_LINE_CONT_LIMIT => {
-                let cont_b = code[pc];
-                pc += 1;
-                let mut end = find_nl(src, cur, limit);
-                while end < limit && end > cur && src[end - 1] == cont_b {
-                    end = find_nl(src, end + 1, limit);
-                }
-                limit = end;
-            }
-
             PAT_OP_SET_LIMIT => {
                 let max_bytes = u16::from_le_bytes([code[pc], code[pc + 1]]) as usize;
                 pc += 2;
                 if cur + max_bytes < limit {
                     limit = cur + max_bytes;
-                }
-            }
-
-            PAT_OP_TABLE_HAS => {
-                let t_idx = code[pc] as usize;
-                let a = marks[code[pc + 1] as usize];
-                let b = marks[code[pc + 2] as usize];
-                pc += 3;
-                if cm.tables[t_idx].lookup_bytes(&src[a..b]) == TokenKind::Plain {
-                    failed = true;
                 }
             }
 
@@ -826,8 +781,6 @@ pub(super) fn run_pat(
                     cur = scan_escape(src_str, cur).min(limit);
                 }
             }
-
-            PAT_OP_SKIP_TO_LIMIT => cur = limit,
 
             _ => failed = true,
         }

@@ -25,8 +25,8 @@ export interface ClassifyOpts {
 }
 
 export interface BalancedOpts {
-  readonly quotes?: boolean;
-  readonly skipCode?: boolean;
+  readonly skip?: PatInput;
+  readonly requireClose?: boolean;
   readonly stop?: CharSet;
   readonly body?: BodyAction;
   readonly closeKind?: TokenKey;
@@ -34,7 +34,7 @@ export interface BalancedOpts {
 
 export interface UntilOpts {
   readonly fold?: boolean;
-  readonly tagBoundary?: boolean;
+  readonly afterIn?: CharSet;
   readonly consumeClose?: boolean;
   readonly fallbackStop?: string;
   readonly body?: BodyAction;
@@ -93,14 +93,12 @@ export type PatternAST =
   | { readonly k: "assert"; readonly kind: PatAssertKind }
   | { readonly k: "stdNum" }
   | { readonly k: "escape" }
-  | { readonly k: "toLimit" }
   | { readonly k: "seq"; readonly items: readonly Pattern[] }
   | { readonly k: "choice"; readonly alts: readonly Pattern[] }
   | { readonly k: "opt"; readonly item: Pattern }
   | { readonly k: "repeat"; readonly item: Pattern; readonly min: number }
   | { readonly k: "look"; readonly item: Pattern; readonly neg: boolean }
   | { readonly k: "limit"; readonly maxBytes: number; readonly inner: Pattern }
-  | { readonly k: "lineCont"; readonly contByte: string; readonly inner: Pattern }
   | {
       readonly k: "emit";
       readonly inner: Pattern;
@@ -133,13 +131,12 @@ export type PatternAST =
       readonly fallback?: TokenKey;
       readonly lookup?: string;
     }
-  | { readonly k: "inTable"; readonly inner: Pattern; readonly table: WordTable }
   | {
       readonly k: "balanced";
       readonly open: string;
       readonly close: string;
-      readonly quotes?: boolean;
-      readonly skipCode?: boolean;
+      readonly skip?: Pattern;
+      readonly requireClose?: boolean;
       readonly stop?: CharSet;
       readonly body?: BodyAction;
       readonly closeKind?: TokenKey;
@@ -148,7 +145,7 @@ export type PatternAST =
       readonly k: "until";
       readonly close: string;
       readonly fold?: boolean;
-      readonly tagBoundary?: boolean;
+      readonly afterIn?: CharSet;
       readonly consumeClose?: boolean;
       readonly fallbackStop?: string;
       readonly body?: BodyAction;
@@ -242,11 +239,6 @@ export class Pattern {
   embedLookup(lang: string): Pattern {
     return new Pattern({ k: "embed", inner: this, lookup: lang });
   }
-
-  /** Succeeds only if the matched span exists in `table`. */
-  inTable(table: WordTable): Pattern {
-    return new Pattern({ k: "inTable", inner: this, table });
-  }
 }
 
 /** Converts a string literal or `Pattern` into a `Pattern`. */
@@ -277,7 +269,6 @@ export const p = {
   spaceOrEof: (): Pattern => new Pattern({ k: "assert", kind: 3 }),
   stdNum: (): Pattern => new Pattern({ k: "stdNum" }),
   escape: (): Pattern => new Pattern({ k: "escape" }),
-  toLimit: (): Pattern => new Pattern({ k: "toLimit" }),
 
   seq: (...items: readonly PatInput[]): Pattern => {
     const flat: Pattern[] = [];
@@ -316,10 +307,6 @@ export const p = {
   limit: (maxBytes: number, inner: PatInput): Pattern =>
     new Pattern({ k: "limit", maxBytes, inner: toPattern(inner) }),
 
-  /** Limits matching of `inner` to the current logical line with `contByte` continuations. */
-  lineCont: (contByte: string, inner: PatInput): Pattern =>
-    new Pattern({ k: "lineCont", contByte, inner: toPattern(inner) }),
-
   /**
    * Emits the full span of `build(key)` by looking up the sub-span wrapped in `key(...)`
    * against `table` (e.g. Rust `'static` or Typst `#let`).
@@ -350,8 +337,8 @@ export const p = {
       k: "balanced",
       open,
       close,
-      quotes: opts?.quotes,
-      skipCode: opts?.skipCode,
+      skip: opts?.skip !== undefined ? toPattern(opts.skip) : undefined,
+      requireClose: opts?.requireClose,
       stop: opts?.stop,
       body: opts?.body,
       closeKind: opts?.closeKind,
@@ -363,7 +350,7 @@ export const p = {
       k: "until",
       close,
       fold: opts?.fold,
-      tagBoundary: opts?.tagBoundary,
+      afterIn: opts?.afterIn,
       consumeClose: opts?.consumeClose,
       fallbackStop: opts?.fallbackStop,
       body: opts?.body,
@@ -467,4 +454,34 @@ export const STRICT_NUM: Pattern = p.seq(
 export const SIMPLE_FLOAT: Pattern = p.seq(
   p.span(cs.digit, { min: 1 }),
   p.opt(p.seq(".", p.span(cs.digit, { min: 1 }))),
+);
+
+function quotedSkip(quote: string, multiline: boolean, raw = false): Pattern {
+  if (raw && multiline) {
+    return p.seq(quote, p.span(cs.not(quote)), p.opt(quote));
+  }
+  const stop = multiline ? `${quote}\\` : `${quote}\\\n`;
+  const esc = multiline ? p.char(cs.any) : p.char(cs.not("\n"));
+  return p.seq(
+    quote,
+    p.repeat(p.choice(p.seq("\\", esc), p.span(cs.not(stop), { min: 1 }))),
+    p.opt(quote),
+  );
+}
+
+/** Skips quoted strings (`"..."`, `'...'`, multiline `` `...` ``) inside `p.balanced`. */
+export const BALANCED_QUOTES: Pattern = p.choice(
+  quotedSkip('"', false),
+  quotedSkip("'", false),
+  quotedSkip("`", true, true),
+);
+
+/** Skips strings, `//` / `/*` comments, and `=>` arrows inside `p.balanced`. */
+export const BALANCED_CODE: Pattern = p.choice(
+  quotedSkip('"', true),
+  quotedSkip("'", true),
+  quotedSkip("`", true),
+  p.seq("//", p.span(cs.not("\n"))),
+  p.seq("/*", p.until("*/", { consumeClose: true })),
+  "=>",
 );

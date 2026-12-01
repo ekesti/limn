@@ -68,8 +68,6 @@ const ZERO_WIDTH_KINDS = new Set<PatNode["p"]>([
   "emit",
   "emitTable",
   "embed",
-  "tableHas",
-  "lineContLimit",
   "setLimit",
 ]);
 
@@ -151,7 +149,6 @@ export function analyzeFirst(node: PatNode): FirstInfo {
       bytes[92] = 1; // '\\'
       return { bytes, nullable: false };
     }
-    case "skipToLimit":
     case "balanced":
     case "until":
     case "scanFenceClose":
@@ -165,8 +162,6 @@ export function analyzeFirst(node: PatNode): FirstInfo {
     case "emit":
     case "emitTable":
     case "embed":
-    case "tableHas":
-    case "lineContLimit":
     case "setLimit":
     case "look":
       return { bytes: emptySet(), nullable: true };
