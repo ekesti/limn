@@ -278,7 +278,10 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
         const typeIntro = typed ? TS_TYPE_INTRO : JS_TYPE_INTRO;
         const wordTrans: SyntaxWordTrans[] = [
           { word: "switch", trans: g.push(switchHead) },
-          ...typeIntro.map((word) => ({ word, trans: g.push(typeName) })),
+          ...typeIntro.map((word) => ({
+            word,
+            trans: g.push(typeName, { returnTo: valTarget }),
+          })),
           ...NO_REGEX_KWDS.map((word) => ({ word, trans: g.to(valTarget) })),
         ];
 

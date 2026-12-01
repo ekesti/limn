@@ -696,5 +696,537 @@
         "kind": "plain"
       }
     ]
+  },
+  {
+    "name": "tsx-generic-declarations",
+    "lang": "tsx",
+    "src": "interface Column<T> {\n  readonly key: keyof T;\n}\nclass QueryCache<T> extends Base<T> {\n  #entries = new Map<string, T>();\n}\ntype Pair<A, B> = [A, B];\nconst x = y as Array<string>;\nconst el = <section><Header /><DataTable<Row> rows={rows} /></section>;\n",
+    "tokens": [
+      {
+        "start": 0,
+        "end": 9,
+        "kind": "kwd"
+      },
+      {
+        "start": 9,
+        "end": 10,
+        "kind": "plain"
+      },
+      {
+        "start": 10,
+        "end": 16,
+        "kind": "type"
+      },
+      {
+        "start": 16,
+        "end": 17,
+        "kind": "oper"
+      },
+      {
+        "start": 17,
+        "end": 18,
+        "kind": "plain"
+      },
+      {
+        "start": 18,
+        "end": 19,
+        "kind": "oper"
+      },
+      {
+        "start": 19,
+        "end": 20,
+        "kind": "plain"
+      },
+      {
+        "start": 20,
+        "end": 21,
+        "kind": "punct"
+      },
+      {
+        "start": 21,
+        "end": 24,
+        "kind": "plain"
+      },
+      {
+        "start": 24,
+        "end": 32,
+        "kind": "kwd"
+      },
+      {
+        "start": 32,
+        "end": 36,
+        "kind": "plain"
+      },
+      {
+        "start": 36,
+        "end": 37,
+        "kind": "punct"
+      },
+      {
+        "start": 37,
+        "end": 38,
+        "kind": "plain"
+      },
+      {
+        "start": 38,
+        "end": 43,
+        "kind": "kwd"
+      },
+      {
+        "start": 43,
+        "end": 45,
+        "kind": "plain"
+      },
+      {
+        "start": 45,
+        "end": 46,
+        "kind": "punct"
+      },
+      {
+        "start": 46,
+        "end": 47,
+        "kind": "plain"
+      },
+      {
+        "start": 47,
+        "end": 48,
+        "kind": "punct"
+      },
+      {
+        "start": 48,
+        "end": 49,
+        "kind": "plain"
+      },
+      {
+        "start": 49,
+        "end": 54,
+        "kind": "kwd"
+      },
+      {
+        "start": 54,
+        "end": 55,
+        "kind": "plain"
+      },
+      {
+        "start": 55,
+        "end": 65,
+        "kind": "type"
+      },
+      {
+        "start": 65,
+        "end": 66,
+        "kind": "oper"
+      },
+      {
+        "start": 66,
+        "end": 67,
+        "kind": "plain"
+      },
+      {
+        "start": 67,
+        "end": 68,
+        "kind": "oper"
+      },
+      {
+        "start": 68,
+        "end": 69,
+        "kind": "plain"
+      },
+      {
+        "start": 69,
+        "end": 76,
+        "kind": "kwd"
+      },
+      {
+        "start": 76,
+        "end": 77,
+        "kind": "plain"
+      },
+      {
+        "start": 77,
+        "end": 81,
+        "kind": "type"
+      },
+      {
+        "start": 81,
+        "end": 82,
+        "kind": "oper"
+      },
+      {
+        "start": 82,
+        "end": 83,
+        "kind": "plain"
+      },
+      {
+        "start": 83,
+        "end": 84,
+        "kind": "oper"
+      },
+      {
+        "start": 84,
+        "end": 85,
+        "kind": "plain"
+      },
+      {
+        "start": 85,
+        "end": 86,
+        "kind": "punct"
+      },
+      {
+        "start": 86,
+        "end": 89,
+        "kind": "plain"
+      },
+      {
+        "start": 89,
+        "end": 97,
+        "kind": "prop"
+      },
+      {
+        "start": 97,
+        "end": 98,
+        "kind": "plain"
+      },
+      {
+        "start": 98,
+        "end": 99,
+        "kind": "oper"
+      },
+      {
+        "start": 99,
+        "end": 100,
+        "kind": "plain"
+      },
+      {
+        "start": 100,
+        "end": 103,
+        "kind": "kwd"
+      },
+      {
+        "start": 103,
+        "end": 104,
+        "kind": "plain"
+      },
+      {
+        "start": 104,
+        "end": 107,
+        "kind": "type"
+      },
+      {
+        "start": 107,
+        "end": 108,
+        "kind": "oper"
+      },
+      {
+        "start": 108,
+        "end": 114,
+        "kind": "type"
+      },
+      {
+        "start": 114,
+        "end": 115,
+        "kind": "punct"
+      },
+      {
+        "start": 115,
+        "end": 117,
+        "kind": "plain"
+      },
+      {
+        "start": 117,
+        "end": 118,
+        "kind": "oper"
+      },
+      {
+        "start": 118,
+        "end": 121,
+        "kind": "punct"
+      },
+      {
+        "start": 121,
+        "end": 122,
+        "kind": "plain"
+      },
+      {
+        "start": 122,
+        "end": 123,
+        "kind": "punct"
+      },
+      {
+        "start": 123,
+        "end": 124,
+        "kind": "plain"
+      },
+      {
+        "start": 124,
+        "end": 128,
+        "kind": "kwd"
+      },
+      {
+        "start": 128,
+        "end": 129,
+        "kind": "plain"
+      },
+      {
+        "start": 129,
+        "end": 133,
+        "kind": "type"
+      },
+      {
+        "start": 133,
+        "end": 134,
+        "kind": "oper"
+      },
+      {
+        "start": 134,
+        "end": 135,
+        "kind": "plain"
+      },
+      {
+        "start": 135,
+        "end": 136,
+        "kind": "punct"
+      },
+      {
+        "start": 136,
+        "end": 138,
+        "kind": "plain"
+      },
+      {
+        "start": 138,
+        "end": 139,
+        "kind": "oper"
+      },
+      {
+        "start": 139,
+        "end": 140,
+        "kind": "plain"
+      },
+      {
+        "start": 140,
+        "end": 141,
+        "kind": "oper"
+      },
+      {
+        "start": 141,
+        "end": 142,
+        "kind": "plain"
+      },
+      {
+        "start": 142,
+        "end": 143,
+        "kind": "punct"
+      },
+      {
+        "start": 143,
+        "end": 144,
+        "kind": "plain"
+      },
+      {
+        "start": 144,
+        "end": 145,
+        "kind": "punct"
+      },
+      {
+        "start": 145,
+        "end": 147,
+        "kind": "plain"
+      },
+      {
+        "start": 147,
+        "end": 149,
+        "kind": "punct"
+      },
+      {
+        "start": 149,
+        "end": 150,
+        "kind": "plain"
+      },
+      {
+        "start": 150,
+        "end": 155,
+        "kind": "kwd"
+      },
+      {
+        "start": 155,
+        "end": 158,
+        "kind": "plain"
+      },
+      {
+        "start": 158,
+        "end": 159,
+        "kind": "oper"
+      },
+      {
+        "start": 159,
+        "end": 162,
+        "kind": "plain"
+      },
+      {
+        "start": 162,
+        "end": 164,
+        "kind": "kwd"
+      },
+      {
+        "start": 164,
+        "end": 165,
+        "kind": "plain"
+      },
+      {
+        "start": 165,
+        "end": 170,
+        "kind": "type"
+      },
+      {
+        "start": 170,
+        "end": 171,
+        "kind": "oper"
+      },
+      {
+        "start": 171,
+        "end": 177,
+        "kind": "type"
+      },
+      {
+        "start": 177,
+        "end": 178,
+        "kind": "oper"
+      },
+      {
+        "start": 178,
+        "end": 179,
+        "kind": "punct"
+      },
+      {
+        "start": 179,
+        "end": 180,
+        "kind": "plain"
+      },
+      {
+        "start": 180,
+        "end": 185,
+        "kind": "kwd"
+      },
+      {
+        "start": 185,
+        "end": 189,
+        "kind": "plain"
+      },
+      {
+        "start": 189,
+        "end": 190,
+        "kind": "oper"
+      },
+      {
+        "start": 190,
+        "end": 191,
+        "kind": "plain"
+      },
+      {
+        "start": 191,
+        "end": 192,
+        "kind": "punct"
+      },
+      {
+        "start": 192,
+        "end": 199,
+        "kind": "var"
+      },
+      {
+        "start": 199,
+        "end": 201,
+        "kind": "punct"
+      },
+      {
+        "start": 201,
+        "end": 207,
+        "kind": "type"
+      },
+      {
+        "start": 207,
+        "end": 208,
+        "kind": "plain"
+      },
+      {
+        "start": 208,
+        "end": 211,
+        "kind": "punct"
+      },
+      {
+        "start": 211,
+        "end": 220,
+        "kind": "type"
+      },
+      {
+        "start": 220,
+        "end": 221,
+        "kind": "punct"
+      },
+      {
+        "start": 221,
+        "end": 224,
+        "kind": "plain"
+      },
+      {
+        "start": 224,
+        "end": 225,
+        "kind": "punct"
+      },
+      {
+        "start": 225,
+        "end": 226,
+        "kind": "plain"
+      },
+      {
+        "start": 226,
+        "end": 230,
+        "kind": "prop"
+      },
+      {
+        "start": 230,
+        "end": 231,
+        "kind": "oper"
+      },
+      {
+        "start": 231,
+        "end": 232,
+        "kind": "punct"
+      },
+      {
+        "start": 232,
+        "end": 236,
+        "kind": "plain"
+      },
+      {
+        "start": 236,
+        "end": 237,
+        "kind": "punct"
+      },
+      {
+        "start": 237,
+        "end": 238,
+        "kind": "plain"
+      },
+      {
+        "start": 238,
+        "end": 242,
+        "kind": "punct"
+      },
+      {
+        "start": 242,
+        "end": 249,
+        "kind": "var"
+      },
+      {
+        "start": 249,
+        "end": 251,
+        "kind": "punct"
+      },
+      {
+        "start": 251,
+        "end": 252,
+        "kind": "plain"
+      }
+    ]
   }
 ]
