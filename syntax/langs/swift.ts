@@ -31,13 +31,16 @@ export default codeLang({
   ],
   words: {
     keywords:
-      "actor any as associatedtype async await break case catch class continue default defer do else enum extension fallthrough fileprivate final for func guard if import in init inout internal is isolated lazy let mutating nonisolated nonmutating open operator optional override private protocol public repeat required rethrows return self Self some static struct subscript super switch throw throws try typealias unowned var weak where while",
+      "as associatedtype break case catch class continue default defer do else enum extension fallthrough fileprivate for func guard if import in init inout internal is let operator private protocol public repeat rethrows return self Self static struct subscript super switch throw throws try typealias var where while",
+    softKeywords:
+      "actor any async await final isolated lazy mutating nonisolated nonmutating open optional override required some unowned weak",
     types:
       "Any AnyObject Bool Character Double Float Int Int8 Int16 Int32 Int64 UInt String Void Array Dictionary Set Optional Result Never",
     constants: "true false nil",
     typeAfter: "actor class struct enum protocol extension typealias as is",
     typeAfterArrow: true,
     funcAfter: "func",
+    varAfter: "let var",
     rawIdent: BACKTICK_IDENT,
     genericCall: "<>",
   },

@@ -14,6 +14,7 @@ export default codeLang({
     constants: "true false nil iota",
     typeAfter: "type",
     funcAfter: "func",
+    varAfter: "var",
     genericCall: "[]",
   },
   comments: { line: "//", block: ["/*", "*/"] },

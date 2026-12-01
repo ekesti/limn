@@ -138,6 +138,7 @@ export function execRule(
         }
       }
 
+      let demoted = false;
       if (r.tableIdx >= 0) {
         const k = cm.tables[r.tableIdx]!.lookupSpan(src, pos, end);
         if (k !== TokenKind.Plain) {
@@ -145,26 +146,31 @@ export function execRule(
             const ck = matchWordChecks(src, pos, end, r.checks, WC_ON_TABLE_HIT, cm);
             if (ck >= 0) {
               end = wordCheckRes.end;
-              if (ck !== TokenKind.Plain) e.emit(pos, end, ck as TokenKind);
-              execRes.end = end;
-              execRes.tr = tr;
-              return true;
+              if (ck !== TokenKind.Plain) {
+                e.emit(pos, end, ck as TokenKind);
+                execRes.end = end;
+                execRes.tr = tr;
+                return true;
+              }
+              demoted = true;
             }
           }
-          if (k === r.kindTransKind && r.kindTrans.op !== TR_STAY) tr = r.kindTrans;
-          if (r.wordTrans.length > 0) {
-            const wt = lookupWordTransSpan(src, pos, end, r.wordTrans, r.wordTransFold);
-            if (wt !== undefined) tr = wt.trans;
+          if (!demoted) {
+            if (k === r.kindTransKind && r.kindTrans.op !== TR_STAY) tr = r.kindTrans;
+            if (r.wordTrans.length > 0) {
+              const wt = lookupWordTransSpan(src, pos, end, r.wordTrans, r.wordTransFold);
+              if (wt !== undefined) tr = wt.trans;
+            }
+            e.emit(pos, end, k);
+            execRes.end = end;
+            execRes.tr = tr;
+            return true;
           }
-          e.emit(pos, end, k);
-          execRes.end = end;
-          execRes.tr = tr;
-          return true;
         }
       }
 
       if (sub & WF_REQUIRE_TABLE_HIT) return false;
-      if (r.wordTrans.length > 0) {
+      if (!demoted && r.wordTrans.length > 0) {
         const wt = lookupWordTransSpan(src, pos, end, r.wordTrans, r.wordTransFold);
         if (wt !== undefined) tr = wt.trans;
       }

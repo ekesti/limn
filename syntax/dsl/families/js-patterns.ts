@@ -39,8 +39,6 @@ export const jsPropColonPat: Pattern = p.choice(
 
 export const jsOptCallPat: Pattern = p.seq("?.", p.span(cs.ws), "(");
 
-export const jsCallParenPat: Pattern = p.choice("(", jsOptCallPat);
-
 const jsRetTypeAtom: Pattern = p.choice(
   p.seq("(", p.balanced("(", ")", { skip: jsBalancedSkip, requireClose: true })),
   p.seq("[", p.balanced("[", "]", { skip: jsBalancedSkip, requireClose: true })),
@@ -106,7 +104,7 @@ const jsIdentRhsPat: Pattern = p.choice(
   jsIdentArrowPat,
 );
 
-const jsFuncRhsPat: Pattern = p.limit(
+export const jsFuncRhsPat: Pattern = p.limit(
   256,
   p.seq(
     "=",
@@ -133,8 +131,6 @@ const tsGenericCallPat: Pattern = p.limit(
     "(",
   ),
 );
-
-export const tsCallPat: Pattern = p.choice(jsCallParenPat, tsGenericCallPat);
 
 export const tsAfterIdentPat: Pattern = p.choice(
   jsOptCallPat,

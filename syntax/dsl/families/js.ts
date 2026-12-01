@@ -21,25 +21,30 @@ import { p } from "../pattern.ts";
 import { words } from "../words.ts";
 import {
   jsAfterIdentPat,
-  jsCallParenPat,
+  jsFuncRhsPat,
   jsPropColonPat,
   tsAfterIdentPat,
-  tsCallPat,
 } from "./js-patterns.ts";
 import { addJsxModes, JSX_TAG_START } from "./jsx.ts";
 
-const JS_COMMON_KEYWORDS =
-  "as async await break case catch class const continue debugger default delete do else enum export extends finally for from function get if import in instanceof let new of return set static super switch this throw try typeof var while with yield";
-const JS_KEYWORDS = JS_COMMON_KEYWORDS + " void";
-const TS_KEYWORDS =
-  JS_COMMON_KEYWORDS +
-  " abstract accessor asserts declare implements infer interface is keyof module namespace override private protected public readonly satisfies type using";
+const JS_HARD_KEYWORDS =
+  "async await break case catch class const continue debugger default delete do else enum export extends finally for function if import in instanceof let new return static super switch this throw try typeof var while with yield";
+const JS_SOFT_KEYWORDS = "as from get of set";
+const TS_HARD_KEYWORDS =
+  JS_HARD_KEYWORDS + " implements interface private protected public";
+const TS_SOFT_KEYWORDS =
+  JS_SOFT_KEYWORDS +
+  " abstract accessor asserts declare infer is keyof module namespace override readonly satisfies type using";
 const TS_TYPES =
   "any bigint boolean never number object string symbol unknown void";
 const JS_CONSTS = "true false null undefined NaN Infinity";
-const JS_CONTROL_FLOW = words({
-  kwd: "if for while switch catch with return throw typeof await yield new super import case",
+const JS_OBJ_HARD = words({
+  kwd: "if for while switch catch with return throw typeof await yield new super import case break continue debugger this",
+  const: JS_CONSTS,
 });
+const CONST_ENUM_TABLE = words({ kwd: "enum" });
+const jsSoftDemotePat = p.char(cs.of("=:,;)]}.?+-/%&|!>\r\n"));
+const jsObjSoftDemotePat = p.char(cs.of("=:,;)]}.?+-/%&|!(<>\r\n"));
 
 const JS_TYPE_INTRO = [
   "class",
@@ -105,8 +110,15 @@ export interface JSLangOpts {
 
 export function jsLang(opts: JSLangOpts): SyntaxLang {
   const { name, aliases, extensions, typed, jsx } = opts;
+  const hardKwds = typed ? TS_HARD_KEYWORDS : JS_HARD_KEYWORDS + " void";
+  const softKwds = typed ? TS_SOFT_KEYWORDS : JS_SOFT_KEYWORDS;
+  const hardTable = words({
+    kwd: hardKwds,
+    type: typed ? TS_TYPES : undefined,
+    const: JS_CONSTS,
+  });
   const mainTable = words({
-    kwd: typed ? TS_KEYWORDS : JS_KEYWORDS,
+    kwd: hardKwds + " " + softKwds,
     type: typed ? TS_TYPES : undefined,
     const: JS_CONSTS,
   });
@@ -143,6 +155,20 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
         cont: JS_CONT,
         table: mainTable,
       });
+
+      const varExpect = g.expect(
+        "varExpect",
+        ...comments,
+        ident({
+          start: JS_START,
+          cont: JS_CONT,
+          table: CONST_ENUM_TABLE,
+          wordTrans: [{ word: "enum", trans: g.to(typeName) }],
+          checks: [{ when: "onFallback", match: jsFuncRhsPat, emit: "func" }],
+          fallback: "plain",
+          trans: g.pop(),
+        }),
+      );
 
       const switchHead = g.mode("switchHead");
       switchHead
@@ -279,6 +305,10 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
         const typeIntro = typed ? TS_TYPE_INTRO : JS_TYPE_INTRO;
         const wordTrans: SyntaxWordTrans[] = [
           { word: "switch", trans: g.push(switchHead) },
+          ...["const", "let", "var"].map((word) => ({
+            word,
+            trans: g.push(varExpect, { returnTo: valTarget }),
+          })),
           ...typeIntro.map((word) => ({
             word,
             trans: g.push(typeName, { returnTo: valTarget }),
@@ -292,13 +322,21 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
                 { when: "beforeTable" as const, match: jsPropColonPat, emit: "plain" as const },
                 {
                   when: "onTableHit" as const,
-                  match: typed ? tsCallPat : jsCallParenPat,
-                  emit: "func" as const,
-                  skipTable: JS_CONTROL_FLOW,
+                  match: jsObjSoftDemotePat,
+                  emit: "plain" as const,
+                  skipTable: JS_OBJ_HARD,
                 },
                 { when: "onFallback" as const, match: afterIdentPat, emit: "func" as const },
               ]
-            : [{ when: "onFallback" as const, match: afterIdentPat, emit: "func" as const }];
+            : [
+                {
+                  when: "onTableHit" as const,
+                  match: jsSoftDemotePat,
+                  emit: "plain" as const,
+                  skipTable: hardTable,
+                },
+                { when: "onFallback" as const, match: afterIdentPat, emit: "func" as const },
+              ];
 
         rules.push(
           ident({

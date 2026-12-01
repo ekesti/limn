@@ -212,14 +212,19 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
                 if (!resolved and fi.table_idx >= 0) {
                     const k = cm.tables[@intCast(fi.table_idx)].lookup(w);
                     if (k != .plain) {
+                        var demoted = false;
                         if (checks.len > 0) {
                             if (matchWordChecks(src, w, end, checks, wc_on_table_hit, cm)) |ck| {
                                 end = ck.end;
-                                kind = ck.kind;
-                                resolved = true;
+                                if (ck.kind != .plain) {
+                                    kind = ck.kind;
+                                    resolved = true;
+                                } else {
+                                    demoted = true;
+                                }
                             }
                         }
-                        if (!resolved) {
+                        if (!resolved and !demoted) {
                             kind = k;
                             if (k == fi.kind_trans_kind and fi.kind_trans.op != tr_stay) next_tr = fi.kind_trans;
                             if (fi.word_trans.len > 0 and hasBit(fi.wt_first_mask, wtTag(b, src[end - 1], w.len, fi.word_trans_fold))) {

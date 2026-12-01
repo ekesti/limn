@@ -124,26 +124,32 @@ pub fn execRule(
                     return .{ .end = end, .tr = tr };
                 }
             }
+            var demoted = false;
             if (r.table_idx >= 0) {
                 const k = cm.tables[@intCast(r.table_idx)].lookup(w);
                 if (k != .plain) {
                     if (checks.len > 0) {
                         if (matchWordChecks(src, w, end, checks, wc_on_table_hit, cm)) |ck| {
                             end = ck.end;
-                            if (ck.kind != .plain) e.emit(pos, end, ck.kind);
-                            return .{ .end = end, .tr = tr };
+                            if (ck.kind != .plain) {
+                                e.emit(pos, end, ck.kind);
+                                return .{ .end = end, .tr = tr };
+                            }
+                            demoted = true;
                         }
                     }
-                    if (k == r.kind_trans_kind and r.kind_trans.op != tr_stay) tr = r.kind_trans;
-                    if (r.word_trans.len > 0) {
-                        if (lookupWordTrans(w, r.word_trans, r.word_trans_fold)) |wt| tr = wt.trans;
+                    if (!demoted) {
+                        if (k == r.kind_trans_kind and r.kind_trans.op != tr_stay) tr = r.kind_trans;
+                        if (r.word_trans.len > 0) {
+                            if (lookupWordTrans(w, r.word_trans, r.word_trans_fold)) |wt| tr = wt.trans;
+                        }
+                        e.emit(pos, end, k);
+                        return .{ .end = end, .tr = tr };
                     }
-                    e.emit(pos, end, k);
-                    return .{ .end = end, .tr = tr };
                 }
             }
             if ((sub & wf_require_table_hit) != 0) return null;
-            if (r.word_trans.len > 0) {
+            if (!demoted and r.word_trans.len > 0) {
                 if (lookupWordTrans(w, r.word_trans, r.word_trans_fold)) |wt| tr = wt.trans;
             }
             var kind: TokenKind = .plain;

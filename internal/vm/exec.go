@@ -64,6 +64,7 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 				return end, tr, true
 			}
 		}
+		demoted := false
 		if r.tableIdx >= 0 {
 			if k := cm.tables[r.tableIdx].lookup(w); k != limn.Plain {
 				for ci := uint8(0); ci < r.nChecks; ci++ {
@@ -78,26 +79,30 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 						end = newEnd
 						if chk.kind != limn.Plain {
 							e.Emit(pos, end, chk.kind)
+							return end, tr, true
 						}
-						return end, tr, true
+						demoted = true
+						break
 					}
 				}
-				if k == r.kindTransKind && r.kindTrans.op != trStay {
-					tr = r.kindTrans
-				}
-				if len(r.wordTrans) > 0 {
-					if wt, ok := lookupWordTrans(w, r.wordTrans, r.wordTransFold); ok {
-						tr = wt.trans
+				if !demoted {
+					if k == r.kindTransKind && r.kindTrans.op != trStay {
+						tr = r.kindTrans
 					}
+					if len(r.wordTrans) > 0 {
+						if wt, ok := lookupWordTrans(w, r.wordTrans, r.wordTransFold); ok {
+							tr = wt.trans
+						}
+					}
+					e.Emit(pos, end, k)
+					return end, tr, true
 				}
-				e.Emit(pos, end, k)
-				return end, tr, true
 			}
 		}
 		if sub&wfRequireTableHit != 0 {
 			return 0, vmTrans{}, false
 		}
-		if len(r.wordTrans) > 0 {
+		if !demoted && len(r.wordTrans) > 0 {
 			if wt, ok := lookupWordTrans(w, r.wordTrans, r.wordTransFold); ok {
 				tr = wt.trans
 			}

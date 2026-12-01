@@ -80,6 +80,7 @@ pub(super) fn exec_rule(
                     return Some((end, tr));
                 }
             }
+            let mut demoted = false;
             if r.table_idx >= 0 {
                 let k = cm.tables[r.table_idx as usize].lookup_bytes(w);
                 if k != TokenKind::Plain {
@@ -97,26 +98,31 @@ pub(super) fn exec_rule(
                             end = new_end;
                             if chk.kind != TokenKind::Plain {
                                 e.emit(pos, end, chk.kind);
+                                return Some((end, tr));
                             }
-                            return Some((end, tr));
+                            demoted = true;
+                            break;
                         }
                     }
-                    if k == r.kind_trans_kind && r.kind_trans.op != TR_STAY {
-                        tr = r.kind_trans;
+                    if !demoted {
+                        if k == r.kind_trans_kind && r.kind_trans.op != TR_STAY {
+                            tr = r.kind_trans;
+                        }
+                        if !r.word_trans.is_empty()
+                            && let Some(wt) = lookup_word_trans(w, &r.word_trans, r.word_trans_fold)
+                        {
+                            tr = wt.trans;
+                        }
+                        e.emit(pos, end, k);
+                        return Some((end, tr));
                     }
-                    if !r.word_trans.is_empty()
-                        && let Some(wt) = lookup_word_trans(w, &r.word_trans, r.word_trans_fold)
-                    {
-                        tr = wt.trans;
-                    }
-                    e.emit(pos, end, k);
-                    return Some((end, tr));
                 }
             }
             if sub & WF_REQUIRE_TABLE_HIT != 0 {
                 return None;
             }
-            if !r.word_trans.is_empty()
+            if !demoted
+                && !r.word_trans.is_empty()
                 && let Some(wt) = lookup_word_trans(w, &r.word_trans, r.word_trans_fold)
             {
                 tr = wt.trans;

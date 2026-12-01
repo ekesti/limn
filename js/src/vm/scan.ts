@@ -254,15 +254,20 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
         if (!resolved && fi.tableIdx >= 0) {
           const k = cm.tables[fi.tableIdx]!.lookupSpan(src, i, end);
           if (k !== TokenKind.Plain) {
+            let demoted = false;
             if (fi.checks.length > 0) {
               const ck = matchWordChecks(src, i, end, fi.checks, WC_ON_TABLE_HIT, cm);
               if (ck >= 0) {
                 end = wordCheckRes.end;
-                kind = ck as TokenKind;
-                resolved = true;
+                if (ck !== TokenKind.Plain) {
+                  kind = ck as TokenKind;
+                  resolved = true;
+                } else {
+                  demoted = true;
+                }
               }
             }
-            if (!resolved) {
+            if (!resolved && !demoted) {
               kind = k;
               if (k === fi.kindTransKind && fi.kindTrans.op !== TR_STAY) nextTr = fi.kindTrans;
               if (

@@ -90,5 +90,39 @@
       { "start": 26, "end": 33, "kind": "num" },
       { "start": 33, "end": 34, "kind": "plain" }
     ]
+  },
+  {
+    "name": "go-var-shadow-types",
+    "lang": "go",
+    "src": "var string = \"a\"\nvar error = 1\nfunc f() error { return nil }\n",
+    "tokens": [
+      { "start": 0, "end": 3, "kind": "kwd" },
+      { "start": 3, "end": 11, "kind": "plain" },
+      { "start": 11, "end": 12, "kind": "oper" },
+      { "start": 12, "end": 13, "kind": "plain" },
+      { "start": 13, "end": 16, "kind": "str" },
+      { "start": 16, "end": 17, "kind": "plain" },
+      { "start": 17, "end": 20, "kind": "kwd" },
+      { "start": 20, "end": 27, "kind": "plain" },
+      { "start": 27, "end": 28, "kind": "oper" },
+      { "start": 28, "end": 29, "kind": "plain" },
+      { "start": 29, "end": 30, "kind": "num" },
+      { "start": 30, "end": 31, "kind": "plain" },
+      { "start": 31, "end": 35, "kind": "kwd" },
+      { "start": 35, "end": 36, "kind": "plain" },
+      { "start": 36, "end": 37, "kind": "func" },
+      { "start": 37, "end": 39, "kind": "punct" },
+      { "start": 39, "end": 40, "kind": "plain" },
+      { "start": 40, "end": 45, "kind": "type" },
+      { "start": 45, "end": 46, "kind": "plain" },
+      { "start": 46, "end": 47, "kind": "punct" },
+      { "start": 47, "end": 48, "kind": "plain" },
+      { "start": 48, "end": 54, "kind": "kwd" },
+      { "start": 54, "end": 55, "kind": "plain" },
+      { "start": 55, "end": 58, "kind": "const" },
+      { "start": 58, "end": 59, "kind": "plain" },
+      { "start": 59, "end": 60, "kind": "punct" },
+      { "start": 60, "end": 61, "kind": "plain" }
+    ]
   }
 ]

@@ -66,6 +66,8 @@ export interface CodeContext {
 export interface CodeLangInput extends SyntaxLangMeta {
   readonly words: {
     readonly keywords?: string;
+    readonly softKeywords?: string;
+    readonly softKeywordKeepBefore?: string;
     readonly types?: string;
     readonly constants?: string;
     readonly foldCase?: boolean;
@@ -76,6 +78,7 @@ export interface CodeLangInput extends SyntaxLangMeta {
     readonly typeAfter?: string;
     readonly typeAfterArrow?: boolean | "spaced";
     readonly funcAfter?: string;
+    readonly varAfter?: string;
     readonly checks?: readonly SyntaxWordCheck[];
   };
   readonly afterDot?: "member" | "noSpace" | false;
@@ -225,13 +228,24 @@ function normalizePrefix(
   return { texts, fold: pObj.fold };
 }
 
+const CODE_SOFT_DEMOTE_CHARS = "=:,;)]}.?+-/%&|!<>";
+
 export function codeLang(spec: CodeLangInput): SyntaxLang {
+  const allKwds = [spec.words.keywords, spec.words.softKeywords].filter(Boolean).join(" ") || undefined;
   const mainTable = words({
     foldCase: spec.words.foldCase,
-    kwd: spec.words.keywords,
+    kwd: allKwds,
     type: spec.words.types,
     const: spec.words.constants,
   });
+  const hardTable = spec.words.softKeywords
+    ? words({
+        foldCase: spec.words.foldCase,
+        kwd: spec.words.keywords,
+        type: spec.words.types,
+        const: spec.words.constants,
+      })
+    : undefined;
 
   const startSet = spec.words.start ?? cs.identStart;
   const contSet = spec.words.cont ?? cs.identCont;
@@ -269,9 +283,23 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
             },
           ]
         : undefined;
+      const softChecks: readonly SyntaxWordCheck[] | undefined = hardTable
+        ? (() => {
+            const keep = new Set((spec.words.softKeywordKeepBefore ?? "").split(""));
+            const chars = [...CODE_SOFT_DEMOTE_CHARS].filter((c) => !keep.has(c)).join("");
+            return [
+              {
+                when: "onTableHit" as const,
+                skipTable: hardTable,
+                match: p.char(cs.of(chars)),
+                emit: "plain" as const,
+              },
+            ];
+          })()
+        : undefined;
       const rootChecks =
-        spec.words.checks?.length || genericChecks?.length
-          ? [...(spec.words.checks ?? []), ...(genericChecks ?? [])]
+        softChecks?.length || spec.words.checks?.length || genericChecks?.length
+          ? [...(softChecks ?? []), ...(spec.words.checks ?? []), ...(genericChecks ?? [])]
           : undefined;
 
       const rawIdent = spec.words.rawIdent;
@@ -329,6 +357,20 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
                   ? words({ foldCase: spec.words.foldCase, kwd: spec.words.keywords })
                   : undefined,
                 fallback: "func",
+                trans: g.pop(),
+              }),
+            )
+          : undefined;
+      const varAfterWords = (spec.words.varAfter ?? "").split(/\s+/).filter(Boolean);
+      const varExpect =
+        varAfterWords.length > 0
+          ? g.expect(
+              "varExpect",
+              ...(rawIdent ? [rule(rawIdent, { trans: g.pop() })] : []),
+              ident({
+                start: startSet,
+                cont: contSet,
+                fallback: "plain",
                 trans: g.pop(),
               }),
             )
@@ -469,6 +511,9 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         ...typeAfterWords.map((word) => ({ word, trans: g.push(typeExpect) })),
         ...(funcExpect
           ? funcAfterWords.map((word) => ({ word, trans: g.push(funcExpect) }))
+          : []),
+        ...(varExpect
+          ? varAfterWords.map((word) => ({ word, trans: g.push(varExpect) }))
           : []),
       ];
 

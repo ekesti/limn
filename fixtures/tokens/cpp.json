@@ -379,5 +379,46 @@
       { "start": 82, "end": 83, "kind": "punct" },
       { "start": 83, "end": 84, "kind": "plain" }
     ]
+  },
+  {
+    "name": "cpp-soft-override-final",
+    "lang": "cpp",
+    "src": "int final = 1;\nbool override = false;\nstruct S final { virtual void f() override; };\n",
+    "tokens": [
+      { "start": 0, "end": 3, "kind": "type" },
+      { "start": 3, "end": 10, "kind": "plain" },
+      { "start": 10, "end": 11, "kind": "oper" },
+      { "start": 11, "end": 12, "kind": "plain" },
+      { "start": 12, "end": 13, "kind": "num" },
+      { "start": 13, "end": 14, "kind": "punct" },
+      { "start": 14, "end": 15, "kind": "plain" },
+      { "start": 15, "end": 19, "kind": "type" },
+      { "start": 19, "end": 29, "kind": "plain" },
+      { "start": 29, "end": 30, "kind": "oper" },
+      { "start": 30, "end": 31, "kind": "plain" },
+      { "start": 31, "end": 36, "kind": "const" },
+      { "start": 36, "end": 37, "kind": "punct" },
+      { "start": 37, "end": 38, "kind": "plain" },
+      { "start": 38, "end": 44, "kind": "kwd" },
+      { "start": 44, "end": 45, "kind": "plain" },
+      { "start": 45, "end": 46, "kind": "type" },
+      { "start": 46, "end": 47, "kind": "plain" },
+      { "start": 47, "end": 52, "kind": "kwd" },
+      { "start": 52, "end": 53, "kind": "plain" },
+      { "start": 53, "end": 54, "kind": "punct" },
+      { "start": 54, "end": 55, "kind": "plain" },
+      { "start": 55, "end": 62, "kind": "kwd" },
+      { "start": 62, "end": 63, "kind": "plain" },
+      { "start": 63, "end": 67, "kind": "type" },
+      { "start": 67, "end": 68, "kind": "plain" },
+      { "start": 68, "end": 69, "kind": "func" },
+      { "start": 69, "end": 71, "kind": "punct" },
+      { "start": 71, "end": 72, "kind": "plain" },
+      { "start": 72, "end": 80, "kind": "kwd" },
+      { "start": 80, "end": 81, "kind": "punct" },
+      { "start": 81, "end": 82, "kind": "plain" },
+      { "start": 82, "end": 84, "kind": "punct" },
+      { "start": 84, "end": 85, "kind": "plain" }
+    ]
   }
 ]

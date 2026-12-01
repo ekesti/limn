@@ -222,6 +222,7 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                 if !pre_matched && fi.table_idx >= 0 {
                     let k = cm.tables[fi.table_idx as usize].lookup_bytes(w);
                     if k != TokenKind::Plain {
+                        let mut demoted = false;
                         for chk in &fi.checks[..fi.n_checks as usize] {
                             if chk.when != WC_ON_TABLE_HIT {
                                 continue;
@@ -234,12 +235,16 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                             }
                             if let Some(new_end) = eval_word_check(src_str, end, chk, cm, &mut ps) {
                                 end = new_end;
-                                kind = chk.kind;
-                                pre_matched = true;
+                                if chk.kind != TokenKind::Plain {
+                                    kind = chk.kind;
+                                    pre_matched = true;
+                                } else {
+                                    demoted = true;
+                                }
                                 break;
                             }
                         }
-                        if !pre_matched {
+                        if !pre_matched && !demoted {
                             kind = k;
                             if k == fi.kind_trans_kind && fi.kind_trans.op != TR_STAY {
                                 next_tr = fi.kind_trans;

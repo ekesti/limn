@@ -46,11 +46,15 @@ export default codeLang({
   },
   words: {
     keywords:
-      "abstract and as async await base break case catch checked class const continue default delegate do else enum event explicit extern finally fixed for foreach get goto if implicit in init interface internal is lock namespace new not operator or out override params private protected public readonly record ref required return sealed set sizeof stackalloc static struct switch this throw try typeof unchecked unsafe using var virtual volatile when where while yield",
+      "abstract as base break case catch checked class const continue default delegate do else enum event explicit extern finally fixed for foreach goto if implicit in interface internal is lock namespace new operator out override params private protected public readonly ref return sealed sizeof stackalloc static struct switch this throw try typeof unchecked unsafe using virtual volatile while",
+    softKeywords:
+      "and async await get init not or record required set var when where yield",
+    softKeywordKeepBefore: ";",
     types:
       "bool byte char decimal double float int long nint nuint object sbyte short string uint ulong ushort void dynamic Task List Dictionary",
     constants: "true false null",
     typeAfter: "class struct interface enum record new as is",
+    varAfter: "var",
     genericCall: "<>",
   },
   comments: { line: "//", block: ["/*", "*/"] },

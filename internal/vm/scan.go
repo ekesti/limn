@@ -201,6 +201,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 			}
 			if !preMatched && fi.tableIdx >= 0 {
 				if k := cm.tables[fi.tableIdx].lookup(w); k != limn.Plain {
+					demoted := false
 					for ci := uint8(0); ci < fi.nChecks; ci++ {
 						chk := &fi.checks[ci]
 						if chk.when != wcOnTableHit {
@@ -211,12 +212,16 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 						}
 						if newEnd, ok := evalWordCheck(src, end, chk, cm, &ps); ok {
 							end = newEnd
-							kind = chk.kind
-							preMatched = true
+							if chk.kind != limn.Plain {
+								kind = chk.kind
+								preMatched = true
+							} else {
+								demoted = true
+							}
 							break
 						}
 					}
-					if !preMatched {
+					if !preMatched && !demoted {
 						kind = k
 						if k == fi.kindTransKind && fi.kindTrans.op != trStay {
 							nextTr = fi.kindTrans

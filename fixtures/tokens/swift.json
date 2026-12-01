@@ -153,5 +153,41 @@
       { "start": 42, "end": 43, "kind": "punct" },
       { "start": 43, "end": 44, "kind": "plain" }
     ]
+  },
+  {
+    "name": "swift-contextual-keywords",
+    "lang": "swift",
+    "src": "let actor = \"bob\"\nvar some = 1\nactor Counter {}\nfunc f() -> some View {}\n",
+    "tokens": [
+      { "start": 0, "end": 3, "kind": "kwd" },
+      { "start": 3, "end": 10, "kind": "plain" },
+      { "start": 10, "end": 11, "kind": "oper" },
+      { "start": 11, "end": 12, "kind": "plain" },
+      { "start": 12, "end": 17, "kind": "str" },
+      { "start": 17, "end": 18, "kind": "plain" },
+      { "start": 18, "end": 21, "kind": "kwd" },
+      { "start": 21, "end": 27, "kind": "plain" },
+      { "start": 27, "end": 28, "kind": "oper" },
+      { "start": 28, "end": 29, "kind": "plain" },
+      { "start": 29, "end": 30, "kind": "num" },
+      { "start": 30, "end": 31, "kind": "plain" },
+      { "start": 31, "end": 36, "kind": "kwd" },
+      { "start": 36, "end": 37, "kind": "plain" },
+      { "start": 37, "end": 44, "kind": "type" },
+      { "start": 44, "end": 45, "kind": "plain" },
+      { "start": 45, "end": 47, "kind": "punct" },
+      { "start": 47, "end": 48, "kind": "plain" },
+      { "start": 48, "end": 52, "kind": "kwd" },
+      { "start": 52, "end": 53, "kind": "plain" },
+      { "start": 53, "end": 54, "kind": "func" },
+      { "start": 54, "end": 56, "kind": "punct" },
+      { "start": 56, "end": 57, "kind": "plain" },
+      { "start": 57, "end": 59, "kind": "oper" },
+      { "start": 59, "end": 60, "kind": "plain" },
+      { "start": 60, "end": 64, "kind": "kwd" },
+      { "start": 64, "end": 70, "kind": "plain" },
+      { "start": 70, "end": 72, "kind": "punct" },
+      { "start": 72, "end": 73, "kind": "plain" }
+    ]
   }
 ]

@@ -37,11 +37,12 @@ export default codeLang({
   ],
   words: {
     keywords:
-      "as async await break const continue crate dyn else enum extern fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait type union unsafe use where while yield",
+      "as async await break const continue crate dyn else enum extern fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait type unsafe use where while yield",
+    softKeywords: "union",
     types:
       "bool char f32 f64 i8 i16 i32 i64 i128 isize str u8 u16 u32 u64 u128 usize Box Option Result String Vec Cow Arc Rc",
     constants: "true false None Some Ok Err",
-    typeAfter: "struct enum trait type impl",
+    typeAfter: "struct enum union trait type impl",
     typeAfterArrow: true,
     funcAfter: "fn",
     rawIdent: p.seq("r#", p.char(cs.identStart), p.span(cs.identCont)),

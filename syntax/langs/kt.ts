@@ -9,12 +9,15 @@ export default codeLang({
   extensions: ["kt", "kts"],
   words: {
     keywords:
-      "abstract actual annotation as break by catch class companion const constructor continue crossinline data delegate do dynamic else enum expect external final finally for fun get if import in infix init inline inner interface internal is lateinit noinline object open operator out override package private protected public reified return sealed set super suspend tailrec this throw try typealias val var vararg when where while",
+      "abstract as break catch class continue do else finally for fun if in interface is object package return super this throw try typealias val var when while",
+    softKeywords:
+      "actual annotation by companion const constructor crossinline data delegate dynamic enum expect external final get import infix init inline inner internal lateinit noinline open operator out override private protected public reified sealed set suspend tailrec vararg where",
     types:
       "Any Boolean Byte Char Double Float Int Long Nothing Number Short String Unit Array List MutableList Map MutableMap Set Pair Result",
     constants: "true false null",
     typeAfter: "class interface object enum typealias as is",
     funcAfter: "fun",
+    varAfter: "val var",
     rawIdent: BACKTICK_IDENT,
     genericCall: "<>",
   },
