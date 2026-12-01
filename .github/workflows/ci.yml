@@ -29,8 +29,16 @@ jobs:
       - name: Typecheck grammars and compiler
         run: bunx -p typescript tsc --noEmit
 
+      - name: Run compiler tests
+        run: bun test tools/
+
       - name: Check generated files
         run: bun tools/compiler/index.ts --check
+
+      - name: Typecheck and build web playground
+        run: |
+          bunx -p typescript tsc -p web/tsconfig.json --noEmit
+          bun web/serve.ts --build
 
   go:
     name: Go

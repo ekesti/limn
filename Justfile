@@ -19,8 +19,10 @@ fmt:
 # Run linters and format checks across all implementations
 lint:
     tsc --noEmit
+    tsc -p web/tsconfig.json --noEmit
     bun run --cwd js typecheck
     bun run --cwd js build
+    bun web/serve.ts --build
     go vet ./...
     golangci-lint run ./...
     cargo fmt --manifest-path rust/Cargo.toml --check
@@ -41,6 +43,10 @@ test-rust:
     cargo test --manifest-path rust/Cargo.toml --all-features
     cargo test --manifest-path rust/Cargo.toml --no-default-features
 
+# Run compiler unit tests
+test-compiler:
+    bun test tools/
+
 # Run JavaScript / TypeScript tests
 test-js:
     bun run --cwd js test
@@ -50,7 +56,7 @@ test-zig:
     zig build test
 
 # Run tests across all implementations
-test: test-go test-rust test-js test-zig
+test: test-compiler test-go test-rust test-js test-zig
 
 # Run throughput benchmarks across all implementations
 bench:
