@@ -1227,5 +1227,27 @@
       { "start": 105, "end": 107, "kind": "kwd" },
       { "start": 107, "end": 108, "kind": "plain" }
     ]
+  },
+  {
+    "name": "bash-arg-assign-boundary",
+    "lang": "bash",
+    "src": "curl https://example.com?page=1\nexport FOO=1 BAR=2\n",
+    "tokens": [
+      { "start": 0, "end": 4, "kind": "func" },
+      { "start": 4, "end": 29, "kind": "plain" },
+      { "start": 29, "end": 30, "kind": "oper" },
+      { "start": 30, "end": 31, "kind": "num" },
+      { "start": 31, "end": 32, "kind": "plain" },
+      { "start": 32, "end": 38, "kind": "kwd" },
+      { "start": 38, "end": 39, "kind": "plain" },
+      { "start": 39, "end": 42, "kind": "var" },
+      { "start": 42, "end": 43, "kind": "oper" },
+      { "start": 43, "end": 44, "kind": "num" },
+      { "start": 44, "end": 45, "kind": "plain" },
+      { "start": 45, "end": 48, "kind": "var" },
+      { "start": 48, "end": 49, "kind": "oper" },
+      { "start": 49, "end": 50, "kind": "num" },
+      { "start": 50, "end": 51, "kind": "plain" }
+    ]
   }
 ]

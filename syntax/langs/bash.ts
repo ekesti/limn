@@ -295,6 +295,7 @@ function buildBashSpec(opts: {
           rules.push(
             rule(
               p.seq(p.char(cs.identStart), p.span(cs.identCont), p.look("=")).emit("var"),
+              { prevIn: cs.ws },
             ),
           );
           if (mName === "argExpectIn") {
