@@ -234,6 +234,10 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
 
       - uses: actions/download-artifact@v4
         with:
@@ -247,6 +251,16 @@ jobs:
             LC_ALL=C sha256sum *.tar.gz *.zip > SHA256SUMS.txt
           )
 
+      - name: Generate release notes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          prev_tag="$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || git rev-list --max-parents=0 "${GITHUB_REF_NAME}" | tail -n 1)"
+          bunx changelogithub \
+            --from "${prev_tag}" \
+            --to "${GITHUB_REF_NAME}" \
+            --output release-notes.md
+
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -254,7 +268,7 @@ jobs:
           gh release create "${GITHUB_REF_NAME}" \
             dist/* \
             --title "${GITHUB_REF_NAME}" \
-            --generate-notes
+            --notes-file release-notes.md
 
       - name: Notify Go module proxy
         run: curl -fsSL "https://proxy.golang.org/github.com/ekesti/limn/@v/${GITHUB_REF_NAME}.info" >/dev/null || true
