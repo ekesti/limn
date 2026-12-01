@@ -79,6 +79,7 @@ export interface CodeLangInput extends SyntaxLangMeta {
     readonly checks?: readonly SyntaxWordCheck[];
   };
   readonly afterDot?: "member" | "noSpace" | false;
+  readonly dotLeadingNumber?: boolean;
   readonly comments?: {
     readonly line?: string | readonly string[];
     readonly block?: readonly [string, string];
@@ -336,7 +337,10 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         },
       };
 
-      const rules: SyntaxRule[] = [number({ dotLeading: true, suffix: spec.numberSuffix })];
+      const rules: SyntaxRule[] =
+        spec.dotLeadingNumber === false
+          ? []
+          : [number({ dotLeading: true, suffix: spec.numberSuffix })];
 
       if (spec.rules) {
         const extra = typeof spec.rules === "function" ? spec.rules(g, ctx) : spec.rules;

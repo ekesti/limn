@@ -121,6 +121,7 @@ export const jsAfterIdentPat: Pattern = p.choice(jsOptCallPat, jsFuncRhsPat);
 const tsGenericCallPat: Pattern = p.limit(
   128,
   p.seq(
+    p.opt("?."),
     "<",
     p.notLook(p.char(cs.of(" \t\r\n="))),
     p.balanced("<", ">", {

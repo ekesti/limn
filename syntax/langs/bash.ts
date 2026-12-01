@@ -1,4 +1,5 @@
 import {
+  BALANCED_QUOTES,
   balancedRule,
   cs,
   defineDerivedLang,
@@ -69,7 +70,7 @@ function bashDollarRules(
   } else {
     const returnTo = tr && "mode" in tr ? tr.mode : undefined;
     rules.push(
-      balancedRule("${", "}", "var", { trans: tr }),
+      balancedRule("${", "}", "var", { skip: BALANCED_QUOTES, trans: tr }),
       lit("$((", "kwd", { trans: trans.push("arith", { returnTo }) }),
       delimEmbed({
         open: "$(",
@@ -244,7 +245,7 @@ function buildBashSpec(opts: {
           sigil(">", { cont: BASH_OPER_CONT, emit: "oper", trans: toArg }),
           sigil("<", { cont: BASH_OPER_CONT, emit: "oper", trans: toArg }),
           sigil("!", { cont: BASH_OPER_CONT, emit: "oper" }),
-          lit(["=~", "="], "oper"),
+          lit(["+=", "=~", "="], "oper"),
           lit([";", "{"], "punct", { trans: g.to(cmd) }),
           lit("[", "punct", { trans: g.to(isCmd ? argInTest : arg) }),
           lit(")", "punct", { trans: g.to(cmd) }),
@@ -263,12 +264,18 @@ function buildBashSpec(opts: {
           ident({ start: cs.digit, cont: cs.digit, prevIn: cs.of(" \t=(") }),
         );
 
+        const bashVarAssignLook = p.choice(
+          "=",
+          "+=",
+          p.seq("[", p.span(cs.not("]\n")), "]", p.choice("=", "+=")),
+        );
+
         if (isCmd) {
           rules.push(
             sigil(".", { stop: BASH_META_SPACE, emit: "func", trans: g.to(arg) }),
             sigil("/", { stop: BASH_META_SPACE, emit: "func", trans: g.to(arg) }),
             rule(
-              p.seq(p.char(cs.identStart), p.span(cs.identCont), p.look("=")).emit("var"),
+              p.seq(p.char(cs.identStart), p.span(cs.identCont), p.look(bashVarAssignLook)).emit("var"),
               { trans: g.to(assign) },
             ),
             rule(
@@ -294,7 +301,7 @@ function buildBashSpec(opts: {
         } else {
           rules.push(
             rule(
-              p.seq(p.char(cs.identStart), p.span(cs.identCont), p.look("=")).emit("var"),
+              p.seq(p.char(cs.identStart), p.span(cs.identCont), p.look(bashVarAssignLook)).emit("var"),
               { prevIn: cs.ws },
             ),
           );

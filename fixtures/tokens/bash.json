@@ -1249,5 +1249,36 @@
       { "start": 49, "end": 50, "kind": "num" },
       { "start": 50, "end": 51, "kind": "plain" }
     ]
+  },
+  {
+    "name": "bash-compound-assign-and-quoted-brace-var",
+    "lang": "bash",
+    "src": "echo ${var:-\"default with } brace\"} next\narr+=(1 2 3)\nFOO+=bar\na[0]=1\n",
+    "tokens": [
+      { "start": 0, "end": 4, "kind": "func" },
+      { "start": 4, "end": 5, "kind": "plain" },
+      { "start": 5, "end": 35, "kind": "var" },
+      { "start": 35, "end": 41, "kind": "plain" },
+      { "start": 41, "end": 44, "kind": "var" },
+      { "start": 44, "end": 46, "kind": "oper" },
+      { "start": 46, "end": 47, "kind": "punct" },
+      { "start": 47, "end": 48, "kind": "num" },
+      { "start": 48, "end": 49, "kind": "plain" },
+      { "start": 49, "end": 50, "kind": "num" },
+      { "start": 50, "end": 51, "kind": "plain" },
+      { "start": 51, "end": 52, "kind": "num" },
+      { "start": 52, "end": 53, "kind": "punct" },
+      { "start": 53, "end": 54, "kind": "plain" },
+      { "start": 54, "end": 57, "kind": "var" },
+      { "start": 57, "end": 59, "kind": "oper" },
+      { "start": 59, "end": 63, "kind": "plain" },
+      { "start": 63, "end": 64, "kind": "var" },
+      { "start": 64, "end": 65, "kind": "punct" },
+      { "start": 65, "end": 66, "kind": "plain" },
+      { "start": 66, "end": 67, "kind": "punct" },
+      { "start": 67, "end": 68, "kind": "oper" },
+      { "start": 68, "end": 69, "kind": "num" },
+      { "start": 69, "end": 70, "kind": "plain" }
+    ]
   }
 ]

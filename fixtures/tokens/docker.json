@@ -314,5 +314,24 @@
       { "start": 84, "end": 87, "kind": "kwd" },
       { "start": 87, "end": 88, "kind": "plain" }
     ]
+  },
+  {
+    "name": "docker-copy-heredoc",
+    "lang": "docker",
+    "src": "COPY <<EOF /app/config.json\n{\"a\": 1}\nEOF\nRUN echo ok\n",
+    "tokens": [
+      { "start": 0, "end": 4, "kind": "kwd" },
+      { "start": 4, "end": 5, "kind": "plain" },
+      { "start": 5, "end": 7, "kind": "oper" },
+      { "start": 7, "end": 10, "kind": "kwd" },
+      { "start": 10, "end": 28, "kind": "plain" },
+      { "start": 28, "end": 37, "kind": "str" },
+      { "start": 37, "end": 40, "kind": "kwd" },
+      { "start": 40, "end": 41, "kind": "plain" },
+      { "start": 41, "end": 44, "kind": "kwd" },
+      { "start": 44, "end": 45, "kind": "plain" },
+      { "start": 45, "end": 49, "kind": "func" },
+      { "start": 49, "end": 53, "kind": "plain" }
+    ]
   }
 ]

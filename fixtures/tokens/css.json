@@ -231,5 +231,39 @@
       { "start": 63, "end": 64, "kind": "punct" },
       { "start": 64, "end": 65, "kind": "plain" }
     ]
+  },
+  {
+    "name": "css-url-balanced-parens",
+    "lang": "css",
+    "src": ".a { background: url(https://example.com/a_(1).png); mask: url(a\\)b.png); color: red; }\n",
+    "tokens": [
+      { "start": 0, "end": 2, "kind": "type" },
+      { "start": 2, "end": 3, "kind": "plain" },
+      { "start": 3, "end": 4, "kind": "punct" },
+      { "start": 4, "end": 5, "kind": "plain" },
+      { "start": 5, "end": 15, "kind": "prop" },
+      { "start": 15, "end": 16, "kind": "punct" },
+      { "start": 16, "end": 17, "kind": "plain" },
+      { "start": 17, "end": 20, "kind": "func" },
+      { "start": 20, "end": 21, "kind": "punct" },
+      { "start": 21, "end": 50, "kind": "str" },
+      { "start": 50, "end": 52, "kind": "punct" },
+      { "start": 52, "end": 53, "kind": "plain" },
+      { "start": 53, "end": 57, "kind": "prop" },
+      { "start": 57, "end": 58, "kind": "punct" },
+      { "start": 58, "end": 59, "kind": "plain" },
+      { "start": 59, "end": 62, "kind": "func" },
+      { "start": 62, "end": 63, "kind": "punct" },
+      { "start": 63, "end": 71, "kind": "str" },
+      { "start": 71, "end": 73, "kind": "punct" },
+      { "start": 73, "end": 74, "kind": "plain" },
+      { "start": 74, "end": 79, "kind": "prop" },
+      { "start": 79, "end": 80, "kind": "punct" },
+      { "start": 80, "end": 84, "kind": "plain" },
+      { "start": 84, "end": 85, "kind": "punct" },
+      { "start": 85, "end": 86, "kind": "plain" },
+      { "start": 86, "end": 87, "kind": "punct" },
+      { "start": 87, "end": 88, "kind": "plain" }
+    ]
   }
 ]

@@ -26,9 +26,9 @@ export default codeLang({
   words: {
     foldCase: true,
     keywords:
-      "add all alter and any as asc begin between by case check column commit constraint create cross declare default delete desc distinct drop else end except exists explain foreign from full function group having if in index inner insert intersect into is join key language left like limit not nullif offset on or order outer primary procedure recursive references replace return returning returns right rollback select set table then to transaction trigger truncate union unique update using values view when where with",
+      "add all alter always analyze and any as asc begin between by cascade case cast check column commit concurrently conflict constraint copy create cross database declare default deferred delete desc distinct do domain drop else end enum except exists explain extension fetch filter first foreign from full function generated grant group having if ilike immediate in index inner insert intersect interval into is join key language lateral left like limit materialized next not nothing nullif offset on only or order outer over partition primary procedure range recursive references refresh replace restrict return returning returns revoke right rollback rows schema select set similar table temp temporary then to transaction trigger truncate type union unique unlogged update using vacuum values view when where window with",
     types:
-      "bigint binary bit blob boolean char clob date datetime decimal double float int integer json jsonb nchar numeric nvarchar real serial smallint text time timestamp uuid varbinary varchar",
+      "bigint bigserial binary bit blob bool boolean bytea char cidr citext clob date datetime decimal double float float4 float8 inet int int2 int4 int8 integer json jsonb macaddr money nchar numeric nvarchar real serial smallint smallserial text time timestamp timestamptz timetz tsquery tsvector uuid varbinary varchar xml",
     constants: "true false null",
   },
   comments: { line: ["--", "#"], block: ["/*", "*/"] },

@@ -73,14 +73,23 @@ export function stylesheetLang(opts: StylesheetLangOpts): SyntaxLang {
       ),
     );
 
+    const cssEscChar = p.seq("\\", p.char(cs.not("\n")));
+
     const cssUnquotedUrl = rule(
       p.seq(
         p.litFold("url").emit("func"),
         p.lit("(").emit("punct"),
         p.span(cs.ws),
         p.notLook(p.char(cs.of("\"'"))),
-        p.span(cs.not(")\n\r"), { min: 1 }).emit("str", { trimRight: true }),
-        p.opt(p.lit(")").emit("punct")),
+        p.choice(
+          p.balanced("(", ")", {
+            skip: cssEscChar,
+            stop: cs.of("\n\r"),
+            body: { emit: "str", trimRight: true },
+            closeKind: "punct",
+          }),
+          p.span(cs.not(")\n\r"), { min: 1 }).emit("str", { trimRight: true }),
+        ),
       ),
       { prevNot: cs.hyphenIdent },
     );
@@ -92,15 +101,17 @@ export function stylesheetLang(opts: StylesheetLangOpts): SyntaxLang {
       ),
     );
 
-    const cssEscChar = p.seq("\\", p.char(cs.not("\n")));
     const cssClassIdent = rule(
-      p
-        .seq(
-          ".",
-          p.choice(p.char(CSS_START), cssEscChar),
-          p.repeat(p.choice(p.span(CSS_CONT, { min: 1 }), cssEscChar)),
-        )
-        .emit("type"),
+      p.seq(
+        p
+          .seq(
+            ".",
+            p.choice(p.char(CSS_START), cssEscChar),
+            p.repeat(p.choice(p.span(CSS_CONT, { min: 1 }), cssEscChar)),
+          )
+          .emit("type"),
+        p.notLook("("),
+      ),
     );
 
     const sharedTail: SyntaxRule[] = [
@@ -123,6 +134,7 @@ export function stylesheetLang(opts: StylesheetLangOpts): SyntaxLang {
       ),
       lit("!important", "kwd"),
       cssClassIdent,
+      lit(".", "punct"),
       cssCustomProp,
     ];
 

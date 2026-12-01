@@ -4,6 +4,7 @@ export default codeLang({
   name: "zig",
   group: "clike",
   extensions: ["zig"],
+  dotLeadingNumber: false,
   rules: [
     lineSpan("\\\\", "str"),
     sigilIdent("@", { emit: "func" }),

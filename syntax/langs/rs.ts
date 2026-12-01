@@ -15,6 +15,7 @@ export default codeLang({
   aliases: ["rust"],
   group: "clike",
   extensions: ["rs"],
+  dotLeadingNumber: false,
   rules: (g, ctx) => [
     bracketAttr(g, ctx, ["#[", "#!["]),
     rule(

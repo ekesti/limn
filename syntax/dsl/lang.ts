@@ -572,9 +572,12 @@ export function balancedRule(
   open: string,
   close: string,
   emit: TokenKey,
-  opts?: SyntaxRuleCommon,
+  opts?: SyntaxRuleCommon & { readonly skip?: Pattern },
 ): SyntaxRule {
-  const body = p.seq(open, p.balanced(open[open.length - 1]!, close));
+  const body = p.seq(
+    open,
+    p.balanced(open[open.length - 1]!, close, opts?.skip ? { skip: opts.skip } : undefined),
+  );
   return rule(emit !== "plain" ? body.emit(emit) : body, opts);
 }
 

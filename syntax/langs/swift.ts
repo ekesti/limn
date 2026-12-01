@@ -4,6 +4,7 @@ export default codeLang({
   name: "swift",
   group: "clike",
   extensions: ["swift"],
+  dotLeadingNumber: false,
   rules: [
     hexFloat({ sep: "_" }),
     // Shorthand closure arguments ($0, $1) and projected properties ($foo)

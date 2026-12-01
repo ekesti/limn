@@ -26,36 +26,43 @@ export default defineLang(
       min: 1,
       max: 32,
     });
-    const dockerRunHeredocs = ([true, false] as const).map((stripTabs) =>
-      p.seq(
-        p.seq(p.litFold("run"), p.notLook(p.char(cs.identCont))).emit("kwd"),
-        p.repeat(p.seq(p.span(cs.ws, { min: 1 }), "--", p.span(cs.not(" \t\n\r")))).embed("bash-args"),
-        p.span(cs.ws, { min: 1 }),
-        p.heredoc({
-          open: stripTabs ? "<<-" : "<<",
-          openKind: "oper",
-          strip: stripTabs ? "tab" : undefined,
-          delim: (cap) =>
-            p.choice(
-              p.seq("'", p.look(p.char(cs.identStart)), cap(dockerDelimWord), "'"),
-              p.seq('"', p.look(p.char(cs.identStart)), cap(dockerDelimWord), '"'),
-              p.seq(p.look(p.char(cs.identStart)), cap(dockerDelimWord)),
-            ),
-          delimKind: "kwd",
-          restOfLine: p.span(cs.not("\n")).embed("bash-args"),
-          bodyKind: "plain",
-          bodyEmbed: "bash",
-        }),
-      ),
-    );
+    const dockerHeredocRules = (cmd: string, bodyEmbed?: string) =>
+      ([true, false] as const).map((stripTabs) =>
+        rule(
+          p.seq(
+            p.notLook("\n"),
+            p.span(cs.ws),
+            p.seq(p.litFold(cmd), p.notLook(p.char(cs.identCont))).emit("kwd"),
+            p.repeat(p.seq(p.span(cs.ws, { min: 1 }), "--", p.span(cs.not(" \t\n\r")))).embed("bash-args"),
+            p.span(cs.ws, { min: 1 }),
+            p.heredoc({
+              open: stripTabs ? "<<-" : "<<",
+              openKind: "oper",
+              strip: stripTabs ? "tab" : undefined,
+              delim: (cap) =>
+                p.choice(
+                  p.seq("'", p.look(p.char(cs.identStart)), cap(dockerDelimWord), "'"),
+                  p.seq('"', p.look(p.char(cs.identStart)), cap(dockerDelimWord), '"'),
+                  p.seq(p.look(p.char(cs.identStart)), cap(dockerDelimWord)),
+                ),
+              delimKind: "kwd",
+              restOfLine: p.span(cs.not("\n")).embed("bash-args"),
+              bodyKind: bodyEmbed ? "plain" : "str",
+              bodyEmbed,
+            }),
+          ),
+          { atLineStart: true },
+        ),
+      );
     g.mode("root").rules(
+      ...dockerHeredocRules("run", "bash"),
+      ...dockerHeredocRules("copy"),
       rule(
         p.seq(
           p.notLook("\n"),
           p.span(cs.ws),
           p.choice(
             p.seq("#", p.span(cs.not("\n"))).emit("cmnt", { words: COMMENT_TODO_WORDS }),
-            ...dockerRunHeredocs,
             p.seq(
               p.seq(p.litFold("from"), p.notLook(p.char(cs.identCont))).emit("kwd"),
               p.span(cs.ws),
