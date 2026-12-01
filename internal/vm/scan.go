@@ -270,7 +270,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 
 		case actNumberFast:
 			end := scanNumber(src, i)
-			if m.numHasSuffix && end < n && hasBit(&m.numSuffixGuard, src[end]) {
+			if m.numSuffixMask >= 0 && end < n && hasBit(&cm.masks[m.numSuffixMask], src[end]) {
 				if patEnd, ok := runPat(src, end, n, m.numSuffixPat, cm, nil, &ps, 0); ok {
 					end = patEnd
 				}

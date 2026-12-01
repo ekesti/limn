@@ -41,25 +41,32 @@ func emitSpanWithTable(src string, start, end int, baseKind limn.TokenKind, wt *
 	if start >= end {
 		return
 	}
+	minB, maxB := wt.minFirst, wt.maxFirst
+	if minB > maxB {
+		e.Emit(start, end, baseKind)
+		return
+	}
 	cur := start
-	i := start
-	for i < end {
-		if !isIdentCont(src[i]) {
-			i++
+	for i := start; i < end; i++ {
+		ch := src[i]
+		if ch < minB || ch > maxB || wt.lenMask[ch] == 0 {
 			continue
 		}
-		wStart := i
-		i++
-		for i < end && isIdentCont(src[i]) {
-			i++
+		if i > start && isIdentCont(src[i-1]) {
+			continue
 		}
-		if k := wt.lookup(src[wStart:i]); k != limn.Plain {
-			if wStart > cur {
-				e.Emit(cur, wStart, baseKind)
+		j := i + 1
+		for j < end && isIdentCont(src[j]) {
+			j++
+		}
+		if k := wt.lookup(src[i:j]); k != limn.Plain {
+			if i > cur {
+				e.Emit(cur, i, baseKind)
 			}
-			e.Emit(wStart, i, k)
-			cur = i
+			e.Emit(i, j, k)
+			cur = j
 		}
+		i = j - 1
 	}
 	if cur < end {
 		e.Emit(cur, end, baseKind)

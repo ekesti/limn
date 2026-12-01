@@ -20,6 +20,8 @@ type wordTable struct {
 	mask     uint32
 	lenMask  [256]uint32
 	maxLen   uint
+	minFirst byte
+	maxFirst byte
 	foldCase bool
 }
 
@@ -49,7 +51,7 @@ func newWordTable(foldCase bool, groups ...WordGroupSpec) wordTable {
 	}
 
 	if len(entries) == 0 {
-		return wordTable{foldCase: foldCase}
+		return wordTable{minFirst: 255, foldCase: foldCase}
 	}
 
 	// Size power-of-two table at <= 40% load factor for short probe chains.
@@ -63,6 +65,8 @@ func newWordTable(foldCase bool, groups ...WordGroupSpec) wordTable {
 	mask := uint32(size - 1)
 	var lenMask [256]uint32
 	maxLen := uint(0)
+	minFirst := byte(255)
+	maxFirst := byte(0)
 
 	for _, e := range entries {
 		if len(e.word) > 255 || sb.Len()+len(e.word) > 65535 {
@@ -74,10 +78,26 @@ func newWordTable(foldCase bool, groups ...WordGroupSpec) wordTable {
 		if uint(n) > maxLen {
 			maxLen = uint(n)
 		}
+		c0 := e.word[0]
+		bit := uint32(1)
 		if n < 32 {
-			lenMask[e.word[0]] |= 1 << uint(n)
-			if foldCase && e.word[0] >= 'a' && e.word[0] <= 'z' {
-				lenMask[e.word[0]-('a'-'A')] |= 1 << uint(n)
+			bit = 1 << uint(n)
+		}
+		lenMask[c0] |= bit
+		if c0 < minFirst {
+			minFirst = c0
+		}
+		if c0 > maxFirst {
+			maxFirst = c0
+		}
+		if foldCase && c0 >= 'a' && c0 <= 'z' {
+			up := c0 - ('a' - 'A')
+			lenMask[up] |= bit
+			if up < minFirst {
+				minFirst = up
+			}
+			if up > maxFirst {
+				maxFirst = up
 			}
 		}
 
@@ -99,6 +119,8 @@ func newWordTable(foldCase bool, groups ...WordGroupSpec) wordTable {
 		mask:     mask,
 		lenMask:  lenMask,
 		maxLen:   maxLen,
+		minFirst: minFirst,
+		maxFirst: maxFirst,
 		foldCase: foldCase,
 	}
 }

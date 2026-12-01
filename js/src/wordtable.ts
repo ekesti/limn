@@ -40,7 +40,9 @@ export class WordTable {
   private readonly slotKind: Uint8Array;
   private readonly slotWord: string[];
   private readonly mask: number;
-  private readonly lenMask = new Uint32Array(128);
+  readonly lenMask = new Uint32Array(128);
+  readonly minFirst: number = 0x10000;
+  readonly maxFirst: number = 0;
   private readonly maxLen: number = 0;
   private readonly foldCase: boolean;
 
@@ -77,15 +79,23 @@ export class WordTable {
     const slotKind = new Uint8Array(size);
     const slotWord = new Array<string>(size);
     let maxLen = 0;
+    let minFirst = 0x10000;
+    let maxFirst = 0;
 
     for (const [word, kind] of entries) {
       const n = word.length;
       if (n > maxLen) maxLen = n;
       const c0 = word.charCodeAt(0);
-      if (n < 32 && c0 < 128) {
-        this.lenMask[c0] |= 1 << n;
+      if (c0 < minFirst) minFirst = c0;
+      if (c0 > maxFirst) maxFirst = c0;
+      if (c0 < 128) {
+        const bit = n < 32 ? 1 << n : 1;
+        this.lenMask[c0] |= bit;
         if (foldCase && c0 >= 97 && c0 <= 122) {
-          this.lenMask[c0 - 32] |= 1 << n;
+          const up = c0 - 32;
+          this.lenMask[up] |= bit;
+          if (up < minFirst) minFirst = up;
+          if (up > maxFirst) maxFirst = up;
         }
       }
       const cm = word.charCodeAt(n >> 1);
@@ -105,6 +115,8 @@ export class WordTable {
     this.slotWord = slotWord;
     this.mask = mask;
     this.maxLen = maxLen;
+    this.minFirst = minFirst;
+    this.maxFirst = maxFirst;
   }
 
   /** Returns the TokenKind for word, or TokenKind.Plain if absent. */

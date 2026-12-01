@@ -58,26 +58,35 @@ export function emitSpanWithTable(
   if (start >= end) {
     return;
   }
+  const minB = wt.minFirst;
+  const maxB = wt.maxFirst;
+  if (minB > maxB) {
+    e.emit(start, end, baseKind);
+    return;
+  }
+  const lm = wt.lenMask;
   let cur = start;
-  let i = start;
-  while (i < end) {
-    if (!isIdentCont(src.charCodeAt(i))) {
-      i++;
+  for (let i = start; i < end; i++) {
+    const ch = src.charCodeAt(i);
+    if (ch < minB || ch > maxB || (ch < 128 && lm[ch] === 0)) {
       continue;
     }
-    const wStart = i;
-    i++;
-    while (i < end && isIdentCont(src.charCodeAt(i))) {
-      i++;
+    if (i > start && isIdentCont(src.charCodeAt(i - 1))) {
+      continue;
     }
-    const k = wt.lookupSpan(src, wStart, i);
+    let j = i + 1;
+    while (j < end && isIdentCont(src.charCodeAt(j))) {
+      j++;
+    }
+    const k = wt.lookupSpan(src, i, j);
     if (k !== TokenKind.Plain) {
-      if (wStart > cur) {
-        e.emit(cur, wStart, baseKind);
+      if (i > cur) {
+        e.emit(cur, i, baseKind);
       }
-      e.emit(wStart, i, k);
-      cur = i;
+      e.emit(i, j, k);
+      cur = j;
     }
+    i = j - 1;
   }
   if (cur < end) {
     e.emit(cur, end, baseKind);

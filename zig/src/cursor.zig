@@ -28,22 +28,33 @@ pub fn emitSpanWithTable(
     e: *engine.Emitter,
 ) void {
     if (start >= end) return;
+    const min_b = wt.min_first;
+    const max_b = wt.max_first;
+    if (min_b > max_b) {
+        e.emit(start, end, base_kind);
+        return;
+    }
     var cur = start;
     var i = start;
     while (i < end) {
-        if (!isIdentCont(src[i])) {
+        const ch = src[i];
+        if (ch < min_b or ch > max_b or wt.len_mask[ch] == 0) {
             i += 1;
             continue;
         }
-        const w_start = i;
-        i += 1;
-        while (i < end and isIdentCont(src[i])) i += 1;
-        const k = wt.lookup(src[w_start..i]);
-        if (k != .plain) {
-            if (w_start > cur) e.emit(cur, w_start, base_kind);
-            e.emit(w_start, i, k);
-            cur = i;
+        if (i > start and isIdentCont(src[i - 1])) {
+            i += 1;
+            continue;
         }
+        var j = i + 1;
+        while (j < end and isIdentCont(src[j])) j += 1;
+        const k = wt.lookup(src[i..j]);
+        if (k != .plain) {
+            if (i > cur) e.emit(cur, i, base_kind);
+            e.emit(i, j, k);
+            cur = j;
+        }
+        i = j;
     }
     if (cur < end) e.emit(cur, end, base_kind);
 }

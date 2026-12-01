@@ -357,8 +357,7 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                     m.num_trans = readTrans(code, &p);
                 }
                 if ((nflags & 2) != 0) {
-                    m.num_has_suffix = true;
-                    m.num_suffix_guard = final_masks[code[p]];
+                    m.num_suffix_mask = code[p];
                     m.num_suffix_pat = @as(u16, code[p + 1]) | (@as(u16, code[p + 2]) << 8);
                     p += 3;
                 }

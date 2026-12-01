@@ -21,6 +21,8 @@ pub(crate) struct WordTable {
     slots: Box<[WordSlot]>,
     len_mask: [u32; 256],
     max_len: usize,
+    min_first: u8,
+    max_first: u8,
     fold_case: bool,
 }
 
@@ -55,6 +57,8 @@ impl WordTable {
                 slots: Box::default(),
                 len_mask: [0; 256],
                 max_len: 0,
+                min_first: u8::MAX,
+                max_first: 0,
                 fold_case,
             };
         }
@@ -69,6 +73,8 @@ impl WordTable {
         let mask = (size - 1) as u32;
         let mut len_mask = [0u32; 256];
         let mut max_len = 0usize;
+        let mut min_first = u8::MAX;
+        let mut max_first = 0u8;
 
         for (word, kind) in &entries {
             let bytes = word.as_bytes();
@@ -81,11 +87,16 @@ impl WordTable {
             if n > max_len {
                 max_len = n;
             }
-            if n < 32 {
-                len_mask[bytes[0] as usize] |= 1u32 << n;
-                if fold_case && bytes[0].is_ascii_lowercase() {
-                    len_mask[bytes[0].to_ascii_uppercase() as usize] |= 1u32 << n;
-                }
+            let c0 = bytes[0];
+            let bit = if n < 32 { 1u32 << n } else { 1u32 };
+            len_mask[c0 as usize] |= bit;
+            min_first = min_first.min(c0);
+            max_first = max_first.max(c0);
+            if fold_case && c0.is_ascii_lowercase() {
+                let up = c0.to_ascii_uppercase();
+                len_mask[up as usize] |= bit;
+                min_first = min_first.min(up);
+                max_first = max_first.max(up);
             }
 
             let tag = word_tag(bytes, false);
@@ -105,8 +116,20 @@ impl WordTable {
             slots: slots.into_boxed_slice(),
             len_mask,
             max_len,
+            min_first,
+            max_first,
             fold_case,
         }
+    }
+
+    #[inline]
+    pub(crate) const fn first_bounds(&self) -> (u8, u8) {
+        (self.min_first, self.max_first)
+    }
+
+    #[inline]
+    pub(crate) const fn has_first(&self, b: u8) -> bool {
+        self.len_mask[b as usize] != 0
     }
 
     /// Returns the [`TokenKind`] for `bytes`, avoiding UTF-8 boundary slicing.

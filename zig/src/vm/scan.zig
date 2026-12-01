@@ -257,9 +257,11 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
 
             act_number_fast => {
                 var end = cursor.scanNumber(src, i);
-                if (m.num_has_suffix and end < n and hasBit(m.num_suffix_guard, src[end])) {
-                    if (execPatMatchEnd(src, end, cm, m.num_suffix_pat)) |pat_end| {
-                        end = pat_end;
+                if (m.num_suffix_mask) |mask_idx| {
+                    if (end < n and hasBit(cm.masks[mask_idx], src[end])) {
+                        if (execPatMatchEnd(src, end, cm, m.num_suffix_pat)) |pat_end| {
+                            end = pat_end;
+                        }
                     }
                 }
                 e.emit(i, end, .number);

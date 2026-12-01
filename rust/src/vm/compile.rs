@@ -314,8 +314,7 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
                 m.num_trans = read_trans(code, &mut p);
             }
             if nflags & 2 != 0 {
-                m.num_has_suffix = true;
-                m.num_suffix_guard = masks[code[p] as usize];
+                m.num_suffix_mask = Some(code[p]);
                 m.num_suffix_pat = u16::from_le_bytes([code[p + 1], code[p + 2]]);
                 p += 3;
             }

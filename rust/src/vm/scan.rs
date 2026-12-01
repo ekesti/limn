@@ -291,9 +291,9 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
 
             ACT_NUMBER_FAST => {
                 let mut end = scan_number(src_str, i);
-                if m.num_has_suffix
+                if let Some(mask_idx) = m.num_suffix_mask
                     && end < n
-                    && has_bit(&m.num_suffix_guard, src[end])
+                    && has_bit(&cm.masks[mask_idx as usize], src[end])
                     && let Some(pat_end) =
                         run_pat(src_str, end, n, m.num_suffix_pat, cm, None, &mut ps, 0)
                 {

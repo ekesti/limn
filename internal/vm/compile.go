@@ -169,6 +169,7 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 	modes := make([]compiledMode, numModes)
 	for mi := 0; mi < numModes; mi++ {
 		m := &modes[mi]
+		m.numSuffixMask = -1
 		mflags := code[p]
 		p++
 		if mflags&mfHasDefaultKind != 0 {
@@ -284,8 +285,7 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 				m.numTrans = readTrans(code, &p)
 			}
 			if nflags&2 != 0 {
-				m.numHasSuffix = true
-				m.numSuffixGuard = compiledMasks[code[p]]
+				m.numSuffixMask = int16(code[p])
 				m.numSuffixPat = uint16(code[p+1]) | (uint16(code[p+2]) << 8)
 				p += 3
 			}

@@ -282,9 +282,8 @@ type compiledMode struct {
 	newlineTr      vmTrans
 	defaultTr      vmTrans
 	numTrans       vmTrans
-	numHasSuffix   bool
+	numSuffixMask  int16
 	numSuffixPat   uint16
-	numSuffixGuard bitMask
 	identGuardMask bitMask
 	chains         [][]uint8
 	litGuards      []fastLitGuard

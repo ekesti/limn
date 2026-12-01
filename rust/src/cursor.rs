@@ -114,27 +114,37 @@ mod vm_scan {
         if start >= end {
             return;
         }
+        let (min_b, max_b) = wt.first_bounds();
+        if min_b > max_b {
+            e.emit(start, end, base_kind);
+            return;
+        }
         let bytes = src.as_bytes();
         let mut cur = start;
         let mut i = start;
         while i < end {
-            if !is_ident_cont(bytes[i]) {
+            let ch = bytes[i];
+            if ch < min_b || ch > max_b || !wt.has_first(ch) {
                 i += 1;
                 continue;
             }
-            let w_start = i;
-            i += 1;
-            while i < end && is_ident_cont(bytes[i]) {
+            if i > start && is_ident_cont(bytes[i - 1]) {
                 i += 1;
+                continue;
             }
-            let k = wt.lookup_bytes(&bytes[w_start..i]);
+            let mut j = i + 1;
+            while j < end && is_ident_cont(bytes[j]) {
+                j += 1;
+            }
+            let k = wt.lookup_bytes(&bytes[i..j]);
             if k != TokenKind::Plain {
-                if w_start > cur {
-                    e.emit(cur, w_start, base_kind);
+                if i > cur {
+                    e.emit(cur, i, base_kind);
                 }
-                e.emit(w_start, i, k);
-                cur = i;
+                e.emit(i, j, k);
+                cur = j;
             }
+            i = j;
         }
         if cur < end {
             e.emit(cur, end, base_kind);
