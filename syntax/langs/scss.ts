@@ -1,12 +1,40 @@
-import { stylesheetLang, type SyntaxLang } from "../dsl/index.ts";
+import {
+  cssPrefixed,
+  lineComment,
+  lit,
+  stylesheetLang,
+  type SyntaxLang,
+} from "../dsl/index.ts";
 
-const lang: SyntaxLang = stylesheetLang(
-  {
-    name: "scss",
-    group: "markup",
-    extensions: ["scss", "sass", "less"],
+const lang: SyntaxLang = stylesheetLang({
+  name: "scss",
+  aliases: ["sass", "less"],
+  group: "markup",
+  extensions: ["scss", "sass", "less"],
+  rootHexColors: true,
+  extraComments: [lineComment("//", { words: false })],
+  extraHead: [cssPrefixed("$", { emit: "var" })],
+  strings: (g, exprRules) => {
+    const interp = g.mode("scssInterp").skipSpaces();
+    const dbl = g.interpString("scssDblStr", {
+      close: '"',
+      exprOpener: "#{",
+      exprMode: interp,
+      backslashEscapes: true,
+    });
+    const sgl = g.interpString("scssSglStr", {
+      close: "'",
+      exprOpener: "#{",
+      exprMode: interp,
+      backslashEscapes: true,
+    });
+    const strRules = [
+      lit('"', "str", { trans: g.push(dbl) }),
+      lit("'", "str", { trans: g.push(sgl) }),
+    ];
+    interp.rules(lit("}", "kwd", { trans: g.pop() }), ...exprRules(strRules));
+    return strRules;
   },
-  true,
-);
+});
 
 export default lang;

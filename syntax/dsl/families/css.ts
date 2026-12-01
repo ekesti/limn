@@ -2,8 +2,8 @@ import { cs } from "../charset.ts";
 import {
   blockComment,
   defineLang,
+  type GrammarBuilder,
   ident,
-  lineComment,
   lit,
   rule,
   sigil,
@@ -24,7 +24,7 @@ const CSS_CONSTS = words({ const: "inherit initial unset none auto" });
 const cssIdent = (opts?: Parameters<typeof ident>[0]): SyntaxRule =>
   ident({ start: CSS_START, cont: CSS_CONT, ...opts });
 
-const prefixCss = (prefix: string, opts?: SigilOpts): SyntaxRule =>
+export const cssPrefixed = (prefix: string, opts?: SigilOpts): SyntaxRule =>
   sigil(prefix, { start: CSS_START, cont: CSS_CONT, ...opts });
 
 function cssHashRule(allowHexColor: boolean): SyntaxRule {
@@ -49,176 +49,159 @@ function cssHashRule(allowHexColor: boolean): SyntaxRule {
   );
 }
 
-export function stylesheetLang(
-  meta: SyntaxLangMeta,
-  isScss: boolean,
-): SyntaxLang {
-  return defineLang(
-    {
-      ...meta,
-      aliases: isScss ? ["sass", "less"] : meta.aliases,
-    },
-    (g) => {
-      const root = g.mode("root");
-      const block = g.mode("block");
-      const scssInterp = isScss ? g.mode("scssInterp") : undefined;
-      const scssDblStr = isScss
-        ? g.interpString("scssDblStr", {
-            close: '"',
-            exprOpener: "#{",
-            exprMode: scssInterp,
-            backslashEscapes: true,
-          })
-        : undefined;
-      const scssSglStr = isScss
-        ? g.interpString("scssSglStr", {
-            close: "'",
-            exprOpener: "#{",
-            exprMode: scssInterp,
-            backslashEscapes: true,
-          })
-        : undefined;
+export interface StylesheetLangOpts extends SyntaxLangMeta {
+  readonly rootHexColors?: boolean;
+  readonly extraComments?: readonly SyntaxRule[];
+  readonly extraHead?: readonly SyntaxRule[];
+  readonly strings?: (
+    g: GrammarBuilder,
+    exprRules: (stringRules: readonly SyntaxRule[]) => readonly SyntaxRule[],
+  ) => readonly SyntaxRule[];
+}
 
-      const sharedHead: SyntaxRule[] = [
-        blockComment("/*", "*/", { words: false }),
-        ...(isScss ? [lineComment("//", { words: false })] : []),
-        ...(isScss && scssDblStr && scssSglStr
-          ? [
-              lit('"', "str", { trans: g.push(scssDblStr) }),
-              lit("'", "str", { trans: g.push(scssSglStr) }),
-            ]
-          : [
-              string('"', { escape: "backslash" }),
-              string("'", { escape: "backslash" }),
-            ]),
-        prefixCss("@", { emit: "kwd" }),
-        ...(isScss ? [prefixCss("$", { emit: "var" })] : []),
-      ];
+export function stylesheetLang(opts: StylesheetLangOpts): SyntaxLang {
+  const { rootHexColors = false, extraComments = [], extraHead = [], strings, ...meta } = opts;
+  return defineLang(meta, (g) => {
+    const root = g.mode("root");
+    const block = g.mode("block");
 
-      const customPropName = p.seq("--", p.span(CSS_CONT, { min: 1 }));
-      const cssCustomProp = rule(
-        p.choice(
-          p.seq(customPropName.emit("prop"), p.look(":")),
-          customPropName.emit("var"),
-        ),
-      );
+    const customPropName = p.seq("--", p.span(CSS_CONT, { min: 1 }));
+    const cssCustomProp = rule(
+      p.choice(
+        p.seq(customPropName.emit("prop"), p.look(":")),
+        customPropName.emit("var"),
+      ),
+    );
 
-      const cssUnquotedUrl = rule(
-        p.seq(
-          p.litFold("url").emit("func"),
-          p.lit("(").emit("punct"),
-          p.span(cs.ws),
-          p.notLook(p.char(cs.of("\"'"))),
-          p.span(cs.not(")\n\r"), { min: 1 }).emit("str", { trimRight: true }),
-          p.opt(p.lit(")").emit("punct")),
-        ),
-        { prevNot: cs.hyphenIdent },
-      );
+    const cssUnquotedUrl = rule(
+      p.seq(
+        p.litFold("url").emit("func"),
+        p.lit("(").emit("punct"),
+        p.span(cs.ws),
+        p.notLook(p.char(cs.of("\"'"))),
+        p.span(cs.not(")\n\r"), { min: 1 }).emit("str", { trimRight: true }),
+        p.opt(p.lit(")").emit("punct")),
+      ),
+      { prevNot: cs.hyphenIdent },
+    );
 
-      const cssFuncCall = rule(
-        p.seq(
-          p.seq(p.char(CSS_START), p.span(CSS_CONT)).classify(CSS_CONSTS, "func"),
-          p.look("("),
-        ),
-      );
+    const cssFuncCall = rule(
+      p.seq(
+        p.seq(p.char(CSS_START), p.span(CSS_CONT)).classify(CSS_CONSTS, "func"),
+        p.look("("),
+      ),
+    );
 
-      const cssEscChar = p.seq("\\", p.char(cs.not("\n")));
-      const cssClassIdent = rule(
+    const cssEscChar = p.seq("\\", p.char(cs.not("\n")));
+    const cssClassIdent = rule(
+      p
+        .seq(
+          ".",
+          p.choice(p.char(CSS_START), cssEscChar),
+          p.repeat(p.choice(p.span(CSS_CONT, { min: 1 }), cssEscChar)),
+        )
+        .emit("type"),
+    );
+
+    const sharedTail: SyntaxRule[] = [
+      lit(["(", ")", "[", "]", ",", ";", ":"], "punct"),
+      lit(
+        ["~=", "|=", "^=", "$=", "*=", ">", "+", "~", "=", "*", "&", "|", "/"],
+        "oper",
+      ),
+      lit("-", "oper", { requireSpaceAfter: true }),
+      rule(
         p
           .seq(
-            ".",
-            p.choice(p.char(CSS_START), cssEscChar),
-            p.repeat(p.choice(p.span(CSS_CONT, { min: 1 }), cssEscChar)),
+            p.opt("-"),
+            p.choice(p.seq(".", p.char(cs.digit)), p.char(cs.digit)),
+            p.span(cs.digit.union(".")),
+            p.span(cs.alpha.union("%")),
           )
-          .emit("type"),
-      );
+          .emit("num"),
+        { prevNot: cs.identCont },
+      ),
+      lit("!important", "kwd"),
+      cssClassIdent,
+      cssCustomProp,
+    ];
 
-      const sharedTail: SyntaxRule[] = [
-        lit(["(", ")", "[", "]", ",", ";", ":"], "punct"),
-        lit(
-          ["~=", "|=", "^=", "$=", "*=", ">", "+", "~", "=", "*", "&", "|", "/"],
-          "oper",
-        ),
-        lit("-", "oper", { requireSpaceAfter: true }),
-        rule(
-          p
-            .seq(
-              p.opt("-"),
-              p.choice(p.seq(".", p.char(cs.digit)), p.char(cs.digit)),
-              p.span(cs.digit.union(".")),
-              p.span(cs.alpha.union("%")),
-            )
-            .emit("num"),
-          { prevNot: cs.identCont },
-        ),
-        lit("!important", "kwd"),
-        cssClassIdent,
-        cssCustomProp,
-      ];
+    const buildHead = (stringRules: readonly SyntaxRule[]): SyntaxRule[] => [
+      blockComment("/*", "*/", { words: false }),
+      ...extraComments,
+      ...stringRules,
+      cssPrefixed("@", { emit: "kwd" }),
+      ...extraHead,
+    ];
 
-      root.skipSpaces().rules(
-        ...sharedHead,
-        cssHashRule(isScss),
-        lit("{", "punct", { trans: g.push(block) }),
-        lit("}", "punct"),
-        prefixCss("::", { emit: "kwd" }),
-        prefixCss(":", { emit: "kwd" }),
-        ...sharedTail,
-        cssUnquotedUrl,
-        cssFuncCall,
-        cssIdent({
-          table: CSS_CONSTS,
-          checks: [
-            { when: "onFallback", match: p.seq(":", p.char(cs.ws)), emit: "prop" },
-          ],
-        }),
-      );
+    const defaultStrings: readonly SyntaxRule[] = [
+      string('"', { escape: "backslash" }),
+      string("'", { escape: "backslash" }),
+    ];
 
-      const cssBlockSelectorLook = p.seq(p.span(cs.not(";{}\n")), "{");
-
-      block.skipSpaces().rules(
-        ...sharedHead,
-        cssHashRule(true),
-        lit("{", "punct", { trans: g.push(block) }),
-        lit("}", "punct", { trans: g.pop() }),
-        prefixCss("::", { emit: "kwd" }),
-        prefixCss(":", { emit: "kwd", prevNot: cs.identCont }),
-        rule(
-          p.seq(
-            p.seq(":", p.char(CSS_START), p.span(CSS_CONT)).emit("kwd"),
-            p.look(cssBlockSelectorLook),
-          ),
-        ),
-        ...sharedTail,
-        cssUnquotedUrl,
-        cssFuncCall,
-        cssIdent({
-          table: CSS_CONSTS,
-          checks: [
-            {
-              when: "onFallback",
-              match: p.seq(
-                ":",
-                p.notLook(":"),
-                p.choice(p.char(cs.ws), p.notLook(cssBlockSelectorLook)),
-              ),
-              emit: "prop",
-            },
-          ],
-        }),
-      );
-
-      if (scssInterp) {
-        scssInterp.skipSpaces().rules(
-          lit("}", "kwd", { trans: g.pop() }),
-          ...sharedHead,
+    const stringRules = strings
+      ? strings(g, (strRules) => [
+          ...buildHead(strRules),
           cssHashRule(true),
           ...sharedTail,
           cssUnquotedUrl,
           cssFuncCall,
           cssIdent({ table: CSS_CONSTS }),
-        );
-      }
-    },
-  );
+        ])
+      : defaultStrings;
+
+    const sharedHead = buildHead(stringRules);
+
+    root.skipSpaces().rules(
+      ...sharedHead,
+      cssHashRule(rootHexColors),
+      lit("{", "punct", { trans: g.push(block) }),
+      lit("}", "punct"),
+      cssPrefixed("::", { emit: "kwd" }),
+      cssPrefixed(":", { emit: "kwd" }),
+      ...sharedTail,
+      cssUnquotedUrl,
+      cssFuncCall,
+      cssIdent({
+        table: CSS_CONSTS,
+        checks: [
+          { when: "onFallback", match: p.seq(":", p.char(cs.ws)), emit: "prop" },
+        ],
+      }),
+    );
+
+    const cssBlockSelectorLook = p.seq(p.span(cs.not(";{}\n")), "{");
+
+    block.skipSpaces().rules(
+      ...sharedHead,
+      cssHashRule(true),
+      lit("{", "punct", { trans: g.push(block) }),
+      lit("}", "punct", { trans: g.pop() }),
+      cssPrefixed("::", { emit: "kwd" }),
+      cssPrefixed(":", { emit: "kwd", prevNot: cs.identCont }),
+      rule(
+        p.seq(
+          p.seq(":", p.char(CSS_START), p.span(CSS_CONT)).emit("kwd"),
+          p.look(cssBlockSelectorLook),
+        ),
+      ),
+      ...sharedTail,
+      cssUnquotedUrl,
+      cssFuncCall,
+      cssIdent({
+        table: CSS_CONSTS,
+        checks: [
+          {
+            when: "onFallback",
+            match: p.seq(
+              ":",
+              p.notLook(":"),
+              p.choice(p.char(cs.ws), p.notLook(cssBlockSelectorLook)),
+            ),
+            emit: "prop",
+          },
+        ],
+      }),
+    );
+  });
 }
