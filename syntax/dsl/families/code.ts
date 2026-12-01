@@ -19,7 +19,7 @@ import {
   type SyntaxRule,
   type SyntaxWordTrans,
 } from "../lang.ts";
-import { BALANCED_CODE, p } from "../pattern.ts";
+import { p, type Pattern, quotedSkip } from "../pattern.ts";
 import { words } from "../words.ts";
 
 export type InterpolationKind =
@@ -87,6 +87,15 @@ function interpOpener(kind: InterpolationKind): string {
   }
 }
 
+const genericBracketSkip: Pattern = p.choice(
+  quotedSkip('"', true),
+  quotedSkip("'", true),
+  p.seq("//", p.span(cs.not("\n"))),
+  p.seq("/*", p.until("*/", { consumeClose: true })),
+);
+
+const genericAngleSkip: Pattern = p.choice(genericBracketSkip, "->");
+
 function genericCallPat(kind: "<>" | "[]") {
   if (kind === "<>") {
     return p.limit(
@@ -96,7 +105,7 @@ function genericCallPat(kind: "<>" | "[]") {
         "<",
         p.notLook(p.char(cs.of(" \t\r\n="))),
         p.balanced("<", ">", {
-          skip: BALANCED_CODE,
+          skip: genericAngleSkip,
           requireClose: true,
           stop: cs.of("\n;{}"),
         }),
@@ -111,7 +120,7 @@ function genericCallPat(kind: "<>" | "[]") {
       "[",
       p.notLook(p.char(cs.of(" \t\r\n]"))),
       p.balanced("[", "]", {
-        skip: BALANCED_CODE,
+        skip: genericBracketSkip,
         requireClose: true,
         stop: cs.of("\n;{}"),
       }),

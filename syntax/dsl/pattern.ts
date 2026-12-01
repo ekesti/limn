@@ -456,7 +456,8 @@ export const SIMPLE_FLOAT: Pattern = p.seq(
   p.opt(p.seq(".", p.span(cs.digit, { min: 1 }))),
 );
 
-function quotedSkip(quote: string, multiline: boolean, raw = false): Pattern {
+/** Skips a quoted literal (`"..."`, `'...'`, or `` `...` ``) inside `p.balanced`. */
+export function quotedSkip(quote: string, multiline: boolean, raw = false): Pattern {
   if (raw && multiline) {
     return p.seq(quote, p.span(cs.not(quote)), p.opt(quote));
   }
@@ -474,14 +475,4 @@ export const BALANCED_QUOTES: Pattern = p.choice(
   quotedSkip('"', false),
   quotedSkip("'", false),
   quotedSkip("`", true, true),
-);
-
-/** Skips strings, `//` / `/*` comments, and `=>` arrows inside `p.balanced`. */
-export const BALANCED_CODE: Pattern = p.choice(
-  quotedSkip('"', true),
-  quotedSkip("'", true),
-  quotedSkip("`", true),
-  p.seq("//", p.span(cs.not("\n"))),
-  p.seq("/*", p.until("*/", { consumeClose: true })),
-  "=>",
 );

@@ -1,8 +1,17 @@
 import { cs } from "../charset.ts";
-import { BALANCED_CODE, p, type Pattern } from "../pattern.ts";
+import { p, type Pattern, quotedSkip } from "../pattern.ts";
 
 const JS_IDENT_START = cs.identStart.union("$");
 const JS_IDENT_CONT = cs.identCont.union("$");
+
+const jsBalancedSkip: Pattern = p.choice(
+  quotedSkip('"', true),
+  quotedSkip("'", true),
+  quotedSkip("`", true),
+  p.seq("//", p.span(cs.not("\n"))),
+  p.seq("/*", p.until("*/", { consumeClose: true })),
+  "=>",
+);
 
 // Declarative lookahead patterns (FIRST guard masks are inferred automatically).
 export const jsPropColonPat: Pattern = p.choice(
@@ -15,13 +24,13 @@ export const jsOptCallPat: Pattern = p.seq("?.", p.span(cs.ws), "(");
 export const jsCallParenPat: Pattern = p.choice("(", jsOptCallPat);
 
 const jsRetTypeAtom: Pattern = p.choice(
-  p.seq("(", p.balanced("(", ")", { skip: BALANCED_CODE, requireClose: true })),
-  p.seq("[", p.balanced("[", "]", { skip: BALANCED_CODE, requireClose: true })),
-  p.seq("{", p.balanced("{", "}", { skip: BALANCED_CODE, requireClose: true })),
+  p.seq("(", p.balanced("(", ")", { skip: jsBalancedSkip, requireClose: true })),
+  p.seq("[", p.balanced("[", "]", { skip: jsBalancedSkip, requireClose: true })),
+  p.seq("{", p.balanced("{", "}", { skip: jsBalancedSkip, requireClose: true })),
   p.seq(
     "<",
     p.balanced("<", ">", {
-      skip: BALANCED_CODE,
+      skip: jsBalancedSkip,
       requireClose: true,
       stop: cs.of("\n;{"),
     }),
@@ -37,7 +46,7 @@ const jsArrowTail: Pattern = p.choice(
 const jsParenArrowPat: Pattern = p.seq(
   "(",
   p.balanced("(", ")", {
-    skip: BALANCED_CODE,
+    skip: jsBalancedSkip,
     requireClose: true,
     stop: cs.of(";"),
   }),
@@ -48,7 +57,7 @@ const jsParenArrowPat: Pattern = p.seq(
 const jsGenericArrowPat: Pattern = p.seq(
   "<",
   p.balanced("<", ">", {
-    skip: BALANCED_CODE,
+    skip: jsBalancedSkip,
     requireClose: true,
     stop: cs.of("\n;{"),
   }),
@@ -97,7 +106,7 @@ const tsGenericCallPat: Pattern = p.limit(
     "<",
     p.notLook(p.char(cs.of(" \t\r\n="))),
     p.balanced("<", ">", {
-      skip: BALANCED_CODE,
+      skip: jsBalancedSkip,
       requireClose: true,
       stop: cs.of("\n;{}"),
     }),
