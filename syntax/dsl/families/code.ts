@@ -353,16 +353,19 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
             })
           : undefined;
       const typeAfterWords = (spec.words.typeAfter ?? "").split(/\s+/).filter(Boolean);
-      const typeExpect = g.typeExpect({
-        start: startSet,
-        cont: contSet,
-        table: mainTable,
-        prefixRules: rawIdent ? [rule(rawIdent.emit("type"), { trans: g.pop() })] : undefined,
-        wordTrans:
-          typeAfterWords.length > 0
-            ? typeAfterWords.map((word) => ({ word, trans: g.stay() }))
-            : undefined,
-      });
+      const typeExpect =
+        typeAfterWords.length > 0 || spec.words.typeAfterArrow
+          ? g.typeExpect({
+              start: startSet,
+              cont: contSet,
+              table: mainTable,
+              prefixRules: rawIdent ? [rule(rawIdent.emit("type"), { trans: g.pop() })] : undefined,
+              wordTrans:
+                typeAfterWords.length > 0
+                  ? typeAfterWords.map((word) => ({ word, trans: g.stay() }))
+                  : undefined,
+            })
+          : undefined;
       const funcAfterWords = (spec.words.funcAfter ?? "").split(/\s+/).filter(Boolean);
       const funcExpect =
         funcAfterWords.length > 0
@@ -510,7 +513,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         }
       }
 
-      if (spec.words.typeAfterArrow) {
+      if (spec.words.typeAfterArrow && typeExpect) {
         rules.push(
           lit("->", "oper", {
             prevIn: spec.words.typeAfterArrow === "spaced" ? cs.ws : undefined,
@@ -525,7 +528,9 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       );
 
       const wordTrans: SyntaxWordTrans[] = [
-        ...typeAfterWords.map((word) => ({ word, trans: g.push(typeExpect) })),
+        ...(typeExpect
+          ? typeAfterWords.map((word) => ({ word, trans: g.push(typeExpect) }))
+          : []),
         ...(funcExpect
           ? funcAfterWords.map((word) => ({ word, trans: g.push(funcExpect) }))
           : []),

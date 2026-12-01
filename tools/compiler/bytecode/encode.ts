@@ -62,7 +62,10 @@ export function escapeByteStr(s: string): string {
   return out + '"';
 }
 
-export function encodeLang(lang: LangSpec): EncodedLang {
+export function encodeLang(
+  lang: LangSpec,
+  extraEntryModes?: ReadonlySet<string>,
+): EncodedLang {
   const modeIdx = new Map<string, number>();
   lang.modes.forEach((m, i) => {
     if (modeIdx.has(m.name)) {
@@ -112,6 +115,43 @@ export function encodeLang(lang: LangSpec): EncodedLang {
           throw new Error(`${lang.name}: invalid table idx ${r.table}`);
         }
       }
+    }
+  }
+
+  if (lang.modes.length > 0) {
+    const reachable = new Set<string>([
+      lang.modes[0]!.name,
+      ...(extraEntryModes ?? []),
+    ]);
+    const queue = [...reachable];
+    const visit = (t: { readonly mode?: string; readonly retMode?: string } | undefined) => {
+      if (!t) return;
+      if (t.mode && !reachable.has(t.mode)) {
+        reachable.add(t.mode);
+        queue.push(t.mode);
+      }
+      if (t.retMode && !reachable.has(t.retMode)) {
+        reachable.add(t.retMode);
+        queue.push(t.retMode);
+      }
+    };
+    while (queue.length > 0) {
+      const m = lang.modes[modeIdx.get(queue.shift()!)!]!;
+      visit(m.newlineTrans as { readonly mode?: string; readonly retMode?: string } | undefined);
+      visit(m.defaultTrans as { readonly mode?: string; readonly retMode?: string } | undefined);
+      for (const r of m.rules) {
+        visit(r.trans as { readonly mode?: string; readonly retMode?: string } | undefined);
+        if (r.op === VMOp.Word) {
+          visit(r.kindTrans?.trans as { readonly mode?: string; readonly retMode?: string } | undefined);
+          for (const wt of r.wordTrans ?? []) {
+            visit(wt.trans as { readonly mode?: string; readonly retMode?: string } | undefined);
+          }
+        }
+      }
+    }
+    const dead = lang.modes.filter((m) => !reachable.has(m.name)).map((m) => m.name);
+    if (dead.length > 0) {
+      throw new Error(`${lang.name}: unreachable mode(s): ${dead.join(", ")}`);
     }
   }
 
@@ -639,10 +679,21 @@ export function encodeLang(lang: LangSpec): EncodedLang {
 }
 
 export function encodeAllLangs(langs: readonly LangSpec[]): EncodedLang[] {
+  const derivedEntries = new Map<string, Set<string>>();
+  for (const lang of langs) {
+    if (lang.baseLang && lang.entryMode) {
+      let set = derivedEntries.get(lang.baseLang);
+      if (!set) {
+        set = new Set<string>();
+        derivedEntries.set(lang.baseLang, set);
+      }
+      set.add(lang.entryMode);
+    }
+  }
   const byName = new Map<string, EncodedLang>();
   for (const lang of langs) {
     if (!lang.baseLang) {
-      byName.set(lang.name, encodeLang(lang));
+      byName.set(lang.name, encodeLang(lang, derivedEntries.get(lang.name)));
     }
   }
   const result: EncodedLang[] = [];

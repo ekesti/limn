@@ -313,6 +313,17 @@ describe("lowerLang + encodeLang integration", () => {
       ),
     ).toThrow(/not in the rule's word table/);
 
+    expect(() =>
+      encodeLang(
+        lowerLang(
+          defineLang({ name: "dead-mode", group: "data" }, (g) => {
+            g.mode("root").rules(lit("x", "kwd"));
+            g.mode("orphan").rules(lit("y", "kwd"));
+          }),
+        ),
+      ),
+    ).toThrow(/unreachable mode/);
+
     expect(inferFirstMask({ p: "lit", s: "" })).toBe("");
   });
 });

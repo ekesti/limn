@@ -161,19 +161,6 @@ export function stylesheetLang(opts: StylesheetLangOpts): SyntaxLang {
       ...extraHead,
     ];
 
-    const cssDblStr = g.interpString("cssDblStr", {
-      close: '"',
-      extraRules: [cssStrEsc],
-    });
-    const cssSglStr = g.interpString("cssSglStr", {
-      close: "'",
-      extraRules: [cssStrEsc],
-    });
-    const defaultStrings: readonly SyntaxRule[] = [
-      lit('"', "str", { trans: g.push(cssDblStr) }),
-      lit("'", "str", { trans: g.push(cssSglStr) }),
-    ];
-
     const stringRules = strings
       ? strings(g, (strRules) => [
           ...buildHead(strRules),
@@ -183,7 +170,20 @@ export function stylesheetLang(opts: StylesheetLangOpts): SyntaxLang {
           cssFuncCall,
           cssIdent({ table: CSS_CONSTS }),
         ])
-      : defaultStrings;
+      : (() => {
+          const cssDblStr = g.interpString("cssDblStr", {
+            close: '"',
+            extraRules: [cssStrEsc],
+          });
+          const cssSglStr = g.interpString("cssSglStr", {
+            close: "'",
+            extraRules: [cssStrEsc],
+          });
+          return [
+            lit('"', "str", { trans: g.push(cssDblStr) }),
+            lit("'", "str", { trans: g.push(cssSglStr) }),
+          ];
+        })();
 
     const sharedHead = buildHead(stringRules);
 
