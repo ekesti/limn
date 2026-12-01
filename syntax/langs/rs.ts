@@ -83,6 +83,7 @@ export default codeLang({
     constants: "true false None Some Ok Err",
     typeAfter: "struct enum trait type impl",
     typeAfterArrow: true,
+    funcAfter: "fn",
     bangMacros: true,
     genericCall: "<>",
   },
