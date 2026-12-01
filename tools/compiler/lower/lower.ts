@@ -685,7 +685,7 @@ function lowerMode(ctx: LowerCtx, mode: SyntaxModeDef): ModeDef {
   };
 }
 
-/** Lowers a declarative Frontend v2 `SyntaxLang` into Backend VM IR v2 `LangSpec`. */
+/** Lowers a declarative `SyntaxLang` into a VM IR `LangSpec`. */
 export function lowerLang(lang: SyntaxLang): LangSpec {
   const modeNames = new Set(lang.modes.map((m) => m.name));
   const ctx: LowerCtx = {

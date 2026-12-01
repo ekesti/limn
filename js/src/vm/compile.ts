@@ -60,7 +60,7 @@ import {
 import { scanVM } from "./scan.js";
 
 interface Reader {
-  readonly code: Uint8Array | readonly number[];
+  readonly code: Uint8Array;
   p: number;
 }
 
@@ -100,14 +100,9 @@ function compileVM(spec: VMSpec): CompiledVM {
   const strings = spec.strings ?? [];
   const stringsLower = strings.map((s) => s.toLowerCase());
   const masks = (spec.masks ?? []).map(makeMask);
-  const patCode =
-    spec.patCode === undefined
-      ? new Uint8Array(0)
-      : typeof spec.patCode === "string"
-        ? decodeBase64(spec.patCode)
-        : Uint8Array.from(spec.patCode);
+  const patCode = spec.patCode ? decodeBase64(spec.patCode) : EMPTY_MASK;
   const rd: Reader = {
-    code: typeof spec.code === "string" ? decodeBase64(spec.code) : spec.code,
+    code: decodeBase64(spec.code),
     p: 0,
   };
 

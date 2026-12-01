@@ -346,7 +346,7 @@ export interface LangSpec extends LangMeta {
   readonly modes: readonly ModeDef[];
 }
 
-/** Language-agnostic pattern micro-opcodes executed by VMOp.Pat (v2: unified masks, explicit capture slots). */
+/** Language-agnostic pattern micro-opcodes executed by VMOp.Pat. */
 export enum PatOp {
   Ret = 0,
   Lit = 1, // strIdx

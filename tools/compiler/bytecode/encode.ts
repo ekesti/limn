@@ -80,11 +80,6 @@ export function encodeLang(lang: LangSpec): EncodedLang {
         checkTrans(lang.name, modeIdx, r.kindTrans?.trans);
         if (r.wordTrans) {
           for (const wt of r.wordTrans) {
-            if (wt.word === "*") {
-              throw new Error(
-                `${lang.name}: use kindTrans instead of wordTrans "*"`,
-              );
-            }
             checkTrans(lang.name, modeIdx, wt.trans);
           }
         }

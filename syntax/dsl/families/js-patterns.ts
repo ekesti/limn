@@ -37,7 +37,7 @@ export const jsPropColonPat: Pattern = p.choice(
   "?:",
 );
 
-export const jsOptCallPat: Pattern = p.seq("?.", p.span(cs.ws), "(");
+const jsOptCallPat: Pattern = p.seq("?.", p.span(cs.ws), "(");
 
 const jsRetTypeAtom: Pattern = p.choice(
   p.seq("(", p.balanced("(", ")", { skip: jsBalancedSkip, requireClose: true })),

@@ -169,10 +169,10 @@ describe("FIRST-byte static analysis", () => {
 });
 
 describe("lowerLang + encodeLang integration", () => {
-  test("lowers all structural patterns and encodes to valid IR v2 bytecode", () => {
+  test("lowers all structural patterns and encodes to valid VM IR bytecode", () => {
     const kwds = words({ kwd: "if else", const: "true false" });
     const lang = defineLang(
-      { name: "full-v2-test", group: "scripting", extensions: ["v2t"] },
+      { name: "full-ir-test", group: "scripting", extensions: ["irt"] },
       (g) => {
         const root = g.mode("root");
         const afterDot = g.expect("afterDot", ident({ fallback: "prop", trans: g.pop() }));

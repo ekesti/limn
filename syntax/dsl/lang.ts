@@ -133,7 +133,7 @@ export interface SyntaxLangMeta extends LangMeta {
   readonly rustCfg?: string;
 }
 
-/** High-level declarative language specification lowered to Backend VM IR v2. */
+/** High-level declarative language specification lowered to VM IR. */
 export interface SyntaxLang extends SyntaxLangMeta {
   readonly baseLang?: string;
   readonly entryMode?: string;
@@ -326,7 +326,7 @@ export class GrammarBuilder {
   }
 }
 
-/** Defines a declarative v2 language grammar with typed mode handles. */
+/** Defines a declarative language grammar with typed mode handles. */
 export function defineLang(
   meta: SyntaxLangMeta,
   build: (g: GrammarBuilder) => void,

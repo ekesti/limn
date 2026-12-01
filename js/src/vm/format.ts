@@ -28,8 +28,8 @@ export interface VMSpec {
   readonly strings?: readonly string[];
   readonly masks?: readonly string[];
   readonly embeds?: ReadonlyArray<() => Grammar>;
-  readonly patCode?: string | readonly number[];
-  readonly code: string | readonly number[];
+  readonly patCode?: string;
+  readonly code: string;
 }
 
 export const OP_LIT = 0;
@@ -136,11 +136,10 @@ export const ACT_EMIT_SINGLE_BASE = 12;
 export const ACT_EMIT_TRANS_BASE = 29;
 export const ACT_DIRECT_BASE = 45;
 export const ACT_CHAIN_BASE = 160;
-export const MAX_EMIT_TRANS_SLOTS = 16;
 
 export const EMPTY_MASK = new Uint8Array(0);
 
-/** Decodes an IR v2 range-encoded mask string ([lo0, hi0, lo1, hi1, ...]) into a 256-byte lookup table. */
+/** Decodes a range-encoded mask string ([lo0, hi0, lo1, hi1, ...]) into a 256-byte lookup table. */
 export function makeMask(s: string): Uint8Array {
   const m = new Uint8Array(256);
   for (let i = 0; i + 1 < s.length; i += 2) {
@@ -295,7 +294,7 @@ export interface CompiledVM {
   readonly startMode: number;
 }
 
-export interface ExecResult {
+interface ExecResult {
   end: number;
   tr: VMTrans;
 }

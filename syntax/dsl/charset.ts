@@ -13,10 +13,7 @@ function toMask(input: CharSetInput): RangeMask {
   return typeof input === "string" ? rangeMaskFromBytes(input) : input.mask;
 }
 
-/**
- * Immutable 256-byte character set backed by a canonical sorted inclusive
- * byte-range mask. Replaces `CCBit`, `extraContBytes`, `stopBytes`, etc.
- */
+/** Immutable 256-byte character set backed by a canonical sorted inclusive byte-range mask. */
 export class CharSet {
   readonly mask: RangeMask;
 

@@ -25,7 +25,6 @@ export interface DetectFeat {
 }
 
 interface RawDetectModel {
-  readonly name: string;
   readonly languages: readonly string[];
   readonly bias: readonly number[];
   readonly features: ReadonlyArray<
@@ -78,7 +77,6 @@ if (rawModel.languages.length !== rawModel.bias.length) {
   throw new Error("tools/detect/model.json languages/bias length mismatch");
 }
 
-export const DETECT_MODEL_NAME = rawModel.name;
 export const DETECT_LANGS: readonly string[] = rawModel.languages;
 export const DETECT_BIAS: readonly number[] = rawModel.bias;
 
