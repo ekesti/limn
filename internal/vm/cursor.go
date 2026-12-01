@@ -37,79 +37,33 @@ func scanNestedComment(src string, pos int, open, close string) int {
 	return pos
 }
 
-func emitCommentWithTodo(src string, start, end int, e *limn.Emitter) {
+func emitSpanWithTable(src string, start, end int, baseKind limn.TokenKind, wt *wordTable, e *limn.Emitter) {
 	if start >= end {
 		return
 	}
 	cur := start
-	for i := start; i < end; i++ {
-		ch := src[i]
-		if ch < 'B' || ch > 'X' {
+	i := start
+	for i < end {
+		if !isIdentCont(src[i]) {
+			i++
 			continue
 		}
-		if i > start && isIdentCont(src[i-1]) {
-			continue
+		wStart := i
+		i++
+		for i < end && isIdentCont(src[i]) {
+			i++
 		}
-		var kwLen int
-		switch ch {
-		case 'T':
-			if i+4 <= end && src[i:i+4] == "TODO" {
-				kwLen = 4
+		if k := wt.lookup(src[wStart:i]); k != limn.Plain {
+			if wStart > cur {
+				e.Emit(cur, wStart, baseKind)
 			}
-		case 'F':
-			if i+5 <= end && src[i:i+5] == "FIXME" {
-				kwLen = 5
-			}
-		case 'B':
-			if i+3 <= end && src[i:i+3] == "BUG" {
-				kwLen = 3
-			}
-		case 'X':
-			if i+3 <= end && src[i:i+3] == "XXX" {
-				kwLen = 3
-			}
-		case 'H':
-			if i+4 <= end && src[i:i+4] == "HACK" {
-				kwLen = 4
-			}
+			e.Emit(wStart, i, k)
+			cur = i
 		}
-		if kwLen == 0 {
-			continue
-		}
-		after := i + kwLen
-		if after < end && isIdentCont(src[after]) {
-			continue
-		}
-		if i > cur {
-			e.Emit(cur, i, limn.Comment)
-		}
-		e.Emit(i, after, limn.Error)
-		cur = after
-		i = after - 1
 	}
 	if cur < end {
-		e.Emit(cur, end, limn.Comment)
+		e.Emit(cur, end, baseKind)
 	}
-}
-
-func scanNumSuffix(src string, pos int) int {
-	n := len(src)
-	if pos < n {
-		ch := src[pos]
-		if (ch == 'i' || ch == 'u') && pos+5 <= n && src[pos+1:pos+5] == "size" && (pos+5 == n || !isIdentCont(src[pos+5])) {
-			return pos + 5
-		}
-		if (ch == 'j' || ch == 'J' || ch == 'h') && (pos+1 == n || !isIdentCont(src[pos+1])) {
-			return pos + 1
-		}
-		if ch == 'n' || ch == 'i' || ch == 'u' || ch == 'f' || ch == 'l' || ch == 'L' {
-			pos++
-			for pos < n && isDigit(src[pos]) {
-				pos++
-			}
-		}
-	}
-	return pos
 }
 
 func scanNumber(src string, pos int) int {
@@ -122,19 +76,19 @@ func scanNumber(src string, pos int) int {
 			for i < n && (isHexDigit(src[i]) || src[i] == '_') {
 				i++
 			}
-			return scanNumSuffix(src, i)
+			return i
 		case 'b', 'B':
 			i += 2
 			for i < n && (src[i] == '0' || src[i] == '1' || src[i] == '_') {
 				i++
 			}
-			return scanNumSuffix(src, i)
+			return i
 		case 'o', 'O':
 			i += 2
 			for i < n && ((src[i] >= '0' && src[i] <= '7') || src[i] == '_') {
 				i++
 			}
-			return scanNumSuffix(src, i)
+			return i
 		}
 	}
 
@@ -168,7 +122,7 @@ func scanNumber(src string, pos int) int {
 		}
 	}
 
-	return scanNumSuffix(src, i)
+	return i
 }
 
 func scanEscape(src string, pos int) int {

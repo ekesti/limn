@@ -93,6 +93,7 @@ function allocSlot(st: PatLowerState, prefix: string): string {
 }
 
 function lowerBodyAction(
+  ctx: LowerCtx,
   a: string,
   b: string,
   action: BodyAction,
@@ -103,7 +104,7 @@ function lowerBodyAction(
       a,
       b,
       kind: action.emit,
-      todo: action.todo,
+      table: action.words !== undefined ? internTable(ctx, action.words) : undefined,
       trimRight: action.trimRight,
     };
   }
@@ -184,7 +185,7 @@ function lowerPatternNode(
         p: "token",
         body: lowerPatternNode(ctx, st, ast.inner),
         kind: ast.kind,
-        todo: ast.todo,
+        table: ast.words !== undefined ? internTable(ctx, ast.words) : undefined,
         trimRight: ast.trimRight,
       };
     case "classify": {
@@ -298,7 +299,7 @@ function lowerPatternNode(
           outerEndSlot: outerEnd,
         },
       ];
-      if (ast.body) items.push(lowerBodyAction(bodyStart, innerEnd, ast.body));
+      if (ast.body) items.push(lowerBodyAction(ctx, bodyStart, innerEnd, ast.body));
       if (ast.closeKind) {
         items.push({ p: "emit", a: innerEnd, b: outerEnd, kind: ast.closeKind });
       }
@@ -328,7 +329,7 @@ function lowerPatternNode(
             consumeClose: ast.consumeClose,
             endSlot: end,
           },
-          lowerBodyAction(start, end, ast.body),
+          lowerBodyAction(ctx, start, end, ast.body),
         ],
       };
     }
@@ -417,7 +418,7 @@ function lowerPatternNode(
           p: "embed",
           a: bodyStart,
           b: bodyEnd,
-          firstWordSlots: [langStart, langEnd],
+          captureSlots: [langStart, langEnd],
         },
         { p: "emit", a: bodyEnd, b: closeEnd, kind: ast.fenceKind },
       );
@@ -488,6 +489,7 @@ function lowerPatternNode(
       return { p: "seq", items };
     }
     case "indentBlock": {
+      const blockStart = allocSlot(st, "blkHdr");
       const idStart = allocSlot(st, "idStart");
       const idEnd = allocSlot(st, "idEnd");
       const bodyStart = allocSlot(st, "blkStart");
@@ -498,7 +500,7 @@ function lowerPatternNode(
       const loweredHeader = lowerPatternNode(ctx, st, ast.header);
       st.tags.delete(ast.indentTag);
 
-      const items: PatNode[] = [];
+      const items: PatNode[] = [{ p: "mark", slot: blockStart }];
       if (entry.bound) {
         items.push({ p: "mark", slot: idStart }, { p: "mark", slot: idEnd });
       }
@@ -506,8 +508,10 @@ function lowerPatternNode(
         loweredHeader,
         {
           p: "scanIndentBlock",
+          blockStartSlot: blockStart,
           indentA: entry.bound ? idStart : undefined,
           indentB: entry.bound ? idEnd : undefined,
+          prefixByte: ast.prefixByte.length > 0 ? ast.prefixByte.charCodeAt(0) & 0xff : 0,
           bodyStartSlot: bodyStart,
           bodyEndSlot: bodyEnd,
         },
@@ -583,6 +587,9 @@ function lowerRule(ctx: LowerCtx, modeName: string, rule: SyntaxRule): RuleDef {
           consume: c.consume,
         };
       });
+      const loweredKindTrans = rule.kindTrans
+        ? lowerTrans(ctx, rule.kindTrans.trans)
+        : undefined;
       return {
         ...common,
         op: VMOp.Word,
@@ -592,7 +599,9 @@ function lowerRule(ctx: LowerCtx, modeName: string, rule: SyntaxRule): RuleDef {
         requireTableHit: rule.requireTableHit,
         callParenSpaces: rule.callParen,
         fallbackKind: rule.fallback,
-        kwdTrans: lowerTrans(ctx, rule.kwdTrans),
+        kindTrans: loweredKindTrans
+          ? { kind: rule.kindTrans!.kind, trans: loweredKindTrans }
+          : undefined,
         wordTrans: rule.wordTrans?.map((wt) => ({
           word: wt.word,
           trans: lowerTrans(ctx, wt.trans),
@@ -601,12 +610,23 @@ function lowerRule(ctx: LowerCtx, modeName: string, rule: SyntaxRule): RuleDef {
       };
     }
 
-    case "number":
+    case "number": {
+      let suffix: { readonly guardMask: ReturnType<typeof inferFirstMask>; readonly node: PatNode } | undefined;
+      if (rule.suffix !== undefined) {
+        const node = lowerPattern(ctx, rule.suffix);
+        const guardMask = inferFirstMask(node);
+        if (guardMask.length === 0) {
+          throw new Error(`${ctx.langName}: number suffix has empty FIRST mask`);
+        }
+        suffix = { guardMask, node };
+      }
       return {
         ...common,
         op: VMOp.Number,
         dotLeading: rule.dotLeading,
+        suffix,
       };
+    }
 
     case "string":
       return {
@@ -630,7 +650,7 @@ function lowerRule(ctx: LowerCtx, modeName: string, rule: SyntaxRule): RuleDef {
         open: rule.open,
         close: rule.close,
         nested: rule.nested,
-        emitTodo: rule.todo,
+        table: rule.words !== undefined ? internTable(ctx, rule.words) : undefined,
       };
 
     case "pat": {

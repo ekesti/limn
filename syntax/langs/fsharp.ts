@@ -38,6 +38,7 @@ export default codeLang({
     { quote: '"', triple: true, multiline: true, escape: "none" },
     { quote: '"', multiline: true, escape: "backslash" },
   ],
+  numberSuffix: p.choice("uy", "us", "ul", "UL", "lf", p.char(cs.of("uyslLIfFmM"))),
   rules: [
     // Double-backtick identifiers (``my func``)
     rule(

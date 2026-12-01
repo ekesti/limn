@@ -70,6 +70,7 @@ function buildSlotAlloc(root: PatNode): SlotAlloc {
         if (node.closeEndSlot !== undefined) write(node.closeEndSlot);
         break;
       case "scanIndentBlock":
+        reads.add(node.blockStartSlot);
         if (node.indentA !== undefined) reads.add(node.indentA);
         if (node.indentB !== undefined) reads.add(node.indentB);
         write(node.bodyStartSlot);
@@ -88,9 +89,9 @@ function buildSlotAlloc(root: PatNode): SlotAlloc {
       case "embed":
         reads.add(node.a);
         reads.add(node.b);
-        if (node.firstWordSlots) {
-          reads.add(node.firstWordSlots[0]);
-          reads.add(node.firstWordSlots[1]);
+        if (node.captureSlots) {
+          reads.add(node.captureSlots[0]);
+          reads.add(node.captureSlots[1]);
         }
         break;
     }
@@ -233,7 +234,7 @@ function emitNode(
       break;
     case "emit": {
       let flags = 0;
-      if (node.todo) flags |= 1;
+      if (node.table !== undefined) flags |= 1;
       if (node.trimRight) flags |= 2;
       buf.push(
         PatOp.Emit,
@@ -242,6 +243,7 @@ function emitNode(
         TOKEN_KIND_ID[node.kind],
         flags,
       );
+      if (node.table !== undefined) buf.push(node.table);
       break;
     }
     case "token": {
@@ -251,9 +253,10 @@ function emitNode(
       emitNode(node.body, ctx, alloc, skipOffsets);
       buf.push(PatOp.Mark, s1);
       let flags = 0;
-      if (node.todo) flags |= 1;
+      if (node.table !== undefined) flags |= 1;
       if (node.trimRight) flags |= 2;
       buf.push(PatOp.Emit, s0, s1, TOKEN_KIND_ID[node.kind], flags);
+      if (node.table !== undefined) buf.push(node.table);
       alloc.tempDepth -= 2;
       break;
     }
@@ -292,14 +295,14 @@ function emitNode(
           ctx.strIdx(node.lookup),
           0,
         );
-      } else if (node.firstWordSlots) {
+      } else if (node.captureSlots) {
         buf.push(
           PatOp.Embed,
           getSlot(alloc, node.a),
           getSlot(alloc, node.b),
           2,
-          getSlot(alloc, node.firstWordSlots[0]),
-          getSlot(alloc, node.firstWordSlots[1]),
+          getSlot(alloc, node.captureSlots[0]),
+          getSlot(alloc, node.captureSlots[1]),
         );
       }
       break;
@@ -430,8 +433,10 @@ function emitNode(
       const idB = node.indentB !== undefined ? getSlot(alloc, node.indentB) : 0xff;
       buf.push(
         PatOp.ScanIndentBlock,
+        getSlot(alloc, node.blockStartSlot),
         idA,
         idB,
+        node.prefixByte,
         getSlot(alloc, node.bodyStartSlot),
         getSlot(alloc, node.bodyEndSlot),
       );

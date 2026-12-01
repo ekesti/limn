@@ -1,13 +1,13 @@
 use super::scan::scan_vm;
 use super::{
-    ACT_IDENT_FAST, ACT_IDENT_SIMPLE, CF_BLOCK, CompiledMode, CompiledVM, FastIdentInfo,
-    FastLitGuard, FastQuotedInfo, FastSingleLit, HDR_PREV_MASK, HDR_TRANS, LF_HAS_NEXT_MASK,
-    MF_HAS_DEFAULT_KIND, MF_HAS_DEFAULT_TRANS, MF_HAS_FAST_IDENT, MF_HAS_FAST_QUOTED,
-    MF_HAS_IDENT_GUARD, MF_HAS_LIT_GUARD, MF_HAS_NEWLINE_TRANS, MF_HAS_NUM_TRANS, OP_COMMENT,
-    OP_LIT, OP_NUMBER, OP_PAT, OP_QUOTED, OP_WORD, QF_ESC_MASK, QF_HAS_PREFIX, QF_MULTILINE,
-    TR_POP_RECONSUME, TR_PUSH, TR_PUSH_RET, TR_STAY, VMRule, VMSpec, VMTrans, VMWordCheck,
-    VMWordTrans, WF_CALL_PAREN, WF_HAS_FALLBACK, WF_HAS_KWD_TRANS, WF_HAS_WORD_TRANS, has_bit,
-    make_bit_mask, token_kind, wt_tag,
+    ACT_IDENT_FAST, ACT_IDENT_SIMPLE, CF_BLOCK, CF_HAS_TABLE, CompiledMode, CompiledVM,
+    FastIdentInfo, FastLitGuard, FastQuotedInfo, FastSingleLit, HDR_PREV_MASK, HDR_TRANS,
+    LF_HAS_NEXT_MASK, MF_HAS_DEFAULT_KIND, MF_HAS_DEFAULT_TRANS, MF_HAS_FAST_IDENT,
+    MF_HAS_FAST_NUM, MF_HAS_FAST_QUOTED, MF_HAS_IDENT_GUARD, MF_HAS_LIT_GUARD,
+    MF_HAS_NEWLINE_TRANS, NF_HAS_SUFFIX, OP_COMMENT, OP_LIT, OP_NUMBER, OP_PAT, OP_QUOTED, OP_WORD,
+    QF_ESC_MASK, QF_HAS_PREFIX, QF_MULTILINE, TR_POP_RECONSUME, TR_PUSH, TR_PUSH_RET, TR_STAY,
+    VMRule, VMSpec, VMTrans, VMWordCheck, VMWordTrans, WF_CALL_PAREN, WF_HAS_FALLBACK,
+    WF_HAS_KIND_TRANS, WF_HAS_WORD_TRANS, has_bit, make_bit_mask, token_kind, wt_tag,
 };
 use crate::wordtable::{WordGroup, WordTable};
 use crate::{Grammar, TokenKind};
@@ -119,8 +119,10 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
                 if r.sub8 & WF_HAS_WORD_TRANS != 0 {
                     r.word_trans = read_word_trans(code, &mut p, spec.strings);
                 }
-                if r.sub8 & WF_HAS_KWD_TRANS != 0 {
-                    r.kwd_trans = read_trans(code, &mut p);
+                if r.sub8 & WF_HAS_KIND_TRANS != 0 {
+                    r.kind_trans_kind = token_kind(code[p]);
+                    p += 1;
+                    r.kind_trans = read_trans(code, &mut p);
                 }
                 r.n_checks = (r.sub8 >> 6) & 3;
                 for ci in 0..r.n_checks as usize {
@@ -145,6 +147,11 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
             OP_NUMBER => {
                 r.sub8 = code[p];
                 p += 1;
+                if r.sub8 & NF_HAS_SUFFIX != 0 {
+                    r.next_mask = masks[code[p] as usize];
+                    r.pat_off = u16::from_le_bytes([code[p + 1], code[p + 2]]);
+                    p += 3;
+                }
             }
             OP_QUOTED => {
                 r.quote_byte = code[p];
@@ -159,6 +166,10 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
             OP_COMMENT => {
                 r.sub8 = code[p];
                 p += 1;
+                if r.sub8 & CF_HAS_TABLE != 0 {
+                    r.table_idx = code[p] as i8;
+                    p += 1;
+                }
                 if r.sub8 & CF_BLOCK != 0 {
                     r.open = spec.strings[code[p] as usize].as_bytes();
                     r.close_str = spec.strings[code[p + 1] as usize].as_bytes();
@@ -225,7 +236,7 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
             let simple = r.n_checks == 0
                 && r.fallback_kind == TokenKind::Plain
                 && r.trans.op == TR_STAY
-                && r.kwd_trans.op == TR_STAY
+                && r.kind_trans.op == TR_STAY
                 && non_table_word_trans.is_empty();
             m.fast_ident = FastIdentInfo {
                 cont,
@@ -239,7 +250,8 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
                 word_trans: r.word_trans.clone(),
                 non_table_wt_mask,
                 non_table_word_trans,
-                kwd_trans: r.kwd_trans,
+                kind_trans_kind: r.kind_trans_kind,
+                kind_trans: r.kind_trans,
                 trans: r.trans,
             };
         }
@@ -295,8 +307,18 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
                 };
             }
         }
-        if mflags & MF_HAS_NUM_TRANS != 0 {
-            m.num_trans = read_trans(code, &mut p);
+        if mflags & MF_HAS_FAST_NUM != 0 {
+            let nflags = code[p];
+            p += 1;
+            if nflags & 1 != 0 {
+                m.num_trans = read_trans(code, &mut p);
+            }
+            if nflags & 2 != 0 {
+                m.num_has_suffix = true;
+                m.num_suffix_guard = masks[code[p] as usize];
+                m.num_suffix_pat = u16::from_le_bytes([code[p + 1], code[p + 2]]);
+                p += 3;
+            }
         }
 
         let sl_cnt = code[p] as usize;

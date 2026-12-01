@@ -1,4 +1,4 @@
-import { cs, defineLang, p, rule, words } from "../dsl/index.ts";
+import { COMMENT_TODO_WORDS, cs, defineLang, p, rule, words } from "../dsl/index.ts";
 
 const bashCmds = words({ foldCase: true, kwd: "run cmd entrypoint" });
 const argCmds = words({
@@ -28,7 +28,7 @@ export default defineLang(
           p.notLook("\n"),
           p.span(cs.ws),
           p.choice(
-            p.seq("#", p.span(cs.not("\n"))).emit("cmnt", { todo: true }),
+            p.seq("#", p.span(cs.not("\n"))).emit("cmnt", { words: COMMENT_TODO_WORDS }),
             p.seq(
               p.seq(p.litFold("from"), p.notLook(p.char(cs.identCont))).emit("kwd"),
               p.span(cs.ws),
@@ -58,7 +58,7 @@ export default defineLang(
                     ),
                   ),
                   p.span(cs.ws),
-                  p.opt(p.seq("#", p.span(cs.not("\n"))).emit("cmnt", { todo: true })),
+                  p.opt(p.seq("#", p.span(cs.not("\n"))).emit("cmnt", { words: COMMENT_TODO_WORDS })),
                   restOfContLine,
                 ),
                 restOfContLine.embed("bash-args"),

@@ -1,5 +1,6 @@
 import {
   bytesFromRangeMask,
+  type NumSuffixDef,
   type PatNode,
   type RangeMask,
   rangeMaskFromSet,
@@ -345,6 +346,7 @@ export interface CompiledModeIR {
   readonly newlineTrans: number[];
   readonly defaultTrans: number[];
   readonly numTrans: number[];
+  readonly numSuffix: NumSuffixDef | undefined;
   readonly fastIdentIdx: number;
   readonly identGuardMask: RangeMask | undefined;
   readonly guardEntries: Array<readonly [byte: number, chainIdx: number]>;

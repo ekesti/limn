@@ -62,9 +62,9 @@ After lowering, a `LangSpec` consists of word tables, a deduplicated and pruned 
 | --- | --- | --- |
 | `Lit` | Fixed literal match | Optional case-folding, trailing-whitespace check, and next-byte mask |
 | `Word` | Identifier, key, or bareword scan | Uses a single unified `contMask`, `WordTable`, optional call-paren detection, `wordTrans`, and up to 3 unified `checks` (`BeforeTable`, `OnTableHit`, `OnFallback`, optional `consume`) with auto-inferred 1-byte guard masks |
-| `Number` | Standard numeric literal scan | Optional dot-leading floats |
+| `Number` | Standard numeric literal scan | Optional dot-leading floats and language-defined `suffix` pattern with auto-inferred 1-byte guard mask |
 | `Quoted` | Delimited strings and chars | Orthogonal 2-bit `escapeMode` (`0=None`, `1=BackslashSkip`, `2=Backslash`, `3=Doubled`), plus `multiline`, `triple`, and `prefix`/`prefixFold` |
-| `Comment` | Line and block comments | Optional nested balancing and `TODO`/`FIXME` highlighting |
+| `Comment` | Line and block comments | Optional nested balancing and word-table highlighting inside comments |
 | `Pat` | Language-agnostic PEG pattern | Backtracking micro-VM (`PatOp`) for multi-part spans, structured literals, dynamic embeds, regexes, escapes, variable-length delimiters, balanced blocks, heredocs, indented blocks, and fenced blocks |
 
 Every rule header supports `AtLineStart`, a unified `PrevMask` (with optional `PrevInvert` flag replacing separate `prevNot` and `boundary` checks), and an optional mode transition.

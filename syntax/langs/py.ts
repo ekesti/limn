@@ -1,4 +1,4 @@
-import { codeLang, type CodeStringSpec, lit, sigilIdent } from "../dsl/index.ts";
+import { codeLang, type CodeStringSpec, cs, lit, p, sigilIdent } from "../dsl/index.ts";
 
 function pyStrings(
   prefix: CodeStringSpec["prefix"],
@@ -37,4 +37,5 @@ export default codeLang({
     ...pyStrings({ text: ["b", "u"], fold: true }, "backslash"),
     ...pyStrings(undefined, "backslash"),
   ],
+  numberSuffix: p.char(cs.of("jJ")),
 });

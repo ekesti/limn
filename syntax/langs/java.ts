@@ -1,4 +1,4 @@
-import { codeLang, cs, hexFloat } from "../dsl/index.ts";
+import { codeLang, cs, hexFloat, p } from "../dsl/index.ts";
 
 export default codeLang({
   name: "java",
@@ -21,5 +21,6 @@ export default codeLang({
     { quote: '"', escape: "backslash" },
     { quote: "'", escape: "backslash" },
   ],
+  numberSuffix: p.char(cs.of("lLfFdD")),
   sigils: { prefixes: "@" },
 });

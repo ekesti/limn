@@ -1,4 +1,4 @@
-import { codeLang, string } from "../dsl/index.ts";
+import { codeLang, p, string } from "../dsl/index.ts";
 
 const ktInterp = { open: "${", bareDollar: true } as const;
 
@@ -24,5 +24,6 @@ export default codeLang({
     { quote: '"', escape: "backslash", interp: ktInterp },
     { quote: "'", escape: "backslash" },
   ],
+  numberSuffix: p.choice("uL", "UL", "u", "U", "L", "f", "F"),
   sigils: { prefixes: "@" },
 });

@@ -74,6 +74,7 @@ pub(crate) fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 ))]
 mod vm_scan {
     use super::find_bytes;
+    use crate::wordtable::WordTable;
     use crate::{Emitter, TokenKind};
 
     /// Scans a nested block comment starting at `pos` after the opening `open`
@@ -100,10 +101,16 @@ mod vm_scan {
         pos
     }
 
-    /// Emits a comment span `[start, end)` while highlighting standalone
-    /// `TODO`, `FIXME`, `BUG`, `XXX`, and `HACK` markers as
-    /// [`TokenKind::Error`].
-    pub(crate) fn emit_comment_with_todo(src: &str, start: usize, end: usize, e: &mut Emitter<'_>) {
+    /// Emits `[start, end)` as `base_kind`, highlighting standalone words
+    /// matched by `wt`.
+    pub(crate) fn emit_span_with_table(
+        src: &str,
+        start: usize,
+        end: usize,
+        base_kind: TokenKind,
+        wt: &WordTable,
+        e: &mut Emitter<'_>,
+    ) {
         if start >= end {
             return;
         }
@@ -111,37 +118,26 @@ mod vm_scan {
         let mut cur = start;
         let mut i = start;
         while i < end {
-            let ch = bytes[i];
-            if !(b'B'..=b'X').contains(&ch) || (i > start && is_ident_cont(bytes[i - 1])) {
+            if !is_ident_cont(bytes[i]) {
                 i += 1;
                 continue;
             }
-            let kw_len = match ch {
-                b'T' if i + 4 <= end && &bytes[i..i + 4] == b"TODO" => 4,
-                b'F' if i + 5 <= end && &bytes[i..i + 5] == b"FIXME" => 5,
-                b'B' if i + 3 <= end && &bytes[i..i + 3] == b"BUG" => 3,
-                b'X' if i + 3 <= end && &bytes[i..i + 3] == b"XXX" => 3,
-                b'H' if i + 4 <= end && &bytes[i..i + 4] == b"HACK" => 4,
-                _ => 0,
-            };
-            if kw_len == 0 {
+            let w_start = i;
+            i += 1;
+            while i < end && is_ident_cont(bytes[i]) {
                 i += 1;
-                continue;
             }
-            let after = i + kw_len;
-            if after < end && is_ident_cont(bytes[after]) {
-                i += 1;
-                continue;
+            let k = wt.lookup_bytes(&bytes[w_start..i]);
+            if k != TokenKind::Plain {
+                if w_start > cur {
+                    e.emit(cur, w_start, base_kind);
+                }
+                e.emit(w_start, i, k);
+                cur = i;
             }
-            if i > cur {
-                e.emit(cur, i, TokenKind::Comment);
-            }
-            e.emit(i, after, TokenKind::Error);
-            cur = after;
-            i = after;
         }
         if cur < end {
-            e.emit(cur, end, TokenKind::Comment);
+            e.emit(cur, end, base_kind);
         }
     }
 
@@ -163,8 +159,7 @@ mod vm_scan {
     }
 
     /// Scans a numeric literal (decimal, `0x`/`0b`/`0o`, leading-dot float,
-    /// exponent, suffix) starting at `pos`, stopping before a `".."` range
-    /// operator.
+    /// exponent) starting at `pos`, stopping before a `".."` range operator.
     #[must_use]
     pub(crate) fn scan_number(src: &str, pos: usize) -> usize {
         let bytes = src.as_bytes();
@@ -177,21 +172,21 @@ mod vm_scan {
                     while i < n && (is_hex_digit(bytes[i]) || bytes[i] == b'_') {
                         i += 1;
                     }
-                    return scan_num_suffix(bytes, i);
+                    return i;
                 }
                 b'b' | b'B' => {
                     i += 2;
                     while i < n && matches!(bytes[i], b'0' | b'1' | b'_') {
                         i += 1;
                     }
-                    return scan_num_suffix(bytes, i);
+                    return i;
                 }
                 b'o' | b'O' => {
                     i += 2;
                     while i < n && ((b'0'..=b'7').contains(&bytes[i]) || bytes[i] == b'_') {
                         i += 1;
                     }
-                    return scan_num_suffix(bytes, i);
+                    return i;
                 }
                 _ => {}
             }
@@ -227,35 +222,7 @@ mod vm_scan {
             }
         }
 
-        scan_num_suffix(bytes, i)
-    }
-
-    const fn scan_num_suffix(bytes: &[u8], mut pos: usize) -> usize {
-        let n = bytes.len();
-        if pos < n {
-            let ch = bytes[pos];
-            if matches!(ch, b'i' | b'u')
-                && pos + 5 <= n
-                && bytes[pos + 1] == b's'
-                && bytes[pos + 2] == b'i'
-                && bytes[pos + 3] == b'z'
-                && bytes[pos + 4] == b'e'
-                && (pos + 5 == n || !is_ident_cont(bytes[pos + 5]))
-            {
-                return pos + 5;
-            }
-            if matches!(ch, b'j' | b'J' | b'h') && (pos + 1 == n || !is_ident_cont(bytes[pos + 1]))
-            {
-                return pos + 1;
-            }
-            if matches!(ch, b'n' | b'i' | b'u' | b'f' | b'l' | b'L') {
-                pos += 1;
-                while pos < n && is_digit(bytes[pos]) {
-                    pos += 1;
-                }
-            }
-        }
-        pos
+        i
     }
 
     /// Scans a backslash escape sequence starting at `'\\'` in `src[pos..]`.

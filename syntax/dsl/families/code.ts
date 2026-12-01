@@ -25,6 +25,7 @@ import {
   blockCommentSkip,
   lineCommentSkip,
   p,
+  type PatInput,
   type Pattern,
   quotedSkip,
 } from "../pattern.ts";
@@ -81,6 +82,7 @@ export interface CodeLangInput extends SyntaxLangMeta {
     readonly nested?: boolean;
   };
   readonly strings?: readonly CodeStringSpec[];
+  readonly numberSuffix?: PatInput;
   readonly sigils?: {
     readonly prefixes: string;
     readonly cont?: CharSet;
@@ -308,7 +310,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         },
       };
 
-      const rules: SyntaxRule[] = [number({ dotLeading: true })];
+      const rules: SyntaxRule[] = [number({ dotLeading: true, suffix: spec.numberSuffix })];
 
       if (spec.rules) {
         const extra = typeof spec.rules === "function" ? spec.rules(g, ctx) : spec.rules;
@@ -433,7 +435,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
           wordTrans: wordTrans.length > 0 ? wordTrans : undefined,
           fallback: "plain",
         }),
-        number(),
+        number({ suffix: spec.numberSuffix }),
         lit(CODE_PUNCT, "punct"),
         lit(CODE_OPER, "oper"),
       );

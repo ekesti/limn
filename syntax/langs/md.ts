@@ -30,7 +30,7 @@ export default defineLang(
         afterFence:
           ch === "`" ? p.notLook(p.seq(p.span(cs.not("\n`")), "`")) : undefined,
         info: (lang) =>
-          p.seq(p.span(cs.ws), lang(p.span(cs.not(" \t,\n{"))), p.span(cs.not("\n"))),
+          p.seq(p.span(cs.ws), lang(p.span(cs.not(" \t,\r\n{"))), p.span(cs.not("\n"))),
         infoKind: "type",
         maxLead: 3,
         fenceKind: "kwd",

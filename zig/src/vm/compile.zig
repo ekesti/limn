@@ -21,6 +21,7 @@ const WordTable = fmt.WordTable;
 const act_ident_fast = fmt.act_ident_fast;
 const act_ident_simple = fmt.act_ident_simple;
 const cf_block = fmt.cf_block;
+const cf_has_table = fmt.cf_has_table;
 const hasBit = fmt.hasBit;
 const hdr_prev_mask = fmt.hdr_prev_mask;
 const hdr_trans = fmt.hdr_trans;
@@ -33,7 +34,8 @@ const mf_has_fast_quoted = fmt.mf_has_fast_quoted;
 const mf_has_ident_guard = fmt.mf_has_ident_guard;
 const mf_has_lit_guard = fmt.mf_has_lit_guard;
 const mf_has_newline_trans = fmt.mf_has_newline_trans;
-const mf_has_num_trans = fmt.mf_has_num_trans;
+const mf_has_fast_num = fmt.mf_has_fast_num;
+const nf_has_suffix = fmt.nf_has_suffix;
 const op_comment = fmt.op_comment;
 const op_lit = fmt.op_lit;
 const op_number = fmt.op_number;
@@ -51,7 +53,7 @@ const tr_push_ret = fmt.tr_push_ret;
 const tr_stay = fmt.tr_stay;
 const wf_call_paren = fmt.wf_call_paren;
 const wf_has_fallback = fmt.wf_has_fallback;
-const wf_has_kwd_trans = fmt.wf_has_kwd_trans;
+const wf_has_kind_trans = fmt.wf_has_kind_trans;
 const wf_has_word_trans = fmt.wf_has_word_trans;
 
 fn readTrans(comptime code: []const u8, comptime p: *usize) VMTrans {
@@ -163,8 +165,10 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                     if ((r.sub8 & wf_has_word_trans) != 0) {
                         r.word_trans = readWordTrans(code, &p, spec.strings);
                     }
-                    if ((r.sub8 & wf_has_kwd_trans) != 0) {
-                        r.kwd_trans = readTrans(code, &p);
+                    if ((r.sub8 & wf_has_kind_trans) != 0) {
+                        r.kind_trans_kind = @fromBackingInt(@intCast(code[p]));
+                        p += 1;
+                        r.kind_trans = readTrans(code, &p);
                     }
                     const n_checks: usize = r.sub8 >> 6;
                     r.n_checks = @intCast(n_checks);
@@ -187,6 +191,11 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                 op_number => {
                     r.sub8 = code[p];
                     p += 1;
+                    if ((r.sub8 & nf_has_suffix) != 0) {
+                        r.next_mask = final_masks[code[p]];
+                        r.pat_off = @as(u16, code[p + 1]) | (@as(u16, code[p + 2]) << 8);
+                        p += 3;
+                    }
                 },
                 op_quoted => {
                     r.quote_byte = code[p];
@@ -201,6 +210,10 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                 op_comment => {
                     r.sub8 = code[p];
                     p += 1;
+                    if ((r.sub8 & cf_has_table) != 0) {
+                        r.table_idx = @intCast(code[p]);
+                        p += 1;
+                    }
                     if ((r.sub8 & cf_block) != 0) {
                         r.open = spec.strings[code[p]];
                         r.close_str = spec.strings[code[p + 1]];
@@ -263,7 +276,7 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                 const simple = r.n_checks == 0 and
                     r.fallback_kind == .plain and
                     r.trans.op == tr_stay and
-                    r.kwd_trans.op == tr_stay and
+                    r.kind_trans.op == tr_stay and
                     non_table_wt.len == 0;
                 m.fast_ident = FastIdentInfo{
                     .cont = cont,
@@ -277,7 +290,8 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                     .word_trans = r.word_trans,
                     .non_table_wt_mask = non_table_wt_mask,
                     .non_table_word_trans = non_table_wt,
-                    .kwd_trans = r.kwd_trans,
+                    .kind_trans_kind = r.kind_trans_kind,
+                    .kind_trans = r.kind_trans,
                     .trans = r.trans,
                 };
             }
@@ -336,8 +350,18 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                     };
                 }
             }
-            if ((mflags & mf_has_num_trans) != 0) {
-                m.num_trans = readTrans(code, &p);
+            if ((mflags & mf_has_fast_num) != 0) {
+                const nflags = code[p];
+                p += 1;
+                if ((nflags & 1) != 0) {
+                    m.num_trans = readTrans(code, &p);
+                }
+                if ((nflags & 2) != 0) {
+                    m.num_has_suffix = true;
+                    m.num_suffix_guard = final_masks[code[p]];
+                    m.num_suffix_pat = @as(u16, code[p + 1]) | (@as(u16, code[p + 2]) << 8);
+                    p += 3;
+                }
             }
 
             const sl_cnt: usize = code[p];

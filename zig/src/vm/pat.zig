@@ -38,7 +38,7 @@ const pat_op_until = fmt.pat_op_until;
 const skipUTF8Char = fmt.skipUTF8Char;
 
 const act_flag_embed: u8 = 1 << 0;
-const act_flag_todo: u8 = 1 << 1;
+const act_flag_word_table: u8 = 1 << 1;
 
 pub const PatAction = struct {
     a: u32 = 0,
@@ -101,14 +101,6 @@ fn findUntil(
     return null;
 }
 
-fn firstWord(s: []const u8) []const u8 {
-    var i: usize = 0;
-    while (i < s.len and (s[i] == ' ' or s[i] == '\t')) i += 1;
-    const start = i;
-    while (i < s.len and !isWordSpace(s[i])) i += 1;
-    return s[start..i];
-}
-
 inline fn trimRightHSpace(src: []const u8, a: usize, b_in: usize) usize {
     var b = b_in;
     while (b > a and (src[b - 1] == ' ' or src[b - 1] == '\t' or src[b - 1] == '\r')) b -= 1;
@@ -166,7 +158,7 @@ pub fn runPat(
                                         em.embed(src, a, b, g, .plain);
                                     },
                                     2 => {
-                                        const lang = firstWord(src[marks[act.arg1]..marks[act.arg2]]);
+                                        const lang = src[marks[act.arg1]..marks[act.arg2]];
                                         if (lang.len > 0) {
                                             em.embed(src, a, b, em.lookup(lang), .plain);
                                         } else {
@@ -175,8 +167,8 @@ pub fn runPat(
                                     },
                                     else => {},
                                 }
-                            } else if ((act.flags & act_flag_todo) != 0) {
-                                cursor.emitCommentWithTodo(src, a, b, em);
+                            } else if ((act.flags & act_flag_word_table) != 0) {
+                                cursor.emitSpanWithTable(src, a, b, act.kind, &cm.tables[act.arg1], em);
                             } else if (act.kind != .plain) {
                                 em.emit(a, b, act.kind);
                             }
@@ -309,6 +301,11 @@ pub fn runPat(
                 const kind: TokenKind = @fromBackingInt(@intCast(code[pc + 2]));
                 const flags = code[pc + 3];
                 pc += 4;
+                var t_idx: u8 = 0;
+                if ((flags & 1) != 0) {
+                    t_idx = code[pc];
+                    pc += 1;
+                }
                 if ((flags & 2) != 0) {
                     b = trimRightHSpace(src, a, b);
                     if (b <= a) failed = true;
@@ -320,7 +317,8 @@ pub fn runPat(
                                 .a = @intCast(a),
                                 .b = @intCast(b),
                                 .kind = kind,
-                                .flags = if ((flags & 1) != 0) act_flag_todo else 0,
+                                .arg1 = t_idx,
+                                .flags = if ((flags & 1) != 0) act_flag_word_table else 0,
                             };
                             n_acts += 1;
                         }
@@ -593,11 +591,13 @@ pub fn runPat(
             },
 
             pat_op_scan_indent_block => {
-                const id_a = code[pc];
-                const id_b = code[pc + 1];
-                const start_slot = code[pc + 2];
-                const end_slot = code[pc + 3];
-                pc += 4;
+                const block_start = marks[code[pc]];
+                const id_a = code[pc + 1];
+                const id_b = code[pc + 2];
+                const prefix_b = code[pc + 3];
+                const start_slot = code[pc + 4];
+                const end_slot = code[pc + 5];
+                pc += 6;
                 var hdr_end = cur;
                 if (hdr_end > 0 and src[hdr_end - 1] == '\n') hdr_end -= 1;
                 var hdr_start = hdr_end;
@@ -606,16 +606,18 @@ pub fn runPat(
                 while (hdr_start + parent_indent < hdr_end and src[hdr_start + parent_indent] == ' ') {
                     parent_indent += 1;
                 }
-                while (hdr_start + parent_indent + 1 < hdr_end and
-                    src[hdr_start + parent_indent] == '-' and
-                    src[hdr_start + parent_indent + 1] == ' ')
-                {
-                    var q = hdr_start + parent_indent + 1;
-                    while (q < hdr_end and src[q] == ' ') q += 1;
-                    if (q < hdr_end and src[q] != '|' and src[q] != '>') {
-                        parent_indent = q - hdr_start;
-                    } else {
-                        break;
+                if (prefix_b != 0) {
+                    while (hdr_start + parent_indent + 1 < block_start and
+                        src[hdr_start + parent_indent] == prefix_b and
+                        src[hdr_start + parent_indent + 1] == ' ')
+                    {
+                        var q = hdr_start + parent_indent + 1;
+                        while (q < block_start and src[q] == ' ') q += 1;
+                        if (q < block_start) {
+                            parent_indent = q - hdr_start;
+                        } else {
+                            break;
+                        }
                     }
                 }
                 var min_indent: ?usize = null;

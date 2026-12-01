@@ -82,8 +82,8 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 						return end, tr, true
 					}
 				}
-				if k == limn.Keyword && r.kwdTrans.op != trStay {
-					tr = r.kwdTrans
+				if k == r.kindTransKind && r.kindTrans.op != trStay {
+					tr = r.kindTrans
 				}
 				if len(r.wordTrans) > 0 {
 					if wt, ok := lookupWordTrans(w, r.wordTrans); ok {
@@ -129,6 +129,11 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 			return 0, vmTrans{}, false
 		}
 		end := scanNumber(src, pos)
+		if r.sub8&nfHasSuffix != 0 && end < n && hasBit(&r.nextMask, src[end]) {
+			if patEnd, ok := runPat(src, end, n, r.patOff, cm, nil, ps, 0); ok {
+				end = patEnd
+			}
+		}
 		e.Emit(pos, end, limn.Number)
 		return end, r.trans, true
 
@@ -151,8 +156,8 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 					end = n
 				}
 			}
-			if r.sub8&cfEmitTodo != 0 {
-				emitCommentWithTodo(src, pos, end, e)
+			if r.tableIdx >= 0 {
+				emitSpanWithTable(src, pos, end, limn.Comment, &cm.tables[r.tableIdx], e)
 			} else {
 				e.Emit(pos, end, limn.Comment)
 			}
@@ -165,8 +170,8 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 				if nl := strings.IndexByte(src[after:], '\n'); nl >= 0 {
 					end = after + nl
 				}
-				if r.sub8&cfEmitTodo != 0 {
-					emitCommentWithTodo(src, pos, end, e)
+				if r.tableIdx >= 0 {
+					emitSpanWithTable(src, pos, end, limn.Comment, &cm.tables[r.tableIdx], e)
 				} else {
 					e.Emit(pos, end, limn.Comment)
 				}

@@ -15,7 +15,6 @@ const TokenKind = fmt.TokenKind;
 const VMRule = fmt.VMRule;
 const VMWordCheck = fmt.VMWordCheck;
 const cf_block = fmt.cf_block;
-const cf_emit_todo = fmt.cf_emit_todo;
 const cf_nested = fmt.cf_nested;
 const findNL = fmt.findNL;
 const hasBit = fmt.hasBit;
@@ -29,6 +28,7 @@ const lf_require_space_after = fmt.lf_require_space_after;
 const lookupWordTrans = fmt.lookupWordTrans;
 const matchPrefix = fmt.matchPrefix;
 const nf_dot_leading = fmt.nf_dot_leading;
+const nf_has_suffix = fmt.nf_has_suffix;
 const op_comment = fmt.op_comment;
 const op_lit = fmt.op_lit;
 const op_number = fmt.op_number;
@@ -134,7 +134,7 @@ pub fn execRule(
                             return .{ .end = end, .tr = tr };
                         }
                     }
-                    if (k == .keyword and r.kwd_trans.op != tr_stay) tr = r.kwd_trans;
+                    if (k == r.kind_trans_kind and r.kind_trans.op != tr_stay) tr = r.kind_trans;
                     if (r.word_trans.len > 0) {
                         if (lookupWordTrans(w, r.word_trans)) |wt| tr = wt.trans;
                     }
@@ -163,7 +163,12 @@ pub fn execRule(
 
         op_number => {
             if ((r.sub8 & nf_dot_leading) != 0 and (pos + 1 >= n or !cursor.isDigit(src[pos + 1]))) return null;
-            const end = cursor.scanNumber(src, pos);
+            var end = cursor.scanNumber(src, pos);
+            if ((r.sub8 & nf_has_suffix) != 0 and end < n and hasBit(r.next_mask, src[end])) {
+                if (execPatMatchEnd(src, end, cm, r.pat_off)) |pat_end| {
+                    end = pat_end;
+                }
+            }
             e.emit(pos, end, .number);
             return .{ .end = end, .tr = r.trans };
         },
@@ -182,8 +187,8 @@ pub fn execRule(
                         end = after + idx + r.close_str.len;
                     }
                 }
-                if ((r.sub8 & cf_emit_todo) != 0) {
-                    cursor.emitCommentWithTodo(src, pos, end, e);
+                if (r.table_idx >= 0) {
+                    cursor.emitSpanWithTable(src, pos, end, .comment, &cm.tables[@intCast(r.table_idx)], e);
                 } else {
                     e.emit(pos, end, .comment);
                 }
@@ -192,8 +197,8 @@ pub fn execRule(
             for (r.lits) |lit| {
                 if (std.mem.startsWith(u8, src[pos..], lit)) {
                     const end = findNL(src, pos + lit.len, n);
-                    if ((r.sub8 & cf_emit_todo) != 0) {
-                        cursor.emitCommentWithTodo(src, pos, end, e);
+                    if (r.table_idx >= 0) {
+                        cursor.emitSpanWithTable(src, pos, end, .comment, &cm.tables[@intCast(r.table_idx)], e);
                     } else {
                         e.emit(pos, end, .comment);
                     }

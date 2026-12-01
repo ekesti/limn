@@ -53,4 +53,5 @@ export default codeLang({
     { quote: '"', escape: "backslash" },
     { quote: "'", escape: "backslash" },
   ],
+  numberSuffix: p.span(cs.of("uUlLfFzZ"), { min: 1 }),
 });

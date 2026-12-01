@@ -22,4 +22,5 @@ export default codeLang({
     { quote: "'", escape: "backslash" },
     { quote: "`", multiline: true, escape: "none" },
   ],
+  numberSuffix: "i",
 });

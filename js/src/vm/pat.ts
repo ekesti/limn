@@ -1,4 +1,4 @@
-import { emitCommentWithTodo, isDigit, scanEscape, scanNumber } from "../cursor.js";
+import { emitSpanWithTable, isDigit, scanEscape, scanNumber } from "../cursor.js";
 import type { Emitter } from "../engine.js";
 import { TokenKind } from "../token.js";
 import {
@@ -85,14 +85,6 @@ function findUntil(
     }
   }
   return -1;
-}
-
-function firstWord(s: string): string {
-  let i = 0;
-  while (i < s.length && (s.charCodeAt(i) === 32 || s.charCodeAt(i) === 9)) i++;
-  const start = i;
-  while (i < s.length && !isWordSpace(s.charCodeAt(i))) i++;
-  return s.slice(start, i);
 }
 
 function trimRightHSpace(src: string, a: number, b: number): number {
@@ -208,9 +200,7 @@ export function runPat(
               } else if (mode === 1) {
                 e.embed(src, a, b, e.lookup(cm.strings[actArg1![idx]!]!), TokenKind.Plain);
               } else {
-                const lang = firstWord(
-                  src.slice(marks[base + actArg1![idx]!]!, marks[base + actArg2![idx]!]!),
-                );
+                const lang = src.slice(marks[base + actArg1![idx]!]!, marks[base + actArg2![idx]!]!);
                 if (lang.length > 0) {
                   e.embed(src, a, b, e.lookup(lang), TokenKind.Plain);
                 } else {
@@ -218,7 +208,14 @@ export function runPat(
                 }
               }
             } else if (fl & 1) {
-              emitCommentWithTodo(src, a, b, e);
+              emitSpanWithTable(
+                src,
+                a,
+                b,
+                actKind![idx]! as TokenKind,
+                cm.tables[actArg1![idx]!]!,
+                e,
+              );
             } else {
               const k = actKind![idx]! as TokenKind;
               if (k !== TokenKind.Plain) e.emit(a, b, k);
@@ -351,6 +348,7 @@ export function runPat(
         let b = marks[base + code[pc++]!]!;
         const kind = code[pc++]!;
         const flags = code[pc++]!;
+        const tIdx = flags & 1 ? code[pc++]! : 0;
         if (flags & 2) {
           b = trimRightHSpace(src, a, b);
           if (b <= a) failed = true;
@@ -360,6 +358,7 @@ export function runPat(
           actA[idx] = a;
           actB![idx] = b;
           actKind![idx] = kind;
+          actArg1![idx] = tIdx;
           actFlags![idx] = flags & 1;
           nActs++;
         }
@@ -616,8 +615,10 @@ export function runPat(
       }
 
       case PAT_OP_SCAN_INDENT_BLOCK: {
+        const blockStart = marks[base + code[pc++]!]!;
         const idA = code[pc++]!;
         const idB = code[pc++]!;
+        const prefixB = code[pc++]!;
         const startSlot = code[pc++]!;
         const endSlot = code[pc++]!;
         let hdrEnd = cur;
@@ -628,17 +629,19 @@ export function runPat(
         while (hdrStart + parentIndent < hdrEnd && src.charCodeAt(hdrStart + parentIndent) === 32) {
           parentIndent++;
         }
-        while (
-          hdrStart + parentIndent + 1 < hdrEnd &&
-          src.charCodeAt(hdrStart + parentIndent) === 45 &&
-          src.charCodeAt(hdrStart + parentIndent + 1) === 32
-        ) {
-          let q = hdrStart + parentIndent + 1;
-          while (q < hdrEnd && src.charCodeAt(q) === 32) q++;
-          if (q < hdrEnd && src.charCodeAt(q) !== 124 && src.charCodeAt(q) !== 62) {
-            parentIndent = q - hdrStart;
-          } else {
-            break;
+        if (prefixB !== 0) {
+          while (
+            hdrStart + parentIndent + 1 < blockStart &&
+            src.charCodeAt(hdrStart + parentIndent) === prefixB &&
+            src.charCodeAt(hdrStart + parentIndent + 1) === 32
+          ) {
+            let q = hdrStart + parentIndent + 1;
+            while (q < blockStart && src.charCodeAt(q) === 32) q++;
+            if (q < blockStart) {
+              parentIndent = q - hdrStart;
+            } else {
+              break;
+            }
           }
         }
         let minIndent = -1;

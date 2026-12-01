@@ -59,4 +59,10 @@ export default codeLang({
     { quote: '"', prefix: ["b", "c"], multiline: true, escape: "backslash" },
     { quote: '"', multiline: true, escape: "backslash" },
   ],
+  numberSuffix: p.choice(
+    "usize",
+    "isize",
+    p.seq(p.char(cs.of("iu")), p.choice("128", "64", "32", "16", "8")),
+    p.seq("f", p.choice("64", "32")),
+  ),
 });

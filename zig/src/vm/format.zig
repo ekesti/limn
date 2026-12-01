@@ -72,7 +72,7 @@ pub const wf_require_table_hit: u8 = 1 << 0;
 pub const wf_call_paren: u8 = 1 << 1;
 pub const wf_has_fallback: u8 = 1 << 3;
 pub const wf_has_word_trans: u8 = 1 << 4;
-pub const wf_has_kwd_trans: u8 = 1 << 5;
+pub const wf_has_kind_trans: u8 = 1 << 5;
 
 pub const wc_before_table: u8 = 0;
 pub const wc_on_table_hit: u8 = 1;
@@ -80,6 +80,7 @@ pub const wc_on_fallback: u8 = 2;
 pub const max_word_checks: usize = 3;
 
 pub const nf_dot_leading: u8 = 1 << 0;
+pub const nf_has_suffix: u8 = 1 << 1;
 
 pub const qesc_none: u8 = 0;
 pub const qesc_backslash_skip: u8 = 1;
@@ -94,7 +95,7 @@ pub const qf_prefix_fold: u8 = 1 << 5;
 
 pub const cf_block: u8 = 1 << 0;
 pub const cf_nested: u8 = 1 << 1;
-pub const cf_emit_todo: u8 = 1 << 2;
+pub const cf_has_table: u8 = 1 << 2;
 
 pub const mf_has_lit_guard: u8 = 1 << 0;
 pub const mf_has_default_kind: u8 = 1 << 1;
@@ -103,7 +104,7 @@ pub const mf_has_default_trans: u8 = 1 << 3;
 pub const mf_has_fast_ident: u8 = 1 << 4;
 pub const mf_has_ident_guard: u8 = 1 << 5;
 pub const mf_has_fast_quoted: u8 = 1 << 6;
-pub const mf_has_num_trans: u8 = 1 << 7;
+pub const mf_has_fast_num: u8 = 1 << 7;
 
 pub const tr_stay: u8 = 0;
 pub const tr_set: u8 = 1;
@@ -186,7 +187,8 @@ pub const VMRule = struct {
     table_idx: i8 = -1,
     fallback_kind: TokenKind = .plain,
     word_trans: []const VMWordTrans = &.{},
-    kwd_trans: VMTrans = .{},
+    kind_trans_kind: TokenKind = .plain,
+    kind_trans: VMTrans = .{},
     checks: [max_word_checks]VMWordCheck = @splat(.{}),
     n_checks: u8 = 0,
     quote_byte: u8 = 0,
@@ -207,7 +209,8 @@ pub const FastIdentInfo = struct {
     word_trans: []const VMWordTrans = &.{},
     non_table_wt_mask: BitMask = empty_mask,
     non_table_word_trans: []const VMWordTrans = &.{},
-    kwd_trans: VMTrans = .{},
+    kind_trans_kind: TokenKind = .plain,
+    kind_trans: VMTrans = .{},
     trans: VMTrans = .{},
 };
 
@@ -239,6 +242,9 @@ pub const CompiledMode = struct {
     newline_tr: VMTrans = .{},
     default_tr: VMTrans = .{},
     num_trans: VMTrans = .{},
+    num_has_suffix: bool = false,
+    num_suffix_pat: u16 = 0,
+    num_suffix_guard: BitMask = empty_mask,
     ident_guard_mask: BitMask = empty_mask,
     chains: []const []const u8 = &.{},
     lit_guards: []const FastLitGuard = &.{},

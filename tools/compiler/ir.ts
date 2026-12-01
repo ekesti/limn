@@ -150,7 +150,7 @@ export enum VMWordFlag {
   CallParen = 1 << 1,
   HasFallback = 1 << 3,
   HasWordTrans = 1 << 4,
-  HasKwdTrans = 1 << 5,
+  HasKindTrans = 1 << 5,
   // Bits 6..7 store nChecks (0..3).
   CheckCountShift = 6,
 }
@@ -163,6 +163,7 @@ export enum VMWordCheckWhen {
 
 export enum VMNumFlag {
   DotLeading = 1 << 0,
+  HasSuffix = 1 << 1,
 }
 
 export enum VMQuotedEsc {
@@ -183,7 +184,7 @@ export enum VMQuotedFlag {
 export enum VMCommentFlag {
   Block = 1 << 0,
   Nested = 1 << 1,
-  EmitTodo = 1 << 2,
+  HasTable = 1 << 2,
 }
 
 export enum VMModeFlag {
@@ -194,7 +195,7 @@ export enum VMModeFlag {
   HasFastIdent = 1 << 4,
   HasIdentGuard = 1 << 5,
   HasFastQuoted = 1 << 6,
-  HasNumTrans = 1 << 7,
+  HasFastNum = 1 << 7,
 }
 
 export enum VMTransOp {
@@ -231,6 +232,11 @@ export const MAX_EMIT_TRANS_SLOTS = 16;
 export const MAX_DIRECT_RULES = VMAct.ChainBase - VMAct.DirectBase;
 export const MAX_WORD_CHECKS = 3;
 
+export interface KindTransDef {
+  readonly kind: TokenKey;
+  readonly trans: TransSpec;
+}
+
 export interface WordTransDef {
   readonly word: string;
   readonly trans?: TransSpec;
@@ -257,6 +263,11 @@ export interface RuleCommon {
   readonly trans?: TransSpec;
 }
 
+export interface NumSuffixDef {
+  readonly guardMask: RangeMask;
+  readonly node: PatNode;
+}
+
 export type RuleDef = RuleCommon &
   (
     | {
@@ -274,7 +285,7 @@ export type RuleDef = RuleCommon &
         readonly requireTableHit?: boolean;
         readonly callParenSpaces?: boolean;
         readonly table?: number;
-        readonly kwdTrans?: TransSpec;
+        readonly kindTrans?: KindTransDef;
         readonly wordTrans?: readonly WordTransDef[];
         readonly fallbackKind?: TokenKey;
         readonly checks?: readonly WordCheckDef[];
@@ -282,6 +293,7 @@ export type RuleDef = RuleCommon &
     | {
         readonly op: VMOp.Number;
         readonly dotLeading?: boolean;
+        readonly suffix?: NumSuffixDef;
       }
     | {
         readonly op: VMOp.Quoted;
@@ -300,7 +312,7 @@ export type RuleDef = RuleCommon &
         readonly open?: string;
         readonly close?: string;
         readonly nested?: boolean;
-        readonly emitTodo?: boolean;
+        readonly table?: number;
       }
     | {
         readonly op: VMOp.Pat;
@@ -342,16 +354,16 @@ export enum PatOp {
   Jump = 9, // u16 off
   Look = 10, // neg(0/1), u16 subOff
   Mark = 11, // slot(0..15)
-  Emit = 12, // slotA, slotB, kind, flags(1=todo, 2=trimRight)
+  Emit = 12, // slotA, slotB, kind, flags(1=hasTable, 2=trimRight), tableIdx?
   EmitTable = 13, // slotA, slotB, lookupA, lookupB, tableIdx, fallbackKind, flags(1=trimRight, 2=requireHit)
-  Embed = 14, // slotA, slotB, mode(0=direct,1=lookup,2=firstWordSlice), arg1, arg2
+  Embed = 14, // slotA, slotB, mode(0=direct,1=lookup,2=captureSlice), arg1, arg2
   Balanced = 15, // openB, closeB, flags(1=requireClose,2=stopMask,4=hasSkip), stopMaskIdx?, skipGuardMaskIdx?, skipOff(u16)?, innerEndSlot, outerEndSlot
   Until = 16, // closeStrIdx, flags(1=fold,2=afterMask,4=consumeClose), afterMaskIdx?, endSlot
   ScanFenceClose = 17, // capA, capB, maxLead, bodyEndSlot, closeEndSlot
   ScanDelimClose = 18, // capA, capB, preStrIdx, postByte, bodyEndSlot, closeEndSlot
   ScanInlineClose = 19, // capA, capB, bodyEndSlot, closeEndSlot
   ScanLineClose = 20, // capA, capB, stripByte, bodyEndSlot, closeEndSlot
-  ScanIndentBlock = 21, // indentA(0xff=none), indentB, bodyStartSlot, bodyEndSlot
+  ScanIndentBlock = 21, // blockStartSlot, indentA(0xff=none), indentB, prefixByte(0=none), bodyStartSlot, bodyEndSlot
   SetLimit = 22, // maxBytes (u16)
   StdNum = 23,
   ScanEscape = 24,
@@ -381,14 +393,14 @@ export type PatNode =
       readonly a: string;
       readonly b: string;
       readonly kind: TokenKey;
-      readonly todo?: boolean;
+      readonly table?: number;
       readonly trimRight?: boolean;
     }
   | {
       readonly p: "token";
       readonly body: PatNode;
       readonly kind: TokenKey;
-      readonly todo?: boolean;
+      readonly table?: number;
       readonly trimRight?: boolean;
     }
   | {
@@ -409,7 +421,7 @@ export type PatNode =
       readonly direct?: string;
       readonly fallback?: TokenKey;
       readonly lookup?: string;
-      readonly firstWordSlots?: readonly [string, string];
+      readonly captureSlots?: readonly [string, string];
     }
   | {
       readonly p: "embedBody";
@@ -471,8 +483,10 @@ export type PatNode =
     }
   | {
       readonly p: "scanIndentBlock";
+      readonly blockStartSlot: string;
       readonly indentA?: string;
       readonly indentB?: string;
+      readonly prefixByte: number;
       readonly bodyStartSlot: string;
       readonly bodyEndSlot: string;
     }

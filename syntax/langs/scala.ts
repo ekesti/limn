@@ -1,4 +1,4 @@
-import { codeLang, string } from "../dsl/index.ts";
+import { codeLang, cs, p, string } from "../dsl/index.ts";
 
 const scalaInterp = { open: "${", bareDollar: true } as const;
 
@@ -54,5 +54,6 @@ export default codeLang({
     { quote: '"', escape: "backslash" },
     { quote: "'", escape: "backslash" },
   ],
+  numberSuffix: p.char(cs.of("lLfFdD")),
   sigils: { prefixes: "@" },
 });

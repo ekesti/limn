@@ -73,13 +73,14 @@ const WF_REQUIRE_TABLE_HIT: u8 = 1 << 0;
 const WF_CALL_PAREN: u8 = 1 << 1;
 const WF_HAS_FALLBACK: u8 = 1 << 3;
 const WF_HAS_WORD_TRANS: u8 = 1 << 4;
-const WF_HAS_KWD_TRANS: u8 = 1 << 5;
+const WF_HAS_KIND_TRANS: u8 = 1 << 5;
 
 const WC_BEFORE_TABLE: u8 = 0;
 const WC_ON_TABLE_HIT: u8 = 1;
 const WC_ON_FALLBACK: u8 = 2;
 
 const NF_DOT_LEADING: u8 = 1 << 0;
+const NF_HAS_SUFFIX: u8 = 1 << 1;
 
 const Q_ESC_NONE: u8 = 0;
 const Q_ESC_BACKSLASH: u8 = 2;
@@ -93,7 +94,7 @@ const QF_PREFIX_FOLD: u8 = 1 << 5;
 
 const CF_BLOCK: u8 = 1 << 0;
 const CF_NESTED: u8 = 1 << 1;
-const CF_EMIT_TODO: u8 = 1 << 2;
+const CF_HAS_TABLE: u8 = 1 << 2;
 
 const MF_HAS_LIT_GUARD: u8 = 1 << 0;
 const MF_HAS_DEFAULT_KIND: u8 = 1 << 1;
@@ -102,7 +103,7 @@ const MF_HAS_DEFAULT_TRANS: u8 = 1 << 3;
 const MF_HAS_FAST_IDENT: u8 = 1 << 4;
 const MF_HAS_IDENT_GUARD: u8 = 1 << 5;
 const MF_HAS_FAST_QUOTED: u8 = 1 << 6;
-const MF_HAS_NUM_TRANS: u8 = 1 << 7;
+const MF_HAS_FAST_NUM: u8 = 1 << 7;
 
 const TR_STAY: u8 = 0;
 const TR_SET: u8 = 1;
@@ -236,7 +237,8 @@ struct VMRule {
     table_idx: i8,
     fallback_kind: TokenKind,
     word_trans: Vec<VMWordTrans>,
-    kwd_trans: VMTrans,
+    kind_trans_kind: TokenKind,
+    kind_trans: VMTrans,
     n_checks: u8,
     checks: [VMWordCheck; MAX_WORD_CHECKS],
     quote_byte: u8,
@@ -260,7 +262,8 @@ impl Default for VMRule {
             table_idx: -1,
             fallback_kind: TokenKind::Plain,
             word_trans: Vec::new(),
-            kwd_trans: VMTrans::default(),
+            kind_trans_kind: TokenKind::Plain,
+            kind_trans: VMTrans::default(),
             n_checks: 0,
             checks: [VMWordCheck::default(); MAX_WORD_CHECKS],
             quote_byte: 0,
@@ -283,7 +286,8 @@ struct FastIdentInfo {
     word_trans: Vec<VMWordTrans>,
     non_table_wt_mask: BitMask,
     non_table_word_trans: Vec<VMWordTrans>,
-    kwd_trans: VMTrans,
+    kind_trans_kind: TokenKind,
+    kind_trans: VMTrans,
     trans: VMTrans,
 }
 
@@ -301,7 +305,8 @@ impl Default for FastIdentInfo {
             word_trans: Vec::new(),
             non_table_wt_mask: EMPTY_MASK,
             non_table_word_trans: Vec::new(),
-            kwd_trans: VMTrans::default(),
+            kind_trans_kind: TokenKind::Plain,
+            kind_trans: VMTrans::default(),
             trans: VMTrans::default(),
         }
     }
@@ -360,6 +365,9 @@ struct CompiledMode {
     newline_tr: VMTrans,
     default_tr: VMTrans,
     num_trans: VMTrans,
+    num_has_suffix: bool,
+    num_suffix_pat: u16,
+    num_suffix_guard: BitMask,
     ident_guard_mask: BitMask,
     chains: Vec<&'static [u8]>,
     lit_guards: Vec<FastLitGuard>,
@@ -380,6 +388,9 @@ impl Default for CompiledMode {
             newline_tr: VMTrans::default(),
             default_tr: VMTrans::default(),
             num_trans: VMTrans::default(),
+            num_has_suffix: false,
+            num_suffix_pat: 0,
+            num_suffix_guard: EMPTY_MASK,
             fast_ident: FastIdentInfo::default(),
             fast_quoted: [FastQuotedInfo::default(); 2],
             fast_single: [FastSingleLit::default(); MAX_EMIT_TRANS_SLOTS],

@@ -1,4 +1,4 @@
-import { codeLang, cPreproc } from "../dsl/index.ts";
+import { codeLang, cPreproc, cs, p } from "../dsl/index.ts";
 
 export default codeLang({
   name: "glsl",
@@ -16,4 +16,5 @@ export default codeLang({
   },
   comments: { line: "//", block: ["/*", "*/"] },
   strings: [{ quote: '"', escape: "backslash" }],
+  numberSuffix: p.choice("lf", "LF", p.char(cs.of("uUfF"))),
 });

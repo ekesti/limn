@@ -2,6 +2,7 @@ import { scanNumber } from "../cursor.js";
 import type { Emitter } from "../engine.js";
 import { TokenKind } from "../token.js";
 import { execRule, matchWordChecks, wordCheckRes } from "./exec.js";
+import { execPatMatchEnd } from "./pat.js";
 import {
   ACT_CHAIN_BASE,
   ACT_DEFAULT_RUN,
@@ -261,7 +262,7 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
             }
             if (!resolved) {
               kind = k;
-              if (k === TokenKind.Keyword && fi.kwdTrans.op !== TR_STAY) nextTr = fi.kwdTrans;
+              if (k === fi.kindTransKind && fi.kindTrans.op !== TR_STAY) nextTr = fi.kindTrans;
               if (
               fi.wordTrans.length > 0 &&
               fi.wtFirstMask[wtTag(b & 0xff, src.charCodeAt(end - 1) & 0xff, end - i)]! !== 0
@@ -307,7 +308,11 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
       }
 
       case ACT_NUMBER_FAST: {
-        const end = scanNumber(src, i);
+        let end = scanNumber(src, i);
+        if (m.numHasSuffix && end < n && hasMask(m.numSuffixGuard, src.charCodeAt(end))) {
+          const patEnd = execPatMatchEnd(src, end, cm, m.numSuffixPat);
+          if (patEnd >= 0) end = patEnd;
+        }
         e.emit(i, end, TokenKind.Number);
         i = end;
         lineStart = false;

@@ -100,7 +100,7 @@ const (
 	wfCallParen       uint8 = 1 << 1
 	wfHasFallback     uint8 = 1 << 3
 	wfHasWordTrans    uint8 = 1 << 4
-	wfHasKwdTrans     uint8 = 1 << 5
+	wfHasKindTrans    uint8 = 1 << 5
 )
 
 const (
@@ -111,6 +111,7 @@ const (
 
 const (
 	nfDotLeading uint8 = 1 << 0
+	nfHasSuffix  uint8 = 1 << 1
 )
 
 const (
@@ -129,7 +130,7 @@ const (
 const (
 	cfBlock    uint8 = 1 << 0
 	cfNested   uint8 = 1 << 1
-	cfEmitTodo uint8 = 1 << 2
+	cfHasTable uint8 = 1 << 2
 )
 
 const (
@@ -140,7 +141,7 @@ const (
 	mfHasFastIdent    uint8 = 1 << 4
 	mfHasIdentGuard   uint8 = 1 << 5
 	mfHasFastQuoted   uint8 = 1 << 6
-	mfHasNumTrans     uint8 = 1 << 7
+	mfHasFastNum      uint8 = 1 << 7
 )
 
 const (
@@ -224,9 +225,10 @@ type vmRule struct {
 	nextMask     bitMask
 	contMask     bitMask
 	tableIdx     int8
-	fallbackKind limn.TokenKind
-	wordTrans    []vmWordTrans
-	kwdTrans     vmTrans
+	fallbackKind  limn.TokenKind
+	wordTrans     []vmWordTrans
+	kindTransKind limn.TokenKind
+	kindTrans     vmTrans
 	nChecks      uint8
 	checks       [maxWordChecks]vmWordCheck
 	quoteByte    byte
@@ -247,7 +249,8 @@ type fastIdentInfo struct {
 	wordTrans         []vmWordTrans
 	nonTableWtMask    bitMask
 	nonTableWordTrans []vmWordTrans
-	kwdTrans          vmTrans
+	kindTransKind     limn.TokenKind
+	kindTrans         vmTrans
 	trans             vmTrans
 }
 
@@ -279,6 +282,9 @@ type compiledMode struct {
 	newlineTr      vmTrans
 	defaultTr      vmTrans
 	numTrans       vmTrans
+	numHasSuffix   bool
+	numSuffixPat   uint16
+	numSuffixGuard bitMask
 	identGuardMask bitMask
 	chains         [][]uint8
 	litGuards      []fastLitGuard

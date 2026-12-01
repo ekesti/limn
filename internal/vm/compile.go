@@ -96,8 +96,10 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 			if r.sub8&wfHasWordTrans != 0 {
 				r.wordTrans = readWordTrans(code, &p, spec.Strings)
 			}
-			if r.sub8&wfHasKwdTrans != 0 {
-				r.kwdTrans = readTrans(code, &p)
+			if r.sub8&wfHasKindTrans != 0 {
+				r.kindTransKind = limn.TokenKind(code[p])
+				p++
+				r.kindTrans = readTrans(code, &p)
 			}
 			r.nChecks = (r.sub8 >> 6) & 3
 			for ci := uint8(0); ci < r.nChecks; ci++ {
@@ -121,6 +123,11 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 		case opNumber:
 			r.sub8 = code[p]
 			p++
+			if r.sub8&nfHasSuffix != 0 {
+				r.nextMask = compiledMasks[code[p]]
+				r.patOff = uint16(code[p+1]) | (uint16(code[p+2]) << 8)
+				p += 3
+			}
 
 		case opQuoted:
 			r.quoteByte = code[p]
@@ -135,6 +142,10 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 		case opComment:
 			r.sub8 = code[p]
 			p++
+			if r.sub8&cfHasTable != 0 {
+				r.tableIdx = int8(code[p])
+				p++
+			}
 			if r.sub8&cfBlock != 0 {
 				r.open = spec.Strings[code[p]]
 				r.closeStr = spec.Strings[code[p+1]]
@@ -195,7 +206,7 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 			simple := r.nChecks == 0 &&
 				r.fallbackKind == limn.Plain &&
 				r.trans.op == trStay &&
-				r.kwdTrans.op == trStay &&
+				r.kindTrans.op == trStay &&
 				len(nonTableWT) == 0
 			m.fastIdent = fastIdentInfo{
 				cont:              cont,
@@ -209,7 +220,8 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 				wordTrans:         r.wordTrans,
 				nonTableWtMask:    nonTableWtMask,
 				nonTableWordTrans: nonTableWT,
-				kwdTrans:          r.kwdTrans,
+				kindTransKind:     r.kindTransKind,
+				kindTrans:         r.kindTrans,
 				trans:             r.trans,
 			}
 		}
@@ -265,8 +277,18 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 				}
 			}
 		}
-		if mflags&mfHasNumTrans != 0 {
-			m.numTrans = readTrans(code, &p)
+		if mflags&mfHasFastNum != 0 {
+			nflags := code[p]
+			p++
+			if nflags&1 != 0 {
+				m.numTrans = readTrans(code, &p)
+			}
+			if nflags&2 != 0 {
+				m.numHasSuffix = true
+				m.numSuffixGuard = compiledMasks[code[p]]
+				m.numSuffixPat = uint16(code[p+1]) | (uint16(code[p+2]) << 8)
+				p += 3
+			}
 		}
 
 		slCount := int(code[p])

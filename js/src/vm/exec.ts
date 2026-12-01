@@ -1,5 +1,5 @@
 import {
-  emitCommentWithTodo,
+  emitSpanWithTable,
   hasCallParen,
   isDigit,
   scanNestedComment,
@@ -9,7 +9,6 @@ import type { Emitter } from "../engine.js";
 import { TokenKind } from "../token.js";
 import {
   CF_BLOCK,
-  CF_EMIT_TODO,
   CF_NESTED,
   type CompiledVM,
   execRes,
@@ -24,6 +23,7 @@ import {
   lookupWordTransSpan,
   matchPrefixFold,
   NF_DOT_LEADING,
+  NF_HAS_SUFFIX,
   OP_COMMENT,
   OP_LIT,
   OP_NUMBER,
@@ -151,7 +151,7 @@ export function execRule(
               return true;
             }
           }
-          if (k === TokenKind.Keyword && r.kwdTrans.op !== TR_STAY) tr = r.kwdTrans;
+          if (k === r.kindTransKind && r.kindTrans.op !== TR_STAY) tr = r.kindTrans;
           if (r.wordTrans.length > 0) {
             const wt = lookupWordTransSpan(src, pos, end, r.wordTrans);
             if (wt !== undefined) tr = wt.trans;
@@ -191,7 +191,11 @@ export function execRule(
       if (r.sub8 & NF_DOT_LEADING && (pos + 1 >= n || !isDigit(src.charCodeAt(pos + 1)))) {
         return false;
       }
-      const end = scanNumber(src, pos);
+      let end = scanNumber(src, pos);
+      if (r.sub8 & NF_HAS_SUFFIX && end < n && hasMask(r.nextMask, src.charCodeAt(end))) {
+        const patEnd = execPatMatchEnd(src, end, cm, r.patOff);
+        if (patEnd >= 0) end = patEnd;
+      }
       e.emit(pos, end, TokenKind.Number);
       execRes.end = end;
       execRes.tr = r.trans;
@@ -211,8 +215,11 @@ export function execRule(
           const idx = src.indexOf(r.closeStr, pos + r.open.length);
           end = idx >= 0 ? idx + r.closeStr.length : n;
         }
-        if (r.sub8 & CF_EMIT_TODO) emitCommentWithTodo(src, pos, end, e);
-        else e.emit(pos, end, TokenKind.Comment);
+        if (r.tableIdx >= 0) {
+          emitSpanWithTable(src, pos, end, TokenKind.Comment, cm.tables[r.tableIdx]!, e);
+        } else {
+          e.emit(pos, end, TokenKind.Comment);
+        }
         execRes.end = end;
         execRes.tr = r.trans;
         return true;
@@ -222,8 +229,11 @@ export function execRule(
         if (!src.startsWith(lit, pos)) continue;
         const nl = src.indexOf("\n", pos + lit.length);
         const end = nl >= 0 ? nl : n;
-        if (r.sub8 & CF_EMIT_TODO) emitCommentWithTodo(src, pos, end, e);
-        else e.emit(pos, end, TokenKind.Comment);
+        if (r.tableIdx >= 0) {
+          emitSpanWithTable(src, pos, end, TokenKind.Comment, cm.tables[r.tableIdx]!, e);
+        } else {
+          e.emit(pos, end, TokenKind.Comment);
+        }
         execRes.end = end;
         execRes.tr = r.trans;
         return true;

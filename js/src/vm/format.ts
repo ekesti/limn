@@ -78,13 +78,14 @@ export const WF_REQUIRE_TABLE_HIT = 1 << 0;
 export const WF_CALL_PAREN = 1 << 1;
 export const WF_HAS_FALLBACK = 1 << 3;
 export const WF_HAS_WORD_TRANS = 1 << 4;
-export const WF_HAS_KWD_TRANS = 1 << 5;
+export const WF_HAS_KIND_TRANS = 1 << 5;
 
 export const WC_BEFORE_TABLE = 0;
 export const WC_ON_TABLE_HIT = 1;
 export const WC_ON_FALLBACK = 2;
 
 export const NF_DOT_LEADING = 1 << 0;
+export const NF_HAS_SUFFIX = 1 << 1;
 
 export const QESC_NONE = 0;
 export const QESC_BACKSLASH_SKIP = 1;
@@ -99,7 +100,7 @@ export const QF_PREFIX_FOLD = 1 << 5;
 
 export const CF_BLOCK = 1 << 0;
 export const CF_NESTED = 1 << 1;
-export const CF_EMIT_TODO = 1 << 2;
+export const CF_HAS_TABLE = 1 << 2;
 
 export const MF_HAS_LIT_GUARD = 1 << 0;
 export const MF_HAS_DEFAULT_KIND = 1 << 1;
@@ -108,7 +109,7 @@ export const MF_HAS_DEFAULT_TRANS = 1 << 3;
 export const MF_HAS_FAST_IDENT = 1 << 4;
 export const MF_HAS_IDENT_GUARD = 1 << 5;
 export const MF_HAS_FAST_QUOTED = 1 << 6;
-export const MF_HAS_NUM_TRANS = 1 << 7;
+export const MF_HAS_FAST_NUM = 1 << 7;
 
 export const TR_STAY = 0;
 export const TR_SET = 1;
@@ -190,7 +191,8 @@ export interface VMRule {
   readonly tableIdx: number;
   readonly fallbackKind: TokenKind;
   readonly wordTrans: readonly VMWordTrans[];
-  readonly kwdTrans: VMTrans;
+  readonly kindTransKind: TokenKind;
+  readonly kindTrans: VMTrans;
   readonly checks: readonly VMWordCheck[];
   readonly quoteByte: number;
   readonly open: string;
@@ -209,7 +211,8 @@ export interface FastIdentInfo {
   readonly wordTrans: readonly VMWordTrans[];
   readonly nonTableWtMask: Uint8Array;
   readonly nonTableWordTrans: readonly VMWordTrans[];
-  readonly kwdTrans: VMTrans;
+  readonly kindTransKind: TokenKind;
+  readonly kindTrans: VMTrans;
   readonly trans: VMTrans;
 }
 
@@ -224,7 +227,8 @@ export const DISABLED_FAST_IDENT: FastIdentInfo = {
   wordTrans: [],
   nonTableWtMask: EMPTY_MASK,
   nonTableWordTrans: [],
-  kwdTrans: STAY_TRANS,
+  kindTransKind: TokenKind.Plain,
+  kindTrans: STAY_TRANS,
   trans: STAY_TRANS,
 };
 
@@ -268,6 +272,9 @@ export interface CompiledMode {
   readonly newlineTr: VMTrans;
   readonly defaultTr: VMTrans;
   readonly numTrans: VMTrans;
+  readonly numHasSuffix: boolean;
+  readonly numSuffixPat: number;
+  readonly numSuffixGuard: Uint8Array;
   readonly fastIdent: FastIdentInfo;
   readonly fastQuoted: readonly [FastQuotedInfo, FastQuotedInfo];
   readonly fastSingle: readonly FastSingleLit[];

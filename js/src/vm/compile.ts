@@ -5,6 +5,7 @@ import {
   ACT_IDENT_FAST,
   ACT_IDENT_SIMPLE,
   CF_BLOCK,
+  CF_HAS_TABLE,
   type CompiledMode,
   type CompiledVM,
   DISABLED_FAST_IDENT,
@@ -25,7 +26,8 @@ import {
   MF_HAS_IDENT_GUARD,
   MF_HAS_LIT_GUARD,
   MF_HAS_NEWLINE_TRANS,
-  MF_HAS_NUM_TRANS,
+  MF_HAS_FAST_NUM,
+  NF_HAS_SUFFIX,
   OP_COMMENT,
   OP_LIT,
   OP_NUMBER,
@@ -50,7 +52,7 @@ import {
   type VMWordTrans,
   WF_CALL_PAREN,
   WF_HAS_FALLBACK,
-  WF_HAS_KWD_TRANS,
+  WF_HAS_KIND_TRANS,
   WF_HAS_WORD_TRANS,
   wtTag,
 } from "./format.js";
@@ -119,7 +121,8 @@ function compileVM(spec: VMSpec): CompiledVM {
     let tableIdx = -1;
     let fallbackKind: TokenKind = TokenKind.Plain;
     let wordTrans: VMWordTrans[] = [];
-    let kwdTrans = STAY_TRANS;
+    let kindTransKind: TokenKind = TokenKind.Plain;
+    let kindTrans = STAY_TRANS;
     let checks: VMWordCheck[] = [];
     let quoteByte = 0;
     let open = "";
@@ -150,8 +153,9 @@ function compileVM(spec: VMSpec): CompiledVM {
         if (sub8 & WF_HAS_WORD_TRANS) {
           wordTrans = readWordTrans(rd, strings);
         }
-        if (sub8 & WF_HAS_KWD_TRANS) {
-          kwdTrans = readTrans(rd);
+        if (sub8 & WF_HAS_KIND_TRANS) {
+          kindTransKind = rd.code[rd.p++]! as TokenKind;
+          kindTrans = readTrans(rd);
         }
         const nChecks = sub8 >>> 6;
         if (nChecks > 0) {
@@ -175,6 +179,10 @@ function compileVM(spec: VMSpec): CompiledVM {
       }
       case OP_NUMBER:
         sub8 = rd.code[rd.p++]!;
+        if (sub8 & NF_HAS_SUFFIX) {
+          nextMask = masks[rd.code[rd.p++]!]!;
+          patOff = rd.code[rd.p++]! | (rd.code[rd.p++]! << 8);
+        }
         break;
       case OP_QUOTED:
         quoteByte = rd.code[rd.p++]!;
@@ -187,6 +195,7 @@ function compileVM(spec: VMSpec): CompiledVM {
         break;
       case OP_COMMENT:
         sub8 = rd.code[rd.p++]!;
+        if (sub8 & CF_HAS_TABLE) tableIdx = rd.code[rd.p++]!;
         if (sub8 & CF_BLOCK) {
           open = strings[rd.code[rd.p++]!]!;
           closeStr = strings[rd.code[rd.p++]!]!;
@@ -215,7 +224,8 @@ function compileVM(spec: VMSpec): CompiledVM {
       tableIdx,
       fallbackKind,
       wordTrans,
-      kwdTrans,
+      kindTransKind,
+      kindTrans,
       checks,
       quoteByte,
       open,
@@ -262,7 +272,7 @@ function compileVM(spec: VMSpec): CompiledVM {
         r.checks.length === 0 &&
         r.fallbackKind === TokenKind.Plain &&
         r.trans.op === TR_STAY &&
-        r.kwdTrans.op === TR_STAY &&
+        r.kindTrans.op === TR_STAY &&
         nonTableWordTrans.length === 0;
       fastIdent = {
         cont: r.contMask,
@@ -275,7 +285,8 @@ function compileVM(spec: VMSpec): CompiledVM {
         wordTrans: r.wordTrans,
         nonTableWtMask,
         nonTableWordTrans,
-        kwdTrans: r.kwdTrans,
+        kindTransKind: r.kindTransKind,
+        kindTrans: r.kindTrans,
         trans: r.trans,
       };
     }
@@ -333,7 +344,19 @@ function compileVM(spec: VMSpec): CompiledVM {
       }
     }
 
-    const numTrans = mflags & MF_HAS_NUM_TRANS ? readTrans(rd) : STAY_TRANS;
+    let numTrans = STAY_TRANS;
+    let numHasSuffix = false;
+    let numSuffixPat = 0;
+    let numSuffixGuard: Uint8Array = EMPTY_MASK;
+    if (mflags & MF_HAS_FAST_NUM) {
+      const nflags = rd.code[rd.p++]!;
+      if (nflags & 1) numTrans = readTrans(rd);
+      if (nflags & 2) {
+        numHasSuffix = true;
+        numSuffixGuard = masks[rd.code[rd.p++]!]!;
+        numSuffixPat = rd.code[rd.p++]! | (rd.code[rd.p++]! << 8);
+      }
+    }
 
     const slCount = rd.code[rd.p++]!;
     const fastSingle: FastSingleLit[] = new Array<FastSingleLit>(slCount);
@@ -370,6 +393,9 @@ function compileVM(spec: VMSpec): CompiledVM {
       newlineTr,
       defaultTr,
       numTrans,
+      numHasSuffix,
+      numSuffixPat,
+      numSuffixGuard,
       fastIdent,
       fastQuoted,
       fastSingle,

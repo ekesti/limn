@@ -8,7 +8,7 @@ import {
   STRICT_NUM,
   toPattern,
 } from "./pattern.ts";
-import type { WordTable } from "./words.ts";
+import { type WordTable, words } from "./words.ts";
 
 /** Typed handle to a mode declared inside `defineLang`. */
 export interface ModeRef {
@@ -84,13 +84,14 @@ export type SyntaxRule = SyntaxRuleCommon &
         readonly requireTableHit?: boolean;
         readonly callParen?: boolean;
         readonly fallback?: TokenKey;
-        readonly kwdTrans?: Trans;
+        readonly kindTrans?: SyntaxKindTrans;
         readonly wordTrans?: readonly SyntaxWordTrans[];
         readonly checks?: readonly SyntaxWordCheck[];
       }
     | {
         readonly r: "number";
         readonly dotLeading?: boolean;
+        readonly suffix?: Pattern;
       }
     | {
         readonly r: "string";
@@ -109,7 +110,7 @@ export type SyntaxRule = SyntaxRuleCommon &
         readonly open?: string;
         readonly close?: string;
         readonly nested?: boolean;
-        readonly todo: boolean;
+        readonly words?: WordTable;
       }
     | {
         readonly r: "pat";
@@ -395,6 +396,11 @@ export function lit(
   };
 }
 
+export interface SyntaxKindTrans {
+  readonly kind: TokenKey;
+  readonly trans: Trans;
+}
+
 export interface IdentOpts extends SyntaxRuleCommon {
   readonly start?: CharSet;
   readonly cont?: CharSet;
@@ -402,7 +408,7 @@ export interface IdentOpts extends SyntaxRuleCommon {
   readonly requireTableHit?: boolean;
   readonly callParen?: boolean;
   readonly fallback?: TokenKey;
-  readonly kwdTrans?: Trans;
+  readonly kindTrans?: SyntaxKindTrans;
   readonly wordTrans?: readonly SyntaxWordTrans[];
   readonly checks?: ReadonlyArray<{
     readonly when: "beforeTable" | "onTableHit" | "onFallback";
@@ -422,7 +428,7 @@ export function ident(opts?: IdentOpts): SyntaxRule {
     requireTableHit: opts?.requireTableHit,
     callParen: opts?.callParen,
     fallback: opts?.fallback,
-    kwdTrans: opts?.kwdTrans,
+    kindTrans: opts?.kindTrans,
     wordTrans: opts?.wordTrans,
     checks: opts?.checks?.map((c) => ({
       when: c.when,
@@ -446,11 +452,18 @@ export function hyphenIdent(opts?: IdentOpts): SyntaxRule {
 }
 
 export function number(
-  opts?: SyntaxRuleCommon & { readonly dotLeading?: boolean },
+  opts?: SyntaxRuleCommon & {
+    readonly dotLeading?: boolean;
+    readonly suffix?: PatInput;
+  },
 ): SyntaxRule {
   return {
     r: "number",
     dotLeading: opts?.dotLeading,
+    suffix:
+      opts?.suffix !== undefined
+        ? p.seq(toPattern(opts.suffix), p.notLook(p.char(cs.identCont)))
+        : undefined,
     atLineStart: opts?.atLineStart,
     prevIn: opts?.prevIn,
     prevNot: opts?.prevNot,
@@ -487,15 +500,18 @@ export function string(quote: string, opts?: StringRuleOpts): SyntaxRule {
   };
 }
 
+/** Default word table highlighted inside comments (`TODO`/`FIXME`/`BUG`/`XXX`/`HACK`). */
+export const COMMENT_TODO_WORDS = words({ err: "TODO FIXME BUG XXX HACK" });
+
 export function lineComment(
   prefixes: string | readonly string[],
-  opts?: SyntaxRuleCommon & { readonly todo?: boolean },
+  opts?: SyntaxRuleCommon & { readonly words?: WordTable | false },
 ): SyntaxRule {
   return {
     r: "comment",
     block: false,
     lits: typeof prefixes === "string" ? [prefixes] : prefixes,
-    todo: opts?.todo ?? true,
+    words: opts?.words === false ? undefined : (opts?.words ?? COMMENT_TODO_WORDS),
     atLineStart: opts?.atLineStart,
     prevIn: opts?.prevIn,
     prevNot: opts?.prevNot,
@@ -506,7 +522,7 @@ export function lineComment(
 export function blockComment(
   open: string,
   close: string,
-  opts?: SyntaxRuleCommon & { readonly nested?: boolean; readonly todo?: boolean },
+  opts?: SyntaxRuleCommon & { readonly nested?: boolean; readonly words?: WordTable | false },
 ): SyntaxRule {
   return {
     r: "comment",
@@ -514,7 +530,7 @@ export function blockComment(
     open,
     close,
     nested: opts?.nested,
-    todo: opts?.todo ?? true,
+    words: opts?.words === false ? undefined : (opts?.words ?? COMMENT_TODO_WORDS),
     atLineStart: opts?.atLineStart,
     prevIn: opts?.prevIn,
     prevNot: opts?.prevNot,

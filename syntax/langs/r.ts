@@ -45,4 +45,5 @@ export default codeLang({
     { quote: '"', multiline: true, escape: "backslash" },
     { quote: "'", multiline: true, escape: "backslash" },
   ],
+  numberSuffix: p.char(cs.of("Li")),
 });

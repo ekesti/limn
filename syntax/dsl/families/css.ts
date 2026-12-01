@@ -63,8 +63,8 @@ export function stylesheetLang(
       const block = g.mode("block");
 
       const sharedHead: SyntaxRule[] = [
-        blockComment("/*", "*/", { todo: false }),
-        ...(isScss ? [lineComment("//", { todo: false })] : []),
+        blockComment("/*", "*/", { words: false }),
+        ...(isScss ? [lineComment("//", { words: false })] : []),
         string('"', { escape: "backslash" }),
         string("'", { escape: "backslash" }),
         prefixCss("@", { emit: "kwd" }),

@@ -188,7 +188,7 @@ describe("lowerLang + encodeLang integration", () => {
                 closePre: "]",
                 closePost: "]",
               })
-              .emit("cmnt", { todo: true }),
+              .emit("cmnt", { words: words({ err: "TODO" }) }),
           ),
           // Fenced (Markdown-style)
           rule(
@@ -230,6 +230,7 @@ describe("lowerLang + encodeLang integration", () => {
                   p.seq("|", p.opt(indentDigit(p.char(cs.range("1", "9"))))).emit("oper"),
                   "\n",
                 ),
+              prefixByte: "-",
               emit: "str",
             }),
             { prevIn: cs.of(" \t\n:") },
@@ -266,8 +267,8 @@ describe("lowerLang + encodeLang integration", () => {
     );
 
     const ir = lowerLang(lang);
-    // `kwds` referenced 3 times must deduplicate to a single WordTable.
-    expect(ir.tables.length).toBe(1);
+    // `kwds` referenced 3 times deduplicates to 1 table, plus 1 comment word table.
+    expect(ir.tables.length).toBe(2);
     const strRule = ir.modes[0]!.rules.find((r) => r.op === VMOp.Quoted);
     if (!strRule || strRule.op !== VMOp.Quoted) throw new Error("missing quoted rule");
     expect(strRule.escape).toBe(VMQuotedEsc.Backslash);

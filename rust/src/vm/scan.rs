@@ -1,5 +1,5 @@
 use super::exec::exec_rule;
-use super::pat::{PatScratch, eval_word_check};
+use super::pat::{PatScratch, eval_word_check, run_pat};
 use super::quoted::{scan_quoted_esc_tail, scan_quoted_skip, scan_raw_quoted};
 use super::{
     ACT_CHAIN_BASE, ACT_DEFAULT_RUN, ACT_DIRECT_BASE, ACT_EMIT_SINGLE_BASE, ACT_EMIT_TRANS_BASE,
@@ -237,8 +237,8 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                         }
                         if !pre_matched {
                             kind = k;
-                            if k == TokenKind::Keyword && fi.kwd_trans.op != TR_STAY {
-                                next_tr = fi.kwd_trans;
+                            if k == fi.kind_trans_kind && fi.kind_trans.op != TR_STAY {
+                                next_tr = fi.kind_trans;
                             }
                             if !fi.word_trans.is_empty()
                                 && has_bit(&fi.wt_first_mask, wt_tag(b, src[end - 1], w.len()))
@@ -290,7 +290,15 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
             }
 
             ACT_NUMBER_FAST => {
-                let end = scan_number(src_str, i);
+                let mut end = scan_number(src_str, i);
+                if m.num_has_suffix
+                    && end < n
+                    && has_bit(&m.num_suffix_guard, src[end])
+                    && let Some(pat_end) =
+                        run_pat(src_str, end, n, m.num_suffix_pat, cm, None, &mut ps, 0)
+                {
+                    end = pat_end;
+                }
                 e.emit(i, end, TokenKind::Number);
                 i = end;
                 line_start = false;

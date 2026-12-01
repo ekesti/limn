@@ -5,7 +5,7 @@ import type { WordTable } from "./words.ts";
 export type PatInput = Pattern | string;
 
 export type BodyAction =
-  | { readonly emit: TokenKey; readonly todo?: boolean; readonly trimRight?: boolean }
+  | { readonly emit: TokenKey; readonly words?: WordTable; readonly trimRight?: boolean }
   | { readonly embed: string; readonly fallback?: TokenKey }
   | { readonly embedLookup: string };
 
@@ -15,7 +15,7 @@ export interface SpanOpts {
 }
 
 export interface EmitOpts {
-  readonly todo?: boolean;
+  readonly words?: WordTable;
   readonly trimRight?: boolean;
 }
 
@@ -79,6 +79,7 @@ export interface HeredocOpts {
 
 export interface IndentBlockOpts {
   readonly header: (indentDigit: (pat: PatInput) => Pattern) => PatInput;
+  readonly prefixByte?: string;
   readonly emit: TokenKey;
 }
 
@@ -102,7 +103,7 @@ export type PatternAST =
       readonly k: "emit";
       readonly inner: Pattern;
       readonly kind: TokenKey;
-      readonly todo?: boolean;
+      readonly words?: WordTable;
       readonly trimRight?: boolean;
     }
   | {
@@ -188,6 +189,7 @@ export type PatternAST =
       readonly k: "indentBlock";
       readonly indentTag: string;
       readonly header: Pattern;
+      readonly prefixByte: string;
       readonly emit: TokenKey;
     };
 
@@ -205,13 +207,13 @@ export class Pattern {
     this.ast = ast;
   }
 
-  /** Emits the matched span as `kind`. */
+  /** Emits the matched span as `kind`, optionally highlighting sub-words via `words`. */
   emit(kind: TokenKey, opts?: EmitOpts): Pattern {
     return new Pattern({
       k: "emit",
       inner: this,
       kind,
-      todo: opts?.todo,
+      words: opts?.words,
       trimRight: opts?.trimRight,
     });
   }
@@ -413,7 +415,7 @@ export const p = {
     });
   },
 
-  /** Matches an indentation-delimited block scalar (YAML `|` / `>`). */
+  /** Matches an indentation-delimited block scalar (e.g. YAML `|` / `>`). */
   indentBlock: (opts: IndentBlockOpts): Pattern => {
     const indentTag = freshTag("indent");
     const indentDigit = (pat: PatInput): Pattern =>
@@ -422,6 +424,7 @@ export const p = {
       k: "indentBlock",
       indentTag,
       header: toPattern(opts.header(indentDigit)),
+      prefixByte: opts.prefixByte ?? "",
       emit: opts.emit,
     });
   },

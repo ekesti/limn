@@ -1,5 +1,6 @@
 import type { Emitter } from "./engine.js";
 import { TokenKind } from "./token.js";
+import type { WordTable } from "./wordtable.js";
 
 function isIdentCont(c: number): boolean {
   return (
@@ -45,95 +46,45 @@ export function scanNestedComment(
   return pos;
 }
 
-/** Emits comment span [start, end) highlighting standalone TODO/FIXME/BUG/XXX/HACK markers as Error. */
-export function emitCommentWithTodo(
+/** Emits span [start, end) with baseKind, replacing standalone word hits from wt with their mapped TokenKind. */
+export function emitSpanWithTable(
   src: string,
   start: number,
   end: number,
+  baseKind: TokenKind,
+  wt: WordTable,
   e: Emitter,
 ): void {
   if (start >= end) {
     return;
   }
   let cur = start;
-  for (let i = start; i < end; i++) {
-    const ch = src.charCodeAt(i);
-    if (ch < 66 || ch > 88) {
+  let i = start;
+  while (i < end) {
+    if (!isIdentCont(src.charCodeAt(i))) {
+      i++;
       continue;
     }
-    if (i > start && isIdentCont(src.charCodeAt(i - 1))) {
-      continue;
+    const wStart = i;
+    i++;
+    while (i < end && isIdentCont(src.charCodeAt(i))) {
+      i++;
     }
-    let kwLen = 0;
-    if (ch === 84 && i + 4 <= end && src.startsWith("TODO", i)) {
-      kwLen = 4;
-    } else if (ch === 70 && i + 5 <= end && src.startsWith("FIXME", i)) {
-      kwLen = 5;
-    } else if (ch === 66 && i + 3 <= end && src.startsWith("BUG", i)) {
-      kwLen = 3;
-    } else if (ch === 88 && i + 3 <= end && src.startsWith("XXX", i)) {
-      kwLen = 3;
-    } else if (ch === 72 && i + 4 <= end && src.startsWith("HACK", i)) {
-      kwLen = 4;
+    const k = wt.lookupSpan(src, wStart, i);
+    if (k !== TokenKind.Plain) {
+      if (wStart > cur) {
+        e.emit(cur, wStart, baseKind);
+      }
+      e.emit(wStart, i, k);
+      cur = i;
     }
-    if (kwLen === 0) {
-      continue;
-    }
-    const after = i + kwLen;
-    if (after < end && isIdentCont(src.charCodeAt(after))) {
-      continue;
-    }
-    if (i > cur) {
-      e.emit(cur, i, TokenKind.Comment);
-    }
-    e.emit(i, after, TokenKind.Error);
-    cur = after;
-    i = after - 1;
   }
   if (cur < end) {
-    e.emit(cur, end, TokenKind.Comment);
+    e.emit(cur, end, baseKind);
   }
 }
 
-function scanNumSuffix(src: string, pos: number): number {
-  const n = src.length;
-  if (pos < n) {
-    const ch = src.charCodeAt(pos);
-    if (
-      (ch === 105 || ch === 117) &&
-      pos + 5 <= n &&
-      src.charCodeAt(pos + 1) === 115 &&
-      src.charCodeAt(pos + 2) === 105 &&
-      src.charCodeAt(pos + 3) === 122 &&
-      src.charCodeAt(pos + 4) === 101 &&
-      (pos + 5 === n || !isIdentCont(src.charCodeAt(pos + 5)))
-    ) {
-      return pos + 5;
-    }
-    if (
-      (ch === 106 || ch === 74 || ch === 104) &&
-      (pos + 1 === n || !isIdentCont(src.charCodeAt(pos + 1)))
-    ) {
-      return pos + 1;
-    }
-    if (
-      ch === 110 ||
-      ch === 105 ||
-      ch === 117 ||
-      ch === 102 ||
-      ch === 108 ||
-      ch === 76
-    ) {
-      pos++;
-      while (pos < n && isDigit(src.charCodeAt(pos))) {
-        pos++;
-      }
-    }
-  }
-  return pos;
-}
-
-/** Scans a numeric literal (decimal, 0x/0b/0o, leading-dot float, exponent, suffix). */
+/** Scans a numeric literal (decimal, 0x/0b/0o, leading-dot float, exponent). */
 export function scanNumber(src: string, pos: number): number {
   const n = src.length;
   let i = pos;
@@ -147,7 +98,7 @@ export function scanNumber(src: string, pos: number): number {
       ) {
         i++;
       }
-      return scanNumSuffix(src, i);
+      return i;
     }
     if (next === 98 || next === 66) {
       i += 2;
@@ -159,7 +110,7 @@ export function scanNumber(src: string, pos: number): number {
           break;
         }
       }
-      return scanNumSuffix(src, i);
+      return i;
     }
     if (next === 111 || next === 79) {
       i += 2;
@@ -171,7 +122,7 @@ export function scanNumber(src: string, pos: number): number {
           break;
         }
       }
-      return scanNumSuffix(src, i);
+      return i;
     }
   }
 
@@ -216,7 +167,7 @@ export function scanNumber(src: string, pos: number): number {
     }
   }
 
-  return scanNumSuffix(src, i);
+  return i;
 }
 
 /** Scans a backslash escape sequence starting at '\\' in src at pos. */
@@ -272,6 +223,12 @@ export function scanEscape(src: string, pos: number): number {
       end++;
     }
     return end;
+  }
+  if (ch >= 0xd800 && ch <= 0xdbff && pos + 2 < n) {
+    const lo = src.charCodeAt(pos + 2);
+    if (lo >= 0xdc00 && lo <= 0xdfff) {
+      return pos + 3;
+    }
   }
   return pos + 2;
 }

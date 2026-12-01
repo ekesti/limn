@@ -42,5 +42,6 @@ export default codeLang({
     { quote: "'", triple: true, escape: "backslash" },
     { quote: "'", escape: "backslash" },
   ],
+  numberSuffix: p.char(cs.of("iIlLgGfFdD")),
   sigils: { prefixes: "@" },
 });

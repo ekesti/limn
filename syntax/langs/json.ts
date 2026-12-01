@@ -37,8 +37,8 @@ export default defineLang(
     const objVal = g.mode("objVal");
 
     const cmnt = [
-      lineComment("//", { todo: false }),
-      blockComment("/*", "*/", { todo: false }),
+      lineComment("//", { words: false }),
+      blockComment("/*", "*/", { words: false }),
     ] as const;
 
     const valStrings = [

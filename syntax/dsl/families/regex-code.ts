@@ -126,7 +126,10 @@ export function regexCodeLang(spec: RegexCodeLangInput): SyntaxLang {
             cont,
             table,
             callParen: true,
-            kwdTrans: spec.words.exprKeywords === "all" ? toExpr : undefined,
+            kindTrans:
+              spec.words.exprKeywords === "all" && toExpr
+                ? { kind: "kwd", trans: toExpr }
+                : undefined,
             wordTrans: wordTrans.length > 0 ? wordTrans : undefined,
             fallback: "plain",
             trans: toVal,

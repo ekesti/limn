@@ -8,12 +8,12 @@ use super::{
     token_kind,
 };
 use crate::cursor::{
-    emit_comment_with_todo, find_byte, find_bytes, is_digit, scan_escape, scan_number,
+    emit_span_with_table, find_byte, find_bytes, is_digit, scan_escape, scan_number,
 };
 use crate::{Emitter, TokenKind};
 
 const ACT_FLAG_EMBED: u8 = 1 << 0;
-const ACT_FLAG_TODO: u8 = 1 << 1;
+const ACT_FLAG_WORD_TABLE: u8 = 1 << 1;
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct PatAction {
@@ -108,18 +108,6 @@ fn find_until(
     None
 }
 
-fn first_word(s: &[u8]) -> &[u8] {
-    let mut i = 0;
-    while i < s.len() && matches!(s[i], b' ' | b'\t') {
-        i += 1;
-    }
-    let start = i;
-    while i < s.len() && !is_word_space(s[i]) {
-        i += 1;
-    }
-    &s[start..i]
-}
-
 #[inline]
 fn trim_right_hspace(src: &[u8], a: usize, mut b: usize) -> usize {
     while b > a && matches!(src[b - 1], b' ' | b'\t' | b'\r') {
@@ -189,9 +177,8 @@ pub(super) fn run_pat(
                                     em.embed(src_str, a, b, g, TokenKind::Plain);
                                 }
                                 2 => {
-                                    let lang = first_word(
-                                        &src[marks[act.arg1 as usize]..marks[act.arg2 as usize]],
-                                    );
+                                    let lang =
+                                        &src[marks[act.arg1 as usize]..marks[act.arg2 as usize]];
                                     if let Ok(lang_str) = std::str::from_utf8(lang)
                                         && !lang_str.is_empty()
                                     {
@@ -203,8 +190,15 @@ pub(super) fn run_pat(
                                 }
                                 _ => {}
                             }
-                        } else if act.flags & ACT_FLAG_TODO != 0 {
-                            emit_comment_with_todo(src_str, a, b, em);
+                        } else if act.flags & ACT_FLAG_WORD_TABLE != 0 {
+                            emit_span_with_table(
+                                src_str,
+                                a,
+                                b,
+                                act.kind,
+                                &cm.tables[act.arg1 as usize],
+                                em,
+                            );
                         } else if act.kind != TokenKind::Plain {
                             em.emit(a, b, act.kind);
                         }
@@ -355,6 +349,11 @@ pub(super) fn run_pat(
                 let kind = token_kind(code[pc + 2]);
                 let flags = code[pc + 3];
                 pc += 4;
+                let mut t_idx = 0u8;
+                if flags & 1 != 0 {
+                    t_idx = code[pc];
+                    pc += 1;
+                }
                 if flags & 2 != 0 {
                     b = trim_right_hspace(src, a, b);
                     if b <= a {
@@ -366,7 +365,12 @@ pub(super) fn run_pat(
                         a: a as u32,
                         b: b as u32,
                         kind,
-                        flags: if flags & 1 != 0 { ACT_FLAG_TODO } else { 0 },
+                        arg1: t_idx,
+                        flags: if flags & 1 != 0 {
+                            ACT_FLAG_WORD_TABLE
+                        } else {
+                            0
+                        },
                         ..PatAction::default()
                     };
                     n_acts += 1;
@@ -660,11 +664,13 @@ pub(super) fn run_pat(
             }
 
             PAT_OP_SCAN_INDENT_BLOCK => {
-                let id_a = code[pc];
-                let id_b = code[pc + 1];
-                let start_slot = code[pc + 2] as usize;
-                let end_slot = code[pc + 3] as usize;
-                pc += 4;
+                let block_start = marks[code[pc] as usize];
+                let id_a = code[pc + 1];
+                let id_b = code[pc + 2];
+                let prefix_b = code[pc + 3];
+                let start_slot = code[pc + 4] as usize;
+                let end_slot = code[pc + 5] as usize;
+                pc += 6;
                 let mut hdr_end = cur;
                 if hdr_end > 0 && src[hdr_end - 1] == b'\n' {
                     hdr_end -= 1;
@@ -678,18 +684,20 @@ pub(super) fn run_pat(
                 {
                     parent_indent += 1;
                 }
-                while hdr_start + parent_indent + 1 < hdr_end
-                    && src[hdr_start + parent_indent] == b'-'
-                    && src[hdr_start + parent_indent + 1] == b' '
-                {
-                    let mut q = hdr_start + parent_indent + 1;
-                    while q < hdr_end && src[q] == b' ' {
-                        q += 1;
-                    }
-                    if q < hdr_end && src[q] != b'|' && src[q] != b'>' {
-                        parent_indent = q - hdr_start;
-                    } else {
-                        break;
+                if prefix_b != 0 {
+                    while hdr_start + parent_indent + 1 < block_start
+                        && src[hdr_start + parent_indent] == prefix_b
+                        && src[hdr_start + parent_indent + 1] == b' '
+                    {
+                        let mut q = hdr_start + parent_indent + 1;
+                        while q < block_start && src[q] == b' ' {
+                            q += 1;
+                        }
+                        if q < block_start {
+                            parent_indent = q - hdr_start;
+                        } else {
+                            break;
+                        }
                     }
                 }
                 let mut min_indent: Option<usize> = if id_a != 0xff && id_b != 0xff {
@@ -733,10 +741,14 @@ pub(super) fn run_pat(
                         Some(mi) if indent < mi => break,
                         _ => {}
                     }
+                    let mut content_end = le;
+                    if content_end > pos && src[content_end - 1] == b'\r' {
+                        content_end -= 1;
+                    }
                     if first_start.is_none() {
                         first_start = Some(pos + indent);
                     }
-                    last_content_end = le;
+                    last_content_end = content_end;
                     if le == limit {
                         break;
                     }

@@ -218,8 +218,8 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 					}
 					if !preMatched {
 						kind = k
-						if k == limn.Keyword && fi.kwdTrans.op != trStay {
-							nextTr = fi.kwdTrans
+						if k == fi.kindTransKind && fi.kindTrans.op != trStay {
+							nextTr = fi.kindTrans
 						}
 						if len(fi.wordTrans) > 0 && hasBit(&fi.wtFirstMask, wtTag(b, src[end-1], len(w))) {
 							if wt, ok := lookupWordTrans(w, fi.wordTrans); ok {
@@ -270,6 +270,11 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 
 		case actNumberFast:
 			end := scanNumber(src, i)
+			if m.numHasSuffix && end < n && hasBit(&m.numSuffixGuard, src[end]) {
+				if patEnd, ok := runPat(src, end, n, m.numSuffixPat, cm, nil, &ps, 0); ok {
+					end = patEnd
+				}
+			}
 			e.Emit(i, end, limn.Number)
 			i = end
 			lineStart = false

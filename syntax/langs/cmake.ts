@@ -1,6 +1,7 @@
 import {
   balancedRule,
   barewordRule,
+  COMMENT_TODO_WORDS,
   cs,
   defineLang,
   lineComment,
@@ -54,7 +55,7 @@ export default defineLang(
             closePre: "]",
             closePost: "]",
           })
-          .emit("cmnt", { todo: true }),
+          .emit("cmnt", { words: COMMENT_TODO_WORDS }),
       ),
       lineComment("#"),
       rule(

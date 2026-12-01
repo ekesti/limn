@@ -1,5 +1,6 @@
 import {
   type CharSet,
+  COMMENT_TODO_WORDS,
   cs,
   defineLang,
   lineComment,
@@ -194,10 +195,11 @@ export default defineLang(
                   )
                   .emit("oper"),
                 p.span(cs.ws),
-                p.opt(p.seq("#", p.span(cs.not("\n"))).emit("cmnt", { todo: true })),
+                p.opt(p.seq("#", p.span(cs.not("\n"))).emit("cmnt", { words: COMMENT_TODO_WORDS })),
                 p.opt("\r"),
                 "\n",
               ),
+            prefixByte: "-",
             emit: "str",
           }),
           { prevIn: cs.of(" \t\n:"), trans: g.to(lineStart) },

@@ -7,8 +7,8 @@ import (
 )
 
 const (
-	actFlagEmbed uint8 = 1 << 0
-	actFlagTodo  uint8 = 1 << 1
+	actFlagEmbed     uint8 = 1 << 0
+	actFlagWordTable uint8 = 1 << 1
 )
 
 type patAction struct {
@@ -96,18 +96,6 @@ func findUntil(src string, cur, limit int, closeStr string, fold bool, afterMask
 	return -1
 }
 
-func firstWord(s string) string {
-	i := 0
-	for i < len(s) && (s[i] == ' ' || s[i] == '\t') {
-		i++
-	}
-	start := i
-	for i < len(s) && s[i] != ' ' && s[i] != '\t' && s[i] != '\r' && s[i] != '\n' {
-		i++
-	}
-	return s[start:i]
-}
-
 func trimRightHSpace(src string, a, b int) int {
 	for b > a && (src[b-1] == ' ' || src[b-1] == '\t' || src[b-1] == '\r') {
 		b--
@@ -156,15 +144,15 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 						case 1:
 							e.Embed(src, a, b, e.Lookup(cm.strings[act.arg1]), limn.Plain)
 						case 2:
-							lang := firstWord(src[marks[act.arg1]:marks[act.arg2]])
+							lang := src[marks[act.arg1]:marks[act.arg2]]
 							if lang != "" {
 								e.Embed(src, a, b, e.Lookup(lang), limn.Plain)
 							} else {
 								e.Emit(a, b, limn.Plain)
 							}
 						}
-					} else if act.flags&actFlagTodo != 0 {
-						emitCommentWithTodo(src, a, b, e)
+					} else if act.flags&actFlagWordTable != 0 {
+						emitSpanWithTable(src, a, b, act.kind, &cm.tables[act.arg1], e)
 					} else if act.kind != limn.Plain {
 						e.Emit(a, b, act.kind)
 					}
@@ -316,6 +304,11 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			kind := limn.TokenKind(code[pc+2])
 			flags := code[pc+3]
 			pc += 4
+			var tIdx uint8
+			if flags&1 != 0 {
+				tIdx = code[pc]
+				pc++
+			}
 			if flags&2 != 0 {
 				b = trimRightHSpace(src, a, b)
 				if b <= a {
@@ -325,9 +318,9 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			if e != nil && nActs < len(acts) {
 				var af uint8
 				if flags&1 != 0 {
-					af = actFlagTodo
+					af = actFlagWordTable
 				}
-				acts[nActs] = patAction{a: uint32(a), b: uint32(b), kind: kind, flags: af}
+				acts[nActs] = patAction{a: uint32(a), b: uint32(b), kind: kind, arg1: tIdx, flags: af}
 				nActs++
 			}
 			continue
@@ -611,11 +604,13 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			continue
 
 		case patOpScanIndentBlock:
-			idA := code[pc]
-			idB := code[pc+1]
-			startSlot := code[pc+2]
-			endSlot := code[pc+3]
-			pc += 4
+			blockStart := marks[code[pc]]
+			idA := code[pc+1]
+			idB := code[pc+2]
+			prefixB := code[pc+3]
+			startSlot := code[pc+4]
+			endSlot := code[pc+5]
+			pc += 6
 			hdrEnd := cur
 			if hdrEnd > 0 && src[hdrEnd-1] == '\n' {
 				hdrEnd--
@@ -628,15 +623,17 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			for hdrStart+parentIndent < hdrEnd && src[hdrStart+parentIndent] == ' ' {
 				parentIndent++
 			}
-			for hdrStart+parentIndent+1 < hdrEnd && src[hdrStart+parentIndent] == '-' && src[hdrStart+parentIndent+1] == ' ' {
-				q := hdrStart + parentIndent + 1
-				for q < hdrEnd && src[q] == ' ' {
-					q++
-				}
-				if q < hdrEnd && src[q] != '|' && src[q] != '>' {
-					parentIndent = q - hdrStart
-				} else {
-					break
+			if prefixB != 0 {
+				for hdrStart+parentIndent+1 < blockStart && src[hdrStart+parentIndent] == prefixB && src[hdrStart+parentIndent+1] == ' ' {
+					q := hdrStart + parentIndent + 1
+					for q < blockStart && src[q] == ' ' {
+						q++
+					}
+					if q < blockStart {
+						parentIndent = q - hdrStart
+					} else {
+						break
+					}
 				}
 			}
 			minIndent := -1
@@ -677,10 +674,14 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 				} else if indent < minIndent {
 					break
 				}
+				contentEnd := le
+				if contentEnd > pos && src[contentEnd-1] == '\r' {
+					contentEnd--
+				}
 				if firstStart < 0 {
 					firstStart = pos + indent
 				}
-				lastContentEnd = le
+				lastContentEnd = contentEnd
 				if le == limit {
 					break
 				}

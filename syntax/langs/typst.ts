@@ -112,15 +112,10 @@ export default defineLang(
         table: typstTable,
         callParen: true,
       }),
-      rule(
-        p
-          .seq(
-            p.stdNum(),
-            p.opt(p.choice("pt", "mm", "cm", "in", "em", "fr", "deg", "rad", "%")),
-          )
-          .emit("num"),
-        { prevNot: cs.hyphenIdent },
-      ),
+      number({
+        prevNot: cs.hyphenIdent,
+        suffix: p.choice("pt", "mm", "cm", "in", "em", "fr", "deg", "rad", "%"),
+      }),
       lit([".", ",", ":"], "punct"),
       lit(["+", "-", "*", "/", "=", "<", ">", "!", "&", "|"], "oper"),
     ] as const;

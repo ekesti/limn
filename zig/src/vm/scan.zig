@@ -1,8 +1,10 @@
 const cursor = @import("../cursor.zig");
 const exec = @import("exec.zig");
 const fmt = @import("format.zig");
+const pat = @import("pat.zig");
 const quoted = @import("quoted.zig");
 
+const execPatMatchEnd = pat.execPatMatchEnd;
 const execRule = exec.execRule;
 const matchWordChecks = exec.matchWordChecks;
 const scanRawQuoted = quoted.scanRawQuoted;
@@ -219,7 +221,7 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
                         }
                         if (!resolved) {
                             kind = k;
-                            if (k == .keyword and fi.kwd_trans.op != tr_stay) next_tr = fi.kwd_trans;
+                            if (k == fi.kind_trans_kind and fi.kind_trans.op != tr_stay) next_tr = fi.kind_trans;
                             if (fi.word_trans.len > 0 and hasBit(fi.wt_first_mask, wtTag(b, src[end - 1], w.len))) {
                                 if (lookupWordTrans(w, fi.word_trans)) |wt| next_tr = wt.trans;
                             }
@@ -254,7 +256,12 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
             },
 
             act_number_fast => {
-                const end = cursor.scanNumber(src, i);
+                var end = cursor.scanNumber(src, i);
+                if (m.num_has_suffix and end < n and hasBit(m.num_suffix_guard, src[end])) {
+                    if (execPatMatchEnd(src, end, cm, m.num_suffix_pat)) |pat_end| {
+                        end = pat_end;
+                    }
+                }
                 e.emit(i, end, .number);
                 i = end;
                 line_start = false;

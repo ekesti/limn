@@ -511,5 +511,117 @@
         "kind": "plain"
       }
     ]
+  },
+  {
+    "name": "cs-number-suffixes",
+    "lang": "cs",
+    "src": "decimal d = 1.5m; ulong u = 10UL; double v = 2.0D;\n",
+    "tokens": [
+      {
+        "start": 0,
+        "end": 7,
+        "kind": "type"
+      },
+      {
+        "start": 7,
+        "end": 10,
+        "kind": "plain"
+      },
+      {
+        "start": 10,
+        "end": 11,
+        "kind": "oper"
+      },
+      {
+        "start": 11,
+        "end": 12,
+        "kind": "plain"
+      },
+      {
+        "start": 12,
+        "end": 16,
+        "kind": "num"
+      },
+      {
+        "start": 16,
+        "end": 17,
+        "kind": "punct"
+      },
+      {
+        "start": 17,
+        "end": 18,
+        "kind": "plain"
+      },
+      {
+        "start": 18,
+        "end": 23,
+        "kind": "type"
+      },
+      {
+        "start": 23,
+        "end": 26,
+        "kind": "plain"
+      },
+      {
+        "start": 26,
+        "end": 27,
+        "kind": "oper"
+      },
+      {
+        "start": 27,
+        "end": 28,
+        "kind": "plain"
+      },
+      {
+        "start": 28,
+        "end": 32,
+        "kind": "num"
+      },
+      {
+        "start": 32,
+        "end": 33,
+        "kind": "punct"
+      },
+      {
+        "start": 33,
+        "end": 34,
+        "kind": "plain"
+      },
+      {
+        "start": 34,
+        "end": 40,
+        "kind": "type"
+      },
+      {
+        "start": 40,
+        "end": 43,
+        "kind": "plain"
+      },
+      {
+        "start": 43,
+        "end": 44,
+        "kind": "oper"
+      },
+      {
+        "start": 44,
+        "end": 45,
+        "kind": "plain"
+      },
+      {
+        "start": 45,
+        "end": 49,
+        "kind": "num"
+      },
+      {
+        "start": 49,
+        "end": 50,
+        "kind": "punct"
+      },
+      {
+        "start": 50,
+        "end": 51,
+        "kind": "plain"
+      }
+    ]
   }
 ]

@@ -3,6 +3,7 @@ import {
   MAX_DIRECT_RULES,
   MAX_EMIT_TRANS_SLOTS,
   MAX_WORD_CHECKS,
+  type NumSuffixDef,
   type PatNode,
   type RangeMask,
   rangeMaskFromSet,
@@ -76,12 +77,12 @@ export function encodeLang(lang: LangSpec): EncodedLang {
     for (const r of m.rules) {
       checkTrans(lang.name, modeIdx, r.trans);
       if (r.op === VMOp.Word) {
-        checkTrans(lang.name, modeIdx, r.kwdTrans);
+        checkTrans(lang.name, modeIdx, r.kindTrans?.trans);
         if (r.wordTrans) {
           for (const wt of r.wordTrans) {
             if (wt.word === "*") {
               throw new Error(
-                `${lang.name}: use kwdTrans instead of wordTrans "*"`,
+                `${lang.name}: use kindTrans instead of wordTrans "*"`,
               );
             }
             checkTrans(lang.name, modeIdx, wt.trans);
@@ -166,6 +167,7 @@ export function encodeLang(lang: LangSpec): EncodedLang {
     const newlineTrans = encodeTrans(m.newlineTrans, modeIdx);
     const defaultTrans = encodeTrans(m.defaultTrans, modeIdx);
     let numTrans = [VMTransOp.Stay];
+    let numSuffix: NumSuffixDef | undefined;
     const mergeWSNL =
       skipSpaces &&
       cands[10]!.length === 0 &&
@@ -234,6 +236,7 @@ export function encodeLang(lang: LangSpec): EncodedLang {
           !r.prevMask
         ) {
           numTrans = encodeTrans(r.trans, modeIdx);
+          numSuffix = r.suffix;
           action[b] = VMAct.NumberFast;
         } else if (
           r.op === VMOp.Quoted &&
@@ -327,6 +330,7 @@ export function encodeLang(lang: LangSpec): EncodedLang {
       newlineTrans,
       defaultTrans,
       numTrans,
+      numSuffix,
       fastIdentIdx,
       identGuardMask,
       guardEntries,
@@ -485,8 +489,8 @@ export function encodeLang(lang: LangSpec): EncodedLang {
           sub |= VMWordFlag.HasFallback;
         }
         if (r.wordTrans?.length) sub |= VMWordFlag.HasWordTrans;
-        if (r.kwdTrans && r.kwdTrans.op !== "stay") {
-          sub |= VMWordFlag.HasKwdTrans;
+        if (r.kindTrans && r.kindTrans.trans.op !== "stay") {
+          sub |= VMWordFlag.HasKindTrans;
         }
 
         code.push(sub, maskIdx(r.contMask), r.table ?? 0xff);
@@ -499,8 +503,11 @@ export function encodeLang(lang: LangSpec): EncodedLang {
             code.push(strIdx(wt.word), ...encodeTrans(wt.trans, modeIdx));
           }
         }
-        if (sub & VMWordFlag.HasKwdTrans) {
-          code.push(...encodeTrans(r.kwdTrans, modeIdx));
+        if (sub & VMWordFlag.HasKindTrans) {
+          code.push(
+            TOKEN_KIND_ID[r.kindTrans!.kind],
+            ...encodeTrans(r.kindTrans!.trans, modeIdx),
+          );
         }
         for (const chk of checks) {
           const off = patOff(chk.node);
@@ -517,7 +524,13 @@ export function encodeLang(lang: LangSpec): EncodedLang {
         break;
       }
       case VMOp.Number: {
-        code.push(r.dotLeading ? VMNumFlag.DotLeading : 0);
+        let sub = r.dotLeading ? VMNumFlag.DotLeading : 0;
+        if (r.suffix) sub |= VMNumFlag.HasSuffix;
+        code.push(sub);
+        if (r.suffix) {
+          const off = patOff(r.suffix.node);
+          code.push(maskIdx(r.suffix.guardMask), off & 0xff, (off >>> 8) & 0xff);
+        }
         break;
       }
       case VMOp.Quoted: {
@@ -534,8 +547,9 @@ export function encodeLang(lang: LangSpec): EncodedLang {
         let sub = 0;
         if (r.block) sub |= VMCommentFlag.Block;
         if (r.nested) sub |= VMCommentFlag.Nested;
-        if (r.emitTodo) sub |= VMCommentFlag.EmitTodo;
+        if (r.table !== undefined) sub |= VMCommentFlag.HasTable;
         code.push(sub);
+        if (r.table !== undefined) code.push(r.table);
         if (r.block) {
           code.push(strIdx(r.open!), strIdx(r.close!));
         } else {
@@ -565,7 +579,9 @@ export function encodeLang(lang: LangSpec): EncodedLang {
     if (cm.fastIdentIdx >= 0) mflags |= VMModeFlag.HasFastIdent;
     if (cm.identGuardMask !== undefined) mflags |= VMModeFlag.HasIdentGuard;
     if (cm.fastQuoted.length > 0) mflags |= VMModeFlag.HasFastQuoted;
-    if (cm.numTrans[0] !== VMTransOp.Stay) mflags |= VMModeFlag.HasNumTrans;
+    const hasNumTrans = cm.numTrans[0] !== VMTransOp.Stay;
+    const hasNumSuffix = cm.numSuffix !== undefined;
+    if (hasNumTrans || hasNumSuffix) mflags |= VMModeFlag.HasFastNum;
 
     code.push(mflags);
     if (mflags & VMModeFlag.HasDefaultKind) code.push(cm.defaultKind);
@@ -587,7 +603,15 @@ export function encodeLang(lang: LangSpec): EncodedLang {
     if (mflags & VMModeFlag.HasFastQuoted) {
       code.push(cm.fastQuoted.length, ...cm.fastQuoted);
     }
-    if (mflags & VMModeFlag.HasNumTrans) code.push(...cm.numTrans);
+    if (mflags & VMModeFlag.HasFastNum) {
+      const nflags = (hasNumTrans ? 1 : 0) | (hasNumSuffix ? 2 : 0);
+      code.push(nflags);
+      if (hasNumTrans) code.push(...cm.numTrans);
+      if (hasNumSuffix) {
+        const off = patOff(cm.numSuffix!.node);
+        code.push(maskIdx(cm.numSuffix!.guardMask), off & 0xff, (off >>> 8) & 0xff);
+      }
+    }
 
     code.push(cm.singleLits.length);
     for (const sl of cm.singleLits) code.push(sl.emit, ...sl.trans);

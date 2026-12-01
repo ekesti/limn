@@ -1,4 +1,4 @@
-import { codeLang, cs, hexFloat, p, rule } from "../dsl/index.ts";
+import { codeLang, COMMENT_TODO_WORDS, cs, hexFloat, p, rule } from "../dsl/index.ts";
 
 export default codeLang({
   name: "lua",
@@ -15,7 +15,7 @@ export default codeLang({
           closePre: "]",
           closePost: "]",
         })
-        .emit("cmnt", { todo: true }),
+        .emit("cmnt", { words: COMMENT_TODO_WORDS }),
     ),
     rule(
       p

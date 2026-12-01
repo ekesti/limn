@@ -1,14 +1,14 @@
 use super::pat::{PatScratch, eval_word_check, run_pat};
 use super::quoted::exec_quoted;
 use super::{
-    CF_BLOCK, CF_EMIT_TODO, CF_NESTED, CompiledVM, HDR_AT_LINE_START, HDR_PREV_INVERT,
-    HDR_PREV_MASK, LF_CASE_INSENSITIVE, LF_HAS_NEXT_MASK, LF_REQUIRE_SPACE_AFTER, NF_DOT_LEADING,
+    CF_BLOCK, CF_NESTED, CompiledVM, HDR_AT_LINE_START, HDR_PREV_INVERT, HDR_PREV_MASK,
+    LF_CASE_INSENSITIVE, LF_HAS_NEXT_MASK, LF_REQUIRE_SPACE_AFTER, NF_DOT_LEADING, NF_HAS_SUFFIX,
     OP_COMMENT, OP_LIT, OP_NUMBER, OP_PAT, OP_QUOTED, OP_WORD, TR_STAY, VMRule, VMTrans,
     WC_BEFORE_TABLE, WC_ON_FALLBACK, WC_ON_TABLE_HIT, WF_CALL_PAREN, WF_REQUIRE_TABLE_HIT, find_nl,
     has_bit, is_word_space, lookup_word_trans, match_prefix,
 };
 use crate::cursor::{
-    emit_comment_with_todo, find_bytes, has_call_paren, is_digit, scan_nested_comment, scan_number,
+    emit_span_with_table, find_bytes, has_call_paren, is_digit, scan_nested_comment, scan_number,
 };
 use crate::{Emitter, TokenKind};
 
@@ -101,8 +101,8 @@ pub(super) fn exec_rule(
                             return Some((end, tr));
                         }
                     }
-                    if k == TokenKind::Keyword && r.kwd_trans.op != TR_STAY {
-                        tr = r.kwd_trans;
+                    if k == r.kind_trans_kind && r.kind_trans.op != TR_STAY {
+                        tr = r.kind_trans;
                     }
                     if !r.word_trans.is_empty()
                         && let Some(wt) = lookup_word_trans(w, &r.word_trans)
@@ -148,7 +148,14 @@ pub(super) fn exec_rule(
             if r.sub8 & NF_DOT_LEADING != 0 && (pos + 1 >= n || !is_digit(src[pos + 1])) {
                 return None;
             }
-            let end = scan_number(src_str, pos);
+            let mut end = scan_number(src_str, pos);
+            if r.sub8 & NF_HAS_SUFFIX != 0
+                && end < n
+                && has_bit(&r.next_mask, src[end])
+                && let Some(pat_end) = run_pat(src_str, end, n, r.pat_off, cm, None, ps, 0)
+            {
+                end = pat_end;
+            }
             e.emit(pos, end, TokenKind::Number);
             Some((end, r.trans))
         }
@@ -168,8 +175,15 @@ pub(super) fn exec_rule(
                         .map(|idx| after + idx + r.close_str.len())
                         .unwrap_or(n)
                 };
-                if r.sub8 & CF_EMIT_TODO != 0 {
-                    emit_comment_with_todo(src_str, pos, end, e);
+                if r.table_idx >= 0 {
+                    emit_span_with_table(
+                        src_str,
+                        pos,
+                        end,
+                        TokenKind::Comment,
+                        &cm.tables[r.table_idx as usize],
+                        e,
+                    );
                 } else {
                     e.emit(pos, end, TokenKind::Comment);
                 }
@@ -178,8 +192,15 @@ pub(super) fn exec_rule(
             for &lit in &r.lits {
                 if src[pos..].starts_with(lit) {
                     let end = find_nl(src, pos + lit.len(), n);
-                    if r.sub8 & CF_EMIT_TODO != 0 {
-                        emit_comment_with_todo(src_str, pos, end, e);
+                    if r.table_idx >= 0 {
+                        emit_span_with_table(
+                            src_str,
+                            pos,
+                            end,
+                            TokenKind::Comment,
+                            &cm.tables[r.table_idx as usize],
+                            e,
+                        );
                     } else {
                         e.emit(pos, end, TokenKind::Comment);
                     }

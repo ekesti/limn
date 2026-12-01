@@ -1,5 +1,7 @@
 const std = @import("std");
 const engine = @import("engine.zig");
+const TokenKind = @import("token.zig").TokenKind;
+const WordTable = @import("wordtable.zig").WordTable;
 
 pub fn scanNestedComment(src: []const u8, start: usize, open: []const u8, close: []const u8) usize {
     var pos = start;
@@ -17,39 +19,33 @@ pub fn scanNestedComment(src: []const u8, start: usize, open: []const u8, close:
     return pos;
 }
 
-pub fn emitCommentWithTodo(src: []const u8, start: usize, end: usize, e: *engine.Emitter) void {
+pub fn emitSpanWithTable(
+    src: []const u8,
+    start: usize,
+    end: usize,
+    base_kind: TokenKind,
+    wt: *const WordTable,
+    e: *engine.Emitter,
+) void {
     if (start >= end) return;
     var cur = start;
     var i = start;
     while (i < end) {
-        const ch = src[i];
-        if (ch < 'B' or ch > 'X' or (i > start and isIdentCont(src[i - 1]))) {
+        if (!isIdentCont(src[i])) {
             i += 1;
             continue;
         }
-        const kw_len: usize = switch (ch) {
-            'T' => if (i + 4 <= end and std.mem.eql(u8, src[i .. i + 4], "TODO")) 4 else 0,
-            'F' => if (i + 5 <= end and std.mem.eql(u8, src[i .. i + 5], "FIXME")) 5 else 0,
-            'B' => if (i + 3 <= end and std.mem.eql(u8, src[i .. i + 3], "BUG")) 3 else 0,
-            'X' => if (i + 3 <= end and std.mem.eql(u8, src[i .. i + 3], "XXX")) 3 else 0,
-            'H' => if (i + 4 <= end and std.mem.eql(u8, src[i .. i + 4], "HACK")) 4 else 0,
-            else => 0,
-        };
-        if (kw_len == 0) {
-            i += 1;
-            continue;
+        const w_start = i;
+        i += 1;
+        while (i < end and isIdentCont(src[i])) i += 1;
+        const k = wt.lookup(src[w_start..i]);
+        if (k != .plain) {
+            if (w_start > cur) e.emit(cur, w_start, base_kind);
+            e.emit(w_start, i, k);
+            cur = i;
         }
-        const after = i + kw_len;
-        if (after < end and isIdentCont(src[after])) {
-            i += 1;
-            continue;
-        }
-        if (i > cur) e.emit(cur, i, .comment);
-        e.emit(i, after, .err);
-        cur = after;
-        i = after;
     }
-    if (cur < end) e.emit(cur, end, .comment);
+    if (cur < end) e.emit(cur, end, base_kind);
 }
 
 inline fn isIdentCont(c: u8) bool {
@@ -67,17 +63,17 @@ pub fn scanNumber(src: []const u8, pos: usize) usize {
             'x', 'X' => {
                 i += 2;
                 while (i < n and (isHexDigit(src[i]) or src[i] == '_')) i += 1;
-                return scanNumSuffix(src, i);
+                return i;
             },
             'b', 'B' => {
                 i += 2;
                 while (i < n and (src[i] == '0' or src[i] == '1' or src[i] == '_')) i += 1;
-                return scanNumSuffix(src, i);
+                return i;
             },
             'o', 'O' => {
                 i += 2;
                 while (i < n and ((src[i] >= '0' and src[i] <= '7') or src[i] == '_')) i += 1;
-                return scanNumSuffix(src, i);
+                return i;
             },
             else => {},
         }
@@ -103,33 +99,7 @@ pub fn scanNumber(src: []const u8, pos: usize) usize {
         }
     }
 
-    return scanNumSuffix(src, i);
-}
-
-fn scanNumSuffix(src: []const u8, pos_in: usize) usize {
-    var pos = pos_in;
-    if (pos < src.len) {
-        switch (src[pos]) {
-            'i', 'u' => {
-                if (pos + 5 <= src.len and std.mem.eql(u8, src[pos + 1 .. pos + 5], "size") and (pos + 5 == src.len or !isIdentCont(src[pos + 5]))) {
-                    return pos + 5;
-                }
-                pos += 1;
-                while (pos < src.len and isDigit(src[pos])) pos += 1;
-            },
-            'j', 'J', 'h' => {
-                if (pos + 1 == src.len or !isIdentCont(src[pos + 1])) {
-                    return pos + 1;
-                }
-            },
-            'n', 'f', 'l', 'L' => {
-                pos += 1;
-                while (pos < src.len and isDigit(src[pos])) pos += 1;
-            },
-            else => {},
-        }
-    }
-    return pos;
+    return i;
 }
 
 pub fn scanEscape(src: []const u8, pos: usize) usize {

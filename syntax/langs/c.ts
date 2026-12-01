@@ -1,4 +1,4 @@
-import { codeLang, cPreproc, hexFloat } from "../dsl/index.ts";
+import { codeLang, cPreproc, cs, hexFloat, p } from "../dsl/index.ts";
 
 export default codeLang({
   name: "c",
@@ -21,4 +21,5 @@ export default codeLang({
     { quote: '"', escape: "backslash" },
     { quote: "'", escape: "backslash" },
   ],
+  numberSuffix: p.span(cs.of("uUlLfF"), { min: 1 }),
 });
