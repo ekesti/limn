@@ -16,7 +16,7 @@ export default codeLang({
   },
   comments: { line: "//", block: ["(*", "*)"] },
   strings: [{ quote: "'", escape: "doubled" }],
-  extraRules: [
+  rules: [
     // Compiler directive ({$IFDEF DEBUG}, {$MODE OBJFPC})
     rule(p.seq("{$", p.until("}", { consumeClose: true })).emit("var")),
     // Brace block comment ({ ... })

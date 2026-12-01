@@ -1,11 +1,9 @@
-import { markupLang, type SyntaxLang } from "../dsl/index.ts";
+import { markupLang, mustacheRule } from "../dsl/index.ts";
 
-const lang: SyntaxLang = markupLang({
+export default markupLang({
   name: "vue",
   extensions: ["vue"],
-  htmlMode: true,
-  mustacheJS: true,
-  directives: true,
+  embedTags: true,
+  directives: ["v-", ":", "@", "#"],
+  extend: () => ({ root: [mustacheRule("js")] }),
 });
-
-export default lang;

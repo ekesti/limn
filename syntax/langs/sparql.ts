@@ -18,7 +18,8 @@ export default codeLang({
     { quote: '"', escape: "backslash" },
     { quote: "'", escape: "backslash" },
   ],
-  extraRules: [
+  sigils: { prefixes: "?$" },
+  rules: [
     // IRI reference (<http://example.org/ns#>) without swallowing comparisons like ?x<10&&?y>5
     rule(
       p
@@ -31,9 +32,6 @@ export default codeLang({
         .emit("str"),
       { prevNot: cs.identCont.union(")]") },
     ),
-    // Query variables (?x, $x)
-    sigilIdent("?", { emit: "var" }),
-    sigilIdent("$", { emit: "var" }),
     // Language tag (@en, @zh-CN)
     sigilIdent("@", { cont: cs.identCont.union("-"), emit: "const" }),
   ],

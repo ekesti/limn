@@ -16,7 +16,7 @@ export default codeLang({
   },
   comments: { line: "'" },
   strings: [{ quote: '"', escape: "doubled" }],
-  extraRules: [
+  rules: [
     // Preprocessor directive (#If, #Else, #End If, #Region, #End Region)
     rule(
       p.seq(

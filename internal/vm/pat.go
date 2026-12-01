@@ -33,9 +33,22 @@ type patScratch struct {
 	acts [16]patAction
 }
 
-func execPatMatch(src string, pos int, cm *compiledVM, off uint16, ps *patScratch) bool {
-	_, ok := runPat(src, pos, len(src), off, cm, nil, ps, 0)
-	return ok
+func evalWordCheck(src string, end int, chk *vmWordCheck, cm *compiledVM, ps *patScratch) (int, bool) {
+	p := end
+	if !chk.consume {
+		p = skipHSpace(src, end)
+	}
+	if p >= len(src) || !hasBit(&chk.guard, src[p]) {
+		return end, false
+	}
+	patEnd, ok := runPat(src, p, len(src), chk.patOff, cm, nil, ps, 0)
+	if !ok {
+		return end, false
+	}
+	if chk.consume {
+		return patEnd, true
+	}
+	return end, true
 }
 
 func findUntil(src string, cur, limit int, closeStr string, fold bool, afterMask *bitMask) int {
@@ -426,11 +439,6 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 				afterMask = &cm.masks[code[pc]]
 				pc++
 			}
-			fbStr := ""
-			if flags&8 != 0 {
-				fbStr = cm.strings[code[pc]]
-				pc++
-			}
 			endSlot := code[pc]
 			pc++
 			idx := findUntil(src, cur, limit, closeStr, flags&1 != 0, afterMask)
@@ -441,14 +449,8 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 				marks[endSlot] = idx
 				cur = idx
 			} else {
-				end := limit
-				if fbStr != "" {
-					if idx := strings.Index(src[cur:limit], fbStr); idx >= 0 {
-						end = cur + idx
-					}
-				}
-				marks[endSlot] = end
-				cur = end
+				marks[endSlot] = limit
+				cur = limit
 			}
 			continue
 

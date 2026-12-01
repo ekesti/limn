@@ -15,7 +15,7 @@ export default codeLang({
   },
   comments: { line: "%", block: ["%{", "%}"] },
   strings: [{ quote: '"', escape: "doubled" }],
-  extraRules: [
+  rules: [
     // Single-quoted char vector only when not following a value (where ' is matrix transpose).
     string("'", {
       escape: "doubled",

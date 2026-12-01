@@ -15,13 +15,13 @@ export default codeLang({
   },
   comments: { line: "#" },
   strings: [
-    { quote: '"', triple: true, multiline: true, escape: "backslash", interp: "hashBrace" },
-    { quote: "'", triple: true, multiline: true, escape: "backslash", interp: "hashBrace" },
-    { quote: '"', multiline: true, escape: "backslash", interp: "hashBrace" },
-    { quote: "'", multiline: true, escape: "backslash", interp: "hashBrace" },
+    { quote: '"', triple: true, multiline: true, escape: "backslash", interp: "#{" },
+    { quote: "'", triple: true, multiline: true, escape: "backslash", interp: "#{" },
+    { quote: '"', multiline: true, escape: "backslash", interp: "#{" },
+    { quote: "'", multiline: true, escape: "backslash", interp: "#{" },
   ],
   sigils: { prefixes: "@" },
-  extraRules: [
+  rules: [
     // Elixir sigils (~r/.../, ~s"...", ~w(...)a, ~S"...")
     rule(
       p

@@ -1,11 +1,10 @@
-import { charLiteral, codeLang, cs, lit } from "../dsl/index.ts";
+import { bracketAttr, charLiteral, codeLang, cs, lit } from "../dsl/index.ts";
 
 export default codeLang({
   name: "lean",
   aliases: ["lean4"],
   group: "clike",
   extensions: ["lean"],
-  bracketAttr: ["@["],
   words: {
     keywords:
       "abbrev attribute axiom by calc class coinductive def deriving do else end example extends for fun have if import in inductive infix infixl infixr instance lemma let macro match mutual namespace noncomputable notation open partial postfix prefix private protected rec return section set_option show structure syntax tactic theorem try universe variable where with",
@@ -18,7 +17,8 @@ export default codeLang({
   },
   comments: { line: "--", block: ["/-", "-/"], nested: true },
   strings: [{ quote: '"', multiline: true, escape: "backslash" }],
-  extraRules: [
+  rules: (g, ctx) => [
+    bracketAttr(g, ctx, ["@["]),
     charLiteral({ prevNot: cs.identCont }),
     lit("'", "punct"),
   ],

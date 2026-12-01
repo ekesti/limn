@@ -3,59 +3,110 @@ import {
   barewordRule,
   blockComment,
   defineLang,
+  type GrammarBuilder,
   ident,
   lit,
   rule,
   sigil,
   string,
   type SyntaxLang,
+  type SyntaxLangMeta,
   type SyntaxRule,
   type Trans,
+  trans,
 } from "../lang.ts";
 import { BALANCED_QUOTES, p } from "../pattern.ts";
 
 const MARKUP_NAME_START = cs.alpha.union("_");
 const TAG_CONT = cs.identCont.union("-:.");
 const ATTR_STOP = cs.of(" \t\n\r=>/{<");
-const DIRECTIVE_PREFIXES = [
-  "v-",
-  "on:",
-  "bind:",
-  "use:",
-  "class:",
-  "client:",
-  "set:",
-  "is:",
-] as const;
 
-export interface MarkupLangOpts {
-  readonly name: string;
-  readonly aliases?: readonly string[];
-  readonly extensions: readonly string[];
-  readonly htmlMode?: boolean;
-  readonly xmlMode?: boolean;
-  readonly mustacheJS?: boolean;
-  readonly braceExprJS?: boolean;
-  readonly braceExprLang?: string;
-  readonly svelteBlocks?: boolean;
-  readonly frontmatter?: boolean;
-  readonly directives?: boolean;
+export interface MarkupExtension {
+  readonly root?: readonly SyntaxRule[];
+  readonly attrs?: readonly SyntaxRule[];
+  readonly attrVal?: readonly SyntaxRule[];
+}
+
+export interface MarkupLangOpts extends Omit<SyntaxLangMeta, "group"> {
+  /** Enable `<script>` and `<style>` embedded language tags. */
+  readonly embedTags?: boolean;
+  /** Directive attribute prefixes highlighted as `kwd`. */
+  readonly directives?: readonly string[];
+  /** Composable hooks for root, tag attributes, and attribute values. */
+  readonly extend?: (g: GrammarBuilder) => MarkupExtension;
+}
+
+function braceEmbedRule(lang: string, svelteBlocks: boolean, tr?: Trans): SyntaxRule {
+  return rule(
+    p.seq(
+      p.lit("{").emit("punct"),
+      ...(svelteBlocks
+        ? [p.opt(p.seq(p.char(cs.of("#:/@")), p.span(cs.identCont)).emit("kwd"))]
+        : []),
+      p.balanced("{", "}", {
+        skip: BALANCED_QUOTES,
+        body: { embedLookup: lang },
+        closeKind: "punct",
+      }),
+    ),
+    tr ? { trans: tr } : undefined,
+  );
+}
+
+/** XML `<![CDATA[...]]>` section rule and mode. */
+export function cdataRule(g: GrammarBuilder): SyntaxRule {
+  const cdata = g.mode("cdata");
+  cdata.rules(lit("]]>", "kwd", { trans: g.pop() }));
+  return lit("<![CDATA[", "kwd", { trans: g.push(cdata) });
+}
+
+/** Vue-style `{{ expr }}` interpolation rule (stops before `</` if unclosed). */
+export function mustacheRule(lang: string): SyntaxRule {
+  return rule(
+    p.seq(
+      p.lit("{{").emit("punct"),
+      p
+        .repeat(
+          p.choice(
+            p.span(cs.not("}<"), { min: 1 }),
+            p.seq(p.notLook(p.choice("}}", "</")), p.char(cs.of("}<"))),
+          ),
+        )
+        .embedLookup(lang),
+      p.opt(p.lit("}}").emit("punct")),
+    ),
+  );
+}
+
+/** Leading `---\n...\n---` frontmatter rule embedding `lang` (e.g. Astro). */
+export function frontmatterRule(lang: string): SyntaxRule {
+  return rule(
+    p.seq(
+      p.atStart(),
+      p.lit("---").emit("section"),
+      p.choice(p.atLimit(), p.look(p.char(cs.of("\r\n")))),
+      p.opt("\r"),
+      p.opt("\n"),
+      p.until("\n---", { body: { embedLookup: lang } }),
+      p.opt(p.seq("\n", p.lit("---").emit("section"))),
+    ),
+  );
+}
+
+/** `{ expr }` interpolation slots for root, tag attributes, and attribute values (Svelte/Astro). */
+export function braceExprRules(
+  lang: string,
+  opts?: { readonly svelteBlocks?: boolean },
+): MarkupExtension {
+  return {
+    root: [braceEmbedRule(lang, opts?.svelteBlocks ?? false)],
+    attrs: [braceEmbedRule(lang, false)],
+    attrVal: [braceEmbedRule(lang, false, trans.pop())],
+  };
 }
 
 export function markupLang(opts: MarkupLangOpts): SyntaxLang {
-  const {
-    name,
-    aliases,
-    extensions,
-    htmlMode = false,
-    xmlMode = false,
-    mustacheJS = false,
-    braceExprJS = false,
-    braceExprLang = "js",
-    svelteBlocks = false,
-    frontmatter = false,
-    directives = false,
-  } = opts;
+  const { name, aliases, extensions, embedTags = false, directives, extend } = opts;
 
   return defineLang(
     { name, aliases, group: "markup", extensions },
@@ -66,64 +117,13 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
       const tagAttrs = g.mode("tagAttrs");
       const attrEq = g.mode("attrEq");
       const attrVal = g.mode("attrVal");
-      const cdata = xmlMode ? g.mode("cdata") : undefined;
-      const scriptTag = htmlMode ? g.mode("scriptTag") : undefined;
-      const styleTag = htmlMode ? g.mode("styleTag") : undefined;
+      const scriptTag = embedTags ? g.mode("scriptTag") : undefined;
+      const styleTag = embedTags ? g.mode("styleTag") : undefined;
+      const ext = extend?.(g);
 
-      const braceEmbedRule = (sveltePrefix: boolean, tr?: Trans): SyntaxRule =>
-        rule(
-          p.seq(
-            p.lit("{").emit("punct"),
-            ...(sveltePrefix
-              ? [p.opt(p.seq(p.char(cs.of("#:/@")), p.span(cs.identCont)).emit("kwd"))]
-              : []),
-            p.balanced("{", "}", {
-              skip: BALANCED_QUOTES,
-              body: { embedLookup: braceExprLang },
-              closeKind: "punct",
-            }),
-          ),
-          tr ? { trans: tr } : undefined,
-        );
-
-      const rootRules: SyntaxRule[] = [];
-      if (frontmatter) {
-        rootRules.push(
-          rule(
-            p.seq(
-              p.atStart(),
-              p.lit("---").emit("section"),
-              p.choice(p.atLimit(), p.look(p.char(cs.of("\r\n")))),
-              p.opt("\r"),
-              p.opt("\n"),
-              p.until("\n---", { body: { embedLookup: "ts" } }),
-              p.opt(p.seq("\n", p.lit("---").emit("section"))),
-            ),
-          ),
-        );
-      }
-      if (mustacheJS) {
-        rootRules.push(
-          rule(
-            p.seq(
-              p.lit("{{").emit("punct"),
-              p.until("}}", { fallbackStop: "</", body: { embedLookup: "js" } }),
-              p.opt(p.lit("}}").emit("punct")),
-            ),
-          ),
-        );
-      }
-      if (braceExprJS) {
-        rootRules.push(braceEmbedRule(svelteBlocks));
-      }
-      rootRules.push(
-        sigil("&", {
-          cont: cs.identCont.union("#"),
-          close: ";",
-          maxLen: 12,
-          requireBody: true,
-          emit: "esc",
-        }),
+      root.rules(
+        ...(ext?.root ?? []),
+        rule(p.seq("&", p.span(cs.identCont.union("#"), { min: 1, max: 11 }), ";").emit("esc")),
         lit("<", "punct", {
           nextIn: MARKUP_NAME_START,
           trans: g.push(openTagName),
@@ -133,36 +133,20 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
           trans: g.push(closeTagName),
         }),
         blockComment("<!--", "-->"),
-      );
-      if (cdata) {
-        rootRules.push(lit("<![CDATA[", "kwd", { trans: g.push(cdata) }));
-      }
-      rootRules.push(
         rule(p.seq("<!", p.span(cs.not(">")), p.opt(">")).emit("section")),
         rule(p.seq("<?", p.span(cs.not(">")), p.opt(">")).emit("section")),
       );
-      root.rules(...rootRules);
 
-      const attrRules: SyntaxRule[] = [];
-      if (braceExprJS) attrRules.push(braceEmbedRule(false));
-      if (directives) {
-        for (const dp of DIRECTIVE_PREFIXES) {
-          attrRules.push(
-            sigil(dp, { stop: ATTR_STOP, emit: "kwd", trans: g.push(attrEq) }),
-          );
-        }
-        for (const ch of [":", "@", "#"]) {
-          attrRules.push(
-            sigil(ch, { stop: ATTR_STOP, emit: "kwd", trans: g.push(attrEq) }),
-          );
-        }
-      }
-      attrRules.push(
+      const attrRules: SyntaxRule[] = [
+        ...(ext?.attrs ?? []),
+        ...(directives ?? []).map((dp) =>
+          sigil(dp, { stop: ATTR_STOP, emit: "kwd", trans: g.push(attrEq) }),
+        ),
         barewordRule(ATTR_STOP, { fallback: "prop", trans: g.push(attrEq) }),
-      );
+      ];
 
       closeTagName.onDefault(g.popReconsume()).rules(
-        ...(htmlMode
+        ...(embedTags
           ? [
               lit(["script", "style"], "kwd", {
                 foldCase: true,
@@ -186,7 +170,7 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
       );
 
       openTagName.onDefault(g.popReconsume()).rules(
-        ...(htmlMode && scriptTag && styleTag
+        ...(embedTags && scriptTag && styleTag
           ? [
               lit("script", "kwd", {
                 foldCase: true,
@@ -235,15 +219,11 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
       attrVal.skipSpaces().onDefault(g.popReconsume()).rules(
         string('"', { escape: "backslash-skip", multiline: true, trans: g.pop() }),
         string("'", { escape: "backslash-skip", multiline: true, trans: g.pop() }),
-        ...(braceExprJS || directives ? [braceEmbedRule(false, g.pop())] : []),
+        ...(ext?.attrVal ?? []),
         barewordRule(cs.of(" \t\n>"), { fallback: "str", trans: g.pop() }),
       );
 
-      if (cdata) {
-        cdata.rules(lit("]]>", "kwd", { trans: g.pop() }));
-      }
-
-      if (htmlMode && scriptTag && styleTag) {
+      if (embedTags && scriptTag && styleTag) {
         const tagBodyEmbed = (closeTag: string, targetLookup: string): SyntaxRule =>
           rule(
             p.seq(

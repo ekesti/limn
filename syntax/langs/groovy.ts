@@ -1,13 +1,13 @@
 import { BALANCED_QUOTES, codeLang, cs, p, rule } from "../dsl/index.ts";
 
-const groovyInterp = { kind: "dollarBrace", bareDollarIdent: true } as const;
+const groovyInterp = { open: "${", bareDollar: true } as const;
 
 export default codeLang({
   name: "groovy",
   aliases: ["gradle"],
   group: "clike",
   extensions: ["groovy", "gradle"],
-  extraRules: [
+  rules: [
     // Groovy dollar-slashy strings: $/.../$ with $$, $/ escapes and $var / ${...} interpolation.
     rule(
       p.seq(

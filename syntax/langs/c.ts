@@ -1,12 +1,11 @@
-import { codeLang, hexFloat } from "../dsl/index.ts";
+import { codeLang, cPreproc, hexFloat } from "../dsl/index.ts";
 
 export default codeLang({
   name: "c",
   aliases: ["h"],
   group: "clike",
   extensions: ["c", "h"],
-  preproc: "c",
-  extraRules: [hexFloat({ suffix: "fFlL" })],
+  rules: (g, ctx) => [...cPreproc(g, ctx), hexFloat({ suffix: "fFlL" })],
   words: {
     keywords:
       "alignas alignof auto break case const constexpr continue default do else enum extern for goto if inline register restrict return sizeof static static_assert struct switch thread_local typedef typeof union volatile while",

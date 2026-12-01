@@ -16,7 +16,7 @@ export default codeLang({
     { quote: '"', escape: "doubled" },
     { quote: "'", escape: "doubled" },
   ],
-  extraRules: [
+  rules: [
     // Fortran double-precision exponents (1.0d-5, 2.5D+3, 1d6)
     rule(
       p

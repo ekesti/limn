@@ -4,7 +4,7 @@ export default codeLang({
   name: "r",
   group: "scripting",
   extensions: ["r"],
-  extraRules: [
+  rules: [
     // Infix operators (%in%, %>%, %*%, %%, %/%)
     rule(p.seq("%", p.span(cs.not("%\n"), { min: 1 }), "%").emit("oper")),
   ],

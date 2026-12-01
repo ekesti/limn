@@ -16,7 +16,7 @@ export default codeLang({
   },
   comments: { line: "--" },
   strings: [{ quote: '"', escape: "doubled" }],
-  extraRules: [
+  rules: [
     // Character literal ('A') vs Ada attribute (Arr'Range, T'First)
     rule(p.seq("'", p.char(cs.not("'\n")), "'").emit("str"), {
       prevNot: cs.identCont.union(")"),

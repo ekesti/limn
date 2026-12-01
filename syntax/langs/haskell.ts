@@ -17,7 +17,7 @@ export default codeLang({
   },
   comments: { line: "--", block: ["{-", "-}"], nested: true },
   strings: [{ quote: '"', escape: "backslash" }],
-  extraRules: [
+  rules: [
     // Character literal ('a', '\n', '\x1b') without swallowing identifier primes like x'
     charLiteral({ prevNot: cs.identCont }),
     lit("'", "punct"),

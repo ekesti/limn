@@ -249,14 +249,14 @@ describe("lowerLang + encodeLang integration", () => {
           rule(
             p.seq(
               p.lit("{{").emit("punct"),
-              p.until("}}", { fallbackStop: "</", body: { embedLookup: "js" } }),
+              p.until("}}", { body: { embedLookup: "js" } }),
               p.opt(p.lit("}}").emit("punct")),
             ),
           ),
           // Sigil with table lookup (classifySpan) + table deduplication
           sigil("#", { start: cs.identStart, cont: cs.identCont, table: kwds, emit: "func" }),
           // String with all escape modes
-          string('"', { escape: "backslash", colonKey: true }),
+          string('"', { escape: "backslash" }),
           string("'", { escape: "doubled" }),
           lit(".", "punct", { trans: g.push(afterDot) }),
           ident({ table: kwds, callParen: true }),

@@ -9,6 +9,7 @@ import {
   ident,
   lineComment,
   lit,
+  type ModeBuilder,
   type ModeRef,
   number,
   rule,
@@ -17,6 +18,7 @@ import {
   type SyntaxLang,
   type SyntaxLangMeta,
   type SyntaxRule,
+  type SyntaxWordCheck,
   type SyntaxWordTrans,
 } from "../lang.ts";
 import {
@@ -28,24 +30,35 @@ import {
 } from "../pattern.ts";
 import { words } from "../words.ts";
 
-export type InterpolationKind =
-  | "dollarBrace"
-  | "dollarParen"
-  | "hashBrace"
-  | "backslashParen"
-  | "brace";
+export type InterpOpen = "${" | "$(" | "#{" | "\\(" | "{";
+
+export interface CodeStringInterp {
+  readonly open: InterpOpen;
+  readonly bareDollar?: boolean;
+}
 
 export interface CodeStringSpec {
   readonly quote: string;
+  readonly prefix?:
+    | string
+    | readonly string[]
+    | { readonly text: string | readonly string[]; readonly fold?: boolean };
   readonly escape?: EscapeMode;
+  readonly escLits?: readonly string[];
   readonly multiline?: boolean;
   readonly triple?: boolean;
-  readonly interp?:
-    | InterpolationKind
-    | {
-        readonly kind: InterpolationKind;
-        readonly bareDollarIdent?: boolean;
-      };
+  readonly interp?: InterpOpen | CodeStringInterp;
+  readonly extraRules?:
+    | readonly SyntaxRule[]
+    | ((g: GrammarBuilder, ctx: { readonly interpExpr?: ModeRef }) => readonly SyntaxRule[]);
+}
+
+export interface CodeContext {
+  readonly root: ModeRef;
+  readonly interpExpr?: ModeRef;
+  readonly start: CharSet;
+  readonly cont: CharSet;
+  readonly inheritRoot: (mode: ModeBuilder, prefix: readonly SyntaxRule[]) => void;
 }
 
 export interface CodeLangInput extends SyntaxLangMeta {
@@ -56,11 +69,11 @@ export interface CodeLangInput extends SyntaxLangMeta {
     readonly foldCase?: boolean;
     readonly start?: CharSet;
     readonly cont?: CharSet;
-    readonly bangMacros?: boolean;
     readonly genericCall?: "<>" | "[]";
     readonly typeAfter?: string;
     readonly typeAfterArrow?: boolean;
     readonly funcAfter?: string;
+    readonly checks?: readonly SyntaxWordCheck[];
   };
   readonly comments?: {
     readonly line?: string | readonly string[];
@@ -68,33 +81,74 @@ export interface CodeLangInput extends SyntaxLangMeta {
     readonly nested?: boolean;
   };
   readonly strings?: readonly CodeStringSpec[];
-  readonly interpExpr?: InterpolationKind;
   readonly sigils?: {
     readonly prefixes: string;
     readonly cont?: CharSet;
   };
-  readonly preproc?: "c";
-  readonly bracketAttr?: readonly string[];
-  readonly extraRules?: readonly SyntaxRule[];
-  readonly extend?: (
-    g: GrammarBuilder,
-    ctx: { readonly interpExpr?: ModeRef },
-  ) => readonly SyntaxRule[];
+  readonly rules?:
+    | readonly SyntaxRule[]
+    | ((g: GrammarBuilder, ctx: CodeContext) => readonly SyntaxRule[]);
 }
 
-function interpOpener(kind: InterpolationKind): string {
-  switch (kind) {
-    case "dollarBrace":
-      return "${";
-    case "dollarParen":
-      return "$(";
-    case "hashBrace":
-      return "#{";
-    case "brace":
-      return "{";
-    case "backslashParen":
-      return "\\(";
-  }
+export function cPreproc(g: GrammarBuilder, ctx: CodeContext): readonly SyntaxRule[] {
+  const ppLine = g.mode("ppLine").skipSpaces().onNewline(g.to(ctx.root));
+  const ppInclude = g
+    .mode("ppInclude")
+    .skipSpaces()
+    .onNewline(g.to(ctx.root))
+    .onDefault(g.popReconsume());
+  ppInclude.rules(
+    rule(p.seq("<", p.span(cs.not(">\n")), ">").emit("str"), {
+      trans: g.to(ppLine),
+    }),
+  );
+  ctx.inheritRoot(ppLine, [lit(["\\\r\n", "\\\n"], "plain")]);
+  return [
+    rule(
+      p.seq("#", p.span(cs.ws), "include", p.notLook(p.char(cs.identCont))).emit("kwd"),
+      { atLineStart: true, trans: g.push(ppInclude, { returnTo: ppLine }) },
+    ),
+    rule(
+      p.seq("#", p.span(cs.ws), p.char(cs.identStart), p.span(cs.identCont)).emit("kwd"),
+      { atLineStart: true, trans: g.to(ppLine) },
+    ),
+    lit("#", "kwd", { atLineStart: true, trans: g.to(ppLine) }),
+  ];
+}
+
+export function bracketAttr(
+  g: GrammarBuilder,
+  ctx: CodeContext,
+  openers: readonly string[],
+): SyntaxRule {
+  const attrHead = g.mode("attrHead");
+  const attrBody = g.mode("attrBody").skipSpaces();
+  const attrNested = g.mode("attrNested").skipSpaces();
+  attrHead
+    .skipSpaces()
+    .onDefault(g.toReconsume(attrBody))
+    .rules(
+      lit("]", "punct", { trans: g.pop() }),
+      lit(["::", "\\"], "punct"),
+      rule(
+        p
+          .seq(p.char(ctx.start), p.span(ctx.cont), p.look(p.choice("::", "\\")))
+          .emit("var"),
+      ),
+      ident({
+        start: ctx.start,
+        cont: ctx.cont,
+        fallback: "var",
+        trans: g.to(attrBody),
+      }),
+    );
+  const nestRules = [
+    lit("[", "punct", { trans: g.push(attrNested) }),
+    lit("]", "punct", { trans: g.pop() }),
+  ];
+  ctx.inheritRoot(attrBody, nestRules);
+  ctx.inheritRoot(attrNested, nestRules);
+  return lit(openers, "punct", { trans: g.push(attrHead) });
 }
 
 const charLitSkip = p.choice(
@@ -154,6 +208,17 @@ function genericCallPat(kind: "<>" | "[]", comments: CodeLangInput["comments"]) 
   );
 }
 
+function normalizePrefix(
+  prefix: CodeStringSpec["prefix"],
+): { readonly texts: readonly string[]; readonly fold?: boolean } | undefined {
+  if (!prefix) return undefined;
+  if (typeof prefix === "string") return { texts: [prefix] };
+  if (Array.isArray(prefix)) return { texts: prefix };
+  const pObj = prefix as { readonly text: string | readonly string[]; readonly fold?: boolean };
+  const texts = typeof pObj.text === "string" ? [pObj.text] : pObj.text;
+  return { texts, fold: pObj.fold };
+}
+
 export function codeLang(spec: CodeLangInput): SyntaxLang {
   const mainTable = words({
     foldCase: spec.words.foldCase,
@@ -165,14 +230,14 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
   const startSet = spec.words.start ?? cs.identStart;
   const contSet = spec.words.cont ?? cs.identCont;
 
-  let interpKind: InterpolationKind | undefined = spec.interpExpr;
+  let interpOpen: InterpOpen | undefined;
   for (const s of spec.strings ?? []) {
     if (!s.interp) continue;
-    const k = typeof s.interp === "string" ? s.interp : s.interp.kind;
-    if (interpKind && interpKind !== k) {
-      throw new Error(`${spec.name}: conflicting interpolation kinds ${interpKind} vs ${k}`);
+    const open = typeof s.interp === "string" ? s.interp : s.interp.open;
+    if (interpOpen && interpOpen !== open) {
+      throw new Error(`${spec.name}: conflicting interpolation openers ${interpOpen} vs ${open}`);
     }
-    interpKind = k;
+    interpOpen = open;
   }
 
   return defineLang(
@@ -186,15 +251,19 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       rustCfg: spec.rustCfg,
     },
     (g) => {
-      const genericChecks = spec.words.genericCall
+      const genericChecks: readonly SyntaxWordCheck[] | undefined = spec.words.genericCall
         ? [
             {
-              when: "onFallback" as const,
+              when: "onFallback",
               match: genericCallPat(spec.words.genericCall, spec.comments),
-              emit: "func" as const,
+              emit: "func",
             },
           ]
         : undefined;
+      const rootChecks =
+        spec.words.checks?.length || genericChecks?.length
+          ? [...(spec.words.checks ?? []), ...(genericChecks ?? [])]
+          : undefined;
 
       // `root` is declared first so it is always mode 0 (startMode).
       const root = g.mode("root");
@@ -225,40 +294,25 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
             )
           : undefined;
 
-      const interpExprMode = interpKind ? g.mode("interpExpr") : undefined;
-      const interpNestedMode = interpKind ? g.mode("interpNested") : undefined;
+      const interpExprMode = interpOpen ? g.mode("interpExpr") : undefined;
+      const interpNestedMode = interpOpen ? g.mode("interpNested") : undefined;
 
-      const ppLine = spec.preproc === "c" ? g.mode("ppLine") : undefined;
-      const ppInclude = spec.preproc === "c" ? g.mode("ppInclude") : undefined;
-
-      const attrHead = spec.bracketAttr?.length ? g.mode("attrHead") : undefined;
-      const attrBody = spec.bracketAttr?.length ? g.mode("attrBody") : undefined;
-      const attrNested = spec.bracketAttr?.length ? g.mode("attrNested") : undefined;
+      const deferred: Array<{ mode: ModeBuilder; prefix: readonly SyntaxRule[] }> = [];
+      const ctx: CodeContext = {
+        root,
+        interpExpr: interpExprMode,
+        start: startSet,
+        cont: contSet,
+        inheritRoot(mode, prefix) {
+          deferred.push({ mode, prefix });
+        },
+      };
 
       const rules: SyntaxRule[] = [number({ dotLeading: true })];
 
-      if (ppLine && ppInclude) {
-        rules.push(
-          rule(
-            p.seq("#", p.span(cs.ws), "include", p.notLook(p.char(cs.identCont))).emit("kwd"),
-            { atLineStart: true, trans: g.push(ppInclude, { returnTo: ppLine }) },
-          ),
-          rule(
-            p.seq("#", p.span(cs.ws), p.char(cs.identStart), p.span(cs.identCont)).emit("kwd"),
-            { atLineStart: true, trans: g.to(ppLine) },
-          ),
-          lit("#", "kwd", { atLineStart: true, trans: g.to(ppLine) }),
-        );
-      }
-
-      if (spec.extraRules?.length) {
-        rules.push(...spec.extraRules);
-      }
-      if (spec.extend) {
-        rules.push(...spec.extend(g, { interpExpr: interpExprMode }));
-      }
-      if (spec.bracketAttr?.length && attrHead) {
-        rules.push(lit(spec.bracketAttr, "punct", { trans: g.push(attrHead) }));
+      if (spec.rules) {
+        const extra = typeof spec.rules === "function" ? spec.rules(g, ctx) : spec.rules;
+        rules.push(...extra);
       }
 
       if (spec.sigils?.prefixes) {
@@ -286,21 +340,58 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       let interpIdx = 0;
       for (const s of spec.strings ?? []) {
         const esc = s.escape ?? "none";
-        if (s.interp) {
-          const kind = typeof s.interp === "string" ? s.interp : s.interp.kind;
+        const pfx = normalizePrefix(s.prefix);
+        const delim = s.triple ? s.quote + s.quote + s.quote : s.quote;
+        if (s.interp || s.escLits?.length || s.extraRules) {
+          const open =
+            s.interp === undefined
+              ? undefined
+              : typeof s.interp === "string"
+                ? s.interp
+                : s.interp.open;
           const bareDollar =
-            typeof s.interp === "object" ? s.interp.bareDollarIdent : undefined;
-          const delim = s.triple ? s.quote + s.quote + s.quote : s.quote;
+            typeof s.interp === "object" ? s.interp.bareDollar : undefined;
+          const escLits = [
+            ...(esc === "doubled" ? [delim + delim] : []),
+            ...(s.escLits ?? []),
+          ];
+          const extraRules =
+            typeof s.extraRules === "function"
+              ? s.extraRules(g, { interpExpr: interpExprMode })
+              : s.extraRules;
           const modeName = `interpStr_${interpIdx++}`;
           const strMode = g.interpString(modeName, {
             close: delim,
             multiline: s.triple || s.multiline,
-            exprOpener: interpOpener(kind),
-            exprMode: interpExprMode,
+            exprOpener: open,
+            exprMode: open ? interpExprMode : undefined,
             bareDollarIdent: bareDollar,
             backslashEscapes: esc === "backslash",
+            escLits: escLits.length > 0 ? escLits : undefined,
+            extraRules,
           });
-          rules.push(lit(delim, "str", { trans: g.push(strMode) }));
+          if (pfx) {
+            rules.push(
+              lit(
+                pfx.texts.map((t) => t + delim),
+                "str",
+                { foldCase: pfx.fold, trans: g.push(strMode) },
+              ),
+            );
+          } else {
+            rules.push(lit(delim, "str", { trans: g.push(strMode) }));
+          }
+        } else if (pfx) {
+          for (const text of pfx.texts) {
+            rules.push(
+              string(s.quote, {
+                prefix: pfx.fold ? { text, fold: true } : text,
+                escape: esc,
+                triple: s.triple,
+                multiline: s.triple || s.multiline,
+              }),
+            );
+          }
         } else {
           rules.push(
             string(s.quote, {
@@ -336,9 +427,8 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
           start: startSet,
           cont: contSet,
           table: mainTable,
-          bangMacro: spec.words.bangMacros,
           callParen: true,
-          checks: genericChecks,
+          checks: rootChecks,
           wordTrans: wordTrans.length > 0 ? wordTrans : undefined,
           fallback: "plain",
         }),
@@ -349,8 +439,8 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
 
       root.skipSpaces().rules(...rules);
 
-      if (interpKind && interpExprMode && interpNestedMode) {
-        const parenInterp = interpKind === "backslashParen" || interpKind === "dollarParen";
+      if (interpOpen && interpExprMode && interpNestedMode) {
+        const parenInterp = interpOpen === "\\(" || interpOpen === "$(";
         const openB = parenInterp ? "(" : "{";
         const closeB = parenInterp ? ")" : "}";
         interpExprMode
@@ -369,59 +459,8 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
           );
       }
 
-      if (attrHead && attrBody && attrNested) {
-        attrHead
-          .skipSpaces()
-          .onDefault(g.toReconsume(attrBody))
-          .rules(
-            lit("]", "punct", { trans: g.pop() }),
-            lit(["::", "\\"], "punct"),
-            rule(
-              p
-                .seq(
-                  p.char(startSet),
-                  p.span(contSet),
-                  p.look(p.choice("::", "\\")),
-                )
-                .emit("var"),
-            ),
-            ident({
-              start: startSet,
-              cont: contSet,
-              fallback: "var",
-              trans: g.to(attrBody),
-            }),
-          );
-        attrBody
-          .skipSpaces()
-          .rules(
-            lit("[", "punct", { trans: g.push(attrNested) }),
-            lit("]", "punct", { trans: g.pop() }),
-            ...rules,
-          );
-        attrNested
-          .skipSpaces()
-          .rules(
-            lit("[", "punct", { trans: g.push(attrNested) }),
-            lit("]", "punct", { trans: g.pop() }),
-            ...rules,
-          );
-      }
-
-      if (ppLine && ppInclude) {
-        ppLine
-          .skipSpaces()
-          .onNewline(g.to(root))
-          .rules(lit(["\\\r\n", "\\\n"], "plain"), ...rules);
-        ppInclude
-          .skipSpaces()
-          .onNewline(g.to(root))
-          .onDefault(g.popReconsume())
-          .rules(
-            rule(p.seq("<", p.span(cs.not(">\n")), ">").emit("str"), {
-              trans: g.to(ppLine),
-            }),
-          );
+      for (const { mode, prefix } of deferred) {
+        mode.rules(...prefix, ...rules);
       }
     },
   );

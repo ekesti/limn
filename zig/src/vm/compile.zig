@@ -42,7 +42,6 @@ const op_quoted = fmt.op_quoted;
 const op_word = fmt.op_word;
 const qesc_backslash = fmt.qesc_backslash;
 const qesc_backslash_skip = fmt.qesc_backslash_skip;
-const qf_colon_key = fmt.qf_colon_key;
 const qf_esc_mask = fmt.qf_esc_mask;
 const qf_has_prefix = fmt.qf_has_prefix;
 const qf_multiline = fmt.qf_multiline;
@@ -50,7 +49,6 @@ const tr_pop_reconsume = fmt.tr_pop_reconsume;
 const tr_push = fmt.tr_push;
 const tr_push_ret = fmt.tr_push_ret;
 const tr_stay = fmt.tr_stay;
-const wf_bang_macro = fmt.wf_bang_macro;
 const wf_call_paren = fmt.wf_call_paren;
 const wf_has_fallback = fmt.wf_has_fallback;
 const wf_has_kwd_trans = fmt.wf_has_kwd_trans;
@@ -178,7 +176,8 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                         p += 5;
                         r.checks[j] = VMWordCheck{
                             .when = chk_hdr & 3,
-                            .kind = @fromBackingInt(@intCast(chk_hdr >> 2)),
+                            .kind = @fromBackingInt(@intCast((chk_hdr >> 2) & 0x1f)),
+                            .consume = (chk_hdr & 0x80) != 0,
                             .skip_table = if (skip_t == 0xff) -1 else @intCast(skip_t),
                             .guard = final_masks[guard_idx],
                             .pat_off = pat_off,
@@ -270,7 +269,6 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                     .cont = cont,
                     .table_idx = r.table_idx,
                     .simple = simple,
-                    .bang_macro = (r.sub8 & wf_bang_macro) != 0,
                     .call_paren = (r.sub8 & wf_call_paren) != 0,
                     .checks = r.checks,
                     .n_checks = r.n_checks,
@@ -334,7 +332,6 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                         .emit = r.emit,
                         .esc_mode = esc_mode,
                         .multiline = multiline,
-                        .colon_key = (r.sub8 & qf_colon_key) != 0,
                         .trans = r.trans,
                     };
                 }

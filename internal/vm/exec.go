@@ -56,8 +56,8 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 			if chk.when != wcBeforeTable {
 				continue
 			}
-			p := skipHSpace(src, end)
-			if p < n && hasBit(&chk.guard, src[p]) && execPatMatch(src, p, cm, chk.patOff, ps) {
+			if newEnd, ok := evalWordCheck(src, end, chk, cm, ps); ok {
+				end = newEnd
 				if chk.kind != limn.Plain {
 					e.Emit(pos, end, chk.kind)
 				}
@@ -71,10 +71,11 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 					if chk.when != wcOnTableHit {
 						continue
 					}
-					p := skipHSpace(src, end)
-					if p < n && hasBit(&chk.guard, src[p]) &&
-						(chk.skipTable < 0 || cm.tables[chk.skipTable].lookup(w) == limn.Plain) &&
-						execPatMatch(src, p, cm, chk.patOff, ps) {
+					if chk.skipTable >= 0 && cm.tables[chk.skipTable].lookup(w) != limn.Plain {
+						continue
+					}
+					if newEnd, ok := evalWordCheck(src, end, chk, cm, ps); ok {
+						end = newEnd
 						if chk.kind != limn.Plain {
 							e.Emit(pos, end, chk.kind)
 						}
@@ -96,10 +97,6 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 		if sub&wfRequireTableHit != 0 {
 			return 0, vmTrans{}, false
 		}
-		if sub&wfBangMacro != 0 && isBangMacroAt(src, end) {
-			e.Emit(pos, end+1, limn.Func)
-			return end + 1, tr, true
-		}
 		if len(r.wordTrans) > 0 {
 			if wt, ok := lookupWordTrans(w, r.wordTrans); ok {
 				tr = wt.trans
@@ -110,8 +107,8 @@ func execRule(src string, pos int, lineStart bool, r *vmRule, cm *compiledVM, e 
 			if chk.when != wcOnFallback {
 				continue
 			}
-			p := skipHSpace(src, end)
-			if p < n && hasBit(&chk.guard, src[p]) && execPatMatch(src, p, cm, chk.patOff, ps) {
+			if newEnd, ok := evalWordCheck(src, end, chk, cm, ps); ok {
+				end = newEnd
 				kind = chk.kind
 				break
 			}

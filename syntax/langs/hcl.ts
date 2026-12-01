@@ -5,7 +5,7 @@ export default codeLang({
   aliases: ["terraform", "tf"],
   group: "data",
   extensions: ["hcl", "tf"],
-  extraRules: (
+  rules: (
     [
       ["<<-", " "],
       ["<<", undefined],
@@ -32,5 +32,5 @@ export default codeLang({
     cont: cs.hyphenIdent,
   },
   comments: { line: ["#", "//"], block: ["/*", "*/"] },
-  strings: [{ quote: '"', escape: "backslash", interp: "dollarBrace" }],
+  strings: [{ quote: '"', escape: "backslash", interp: "${" }],
 });

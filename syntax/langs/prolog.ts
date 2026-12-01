@@ -7,8 +7,6 @@ import {
   lineComment,
   lit,
   number,
-  p,
-  rule,
   string,
   words,
 } from "../dsl/index.ts";
@@ -34,8 +32,9 @@ export default defineLang(
       string("'", { escape: "backslash", emit: "const" }),
       lit([":-", "?-", "-->", "->", "\\+", "\\==", "\\=", "=@=", "=..", "=:=", "=\\="], "kwd"),
       // Prolog variables start with uppercase letter or underscore.
-      rule(p.seq(p.char(cs.upper.union("_")), p.span(cs.identCont)).emit("var")),
+      ident({ start: cs.upper.union("_"), fallback: "var" }),
       ident({
+        start: cs.lower,
         table: prologTable,
         callParen: true,
         fallback: "plain",

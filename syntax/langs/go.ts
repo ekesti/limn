@@ -5,7 +5,7 @@ export default codeLang({
   aliases: ["golang"],
   group: "clike",
   extensions: ["go"],
-  extraRules: [lit(":=", "oper"), hexFloat({ sep: "_", suffix: "i" })],
+  rules: [lit(":=", "oper"), hexFloat({ sep: "_", suffix: "i" })],
   words: {
     keywords:
       "break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var",

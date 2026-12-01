@@ -11,19 +11,11 @@ const matchPrefix = fmt.matchPrefix;
 const qesc_backslash = fmt.qesc_backslash;
 const qesc_doubled = fmt.qesc_doubled;
 const qesc_none = fmt.qesc_none;
-const qf_colon_key = fmt.qf_colon_key;
 const qf_esc_mask = fmt.qf_esc_mask;
 const qf_has_prefix = fmt.qf_has_prefix;
 const qf_multiline = fmt.qf_multiline;
 const qf_prefix_fold = fmt.qf_prefix_fold;
 const qf_triple = fmt.qf_triple;
-const skipHSpace = fmt.skipHSpace;
-
-pub inline fn quotedColonKind(src: []const u8, end: usize, base: TokenKind) TokenKind {
-    const k = skipHSpace(src, end);
-    if (k < src.len and src[k] == ':') return .property;
-    return base;
-}
 
 pub fn execQuoted(src: []const u8, pos: usize, r: *const VMRule, e: *Emitter) ?ExecResult {
     const n = src.len;
@@ -54,12 +46,14 @@ pub fn execQuoted(src: []const u8, pos: usize, r: *const VMRule, e: *Emitter) ?E
 
     if (esc_mode == qesc_none) {
         const end = scanRawQuoted(src, body_pos, q, multiline);
-        const kind = if ((sub & qf_colon_key) != 0) quotedColonKind(src, end, r.emit) else r.emit;
-        e.emit(pos, end, kind);
+        e.emit(pos, end, r.emit);
         return .{ .end = end, .tr = r.trans };
     }
 
-    const end = scanQuotedNonRaw(src, pos, body_pos, q, multiline, esc_mode == qesc_backslash, (sub & qf_colon_key) != 0, r.emit, e);
+    const end = if (esc_mode == qesc_backslash)
+        scanQuotedEscTail(src, pos, body_pos, q, multiline, r.emit, e)
+    else
+        scanQuotedSkip(src, pos, body_pos, q, multiline, r.emit, e);
     return .{ .end = end, .tr = r.trans };
 }
 
@@ -147,20 +141,17 @@ pub fn scanQuotedEscTail(
     return n;
 }
 
-pub fn scanQuotedNonRaw(
+pub fn scanQuotedSkip(
     src: []const u8,
     pos: usize,
     scan_start: usize,
     q: u8,
     multiline: bool,
-    emit_esc: bool,
-    colon_key: bool,
     emit: TokenKind,
     e: *Emitter,
 ) usize {
     const n = src.len;
     var i = scan_start;
-    var has_esc = false;
     while (i < n) {
         const c = src[i];
         if (c == q) {
@@ -169,37 +160,12 @@ pub fn scanQuotedNonRaw(
         }
         if (c == '\n' and !multiline) break;
         if (c == '\\' and i + 1 < n) {
-            if (emit_esc) {
-                has_esc = true;
-                i = cursor.scanEscape(src, i);
-            } else {
-                i += 2;
-            }
+            i += 2;
             continue;
         }
         i += 1;
     }
-    const kind = if (colon_key) quotedColonKind(src, i, emit) else emit;
-    if (!has_esc) {
-        e.emit(pos, i, kind);
-        return i;
-    }
-    var seg_start = pos;
-    var j = scan_start;
-    while (j < i) {
-        const c = src[j];
-        if (c == q) break;
-        if (c == '\\' and j + 1 < i) {
-            if (j > seg_start) e.emit(seg_start, j, kind);
-            const esc_end = cursor.scanEscape(src, j);
-            e.emit(j, esc_end, .escape);
-            j = esc_end;
-            seg_start = j;
-            continue;
-        }
-        j += 1;
-    }
-    if (i > seg_start) e.emit(seg_start, i, kind);
+    e.emit(pos, i, emit);
     return i;
 }
 

@@ -17,7 +17,7 @@ export default codeLang({
   },
   comments: { block: ["(*", "*)"], nested: true },
   strings: [{ quote: '"', multiline: true, escape: "backslash" }],
-  extraRules: [
+  rules: [
     // OCaml attributes ([@inline], [@@deriving], [@@@warning]) and PPX extensions ([%test], [%%ext])
     sigilIdent("@@@", { cont: cs.identCont.union("."), prevIn: cs.of("["), emit: "var" }),
     sigilIdent("@@", { cont: cs.identCont.union("."), prevIn: cs.of("["), emit: "var" }),

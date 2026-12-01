@@ -57,8 +57,8 @@ const PatBT = struct {
     n_acts: u8 = 0,
 };
 
-pub inline fn execPatMatch(src: []const u8, pos: usize, cm: *const CompiledVM, off: u16) bool {
-    return runPat(src, pos, src.len, off, cm, null, null) != null;
+pub inline fn execPatMatchEnd(src: []const u8, pos: usize, cm: *const CompiledVM, off: u16) ?usize {
+    return runPat(src, pos, src.len, off, cm, null, null);
 }
 
 fn findUntil(
@@ -452,11 +452,6 @@ pub fn runPat(
                     after_mask = cm.masks[code[pc]];
                     pc += 1;
                 }
-                var fb_str: []const u8 = "";
-                if ((flags & 8) != 0) {
-                    fb_str = cm.strings[code[pc]];
-                    pc += 1;
-                }
                 const end_slot = code[pc];
                 pc += 1;
                 if (findUntil(src, cur, limit, close_str, (flags & 1) != 0, after_mask)) |idx_in| {
@@ -464,12 +459,8 @@ pub fn runPat(
                     marks[end_slot] = idx;
                     cur = idx;
                 } else {
-                    var end = limit;
-                    if (fb_str.len > 0) {
-                        if (std.mem.indexOf(u8, src[cur..limit], fb_str)) |idx| end = cur + idx;
-                    }
-                    marks[end_slot] = end;
-                    cur = end;
+                    marks[end_slot] = limit;
+                    cur = limit;
                 }
             },
 

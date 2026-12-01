@@ -1,16 +1,28 @@
 import {
   blockComment,
+  cs,
   defineLang,
   hyphenIdent,
   lineComment,
   lit,
-  negNum,
   number,
+  p,
+  rule,
   string,
+  type SyntaxRuleCommon,
   words,
 } from "../dsl/index.ts";
 
 const jsonConsts = words({ const: "true false null Infinity NaN" });
+
+const negNum = (opts?: SyntaxRuleCommon) =>
+  rule(
+    p.choice(
+      p.seq("-", p.look(p.char(cs.digit.union("."))), p.stdNum()).emit("num"),
+      p.lit("-").emit("oper"),
+    ),
+    opts,
+  );
 
 export default defineLang(
   {
@@ -30,8 +42,8 @@ export default defineLang(
     ] as const;
 
     const valStrings = [
-      string('"', { escape: "backslash", colonKey: true }),
-      string("'", { escape: "backslash", colonKey: true }),
+      string('"', { escape: "backslash" }),
+      string("'", { escape: "backslash" }),
     ] as const;
 
     const propCheck = [{ when: "onFallback" as const, match: ":", emit: "prop" as const }];

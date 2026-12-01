@@ -41,14 +41,24 @@ pub(super) struct PatScratch {
 }
 
 #[inline]
-pub(super) fn exec_pat_match(
-    src: &str,
-    pos: usize,
+pub(super) fn eval_word_check(
+    src_str: &str,
+    end: usize,
+    chk: &super::VMWordCheck,
     cm: &CompiledVM,
-    off: u16,
     ps: &mut PatScratch,
-) -> bool {
-    run_pat(src, pos, src.len(), off, cm, None, ps, 0).is_some()
+) -> Option<usize> {
+    let src = src_str.as_bytes();
+    let p = if chk.consume {
+        end
+    } else {
+        super::skip_hspace(src, end)
+    };
+    if p >= src.len() || !has_bit(&chk.guard, src[p]) {
+        return None;
+    }
+    let pat_end = run_pat(src_str, p, src.len(), chk.pat_off, cm, None, ps, 0)?;
+    Some(if chk.consume { pat_end } else { end })
 }
 
 fn find_until(
@@ -492,13 +502,6 @@ pub(super) fn run_pat(
                 } else {
                     None
                 };
-                let fb_str = if flags & 8 != 0 {
-                    let s = cm.strings[code[pc] as usize].as_bytes();
-                    pc += 1;
-                    s
-                } else {
-                    b""
-                };
                 let end_slot = code[pc] as usize;
                 pc += 1;
                 if let Some(mut idx) =
@@ -510,15 +513,8 @@ pub(super) fn run_pat(
                     marks[end_slot] = idx;
                     cur = idx;
                 } else {
-                    let end = if !fb_str.is_empty() {
-                        find_bytes(&src[cur..limit], fb_str)
-                            .map(|idx| cur + idx)
-                            .unwrap_or(limit)
-                    } else {
-                        limit
-                    };
-                    marks[end_slot] = end;
-                    cur = end;
+                    marks[end_slot] = limit;
+                    cur = limit;
                 }
             }
 

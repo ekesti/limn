@@ -34,7 +34,6 @@ import {
   OP_WORD,
   QESC_BACKSLASH,
   QESC_BACKSLASH_SKIP,
-  QF_COLON_KEY,
   QF_ESC_MASK,
   QF_HAS_PREFIX,
   QF_MULTILINE,
@@ -49,7 +48,6 @@ import {
   type VMTrans,
   type VMWordCheck,
   type VMWordTrans,
-  WF_BANG_MACRO,
   WF_CALL_PAREN,
   WF_HAS_FALLBACK,
   WF_HAS_KWD_TRANS,
@@ -165,7 +163,8 @@ function compileVM(spec: VMSpec): CompiledVM {
             const cPatOff = rd.code[rd.p++]! | (rd.code[rd.p++]! << 8);
             checks[j] = {
               when: chkHdr & 3,
-              kind: (chkHdr >>> 2) as TokenKind,
+              kind: ((chkHdr >>> 2) & 0x1f) as TokenKind,
+              consume: (chkHdr & 0x80) !== 0,
               skipTable: skipT === 0xff ? -1 : skipT,
               guard,
               patOff: cPatOff,
@@ -269,7 +268,6 @@ function compileVM(spec: VMSpec): CompiledVM {
         cont: r.contMask,
         tableIdx: r.tableIdx,
         simple,
-        bangMacro: (r.sub8 & WF_BANG_MACRO) !== 0,
         callParen: (r.sub8 & WF_CALL_PAREN) !== 0,
         checks: r.checks,
         fallbackKind: r.fallbackKind,
@@ -330,7 +328,6 @@ function compileVM(spec: VMSpec): CompiledVM {
           emit: r.emit,
           escMode,
           multiline,
-          colonKey: (r.sub8 & QF_COLON_KEY) !== 0,
           trans: r.trans,
         };
       }

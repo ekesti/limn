@@ -145,12 +145,6 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 					continue
 				}
 			}
-			if fi.bangMacro && isBangMacroAt(src, end) {
-				e.Emit(i, end+1, limn.Func)
-				i = end + 1
-				lineStart = false
-				continue
-			}
 			if fi.callParen {
 				p := skipHSpace(src, end)
 				if p < n && src[p] == '(' {
@@ -198,8 +192,8 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 				if chk.when != wcBeforeTable {
 					continue
 				}
-				p := skipHSpace(src, end)
-				if p < n && hasBit(&chk.guard, src[p]) && execPatMatch(src, p, cm, chk.patOff, &ps) {
+				if newEnd, ok := evalWordCheck(src, end, chk, cm, &ps); ok {
+					end = newEnd
 					kind = chk.kind
 					preMatched = true
 					break
@@ -212,10 +206,11 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 						if chk.when != wcOnTableHit {
 							continue
 						}
-						p := skipHSpace(src, end)
-						if p < n && hasBit(&chk.guard, src[p]) &&
-							(chk.skipTable < 0 || cm.tables[chk.skipTable].lookup(w) == limn.Plain) &&
-							execPatMatch(src, p, cm, chk.patOff, &ps) {
+						if chk.skipTable >= 0 && cm.tables[chk.skipTable].lookup(w) != limn.Plain {
+							continue
+						}
+						if newEnd, ok := evalWordCheck(src, end, chk, cm, &ps); ok {
+							end = newEnd
 							kind = chk.kind
 							preMatched = true
 							break
@@ -236,16 +231,6 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 				}
 			}
 			if !preMatched {
-				if fi.bangMacro && isBangMacroAt(src, end) {
-					e.Emit(i, end+1, limn.Func)
-					i = end + 1
-					lineStart = false
-					if nextTr.op != trStay {
-						mode = applyTrans(mode, &stack, &sp, nextTr)
-						m = &cm.modes[mode]
-					}
-					continue
-				}
 				if len(fi.nonTableWordTrans) > 0 && hasBit(&fi.nonTableWtMask, wtTag(b, src[end-1], len(w))) {
 					if wt, ok := lookupWordTrans(w, fi.nonTableWordTrans); ok {
 						nextTr = wt.trans
@@ -256,8 +241,8 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 					if chk.when != wcOnFallback {
 						continue
 					}
-					p := skipHSpace(src, end)
-					if p < n && hasBit(&chk.guard, src[p]) && execPatMatch(src, p, cm, chk.patOff, &ps) {
+					if newEnd, ok := evalWordCheck(src, end, chk, cm, &ps); ok {
+						end = newEnd
 						kind = chk.kind
 						break
 					}
@@ -299,11 +284,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 			var end int
 			if fq.escMode == qEscNone {
 				end = scanRawQuoted(src, i+1, fq.quoteByte, fq.multiline)
-				kind := fq.emit
-				if fq.colonKey {
-					kind = quotedColonKind(src, end, kind)
-				}
-				e.Emit(i, end, kind)
+				e.Emit(i, end, fq.emit)
 			} else {
 				q := fq.quoteByte
 				stop := &fq.stop
@@ -312,11 +293,10 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 					j++
 				}
 				if j < n && src[j] == '\\' {
-					escapes := fq.escMode == qEscBackslash
-					if !fq.colonKey && escapes {
+					if fq.escMode == qEscBackslash {
 						end = scanQuotedEscTail(src, i, j, q, fq.multiline, fq.emit, e)
 					} else {
-						end = scanQuotedNonRaw(src, i, j, q, fq.multiline, escapes, fq.colonKey, fq.emit, e)
+						end = scanQuotedSkip(src, i, j, q, fq.multiline, fq.emit, e)
 					}
 				} else {
 					if j < n && src[j] == q {
@@ -324,11 +304,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 					} else {
 						end = j
 					}
-					kind := fq.emit
-					if fq.colonKey {
-						kind = quotedColonKind(src, end, kind)
-					}
-					e.Emit(i, end, kind)
+					e.Emit(i, end, fq.emit)
 				}
 			}
 			i = end

@@ -109,7 +109,8 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 				}
 				r.checks[ci] = vmWordCheck{
 					when:      chkHdr & 3,
-					kind:      limn.TokenKind(chkHdr >> 2),
+					kind:      limn.TokenKind((chkHdr >> 2) & 0x1f),
+					consume:   chkHdr&0x80 != 0,
 					skipTable: skipTable,
 					guard:     compiledMasks[code[p+2]],
 					patOff:    uint16(code[p+3]) | (uint16(code[p+4]) << 8),
@@ -200,7 +201,6 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 				cont:              cont,
 				tableIdx:          r.tableIdx,
 				simple:            simple,
-				bangMacro:         r.sub8&wfBangMacro != 0,
 				callParen:         r.sub8&wfCallParen != 0,
 				nChecks:           r.nChecks,
 				checks:            r.checks,
@@ -261,7 +261,6 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 					emit:      r.emit,
 					escMode:   r.sub8 & qfEscMask,
 					multiline: multiline,
-					colonKey:  r.sub8&qfColonKey != 0,
 					trans:     r.trans,
 				}
 			}

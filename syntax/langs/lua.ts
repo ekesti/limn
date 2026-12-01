@@ -4,7 +4,7 @@ export default codeLang({
   name: "lua",
   group: "scripting",
   extensions: ["lua"],
-  extraRules: [
+  rules: [
     hexFloat(),
     rule(
       p

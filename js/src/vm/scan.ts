@@ -1,7 +1,7 @@
 import { scanNumber } from "../cursor.js";
 import type { Emitter } from "../engine.js";
 import { TokenKind } from "../token.js";
-import { execRule, matchWordChecks } from "./exec.js";
+import { execRule, matchWordChecks, wordCheckRes } from "./exec.js";
 import {
   ACT_CHAIN_BASE,
   ACT_DEFAULT_RUN,
@@ -22,7 +22,6 @@ import {
   type CompiledVM,
   execRes,
   hasMask,
-  isBangMacroAt,
   lookupWordTransSpan,
   QESC_BACKSLASH,
   QESC_NONE,
@@ -41,9 +40,8 @@ import {
   wtTag,
 } from "./format.js";
 import {
-  quotedColonKind,
   scanQuotedEscTail,
-  scanQuotedNonRaw,
+  scanQuotedSkip,
   scanRawQuoted,
 } from "./quoted.js";
 
@@ -199,12 +197,6 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
             continue;
           }
         }
-        if (fi.bangMacro && isBangMacroAt(src, end)) {
-          e.emit(i, end + 1, TokenKind.Func);
-          i = end + 1;
-          lineStart = false;
-          continue;
-        }
         if (fi.callParen) {
           const p = skipHSpace(src, end);
           if (p < n && src.charCodeAt(p) === 40) e.emit(i, end, TokenKind.Func);
@@ -251,6 +243,7 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
         if (fi.checks.length > 0) {
           const ck = matchWordChecks(src, i, end, fi.checks, WC_BEFORE_TABLE, cm);
           if (ck >= 0) {
+            end = wordCheckRes.end;
             kind = ck as TokenKind;
             resolved = true;
           }
@@ -261,6 +254,7 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
             if (fi.checks.length > 0) {
               const ck = matchWordChecks(src, i, end, fi.checks, WC_ON_TABLE_HIT, cm);
               if (ck >= 0) {
+                end = wordCheckRes.end;
                 kind = ck as TokenKind;
                 resolved = true;
               }
@@ -280,18 +274,6 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
           }
         }
         if (!resolved) {
-          if (fi.bangMacro && isBangMacroAt(src, end)) {
-            e.emit(i, end + 1, TokenKind.Func);
-            i = end + 1;
-            lineStart = false;
-            if (nextTr.op !== TR_STAY) {
-              const p = applyTransPacked(mode, stack, stackBase, sp, nextTr);
-              mode = p & 0xff;
-              sp = p >>> 8;
-              m = modes[mode]!;
-            }
-            continue;
-          }
           if (
             fi.nonTableWordTrans.length > 0 &&
             fi.nonTableWtMask[wtTag(b & 0xff, src.charCodeAt(end - 1) & 0xff, end - i)]! !== 0
@@ -301,7 +283,10 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
           }
           if (fi.checks.length > 0) {
             const ck = matchWordChecks(src, i, end, fi.checks, WC_ON_FALLBACK, cm);
-            if (ck >= 0) kind = ck as TokenKind;
+            if (ck >= 0) {
+              end = wordCheckRes.end;
+              kind = ck as TokenKind;
+            }
           }
           if (kind === TokenKind.Plain && fi.callParen) {
             const p = skipHSpace(src, end);
@@ -341,8 +326,7 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
         let end: number;
         if (fq.escMode === QESC_NONE) {
           end = scanRawQuoted(src, i + 1, fq.quoteByte, fq.multiline);
-          const kind = fq.colonKey ? quotedColonKind(src, end, fq.emit) : fq.emit;
-          e.emit(i, end, kind);
+          e.emit(i, end, fq.emit);
         } else {
           const q = fq.quoteByte;
           const stop = fq.stop;
@@ -353,26 +337,14 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
             j++;
           }
           if (j < n && src.charCodeAt(j) === 92) {
-            const emitEsc = fq.escMode === QESC_BACKSLASH;
-            if (!fq.colonKey && emitEsc) {
+            if (fq.escMode === QESC_BACKSLASH) {
               end = scanQuotedEscTail(src, i, j, q, fq.multiline, fq.emit, e);
             } else {
-              end = scanQuotedNonRaw(
-                src,
-                i,
-                j,
-                q,
-                fq.multiline,
-                emitEsc,
-                fq.colonKey,
-                fq.emit,
-                e,
-              );
+              end = scanQuotedSkip(src, i, j, q, fq.multiline, fq.emit, e);
             }
           } else {
             end = j < n && src.charCodeAt(j) === q ? j + 1 : j;
-            const kind = fq.colonKey ? quotedColonKind(src, end, fq.emit) : fq.emit;
-            e.emit(i, end, kind);
+            e.emit(i, end, fq.emit);
           }
         }
         i = end;

@@ -18,7 +18,7 @@ export default codeLang({
     { quote: '"', triple: true, multiline: true, escape: "backslash" },
     { quote: '"', escape: "backslash" },
   ],
-  extraRules: [
+  rules: [
     charLiteral({ prevNot: cs.identCont }),
     lit("'", "punct"),
   ],

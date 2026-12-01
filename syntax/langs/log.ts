@@ -89,7 +89,6 @@ export default defineLang(
       rule(logTimestampPat, { prevNot: cs.digit }),
       rule(logNumberPat),
       rule(p.seq(p.char(cs.identStart), p.span(logWordCont), p.look("=")).emit("prop")),
-      ident({ cont: logWordCont, table: logTable, requireTableHit: true }),
       ident({ table: logTable }),
       lit(["[", "]", "(", ")", "{", "}", ",", ";", ":"], "punct"),
       lit(["=", "-", ">"], "oper"),

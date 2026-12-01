@@ -61,9 +61,9 @@ After lowering, a `LangSpec` consists of word tables, a deduplicated and pruned 
 | Op | Purpose | Notes |
 | --- | --- | --- |
 | `Lit` | Fixed literal match | Optional case-folding, trailing-whitespace check, and next-byte mask |
-| `Word` | Identifier, key, or bareword scan | Uses a single unified `contMask`, `WordTable`, optional call-paren/bang-macro detection, `wordTrans`, and up to 3 unified `checks` (`BeforeTable`, `OnTableHit`, `OnFallback`) with auto-inferred 1-byte guard masks |
+| `Word` | Identifier, key, or bareword scan | Uses a single unified `contMask`, `WordTable`, optional call-paren detection, `wordTrans`, and up to 3 unified `checks` (`BeforeTable`, `OnTableHit`, `OnFallback`, optional `consume`) with auto-inferred 1-byte guard masks |
 | `Number` | Standard numeric literal scan | Optional dot-leading floats |
-| `Quoted` | Delimited strings and chars | Orthogonal 2-bit `escapeMode` (`0=None`, `1=BackslashSkip`, `2=Backslash`, `3=Doubled`), plus `multiline`, `triple`, `prefix`/`prefixFold`, and `colonKey` |
+| `Quoted` | Delimited strings and chars | Orthogonal 2-bit `escapeMode` (`0=None`, `1=BackslashSkip`, `2=Backslash`, `3=Doubled`), plus `multiline`, `triple`, and `prefix`/`prefixFold` |
 | `Comment` | Line and block comments | Optional nested balancing and `TODO`/`FIXME` highlighting |
 | `Pat` | Language-agnostic PEG pattern | Backtracking micro-VM (`PatOp`) for multi-part spans, structured literals, dynamic embeds, regexes, escapes, variable-length delimiters, balanced blocks, heredocs, indented blocks, and fenced blocks |
 
@@ -71,7 +71,7 @@ Every rule header supports `AtLineStart`, a unified `PrevMask` (with optional `P
 
 ### Language-Agnostic Pattern Micro-VM (`PatOp`)
 
-Structured constructs (Markdown/Typst fenced code blocks, Markdown inline code spans, HTML `<script>`/`<style>` embeds, Svelte/Astro/JSX brace expressions, Dockerfile line continuations, HTTP payload sniffing, log timestamps, inline `/regex/flags`, Lua `--[=[...]=]`, Rust `r#"..."#`, C++ `R"delim(...)delim"`, Bash heredocs, YAML block scalars, Batch `%VAR%`, and JS/TS arrow-function lookahead) compile into `patCode` using 28 orthogonal micro-opcodes:
+Structured constructs (Markdown/Typst fenced code blocks, Markdown inline code spans, HTML `<script>`/`<style>` embeds, Svelte/Astro/JSX brace expressions, Dockerfile line continuations, HTTP payload sniffing, log timestamps, inline `/regex/flags`, Lua `--[=[...]=]`, Rust `r#"..."#`, C++ `R"delim(...)delim"`, Bash heredocs, YAML block scalars, Batch `%VAR%`, and JS/TS arrow-function lookahead) compile into `patCode` using 25 orthogonal micro-opcodes:
 
 `Ret`, `Lit`, `LitFold`, `Class`, `Span`, `AnyUtf8`, `Assert`, `Choice`, `Commit`, `Jump`, `Look`, `Mark`, `Emit`, `EmitTable`, `Embed`, `Balanced`, `Until`, `ScanFenceClose`, `ScanDelimClose`, `ScanInlineClose`, `ScanLineClose`, `ScanIndentBlock`, `SetLimit`, `StdNum`, `ScanEscape`.
 
@@ -111,7 +111,7 @@ Each mode carries a compiler-generated `action[256]` table dispatched by a singl
 
 1. **Tag `0` (`SkipWS`) / Tag `1` (`SkipWSNL`)**: Skip horizontal whitespace (and `\n` when the mode has no newline state change) with a fast `c > ' '` exit.
 2. **Tag `2` (`DefaultRun`) / Tag `3` (`Newline`)**: Consume maximal runs of unmatched bytes as `defaultKind` or handle newline transitions.
-3. **Tag `4` (`IdentSimple`)**: Tight inline identifier scan (`fi.cont[256]`) for plain word rules without post-word `checks`, handling `WordTable` lookups, call-paren/bang-macro detection, and masked `wordTrans`.
+3. **Tag `4` (`IdentSimple`)**: Tight inline identifier scan (`fi.cont[256]`) for plain word rules without post-word `checks`, handling `WordTable` lookups, call-paren detection, and masked `wordTrans`.
 4. **Tag `5` (`IdentFast`)**: Full inline identifier scan supporting unified `checks` (`BeforeTable`, `OnTableHit`, `OnFallback`).
 5. **Tag `6` (`IdentGuard`)**: Conditional identifier fast path checking prefix-string guards (such as Rust `b`/`c`/`r`, Python `f`/`r`/`b`/`u`, or C++ `R` prefixed literals) before falling through to `IdentSimple`/`IdentFast`.
 6. **Tag `7` (`NumberFast`)**: Standard numeric literal scan inlined directly inside `scanVM`.

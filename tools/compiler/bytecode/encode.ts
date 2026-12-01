@@ -481,7 +481,6 @@ export function encodeLang(lang: LangSpec): EncodedLang {
         let sub = (checks.length & 3) << VMWordFlag.CheckCountShift;
         if (r.requireTableHit) sub |= VMWordFlag.RequireTableHit;
         if (r.callParenSpaces) sub |= VMWordFlag.CallParen;
-        if (r.bangMacro) sub |= VMWordFlag.BangMacro;
         if (r.fallbackKind && r.fallbackKind !== "plain") {
           sub |= VMWordFlag.HasFallback;
         }
@@ -505,7 +504,8 @@ export function encodeLang(lang: LangSpec): EncodedLang {
         }
         for (const chk of checks) {
           const off = patOff(chk.node);
-          const chkHdr = (chk.when & 3) | (TOKEN_KIND_ID[chk.kind] << 2);
+          const chkHdr =
+            (chk.when & 3) | (TOKEN_KIND_ID[chk.kind] << 2) | (chk.consume ? 0x80 : 0);
           code.push(
             chkHdr,
             chk.skipTable ?? 0xff,
@@ -526,7 +526,6 @@ export function encodeLang(lang: LangSpec): EncodedLang {
         if (r.triple) sub |= VMQuotedFlag.Triple;
         if (r.prefix) sub |= VMQuotedFlag.HasPrefix;
         if (r.prefixFold) sub |= VMQuotedFlag.PrefixFold;
-        if (r.colonKey) sub |= VMQuotedFlag.ColonKey;
         code.push(r.quoteByte, TOKEN_KIND_ID[r.emit ?? "plain"], sub);
         if (r.prefix) code.push(strIdx(r.prefix));
         break;

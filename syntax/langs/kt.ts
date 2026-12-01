@@ -1,6 +1,6 @@
 import { codeLang } from "../dsl/index.ts";
 
-const ktInterp = { kind: "dollarBrace", bareDollarIdent: true } as const;
+const ktInterp = { open: "${", bareDollar: true } as const;
 
 export default codeLang({
   name: "kt",

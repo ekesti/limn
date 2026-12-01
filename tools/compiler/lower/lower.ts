@@ -312,7 +312,6 @@ function lowerPatternNode(
           fold: ast.fold,
           afterMask: ast.afterIn?.mask,
           consumeClose: ast.consumeClose,
-          fallbackStop: ast.fallbackStop,
         };
       }
       const start = allocSlot(st, "untilStart");
@@ -327,7 +326,6 @@ function lowerPatternNode(
             fold: ast.fold,
             afterMask: ast.afterIn?.mask,
             consumeClose: ast.consumeClose,
-            fallbackStop: ast.fallbackStop,
             endSlot: end,
           },
           lowerBodyAction(start, end, ast.body),
@@ -582,6 +580,7 @@ function lowerRule(ctx: LowerCtx, modeName: string, rule: SyntaxRule): RuleDef {
             c.skipTable !== undefined ? internTable(ctx, c.skipTable) : undefined,
           guardMask,
           node,
+          consume: c.consume,
         };
       });
       return {
@@ -592,7 +591,6 @@ function lowerRule(ctx: LowerCtx, modeName: string, rule: SyntaxRule): RuleDef {
         table,
         requireTableHit: rule.requireTableHit,
         callParenSpaces: rule.callParen,
-        bangMacro: rule.bangMacro,
         fallbackKind: rule.fallback,
         kwdTrans: lowerTrans(ctx, rule.kwdTrans),
         wordTrans: rule.wordTrans?.map((wt) => ({
@@ -621,7 +619,6 @@ function lowerRule(ctx: LowerCtx, modeName: string, rule: SyntaxRule): RuleDef {
         prefixFold: rule.prefixFold,
         multiline: rule.multiline,
         triple: rule.triple,
-        colonKey: rule.colonKey,
       };
 
     case "comment":

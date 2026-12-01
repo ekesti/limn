@@ -1,17 +1,13 @@
-import { charLiteral, codeLang, cs, lit, sigilIdent, string } from "../dsl/index.ts";
+import { charLiteral, codeLang, cs, lit, sigilIdent } from "../dsl/index.ts";
 
-const jlInterp = { kind: "dollarParen", bareDollarIdent: true } as const;
+const jlInterp = { open: "$(", bareDollar: true } as const;
 
 export default codeLang({
   name: "julia",
   aliases: ["jl"],
   group: "scripting",
   extensions: ["jl"],
-  extraRules: [
-    ...(["raw", "r", "b", "v"] as const).flatMap((pfx) => [
-      string('"', { prefix: pfx, triple: true, multiline: true, escape: "none" }),
-      string('"', { prefix: pfx, multiline: true, escape: "none" }),
-    ]),
+  rules: [
     // Character literal ('a', '\n') without swallowing matrix transpose A'
     charLiteral({ prevNot: cs.identCont.union(")]}") }),
     // Symbol (:foo)
@@ -29,6 +25,8 @@ export default codeLang({
   },
   comments: { line: "#", block: ["#=", "=#"], nested: true },
   strings: [
+    { quote: '"', prefix: ["raw", "r", "b", "v"], triple: true, multiline: true, escape: "none" },
+    { quote: '"', prefix: ["raw", "r", "b", "v"], multiline: true, escape: "none" },
     { quote: '"', triple: true, multiline: true, escape: "backslash", interp: jlInterp },
     { quote: '"', multiline: true, escape: "backslash", interp: jlInterp },
     { quote: "`", multiline: true, escape: "backslash" },

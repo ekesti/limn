@@ -1,10 +1,8 @@
-import { markupLang, type SyntaxLang } from "../dsl/index.ts";
+import { markupLang } from "../dsl/index.ts";
 
-const lang: SyntaxLang = markupLang({
+export default markupLang({
   name: "html",
   aliases: ["htm"],
   extensions: ["html", "htm"],
-  htmlMode: true,
+  embedTags: true,
 });
-
-export default lang;

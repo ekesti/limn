@@ -64,11 +64,11 @@ export default defineLang(
       .onNewline(g.to(lineStart))
       .onDefault(g.toReconsume(inline))
       .rules(
-        lineSpan("#", "section", {
-          repeatPrefix: true,
-          maxRepeat: 6,
-          requireSpaceAfter: true,
-        }),
+        rule(
+          p
+            .seq(p.span(cs.of("#"), { min: 1, max: 6 }), p.spaceOrEof(), p.span(cs.not("\n")))
+            .emit("section"),
+        ),
         rule(
           p
             .choice(
@@ -115,121 +115,58 @@ export default defineLang(
         ),
       );
 
+    const mdEmph = (
+      ch: "*" | "_" | "~",
+      n: 1 | 2 | 3,
+      kind: TokenKey,
+      opts: { stream?: boolean; prevNotWord?: boolean; nextNotWord?: boolean } = {},
+    ): SyntaxRule => {
+      const delim = ch.repeat(n);
+      const innerParts = [p.span(cs.not(ch + "\n"), { min: 1 })];
+      for (let k = n - 1; k >= 1; k--) {
+        innerParts.push(p.seq(ch.repeat(k), p.notLook(ch)));
+      }
+      const body =
+        n === 1
+          ? p.seq(
+              p.notLook(p.char(cs.of(` ${ch}\t\n`))),
+              p.span(cs.not(ch + "\n"), { min: 1 }),
+              delim,
+            )
+          : n === 2 && opts.stream
+            ? p.seq(
+                p.notLook(delim),
+                p.char(cs.not("\n")),
+                p.repeat(p.choice(...innerParts)),
+                delim,
+              )
+            : p.seq(
+                p.notLook(p.char(cs.of(` ${ch}\t\n`))),
+                p.repeat(p.choice(...innerParts), 1),
+                delim,
+              );
+      const closed = opts.nextNotWord ? p.seq(body, p.notLook(p.char(cs.identCont))) : body;
+      const match = opts.stream
+        ? p.seq(
+            delim,
+            p.choice(closed, p.seq(p.char(cs.not(` \t\n${ch}`)), p.span(cs.not("\n")))),
+          )
+        : p.seq(delim, closed);
+      return rule(match.emit(kind), opts.prevNotWord ? { prevNot: cs.identCont } : undefined);
+    };
+
     inline.onNewline(g.to(lineStart)).rules(
       blockComment("<!--", "-->"),
       lit("\\", "plain", { nextIn: cs.of("\n") }),
       nextRune("\\", "esc"),
       rule(p.inlineDelim({ delim: p.span(cs.of("`"), { min: 1 }), emit: "str" })),
-      rule(
-        p
-          .seq(
-            "***",
-            p.choice(
-              p.seq(
-                p.notLook(p.char(cs.of(" *\t\n"))),
-                p.repeat(
-                  p.choice(
-                    p.span(cs.not("*\n"), { min: 1 }),
-                    p.seq("**", p.notLook("*")),
-                    p.seq("*", p.notLook("*")),
-                  ),
-                  1,
-                ),
-                "***",
-              ),
-              p.seq(p.char(cs.not(" *\t\n")), p.span(cs.not("\n"))),
-            ),
-          )
-          .emit("kwd"),
-      ),
-      ...(["*", "~"] as const).map((q): SyntaxRule => {
-        const dd = q + q;
-        const kind: TokenKey = q === "*" ? "kwd" : "del";
-        return rule(
-          p
-            .seq(
-              dd,
-              p.choice(
-                p.seq(
-                  p.notLook(dd),
-                  p.char(cs.not("\n")),
-                  p.repeat(
-                    p.choice(
-                      p.span(cs.not(q + "\n"), { min: 1 }),
-                      p.seq(q, p.notLook(q)),
-                    ),
-                  ),
-                  dd,
-                ),
-                // Streaming fallback: highlight unclosed **bold / ~~strike to EOL.
-                p.seq(p.char(cs.not(" \t\n" + q)), p.span(cs.not("\n"))),
-              ),
-            )
-            .emit(kind),
-        );
-      }),
-      rule(
-        p
-          .seq(
-            "___",
-            p.notLook(p.char(cs.of(" _\t\n"))),
-            p.repeat(
-              p.choice(
-                p.span(cs.not("_\n"), { min: 1 }),
-                p.seq("__", p.notLook("_")),
-                p.seq("_", p.notLook("_")),
-              ),
-              1,
-            ),
-            "___",
-            p.notLook(p.char(cs.identCont)),
-          )
-          .emit("kwd"),
-        { prevNot: cs.identCont },
-      ),
-      rule(
-        p
-          .seq(
-            "__",
-            p.notLook(p.char(cs.of(" _\t\n"))),
-            p.repeat(
-              p.choice(
-                p.span(cs.not("_\n"), { min: 1 }),
-                p.seq("_", p.notLook("_")),
-              ),
-              1,
-            ),
-            "__",
-            p.notLook(p.char(cs.identCont)),
-          )
-          .emit("kwd"),
-        { prevNot: cs.identCont },
-      ),
-      rule(
-        p
-          .seq(
-            "*",
-            p.choice(
-              p.seq(p.notLook(p.char(cs.of(" *\t\n"))), p.span(cs.not("*\n"), { min: 1 }), "*"),
-              // Streaming fallback: highlight unclosed *italic to EOL.
-              p.seq(p.char(cs.not(" *\t\n")), p.span(cs.not("\n"))),
-            ),
-          )
-          .emit("type"),
-        { prevNot: cs.identCont },
-      ),
-      rule(
-        p
-          .seq(
-            "_",
-            p.notLook(p.char(cs.of(" _\t\n"))),
-            p.span(cs.not("_\n"), { min: 1 }),
-            "_",
-            p.notLook(p.char(cs.identCont)),
-          )
-          .emit("type"),
-        { prevNot: cs.identCont },
-      ),
+      mdEmph("*", 3, "kwd", { stream: true }),
+      mdEmph("*", 2, "kwd", { stream: true }),
+      mdEmph("~", 2, "del", { stream: true }),
+      mdEmph("_", 3, "kwd", { prevNotWord: true, nextNotWord: true }),
+      mdEmph("_", 2, "kwd", { prevNotWord: true, nextNotWord: true }),
+      mdEmph("*", 1, "type", { stream: true, prevNotWord: true }),
+      mdEmph("_", 1, "type", { prevNotWord: true, nextNotWord: true }),
       rule(
         p.seq(
           p.seq(p.opt("!"), "[", p.span(cs.not("]\n")), "]").emit("func"),

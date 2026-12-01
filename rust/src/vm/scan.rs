@@ -1,15 +1,13 @@
 use super::exec::exec_rule;
-use super::pat::{PatScratch, exec_pat_match};
-use super::quoted::{
-    quoted_colon_kind, scan_quoted_esc_tail, scan_quoted_non_raw, scan_raw_quoted,
-};
+use super::pat::{PatScratch, eval_word_check};
+use super::quoted::{scan_quoted_esc_tail, scan_quoted_skip, scan_raw_quoted};
 use super::{
     ACT_CHAIN_BASE, ACT_DEFAULT_RUN, ACT_DIRECT_BASE, ACT_EMIT_SINGLE_BASE, ACT_EMIT_TRANS_BASE,
     ACT_IDENT_FAST, ACT_IDENT_GUARD, ACT_IDENT_SIMPLE, ACT_LIT_GUARD, ACT_NEWLINE, ACT_NUMBER_FAST,
     ACT_POP_RECONSUME, ACT_QUOTED_FAST0, ACT_QUOTED_FAST1, ACT_SKIP_WS, ACT_SKIP_WS_NL, CompiledVM,
     Q_ESC_BACKSLASH, Q_ESC_NONE, TR_POP, TR_POP_RECONSUME, TR_PUSH, TR_RESET, TR_SET,
     TR_SET_RECONSUME, TR_STAY, VMTrans, WC_BEFORE_TABLE, WC_ON_FALLBACK, WC_ON_TABLE_HIT, has_bit,
-    is_bang_macro_at, lookup_word_trans, skip_hspace, token_kind, wt_tag,
+    lookup_word_trans, skip_hspace, token_kind, wt_tag,
 };
 use crate::cursor::scan_number;
 use crate::{Emitter, TokenKind};
@@ -158,12 +156,6 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                         continue;
                     }
                 }
-                if fi.bang_macro && is_bang_macro_at(src, end) {
-                    e.emit(i, end + 1, TokenKind::Func);
-                    i = end + 1;
-                    line_start = false;
-                    continue;
-                }
                 if fi.call_paren {
                     let p = skip_hspace(src, end);
                     if p < n && src[p] == b'(' {
@@ -216,11 +208,8 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                     if chk.when != WC_BEFORE_TABLE {
                         continue;
                     }
-                    let p = skip_hspace(src, end);
-                    if p < n
-                        && has_bit(&chk.guard, src[p])
-                        && exec_pat_match(src_str, p, cm, chk.pat_off, &mut ps)
-                    {
+                    if let Some(new_end) = eval_word_check(src_str, end, chk, cm, &mut ps) {
+                        end = new_end;
                         kind = chk.kind;
                         pre_matched = true;
                         break;
@@ -233,14 +222,14 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                             if chk.when != WC_ON_TABLE_HIT {
                                 continue;
                             }
-                            let p = skip_hspace(src, end);
-                            if p < n
-                                && has_bit(&chk.guard, src[p])
-                                && (chk.skip_table < 0
-                                    || cm.tables[chk.skip_table as usize].lookup_bytes(w)
-                                        == TokenKind::Plain)
-                                && exec_pat_match(src_str, p, cm, chk.pat_off, &mut ps)
+                            if chk.skip_table >= 0
+                                && cm.tables[chk.skip_table as usize].lookup_bytes(w)
+                                    != TokenKind::Plain
                             {
+                                continue;
+                            }
+                            if let Some(new_end) = eval_word_check(src_str, end, chk, cm, &mut ps) {
+                                end = new_end;
                                 kind = chk.kind;
                                 pre_matched = true;
                                 break;
@@ -262,16 +251,6 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                     }
                 }
                 if !pre_matched {
-                    if fi.bang_macro && is_bang_macro_at(src, end) {
-                        e.emit(i, end + 1, TokenKind::Func);
-                        i = end + 1;
-                        line_start = false;
-                        if next_tr.op != TR_STAY {
-                            mode = apply_trans(mode, &mut stack, &mut sp, next_tr);
-                            m = &cm.modes[mode as usize];
-                        }
-                        continue;
-                    }
                     if !fi.non_table_word_trans.is_empty()
                         && has_bit(&fi.non_table_wt_mask, wt_tag(b, src[end - 1], w.len()))
                         && let Some(wt) = lookup_word_trans(w, &fi.non_table_word_trans)
@@ -282,11 +261,8 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                         if chk.when != WC_ON_FALLBACK {
                             continue;
                         }
-                        let p = skip_hspace(src, end);
-                        if p < n
-                            && has_bit(&chk.guard, src[p])
-                            && exec_pat_match(src_str, p, cm, chk.pat_off, &mut ps)
-                        {
+                        if let Some(new_end) = eval_word_check(src_str, end, chk, cm, &mut ps) {
+                            end = new_end;
                             kind = chk.kind;
                             break;
                         }
@@ -329,12 +305,7 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                 let fq = &m.fast_quoted[(act - ACT_QUOTED_FAST0) as usize];
                 let end = if fq.esc_mode == Q_ESC_NONE {
                     let fe = scan_raw_quoted(src, i + 1, fq.quote_byte, fq.multiline);
-                    let kind = if fq.colon_key {
-                        quoted_colon_kind(src, fe, fq.emit)
-                    } else {
-                        fq.emit
-                    };
-                    e.emit(i, fe, kind);
+                    e.emit(i, fe, fq.emit);
                     fe
                 } else {
                     let q = fq.quote_byte;
@@ -344,30 +315,14 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                         j += 1;
                     }
                     if j < n && src[j] == b'\\' {
-                        let escapes = fq.esc_mode == Q_ESC_BACKSLASH;
-                        if !fq.colon_key && escapes {
+                        if fq.esc_mode == Q_ESC_BACKSLASH {
                             scan_quoted_esc_tail(src_str, i, j, q, fq.multiline, fq.emit, e)
                         } else {
-                            scan_quoted_non_raw(
-                                src_str,
-                                i,
-                                j,
-                                q,
-                                fq.multiline,
-                                escapes,
-                                fq.colon_key,
-                                fq.emit,
-                                e,
-                            )
+                            scan_quoted_skip(src, i, j, q, fq.multiline, fq.emit, e)
                         }
                     } else {
                         let fe = if j < n && src[j] == q { j + 1 } else { j };
-                        let kind = if fq.colon_key {
-                            quoted_colon_kind(src, fe, fq.emit)
-                        } else {
-                            fq.emit
-                        };
-                        e.emit(i, fe, kind);
+                        e.emit(i, fe, fq.emit);
                         fe
                     }
                 };

@@ -36,7 +36,6 @@ export interface UntilOpts {
   readonly fold?: boolean;
   readonly afterIn?: CharSet;
   readonly consumeClose?: boolean;
-  readonly fallbackStop?: string;
   readonly body?: BodyAction;
 }
 
@@ -147,7 +146,6 @@ export type PatternAST =
       readonly fold?: boolean;
       readonly afterIn?: CharSet;
       readonly consumeClose?: boolean;
-      readonly fallbackStop?: string;
       readonly body?: BodyAction;
     }
   | {
@@ -344,7 +342,7 @@ export const p = {
       closeKind: opts?.closeKind,
     }),
 
-  /** Scans forward until `close` (or `fallbackStop` / limit). */
+  /** Scans forward until `close` (or limit). */
   until: (close: string, opts?: UntilOpts): Pattern =>
     new Pattern({
       k: "until",
@@ -352,7 +350,6 @@ export const p = {
       fold: opts?.fold,
       afterIn: opts?.afterIn,
       consumeClose: opts?.consumeClose,
-      fallbackStop: opts?.fallbackStop,
       body: opts?.body,
     }),
 

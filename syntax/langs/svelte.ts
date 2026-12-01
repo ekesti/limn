@@ -1,12 +1,9 @@
-import { markupLang, type SyntaxLang } from "../dsl/index.ts";
+import { braceExprRules, markupLang } from "../dsl/index.ts";
 
-const lang: SyntaxLang = markupLang({
+export default markupLang({
   name: "svelte",
   extensions: ["svelte"],
-  htmlMode: true,
-  braceExprJS: true,
-  svelteBlocks: true,
-  directives: true,
+  embedTags: true,
+  directives: ["on:", "bind:", "use:", "class:"],
+  extend: () => braceExprRules("js", { svelteBlocks: true }),
 });
-
-export default lang;

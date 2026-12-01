@@ -1,12 +1,11 @@
-use super::pat::{PatScratch, exec_pat_match, run_pat};
+use super::pat::{PatScratch, eval_word_check, run_pat};
 use super::quoted::exec_quoted;
 use super::{
     CF_BLOCK, CF_EMIT_TODO, CF_NESTED, CompiledVM, HDR_AT_LINE_START, HDR_PREV_INVERT,
     HDR_PREV_MASK, LF_CASE_INSENSITIVE, LF_HAS_NEXT_MASK, LF_REQUIRE_SPACE_AFTER, NF_DOT_LEADING,
     OP_COMMENT, OP_LIT, OP_NUMBER, OP_PAT, OP_QUOTED, OP_WORD, TR_STAY, VMRule, VMTrans,
-    WC_BEFORE_TABLE, WC_ON_FALLBACK, WC_ON_TABLE_HIT, WF_BANG_MACRO, WF_CALL_PAREN,
-    WF_REQUIRE_TABLE_HIT, find_nl, has_bit, is_bang_macro_at, is_word_space, lookup_word_trans,
-    match_prefix, skip_hspace,
+    WC_BEFORE_TABLE, WC_ON_FALLBACK, WC_ON_TABLE_HIT, WF_CALL_PAREN, WF_REQUIRE_TABLE_HIT, find_nl,
+    has_bit, is_word_space, lookup_word_trans, match_prefix,
 };
 use crate::cursor::{
     emit_comment_with_todo, find_bytes, has_call_paren, is_digit, scan_nested_comment, scan_number,
@@ -73,11 +72,8 @@ pub(super) fn exec_rule(
                 if chk.when != WC_BEFORE_TABLE {
                     continue;
                 }
-                let p = skip_hspace(src, end);
-                if p < n
-                    && has_bit(&chk.guard, src[p])
-                    && exec_pat_match(src_str, p, cm, chk.pat_off, ps)
-                {
+                if let Some(new_end) = eval_word_check(src_str, end, chk, cm, ps) {
+                    end = new_end;
                     if chk.kind != TokenKind::Plain {
                         e.emit(pos, end, chk.kind);
                     }
@@ -91,14 +87,14 @@ pub(super) fn exec_rule(
                         if chk.when != WC_ON_TABLE_HIT {
                             continue;
                         }
-                        let p = skip_hspace(src, end);
-                        if p < n
-                            && has_bit(&chk.guard, src[p])
-                            && (chk.skip_table < 0
-                                || cm.tables[chk.skip_table as usize].lookup_bytes(w)
-                                    == TokenKind::Plain)
-                            && exec_pat_match(src_str, p, cm, chk.pat_off, ps)
+                        if chk.skip_table >= 0
+                            && cm.tables[chk.skip_table as usize].lookup_bytes(w)
+                                != TokenKind::Plain
                         {
+                            continue;
+                        }
+                        if let Some(new_end) = eval_word_check(src_str, end, chk, cm, ps) {
+                            end = new_end;
                             if chk.kind != TokenKind::Plain {
                                 e.emit(pos, end, chk.kind);
                             }
@@ -120,10 +116,6 @@ pub(super) fn exec_rule(
             if sub & WF_REQUIRE_TABLE_HIT != 0 {
                 return None;
             }
-            if sub & WF_BANG_MACRO != 0 && is_bang_macro_at(src, end) {
-                e.emit(pos, end + 1, TokenKind::Func);
-                return Some((end + 1, tr));
-            }
             if !r.word_trans.is_empty()
                 && let Some(wt) = lookup_word_trans(w, &r.word_trans)
             {
@@ -133,11 +125,8 @@ pub(super) fn exec_rule(
                 if chk.when != WC_ON_FALLBACK {
                     continue;
                 }
-                let p = skip_hspace(src, end);
-                if p < n
-                    && has_bit(&chk.guard, src[p])
-                    && exec_pat_match(src_str, p, cm, chk.pat_off, ps)
-                {
+                if let Some(new_end) = eval_word_check(src_str, end, chk, cm, ps) {
+                    end = new_end;
                     kind = chk.kind;
                     break;
                 }

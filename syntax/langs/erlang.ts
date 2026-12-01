@@ -12,12 +12,9 @@ export default codeLang({
   },
   comments: { line: "%" },
   strings: [{ quote: '"', multiline: true, escape: "backslash" }],
-  extraRules: [
+  rules: [
     // Module attributes (-module, -export, -define, -record, -spec, -type)
-    rule(
-      p.seq("-", p.char(cs.identStart), p.span(cs.identCont)).emit("kwd"),
-      { atLineStart: true },
-    ),
+    sigilIdent("-", { atLineStart: true, emit: "kwd" }),
     // Character literal ($a, $\n, $\x1b)
     rule(
       p

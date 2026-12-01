@@ -122,8 +122,8 @@ const poolBtPC = new Uint16Array(PAT_POOL);
 const poolBtNA = new Uint8Array(PAT_POOL);
 let patDepth = 0;
 
-export function execPatMatch(src: string, pos: number, cm: CompiledVM, off: number): boolean {
-  return runPat(src, pos, src.length, off, cm, undefined) >= 0;
+export function execPatMatchEnd(src: string, pos: number, cm: CompiledVM, off: number): number {
+  return runPat(src, pos, src.length, off, cm, undefined);
 }
 
 export function runPat(
@@ -467,7 +467,6 @@ export function runPat(
         const closeLower = cm.stringsLower[closeIdx]!;
         const flags = code[pc++]!;
         const afterMask = flags & 2 ? cm.masks[code[pc++]!]! : undefined;
-        const fbStr = flags & 8 ? cm.strings[code[pc++]!]! : "";
         const endSlot = code[pc++]!;
         let idx = findUntil(src, cur, limit, closeStr, closeLower, (flags & 1) !== 0, afterMask);
         if (idx >= 0) {
@@ -475,13 +474,8 @@ export function runPat(
           marks[base + endSlot] = idx;
           cur = idx;
         } else {
-          let end = limit;
-          if (fbStr.length > 0) {
-            const fidx = src.indexOf(fbStr, cur);
-            if (fidx >= 0 && fidx < limit) end = fidx;
-          }
-          marks[base + endSlot] = end;
-          cur = end;
+          marks[base + endSlot] = limit;
+          cur = limit;
         }
         break;
       }

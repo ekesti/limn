@@ -5,10 +5,9 @@ const quoted = @import("quoted.zig");
 
 const execRule = exec.execRule;
 const matchWordChecks = exec.matchWordChecks;
-const quotedColonKind = quoted.quotedColonKind;
 const scanRawQuoted = quoted.scanRawQuoted;
 const scanQuotedEscTail = quoted.scanQuotedEscTail;
-const scanQuotedNonRaw = quoted.scanQuotedNonRaw;
+const scanQuotedSkip = quoted.scanQuotedSkip;
 const CompiledVM = fmt.CompiledVM;
 const Emitter = fmt.Emitter;
 const TokenKind = fmt.TokenKind;
@@ -35,7 +34,6 @@ const wtTag = fmt.wtTag;
 const qesc_backslash = fmt.qesc_backslash;
 const qesc_none = fmt.qesc_none;
 const skipHSpace = fmt.skipHSpace;
-const isBangMacroAt = fmt.isBangMacroAt;
 const tr_pop = fmt.tr_pop;
 const tr_pop_reconsume = fmt.tr_pop_reconsume;
 const tr_push = fmt.tr_push;
@@ -167,12 +165,6 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
                         continue;
                     }
                 }
-                if (fi.bang_macro and isBangMacroAt(src, end)) {
-                    e.emit(i, end + 1, .func);
-                    i = end + 1;
-                    line_start = false;
-                    continue;
-                }
                 if (fi.call_paren) {
                     const p = skipHSpace(src, end);
                     if (p < n and src[p] == '(') e.emit(i, end, .func);
@@ -210,7 +202,8 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
                 const checks = fi.checks[0..fi.n_checks];
                 if (checks.len > 0) {
                     if (matchWordChecks(src, w, end, checks, wc_before_table, cm)) |ck| {
-                        kind = ck;
+                        end = ck.end;
+                        kind = ck.kind;
                         resolved = true;
                     }
                 }
@@ -219,7 +212,8 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
                     if (k != .plain) {
                         if (checks.len > 0) {
                             if (matchWordChecks(src, w, end, checks, wc_on_table_hit, cm)) |ck| {
-                                kind = ck;
+                                end = ck.end;
+                                kind = ck.kind;
                                 resolved = true;
                             }
                         }
@@ -234,22 +228,13 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
                     }
                 }
                 if (!resolved) {
-                    if (fi.bang_macro and isBangMacroAt(src, end)) {
-                        e.emit(i, end + 1, .func);
-                        i = end + 1;
-                        line_start = false;
-                        if (next_tr.op != tr_stay) {
-                            mode = applyTrans(mode, &stack, &sp, next_tr);
-                            m = &cm.modes[mode];
-                        }
-                        continue;
-                    }
                     if (fi.non_table_word_trans.len > 0 and hasBit(fi.non_table_wt_mask, wtTag(b, src[end - 1], w.len))) {
                         if (lookupWordTrans(w, fi.non_table_word_trans)) |wt| next_tr = wt.trans;
                     }
                     if (checks.len > 0) {
                         if (matchWordChecks(src, w, end, checks, wc_on_fallback, cm)) |ck| {
-                            kind = ck;
+                            end = ck.end;
+                            kind = ck.kind;
                         }
                     }
                     if (kind == .plain and fi.call_paren) {
@@ -284,8 +269,7 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
                 const fq = &m.fast_quoted[act - act_quoted_fast0];
                 const end = if (fq.esc_mode == qesc_none) blk: {
                     const fe = scanRawQuoted(src, i + 1, fq.quote_byte, fq.multiline);
-                    const kind = if (fq.colon_key) quotedColonKind(src, fe, fq.emit) else fq.emit;
-                    e.emit(i, fe, kind);
+                    e.emit(i, fe, fq.emit);
                     break :blk fe;
                 } else blk: {
                     const q = fq.quote_byte;
@@ -293,15 +277,13 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
                     var j = i + 1;
                     while (j < n and stop[src[j]] == 0) j += 1;
                     if (j < n and src[j] == '\\') {
-                        const emit_esc = fq.esc_mode == qesc_backslash;
-                        if (!fq.colon_key and emit_esc) {
+                        if (fq.esc_mode == qesc_backslash) {
                             break :blk scanQuotedEscTail(src, i, j, q, fq.multiline, fq.emit, e);
                         }
-                        break :blk scanQuotedNonRaw(src, i, j, q, fq.multiline, emit_esc, fq.colon_key, fq.emit, e);
+                        break :blk scanQuotedSkip(src, i, j, q, fq.multiline, fq.emit, e);
                     }
                     const fe = if (j < n and src[j] == q) j + 1 else j;
-                    const kind = if (fq.colon_key) quotedColonKind(src, fe, fq.emit) else fq.emit;
-                    e.emit(i, fe, kind);
+                    e.emit(i, fe, fq.emit);
                     break :blk fe;
                 };
                 i = end;

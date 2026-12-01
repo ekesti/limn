@@ -4,7 +4,7 @@ export default codeLang({
   name: "swift",
   group: "clike",
   extensions: ["swift"],
-  extraRules: [
+  rules: [
     // Swift extended raw string delimiters (#"""..."""#, #"..."#)
     rule(
       p
@@ -38,9 +38,9 @@ export default codeLang({
   },
   comments: { line: "//", block: ["/*", "*/"], nested: true },
   strings: [
-    { quote: '"', triple: true, escape: "backslash", interp: "backslashParen" },
-    { quote: '"', escape: "backslash", interp: "backslashParen" },
-    { quote: "'", escape: "backslash", interp: "backslashParen" },
+    { quote: '"', triple: true, escape: "backslash", interp: "\\(" },
+    { quote: '"', escape: "backslash", interp: "\\(" },
+    { quote: "'", escape: "backslash", interp: "\\(" },
   ],
   sigils: { prefixes: "@" },
 });

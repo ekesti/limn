@@ -4,7 +4,6 @@ import {
   defineLang,
   hyphenIdent,
   lineComment,
-  lineSpan,
   lit,
   number,
   p,
@@ -56,11 +55,12 @@ export default defineLang(
 
     const shared = (topLevel: boolean) =>
       [
-        lineSpan("=", "section", {
-          atLineStart: true,
-          repeatPrefix: true,
-          requireSpaceAfter: true,
-        }),
+        rule(
+          p
+            .seq(p.span(cs.of("="), { min: 1 }), p.spaceOrEof(), p.span(cs.not("\n")))
+            .emit("section"),
+          { atLineStart: true },
+        ),
         lineComment("//"),
         blockComment("/*", "*/", { nested: true }),
         rule(

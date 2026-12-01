@@ -358,10 +358,8 @@ function emitNode(
       if (node.fold) flags |= 1;
       if (node.afterMask) flags |= 2;
       if (node.consumeClose) flags |= 4;
-      if (node.fallbackStop) flags |= 8;
       buf.push(PatOp.Until, ctx.strIdx(node.close), flags);
       if (node.afterMask) buf.push(ctx.maskIdx(node.afterMask));
-      if (node.fallbackStop) buf.push(ctx.strIdx(node.fallbackStop));
       let temps = 0;
       buf.push(resolveOutSlot(alloc, node.endSlot, () => temps++));
       alloc.tempDepth -= temps;

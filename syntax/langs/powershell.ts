@@ -78,7 +78,7 @@ export default defineLang(
         }),
       ] as const;
 
-    const common = (stayTrans: Trans, dblRet: ModeRef) =>
+    const common = (dblRet: ModeRef, stayTrans?: Trans, cmdTrans?: Trans) =>
       [
         blockComment("<#", "#>"),
         lineComment("#"),
@@ -101,16 +101,16 @@ export default defineLang(
           trans: stayTrans,
         }),
         number({ prevNot: cs.hyphenIdent, trans: stayTrans }),
-        lit([";", "{", "}"], "punct", { trans: g.to(cmd) }),
+        lit([";", "{", "}"], "punct", { trans: cmdTrans }),
         lit(["(", ")", "[", "]", ".", ",", ":"], "punct", { trans: stayTrans }),
-        lit(["&&", "||", "&", "|"], "oper", { trans: g.to(cmd) }),
+        lit(["&&", "||", "&", "|"], "oper", { trans: cmdTrans }),
         lit("==", "oper", { trans: stayTrans }),
-        lit("=", "oper", { trans: g.to(cmd) }),
+        lit("=", "oper", { trans: cmdTrans }),
         lit(["+", "-", "*", "/", "%", "<", ">", "!"], "oper", { trans: stayTrans }),
       ] as const;
 
     cmd.skipSpaces().onNewline(g.to(cmd)).rules(
-      ...common(g.to(arg), arg),
+      ...common(arg, g.to(arg), g.to(cmd)),
       hyphenIdent({
         prevNot: cs.hyphenIdent,
         table: psKwds,
@@ -130,12 +130,12 @@ export default defineLang(
       .skipSpaces()
       .onNewline(g.to(cmd))
       .rules(
-        ...common(g.to(arg), arg),
+        ...common(arg, g.to(arg), g.to(cmd)),
         hyphenIdent({ prevNot: cs.hyphenIdent, callParen: true }),
       );
 
     forIn.skipSpaces().onNewline(g.to(cmd)).rules(
-      ...common(g.stay(), forIn),
+      ...common(forIn, g.stay(), g.to(cmd)),
       hyphenIdent({
         prevNot: cs.hyphenIdent,
         table: psIn,
@@ -148,22 +148,7 @@ export default defineLang(
       [
         lit("(", "punct", { trans: g.push(subNested) }),
         lit(")", m === subExpr ? "kwd" : "punct", { trans: g.pop() }),
-        blockComment("<#", "#>"),
-        lineComment("#"),
-        ...hereOpen(m),
-        lit('"', "str", { trans: g.push(dblStr, { returnTo: m }) }),
-        string("'", { multiline: true, escape: "doubled" }),
-        balancedRule("${", "}", "var"),
-        sigil("$", { start: PS_VAR, cont: PS_VAR, emit: "var", table: psConsts }),
-        lit("$", undefined),
-        sigilHyphen("-", {
-          prevIn: cs.of(" \t\n\r({|;,="),
-          emit: "prop",
-          table: psOpers,
-        }),
-        number({ prevNot: cs.hyphenIdent }),
-        lit([";", "{", "}", "[", "]", ".", ",", ":"], "punct"),
-        lit(["&&", "||", "==", "&", "|", "=", "+", "-", "*", "/", "%", "<", ">", "!"], "oper"),
+        ...common(m),
         hyphenIdent({ prevNot: cs.hyphenIdent, table: psKwds, callParen: true }),
       ] as const;
 

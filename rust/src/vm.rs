@@ -71,7 +71,6 @@ const LF_HAS_NEXT_MASK: u8 = 1 << 2;
 
 const WF_REQUIRE_TABLE_HIT: u8 = 1 << 0;
 const WF_CALL_PAREN: u8 = 1 << 1;
-const WF_BANG_MACRO: u8 = 1 << 2;
 const WF_HAS_FALLBACK: u8 = 1 << 3;
 const WF_HAS_WORD_TRANS: u8 = 1 << 4;
 const WF_HAS_KWD_TRANS: u8 = 1 << 5;
@@ -91,7 +90,6 @@ const QF_MULTILINE: u8 = 1 << 2;
 const QF_TRIPLE: u8 = 1 << 3;
 const QF_HAS_PREFIX: u8 = 1 << 4;
 const QF_PREFIX_FOLD: u8 = 1 << 5;
-const QF_COLON_KEY: u8 = 1 << 6;
 
 const CF_BLOCK: u8 = 1 << 0;
 const CF_NESTED: u8 = 1 << 1;
@@ -206,6 +204,7 @@ struct VMWordTrans {
 struct VMWordCheck {
     when: u8,
     kind: TokenKind,
+    consume: bool,
     skip_table: i8,
     guard: BitMask,
     pat_off: u16,
@@ -216,6 +215,7 @@ impl Default for VMWordCheck {
         Self {
             when: 0,
             kind: TokenKind::Plain,
+            consume: false,
             skip_table: -1,
             guard: EMPTY_MASK,
             pat_off: 0,
@@ -275,7 +275,6 @@ struct FastIdentInfo {
     cont: [u8; 256],
     table_idx: i8,
     simple: bool,
-    bang_macro: bool,
     call_paren: bool,
     n_checks: u8,
     checks: [VMWordCheck; MAX_WORD_CHECKS],
@@ -294,7 +293,6 @@ impl Default for FastIdentInfo {
             cont: [0; 256],
             table_idx: -1,
             simple: false,
-            bang_macro: false,
             call_paren: false,
             n_checks: 0,
             checks: [VMWordCheck::default(); MAX_WORD_CHECKS],
@@ -316,7 +314,6 @@ struct FastQuotedInfo {
     emit: TokenKind,
     esc_mode: u8,
     multiline: bool,
-    colon_key: bool,
     trans: VMTrans,
 }
 
@@ -328,7 +325,6 @@ impl Default for FastQuotedInfo {
             emit: TokenKind::Plain,
             esc_mode: Q_ESC_NONE,
             multiline: false,
-            colon_key: false,
             trans: VMTrans::default(),
         }
     }
@@ -422,18 +418,6 @@ fn lookup_word_trans<'a>(w: &[u8], list: &'a [VMWordTrans]) -> Option<&'a VMWord
 #[inline]
 const fn is_word_space(c: u8) -> bool {
     matches!(c, b' ' | b'\t' | b'\r' | b'\n')
-}
-
-#[inline]
-fn is_bang_macro_at(src: &[u8], end: usize) -> bool {
-    if end >= src.len() || src[end] != b'!' {
-        return false;
-    }
-    end + 1 >= src.len()
-        || matches!(
-            src[end + 1],
-            b'(' | b'[' | b'{' | b' ' | b'\t' | b'\r' | b'\n'
-        )
 }
 
 #[inline]

@@ -1,11 +1,11 @@
-import { codeLang } from "../dsl/index.ts";
+import { codeLang, cPreproc } from "../dsl/index.ts";
 
 export default codeLang({
   name: "glsl",
   aliases: ["vert", "frag"],
   group: "clike",
   extensions: ["glsl", "vert", "frag"],
-  preproc: "c",
+  rules: (g, ctx) => cPreproc(g, ctx),
   words: {
     keywords:
       "attribute break case centroid const continue default discard do else flat for highp if in inout invariant layout lowp mediump noperspective out patch precise return sample smooth struct subroutine switch uniform varying volatile while",

@@ -1,19 +1,9 @@
 use super::{
-    Q_ESC_BACKSLASH, Q_ESC_DOUBLED, Q_ESC_NONE, QF_COLON_KEY, QF_ESC_MASK, QF_HAS_PREFIX,
-    QF_MULTILINE, QF_PREFIX_FOLD, QF_TRIPLE, VMRule, VMTrans, find_nl, match_prefix, skip_hspace,
+    Q_ESC_BACKSLASH, Q_ESC_DOUBLED, Q_ESC_NONE, QF_ESC_MASK, QF_HAS_PREFIX, QF_MULTILINE,
+    QF_PREFIX_FOLD, QF_TRIPLE, VMRule, VMTrans, find_nl, match_prefix,
 };
 use crate::cursor::{find_byte, find_bytes, scan_escape};
 use crate::{Emitter, TokenKind};
-
-#[inline]
-pub(super) fn quoted_colon_kind(src: &[u8], end: usize, base: TokenKind) -> TokenKind {
-    let k = skip_hspace(src, end);
-    if k < src.len() && src[k] == b':' {
-        TokenKind::Property
-    } else {
-        base
-    }
-}
 
 pub(super) fn exec_quoted(
     src_str: &str,
@@ -56,26 +46,15 @@ pub(super) fn exec_quoted(
 
     if esc_mode == Q_ESC_NONE {
         let end = scan_raw_quoted(src, body_pos, q, multiline);
-        let kind = if sub & QF_COLON_KEY != 0 {
-            quoted_colon_kind(src, end, r.emit)
-        } else {
-            r.emit
-        };
-        e.emit(pos, end, kind);
+        e.emit(pos, end, r.emit);
         return Some((end, r.trans));
     }
 
-    let end = scan_quoted_non_raw(
-        src_str,
-        pos,
-        body_pos,
-        q,
-        multiline,
-        esc_mode == Q_ESC_BACKSLASH,
-        sub & QF_COLON_KEY != 0,
-        r.emit,
-        e,
-    );
+    let end = if esc_mode == Q_ESC_BACKSLASH {
+        scan_quoted_esc_tail(src_str, pos, body_pos, q, multiline, r.emit, e)
+    } else {
+        scan_quoted_skip(src, pos, body_pos, q, multiline, r.emit, e)
+    };
     Some((end, r.trans))
 }
 
@@ -182,21 +161,17 @@ pub(super) fn scan_quoted_esc_tail(
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(super) fn scan_quoted_non_raw(
-    src_str: &str,
+pub(super) fn scan_quoted_skip(
+    src: &[u8],
     pos: usize,
     scan_start: usize,
     q: u8,
     multiline: bool,
-    escapes: bool,
-    colon_key: bool,
     emit: TokenKind,
     e: &mut Emitter<'_>,
 ) -> usize {
-    let src = src_str.as_bytes();
     let n = src.len();
     let mut i = scan_start;
-    let mut has_esc = false;
     while i < n {
         let c = src[i];
         if c == q {
@@ -207,47 +182,12 @@ pub(super) fn scan_quoted_non_raw(
             break;
         }
         if c == b'\\' && i + 1 < n {
-            if escapes {
-                has_esc = true;
-                i = scan_escape(src_str, i);
-            } else {
-                i += 2;
-            }
+            i += 2;
             continue;
         }
         i += 1;
     }
-    let kind = if colon_key {
-        quoted_colon_kind(src, i, emit)
-    } else {
-        emit
-    };
-    if !has_esc {
-        e.emit(pos, i, kind);
-        return i;
-    }
-    let mut seg_start = pos;
-    let mut j = scan_start;
-    while j < i {
-        let c = src[j];
-        if c == q {
-            break;
-        }
-        if c == b'\\' && j + 1 < i {
-            if j > seg_start {
-                e.emit(seg_start, j, kind);
-            }
-            let esc_end = scan_escape(src_str, j);
-            e.emit(j, esc_end, TokenKind::Escape);
-            j = esc_end;
-            seg_start = j;
-            continue;
-        }
-        j += 1;
-    }
-    if i > seg_start {
-        e.emit(seg_start, i, kind);
-    }
+    e.emit(pos, i, emit);
     i
 }
 

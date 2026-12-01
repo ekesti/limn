@@ -70,7 +70,6 @@ pub const lf_has_next_mask: u8 = 1 << 2;
 
 pub const wf_require_table_hit: u8 = 1 << 0;
 pub const wf_call_paren: u8 = 1 << 1;
-pub const wf_bang_macro: u8 = 1 << 2;
 pub const wf_has_fallback: u8 = 1 << 3;
 pub const wf_has_word_trans: u8 = 1 << 4;
 pub const wf_has_kwd_trans: u8 = 1 << 5;
@@ -92,7 +91,6 @@ pub const qf_multiline: u8 = 1 << 2;
 pub const qf_triple: u8 = 1 << 3;
 pub const qf_has_prefix: u8 = 1 << 4;
 pub const qf_prefix_fold: u8 = 1 << 5;
-pub const qf_colon_key: u8 = 1 << 6;
 
 pub const cf_block: u8 = 1 << 0;
 pub const cf_nested: u8 = 1 << 1;
@@ -169,6 +167,7 @@ pub const VMWordTrans = struct {
 pub const VMWordCheck = struct {
     when: u8 = 0,
     kind: TokenKind = .plain,
+    consume: bool = false,
     skip_table: i8 = -1,
     guard: BitMask = empty_mask,
     pat_off: u16 = 0,
@@ -200,7 +199,6 @@ pub const FastIdentInfo = struct {
     cont: [256]u8 = @splat(0),
     table_idx: i8 = -1,
     simple: bool = false,
-    bang_macro: bool = false,
     call_paren: bool = false,
     checks: [max_word_checks]VMWordCheck = @splat(.{}),
     n_checks: u8 = 0,
@@ -219,7 +217,6 @@ pub const FastQuotedInfo = struct {
     emit: TokenKind = .plain,
     esc_mode: u8 = qesc_none,
     multiline: bool = false,
-    colon_key: bool = false,
     trans: VMTrans = .{},
 };
 
@@ -279,15 +276,6 @@ pub fn lookupWordTrans(w: []const u8, list: []const VMWordTrans) ?VMWordTrans {
 
 pub inline fn isWordSpace(c: u8) bool {
     return c == ' ' or c == '\t' or c == '\r' or c == '\n';
-}
-
-pub inline fn isBangMacroAt(src: []const u8, end: usize) bool {
-    if (end >= src.len or src[end] != '!') return false;
-    if (end + 1 >= src.len) return true;
-    return switch (src[end + 1]) {
-        '(', '[', '{', ' ', '\t', '\r', '\n' => true,
-        else => false,
-    };
 }
 
 pub inline fn skipHSpace(src: []const u8, start: usize) usize {

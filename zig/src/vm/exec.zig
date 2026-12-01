@@ -5,7 +5,7 @@ const pat = @import("pat.zig");
 const quoted = @import("quoted.zig");
 
 const PatAction = pat.PatAction;
-const execPatMatch = pat.execPatMatch;
+const execPatMatchEnd = pat.execPatMatchEnd;
 const runPat = pat.runPat;
 const execQuoted = quoted.execQuoted;
 const CompiledVM = fmt.CompiledVM;
@@ -36,14 +36,17 @@ const op_pat = fmt.op_pat;
 const op_quoted = fmt.op_quoted;
 const op_word = fmt.op_word;
 const skipHSpace = fmt.skipHSpace;
-const isBangMacroAt = fmt.isBangMacroAt;
 const tr_stay = fmt.tr_stay;
 const wc_before_table = fmt.wc_before_table;
 const wc_on_fallback = fmt.wc_on_fallback;
 const wc_on_table_hit = fmt.wc_on_table_hit;
-const wf_bang_macro = fmt.wf_bang_macro;
 const wf_call_paren = fmt.wf_call_paren;
 const wf_require_table_hit = fmt.wf_require_table_hit;
+
+pub const WordCheckMatch = struct {
+    kind: TokenKind,
+    end: usize,
+};
 
 pub fn matchWordChecks(
     src: []const u8,
@@ -52,21 +55,23 @@ pub fn matchWordChecks(
     checks: []const VMWordCheck,
     when: u8,
     cm: *const CompiledVM,
-) ?TokenKind {
+) ?WordCheckMatch {
     const n = src.len;
-    var p_opt: ?usize = null;
+    var ws_opt: ?usize = null;
     for (checks) |chk| {
         if (chk.when != when) continue;
-        const p = p_opt orelse blk: {
+        const p = if (chk.consume) end else (ws_opt orelse blk: {
             const sp = skipHSpace(src, end);
-            p_opt = sp;
+            ws_opt = sp;
             break :blk sp;
-        };
+        });
         if (p >= n or !hasBit(chk.guard, src[p])) continue;
         if (chk.skip_table >= 0 and cm.tables[@intCast(chk.skip_table)].lookup(w) != .plain) {
             continue;
         }
-        if (execPatMatch(src, p, cm, chk.pat_off)) return chk.kind;
+        if (execPatMatchEnd(src, p, cm, chk.pat_off)) |pat_end| {
+            return .{ .kind = chk.kind, .end = if (chk.consume) pat_end else end };
+        }
     }
     return null;
 }
@@ -114,7 +119,8 @@ pub fn execRule(
             const checks = r.checks[0..r.n_checks];
             if (checks.len > 0) {
                 if (matchWordChecks(src, w, end, checks, wc_before_table, cm)) |ck| {
-                    if (ck != .plain) e.emit(pos, end, ck);
+                    end = ck.end;
+                    if (ck.kind != .plain) e.emit(pos, end, ck.kind);
                     return .{ .end = end, .tr = tr };
                 }
             }
@@ -123,7 +129,8 @@ pub fn execRule(
                 if (k != .plain) {
                     if (checks.len > 0) {
                         if (matchWordChecks(src, w, end, checks, wc_on_table_hit, cm)) |ck| {
-                            if (ck != .plain) e.emit(pos, end, ck);
+                            end = ck.end;
+                            if (ck.kind != .plain) e.emit(pos, end, ck.kind);
                             return .{ .end = end, .tr = tr };
                         }
                     }
@@ -136,17 +143,14 @@ pub fn execRule(
                 }
             }
             if ((sub & wf_require_table_hit) != 0) return null;
-            if ((sub & wf_bang_macro) != 0 and isBangMacroAt(src, end)) {
-                e.emit(pos, end + 1, .func);
-                return .{ .end = end + 1, .tr = tr };
-            }
             if (r.word_trans.len > 0) {
                 if (lookupWordTrans(w, r.word_trans)) |wt| tr = wt.trans;
             }
             var kind: TokenKind = .plain;
             if (checks.len > 0) {
                 if (matchWordChecks(src, w, end, checks, wc_on_fallback, cm)) |ck| {
-                    kind = ck;
+                    end = ck.end;
+                    kind = ck.kind;
                 }
             }
             if (kind == .plain and (sub & wf_call_paren) != 0 and cursor.hasCallParen(src, end)) {

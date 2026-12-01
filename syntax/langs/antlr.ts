@@ -13,7 +13,7 @@ export default codeLang({
   },
   comments: { line: "//", block: ["/*", "*/"] },
   strings: [{ quote: "'", escape: "backslash" }],
-  extraRules: [
+  rules: [
     // Named action (@header, @members, @lexer::members)
     rule(
       p

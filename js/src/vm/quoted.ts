@@ -7,21 +7,13 @@ import {
   QESC_BACKSLASH,
   QESC_DOUBLED,
   QESC_NONE,
-  QF_COLON_KEY,
   QF_ESC_MASK,
   QF_HAS_PREFIX,
   QF_MULTILINE,
   QF_PREFIX_FOLD,
   QF_TRIPLE,
-  skipHSpace,
   type VMRule,
 } from "./format.js";
-
-export function quotedColonKind(src: string, end: number, base: TokenKind): TokenKind {
-  const k = skipHSpace(src, end);
-  if (k < src.length && src.charCodeAt(k) === 58) return TokenKind.Property;
-  return base;
-}
 
 export function execQuoted(src: string, pos: number, r: VMRule, e: Emitter): boolean {
   const n = src.length;
@@ -58,24 +50,16 @@ export function execQuoted(src: string, pos: number, r: VMRule, e: Emitter): boo
 
   if (escMode === QESC_NONE) {
     const end = scanRawQuoted(src, bodyPos, q, multiline);
-    const kind = sub & QF_COLON_KEY ? quotedColonKind(src, end, r.emit) : r.emit;
-    e.emit(pos, end, kind);
+    e.emit(pos, end, r.emit);
     execRes.end = end;
     execRes.tr = r.trans;
     return true;
   }
 
-  execRes.end = scanQuotedNonRaw(
-    src,
-    pos,
-    bodyPos,
-    q,
-    multiline,
-    escMode === QESC_BACKSLASH,
-    (sub & QF_COLON_KEY) !== 0,
-    r.emit,
-    e,
-  );
+  execRes.end =
+    escMode === QESC_BACKSLASH
+      ? scanQuotedEscTail(src, pos, bodyPos, q, multiline, r.emit, e)
+      : scanQuotedSkip(src, pos, bodyPos, q, multiline, r.emit, e);
   execRes.tr = r.trans;
   return true;
 }
@@ -166,20 +150,17 @@ export function scanQuotedEscTail(
   return n;
 }
 
-export function scanQuotedNonRaw(
+export function scanQuotedSkip(
   src: string,
   pos: number,
   scanStart: number,
   q: number,
   multiline: boolean,
-  emitEsc: boolean,
-  colonKey: boolean,
   emit: TokenKind,
   e: Emitter,
 ): number {
   const n = src.length;
   let i = scanStart;
-  let hasEsc = false;
   while (i < n) {
     const c = src.charCodeAt(i);
     if (c === q) {
@@ -188,37 +169,12 @@ export function scanQuotedNonRaw(
     }
     if (c === 10 && !multiline) break;
     if (c === 92 && i + 1 < n) {
-      if (emitEsc) {
-        hasEsc = true;
-        i = scanEscape(src, i);
-      } else {
-        i += 2;
-      }
+      i += 2;
       continue;
     }
     i++;
   }
-  const kind = colonKey ? quotedColonKind(src, i, emit) : emit;
-  if (!hasEsc) {
-    e.emit(pos, i, kind);
-    return i;
-  }
-  let segStart = pos;
-  let j = scanStart;
-  while (j < i) {
-    const c = src.charCodeAt(j);
-    if (c === q) break;
-    if (c === 92 && j + 1 < i) {
-      if (j > segStart) e.emit(segStart, j, kind);
-      const escEnd = scanEscape(src, j);
-      e.emit(j, escEnd, TokenKind.Escape);
-      j = escEnd;
-      segStart = j;
-      continue;
-    }
-    j++;
-  }
-  if (i > segStart) e.emit(segStart, i, kind);
+  e.emit(pos, i, emit);
   return i;
 }
 

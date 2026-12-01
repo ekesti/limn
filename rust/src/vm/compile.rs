@@ -4,10 +4,10 @@ use super::{
     FastLitGuard, FastQuotedInfo, FastSingleLit, HDR_PREV_MASK, HDR_TRANS, LF_HAS_NEXT_MASK,
     MF_HAS_DEFAULT_KIND, MF_HAS_DEFAULT_TRANS, MF_HAS_FAST_IDENT, MF_HAS_FAST_QUOTED,
     MF_HAS_IDENT_GUARD, MF_HAS_LIT_GUARD, MF_HAS_NEWLINE_TRANS, MF_HAS_NUM_TRANS, OP_COMMENT,
-    OP_LIT, OP_NUMBER, OP_PAT, OP_QUOTED, OP_WORD, QF_COLON_KEY, QF_ESC_MASK, QF_HAS_PREFIX,
-    QF_MULTILINE, TR_POP_RECONSUME, TR_PUSH, TR_PUSH_RET, TR_STAY, VMRule, VMSpec, VMTrans,
-    VMWordCheck, VMWordTrans, WF_BANG_MACRO, WF_CALL_PAREN, WF_HAS_FALLBACK, WF_HAS_KWD_TRANS,
-    WF_HAS_WORD_TRANS, has_bit, make_bit_mask, token_kind, wt_tag,
+    OP_LIT, OP_NUMBER, OP_PAT, OP_QUOTED, OP_WORD, QF_ESC_MASK, QF_HAS_PREFIX, QF_MULTILINE,
+    TR_POP_RECONSUME, TR_PUSH, TR_PUSH_RET, TR_STAY, VMRule, VMSpec, VMTrans, VMWordCheck,
+    VMWordTrans, WF_CALL_PAREN, WF_HAS_FALLBACK, WF_HAS_KWD_TRANS, WF_HAS_WORD_TRANS, has_bit,
+    make_bit_mask, token_kind, wt_tag,
 };
 use crate::wordtable::{WordGroup, WordTable};
 use crate::{Grammar, TokenKind};
@@ -133,7 +133,8 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
                     };
                     r.checks[ci] = VMWordCheck {
                         when: chk_hdr & 3,
-                        kind: token_kind(chk_hdr >> 2),
+                        kind: token_kind((chk_hdr >> 2) & 0x1f),
+                        consume: chk_hdr & 0x80 != 0,
                         skip_table,
                         guard: masks[code[p + 2] as usize],
                         pat_off: u16::from_le_bytes([code[p + 3], code[p + 4]]),
@@ -230,7 +231,6 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
                 cont,
                 table_idx: r.table_idx,
                 simple,
-                bang_macro: r.sub8 & WF_BANG_MACRO != 0,
                 call_paren: r.sub8 & WF_CALL_PAREN != 0,
                 n_checks: r.n_checks,
                 checks: r.checks,
@@ -291,7 +291,6 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
                     emit: r.emit,
                     esc_mode: r.sub8 & QF_ESC_MASK,
                     multiline,
-                    colon_key: r.sub8 & QF_COLON_KEY != 0,
                     trans: r.trans,
                 };
             }

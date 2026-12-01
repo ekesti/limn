@@ -5,7 +5,7 @@ export default codeLang({
   aliases: ["postgres", "postgresql", "sqlite", "mysql"],
   group: "clike",
   extensions: ["sql"],
-  extraRules: [
+  rules: [
     // PostgreSQL JSONB path operators (#>, #>>) must not trigger MySQL # comments.
     lit(["#>>", "#>"], "oper"),
     // PostgreSQL dollar-quoted strings ($$...$$, $tag$...$tag$)

@@ -76,7 +76,6 @@ export const LF_HAS_NEXT_MASK = 1 << 2;
 
 export const WF_REQUIRE_TABLE_HIT = 1 << 0;
 export const WF_CALL_PAREN = 1 << 1;
-export const WF_BANG_MACRO = 1 << 2;
 export const WF_HAS_FALLBACK = 1 << 3;
 export const WF_HAS_WORD_TRANS = 1 << 4;
 export const WF_HAS_KWD_TRANS = 1 << 5;
@@ -97,7 +96,6 @@ export const QF_MULTILINE = 1 << 2;
 export const QF_TRIPLE = 1 << 3;
 export const QF_HAS_PREFIX = 1 << 4;
 export const QF_PREFIX_FOLD = 1 << 5;
-export const QF_COLON_KEY = 1 << 6;
 
 export const CF_BLOCK = 1 << 0;
 export const CF_NESTED = 1 << 1;
@@ -172,6 +170,7 @@ export interface VMWordTrans {
 export interface VMWordCheck {
   readonly when: number;
   readonly kind: TokenKind;
+  readonly consume: boolean;
   readonly skipTable: number;
   readonly guard: Uint8Array;
   readonly patOff: number;
@@ -203,7 +202,6 @@ export interface FastIdentInfo {
   readonly cont: Uint8Array;
   readonly tableIdx: number;
   readonly simple: boolean;
-  readonly bangMacro: boolean;
   readonly callParen: boolean;
   readonly checks: readonly VMWordCheck[];
   readonly fallbackKind: TokenKind;
@@ -219,7 +217,6 @@ export const DISABLED_FAST_IDENT: FastIdentInfo = {
   cont: new Uint8Array(256),
   tableIdx: -1,
   simple: false,
-  bangMacro: false,
   callParen: false,
   checks: [],
   fallbackKind: TokenKind.Plain,
@@ -237,7 +234,6 @@ export interface FastQuotedInfo {
   readonly emit: TokenKind;
   readonly escMode: number;
   readonly multiline: boolean;
-  readonly colonKey: boolean;
   readonly trans: VMTrans;
 }
 
@@ -247,7 +243,6 @@ export const DISABLED_FAST_QUOTED: FastQuotedInfo = {
   emit: TokenKind.Plain,
   escMode: QESC_NONE,
   multiline: false,
-  colonKey: false,
   trans: STAY_TRANS,
 };
 
@@ -299,21 +294,6 @@ export const execRes: ExecResult = { end: 0, tr: STAY_TRANS };
 
 export function isWordSpace(c: number): boolean {
   return c === 32 || c === 9 || c === 13 || c === 10;
-}
-
-export function isBangMacroAt(src: string, end: number): boolean {
-  if (end >= src.length || src.charCodeAt(end) !== 33) return false;
-  if (end + 1 >= src.length) return true;
-  const nx = src.charCodeAt(end + 1);
-  return (
-    nx === 40 ||
-    nx === 91 ||
-    nx === 123 ||
-    nx === 32 ||
-    nx === 9 ||
-    nx === 13 ||
-    nx === 10
-  );
 }
 
 export function skipHSpace(src: string, pos: number): number {

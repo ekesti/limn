@@ -1,4 +1,5 @@
 import {
+  bracketAttr,
   charLiteral,
   codeLang,
   cs,
@@ -6,7 +7,6 @@ import {
   p,
   rule,
   sigilIdent,
-  string,
   words,
 } from "../dsl/index.ts";
 
@@ -15,8 +15,8 @@ export default codeLang({
   aliases: ["rust"],
   group: "clike",
   extensions: ["rs"],
-  bracketAttr: ["#[", "#!["],
-  extraRules: [
+  rules: (g, ctx) => [
+    bracketAttr(g, ctx, ["#[", "#!["]),
     rule(
       p
         .delimited({
@@ -27,8 +27,6 @@ export default codeLang({
         })
         .emit("str"),
     ),
-    string('"', { prefix: "b", multiline: true, escape: "backslash" }),
-    string('"', { prefix: "c", multiline: true, escape: "backslash" }),
     // Rust raw identifier (r#type, r#match) consumed as plain so keywords stay unhighlighted.
     sigilIdent("r#"),
     charLiteral({ prefix: "b" }),
@@ -46,9 +44,19 @@ export default codeLang({
     typeAfter: "struct enum trait type impl",
     typeAfterArrow: true,
     funcAfter: "fn",
-    bangMacros: true,
     genericCall: "<>",
+    checks: [
+      {
+        when: "onFallback",
+        match: p.seq("!", p.choice(p.atLimit(), p.look(p.char(cs.of("([{ \t\r\n"))))),
+        emit: "func",
+        consume: true,
+      },
+    ],
   },
   comments: { line: "//", block: ["/*", "*/"], nested: true },
-  strings: [{ quote: '"', multiline: true, escape: "backslash" }],
+  strings: [
+    { quote: '"', prefix: ["b", "c"], multiline: true, escape: "backslash" },
+    { quote: '"', multiline: true, escape: "backslash" },
+  ],
 });

@@ -98,7 +98,6 @@ const (
 const (
 	wfRequireTableHit uint8 = 1 << 0
 	wfCallParen       uint8 = 1 << 1
-	wfBangMacro       uint8 = 1 << 2
 	wfHasFallback     uint8 = 1 << 3
 	wfHasWordTrans    uint8 = 1 << 4
 	wfHasKwdTrans     uint8 = 1 << 5
@@ -125,7 +124,6 @@ const (
 	qfTriple     uint8 = 1 << 3
 	qfHasPrefix  uint8 = 1 << 4
 	qfPrefixFold uint8 = 1 << 5
-	qfColonKey   uint8 = 1 << 6
 )
 
 const (
@@ -209,6 +207,7 @@ type vmWordTrans struct {
 type vmWordCheck struct {
 	when      uint8
 	kind      limn.TokenKind
+	consume   bool
 	skipTable int8
 	guard     bitMask
 	patOff    uint16
@@ -240,7 +239,6 @@ type fastIdentInfo struct {
 	cont              [256]uint8
 	tableIdx          int8
 	simple            bool
-	bangMacro         bool
 	callParen         bool
 	nChecks           uint8
 	checks            [maxWordChecks]vmWordCheck
@@ -259,7 +257,6 @@ type fastQuotedInfo struct {
 	emit      limn.TokenKind
 	escMode   uint8
 	multiline bool
-	colonKey  bool
 	trans     vmTrans
 }
 
@@ -316,20 +313,6 @@ func lookupWordTrans(w string, list []vmWordTrans) (vmWordTrans, bool) {
 
 func isWordSpace(c byte) bool {
 	return c == ' ' || c == '\t' || c == '\r' || c == '\n'
-}
-
-func isBangMacroAt(src string, end int) bool {
-	if end >= len(src) || src[end] != '!' {
-		return false
-	}
-	if end+1 >= len(src) {
-		return true
-	}
-	switch src[end+1] {
-	case '(', '[', '{', ' ', '\t', '\r', '\n':
-		return true
-	}
-	return false
 }
 
 func skipHSpace(src string, pos int) int {

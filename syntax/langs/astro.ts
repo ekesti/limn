@@ -1,13 +1,16 @@
-import { markupLang, type SyntaxLang } from "../dsl/index.ts";
+import { braceExprRules, frontmatterRule, markupLang } from "../dsl/index.ts";
 
-const lang: SyntaxLang = markupLang({
+export default markupLang({
   name: "astro",
   extensions: ["astro"],
-  htmlMode: true,
-  braceExprJS: true,
-  braceExprLang: "ts",
-  frontmatter: true,
-  directives: true,
+  embedTags: true,
+  directives: ["client:", "set:", "is:"],
+  extend: () => {
+    const brace = braceExprRules("ts");
+    return {
+      root: [frontmatterRule("ts"), ...(brace.root ?? [])],
+      attrs: brace.attrs,
+      attrVal: brace.attrVal,
+    };
+  },
 });
-
-export default lang;

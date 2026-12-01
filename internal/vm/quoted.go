@@ -41,15 +41,16 @@ func execQuoted(src string, pos int, r *vmRule, e *limn.Emitter) (int, vmTrans, 
 
 	if escMode == qEscNone {
 		end := scanRawQuoted(src, bodyPos, q, multiline)
-		kind := r.emit
-		if sub&qfColonKey != 0 {
-			kind = quotedColonKind(src, end, kind)
-		}
-		e.Emit(pos, end, kind)
+		e.Emit(pos, end, r.emit)
 		return end, r.trans, true
 	}
 
-	end := scanQuotedNonRaw(src, pos, bodyPos, q, multiline, escMode == qEscBackslash, sub&qfColonKey != 0, r.emit, e)
+	if escMode == qEscBackslash {
+		end := scanQuotedEscTail(src, pos, bodyPos, q, multiline, r.emit, e)
+		return end, r.trans, true
+	}
+
+	end := scanQuotedSkip(src, pos, bodyPos, q, multiline, r.emit, e)
 	return end, r.trans, true
 }
 
@@ -139,10 +140,9 @@ func scanQuotedEscTail(src string, start, escPos int, q byte, multiline bool, ki
 	return n
 }
 
-func scanQuotedNonRaw(src string, pos, scanStart int, q byte, multiline, escapes, colonKey bool, emit limn.TokenKind, e *limn.Emitter) int {
+func scanQuotedSkip(src string, pos, scanStart int, q byte, multiline bool, emit limn.TokenKind, e *limn.Emitter) int {
 	n := len(src)
 	i := scanStart
-	hasEsc := false
 	for i < n {
 		c := src[i]
 		if c == q {
@@ -153,55 +153,13 @@ func scanQuotedNonRaw(src string, pos, scanStart int, q byte, multiline, escapes
 			break
 		}
 		if c == '\\' && i+1 < n {
-			if escapes {
-				hasEsc = true
-				i = scanEscape(src, i)
-			} else {
-				i += 2
-			}
+			i += 2
 			continue
 		}
 		i++
 	}
-	kind := emit
-	if colonKey {
-		kind = quotedColonKind(src, i, kind)
-	}
-	if !hasEsc {
-		e.Emit(pos, i, kind)
-		return i
-	}
-	segStart := pos
-	j := scanStart
-	for j < i {
-		c := src[j]
-		if c == q {
-			break
-		}
-		if c == '\\' && j+1 < i {
-			if j > segStart {
-				e.Emit(segStart, j, kind)
-			}
-			escEnd := scanEscape(src, j)
-			e.Emit(j, escEnd, limn.Escape)
-			j = escEnd
-			segStart = j
-			continue
-		}
-		j++
-	}
-	if i > segStart {
-		e.Emit(segStart, i, kind)
-	}
+	e.Emit(pos, i, emit)
 	return i
-}
-
-func quotedColonKind(src string, end int, base limn.TokenKind) limn.TokenKind {
-	k := skipHSpace(src, end)
-	if k < len(src) && src[k] == ':' {
-		return limn.Property
-	}
-	return base
 }
 
 func scanTripleQuoted(src string, start, bodyPos int, closeDelim string, escMode uint8, kind limn.TokenKind, e *limn.Emitter) int {

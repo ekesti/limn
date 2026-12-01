@@ -26,29 +26,40 @@ const yamlQuotedColonAhead = p.look(
 );
 
 const yamlQuoted = [
-  string('"', { escape: "backslash", colonKey: true }),
   rule(
-    p.choice(
-      p
-        .seq(
-          "'",
-          p.repeat(p.choice(p.span(cs.not("'\n"), { min: 1 }), "''")),
-          "'",
-          yamlQuotedColonAhead,
-        )
-        .emit("prop"),
-      p.seq(
-        p.lit("'").emit("str"),
-        p.repeat(
-          p.choice(
-            p.span(cs.not("'\n"), { min: 1 }).emit("str"),
-            p.lit("''").emit("esc"),
+    p.seq(
+      p.look(
+        p.seq(
+          '"',
+          p.repeat(
+            p.choice(p.span(cs.not('"\\\n'), { min: 1 }), p.seq("\\", p.char(cs.not("\n")))),
           ),
+          '"',
+          yamlQuotedColonAhead,
         ),
-        p.opt(p.lit("'").emit("str")),
       ),
+      p.lit('"').emit("prop"),
+      p.repeat(
+        p.choice(
+          p.span(cs.not('"\\\n'), { min: 1 }).emit("prop"),
+          p.seq(p.look("\\"), p.escape()).emit("esc"),
+        ),
+      ),
+      p.lit('"').emit("prop"),
     ),
   ),
+  string('"', { escape: "backslash" }),
+  rule(
+    p
+      .seq(
+        "'",
+        p.repeat(p.choice(p.span(cs.not("'\n"), { min: 1 }), "''")),
+        "'",
+        yamlQuotedColonAhead,
+      )
+      .emit("prop"),
+  ),
+  string("'", { escape: "doubled" }),
 ] as const;
 
 const yamlKeyRule = (notFirst: CharSet, stopExtra: string, tr?: Trans) =>

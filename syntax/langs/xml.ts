@@ -1,10 +1,8 @@
-import { markupLang, type SyntaxLang } from "../dsl/index.ts";
+import { cdataRule, markupLang } from "../dsl/index.ts";
 
-const lang: SyntaxLang = markupLang({
+export default markupLang({
   name: "xml",
   aliases: ["svg", "plist"],
   extensions: ["xml", "svg"],
-  xmlMode: true,
+  extend: (g) => ({ root: [cdataRule(g)] }),
 });
-
-export default lang;

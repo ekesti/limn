@@ -61,6 +61,7 @@ export interface SyntaxWordCheck {
   readonly match: Pattern;
   readonly emit: TokenKey;
   readonly skipTable?: WordTable;
+  readonly consume?: boolean;
 }
 
 export type EscapeMode = "none" | "backslash-skip" | "backslash" | "doubled";
@@ -82,7 +83,6 @@ export type SyntaxRule = SyntaxRuleCommon &
         readonly table?: WordTable;
         readonly requireTableHit?: boolean;
         readonly callParen?: boolean;
-        readonly bangMacro?: boolean;
         readonly fallback?: TokenKey;
         readonly kwdTrans?: Trans;
         readonly wordTrans?: readonly SyntaxWordTrans[];
@@ -101,7 +101,6 @@ export type SyntaxRule = SyntaxRuleCommon &
         readonly prefixFold?: boolean;
         readonly multiline?: boolean;
         readonly triple?: boolean;
-        readonly colonKey?: boolean;
       }
     | {
         readonly r: "comment";
@@ -248,7 +247,7 @@ export class GrammarBuilder {
       );
     }
     if (opts.bareDollarIdent) items.push(sigilIdent("$", { emit: "var" }));
-    if (opts.backslashEscapes) items.push(escapeSeq("\\", "esc"));
+    if (opts.backslashEscapes) items.push(rule(p.escape().emit("esc")));
     if (opts.extraRules?.length) items.push(...opts.extraRules);
     return this.mode(name)
       .defaultKind("str")
@@ -297,33 +296,6 @@ export class GrammarBuilder {
         trans: trans.pop(),
       }),
     );
-  }
-
-  /** Declares a balanced pair of expression modes (`expr` + `nested`) for string interpolation. */
-  nestedExpr(opts: {
-    readonly open: string;
-    readonly close: string;
-    readonly rules: readonly SyntaxRule[];
-    readonly exprName?: string;
-    readonly nestedName?: string;
-  }): readonly [ModeBuilder, ModeBuilder] {
-    const expr = this.mode(opts.exprName ?? "interpExpr");
-    const nested = this.mode(opts.nestedName ?? "interpNested");
-    expr
-      .skipSpaces()
-      .rules(
-        lit(opts.open, "punct", { trans: trans.push(nested) }),
-        lit(opts.close, "kwd", { trans: trans.pop() }),
-        ...opts.rules,
-      );
-    nested
-      .skipSpaces()
-      .rules(
-        lit(opts.open, "punct", { trans: trans.push(nested) }),
-        lit(opts.close, "punct", { trans: trans.pop() }),
-        ...opts.rules,
-      );
-    return [expr, nested];
   }
 
   buildModes(): readonly SyntaxModeDef[] {
@@ -414,7 +386,6 @@ export interface IdentOpts extends SyntaxRuleCommon {
   readonly table?: WordTable;
   readonly requireTableHit?: boolean;
   readonly callParen?: boolean;
-  readonly bangMacro?: boolean;
   readonly fallback?: TokenKey;
   readonly kwdTrans?: Trans;
   readonly wordTrans?: readonly SyntaxWordTrans[];
@@ -423,6 +394,7 @@ export interface IdentOpts extends SyntaxRuleCommon {
     readonly match: PatInput;
     readonly emit?: TokenKey;
     readonly skipTable?: WordTable;
+    readonly consume?: boolean;
   }>;
 }
 
@@ -434,7 +406,6 @@ export function ident(opts?: IdentOpts): SyntaxRule {
     table: opts?.table,
     requireTableHit: opts?.requireTableHit,
     callParen: opts?.callParen,
-    bangMacro: opts?.bangMacro,
     fallback: opts?.fallback,
     kwdTrans: opts?.kwdTrans,
     wordTrans: opts?.wordTrans,
@@ -443,6 +414,7 @@ export function ident(opts?: IdentOpts): SyntaxRule {
       match: toPattern(c.match),
       emit: c.emit ?? "plain",
       skipTable: c.skipTable,
+      consume: c.consume,
     })),
     atLineStart: opts?.atLineStart,
     prevIn: opts?.prevIn,
@@ -477,7 +449,6 @@ export interface StringRuleOpts extends SyntaxRuleCommon {
   readonly multiline?: boolean;
   readonly triple?: boolean;
   readonly prefix?: string | { readonly text: string; readonly fold?: boolean };
-  readonly colonKey?: boolean;
 }
 
 export function string(quote: string, opts?: StringRuleOpts): SyntaxRule {
@@ -494,7 +465,6 @@ export function string(quote: string, opts?: StringRuleOpts): SyntaxRule {
     prefixFold,
     multiline: opts?.multiline,
     triple: opts?.triple,
-    colonKey: opts?.colonKey,
     atLineStart: opts?.atLineStart,
     prevIn: opts?.prevIn,
     prevNot: opts?.prevNot,
@@ -566,14 +536,9 @@ export function balancedRule(
   open: string,
   close: string,
   emit: TokenKey,
-  opts?: SyntaxRuleCommon & { readonly quotes?: boolean },
+  opts?: SyntaxRuleCommon,
 ): SyntaxRule {
-  const body = p.seq(
-    open,
-    p.balanced(open[open.length - 1]!, close, {
-      skip: opts?.quotes ? BALANCED_QUOTES : undefined,
-    }),
-  );
+  const body = p.seq(open, p.balanced(open[open.length - 1]!, close));
   return rule(emit !== "plain" ? body.emit(emit) : body, opts);
 }
 
@@ -591,33 +556,13 @@ export function charLiteral(
   );
 }
 
-/** Matches an escape sequence (`\...` via `p.escape()`, or custom prefix + 1 optional byte). */
-export function escapeSeq(prefix = "\\", emit: TokenKey = "esc"): SyntaxRule {
-  return prefix === "\\"
-    ? rule(p.escape().emit(emit))
-    : rule(p.seq(prefix, p.opt(p.char(cs.any))).emit(emit));
-}
-
-/** Matches a prefix-to-EOL span (Markdown headings/quotes, diff lines, preprocessor, etc.). */
+/** Matches a prefix-to-EOL span (quotes, diff lines, Zig multiline strings, etc.). */
 export function lineSpan(
   open: string,
   emit: TokenKey,
-  opts?: SyntaxRuleCommon & {
-    readonly stop?: CharSet;
-    readonly repeatPrefix?: boolean;
-    readonly requireSpaceAfter?: boolean;
-    readonly trimRight?: boolean;
-    readonly maxRepeat?: number;
-  },
+  opts?: SyntaxRuleCommon,
 ): SyntaxRule {
-  const stopSet = opts?.stop ? opts.stop.union("\n") : cs.of("\n");
-  const head = opts?.repeatPrefix
-    ? p.span(cs.of(open), { min: 1, max: opts.maxRepeat ?? 0 })
-    : p.lit(open);
-  const items: PatInput[] = [head];
-  if (opts?.requireSpaceAfter) items.push(p.spaceOrEof());
-  items.push(p.span(stopSet.invert()));
-  return rule(p.seq(...items).emit(emit, { trimRight: opts?.trimRight }), opts);
+  return rule(p.seq(open, p.span(cs.not("\n"))).emit(emit), opts);
 }
 
 /** Matches an inline `/regex/flags` literal embedding the `regex` grammar. */
@@ -658,7 +603,6 @@ export interface SigilOpts extends SyntaxRuleCommon {
   readonly cont?: CharSet;
   readonly stop?: CharSet;
   readonly close?: string;
-  readonly maxLen?: number;
   readonly requireBody?: boolean;
   readonly emit?: TokenKey;
   readonly table?: WordTable;
@@ -667,21 +611,16 @@ export interface SigilOpts extends SyntaxRuleCommon {
 /** Matches a sigil-prefixed identifier or span (`@attr`, `$var`, `#id`, `&anchor`, etc.). */
 export function sigil(prefix: string, opts?: SigilOpts): SyntaxRule {
   const emit = opts?.emit ?? "plain";
-  const maxBody =
-    opts?.maxLen !== undefined ? Math.max(0, opts.maxLen - prefix.length) : 0;
 
   let body: Pattern;
   if (opts?.stop) {
     body = p.span(opts.stop.invert(), { min: opts.requireBody ? 1 : 0 });
   } else if (opts?.start) {
     const cont = opts.cont ?? opts.start;
-    body = p.seq(
-      p.char(opts.start),
-      p.span(cont, { max: maxBody > 0 ? maxBody - 1 : 0 }),
-    );
+    body = p.seq(p.char(opts.start), p.span(cont));
   } else {
     const cont = opts?.cont ?? cs.identCont;
-    body = p.span(cont, { min: opts?.requireBody ? 1 : 0, max: maxBody });
+    body = p.span(cont, { min: opts?.requireBody ? 1 : 0 });
   }
 
   const close = opts?.close ? [p.lit(opts.close)] : [];
@@ -717,7 +656,6 @@ export function delimEmbed(opts: {
   readonly close: string;
   readonly direct?: string;
   readonly lookup?: string;
-  readonly quotes?: boolean;
   readonly stop?: CharSet;
   readonly trans?: Trans;
 }): SyntaxRule {
@@ -726,7 +664,7 @@ export function delimEmbed(opts: {
     p.seq(
       p.lit(opts.open).emit("punct"),
       p.balanced(openByte, opts.close, {
-        skip: (opts.quotes ?? true) ? BALANCED_QUOTES : undefined,
+        skip: BALANCED_QUOTES,
         stop: opts.stop,
         body: opts.direct
           ? { embed: opts.direct }
@@ -735,17 +673,6 @@ export function delimEmbed(opts: {
       }),
     ),
     opts.trans ? { trans: opts.trans } : undefined,
-  );
-}
-
-/** Matches `-` followed by a standard number as `num`, or bare `-` as `oper`. */
-export function negNum(opts?: SyntaxRuleCommon): SyntaxRule {
-  return rule(
-    p.choice(
-      p.seq("-", p.look(p.char(cs.digit.union("."))), p.stdNum()).emit("num"),
-      p.lit("-").emit("oper"),
-    ),
-    opts,
   );
 }
 

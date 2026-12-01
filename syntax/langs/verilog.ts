@@ -15,7 +15,7 @@ export default codeLang({
   },
   comments: { line: "//", block: ["/*", "*/"] },
   strings: [{ quote: '"', escape: "backslash" }],
-  extraRules: [
+  rules: [
     // Sized/based Verilog numeric literals (8'hFF, 32'b1010_0001, '0, '1, 'x, 'z)
     rule(
       p

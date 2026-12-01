@@ -148,7 +148,6 @@ export enum VMLitFlag {
 export enum VMWordFlag {
   RequireTableHit = 1 << 0,
   CallParen = 1 << 1,
-  BangMacro = 1 << 2,
   HasFallback = 1 << 3,
   HasWordTrans = 1 << 4,
   HasKwdTrans = 1 << 5,
@@ -179,7 +178,6 @@ export enum VMQuotedFlag {
   Triple = 1 << 3,
   HasPrefix = 1 << 4,
   PrefixFold = 1 << 5,
-  ColonKey = 1 << 6,
 }
 
 export enum VMCommentFlag {
@@ -244,6 +242,7 @@ export interface WordCheckDef {
   readonly skipTable?: number;
   readonly guardMask: RangeMask;
   readonly node: PatNode;
+  readonly consume?: boolean;
 }
 
 export interface WordTableDef {
@@ -274,7 +273,6 @@ export type RuleDef = RuleCommon &
         readonly contMask: RangeMask;
         readonly requireTableHit?: boolean;
         readonly callParenSpaces?: boolean;
-        readonly bangMacro?: boolean;
         readonly table?: number;
         readonly kwdTrans?: TransSpec;
         readonly wordTrans?: readonly WordTransDef[];
@@ -294,7 +292,6 @@ export type RuleDef = RuleCommon &
         readonly prefixFold?: boolean;
         readonly multiline?: boolean;
         readonly triple?: boolean;
-        readonly colonKey?: boolean;
       }
     | {
         readonly op: VMOp.Comment;
@@ -349,7 +346,7 @@ export enum PatOp {
   EmitTable = 13, // slotA, slotB, lookupA, lookupB, tableIdx, fallbackKind, flags(1=trimRight, 2=requireHit)
   Embed = 14, // slotA, slotB, mode(0=direct,1=lookup,2=firstWordSlice), arg1, arg2
   Balanced = 15, // openB, closeB, flags(1=requireClose,2=stopMask,4=hasSkip), stopMaskIdx?, skipGuardMaskIdx?, skipOff(u16)?, innerEndSlot, outerEndSlot
-  Until = 16, // closeStrIdx, flags(1=fold,2=afterMask,4=consumeClose,8=hasFb), afterMaskIdx?, fbStrIdx?, endSlot
+  Until = 16, // closeStrIdx, flags(1=fold,2=afterMask,4=consumeClose), afterMaskIdx?, endSlot
   ScanFenceClose = 17, // capA, capB, maxLead, bodyEndSlot, closeEndSlot
   ScanDelimClose = 18, // capA, capB, preStrIdx, postByte, bodyEndSlot, closeEndSlot
   ScanInlineClose = 19, // capA, capB, bodyEndSlot, closeEndSlot
@@ -438,7 +435,6 @@ export type PatNode =
       readonly fold?: boolean;
       readonly afterMask?: RangeMask;
       readonly consumeClose?: boolean;
-      readonly fallbackStop?: string;
       readonly endSlot?: string;
     }
   | {
