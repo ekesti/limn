@@ -276,21 +276,24 @@ export class GrammarBuilder {
     readonly name?: string;
     readonly start?: CharSet;
     readonly cont?: CharSet;
+    readonly skipSpaces?: boolean;
     readonly prefixRules?: readonly SyntaxRule[];
     readonly checks?: IdentOpts["checks"];
   }): ModeBuilder {
-    return this.expect(
-      opts?.name ?? "afterDot",
-      ...(opts?.prefixRules ?? []),
-      ident({
-        start: opts?.start,
-        cont: opts?.cont,
-        callParen: true,
-        checks: opts?.checks,
-        fallback: "plain",
-        trans: trans.pop(),
-      }),
-    );
+    return this.mode(opts?.name ?? "afterDot")
+      .skipSpaces(opts?.skipSpaces ?? true)
+      .onDefault(trans.popReconsume())
+      .rules(
+        ...(opts?.prefixRules ?? []),
+        ident({
+          start: opts?.start,
+          cont: opts?.cont,
+          callParen: true,
+          checks: opts?.checks,
+          fallback: "plain",
+          trans: trans.pop(),
+        }),
+      );
   }
 
   /** Declares a reusable mode after type-introducing keywords (`class`, `struct`, `->`). */
@@ -299,10 +302,12 @@ export class GrammarBuilder {
     readonly start?: CharSet;
     readonly cont?: CharSet;
     readonly table?: WordTable;
+    readonly prefixRules?: readonly SyntaxRule[];
     readonly wordTrans?: readonly SyntaxWordTrans[];
   }): ModeBuilder {
     return this.expect(
       opts?.name ?? "typeExpect",
+      ...(opts?.prefixRules ?? []),
       ident({
         start: opts?.start,
         cont: opts?.cont,

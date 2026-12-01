@@ -5,6 +5,7 @@ export default codeLang({
   aliases: ["hs"],
   group: "clike",
   extensions: ["hs", "lhs"],
+  afterDot: "noSpace",
   words: {
     keywords:
       "as case class data default deriving do else forall foreign hiding if import in infix infixl infixr instance let mdo module newtype of proc qualified rec then type where",

@@ -10,6 +10,7 @@ export default codeLang({
     types:
       "Bool Char Float Int String List Maybe Result Dict Set Array Tuple Order Never Cmd Sub Html Attribute Program",
     constants: "True False Nothing Just Ok Err LT EQ GT",
+    cont: cs.identCont.union("'"),
     typeAfter: "type alias",
     typeAfterArrow: true,
   },

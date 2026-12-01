@@ -76,5 +76,21 @@
       { "start": 41, "end": 46, "kind": "str" },
       { "start": 46, "end": 47, "kind": "plain" }
     ]
+  },
+  {
+    "name": "julia-raw-escaped-quote",
+    "lang": "julia",
+    "src": "s = raw\"a\\\"b\"\nr = r\"foo\\\"bar\"\n",
+    "tokens": [
+      { "start": 0, "end": 2, "kind": "plain" },
+      { "start": 2, "end": 3, "kind": "oper" },
+      { "start": 3, "end": 4, "kind": "plain" },
+      { "start": 4, "end": 13, "kind": "str" },
+      { "start": 13, "end": 16, "kind": "plain" },
+      { "start": 16, "end": 17, "kind": "oper" },
+      { "start": 17, "end": 18, "kind": "plain" },
+      { "start": 18, "end": 29, "kind": "str" },
+      { "start": 29, "end": 30, "kind": "plain" }
+    ]
   }
 ]

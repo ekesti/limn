@@ -20,6 +20,7 @@ import {
   type SyntaxRule,
   type SyntaxWordCheck,
   type SyntaxWordTrans,
+  type Trans,
 } from "../lang.ts";
 import {
   blockCommentSkip,
@@ -70,12 +71,14 @@ export interface CodeLangInput extends SyntaxLangMeta {
     readonly foldCase?: boolean;
     readonly start?: CharSet;
     readonly cont?: CharSet;
+    readonly rawIdent?: Pattern;
     readonly genericCall?: "<>" | "[]";
     readonly typeAfter?: string;
     readonly typeAfterArrow?: boolean;
     readonly funcAfter?: string;
     readonly checks?: readonly SyntaxWordCheck[];
   };
+  readonly afterDot?: "member" | "noSpace" | false;
   readonly comments?: {
     readonly line?: string | readonly string[];
     readonly block?: readonly [string, string];
@@ -253,11 +256,14 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       rustCfg: spec.rustCfg,
     },
     (g) => {
-      const genericChecks: readonly SyntaxWordCheck[] | undefined = spec.words.genericCall
+      const genericPat = spec.words.genericCall
+        ? genericCallPat(spec.words.genericCall, spec.comments)
+        : undefined;
+      const genericChecks: readonly SyntaxWordCheck[] | undefined = genericPat
         ? [
             {
               when: "onFallback",
-              match: genericCallPat(spec.words.genericCall, spec.comments),
+              match: genericPat,
               emit: "func",
             },
           ]
@@ -267,23 +273,43 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
           ? [...(spec.words.checks ?? []), ...(genericChecks ?? [])]
           : undefined;
 
+      const rawIdent = spec.words.rawIdent;
+      const rawCallLook = genericPat
+        ? p.choice(p.seq(p.span(cs.ws), "("), genericPat)
+        : p.seq(p.span(cs.ws), "(");
+      const rawValueRules = (tr?: Trans): readonly SyntaxRule[] =>
+        rawIdent
+          ? [
+              rule(p.seq(rawIdent.emit("func"), p.look(rawCallLook)), tr ? { trans: tr } : undefined),
+              rule(rawIdent, tr ? { trans: tr } : undefined),
+            ]
+          : [];
+
       // `root` is declared first so it is always mode 0 (startMode).
       const root = g.mode("root");
-      const afterDot = g.afterDot({
-        start: startSet,
-        cont: contSet,
-        checks: genericChecks,
-      });
+      const afterDotMode = spec.afterDot ?? "member";
+      const afterDot =
+        afterDotMode !== false
+          ? g.afterDot({
+              start: startSet,
+              cont: contSet,
+              skipSpaces: afterDotMode === "member",
+              prefixRules: rawValueRules(g.pop()),
+              checks: genericChecks,
+            })
+          : undefined;
       const typeExpect = g.typeExpect({
         start: startSet,
         cont: contSet,
         table: mainTable,
+        prefixRules: rawIdent ? [rule(rawIdent.emit("type"), { trans: g.pop() })] : undefined,
       });
       const funcAfterWords = (spec.words.funcAfter ?? "").split(/\s+/).filter(Boolean);
       const funcExpect =
         funcAfterWords.length > 0
           ? g.expect(
               "funcExpect",
+              ...(rawIdent ? [rule(rawIdent.emit("func"), { trans: g.pop() })] : []),
               ident({
                 start: startSet,
                 cont: contSet,
@@ -315,6 +341,10 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       if (spec.rules) {
         const extra = typeof spec.rules === "function" ? spec.rules(g, ctx) : spec.rules;
         rules.push(...extra);
+      }
+
+      if (rawIdent) {
+        rules.push(...rawValueRules());
       }
 
       if (spec.sigils?.prefixes) {
@@ -412,7 +442,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
 
       rules.push(
         lit(["...", ".."], "punct"),
-        lit(".", "punct", { trans: g.push(afterDot) }),
+        afterDot ? lit(".", "punct", { trans: g.push(afterDot) }) : lit(".", "punct"),
       );
 
       const wordTrans: SyntaxWordTrans[] = [

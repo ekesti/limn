@@ -175,5 +175,25 @@
         "kind": "plain"
       }
     ]
+  },
+  {
+    "name": "hs-composition-dot",
+    "lang": "haskell",
+    "src": "f = show . if True then a else b\n",
+    "tokens": [
+      { "start": 0, "end": 2, "kind": "plain" },
+      { "start": 2, "end": 3, "kind": "oper" },
+      { "start": 3, "end": 9, "kind": "plain" },
+      { "start": 9, "end": 10, "kind": "punct" },
+      { "start": 10, "end": 11, "kind": "plain" },
+      { "start": 11, "end": 13, "kind": "kwd" },
+      { "start": 13, "end": 14, "kind": "plain" },
+      { "start": 14, "end": 18, "kind": "const" },
+      { "start": 18, "end": 19, "kind": "plain" },
+      { "start": 19, "end": 23, "kind": "kwd" },
+      { "start": 23, "end": 26, "kind": "plain" },
+      { "start": 26, "end": 30, "kind": "kwd" },
+      { "start": 30, "end": 33, "kind": "plain" }
+    ]
   }
 ]

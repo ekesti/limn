@@ -6,6 +6,7 @@ export default codeLang({
   name: "php",
   group: "clike",
   extensions: ["php"],
+  afterDot: false,
   rules: (g, ctx) => [
     bracketAttr(g, ctx, ["#["]),
     lit(["<?php", "<?=", "?>"], "kwd"),

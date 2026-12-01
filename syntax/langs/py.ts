@@ -19,6 +19,7 @@ export default codeLang({
   aliases: ["python", "python3"],
   group: "scripting",
   extensions: ["py"],
+  afterDot: "noSpace",
   rules: [sigilIdent("@", { emit: "var" }), lit("@", "oper")],
   words: {
     keywords:

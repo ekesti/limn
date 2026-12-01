@@ -27,8 +27,7 @@ export default codeLang({
         })
         .emit("str"),
     ),
-    // Rust raw identifier (r#type, r#match) consumed as plain so keywords stay unhighlighted.
-    sigilIdent("r#"),
+    // Rust raw identifier (r#type, r#match) handled via words.rawIdent across root/fn/type/afterDot.
     charLiteral({ prefix: "b" }),
     charLiteral(),
     sigilIdent("'", { table: words({ kwd: "static" }), emit: "type" }),
@@ -44,6 +43,7 @@ export default codeLang({
     typeAfter: "struct enum trait type impl",
     typeAfterArrow: true,
     funcAfter: "fn",
+    rawIdent: p.seq("r#", p.char(cs.identStart), p.span(cs.identCont)),
     genericCall: "<>",
     checks: [
       {

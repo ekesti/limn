@@ -1,9 +1,10 @@
-import { codeLang, cs, p } from "../dsl/index.ts";
+import { codeLang, cs, hexFloat, p } from "../dsl/index.ts";
 
 export default codeLang({
   name: "wgsl",
   group: "clike",
   extensions: ["wgsl"],
+  rules: [hexFloat({ suffix: "fh" })],
   words: {
     keywords:
       "alias break case const const_assert continue continuing default diagnostic discard else enable fallthrough fn for if let loop override requires return struct switch var while",

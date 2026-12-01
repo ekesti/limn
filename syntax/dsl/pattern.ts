@@ -480,6 +480,9 @@ export function blockCommentSkip(open: string, close: string): Pattern {
   return p.seq(open, p.until(close, { consumeClose: true }));
 }
 
+/** Single-line backtick-quoted identifier (`` `default` ``, `` `my test` ``). */
+export const BACKTICK_IDENT: Pattern = p.seq("`", p.span(cs.not("`\n"), { min: 1 }), "`");
+
 /** Skips quoted strings (`"..."`, `'...'`, multiline `` `...` ``) inside `p.balanced`. */
 export const BALANCED_QUOTES: Pattern = p.choice(
   quotedSkip('"', false),

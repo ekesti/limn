@@ -70,5 +70,31 @@
       { "start": 67, "end": 68, "kind": "str" },
       { "start": 68, "end": 69, "kind": "plain" }
     ]
+  },
+  {
+    "name": "scala-raw-ident-positions",
+    "lang": "scala",
+    "src": "def `my-fn`() = 1\nclass `type` {}\nx.`match`()\n",
+    "tokens": [
+      { "start": 0, "end": 3, "kind": "kwd" },
+      { "start": 3, "end": 4, "kind": "plain" },
+      { "start": 4, "end": 11, "kind": "func" },
+      { "start": 11, "end": 13, "kind": "punct" },
+      { "start": 13, "end": 14, "kind": "plain" },
+      { "start": 14, "end": 15, "kind": "oper" },
+      { "start": 15, "end": 16, "kind": "plain" },
+      { "start": 16, "end": 17, "kind": "num" },
+      { "start": 17, "end": 18, "kind": "plain" },
+      { "start": 18, "end": 23, "kind": "kwd" },
+      { "start": 23, "end": 24, "kind": "plain" },
+      { "start": 24, "end": 30, "kind": "type" },
+      { "start": 30, "end": 31, "kind": "plain" },
+      { "start": 31, "end": 33, "kind": "punct" },
+      { "start": 33, "end": 35, "kind": "plain" },
+      { "start": 35, "end": 36, "kind": "punct" },
+      { "start": 36, "end": 43, "kind": "func" },
+      { "start": 43, "end": 45, "kind": "punct" },
+      { "start": 45, "end": 46, "kind": "plain" }
+    ]
   }
 ]

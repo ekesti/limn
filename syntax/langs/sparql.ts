@@ -5,6 +5,7 @@ export default codeLang({
   aliases: ["rq"],
   group: "data",
   extensions: ["rq", "sparql"],
+  afterDot: false,
   words: {
     foldCase: true,
     keywords:

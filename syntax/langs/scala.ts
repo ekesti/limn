@@ -1,4 +1,4 @@
-import { codeLang, cs, p, string } from "../dsl/index.ts";
+import { BACKTICK_IDENT, codeLang, cs, p } from "../dsl/index.ts";
 
 const scalaInterp = { open: "${", bareDollar: true } as const;
 
@@ -7,7 +7,6 @@ export default codeLang({
   aliases: ["sc"],
   group: "clike",
   extensions: ["scala", "sc"],
-  rules: [string("`", { emit: "plain" })],
   words: {
     keywords:
       "abstract case catch class def do else enum export extends final finally for forSome given if implicit import lazy match new object override package private protected return sealed super then this throw trait try type using val var while with yield",
@@ -16,6 +15,7 @@ export default codeLang({
     constants: "true false null",
     typeAfter: "class trait object enum type extends with new",
     funcAfter: "def",
+    rawIdent: BACKTICK_IDENT,
     genericCall: "[]",
   },
   comments: { line: "//", block: ["/*", "*/"], nested: true },

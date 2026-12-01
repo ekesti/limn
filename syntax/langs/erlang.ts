@@ -5,6 +5,7 @@ export default codeLang({
   aliases: ["erl", "hrl"],
   group: "scripting",
   extensions: ["erl", "hrl", "escript"],
+  afterDot: false,
   words: {
     keywords:
       "after and andalso band begin bnot bor bsl bsr bxor case catch cond div end fun if let maybe not of or orelse receive rem try when xor",

@@ -26,8 +26,8 @@ export default codeLang({
   },
   comments: { line: "#", block: ["#=", "=#"], nested: true },
   strings: [
-    { quote: '"', prefix: ["raw", "r", "b", "v"], triple: true, multiline: true, escape: "none" },
-    { quote: '"', prefix: ["raw", "r", "b", "v"], multiline: true, escape: "none" },
+    { quote: '"', prefix: ["raw", "r", "b", "v"], triple: true, multiline: true, escape: "backslash-skip" },
+    { quote: '"', prefix: ["raw", "r", "b", "v"], multiline: true, escape: "backslash-skip" },
     { quote: '"', triple: true, multiline: true, escape: "backslash", interp: jlInterp },
     { quote: '"', multiline: true, escape: "backslash", interp: jlInterp },
     { quote: "`", multiline: true, escape: "backslash" },

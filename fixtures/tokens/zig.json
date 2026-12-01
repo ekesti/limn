@@ -57,5 +57,27 @@
       { "start": 33, "end": 34, "kind": "punct" },
       { "start": 34, "end": 35, "kind": "plain" }
     ]
+  },
+  {
+    "name": "zig-raw-ident-positions",
+    "lang": "zig",
+    "src": "pub fn @\"my fn\"() void {}\nx.@\"type\"()\n",
+    "tokens": [
+      { "start": 0, "end": 3, "kind": "kwd" },
+      { "start": 3, "end": 4, "kind": "plain" },
+      { "start": 4, "end": 6, "kind": "kwd" },
+      { "start": 6, "end": 7, "kind": "plain" },
+      { "start": 7, "end": 15, "kind": "func" },
+      { "start": 15, "end": 17, "kind": "punct" },
+      { "start": 17, "end": 18, "kind": "plain" },
+      { "start": 18, "end": 22, "kind": "type" },
+      { "start": 22, "end": 23, "kind": "plain" },
+      { "start": 23, "end": 25, "kind": "punct" },
+      { "start": 25, "end": 27, "kind": "plain" },
+      { "start": 27, "end": 28, "kind": "punct" },
+      { "start": 28, "end": 35, "kind": "func" },
+      { "start": 35, "end": 37, "kind": "punct" },
+      { "start": 37, "end": 38, "kind": "plain" }
+    ]
   }
 ]

@@ -420,5 +420,32 @@
       { "start": 52, "end": 53, "kind": "str" },
       { "start": 53, "end": 54, "kind": "plain" }
     ]
+  },
+  {
+    "name": "py-relative-import-dot",
+    "lang": "py",
+    "src": "from . import os\nfrom .sub import mod\nre.match(p, s)\n",
+    "tokens": [
+      { "start": 0, "end": 4, "kind": "kwd" },
+      { "start": 4, "end": 5, "kind": "plain" },
+      { "start": 5, "end": 6, "kind": "punct" },
+      { "start": 6, "end": 7, "kind": "plain" },
+      { "start": 7, "end": 13, "kind": "kwd" },
+      { "start": 13, "end": 17, "kind": "plain" },
+      { "start": 17, "end": 21, "kind": "kwd" },
+      { "start": 21, "end": 22, "kind": "plain" },
+      { "start": 22, "end": 23, "kind": "punct" },
+      { "start": 23, "end": 27, "kind": "plain" },
+      { "start": 27, "end": 33, "kind": "kwd" },
+      { "start": 33, "end": 40, "kind": "plain" },
+      { "start": 40, "end": 41, "kind": "punct" },
+      { "start": 41, "end": 46, "kind": "func" },
+      { "start": 46, "end": 47, "kind": "punct" },
+      { "start": 47, "end": 48, "kind": "plain" },
+      { "start": 48, "end": 49, "kind": "punct" },
+      { "start": 49, "end": 51, "kind": "plain" },
+      { "start": 51, "end": 52, "kind": "punct" },
+      { "start": 52, "end": 53, "kind": "plain" }
+    ]
   }
 ]

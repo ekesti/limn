@@ -155,5 +155,19 @@
         "kind": "plain"
       }
     ]
+  },
+  {
+    "name": "elm-prime-ident",
+    "lang": "elm",
+    "src": "f x' = x' + 1\n",
+    "tokens": [
+      { "start": 0, "end": 5, "kind": "plain" },
+      { "start": 5, "end": 6, "kind": "oper" },
+      { "start": 6, "end": 10, "kind": "plain" },
+      { "start": 10, "end": 11, "kind": "oper" },
+      { "start": 11, "end": 12, "kind": "plain" },
+      { "start": 12, "end": 13, "kind": "num" },
+      { "start": 13, "end": 14, "kind": "plain" }
+    ]
   }
 ]

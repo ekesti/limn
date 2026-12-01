@@ -289,5 +289,17 @@
         "kind": "plain"
       }
     ]
+  },
+  {
+    "name": "r-hex-float",
+    "lang": "r",
+    "src": "x <- 0x1.8p+3\n",
+    "tokens": [
+      { "start": 0, "end": 2, "kind": "plain" },
+      { "start": 2, "end": 4, "kind": "oper" },
+      { "start": 4, "end": 5, "kind": "plain" },
+      { "start": 5, "end": 13, "kind": "num" },
+      { "start": 13, "end": 14, "kind": "plain" }
+    ]
   }
 ]

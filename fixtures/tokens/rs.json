@@ -304,5 +304,41 @@
       { "start": 79, "end": 81, "kind": "punct" },
       { "start": 81, "end": 82, "kind": "plain" }
     ]
+  },
+  {
+    "name": "rs-raw-ident-positions",
+    "lang": "rs",
+    "src": "struct r#type { r#match: i32 }\nfn r#async() -> r#type { x.r#in() }\n",
+    "tokens": [
+      { "start": 0, "end": 6, "kind": "kwd" },
+      { "start": 6, "end": 7, "kind": "plain" },
+      { "start": 7, "end": 13, "kind": "type" },
+      { "start": 13, "end": 14, "kind": "plain" },
+      { "start": 14, "end": 15, "kind": "punct" },
+      { "start": 15, "end": 23, "kind": "plain" },
+      { "start": 23, "end": 24, "kind": "punct" },
+      { "start": 24, "end": 25, "kind": "plain" },
+      { "start": 25, "end": 28, "kind": "type" },
+      { "start": 28, "end": 29, "kind": "plain" },
+      { "start": 29, "end": 30, "kind": "punct" },
+      { "start": 30, "end": 31, "kind": "plain" },
+      { "start": 31, "end": 33, "kind": "kwd" },
+      { "start": 33, "end": 34, "kind": "plain" },
+      { "start": 34, "end": 41, "kind": "func" },
+      { "start": 41, "end": 43, "kind": "punct" },
+      { "start": 43, "end": 44, "kind": "plain" },
+      { "start": 44, "end": 46, "kind": "oper" },
+      { "start": 46, "end": 47, "kind": "plain" },
+      { "start": 47, "end": 53, "kind": "type" },
+      { "start": 53, "end": 54, "kind": "plain" },
+      { "start": 54, "end": 55, "kind": "punct" },
+      { "start": 55, "end": 57, "kind": "plain" },
+      { "start": 57, "end": 58, "kind": "punct" },
+      { "start": 58, "end": 62, "kind": "func" },
+      { "start": 62, "end": 64, "kind": "punct" },
+      { "start": 64, "end": 65, "kind": "plain" },
+      { "start": 65, "end": 66, "kind": "punct" },
+      { "start": 66, "end": 67, "kind": "plain" }
+    ]
   }
 ]

@@ -60,5 +60,29 @@
       { "start": 44, "end": 45, "kind": "str" },
       { "start": 45, "end": 46, "kind": "plain" }
     ]
+  },
+  {
+    "name": "kt-raw-ident-positions",
+    "lang": "kt",
+    "src": "fun `my test`() {}\nclass `when` {}\nx.`in`()\n",
+    "tokens": [
+      { "start": 0, "end": 3, "kind": "kwd" },
+      { "start": 3, "end": 4, "kind": "plain" },
+      { "start": 4, "end": 13, "kind": "func" },
+      { "start": 13, "end": 15, "kind": "punct" },
+      { "start": 15, "end": 16, "kind": "plain" },
+      { "start": 16, "end": 18, "kind": "punct" },
+      { "start": 18, "end": 19, "kind": "plain" },
+      { "start": 19, "end": 24, "kind": "kwd" },
+      { "start": 24, "end": 25, "kind": "plain" },
+      { "start": 25, "end": 31, "kind": "type" },
+      { "start": 31, "end": 32, "kind": "plain" },
+      { "start": 32, "end": 34, "kind": "punct" },
+      { "start": 34, "end": 36, "kind": "plain" },
+      { "start": 36, "end": 37, "kind": "punct" },
+      { "start": 37, "end": 41, "kind": "func" },
+      { "start": 41, "end": 43, "kind": "punct" },
+      { "start": 43, "end": 44, "kind": "plain" }
+    ]
   }
 ]

@@ -1,12 +1,13 @@
-import { codeLang, cs, p, rule, string } from "../dsl/index.ts";
+import { BACKTICK_IDENT, codeLang, cs, hexFloat, p, rule, sigil } from "../dsl/index.ts";
 
 export default codeLang({
   name: "swift",
   group: "clike",
   extensions: ["swift"],
   rules: [
-    // Backtick-escaped identifiers (`class`, `default`)
-    string("`", { emit: "plain" }),
+    hexFloat({ sep: "_" }),
+    // Shorthand closure arguments ($0, $1) and projected properties ($foo)
+    sigil("$", { start: cs.identCont, cont: cs.identCont, emit: "var" }),
     // Swift extended raw string delimiters (#"""..."""#, #"..."#)
     rule(
       p
@@ -36,6 +37,7 @@ export default codeLang({
     typeAfter: "class struct enum protocol extension typealias as is",
     typeAfterArrow: true,
     funcAfter: "func",
+    rawIdent: BACKTICK_IDENT,
     genericCall: "<>",
   },
   comments: { line: "//", block: ["/*", "*/"], nested: true },

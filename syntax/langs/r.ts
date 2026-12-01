@@ -1,10 +1,11 @@
-import { codeLang, cs, p, rule, string } from "../dsl/index.ts";
+import { codeLang, cs, hexFloat, p, rule, string } from "../dsl/index.ts";
 
 export default codeLang({
   name: "r",
   group: "scripting",
   extensions: ["r"],
   rules: [
+    hexFloat(),
     // R 4.0+ raw strings: r"(...)", r"---(...)---", R'[...]', r"{...}"
     ...(
       [

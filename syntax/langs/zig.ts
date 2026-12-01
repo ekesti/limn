@@ -1,4 +1,4 @@
-import { codeLang, hexFloat, lineSpan, sigilIdent, string } from "../dsl/index.ts";
+import { codeLang, cs, hexFloat, lineSpan, p, sigilIdent } from "../dsl/index.ts";
 
 export default codeLang({
   name: "zig",
@@ -6,7 +6,6 @@ export default codeLang({
   extensions: ["zig"],
   rules: [
     lineSpan("\\\\", "str"),
-    string('"', { prefix: "@", escape: "backslash", emit: "plain" }),
     sigilIdent("@", { emit: "func" }),
     hexFloat({ sep: "_" }),
   ],
@@ -16,6 +15,12 @@ export default codeLang({
     types:
       "bool comptime_float comptime_int f16 f32 f64 f80 f128 i8 i16 i32 i64 i128 isize noreturn type u8 u16 u32 u64 u128 usize void anyerror",
     constants: "true false null undefined",
+    funcAfter: "fn",
+    rawIdent: p.seq(
+      '@"',
+      p.repeat(p.choice(p.span(cs.not('"\\\n'), { min: 1 }), p.seq("\\", p.char(cs.not("\n"))))),
+      '"',
+    ),
   },
   comments: { line: "//" },
   strings: [

@@ -85,5 +85,40 @@
       { "start": 57, "end": 59, "kind": "punct" },
       { "start": 59, "end": 60, "kind": "plain" }
     ]
+  },
+  {
+    "name": "swift-raw-ident-hexfloat-closure",
+    "lang": "swift",
+    "src": "func `default`() {}\nstruct `class` {}\nlet x = 0x1.8p+3\nxs.map { $0.name }\n",
+    "tokens": [
+      { "start": 0, "end": 4, "kind": "kwd" },
+      { "start": 4, "end": 5, "kind": "plain" },
+      { "start": 5, "end": 14, "kind": "func" },
+      { "start": 14, "end": 16, "kind": "punct" },
+      { "start": 16, "end": 17, "kind": "plain" },
+      { "start": 17, "end": 19, "kind": "punct" },
+      { "start": 19, "end": 20, "kind": "plain" },
+      { "start": 20, "end": 26, "kind": "kwd" },
+      { "start": 26, "end": 27, "kind": "plain" },
+      { "start": 27, "end": 34, "kind": "type" },
+      { "start": 34, "end": 35, "kind": "plain" },
+      { "start": 35, "end": 37, "kind": "punct" },
+      { "start": 37, "end": 38, "kind": "plain" },
+      { "start": 38, "end": 41, "kind": "kwd" },
+      { "start": 41, "end": 44, "kind": "plain" },
+      { "start": 44, "end": 45, "kind": "oper" },
+      { "start": 45, "end": 46, "kind": "plain" },
+      { "start": 46, "end": 54, "kind": "num" },
+      { "start": 54, "end": 57, "kind": "plain" },
+      { "start": 57, "end": 58, "kind": "punct" },
+      { "start": 58, "end": 62, "kind": "plain" },
+      { "start": 62, "end": 63, "kind": "punct" },
+      { "start": 63, "end": 64, "kind": "plain" },
+      { "start": 64, "end": 66, "kind": "var" },
+      { "start": 66, "end": 67, "kind": "punct" },
+      { "start": 67, "end": 72, "kind": "plain" },
+      { "start": 72, "end": 73, "kind": "punct" },
+      { "start": 73, "end": 74, "kind": "plain" }
+    ]
   }
 ]
