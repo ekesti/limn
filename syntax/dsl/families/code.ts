@@ -19,7 +19,13 @@ import {
   type SyntaxRule,
   type SyntaxWordTrans,
 } from "../lang.ts";
-import { p, quotedSkip } from "../pattern.ts";
+import {
+  blockCommentSkip,
+  lineCommentSkip,
+  p,
+  type Pattern,
+  quotedSkip,
+} from "../pattern.ts";
 import { words } from "../words.ts";
 
 export type InterpolationKind =
@@ -93,16 +99,25 @@ const charLitSkip = p.choice(
   p.seq("'", p.notLook(p.char(cs.of("'\n\\"))), p.anyUtf8(), "'"),
 );
 
-const genericBracketSkip = p.choice(
-  quotedSkip('"', true),
-  charLitSkip,
-  p.seq("//", p.span(cs.not("\n"))),
-  p.seq("/*", p.until("*/", { consumeClose: true })),
-);
+function commentSkips(comments: CodeLangInput["comments"]): Pattern[] {
+  const out: Pattern[] = [];
+  if (comments?.line) {
+    const prefixes = typeof comments.line === "string" ? [comments.line] : comments.line;
+    for (const prefix of prefixes) out.push(lineCommentSkip(prefix));
+  }
+  if (comments?.block) {
+    out.push(blockCommentSkip(comments.block[0], comments.block[1]));
+  }
+  return out;
+}
 
-const genericAngleSkip = p.choice(genericBracketSkip, "->");
-
-function genericCallPat(kind: "<>" | "[]") {
+function genericCallPat(kind: "<>" | "[]", comments: CodeLangInput["comments"]) {
+  const skip = p.choice(
+    quotedSkip('"', true),
+    charLitSkip,
+    ...commentSkips(comments),
+    ...(kind === "<>" ? ["->"] : []),
+  );
   if (kind === "<>") {
     return p.limit(
       128,
@@ -111,7 +126,7 @@ function genericCallPat(kind: "<>" | "[]") {
         "<",
         p.notLook(p.char(cs.of(" \t\r\n="))),
         p.balanced("<", ">", {
-          skip: genericAngleSkip,
+          skip,
           requireClose: true,
           stop: cs.of("\n;{}"),
         }),
@@ -126,7 +141,7 @@ function genericCallPat(kind: "<>" | "[]") {
       "[",
       p.notLook(p.char(cs.of(" \t\r\n]"))),
       p.balanced("[", "]", {
-        skip: genericBracketSkip,
+        skip,
         requireClose: true,
         stop: cs.of("\n;{}"),
       }),
@@ -172,7 +187,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         ? [
             {
               when: "onFallback" as const,
-              match: genericCallPat(spec.words.genericCall),
+              match: genericCallPat(spec.words.genericCall, spec.comments),
               emit: "func" as const,
             },
           ]

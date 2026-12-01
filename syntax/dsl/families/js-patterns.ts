@@ -1,5 +1,11 @@
 import { cs } from "../charset.ts";
-import { p, type Pattern, quotedSkip } from "../pattern.ts";
+import {
+  blockCommentSkip,
+  lineCommentSkip,
+  p,
+  type Pattern,
+  quotedSkip,
+} from "../pattern.ts";
 
 const JS_IDENT_START = cs.identStart.union("$");
 const JS_IDENT_CONT = cs.identCont.union("$");
@@ -8,8 +14,8 @@ const jsBalancedSkip: Pattern = p.choice(
   quotedSkip('"', true),
   quotedSkip("'", true),
   quotedSkip("`", true),
-  p.seq("//", p.span(cs.not("\n"))),
-  p.seq("/*", p.until("*/", { consumeClose: true })),
+  lineCommentSkip("//"),
+  blockCommentSkip("/*", "*/"),
   "=>",
 );
 

@@ -470,6 +470,16 @@ export function quotedSkip(quote: string, multiline: boolean, raw = false): Patt
   );
 }
 
+/** Skips a line comment (`prefix` through EOL) inside `p.balanced`. */
+export function lineCommentSkip(prefix: string): Pattern {
+  return p.seq(prefix, p.span(cs.not("\n")));
+}
+
+/** Skips a block comment (`open` through `close`) inside `p.balanced`. */
+export function blockCommentSkip(open: string, close: string): Pattern {
+  return p.seq(open, p.until(close, { consumeClose: true }));
+}
+
 /** Skips quoted strings (`"..."`, `'...'`, multiline `` `...` ``) inside `p.balanced`. */
 export const BALANCED_QUOTES: Pattern = p.choice(
   quotedSkip('"', false),
