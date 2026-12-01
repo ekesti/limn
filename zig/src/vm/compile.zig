@@ -177,14 +177,16 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                     r.n_checks = @intCast(n_checks);
                     for (0..n_checks) |j| {
                         const chk_hdr = code[p];
-                        const skip_t = code[p + 1];
-                        const guard_idx = code[p + 2];
-                        const pat_off = @as(u16, code[p + 3]) | (@as(u16, code[p + 4]) << 8);
-                        p += 5;
+                        const kind_id = code[p + 1];
+                        const skip_t = code[p + 2];
+                        const guard_idx = code[p + 3];
+                        const pat_off = @as(u16, code[p + 4]) | (@as(u16, code[p + 5]) << 8);
+                        p += 6;
                         r.checks[j] = VMWordCheck{
                             .when = chk_hdr & 3,
-                            .kind = @fromBackingInt(@intCast((chk_hdr >> 2) & 0x1f)),
-                            .consume = (chk_hdr & 0x80) != 0,
+                            .kind = @fromBackingInt(@intCast(kind_id)),
+                            .consume = (chk_hdr & 4) != 0,
+                            .no_space = (chk_hdr & 8) != 0,
                             .skip_table = if (skip_t == 0xff) -1 else @intCast(skip_t),
                             .guard = final_masks[guard_idx],
                             .pat_off = pat_off,

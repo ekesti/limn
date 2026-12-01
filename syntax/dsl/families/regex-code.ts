@@ -13,6 +13,7 @@ import {
   type SyntaxLang,
   type SyntaxLangMeta,
   type SyntaxRule,
+  type SyntaxWordCheck,
   type SyntaxWordTrans,
   type Trans,
 } from "../lang.ts";
@@ -32,6 +33,7 @@ export interface RegexCodeLangInput extends SyntaxLangMeta {
     readonly exprKeywords?: string | "all";
     readonly typeAfter?: string;
     readonly funcAfter?: string;
+    readonly checks?: readonly SyntaxWordCheck[];
   };
   readonly regex: {
     readonly flags: string;
@@ -141,6 +143,7 @@ export function regexCodeLang(spec: RegexCodeLangInput): SyntaxLang {
             cont,
             table,
             callParen: true,
+            checks: spec.words.checks,
             kindTrans:
               spec.words.exprKeywords === "all" && toExpr
                 ? { kind: "kwd", trans: toExpr }

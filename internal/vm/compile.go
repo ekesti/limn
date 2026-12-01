@@ -105,20 +105,21 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 			r.nChecks = (r.sub8 >> 6) & 3
 			for ci := uint8(0); ci < r.nChecks; ci++ {
 				chkHdr := code[p]
-				st := code[p+1]
+				st := code[p+2]
 				skipTable := int8(-1)
 				if st != 0xff {
 					skipTable = int8(st)
 				}
 				r.checks[ci] = vmWordCheck{
 					when:      chkHdr & 3,
-					kind:      limn.TokenKind((chkHdr >> 2) & 0x1f),
-					consume:   chkHdr&0x80 != 0,
+					kind:      limn.TokenKind(code[p+1]),
+					consume:   chkHdr&4 != 0,
+					noSpace:   chkHdr&8 != 0,
 					skipTable: skipTable,
-					guard:     compiledMasks[code[p+2]],
-					patOff:    uint16(code[p+3]) | (uint16(code[p+4]) << 8),
+					guard:     compiledMasks[code[p+3]],
+					patOff:    uint16(code[p+4]) | (uint16(code[p+5]) << 8),
 				}
-				p += 5
+				p += 6
 			}
 
 		case opNumber:

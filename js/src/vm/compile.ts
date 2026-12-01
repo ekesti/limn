@@ -170,13 +170,15 @@ function compileVM(spec: VMSpec): CompiledVM {
           checks = new Array<VMWordCheck>(nChecks);
           for (let j = 0; j < nChecks; j++) {
             const chkHdr = rd.code[rd.p++]!;
+            const kind = rd.code[rd.p++]! as TokenKind;
             const skipT = rd.code[rd.p++]!;
             const guard = masks[rd.code[rd.p++]!]!;
             const cPatOff = rd.code[rd.p++]! | (rd.code[rd.p++]! << 8);
             checks[j] = {
               when: chkHdr & 3,
-              kind: ((chkHdr >>> 2) & 0x1f) as TokenKind,
-              consume: (chkHdr & 0x80) !== 0,
+              kind,
+              consume: (chkHdr & 4) !== 0,
+              noSpace: (chkHdr & 8) !== 0,
               skipTable: skipT === 0xff ? -1 : skipT,
               guard,
               patOff: cPatOff,

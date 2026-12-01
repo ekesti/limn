@@ -588,6 +588,7 @@ function lowerRule(ctx: LowerCtx, modeName: string, rule: SyntaxRule): RuleDef {
           guardMask,
           node,
           consume: c.consume,
+          noSpace: c.noSpace,
         };
       });
       const loweredKindTrans = rule.kindTrans

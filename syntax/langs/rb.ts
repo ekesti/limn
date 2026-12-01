@@ -27,6 +27,15 @@ const rbLang: SyntaxLang = regexCodeLang({
       "return when if unless while until and or not in then else elsif case do begin rescue ensure yield raise",
     typeAfter: "class module",
     funcAfter: "def",
+    // Unspaced Ruby hash shorthand keys (e.g. `{ if: 1, end: 2 }`); spaced `true : false` stays ternary.
+    checks: [
+      {
+        when: "beforeTable",
+        match: p.seq(":", p.notLook(":")),
+        emit: "plain",
+        noSpace: true,
+      },
+    ],
   },
   regex: { flags: "imxouesn", allowDoubleSlash: true },
   interpBraces: true,
@@ -77,15 +86,6 @@ const rbLang: SyntaxLang = regexCodeLang({
         { prevNot: cs.identCont.union(")]}"), trans: toVal },
       ),
       lit("::", "punct", { trans: toExpr }),
-      // Unspaced Ruby hash shorthand keys (e.g. `{ if: 1, end: 2 }`); spaced `true : false` stays ternary.
-      rule(
-        p.seq(
-          p.char(cs.identStart),
-          p.span(cs.identCont),
-          p.look(p.seq(":", p.notLook(":"))),
-        ),
-        { trans: toVal },
-      ),
       sigilIdent(":", { cont: RB_CONT, prevNot: cs.identCont, emit: "const", trans: toVal }),
       sigilIdent("$", { cont: RB_CONT, emit: "var", trans: toVal }),
       sigilIdent("@@", { cont: RB_CONT, emit: "var", trans: toVal }),

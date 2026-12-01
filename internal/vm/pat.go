@@ -35,7 +35,7 @@ type patScratch struct {
 
 func evalWordCheck(src string, end int, chk *vmWordCheck, cm *compiledVM, ps *patScratch) (int, bool) {
 	p := end
-	if !chk.consume {
+	if !chk.consume && !chk.noSpace {
 		p = skipHSpace(src, end)
 	}
 	if p < len(src) {

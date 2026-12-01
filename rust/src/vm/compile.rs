@@ -128,7 +128,7 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
                 r.n_checks = (r.sub8 >> 6) & 3;
                 for ci in 0..r.n_checks as usize {
                     let chk_hdr = code[p];
-                    let st = code[p + 1];
+                    let st = code[p + 2];
                     let skip_table = if st == 0xff {
                         -1
                     } else {
@@ -136,13 +136,14 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
                     };
                     r.checks[ci] = VMWordCheck {
                         when: chk_hdr & 3,
-                        kind: token_kind((chk_hdr >> 2) & 0x1f),
-                        consume: chk_hdr & 0x80 != 0,
+                        kind: token_kind(code[p + 1]),
+                        consume: chk_hdr & 4 != 0,
+                        no_space: chk_hdr & 8 != 0,
                         skip_table,
-                        guard: masks[code[p + 2] as usize],
-                        pat_off: u16::from_le_bytes([code[p + 3], code[p + 4]]),
+                        guard: masks[code[p + 3] as usize],
+                        pat_off: u16::from_le_bytes([code[p + 4], code[p + 5]]),
                     };
-                    p += 5;
+                    p += 6;
                 }
             }
             OP_NUMBER => {

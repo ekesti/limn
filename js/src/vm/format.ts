@@ -171,6 +171,7 @@ export interface VMWordCheck {
   readonly when: number;
   readonly kind: TokenKind;
   readonly consume: boolean;
+  readonly noSpace: boolean;
   readonly skipTable: number;
   readonly guard: Uint8Array;
   readonly patOff: number;

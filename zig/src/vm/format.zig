@@ -169,6 +169,7 @@ pub const VMWordCheck = struct {
     when: u8 = 0,
     kind: TokenKind = .plain,
     consume: bool = false,
+    no_space: bool = false,
     skip_table: i8 = -1,
     guard: BitMask = empty_mask,
     pat_off: u16 = 0,

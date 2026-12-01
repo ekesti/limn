@@ -209,6 +209,7 @@ type vmWordCheck struct {
 	when      uint8
 	kind      limn.TokenKind
 	consume   bool
+	noSpace   bool
 	skipTable int8
 	guard     bitMask
 	patOff    uint16

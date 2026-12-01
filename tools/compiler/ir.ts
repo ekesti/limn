@@ -255,6 +255,7 @@ export interface WordCheckDef {
   readonly guardMask: RangeMask;
   readonly node: PatNode;
   readonly consume?: boolean;
+  readonly noSpace?: boolean;
 }
 
 export interface WordTableDef {

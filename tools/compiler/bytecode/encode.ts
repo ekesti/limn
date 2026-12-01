@@ -565,9 +565,10 @@ export function encodeLang(
         for (const chk of checks) {
           const off = patOff(chk.node);
           const chkHdr =
-            (chk.when & 3) | (TOKEN_KIND_ID[chk.kind] << 2) | (chk.consume ? 0x80 : 0);
+            (chk.when & 3) | (chk.consume ? 4 : 0) | (chk.noSpace ? 8 : 0);
           code.push(
             chkHdr,
+            TOKEN_KIND_ID[chk.kind],
             chk.skipTable ?? 0xff,
             maskIdx(chk.guardMask),
             off & 0xff,

@@ -49,7 +49,7 @@ pub(super) fn eval_word_check(
     ps: &mut PatScratch,
 ) -> Option<usize> {
     let src = src_str.as_bytes();
-    let p = if chk.consume {
+    let p = if chk.consume || chk.no_space {
         end
     } else {
         super::skip_hspace(src, end)

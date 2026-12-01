@@ -109,12 +109,12 @@ export function stylesheetLang(opts: StylesheetLangOpts): SyntaxLang {
       { prevNot: cs.hyphenIdent },
     );
 
-    const cssFuncCall = rule(
-      p.seq(
-        p.seq(p.char(CSS_START), p.span(CSS_CONT)).classify(CSS_CONSTS, "func"),
-        p.look("("),
-      ),
-    );
+    const cssFuncCheck = {
+      when: "onFallback" as const,
+      match: "(",
+      emit: "func" as const,
+      noSpace: true,
+    };
 
     const cssClassIdent = rule(
       p.seq(
@@ -167,8 +167,7 @@ export function stylesheetLang(opts: StylesheetLangOpts): SyntaxLang {
           cssHashRule(true),
           ...sharedTail,
           cssUnquotedUrl,
-          cssFuncCall,
-          cssIdent({ table: CSS_CONSTS }),
+          cssIdent({ table: CSS_CONSTS, checks: [cssFuncCheck] }),
         ])
       : (() => {
           const cssDblStr = g.interpString("cssDblStr", {
@@ -196,10 +195,10 @@ export function stylesheetLang(opts: StylesheetLangOpts): SyntaxLang {
       cssPrefixed(":", { emit: "kwd" }),
       ...sharedTail,
       cssUnquotedUrl,
-      cssFuncCall,
       cssIdent({
         table: CSS_CONSTS,
         checks: [
+          cssFuncCheck,
           { when: "onFallback", match: p.seq(":", p.char(cs.ws)), emit: "prop" },
         ],
       }),
@@ -222,10 +221,10 @@ export function stylesheetLang(opts: StylesheetLangOpts): SyntaxLang {
       ),
       ...sharedTail,
       cssUnquotedUrl,
-      cssFuncCall,
       cssIdent({
         table: CSS_CONSTS,
         checks: [
+          cssFuncCheck,
           {
             when: "onFallback",
             match: p.seq(

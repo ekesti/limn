@@ -60,7 +60,7 @@ export function matchWordChecks(
     const chk = checks[i]!;
     if (chk.when !== when) continue;
     let p: number;
-    if (chk.consume) {
+    if (chk.consume || chk.noSpace) {
       p = end;
     } else {
       if (wsPos < 0) wsPos = skipHSpace(src, end);

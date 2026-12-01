@@ -60,7 +60,7 @@ pub fn matchWordChecks(
     var ws_opt: ?usize = null;
     for (checks) |chk| {
         if (chk.when != when) continue;
-        const p = if (chk.consume) end else (ws_opt orelse blk: {
+        const p = if (chk.consume or chk.no_space) end else (ws_opt orelse blk: {
             const sp = skipHSpace(src, end);
             ws_opt = sp;
             break :blk sp;

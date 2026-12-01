@@ -62,6 +62,7 @@ export interface SyntaxWordCheck {
   readonly emit: TokenKey;
   readonly skipTable?: WordTable;
   readonly consume?: boolean;
+  readonly noSpace?: boolean;
 }
 
 export type EscapeMode = "none" | "backslash-skip" | "backslash" | "doubled";
@@ -423,6 +424,7 @@ export interface IdentOpts extends SyntaxRuleCommon {
     readonly emit?: TokenKey;
     readonly skipTable?: WordTable;
     readonly consume?: boolean;
+    readonly noSpace?: boolean;
   }>;
 }
 
@@ -443,6 +445,7 @@ export function ident(opts?: IdentOpts): SyntaxRule {
       emit: c.emit ?? "plain",
       skipTable: c.skipTable,
       consume: c.consume,
+      noSpace: c.noSpace,
     })),
     atLineStart: opts?.atLineStart,
     prevIn: opts?.prevIn,
