@@ -1308,5 +1308,22 @@
       { "start": 60, "end": 63, "kind": "num" },
       { "start": 63, "end": 64, "kind": "plain" }
     ]
+  },
+  {
+    "name": "bash-fd-redirect-num",
+    "lang": "bash",
+    "src": "cmd 2>&1 | tee /tmp/out.log",
+    "tokens": [
+      { "start": 0, "end": 3, "kind": "func" },
+      { "start": 3, "end": 4, "kind": "plain" },
+      { "start": 4, "end": 5, "kind": "num" },
+      { "start": 5, "end": 7, "kind": "oper" },
+      { "start": 7, "end": 8, "kind": "num" },
+      { "start": 8, "end": 9, "kind": "plain" },
+      { "start": 9, "end": 10, "kind": "oper" },
+      { "start": 10, "end": 11, "kind": "plain" },
+      { "start": 11, "end": 14, "kind": "func" },
+      { "start": 14, "end": 27, "kind": "plain" }
+    ]
   }
 ]

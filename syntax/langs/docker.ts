@@ -129,6 +129,15 @@ export default defineLang(
             p.seq(
               cmdWord.classify(bashCmds, "plain", { requireHit: true }),
               p.span(cs.ws),
+              p
+                .repeat(
+                  p.seq(
+                    "--",
+                    p.span(cs.not(" \t\n\r\\")),
+                    p.repeat(p.choice(p.span(cs.ws, { min: 1 }), p.seq("\\", p.opt("\r"), "\n"))),
+                  ),
+                )
+                .embed("bash-args"),
               restOfContLine.embed("bash"),
             ),
             p.seq(

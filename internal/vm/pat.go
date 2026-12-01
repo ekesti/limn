@@ -38,7 +38,11 @@ func evalWordCheck(src string, end int, chk *vmWordCheck, cm *compiledVM, ps *pa
 	if !chk.consume {
 		p = skipHSpace(src, end)
 	}
-	if p >= len(src) || !hasBit(&chk.guard, src[p]) {
+	if p < len(src) {
+		if !hasBit(&chk.guard, src[p]) {
+			return end, false
+		}
+	} else if !hasBit(&chk.guard, '\n') {
 		return end, false
 	}
 	patEnd, ok := runPat(src, p, len(src), chk.patOff, cm, nil, ps, 0)

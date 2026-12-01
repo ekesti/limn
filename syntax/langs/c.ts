@@ -1,11 +1,15 @@
-import { codeLang, cPreproc, cs, p, sepNumber } from "../dsl/index.ts";
+import { codeLang, cPreproc, cs, lit, p, sepNumber } from "../dsl/index.ts";
 
 export default codeLang({
   name: "c",
   aliases: ["h"],
   group: "systems",
   extensions: ["c", "h"],
-  rules: (g, ctx) => [...cPreproc(g, ctx), sepNumber({ sep: "'", suffix: "uUlLfF" })],
+  rules: (g, ctx) => [
+    ...cPreproc(g, ctx),
+    lit("->", "oper", { trans: g.push(ctx.afterDot!) }),
+    sepNumber({ sep: "'", suffix: "uUlLfF" }),
+  ],
   words: {
     keywords:
       "alignas alignof auto break case const constexpr continue default do else enum extern for goto if inline register restrict return sizeof static static_assert struct switch thread_local typedef typeof union volatile while",

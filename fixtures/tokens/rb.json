@@ -150,5 +150,42 @@
       { "start": 34, "end": 37, "kind": "kwd" },
       { "start": 37, "end": 38, "kind": "plain" }
     ]
+  },
+  {
+    "name": "rb-hash-keyword-shorthand",
+    "lang": "rb",
+    "src": "x = { if: 1, end: 2, type: :json }; y = cond ? true : false",
+    "tokens": [
+      { "start": 0, "end": 2, "kind": "plain" },
+      { "start": 2, "end": 3, "kind": "oper" },
+      { "start": 3, "end": 4, "kind": "plain" },
+      { "start": 4, "end": 5, "kind": "punct" },
+      { "start": 5, "end": 8, "kind": "plain" },
+      { "start": 8, "end": 9, "kind": "punct" },
+      { "start": 9, "end": 10, "kind": "plain" },
+      { "start": 10, "end": 11, "kind": "num" },
+      { "start": 11, "end": 12, "kind": "punct" },
+      { "start": 12, "end": 16, "kind": "plain" },
+      { "start": 16, "end": 17, "kind": "punct" },
+      { "start": 17, "end": 18, "kind": "plain" },
+      { "start": 18, "end": 19, "kind": "num" },
+      { "start": 19, "end": 20, "kind": "punct" },
+      { "start": 20, "end": 25, "kind": "plain" },
+      { "start": 25, "end": 26, "kind": "punct" },
+      { "start": 26, "end": 27, "kind": "plain" },
+      { "start": 27, "end": 32, "kind": "const" },
+      { "start": 32, "end": 33, "kind": "plain" },
+      { "start": 33, "end": 35, "kind": "punct" },
+      { "start": 35, "end": 38, "kind": "plain" },
+      { "start": 38, "end": 39, "kind": "oper" },
+      { "start": 39, "end": 45, "kind": "plain" },
+      { "start": 45, "end": 46, "kind": "oper" },
+      { "start": 46, "end": 47, "kind": "plain" },
+      { "start": 47, "end": 51, "kind": "const" },
+      { "start": 51, "end": 52, "kind": "plain" },
+      { "start": 52, "end": 53, "kind": "punct" },
+      { "start": 53, "end": 54, "kind": "plain" },
+      { "start": 54, "end": 59, "kind": "const" }
+    ]
   }
 ]

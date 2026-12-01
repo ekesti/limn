@@ -16,7 +16,7 @@ function pyStrings(
 
 export default codeLang({
   name: "py",
-  aliases: ["python", "python3"],
+  aliases: ["python", "python3", "py3"],
   group: "scripting",
   extensions: ["py"],
   afterDot: "noSpace",
@@ -25,11 +25,12 @@ export default codeLang({
     keywords:
       "and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield",
     softKeywords: "match case",
-    softKeywordKeepBefore: "-",
+    softKeywordKeepBefore: "-[(",
     types:
       "bool bytearray bytes complex dict float frozenset int list memoryview object range set slice str tuple type",
     constants: "True False None Ellipsis NotImplemented",
     typeAfter: "class",
+    funcAfter: "def",
     typeAfterArrow: true,
   },
   comments: { line: "#" },

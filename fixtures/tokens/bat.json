@@ -84,5 +84,40 @@
       { "start": 36, "end": 39, "kind": "var" },
       { "start": 39, "end": 40, "kind": "plain" }
     ]
+  },
+  {
+    "name": "bat-if-inline-commands",
+    "lang": "bat",
+    "src": "if \"%VAR%\"==\"hello\" echo %VAR%\nif errorlevel 1 exit /b 1\nif \"%A%\"==\"1\" goto :done",
+    "tokens": [
+      { "start": 0, "end": 2, "kind": "kwd" },
+      { "start": 2, "end": 3, "kind": "plain" },
+      { "start": 3, "end": 10, "kind": "str" },
+      { "start": 10, "end": 12, "kind": "oper" },
+      { "start": 12, "end": 19, "kind": "str" },
+      { "start": 19, "end": 20, "kind": "plain" },
+      { "start": 20, "end": 24, "kind": "kwd" },
+      { "start": 24, "end": 25, "kind": "plain" },
+      { "start": 25, "end": 30, "kind": "var" },
+      { "start": 30, "end": 31, "kind": "plain" },
+      { "start": 31, "end": 33, "kind": "kwd" },
+      { "start": 33, "end": 34, "kind": "plain" },
+      { "start": 34, "end": 44, "kind": "kwd" },
+      { "start": 44, "end": 45, "kind": "plain" },
+      { "start": 45, "end": 46, "kind": "num" },
+      { "start": 46, "end": 47, "kind": "plain" },
+      { "start": 47, "end": 51, "kind": "kwd" },
+      { "start": 51, "end": 55, "kind": "plain" },
+      { "start": 55, "end": 56, "kind": "num" },
+      { "start": 56, "end": 57, "kind": "plain" },
+      { "start": 57, "end": 59, "kind": "kwd" },
+      { "start": 59, "end": 60, "kind": "plain" },
+      { "start": 60, "end": 65, "kind": "str" },
+      { "start": 65, "end": 67, "kind": "oper" },
+      { "start": 67, "end": 70, "kind": "str" },
+      { "start": 70, "end": 71, "kind": "plain" },
+      { "start": 71, "end": 75, "kind": "kwd" },
+      { "start": 75, "end": 81, "kind": "plain" }
+    ]
   }
 ]

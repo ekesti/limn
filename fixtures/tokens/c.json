@@ -354,5 +354,20 @@
       { "start": 75, "end": 76, "kind": "punct" },
       { "start": 76, "end": 77, "kind": "plain" }
     ]
+  },
+  {
+    "name": "c-arrow-member",
+    "lang": "c",
+    "src": "ptr->size_t; ptr->free();",
+    "tokens": [
+      { "start": 0, "end": 3, "kind": "plain" },
+      { "start": 3, "end": 5, "kind": "oper" },
+      { "start": 5, "end": 11, "kind": "plain" },
+      { "start": 11, "end": 12, "kind": "punct" },
+      { "start": 12, "end": 16, "kind": "plain" },
+      { "start": 16, "end": 18, "kind": "oper" },
+      { "start": 18, "end": 22, "kind": "func" },
+      { "start": 22, "end": 25, "kind": "punct" }
+    ]
   }
 ]

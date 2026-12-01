@@ -77,6 +77,15 @@ const rbLang: SyntaxLang = regexCodeLang({
         { prevNot: cs.identCont.union(")]}"), trans: toVal },
       ),
       lit("::", "punct", { trans: toExpr }),
+      // Unspaced Ruby hash shorthand keys (e.g. `{ if: 1, end: 2 }`); spaced `true : false` stays ternary.
+      rule(
+        p.seq(
+          p.char(cs.identStart),
+          p.span(cs.identCont),
+          p.look(p.seq(":", p.notLook(":"))),
+        ),
+        { trans: toVal },
+      ),
       sigilIdent(":", { cont: RB_CONT, prevNot: cs.identCont, emit: "const", trans: toVal }),
       sigilIdent("$", { cont: RB_CONT, emit: "var", trans: toVal }),
       sigilIdent("@@", { cont: RB_CONT, emit: "var", trans: toVal }),

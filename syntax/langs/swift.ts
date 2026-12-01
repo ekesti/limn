@@ -34,6 +34,7 @@ export default codeLang({
       "as associatedtype break case catch class continue default defer do else enum extension fallthrough fileprivate for func guard if import in init inout internal is let operator private protocol public repeat rethrows return self Self static struct subscript super switch throw throws try typealias var where while",
     softKeywords:
       "actor any async await final isolated lazy mutating nonisolated nonmutating open optional override required some unowned weak",
+    softKeywordKeepBefore: "(",
     types:
       "Any AnyObject Bool Character Double Float Int Int8 Int16 Int32 Int64 UInt String Void Array Dictionary Set Optional Result Never",
     constants: "true false nil",

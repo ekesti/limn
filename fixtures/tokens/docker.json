@@ -375,5 +375,25 @@
       { "start": 114, "end": 117, "kind": "num" },
       { "start": 117, "end": 118, "kind": "plain" }
     ]
+  },
+  {
+    "name": "docker-run-mount-flags",
+    "lang": "docker",
+    "src": "RUN --mount=type=cache,target=/root/.cache \\\n    pip install -r requirements.txt",
+    "tokens": [
+      { "start": 0, "end": 3, "kind": "kwd" },
+      { "start": 3, "end": 4, "kind": "plain" },
+      { "start": 4, "end": 11, "kind": "prop" },
+      { "start": 11, "end": 12, "kind": "oper" },
+      { "start": 12, "end": 16, "kind": "plain" },
+      { "start": 16, "end": 17, "kind": "oper" },
+      { "start": 17, "end": 29, "kind": "plain" },
+      { "start": 29, "end": 30, "kind": "oper" },
+      { "start": 30, "end": 49, "kind": "plain" },
+      { "start": 49, "end": 52, "kind": "func" },
+      { "start": 52, "end": 61, "kind": "plain" },
+      { "start": 61, "end": 63, "kind": "prop" },
+      { "start": 63, "end": 80, "kind": "plain" }
+    ]
   }
 ]

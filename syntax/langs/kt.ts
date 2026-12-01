@@ -12,6 +12,7 @@ export default codeLang({
       "abstract as break catch class continue do else finally for fun if in interface is object package return super this throw try typealias val var when while",
     softKeywords:
       "actual annotation by companion const constructor crossinline data delegate dynamic enum expect external final get import infix init inline inner internal lateinit noinline open operator out override private protected public reified sealed set suspend tailrec vararg where",
+    softKeywordKeepBefore: "(",
     types:
       "Any Boolean Byte Char Double Float Int Long Nothing Number Short String Unit Array List MutableList Map MutableMap Set Pair Result",
     constants: "true false null",

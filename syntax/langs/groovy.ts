@@ -30,6 +30,7 @@ export default codeLang({
     keywords:
       "abstract as assert break case catch class const continue def default do else enum extends final finally for goto if implements import in instanceof interface native new non-sealed package private protected public return static strictfp super switch synchronized this throw throws transient try var volatile while",
     softKeywords: "permits record sealed trait yield",
+    softKeywordKeepBefore: "(",
     types:
       "boolean byte char double float int long short void Boolean Byte Character Double Float Integer Long Short String Object List Map Set Closure Range",
     constants: "true false null",

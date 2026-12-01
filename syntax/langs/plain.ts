@@ -3,7 +3,7 @@ import { defineLang } from "../dsl/index.ts";
 export default defineLang(
   {
     name: "plain",
-    aliases: ["text", "txt"],
+    aliases: ["text", "txt", "plaintext"],
     group: "shell",
   },
   (g) => {

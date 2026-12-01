@@ -66,7 +66,7 @@ export function matchWordChecks(
       if (wsPos < 0) wsPos = skipHSpace(src, end);
       p = wsPos;
     }
-    if (p >= n || !hasMask(chk.guard, src.charCodeAt(p))) continue;
+    if (p < n ? !hasMask(chk.guard, src.charCodeAt(p)) : !hasMask(chk.guard, 10)) continue;
     if (
       chk.skipTable >= 0 &&
       cm.tables[chk.skipTable]!.lookupSpan(src, pos, end) !== TokenKind.Plain

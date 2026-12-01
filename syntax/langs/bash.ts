@@ -267,9 +267,9 @@ function buildBashSpec(opts: {
                 .emit("num"),
               p.notLook(p.char(cs.identCont.union("./-:"))),
             ),
-            { prevIn: cs.of(" \t=("), trans: toArg },
+            { prevIn: cs.of(" \t=(&"), trans: toArg },
           ),
-          ident({ start: cs.digit, cont: cs.digit.union("."), prevIn: cs.of(" \t=(") }),
+          ident({ start: cs.digit, cont: cs.digit.union("."), prevIn: cs.of(" \t=(&") }),
         );
 
         const bashVarAssignLook = p.choice(

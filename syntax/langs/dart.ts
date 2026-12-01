@@ -8,9 +8,10 @@ export default codeLang({
   extensions: ["dart"],
   words: {
     keywords:
-      "assert async await break case catch class const continue default do else enum extends final finally for if import in is new rethrow return static super switch this throw try var void while with yield",
+      "assert await break case catch class const continue default do else enum extends final finally for if import in is new rethrow return static super switch this throw try var void while with yield",
     softKeywords:
-      "abstract as base covariant deferred export extension external factory get hide implements interface late library mixin on operator part required sealed set show sync typedef when",
+      "abstract as async base covariant deferred export extension external factory get hide implements interface late library mixin on operator part required sealed set show sync typedef when",
+    softKeywordKeepBefore: "(",
     types:
       "bool double int num String Object List Map Set Future Stream Iterable dynamic Never",
     constants: "true false null",

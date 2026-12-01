@@ -8,7 +8,6 @@ import {
   rule,
   sigil,
   type SigilOpts,
-  string,
   type SyntaxLang,
   type SyntaxLangMeta,
   type SyntaxRule,
@@ -26,6 +25,22 @@ const cssIdent = (opts?: Parameters<typeof ident>[0]): SyntaxRule =>
 
 export const cssPrefixed = (prefix: string, opts?: SigilOpts): SyntaxRule =>
   sigil(prefix, { start: CSS_START, cont: CSS_CONT, ...opts });
+
+export const cssStrEsc: SyntaxRule = rule(
+  p
+    .seq(
+      "\\",
+      p.choice(
+        p.seq(
+          p.span(cs.hex, { min: 1, max: 6 }),
+          p.opt(p.choice("\r\n", p.char(cs.of(" \t\r\n\f")))),
+        ),
+        "\r\n",
+        p.char(cs.any),
+      ),
+    )
+    .emit("esc"),
+);
 
 function cssHashRule(allowHexColor: boolean): SyntaxRule {
   const identBody = p.seq(p.char(CSS_CONT), p.span(CSS_CONT));
@@ -146,9 +161,17 @@ export function stylesheetLang(opts: StylesheetLangOpts): SyntaxLang {
       ...extraHead,
     ];
 
+    const cssDblStr = g.interpString("cssDblStr", {
+      close: '"',
+      extraRules: [cssStrEsc],
+    });
+    const cssSglStr = g.interpString("cssSglStr", {
+      close: "'",
+      extraRules: [cssStrEsc],
+    });
     const defaultStrings: readonly SyntaxRule[] = [
-      string('"', { escape: "backslash" }),
-      string("'", { escape: "backslash" }),
+      lit('"', "str", { trans: g.push(cssDblStr) }),
+      lit("'", "str", { trans: g.push(cssSglStr) }),
     ];
 
     const stringRules = strings

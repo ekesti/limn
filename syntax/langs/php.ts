@@ -28,9 +28,16 @@ const phpLang: SyntaxLang = codeLang({
         sigilIdent("$", { emit: "var" }),
       );
 
+    const afterArrow = g.afterDot({
+      name: "afterArrow",
+      start: ctx.start,
+      cont: ctx.cont,
+    });
+
     return [
       bracketAttr(g, ctx, ["#["]),
       lit(["<?php", "<?=", "?>"], "kwd"),
+      lit(["?->", "->"], "oper", { trans: g.push(afterArrow) }),
       // PHP 7.3+ flexible nowdoc (<<<'NOW' ... NOW) and interpolated heredoc (<<<EOT / <<<"EOT" ... EOT)
       rule(
         p.heredoc({
@@ -65,6 +72,7 @@ const phpLang: SyntaxLang = codeLang({
     types: "bool float int iterable mixed never object string void self parent",
     constants: "true false null TRUE FALSE NULL",
     typeAfter: "class interface trait enum extends implements new instanceof",
+    funcAfter: "function",
   },
   comments: { line: ["//", "#"], block: ["/*", "*/"] },
   strings: [

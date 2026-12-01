@@ -490,5 +490,25 @@
       { "start": 103, "end": 105, "kind": "punct" },
       { "start": 105, "end": 106, "kind": "plain" }
     ]
+  },
+  {
+    "name": "sql-multiline-select-soft",
+    "lang": "sql",
+    "src": "SELECT\n  type,\n  window,\n  schema\nFROM t\nWHERE type = 'a'",
+    "tokens": [
+      { "start": 0, "end": 6, "kind": "kwd" },
+      { "start": 6, "end": 13, "kind": "plain" },
+      { "start": 13, "end": 14, "kind": "punct" },
+      { "start": 14, "end": 23, "kind": "plain" },
+      { "start": 23, "end": 24, "kind": "punct" },
+      { "start": 24, "end": 34, "kind": "plain" },
+      { "start": 34, "end": 38, "kind": "kwd" },
+      { "start": 38, "end": 41, "kind": "plain" },
+      { "start": 41, "end": 46, "kind": "kwd" },
+      { "start": 46, "end": 52, "kind": "plain" },
+      { "start": 52, "end": 53, "kind": "oper" },
+      { "start": 53, "end": 54, "kind": "plain" },
+      { "start": 54, "end": 57, "kind": "str" }
+    ]
   }
 ]

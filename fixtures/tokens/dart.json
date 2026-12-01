@@ -109,5 +109,31 @@
       { "start": 75, "end": 77, "kind": "punct" },
       { "start": 77, "end": 78, "kind": "plain" }
     ]
+  },
+  {
+    "name": "dart-soft-async-ops-eof",
+    "lang": "dart",
+    "src": "final x = get * 2; final y = async[0]; return get",
+    "tokens": [
+      { "start": 0, "end": 5, "kind": "kwd" },
+      { "start": 5, "end": 8, "kind": "plain" },
+      { "start": 8, "end": 9, "kind": "oper" },
+      { "start": 9, "end": 14, "kind": "plain" },
+      { "start": 14, "end": 15, "kind": "oper" },
+      { "start": 15, "end": 16, "kind": "plain" },
+      { "start": 16, "end": 17, "kind": "num" },
+      { "start": 17, "end": 18, "kind": "punct" },
+      { "start": 18, "end": 19, "kind": "plain" },
+      { "start": 19, "end": 24, "kind": "kwd" },
+      { "start": 24, "end": 27, "kind": "plain" },
+      { "start": 27, "end": 28, "kind": "oper" },
+      { "start": 28, "end": 34, "kind": "plain" },
+      { "start": 34, "end": 35, "kind": "punct" },
+      { "start": 35, "end": 36, "kind": "num" },
+      { "start": 36, "end": 38, "kind": "punct" },
+      { "start": 38, "end": 39, "kind": "plain" },
+      { "start": 39, "end": 45, "kind": "kwd" },
+      { "start": 45, "end": 49, "kind": "plain" }
+    ]
   }
 ]

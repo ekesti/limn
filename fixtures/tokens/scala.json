@@ -96,5 +96,36 @@
       { "start": 43, "end": 45, "kind": "punct" },
       { "start": 45, "end": 46, "kind": "plain" }
     ]
+  },
+  {
+    "name": "scala-soft-ops-call-eof",
+    "lang": "scala",
+    "src": "val x = open * 2; val y = using[0]; open(1); return open",
+    "tokens": [
+      { "start": 0, "end": 3, "kind": "kwd" },
+      { "start": 3, "end": 6, "kind": "plain" },
+      { "start": 6, "end": 7, "kind": "oper" },
+      { "start": 7, "end": 13, "kind": "plain" },
+      { "start": 13, "end": 14, "kind": "oper" },
+      { "start": 14, "end": 15, "kind": "plain" },
+      { "start": 15, "end": 16, "kind": "num" },
+      { "start": 16, "end": 17, "kind": "punct" },
+      { "start": 17, "end": 18, "kind": "plain" },
+      { "start": 18, "end": 21, "kind": "kwd" },
+      { "start": 21, "end": 24, "kind": "plain" },
+      { "start": 24, "end": 25, "kind": "oper" },
+      { "start": 25, "end": 31, "kind": "plain" },
+      { "start": 31, "end": 32, "kind": "punct" },
+      { "start": 32, "end": 33, "kind": "num" },
+      { "start": 33, "end": 35, "kind": "punct" },
+      { "start": 35, "end": 36, "kind": "plain" },
+      { "start": 36, "end": 40, "kind": "func" },
+      { "start": 40, "end": 41, "kind": "punct" },
+      { "start": 41, "end": 42, "kind": "num" },
+      { "start": 42, "end": 44, "kind": "punct" },
+      { "start": 44, "end": 45, "kind": "plain" },
+      { "start": 45, "end": 51, "kind": "kwd" },
+      { "start": 51, "end": 56, "kind": "plain" }
+    ]
   }
 ]

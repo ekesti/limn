@@ -54,7 +54,11 @@ pub(super) fn eval_word_check(
     } else {
         super::skip_hspace(src, end)
     };
-    if p >= src.len() || !has_bit(&chk.guard, src[p]) {
+    if p < src.len() {
+        if !has_bit(&chk.guard, src[p]) {
+            return None;
+        }
+    } else if !has_bit(&chk.guard, b'\n') {
         return None;
     }
     let pat_end = run_pat(src_str, p, src.len(), chk.pat_off, cm, None, ps, 0)?;

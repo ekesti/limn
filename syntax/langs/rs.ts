@@ -15,6 +15,7 @@ export default codeLang({
   aliases: ["rust"],
   group: "systems",
   extensions: ["rs"],
+  afterDotKeywords: "await",
   dotLeadingNumber: false,
   rules: (g, ctx) => [
     bracketAttr(g, ctx, ["#[", "#!["]),

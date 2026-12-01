@@ -947,5 +947,36 @@
       { "start": 28, "end": 32, "kind": "num" },
       { "start": 32, "end": 33, "kind": "plain" }
     ]
+  },
+  {
+    "name": "yaml-special-floats",
+    "lang": "yaml",
+    "src": "a: .inf\nb: -.inf\nc: +.inf\nd: .nan\ne: .inf_str",
+    "tokens": [
+      { "start": 0, "end": 1, "kind": "prop" },
+      { "start": 1, "end": 2, "kind": "punct" },
+      { "start": 2, "end": 3, "kind": "plain" },
+      { "start": 3, "end": 7, "kind": "num" },
+      { "start": 7, "end": 8, "kind": "plain" },
+      { "start": 8, "end": 9, "kind": "prop" },
+      { "start": 9, "end": 10, "kind": "punct" },
+      { "start": 10, "end": 11, "kind": "plain" },
+      { "start": 11, "end": 16, "kind": "num" },
+      { "start": 16, "end": 17, "kind": "plain" },
+      { "start": 17, "end": 18, "kind": "prop" },
+      { "start": 18, "end": 19, "kind": "punct" },
+      { "start": 19, "end": 20, "kind": "plain" },
+      { "start": 20, "end": 25, "kind": "num" },
+      { "start": 25, "end": 26, "kind": "plain" },
+      { "start": 26, "end": 27, "kind": "prop" },
+      { "start": 27, "end": 28, "kind": "punct" },
+      { "start": 28, "end": 29, "kind": "plain" },
+      { "start": 29, "end": 33, "kind": "num" },
+      { "start": 33, "end": 34, "kind": "plain" },
+      { "start": 34, "end": 35, "kind": "prop" },
+      { "start": 35, "end": 36, "kind": "punct" },
+      { "start": 36, "end": 37, "kind": "plain" },
+      { "start": 37, "end": 45, "kind": "str" }
+    ]
   }
 ]

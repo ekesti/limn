@@ -193,5 +193,27 @@
       { "start": 62, "end": 63, "kind": "punct" },
       { "start": 63, "end": 64, "kind": "plain" }
     ]
+  },
+  {
+    "name": "scss-hex-escapes",
+    "lang": "scss",
+    "src": "a { content: \"\\2022 #{$x}\"; }",
+    "tokens": [
+      { "start": 0, "end": 2, "kind": "plain" },
+      { "start": 2, "end": 3, "kind": "punct" },
+      { "start": 3, "end": 4, "kind": "plain" },
+      { "start": 4, "end": 11, "kind": "prop" },
+      { "start": 11, "end": 12, "kind": "punct" },
+      { "start": 12, "end": 13, "kind": "plain" },
+      { "start": 13, "end": 14, "kind": "str" },
+      { "start": 14, "end": 20, "kind": "esc" },
+      { "start": 20, "end": 22, "kind": "kwd" },
+      { "start": 22, "end": 24, "kind": "var" },
+      { "start": 24, "end": 25, "kind": "kwd" },
+      { "start": 25, "end": 26, "kind": "str" },
+      { "start": 26, "end": 27, "kind": "punct" },
+      { "start": 27, "end": 28, "kind": "plain" },
+      { "start": 28, "end": 29, "kind": "punct" }
+    ]
   }
 ]

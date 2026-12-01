@@ -20,18 +20,20 @@ interface LangEntry {
 }
 
 const allLangs = langNames();
-const allLangEntries: readonly LangEntry[] = allLangs.map((name) => {
-  const seen = new Set<string>([name]);
-  const aliases: string[] = [];
-  for (const a of reg.lookup(name)?.aliases ?? []) {
-    const low = a.toLowerCase();
-    if (low && !seen.has(low)) {
-      seen.add(low);
-      aliases.push(low);
+const allLangEntries: readonly LangEntry[] = allLangs
+  .filter((name) => name !== "plain")
+  .map((name) => {
+    const seen = new Set<string>([name]);
+    const aliases: string[] = [];
+    for (const a of reg.lookup(name)?.aliases ?? []) {
+      const low = a.toLowerCase();
+      if (low && !seen.has(low)) {
+        seen.add(low);
+        aliases.push(low);
+      }
     }
-  }
-  return { name, aliases };
-});
+    return { name, aliases };
+  });
 const allThemes = themeNames()
   .map((n) => themeByName(n))
   .filter((t): t is Theme => t !== undefined);
@@ -634,6 +636,9 @@ function updateSampleBarActive(): void {
 function loadSample(id: string, save = true): void {
   const sample = SAMPLES.find((s) => s.id === id);
   if (!sample) return;
+  if (save && selectedLang !== "auto" && selectedLang !== sample.lang) {
+    selectedLang = "auto";
+  }
   activeSampleId = sample.id;
   updateSampleBarActive();
   codeInput.value = sample.code;
@@ -666,7 +671,7 @@ function renderLangPopover(query: string): void {
 
   const quickItems: readonly { val: string; label: string; keys: readonly string[] }[] = [
     { val: "auto", label: "Auto detect", keys: ["auto", "detect"] },
-    { val: "plain", label: "plain", keys: ["plain", "text", "txt"] },
+    { val: "plain", label: "plain", keys: ["plain", "text", "txt", "plaintext"] },
   ];
   const visibleQuick = q
     ? quickItems.filter((item) => item.keys.some((k) => k.includes(q)))
@@ -876,6 +881,31 @@ themeList.addEventListener("mouseleave", () => {
   }
 });
 
+function wirePopoverArrows(
+  popover: HTMLElement,
+  search: HTMLInputElement,
+  selector: string,
+): void {
+  popover.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const opts = Array.from(popover.querySelectorAll<HTMLButtonElement>(selector));
+    if (opts.length === 0) return;
+    e.preventDefault();
+    const active = document.activeElement;
+    const idx = active instanceof HTMLButtonElement ? opts.indexOf(active) : -1;
+    if (e.key === "ArrowDown") {
+      opts[(idx + 1) % opts.length]!.focus();
+    } else if (idx <= 0) {
+      search.focus();
+    } else {
+      opts[idx - 1]!.focus();
+    }
+  });
+}
+
+wirePopoverArrows(langPopover, langSearch, ".lang-option");
+wirePopoverArrows(themePopover, themeSearch, ".theme-option");
+
 langSearch.addEventListener("input", () => renderLangPopover(langSearch.value));
 langSearch.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
@@ -1059,6 +1089,25 @@ tokenList.addEventListener("click", (e) => {
   currentTokenRow.classList.add("is-current");
 });
 
+function replaceEditorRange(
+  start: number,
+  end: number,
+  replacement: string,
+  selStart: number,
+  selEnd: number,
+): void {
+  codeInput.setSelectionRange(start, end);
+  if (
+    typeof document.execCommand !== "function" ||
+    !document.execCommand("insertText", false, replacement)
+  ) {
+    codeInput.setRangeText(replacement, start, end, "end");
+    codeInput.dispatchEvent(new Event("input"));
+  }
+  codeInput.setSelectionRange(selStart, selEnd);
+  updateCursor();
+}
+
 codeInput.addEventListener("keydown", (e) => {
   if (hoveredEditorTokIdx !== -1) clearTokenSpot();
   if (e.key === "Escape") {
@@ -1068,15 +1117,43 @@ codeInput.addEventListener("keydown", (e) => {
   }
   if (e.key === "Tab" && !e.ctrlKey && !e.metaKey && !e.altKey) {
     e.preventDefault();
+    const val = codeInput.value;
     const start = codeInput.selectionStart;
     const end = codeInput.selectionEnd;
-    if (
-      typeof document.execCommand !== "function" ||
-      !document.execCommand("insertText", false, "  ")
-    ) {
-      codeInput.setRangeText("  ", start, end, "end");
-      codeInput.dispatchEvent(new Event("input"));
+
+    if (!e.shiftKey && (start === end || !val.slice(start, end).includes("\n"))) {
+      replaceEditorRange(start, end, "  ", start + 2, start + 2);
+      return;
     }
+
+    const lineStart = val.lastIndexOf("\n", Math.max(0, start - 1)) + 1;
+    const blockEnd = end > start && val.charCodeAt(end - 1) === 10 ? end - 1 : end;
+    const nextNl = val.indexOf("\n", blockEnd);
+    const lineEnd = nextNl < 0 ? val.length : nextNl;
+    const lines = val.slice(lineStart, lineEnd).split("\n");
+
+    let firstDelta = 0;
+    let totalDelta = 0;
+    const updated = lines.map((line, idx) => {
+      if (!e.shiftKey) {
+        if (idx === 0) firstDelta = 2;
+        totalDelta += 2;
+        return "  " + line;
+      }
+      let cut = 0;
+      if (line.startsWith("\t")) cut = 1;
+      else if (line.startsWith("  ")) cut = 2;
+      else if (line.startsWith(" ")) cut = 1;
+      if (idx === 0) firstDelta = -cut;
+      totalDelta -= cut;
+      return line.slice(cut);
+    });
+
+    const nextText = updated.join("\n");
+    if (nextText === val.slice(lineStart, lineEnd)) return;
+    const nextSelStart = Math.max(lineStart, start + firstDelta);
+    const nextSelEnd = Math.max(nextSelStart, end + totalDelta);
+    replaceEditorRange(lineStart, lineEnd, nextText, nextSelStart, nextSelEnd);
   }
 });
 

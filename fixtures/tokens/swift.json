@@ -189,5 +189,31 @@
       { "start": 70, "end": 72, "kind": "punct" },
       { "start": 72, "end": 73, "kind": "plain" }
     ]
+  },
+  {
+    "name": "swift-soft-ops-eof",
+    "lang": "swift",
+    "src": "let x = async * 2; let y = open[0]; return open",
+    "tokens": [
+      { "start": 0, "end": 3, "kind": "kwd" },
+      { "start": 3, "end": 6, "kind": "plain" },
+      { "start": 6, "end": 7, "kind": "oper" },
+      { "start": 7, "end": 14, "kind": "plain" },
+      { "start": 14, "end": 15, "kind": "oper" },
+      { "start": 15, "end": 16, "kind": "plain" },
+      { "start": 16, "end": 17, "kind": "num" },
+      { "start": 17, "end": 18, "kind": "punct" },
+      { "start": 18, "end": 19, "kind": "plain" },
+      { "start": 19, "end": 22, "kind": "kwd" },
+      { "start": 22, "end": 25, "kind": "plain" },
+      { "start": 25, "end": 26, "kind": "oper" },
+      { "start": 26, "end": 31, "kind": "plain" },
+      { "start": 31, "end": 32, "kind": "punct" },
+      { "start": 32, "end": 33, "kind": "num" },
+      { "start": 33, "end": 35, "kind": "punct" },
+      { "start": 35, "end": 36, "kind": "plain" },
+      { "start": 36, "end": 42, "kind": "kwd" },
+      { "start": 42, "end": 47, "kind": "plain" }
+    ]
   }
 ]

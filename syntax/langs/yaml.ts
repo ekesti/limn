@@ -96,7 +96,16 @@ const yamlValRule = (notFirst: CharSet, stopExtra: string) =>
       p.notLook(p.char(notFirst)),
       p.choice(
         p.seq(
-          STRICT_NUM.emit("num"),
+          p
+            .choice(
+              STRICT_NUM,
+              p.seq(
+                p.opt(p.char(cs.of("+-"))),
+                ".",
+                p.choice(p.litFold("inf"), p.litFold("nan")),
+              ),
+            )
+            .emit("num"),
           p.choice(
             p.seq(p.span(cs.ws, { min: 1 }), p.look("#")),
             p.seq(

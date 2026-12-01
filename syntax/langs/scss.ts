@@ -1,5 +1,6 @@
 import {
   cssPrefixed,
+  cssStrEsc,
   lineComment,
   lit,
   stylesheetLang,
@@ -20,13 +21,13 @@ const lang: SyntaxLang = stylesheetLang({
       close: '"',
       exprOpener: "#{",
       exprMode: interp,
-      backslashEscapes: true,
+      extraRules: [cssStrEsc],
     });
     const sgl = g.interpString("scssSglStr", {
       close: "'",
       exprOpener: "#{",
       exprMode: interp,
-      backslashEscapes: true,
+      extraRules: [cssStrEsc],
     });
     const strRules = [
       lit('"', "str", { trans: g.push(dbl) }),

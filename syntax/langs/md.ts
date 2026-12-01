@@ -14,7 +14,7 @@ import type { TokenKey } from "../../tools/compiler/ir.ts";
 export default defineLang(
   {
     name: "md",
-    aliases: ["markdown"],
+    aliases: ["markdown", "mdx"],
     group: "docs",
     extensions: ["md", "markdown"],
   },

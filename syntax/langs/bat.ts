@@ -15,14 +15,16 @@ import {
   words,
 } from "../dsl/index.ts";
 
+const batCmdWords =
+  "echo if for else call start set setlocal endlocal goto exit shift rem";
 const batCmds = words({
   foldCase: true,
-  kwd: "echo if for else call start set setlocal endlocal goto exit shift rem",
+  kwd: batCmdWords,
 });
 const batOnOff = words({ foldCase: true, kwd: "on off" });
 const batIfKwds = words({
   foldCase: true,
-  kwd: "not exist defined errorlevel equ neq lss leq gtr geq",
+  kwd: "not exist defined errorlevel equ neq lss leq gtr geq " + batCmdWords,
 });
 const batIn = words({ foldCase: true, kwd: "in" });
 const batDo = words({ foldCase: true, kwd: "do" });
@@ -30,7 +32,7 @@ const batDo = words({ foldCase: true, kwd: "do" });
 export default defineLang(
   {
     name: "bat",
-    aliases: ["cmd", "batch"],
+    aliases: ["cmd", "batch", "dos"],
     group: "shell",
     extensions: ["bat", "cmd"],
   },
@@ -134,7 +136,23 @@ export default defineLang(
       .onNewline(g.to(cmd))
       .rules(
         ...common(g.stay(), g.stay(), g.to(cmd), g.stay()),
-        ident({ table: batIfKwds }),
+        ident({
+          table: batIfKwds,
+          wordTrans: [
+            { word: "echo", trans: g.to(echo) },
+            { word: "if", trans: g.to(ifCond) },
+            { word: "for", trans: g.to(forIn) },
+            { word: "else", trans: g.to(cmd) },
+            { word: "call", trans: g.to(cmd) },
+            { word: "start", trans: g.to(cmd) },
+            { word: "set", trans: g.to(arg) },
+            { word: "setlocal", trans: g.to(arg) },
+            { word: "endlocal", trans: g.to(arg) },
+            { word: "goto", trans: g.to(arg) },
+            { word: "exit", trans: g.to(arg) },
+            { word: "shift", trans: g.to(arg) },
+          ],
+        }),
       );
 
     forIn

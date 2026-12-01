@@ -265,5 +265,24 @@
       { "start": 86, "end": 87, "kind": "punct" },
       { "start": 87, "end": 88, "kind": "plain" }
     ]
+  },
+  {
+    "name": "css-hex-escapes",
+    "lang": "css",
+    "src": "a { content: \"\\2022 \\00a0 \\1f600\"; }",
+    "tokens": [
+      { "start": 0, "end": 2, "kind": "plain" },
+      { "start": 2, "end": 3, "kind": "punct" },
+      { "start": 3, "end": 4, "kind": "plain" },
+      { "start": 4, "end": 11, "kind": "prop" },
+      { "start": 11, "end": 12, "kind": "punct" },
+      { "start": 12, "end": 13, "kind": "plain" },
+      { "start": 13, "end": 14, "kind": "str" },
+      { "start": 14, "end": 32, "kind": "esc" },
+      { "start": 32, "end": 33, "kind": "str" },
+      { "start": 33, "end": 34, "kind": "punct" },
+      { "start": 34, "end": 35, "kind": "plain" },
+      { "start": 35, "end": 36, "kind": "punct" }
+    ]
   }
 ]

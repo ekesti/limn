@@ -57,6 +57,7 @@ export interface CodeStringSpec {
 
 export interface CodeContext {
   readonly root: ModeRef;
+  readonly afterDot?: ModeRef;
   readonly interpExpr?: ModeRef;
   readonly start: CharSet;
   readonly cont: CharSet;
@@ -82,6 +83,7 @@ export interface CodeLangInput extends SyntaxLangMeta {
     readonly checks?: readonly SyntaxWordCheck[];
   };
   readonly afterDot?: "member" | "noSpace" | false;
+  readonly afterDotKeywords?: string;
   readonly dotLeadingNumber?: boolean;
   readonly comments?: {
     readonly line?: string | readonly string[];
@@ -228,7 +230,7 @@ function normalizePrefix(
   return { texts, fold: pObj.fold };
 }
 
-const CODE_SOFT_DEMOTE_CHARS = "=:,;)]}.?+-/%&|!<>";
+const CODE_SOFT_DEMOTE_CHARS = "=:,;)]}.?+-*/^%&|!<>([\r\n";
 
 export function codeLang(spec: CodeLangInput): SyntaxLang {
   const allKwds = [spec.words.keywords, spec.words.softKeywords].filter(Boolean).join(" ") || undefined;
@@ -286,12 +288,18 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       const softChecks: readonly SyntaxWordCheck[] | undefined = hardTable
         ? (() => {
             const keep = new Set((spec.words.softKeywordKeepBefore ?? "").split(""));
-            const chars = [...CODE_SOFT_DEMOTE_CHARS].filter((c) => !keep.has(c)).join("");
+            const keepEol = keep.has("\n");
+            const chars = [...CODE_SOFT_DEMOTE_CHARS]
+              .filter((c) => !keep.has(c) && (!keepEol || (c !== "\r" && c !== "\n")))
+              .join("");
+            const match = keepEol
+              ? p.char(cs.of(chars))
+              : p.choice(p.char(cs.of(chars)), p.atEol());
             return [
               {
                 when: "onTableHit" as const,
                 skipTable: hardTable,
-                match: p.char(cs.of(chars)),
+                match,
                 emit: "plain" as const,
               },
             ];
@@ -319,6 +327,17 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       const afterDotMode = spec.afterDot ?? "member";
       const afterDotPrefixRules: SyntaxRule[] = [
         ...rawValueRules(g.pop()),
+        ...(spec.afterDotKeywords
+          ? [
+              ident({
+                start: startSet,
+                cont: contSet,
+                table: words({ foldCase: spec.words.foldCase, kwd: spec.afterDotKeywords }),
+                requireTableHit: true,
+                trans: g.pop(),
+              }),
+            ]
+          : []),
         ...(spec.dotLeadingNumber === false
           ? [rule(p.span(cs.digit, { min: 1 }).emit("num"), { trans: g.pop() })]
           : []),
@@ -353,9 +372,6 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
               ident({
                 start: startSet,
                 cont: contSet,
-                table: spec.words.keywords
-                  ? words({ foldCase: spec.words.foldCase, kwd: spec.words.keywords })
-                  : undefined,
                 fallback: "func",
                 trans: g.pop(),
               }),
@@ -382,6 +398,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       const deferred: Array<{ mode: ModeBuilder; prefix: readonly SyntaxRule[] }> = [];
       const ctx: CodeContext = {
         root,
+        afterDot,
         interpExpr: interpExprMode,
         start: startSet,
         cont: contSet,

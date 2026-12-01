@@ -65,7 +65,11 @@ pub fn matchWordChecks(
             ws_opt = sp;
             break :blk sp;
         });
-        if (p >= n or !hasBit(chk.guard, src[p])) continue;
+        if (p < n) {
+            if (!hasBit(chk.guard, src[p])) continue;
+        } else if (!hasBit(chk.guard, '\n')) {
+            continue;
+        }
         if (chk.skip_table >= 0 and cm.tables[@intCast(chk.skip_table)].lookup(w) != .plain) {
             continue;
         }

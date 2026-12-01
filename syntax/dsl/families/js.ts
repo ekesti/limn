@@ -28,13 +28,16 @@ import {
 import { addJsxModes, JSX_TAG_START } from "./jsx.ts";
 
 const JS_HARD_KEYWORDS =
-  "async await break case catch class const continue debugger default delete do else enum export extends finally for function if import in instanceof let new return static super switch this throw try typeof var while with yield";
-const JS_SOFT_KEYWORDS = "as from get of set";
+  "await break case catch class const continue debugger default delete do else enum export extends finally for function if import in instanceof let new return static super switch this throw try typeof var while with yield";
+const JS_SOFT_PREFIX_KEYWORDS = "as async";
+const JS_SOFT_IDENT_KEYWORDS = "from get of set";
 const TS_HARD_KEYWORDS =
   JS_HARD_KEYWORDS + " implements interface private protected public";
-const TS_SOFT_KEYWORDS =
-  JS_SOFT_KEYWORDS +
-  " abstract accessor asserts declare infer is keyof module namespace override readonly satisfies type using";
+const TS_SOFT_PREFIX_KEYWORDS =
+  JS_SOFT_PREFIX_KEYWORDS + " asserts infer is keyof readonly satisfies";
+const TS_SOFT_IDENT_KEYWORDS =
+  JS_SOFT_IDENT_KEYWORDS +
+  " abstract accessor declare module namespace override type using";
 const TS_TYPES =
   "any bigint boolean never number object string symbol unknown void";
 const JS_CONSTS = "true false null undefined NaN Infinity";
@@ -43,8 +46,19 @@ const JS_OBJ_HARD = words({
   const: JS_CONSTS,
 });
 const CONST_ENUM_TABLE = words({ kwd: "enum" });
-const jsSoftDemotePat = p.char(cs.of("=:,;)]}.?+-/%&|!>\r\n"));
-const jsObjSoftDemotePat = p.char(cs.of("=:,;)]}.?+-/%&|!(<>\r\n"));
+const IMPORT_TYPE_TABLE = words({ kwd: "type" });
+const jsSoftPrefixDemotePat = p.choice(
+  p.char(cs.of("=:,;)]}.?+-/^%&|!>\r\n")),
+  p.atEol(),
+);
+const jsSoftIdentDemotePat = p.choice(
+  p.char(cs.of("=:,;)]}.?+-*/^%&|!<>([\r\n")),
+  p.atEol(),
+);
+const jsObjSoftDemotePat = p.choice(
+  p.char(cs.of("=:,;)]}.?+-/^%&|!<>([\r\n")),
+  p.atEol(),
+);
 
 const JS_TYPE_INTRO = [
   "class",
@@ -111,14 +125,20 @@ export interface JSLangOpts {
 export function jsLang(opts: JSLangOpts): SyntaxLang {
   const { name, aliases, extensions, typed, jsx } = opts;
   const hardKwds = typed ? TS_HARD_KEYWORDS : JS_HARD_KEYWORDS + " void";
-  const softKwds = typed ? TS_SOFT_KEYWORDS : JS_SOFT_KEYWORDS;
+  const softPrefixKwds = typed ? TS_SOFT_PREFIX_KEYWORDS : JS_SOFT_PREFIX_KEYWORDS;
+  const softIdentKwds = typed ? TS_SOFT_IDENT_KEYWORDS : JS_SOFT_IDENT_KEYWORDS;
   const hardTable = words({
     kwd: hardKwds,
     type: typed ? TS_TYPES : undefined,
     const: JS_CONSTS,
   });
+  const hardAndPrefixTable = words({
+    kwd: hardKwds + " " + softPrefixKwds,
+    type: typed ? TS_TYPES : undefined,
+    const: JS_CONSTS,
+  });
   const mainTable = words({
-    kwd: hardKwds + " " + softKwds,
+    kwd: hardKwds + " " + softPrefixKwds + " " + softIdentKwds,
     type: typed ? TS_TYPES : undefined,
     const: JS_CONSTS,
   });
@@ -169,6 +189,41 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
           trans: g.pop(),
         }),
       );
+
+      const funcExpect = g.expect(
+        "funcExpect",
+        ...comments,
+        lit("*", "oper"),
+        ident({
+          start: JS_START,
+          cont: JS_CONT,
+          fallback: "func",
+          trans: g.pop(),
+        }),
+      );
+
+      const importExportExpect = typed
+        ? g.expect(
+            "importExportExpect",
+            ...comments,
+            ident({
+              start: JS_START,
+              cont: JS_CONT,
+              table: IMPORT_TYPE_TABLE,
+              requireTableHit: true,
+              trans: g.to(typeName),
+            }),
+          )
+        : undefined;
+
+      const condHead = g.mode("condHead");
+      condHead
+        .skipSpaces()
+        .onDefault(g.popReconsume())
+        .rules(
+          ...comments,
+          lit("(", "punct", { trans: g.to(modeOf("expr")) }),
+        );
 
       const switchHead = g.mode("switchHead");
       switchHead
@@ -305,6 +360,17 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
         const typeIntro = typed ? TS_TYPE_INTRO : JS_TYPE_INTRO;
         const wordTrans: SyntaxWordTrans[] = [
           { word: "switch", trans: g.push(switchHead) },
+          { word: "function", trans: g.push(funcExpect, { returnTo: valTarget }) },
+          ...(importExportExpect
+            ? ["import", "export"].map((word) => ({
+                word,
+                trans: g.push(importExportExpect, { returnTo: exprTarget }),
+              }))
+            : []),
+          ...["if", "while", "for", "with"].map((word) => ({
+            word,
+            trans: g.push(condHead, { returnTo: exprTarget }),
+          })),
           ...["const", "let", "var"].map((word) => ({
             word,
             trans: g.push(varExpect, { returnTo: valTarget }),
@@ -331,7 +397,13 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
             : [
                 {
                   when: "onTableHit" as const,
-                  match: jsSoftDemotePat,
+                  match: jsSoftIdentDemotePat,
+                  emit: "plain" as const,
+                  skipTable: hardAndPrefixTable,
+                },
+                {
+                  when: "onTableHit" as const,
+                  match: jsSoftPrefixDemotePat,
                   emit: "plain" as const,
                   skipTable: hardTable,
                 },
