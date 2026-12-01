@@ -75,14 +75,8 @@ export default codeLang({
     { quote: "'", escape: "backslash" },
   ],
   numberSuffix: p.choice(
-    "ul",
-    "uL",
-    "Ul",
-    "UL",
-    "lu",
-    "lU",
-    "Lu",
-    "LU",
+    p.litFold("ul"),
+    p.litFold("lu"),
     p.char(cs.of("uUlLfFdDmM")),
   ),
 });

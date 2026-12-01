@@ -172,47 +172,49 @@ function buildBashSpec(opts: {
             toArg ? { trans: toArg } : undefined,
           ),
           ...bashDollarRules(makeMode, "makeDollar", toArg),
-          ...([true, false] as const).flatMap((stripTabs) => {
-            const open = stripTabs ? "<<-" : "<<";
-            const strip = stripTabs ? ("tab" as const) : undefined;
-            const restOfLine = p.span(cs.not("\n")).embed("bash-args");
-            const delimWord = p.span(cs.not(" \t\n\r'\"\\;|&<>()"), {
-              min: 1,
-              max: 32,
-            });
-            return [
-              rule(
-                p.heredoc({
-                  open,
-                  openKind: "oper",
-                  strip,
-                  delim: (cap) =>
-                    p.choice(
-                      p.seq("'", p.look(p.char(cs.identStart)), cap(delimWord), "'"),
-                      p.seq('"', p.look(p.char(cs.identStart)), cap(delimWord), '"'),
-                      p.seq("\\", p.look(p.char(cs.identStart)), cap(delimWord)),
-                    ),
-                  delimKind: "kwd",
-                  restOfLine,
-                  bodyKind: "str",
-                }),
-                { trans: g.to(cmd) },
-              ),
-              rule(
-                p.heredoc({
-                  open,
-                  openKind: "oper",
-                  strip,
-                  delim: (cap) => p.seq(p.look(p.char(cs.identStart)), cap(delimWord)),
-                  delimKind: "kwd",
-                  restOfLine,
-                  bodyKind: "str",
-                  bodyEmbed: makeMode ? undefined : "bash-heredoc",
-                }),
-                { trans: g.to(cmd) },
-              ),
-            ];
-          }),
+          ...(makeMode
+            ? []
+            : ([true, false] as const).flatMap((stripTabs) => {
+                const open = stripTabs ? "<<-" : "<<";
+                const strip = stripTabs ? ("tab" as const) : undefined;
+                const restOfLine = p.span(cs.not("\n")).embed("bash-args");
+                const delimWord = p.span(cs.not(" \t\n\r'\"\\;|&<>()"), {
+                  min: 1,
+                  max: 32,
+                });
+                return [
+                  rule(
+                    p.heredoc({
+                      open,
+                      openKind: "oper",
+                      strip,
+                      delim: (cap) =>
+                        p.choice(
+                          p.seq("'", p.look(p.char(cs.identStart)), cap(delimWord), "'"),
+                          p.seq('"', p.look(p.char(cs.identStart)), cap(delimWord), '"'),
+                          p.seq("\\", p.look(p.char(cs.identStart)), cap(delimWord)),
+                        ),
+                      delimKind: "kwd",
+                      restOfLine,
+                      bodyKind: "str",
+                    }),
+                    { trans: g.to(cmd) },
+                  ),
+                  rule(
+                    p.heredoc({
+                      open,
+                      openKind: "oper",
+                      strip,
+                      delim: (cap) => p.seq(p.look(p.char(cs.identStart)), cap(delimWord)),
+                      delimKind: "kwd",
+                      restOfLine,
+                      bodyKind: "str",
+                      bodyEmbed: "bash-heredoc",
+                    }),
+                    { trans: g.to(cmd) },
+                  ),
+                ];
+              })),
           ...(makeMode && isCmd
             ? [rule(p.span(cs.of("@-+"), { min: 1 }).emit("oper"), { atLineStart: true })]
             : []),

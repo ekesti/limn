@@ -9,6 +9,8 @@ import {
   nextRune,
   number,
   p,
+  type PatInput,
+  type Pattern,
   rule,
   sigilHyphen,
   string,
@@ -37,7 +39,12 @@ const typstKwds = [
 ] as const;
 const typstConsts = ["true", "false", "none", "auto"] as const;
 
+const typstKwdTable = words({ kwd: typstKwds });
+const typstConstTable = words({ const: typstConsts });
 const typstTable = words({ kwd: typstKwds, const: typstConsts });
+
+const hashWord = (key: (pat: PatInput) => Pattern) =>
+  p.seq("#", key(p.seq(p.char(cs.identStart), p.span(cs.hyphenIdent))));
 
 export default defineLang(
   {
@@ -84,20 +91,16 @@ export default defineLang(
         string("`", { multiline: true, escape: "none" }),
         lit("$", "kwd", { trans: g.push(math) }),
         sigilHyphen("@", { emit: "var" }),
-        rule(
-          p
-            .seq("#", p.choice(...typstKwds), p.notLook(p.char(cs.hyphenIdent)))
-            .emit("kwd"),
-          topLevel ? { trans: g.to(stmtCode) } : undefined,
-        ),
-        rule(
-          p
-            .seq("#", p.choice(...typstConsts), p.notLook(p.char(cs.hyphenIdent)))
-            .emit("const"),
-        ),
+        ...(topLevel
+          ? [
+              rule(p.classifySpan(hashWord, typstKwdTable, "plain", { requireHit: true }), {
+                trans: g.to(stmtCode),
+              }),
+              rule(p.classifySpan(hashWord, typstConstTable, "plain", { requireHit: true })),
+            ]
+          : [rule(p.classifySpan(hashWord, typstTable, "plain", { requireHit: true }))]),
         sigilHyphen("#", {
           emit: "func",
-          table: typstTable,
           trans: g.push(afterHash),
         }),
         lit("#", "kwd", { trans: g.push(afterHash) }),
