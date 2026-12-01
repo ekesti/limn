@@ -5,6 +5,7 @@ import {
   hyphenIdent,
   lineComment,
   lit,
+  nextRune,
   number,
   p,
   rule,
@@ -80,7 +81,6 @@ export default defineLang(
         ),
         string("`", { triple: true, multiline: true, escape: "none" }),
         string("`", { multiline: true, escape: "none" }),
-        string('"', { multiline: true, escape: "backslash" }),
         lit("$", "kwd", { trans: g.push(math) }),
         sigilHyphen("@", { emit: "var" }),
         rule(
@@ -104,6 +104,7 @@ export default defineLang(
 
     const codeShared = [
       ...shared(false),
+      string('"', { multiline: true, escape: "backslash" }),
       lit(["(", "{"], "punct", { trans: g.push(code) }),
       lit("[", "punct", { trans: g.push(markupArg) }),
       lit([")", "}", "]"], "punct", { trans: g.pop(markup) }),
@@ -146,6 +147,7 @@ export default defineLang(
     ] as const;
 
     markup.skipSpaces().rules(
+      nextRune("\\", "esc"),
       ...shared(true),
       ...markupEmphasis,
       lit(["(", "{", "["], undefined, { trans: g.push(markupNested) }),
@@ -154,6 +156,7 @@ export default defineLang(
     );
 
     markupNested.skipSpaces().rules(
+      nextRune("\\", "esc"),
       ...shared(false),
       ...markupEmphasis,
       lit(["(", "{", "["], undefined, { trans: g.push(markupNested) }),
@@ -162,6 +165,7 @@ export default defineLang(
     );
 
     markupArg.skipSpaces().rules(
+      nextRune("\\", "esc"),
       ...shared(false),
       ...markupEmphasis,
       lit(["(", "{", "["], undefined, { trans: g.push(markupNested) }),

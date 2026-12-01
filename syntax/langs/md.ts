@@ -175,6 +175,7 @@ export default defineLang(
               p.lit("(").emit("punct"),
               p.choice(
                 p.balanced("(", ")", {
+                  skip: p.seq("\\", p.char(cs.not("\n"))),
                   stop: cs.of("\n"),
                   body: { emit: "str" },
                   closeKind: "punct",

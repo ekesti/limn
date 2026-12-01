@@ -116,5 +116,17 @@
       { "start": 65, "end": 66, "kind": "punct" },
       { "start": 66, "end": 68, "kind": "plain" }
     ]
+  },
+  {
+    "name": "md-link-escaped-paren",
+    "lang": "md",
+    "src": "[a](https://example.com/foo\\)bar) ok\n",
+    "tokens": [
+      { "start": 0, "end": 3, "kind": "func" },
+      { "start": 3, "end": 4, "kind": "punct" },
+      { "start": 4, "end": 32, "kind": "str" },
+      { "start": 32, "end": 33, "kind": "punct" },
+      { "start": 33, "end": 37, "kind": "plain" }
+    ]
   }
 ]

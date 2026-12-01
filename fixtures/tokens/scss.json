@@ -81,5 +81,48 @@
       { "start": 84, "end": 85, "kind": "punct" },
       { "start": 85, "end": 86, "kind": "plain" }
     ]
+  },
+  {
+    "name": "scss-url-and-str-interp",
+    "lang": "scss",
+    "src": "$name: \"home\";\n.bg { background: url(https://example.com/a.png); content: \"icon-#{$name}\"; color: #fff; }\n",
+    "tokens": [
+      { "start": 0, "end": 5, "kind": "var" },
+      { "start": 5, "end": 6, "kind": "punct" },
+      { "start": 6, "end": 7, "kind": "plain" },
+      { "start": 7, "end": 13, "kind": "str" },
+      { "start": 13, "end": 14, "kind": "punct" },
+      { "start": 14, "end": 15, "kind": "plain" },
+      { "start": 15, "end": 18, "kind": "type" },
+      { "start": 18, "end": 19, "kind": "plain" },
+      { "start": 19, "end": 20, "kind": "punct" },
+      { "start": 20, "end": 21, "kind": "plain" },
+      { "start": 21, "end": 31, "kind": "prop" },
+      { "start": 31, "end": 32, "kind": "punct" },
+      { "start": 32, "end": 33, "kind": "plain" },
+      { "start": 33, "end": 36, "kind": "func" },
+      { "start": 36, "end": 37, "kind": "punct" },
+      { "start": 37, "end": 62, "kind": "str" },
+      { "start": 62, "end": 64, "kind": "punct" },
+      { "start": 64, "end": 65, "kind": "plain" },
+      { "start": 65, "end": 72, "kind": "prop" },
+      { "start": 72, "end": 73, "kind": "punct" },
+      { "start": 73, "end": 74, "kind": "plain" },
+      { "start": 74, "end": 80, "kind": "str" },
+      { "start": 80, "end": 82, "kind": "kwd" },
+      { "start": 82, "end": 87, "kind": "var" },
+      { "start": 87, "end": 88, "kind": "kwd" },
+      { "start": 88, "end": 89, "kind": "str" },
+      { "start": 89, "end": 90, "kind": "punct" },
+      { "start": 90, "end": 91, "kind": "plain" },
+      { "start": 91, "end": 96, "kind": "prop" },
+      { "start": 96, "end": 97, "kind": "punct" },
+      { "start": 97, "end": 98, "kind": "plain" },
+      { "start": 98, "end": 102, "kind": "num" },
+      { "start": 102, "end": 103, "kind": "punct" },
+      { "start": 103, "end": 104, "kind": "plain" },
+      { "start": 104, "end": 105, "kind": "punct" },
+      { "start": 105, "end": 106, "kind": "plain" }
+    ]
   }
 ]

@@ -61,12 +61,36 @@ export function stylesheetLang(
     (g) => {
       const root = g.mode("root");
       const block = g.mode("block");
+      const scssInterp = isScss ? g.mode("scssInterp") : undefined;
+      const scssDblStr = isScss
+        ? g.interpString("scssDblStr", {
+            close: '"',
+            exprOpener: "#{",
+            exprMode: scssInterp,
+            backslashEscapes: true,
+          })
+        : undefined;
+      const scssSglStr = isScss
+        ? g.interpString("scssSglStr", {
+            close: "'",
+            exprOpener: "#{",
+            exprMode: scssInterp,
+            backslashEscapes: true,
+          })
+        : undefined;
 
       const sharedHead: SyntaxRule[] = [
         blockComment("/*", "*/", { words: false }),
         ...(isScss ? [lineComment("//", { words: false })] : []),
-        string('"', { escape: "backslash" }),
-        string("'", { escape: "backslash" }),
+        ...(isScss && scssDblStr && scssSglStr
+          ? [
+              lit('"', "str", { trans: g.push(scssDblStr) }),
+              lit("'", "str", { trans: g.push(scssSglStr) }),
+            ]
+          : [
+              string('"', { escape: "backslash" }),
+              string("'", { escape: "backslash" }),
+            ]),
         prefixCss("@", { emit: "kwd" }),
         ...(isScss ? [prefixCss("$", { emit: "var" })] : []),
       ];
@@ -77,6 +101,18 @@ export function stylesheetLang(
           p.seq(customPropName.emit("prop"), p.look(":")),
           customPropName.emit("var"),
         ),
+      );
+
+      const cssUnquotedUrl = rule(
+        p.seq(
+          p.litFold("url").emit("func"),
+          p.lit("(").emit("punct"),
+          p.span(cs.ws),
+          p.notLook(p.char(cs.of("\"'"))),
+          p.span(cs.not(")\n\r"), { min: 1 }).emit("str", { trimRight: true }),
+          p.opt(p.lit(")").emit("punct")),
+        ),
+        { prevNot: cs.hyphenIdent },
       );
 
       const cssFuncCall = rule(
@@ -128,6 +164,7 @@ export function stylesheetLang(
         prefixCss("::", { emit: "kwd" }),
         prefixCss(":", { emit: "kwd" }),
         ...sharedTail,
+        cssUnquotedUrl,
         cssFuncCall,
         cssIdent({
           table: CSS_CONSTS,
@@ -153,6 +190,7 @@ export function stylesheetLang(
           ),
         ),
         ...sharedTail,
+        cssUnquotedUrl,
         cssFuncCall,
         cssIdent({
           table: CSS_CONSTS,
@@ -169,6 +207,18 @@ export function stylesheetLang(
           ],
         }),
       );
+
+      if (scssInterp) {
+        scssInterp.skipSpaces().rules(
+          lit("}", "kwd", { trans: g.pop() }),
+          ...sharedHead,
+          cssHashRule(true),
+          ...sharedTail,
+          cssUnquotedUrl,
+          cssFuncCall,
+          cssIdent({ table: CSS_CONSTS }),
+        );
+      }
     },
   );
 }

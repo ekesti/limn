@@ -53,7 +53,6 @@ export default defineLang(
         "oper",
       ),
       string('"', { escape: "backslash" }),
-      string("'", { escape: "backslash" }),
       rule(
         p
           .seq(

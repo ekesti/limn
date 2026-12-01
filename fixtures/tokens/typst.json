@@ -118,5 +118,33 @@
       { "start": 22, "end": 23, "kind": "punct" },
       { "start": 23, "end": 24, "kind": "plain" }
     ]
+  },
+  {
+    "name": "typst-markup-quotes-and-escapes",
+    "lang": "typst",
+    "src": "A 5\" display with \\$100 price and $x + 1$.\n#let s = \"real \\\"str\\\"\"\n",
+    "tokens": [
+      { "start": 0, "end": 18, "kind": "plain" },
+      { "start": 18, "end": 20, "kind": "esc" },
+      { "start": 20, "end": 34, "kind": "plain" },
+      { "start": 34, "end": 35, "kind": "kwd" },
+      { "start": 35, "end": 36, "kind": "var" },
+      { "start": 36, "end": 37, "kind": "plain" },
+      { "start": 37, "end": 38, "kind": "oper" },
+      { "start": 38, "end": 39, "kind": "plain" },
+      { "start": 39, "end": 40, "kind": "num" },
+      { "start": 40, "end": 41, "kind": "kwd" },
+      { "start": 41, "end": 43, "kind": "plain" },
+      { "start": 43, "end": 47, "kind": "kwd" },
+      { "start": 47, "end": 50, "kind": "plain" },
+      { "start": 50, "end": 51, "kind": "oper" },
+      { "start": 51, "end": 52, "kind": "plain" },
+      { "start": 52, "end": 58, "kind": "str" },
+      { "start": 58, "end": 60, "kind": "esc" },
+      { "start": 60, "end": 63, "kind": "str" },
+      { "start": 63, "end": 65, "kind": "esc" },
+      { "start": 65, "end": 66, "kind": "str" },
+      { "start": 66, "end": 67, "kind": "plain" }
+    ]
   }
 ]
