@@ -1,23 +1,22 @@
+import { defineLang } from "../builder.ts";
 import { cs } from "../charset.ts";
+import { regexLiteral, sigilIdent } from "../helpers.ts";
+import { p } from "../pattern.ts";
 import {
   blockComment,
-  defineLang,
   ident,
   lineComment,
   lit,
   type ModeRef,
   number,
-  regexLiteral,
   rule,
-  sigilIdent,
   string,
   type SyntaxLang,
   type SyntaxRule,
   type SyntaxWordTrans,
   type Trans,
   trans,
-} from "../lang.ts";
-import { p } from "../pattern.ts";
+} from "../rules.ts";
 import { words } from "../words.ts";
 import {
   jsAfterIdentPat,

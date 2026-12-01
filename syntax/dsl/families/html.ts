@@ -1,21 +1,19 @@
+import { defineLang, type GrammarBuilder } from "../builder.ts";
 import { cs } from "../charset.ts";
+import { barewordRule, sigil } from "../helpers.ts";
+import { JS_BALANCED_SKIP, p } from "../pattern.ts";
 import {
-  barewordRule,
   blockComment,
-  defineLang,
-  type GrammarBuilder,
   ident,
   lit,
   rule,
-  sigil,
   string,
   type SyntaxLang,
   type SyntaxLangMeta,
   type SyntaxRule,
   type Trans,
   trans,
-} from "../lang.ts";
-import { JS_BALANCED_SKIP, p } from "../pattern.ts";
+} from "../rules.ts";
 
 const MARKUP_NAME_START = cs.alpha.union("_");
 const TAG_CONT = cs.identCont.union("-:.");

@@ -5,7 +5,7 @@ import {
   type SyntaxModeDef,
   type SyntaxRule,
   type Trans,
-} from "../../../syntax/dsl/lang.ts";
+} from "../../../syntax/dsl/rules.ts";
 import { type BodyAction, type Pattern } from "../../../syntax/dsl/pattern.ts";
 import type { WordTable } from "../../../syntax/dsl/words.ts";
 import {

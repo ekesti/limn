@@ -1,15 +1,9 @@
 import { describe, expect, test } from "bun:test";
+import { defineLang } from "../../../syntax/dsl/builder.ts";
 import { cs } from "../../../syntax/dsl/charset.ts";
-import {
-  barewordRule,
-  defineLang,
-  ident,
-  lit,
-  rule,
-  sigil,
-  string,
-} from "../../../syntax/dsl/lang.ts";
+import { barewordRule, sigil } from "../../../syntax/dsl/helpers.ts";
 import { BALANCED_QUOTES, p, STRICT_NUM } from "../../../syntax/dsl/pattern.ts";
+import { ident, lit, rule, string } from "../../../syntax/dsl/rules.ts";
 import { words } from "../../../syntax/dsl/words.ts";
 import { encodeLang } from "../bytecode/encode.ts";
 import { bytesFromRangeMask, VMOp, VMQuotedEsc, VMWordCheckWhen } from "../ir.ts";

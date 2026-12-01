@@ -1,18 +1,16 @@
+import { defineLang, type GrammarBuilder } from "../builder.ts";
 import { cs } from "../charset.ts";
+import { sigil, type SigilOpts } from "../helpers.ts";
+import { p } from "../pattern.ts";
 import {
   blockComment,
-  defineLang,
-  type GrammarBuilder,
   ident,
   lit,
   rule,
-  sigil,
-  type SigilOpts,
   type SyntaxLang,
   type SyntaxLangMeta,
   type SyntaxRule,
-} from "../lang.ts";
-import { p } from "../pattern.ts";
+} from "../rules.ts";
 import { words } from "../words.ts";
 
 const CSS_START = cs.identStart.union("-");

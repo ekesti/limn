@@ -1,5 +1,5 @@
 import { readdirSync } from "node:fs";
-import type { SyntaxLang } from "../../syntax/dsl/lang.ts";
+import type { SyntaxLang } from "../../syntax/dsl/rules.ts";
 import type { LangMeta, LangSpec } from "./ir.ts";
 import { lowerLang } from "./lower/index.ts";
 

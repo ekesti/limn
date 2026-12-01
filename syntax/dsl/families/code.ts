@@ -1,27 +1,6 @@
+import { defineLang, type GrammarBuilder, type ModeBuilder } from "../builder.ts";
 import { type CharSet, cs } from "../charset.ts";
-import {
-  blockComment,
-  CODE_OPER,
-  CODE_PUNCT,
-  defineLang,
-  type EscapeMode,
-  type GrammarBuilder,
-  ident,
-  lineComment,
-  lit,
-  type ModeBuilder,
-  type ModeRef,
-  number,
-  rule,
-  sigilIdent,
-  string,
-  type SyntaxLang,
-  type SyntaxLangMeta,
-  type SyntaxRule,
-  type SyntaxWordCheck,
-  type SyntaxWordTrans,
-  type Trans,
-} from "../lang.ts";
+import { sigilIdent } from "../helpers.ts";
 import {
   blockCommentSkip,
   lineCommentSkip,
@@ -30,6 +9,25 @@ import {
   type Pattern,
   quotedSkip,
 } from "../pattern.ts";
+import {
+  blockComment,
+  CODE_OPER,
+  CODE_PUNCT,
+  type EscapeMode,
+  ident,
+  lineComment,
+  lit,
+  type ModeRef,
+  number,
+  rule,
+  string,
+  type SyntaxLang,
+  type SyntaxLangMeta,
+  type SyntaxRule,
+  type SyntaxWordCheck,
+  type SyntaxWordTrans,
+  type Trans,
+} from "../rules.ts";
 import { words } from "../words.ts";
 
 export type InterpOpen = "${" | "$(" | "#{" | "\\(" | "{";

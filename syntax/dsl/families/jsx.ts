@@ -1,8 +1,9 @@
+import type { GrammarBuilder } from "../builder.ts";
 import { cs } from "../charset.ts";
+import { delimEmbed } from "../helpers.ts";
+import { JS_BALANCED_SKIP } from "../pattern.ts";
 import {
   blockComment,
-  delimEmbed,
-  type GrammarBuilder,
   ident,
   lineComment,
   lit,
@@ -10,8 +11,7 @@ import {
   string,
   type SyntaxRule,
   type Trans,
-} from "../lang.ts";
-import { JS_BALANCED_SKIP } from "../pattern.ts";
+} from "../rules.ts";
 
 export const JSX_TAG_START = cs.alpha.union("_$");
 const JSX_TAG_LOWER = cs.lower.union("_$", cs.nonAscii);

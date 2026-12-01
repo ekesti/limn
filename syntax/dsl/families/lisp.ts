@@ -1,7 +1,8 @@
+import { defineLang } from "../builder.ts";
 import { type CharSet, cs } from "../charset.ts";
+import { p } from "../pattern.ts";
 import {
   blockComment,
-  defineLang,
   ident,
   lineComment,
   lit,
@@ -11,8 +12,7 @@ import {
   type SyntaxLang,
   type SyntaxLangMeta,
   type SyntaxRule,
-} from "../lang.ts";
-import { p } from "../pattern.ts";
+} from "../rules.ts";
 import { words } from "../words.ts";
 
 export interface LispLangInput extends SyntaxLangMeta {

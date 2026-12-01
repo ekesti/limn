@@ -1,22 +1,20 @@
+import { defineLang, type GrammarBuilder, type ModeBuilder } from "../builder.ts";
 import { type CharSet, cs } from "../charset.ts";
+import { regexLiteral } from "../helpers.ts";
 import {
   CODE_OPER,
-  defineLang,
-  type GrammarBuilder,
   ident,
   lineComment,
   lit,
-  type ModeBuilder,
   type ModeRef,
   number,
-  regexLiteral,
   type SyntaxLang,
   type SyntaxLangMeta,
   type SyntaxRule,
   type SyntaxWordCheck,
   type SyntaxWordTrans,
   type Trans,
-} from "../lang.ts";
+} from "../rules.ts";
 import { words } from "../words.ts";
 
 export interface RegexCodeContext {
