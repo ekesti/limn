@@ -262,6 +262,7 @@ See [`tools/detect/README.md`](https://github.com/ekesti/limn/blob/main/tools/de
 
 #### Documentation
 
+- [`docs/integrations.md`](https://github.com/ekesti/limn/blob/main/docs/integrations.md): Framework integrations (`rehype`, `markdown-it`, `marked`, `goldmark`, `ratatui`, `pulldown-cmark`) and React/Vue recipes.
 - [`docs/languages.md`](https://github.com/ekesti/limn/blob/main/docs/languages.md): Supported languages, aliases, Cargo groups, and built-in themes.
 - [`docs/benchmarks.md`](https://github.com/ekesti/limn/blob/main/docs/benchmarks.md): Tokenization throughput, HTML comparison, and reproduction steps.
 - [`docs/vm.md`](https://github.com/ekesti/limn/blob/main/docs/vm.md): Scanner VM instruction set, bytecode format, and adding a language.

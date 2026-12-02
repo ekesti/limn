@@ -1,0 +1,265 @@
+# Framework Integrations
+
+Core `limn` packages stay zero-dependency. Official framework adapters live under [`integrations/`](../integrations) as separate packages and modules so you only pull in the frameworks you use.
+
+## Overview
+
+| Ecosystem | Package / Module | Directory | Target Frameworks |
+| --- | --- | --- | --- |
+| JS / TS | `rehype-limn` | [`integrations/js/rehype-limn`](../integrations/js/rehype-limn) | unified, MDX, Next.js, Astro, react-markdown, Fumadocs |
+| JS / TS | `markdown-it-limn` | [`integrations/js/markdown-it-limn`](../integrations/js/markdown-it-limn) | markdown-it, VitePress, Slidev |
+| JS / TS | `marked-limn` | [`integrations/js/marked-limn`](../integrations/js/marked-limn) | marked, streaming chat UIs |
+| Go | `github.com/ekesti/limn/integrations/go/goldmarklimn` | [`integrations/go/goldmarklimn`](../integrations/go/goldmarklimn) | goldmark |
+| Rust | `limn-ratatui` | [`integrations/rust/limn-ratatui`](../integrations/rust/limn-ratatui) | Ratatui TUI apps |
+| Rust | `limn-pulldown-cmark` | [`integrations/rust/limn-pulldown-cmark`](../integrations/rust/limn-pulldown-cmark) | pulldown-cmark |
+
+## JavaScript / TypeScript
+
+All three JS adapters have zero runtime dependencies and accept `registry` explicitly so bundlers can tree-shake unused languages and omit `limn-hl/detect` unless you pass `detect` or `detectIn`.
+
+### `rehype-limn`
+
+Highlights `<pre><code>` blocks directly inside HAST via `eachToken` with no HTML string serialization or re-parsing.
+
+```ts
+import { detectIn } from "limn-hl/detect";
+import { all } from "limn-hl/lang";
+import { tokyoNight } from "limn-hl/theme";
+import rehypeLimn from "rehype-limn";
+import rehypeStringify from "rehype-stringify";
+import remarkParse from "remark-parse";
+import remarkRehype from "remark-rehype";
+import { unified } from "unified";
+
+const html = String(
+  unified()
+    .use(remarkParse)
+    .use(remarkRehype)
+    .use(rehypeLimn, {
+      registry: all(),
+      theme: tokyoNight,
+      lineNumbers: true,
+      detect: detectIn,
+    })
+    .use(rehypeStringify)
+    .processSync(markdown),
+);
+```
+
+For CSS-class styling instead of inline styles, pass `classes: true` (and optional `classPrefix`) and emit a stylesheet with `css(tokyoNight)` or `cssVars(tokyoNight)` from `limn-hl/render`.
+
+### `markdown-it-limn`
+
+Hooks `markdown-it`'s `highlight` callback synchronously without double `<pre>` wrapping.
+
+```ts
+import { detectIn } from "limn-hl/detect";
+import { all } from "limn-hl/lang";
+import { tokyoNight } from "limn-hl/theme";
+import MarkdownIt from "markdown-it";
+import markdownItLimn from "markdown-it-limn";
+
+const md = new MarkdownIt().use(markdownItLimn, {
+  registry: all(),
+  theme: tokyoNight,
+  detect: detectIn,
+});
+
+const html = md.render(markdown);
+```
+
+### `marked-limn`
+
+Synchronous `marked` v13+ extension suited for streaming Markdown rendering. Pass a subset `Registry` to keep browser bundles small.
+
+```ts
+import { Registry } from "limn-hl";
+import { detectIn } from "limn-hl/detect";
+import { bash, py, ts } from "limn-hl/lang";
+import { githubDark } from "limn-hl/theme";
+import { Marked } from "marked";
+import markedLimn from "marked-limn";
+
+const marked = new Marked(
+  markedLimn({
+    registry: new Registry([ts(), py(), bash()]),
+    theme: githubDark,
+    detect: detectIn,
+  }),
+);
+
+const html = marked.parse(markdown, { async: false });
+```
+
+### React / Vue Recipes
+
+For direct UI components without `dangerouslySetInnerHTML` or `v-html`, stream tokens into elements with `eachToken`.
+
+**React:**
+
+```tsx
+import { eachToken, type Registry, TokenKind } from "limn-hl";
+import type { Theme } from "limn-hl/theme";
+import type { ReactNode } from "react";
+
+export function CodeBlock({
+  code,
+  lang,
+  registry,
+  theme,
+}: {
+  code: string;
+  lang: string;
+  registry: Registry;
+  theme: Theme;
+}) {
+  const nodes: ReactNode[] = [];
+  eachToken(code, registry.lookup(lang), registry, (tok) => {
+    const text = code.slice(tok.start, tok.end);
+    const color = theme.tokens[tok.kind];
+    if (!color && tok.kind !== TokenKind.Comment) {
+      nodes.push(text);
+    } else {
+      nodes.push(
+        <span
+          key={tok.start}
+          style={{
+            color: color || undefined,
+            fontStyle: tok.kind === TokenKind.Comment ? "italic" : undefined,
+          }}
+        >
+          {text}
+        </span>,
+      );
+    }
+  });
+
+  return (
+    <pre style={{ background: theme.bg, color: theme.fg, overflow: "auto" }}>
+      <code>{nodes}</code>
+    </pre>
+  );
+}
+```
+
+**Vue:**
+
+```vue
+<script setup lang="ts">
+import { computed } from "vue";
+import { eachToken, type Registry, TokenKind } from "limn-hl";
+import type { Theme } from "limn-hl/theme";
+
+const props = defineProps<{
+  code: string;
+  lang: string;
+  registry: Registry;
+  theme: Theme;
+}>();
+
+const spans = computed(() => {
+  const out: { text: string; color?: string; italic: boolean }[] = [];
+  eachToken(props.code, props.registry.lookup(props.lang), props.registry, (tok) => {
+    out.push({
+      text: props.code.slice(tok.start, tok.end),
+      color: props.theme.tokens[tok.kind] || undefined,
+      italic: tok.kind === TokenKind.Comment,
+    });
+  });
+  return out;
+});
+</script>
+
+<template>
+  <pre :style="{ background: theme.bg, color: theme.fg, overflow: 'auto' }"><code><span
+    v-for="(s, i) in spans"
+    :key="i"
+    :style="{ color: s.color, fontStyle: s.italic ? 'italic' : undefined }"
+  >{{ s.text }}</span></code></pre>
+</template>
+```
+
+## Go
+
+### `goldmarklimn`
+
+Separate Go module under [`integrations/go/goldmarklimn`](../integrations/go/goldmarklimn) that registers a concurrent-safe `goldmark` fenced code block renderer.
+
+```go
+package main
+
+import (
+	"bytes"
+	"fmt"
+
+	goldmarklimn "github.com/ekesti/limn/integrations/go/goldmarklimn"
+	"github.com/ekesti/limn/render"
+	"github.com/ekesti/limn/theme"
+	"github.com/yuin/goldmark"
+)
+
+func main() {
+	md := goldmark.New(
+		goldmark.WithExtensions(
+			goldmarklimn.New(goldmarklimn.Options{
+				HTML: render.HTMLOptions{
+					Theme:       &theme.TokyoNight,
+					LineNumbers: true,
+				},
+				AutoDetect: true,
+			}),
+		),
+	)
+
+	var out bytes.Buffer
+	_ = md.Convert([]byte("```go\npackage main\nfunc main() {}\n```\n"), &out)
+	fmt.Print(out.String())
+}
+```
+
+Set `Registry`, `HTML` (`Classes`, `ClassPrefix`, `Theme`, `LineNumbers`), or `Priority` on `goldmarklimn.Options` to customize output or restrict loaded languages.
+
+## Rust
+
+### `limn-ratatui`
+
+Streams `limn::each_token` into Ratatui `Text` / `Line` / `Span` values with zero C or Oniguruma dependencies, expanding `\t` to tab stops while keeping non-tab spans zero-copy.
+
+```rust
+use limn_ratatui::limn::{lang, theme};
+use limn_ratatui::{Options, Renderer};
+
+let renderer = Renderer::new(Options {
+    theme: Some(&theme::TOKYO_NIGHT),
+    background: true,
+    ..Default::default()
+});
+
+let src = "fn main() {\n    println!(\"hello\");\n}\n";
+let text = renderer.highlight(lang::all(), src, "rs");
+```
+
+`Renderer` also provides `highlight_owned` (returns `Text<'static>`) and `render` (renders pre-computed tokens), plus `token_style` for custom widgets. Disable default features (`default-features = false`) to select a custom subset of languages from `limn-hl`.
+
+### `limn-pulldown-cmark`
+
+Lazy `pulldown-cmark` event iterator adapter that replaces fenced code blocks with highlighted `Event::Html` while passing all other events (including indented code blocks) through unchanged.
+
+```rust
+use limn_pulldown_cmark::Highlighter;
+use limn_pulldown_cmark::limn::{lang, render::HtmlOptions, theme};
+
+let hl = Highlighter::new(
+    lang::all(),
+    HtmlOptions {
+        theme: Some(&theme::TOKYO_NIGHT),
+        line_numbers: true,
+        ..Default::default()
+    },
+)
+.with_auto_detect(true);
+
+let html = hl.render_html("```rs\nfn main() {}\n```\n");
+```
+
+For custom `pulldown_cmark::Parser` flags or event pipelines, wrap your iterator directly with `hl.events(parser)`.
