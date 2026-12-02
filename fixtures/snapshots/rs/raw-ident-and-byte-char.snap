@@ -1,0 +1,11 @@
+| let c = b'\n'; let r#type = 1;
+  ^^^ kwd
+        ^ oper
+          ^^ str
+            ^^ esc
+              ^ str
+               ^ punct
+                 ^^^ kwd
+                            ^ oper
+                              ^ num
+                               ^ punct

@@ -1,0 +1,27 @@
+| var record = 1;
+  ^^^ kwd
+             ^ oper
+               ^ num
+                ^ punct
+| var string = "a";
+  ^^^ kwd
+             ^ oper
+               ^^^ str
+                  ^ punct
+| public int X { get; set; }
+  ^^^^^^ kwd
+         ^^^ type
+               ^ punct
+                 ^^^ kwd
+                    ^ punct
+                      ^^^ kwd
+                         ^ punct
+                           ^ punct
+| public record struct Foo(int X);
+  ^^^^^^ kwd
+         ^^^^^^ kwd
+                ^^^^^^ kwd
+                       ^^^ type
+                          ^ punct
+                           ^^^ type
+                                ^^ punct

@@ -1,0 +1,23 @@
+| var part = 1;
+  ^^^ kwd
+           ^ oper
+             ^ num
+              ^ punct
+| var show = true;
+  ^^^ kwd
+           ^ oper
+             ^^^^ const
+                 ^ punct
+| if (show && part > 0) {}
+  ^^ kwd
+     ^ punct
+           ^^ oper
+                   ^ oper
+                     ^ num
+                      ^ punct
+                        ^^ punct
+| sealed class Shape {}
+  ^^^^^^ kwd
+         ^^^^^ kwd
+               ^^^^^ type
+                     ^^ punct

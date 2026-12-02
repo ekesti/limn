@@ -1,0 +1,6 @@
+| ptr->size_t; ptr->free();
+     ^^ oper
+             ^ punct
+                  ^^ oper
+                    ^^^^ func
+                        ^^^ punct

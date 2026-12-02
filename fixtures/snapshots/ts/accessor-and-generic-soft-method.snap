@@ -1,0 +1,33 @@
+| interface M { get<T>(k: string): T; set<T>(k: string, v: T): void; }
+  ^^^^^^^^^ kwd
+            ^ type
+              ^ punct
+                ^^^ func
+                   ^ oper
+                     ^ oper
+                      ^ punct
+                        ^ punct
+                          ^^^^^^ type
+                                ^^ punct
+                                    ^ punct
+                                      ^^^ func
+                                         ^ oper
+                                           ^ oper
+                                            ^ punct
+                                              ^ punct
+                                                ^^^^^^ type
+                                                      ^ punct
+                                                         ^ punct
+                                                            ^^ punct
+                                                               ^^^^ type
+                                                                   ^ punct
+                                                                     ^ punct
+| class C { accessor x = 1; }
+  ^^^^^ kwd
+        ^ type
+          ^ punct
+            ^^^^^^^^ kwd
+                       ^ oper
+                         ^ num
+                          ^ punct
+                            ^ punct

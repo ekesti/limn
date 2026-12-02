@@ -1,0 +1,25 @@
+| fn sum<'a, T>(xs: &'a [T]) -> Option<T> { let _ = vec![1]; }
+  ^^ kwd
+     ^^^ func
+        ^ oper
+         ^^ type
+           ^ punct
+              ^ oper
+               ^ punct
+                  ^ punct
+                    ^ oper
+                     ^^ type
+                        ^ punct
+                          ^^ punct
+                             ^^ oper
+                                ^^^^^^ type
+                                      ^ oper
+                                        ^ oper
+                                          ^ punct
+                                            ^^^ kwd
+                                                  ^ oper
+                                                    ^^^^ func
+                                                        ^ punct
+                                                         ^ num
+                                                          ^^ punct
+                                                             ^ punct

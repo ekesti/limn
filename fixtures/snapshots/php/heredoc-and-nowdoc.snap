@@ -1,0 +1,24 @@
+| <?php
+  ^^^^^ kwd
+| $s = <<<EOT
+  ^^ var
+     ^ oper
+       ^^^ oper
+          ^^^ kwd
+| hello $name
+  ^^^^^^ str
+        ^^^^^ var
+             ~ str
+| EOT;
+  ^^^ kwd
+     ^ punct
+| $r = <<<'NOW'
+  ^^ var
+     ^ oper
+       ^^^ oper
+          ^^^^^ kwd
+| $raw
+  ^^^^~ str
+| NOW;
+  ^^^ kwd
+     ^ punct

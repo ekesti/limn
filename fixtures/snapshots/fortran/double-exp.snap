@@ -1,0 +1,10 @@
+| real(8) :: x = 1.0d-5 + 2.5D+3
+  ^^^^ type
+      ^ punct
+       ^ num
+        ^ punct
+          ^^ punct
+               ^ oper
+                 ^^^^^^ num
+                        ^ oper
+                          ^^^^^^ num

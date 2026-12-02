@@ -1,0 +1,18 @@
+| /* /* nested */ */
+  ^^^^^^^^^^^^^^^^^^ cmnt
+| @JvmStatic fun hi(n: Int): String = "val=${n + 1}"
+  ^^^^^^^^^^ var
+             ^^^ kwd
+                 ^^ func
+                   ^ punct
+                     ^ punct
+                       ^^^ type
+                          ^^ punct
+                             ^^^^^^ type
+                                    ^ oper
+                                      ^^^^^ str
+                                           ^^ kwd
+                                               ^ oper
+                                                 ^ num
+                                                  ^ kwd
+                                                   ^ str

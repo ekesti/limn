@@ -1,0 +1,14 @@
+| from . import os
+  ^^^^ kwd
+       ^ punct
+         ^^^^^^ kwd
+| from .sub import mod
+  ^^^^ kwd
+       ^ punct
+            ^^^^^^ kwd
+| re.match(p, s)
+    ^ punct
+     ^^^^^ func
+          ^ punct
+            ^ punct
+               ^ punct

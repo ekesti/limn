@@ -1,0 +1,36 @@
+| const f = <T,>(x: T): T => x;
+  ^^^^^ kwd
+        ^ func
+          ^ oper
+            ^ punct
+             ^ type
+              ^ punct
+               ^ oper
+                ^ punct
+                  ^ punct
+                     ^^ punct
+                          ^^ kwd
+                              ^ punct
+| const g = <T extends Foo>(x: T) => <List<string> /* hi */ title="C:\"/>;
+  ^^^^^ kwd
+        ^ func
+          ^ oper
+            ^ punct
+             ^ type
+               ^^^^^^^ kwd
+                       ^^^ type
+                          ^ oper
+                           ^ punct
+                             ^ punct
+                                ^ punct
+                                  ^^ kwd
+                                     ^ punct
+                                      ^^^^ type
+                                          ^ punct
+                                           ^^^^^^ type
+                                                 ^ punct
+                                                   ^^^^^^^^ cmnt
+                                                            ^^^^^ prop
+                                                                 ^ oper
+                                                                  ^^^^^ str
+                                                                       ^^^ punct

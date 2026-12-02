@@ -1,0 +1,25 @@
+| <script lang="tsx">
+  ^ punct
+   ^^^^^^ kwd
+          ^^^^ prop
+              ^ oper
+               ^^^^^ str
+                    ^ punct
+| export default () => <div class="a">hi</div>;
+  ^^^^^^ kwd
+         ^^^^^^^ kwd
+                 ^^ punct
+                    ^^ kwd
+                       ^ punct
+                        ^^^ var
+                            ^^^^^ prop
+                                 ^ oper
+                                  ^^^ str
+                                     ^ punct
+                                        ^^ punct
+                                          ^^^ var
+                                             ^^ punct
+| </script>
+  ^^ punct
+    ^^^^^^ kwd
+          ^ punct

@@ -1,0 +1,1 @@
+<div>{{ items.filter(x => x > 0

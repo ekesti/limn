@@ -1,0 +1,17 @@
+| set(include string list ON)
+  ^^^ kwd
+     ^ punct
+                          ^^ const
+                            ^ punct
+| add_library(foo STATIC src/set.cpp)
+  ^^^^^^^^^^^ kwd
+             ^ punct
+                  ^^^^^^ const
+                                    ^ punct
+| my_helper(${SRC} $ENV{HOME} 3.20 3.20.1)
+  ^^^^^^^^^ func
+           ^ punct
+            ^^^^^^ var
+                   ^^^^^^^^^^ var
+                              ^^^^ num
+                                         ^ punct

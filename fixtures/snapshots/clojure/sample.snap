@@ -1,0 +1,27 @@
+| ; Clojure sample
+  ^^^^^^^^^^^^^^^^ cmnt
+| (ns demo.core)
+  ^ punct
+   ^^ kwd
+               ^ punct
+| (defn greet [name]
+  ^ punct
+   ^^^^ kwd
+              ^ punct
+                   ^ punct
+|   (let [msg (str "hi " name) tag :ok]
+    ^ punct
+     ^^^ kwd
+         ^ punct
+              ^ punct
+               ^^^ func
+                   ^^^^^ str
+                             ^ punct
+                                   ^^^ const
+                                      ^ punct
+|     (println msg tag true 42)))
+      ^ punct
+       ^^^^^^^ func
+                       ^^^^ const
+                            ^^ num
+                              ^^^ punct

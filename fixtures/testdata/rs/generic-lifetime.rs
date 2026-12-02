@@ -1,0 +1,1 @@
+fn sum<'a, T>(xs: &'a [T]) -> Option<T> { let _ = vec![1]; }

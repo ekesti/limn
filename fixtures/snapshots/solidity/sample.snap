@@ -1,0 +1,27 @@
+| // token
+  ^^^^^^^^ cmnt
+| contract Vault { uint256 public total = 1 ether; function ok() public pure returns (bool) { return true; } }
+  ^^^^^^^^ kwd
+           ^^^^^ type
+                 ^ punct
+                   ^^^^^^^ type
+                           ^^^^^^ kwd
+                                        ^ oper
+                                          ^ num
+                                            ^^^^^ const
+                                                 ^ punct
+                                                   ^^^^^^^^ kwd
+                                                            ^^ func
+                                                              ^^ punct
+                                                                 ^^^^^^ kwd
+                                                                        ^^^^ kwd
+                                                                             ^^^^^^^ kwd
+                                                                                     ^ punct
+                                                                                      ^^^^ type
+                                                                                          ^ punct
+                                                                                            ^ punct
+                                                                                              ^^^^^^ kwd
+                                                                                                     ^^^^ const
+                                                                                                         ^ punct
+                                                                                                           ^ punct
+                                                                                                             ^ punct

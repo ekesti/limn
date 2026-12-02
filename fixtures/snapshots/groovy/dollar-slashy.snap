@@ -1,0 +1,10 @@
+| def s = $/hello $name $$ $/ end/$
+  ^^^ kwd
+        ^ oper
+          ^^^^^^^^ str
+                  ^^^^^ var
+                       ^ str
+                        ^^ esc
+                          ^ str
+                           ^^ esc
+                             ^^^^^^ str

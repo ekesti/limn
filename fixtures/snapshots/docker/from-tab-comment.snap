@@ -1,0 +1,8 @@
+| FROM alpine	AS	builder # stage
+  ^^^^ kwd
+             	^^ kwd
+             	  	^^^^^^^ type
+             	  	        ^^^^^^^ cmnt
+| RUN echo ok
+  ^^^ kwd
+      ^^^^ func

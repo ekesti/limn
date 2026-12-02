@@ -1,0 +1,18 @@
+| diff --git a/x b/x
+  ^^^^^^^^^^^^^^^^^^ section
+| new file mode 100644
+  ^^^^^^^^^^^^^^^^^^^^ section
+| rename from a
+  ^^^^^^^^^^^^^ section
+| rename to b
+  ^^^^^^^^^^^ section
+| --- /dev/null
+  ^^^^^^^^^^^^^ section
+| +++ b/x
+  ^^^^^^^ section
+| @@ -0,0 +1 @@
+  ^^^^^^^^^^^^^ kwd
+| +hi
+  ^^^ ins
+| \ No newline at end of file
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt

@@ -1,0 +1,2 @@
+@use "sass:math";
+.a { width: math.div(100px, 2); background: url(https://example.com/a_(1).png); }

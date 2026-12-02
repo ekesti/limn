@@ -1,0 +1,15 @@
+| $x =~ s/foo/bar/gi; my @a = qw(one two); my $s = q{hi};
+  ^^ var
+     ^^ oper
+        ^^^^^^^^^^^^ str
+                    ^ punct
+                      ^^ kwd
+                         ^^ var
+                            ^ oper
+                              ^^^^^^^^^^^ str
+                                         ^ punct
+                                           ^^ kwd
+                                              ^^ var
+                                                 ^ oper
+                                                   ^^^^^ str
+                                                        ^ punct

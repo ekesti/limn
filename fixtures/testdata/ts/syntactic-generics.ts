@@ -1,0 +1,1 @@
+const wrap = async <T>(x: T): Promise<T> => x;

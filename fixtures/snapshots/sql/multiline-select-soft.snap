@@ -1,0 +1,13 @@
+| SELECT
+  ^^^^^^ kwd
+|   type,
+        ^ punct
+|   window,
+          ^ punct
+|   schema
+| FROM t
+  ^^^^ kwd
+| WHERE type = 'a'
+  ^^^^^ kwd
+             ^ oper
+               ^^^ str

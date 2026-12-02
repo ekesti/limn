@@ -1,0 +1,15 @@
+| A 5" display with \$100 price and $x + 1$.
+                    ^^ esc
+                                    ^ kwd
+                                     ^ var
+                                       ^ oper
+                                         ^ num
+                                          ^ kwd
+| #let s = "real \"str\""
+  ^^^^ kwd
+         ^ oper
+           ^^^^^^ str
+                 ^^ esc
+                   ^^^ str
+                      ^^ esc
+                        ^ str

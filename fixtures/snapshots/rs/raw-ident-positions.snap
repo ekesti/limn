@@ -1,0 +1,18 @@
+| struct r#type { r#match: i32 }
+  ^^^^^^ kwd
+         ^^^^^^ type
+                ^ punct
+                         ^ punct
+                           ^^^ type
+                               ^ punct
+| fn r#async() -> r#type { x.r#in() }
+  ^^ kwd
+     ^^^^^^^ func
+            ^^ punct
+               ^^ oper
+                  ^^^^^^ type
+                         ^ punct
+                            ^ punct
+                             ^^^^ func
+                                 ^^ punct
+                                    ^ punct

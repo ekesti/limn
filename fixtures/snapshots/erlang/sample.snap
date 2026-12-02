@@ -1,0 +1,37 @@
+| % Erlang sample
+  ^^^^^^^^^^^^^^^ cmnt
+| -module(demo).
+  ^^^^^^^ kwd
+         ^ punct
+              ^^ punct
+| -export([hi/1]).
+  ^^^^^^^ kwd
+         ^^ punct
+             ^ oper
+              ^ num
+               ^^^ punct
+| -define(TAG, 'ok-tag').
+  ^^^^^^^ kwd
+         ^ punct
+             ^ punct
+               ^^^^^^^^ const
+                       ^^ punct
+| hi(Name) when is_list(Name) ->
+  ^^ func
+    ^ punct
+         ^ punct
+           ^^^^ kwd
+                ^^^^^^^ func
+                       ^ punct
+                            ^ punct
+                              ^^ oper
+|   {?TAG, "hi", $A, #state{}}.
+    ^ punct
+     ^^^^ const
+         ^ punct
+           ^^^^ str
+               ^ punct
+                 ^^ str
+                   ^ punct
+                     ^^^^^^ type
+                           ^^^^ punct

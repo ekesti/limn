@@ -1,0 +1,17 @@
+| items: [
+  ^^^^^ prop
+       ^ punct
+         ^ punct
+|   a,
+    ^ str
+     ^ punct
+|   b
+    ^ str
+| ]
+  ^ punct
+| 'a''b': 'it''s'
+  ^^^^^^ prop
+        ^ punct
+          ^^^ str
+             ^^ esc
+               ^^ str

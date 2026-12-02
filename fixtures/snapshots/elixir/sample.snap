@@ -1,0 +1,36 @@
+| # Elixir sample
+  ^^^^^^^^^^^^^^^ cmnt
+| defmodule Demo do
+  ^^^^^^^^^ kwd
+            ^^^^ type
+                 ^^ kwd
+|   @vsn 1
+    ^^^^ var
+         ^ num
+|   def hi(name) when is_binary(name) do
+    ^^^ kwd
+        ^^ func
+          ^ punct
+               ^ punct
+                 ^^^^ kwd
+                      ^^^^^^^^^ func
+                               ^ punct
+                                    ^ punct
+                                      ^^ kwd
+|     re = ~r/hello/i
+         ^ oper
+           ^^^^^^^^^^ str
+|     {:ok, "hi #{name}", re}
+      ^ punct
+       ^^^ const
+          ^ punct
+            ^^^^ str
+                ^^ kwd
+                      ^ kwd
+                       ^ str
+                        ^ punct
+                            ^ punct
+|   end
+    ^^^ kwd
+| end
+  ^^^ kwd

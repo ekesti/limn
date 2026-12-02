@@ -1,0 +1,7 @@
+a: |2
+    indented first
+  normal second
+b: >
+         nine spaces
+empty: |
+c: 1

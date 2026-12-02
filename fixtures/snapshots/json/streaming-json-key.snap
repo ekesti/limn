@@ -1,0 +1,7 @@
+| {"model": "limn", "stream
+  ^ punct
+   ^^^^^^^ prop
+          ^ punct
+            ^^^^^^ str
+                  ^ punct
+                    ^^^^^^^ prop

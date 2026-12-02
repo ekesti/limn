@@ -1,0 +1,4 @@
+=beginning
+=begin
+hi
+=end

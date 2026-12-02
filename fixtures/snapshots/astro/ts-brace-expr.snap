@@ -1,0 +1,9 @@
+| <div>{x as number}</div>
+  ^ punct
+   ^^^ kwd
+      ^^ punct
+          ^^ kwd
+             ^^^^^^ type
+                   ^^^ punct
+                      ^^^ kwd
+                         ^ punct

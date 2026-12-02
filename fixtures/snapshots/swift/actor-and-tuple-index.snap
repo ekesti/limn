@@ -1,0 +1,16 @@
+| actor Counter { func f() -> Int { t.0.1 } }
+  ^^^^^ kwd
+        ^^^^^^^ type
+                ^ punct
+                  ^^^^ kwd
+                       ^ func
+                        ^^ punct
+                           ^^ oper
+                              ^^^ type
+                                  ^ punct
+                                     ^ punct
+                                      ^ num
+                                       ^ punct
+                                        ^ num
+                                          ^ punct
+                                            ^ punct

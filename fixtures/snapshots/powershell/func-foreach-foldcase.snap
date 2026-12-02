@@ -1,0 +1,17 @@
+| Function Get-ItemInfo {
+  ^^^^^^^^ kwd
+           ^^^^^^^^^^^^ func
+                        ^ punct
+|   ForEach ($x In $list) { Write-Host $x }
+    ^^^^^^^ kwd
+            ^ punct
+             ^^ var
+                ^^ kwd
+                   ^^^^^ var
+                        ^ punct
+                          ^ punct
+                            ^^^^^^^^^^ func
+                                       ^^ var
+                                          ^ punct
+| }
+  ^ punct

@@ -1,0 +1,20 @@
+| {- Elm {- nested -} comment -}
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| module Main exposing (greet)
+  ^^^^^^ kwd
+              ^^^^^^^^ kwd
+                       ^ punct
+                             ^ punct
+| type Msg = Reset
+  ^^^^ kwd
+       ^^^ type
+           ^ oper
+| greet : String -> String
+        ^ punct
+          ^^^^^^ type
+                 ^^ oper
+                    ^^^^^^ type
+| greet name = "hi " ++ name
+             ^ oper
+               ^^^^^ str
+                     ^^ oper

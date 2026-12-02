@@ -1,0 +1,9 @@
+| call add
+  ^^^^ kwd
+| jmp test
+  ^^^ kwd
+| mov rax, rbx
+  ^^^ kwd
+      ^^^ var
+         ^ punct
+           ^^^ var

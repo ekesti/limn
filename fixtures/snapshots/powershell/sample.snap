@@ -1,0 +1,20 @@
+| <# doc #>
+  ^^^^^^^^^ cmnt
+| $name = "limn"
+  ^^^^^ var
+        ^ oper
+          ^^^^^^ str
+| if ($name -eq 'limn') { Get-ChildItem -Path "./$name" }
+  ^^ kwd
+     ^ punct
+      ^^^^^ var
+            ^^^ oper
+                ^^^^^^ str
+                      ^ punct
+                        ^ punct
+                          ^^^^^^^^^^^^^ func
+                                        ^^^^^ prop
+                                              ^^^ str
+                                                 ^^^^^ var
+                                                      ^ str
+                                                        ^ punct

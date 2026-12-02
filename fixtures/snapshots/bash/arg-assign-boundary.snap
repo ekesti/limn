@@ -1,0 +1,12 @@
+| curl https://example.com?page=1
+  ^^^^ func
+                               ^ oper
+                                ^ num
+| export FOO=1 BAR=2
+  ^^^^^^ kwd
+         ^^^ var
+            ^ oper
+             ^ num
+               ^^^ var
+                  ^ oper
+                   ^ num

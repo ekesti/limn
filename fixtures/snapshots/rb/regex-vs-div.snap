@@ -1,0 +1,23 @@
+| x = a / b / c; s =~ /^(?<n>\d+)$/im; when /ok/
+    ^ oper
+        ^ oper
+            ^ oper
+               ^ punct
+                   ^^ oper
+                      ^ punct
+                       ^ oper
+                        ^ punct
+                         ^^ oper
+                           ^ var
+                            ^ oper
+                             ^^ esc
+                               ^ oper
+                                ^ punct
+                                 ^ oper
+                                  ^ punct
+                                   ^^ kwd
+                                     ^ punct
+                                       ^^^^ kwd
+                                            ^ punct
+                                             ^^ str
+                                               ^ punct

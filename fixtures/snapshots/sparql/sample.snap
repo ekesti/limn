@@ -1,0 +1,31 @@
+| # SPARQL sample
+  ^^^^^^^^^^^^^^^ cmnt
+| PREFIX ex: <http://example.org/>
+  ^^^^^^ kwd
+           ^ punct
+             ^^^^^^^^^^^^^^^^^^^^^ str
+| SELECT DISTINCT ?name WHERE {
+  ^^^^^^ kwd
+         ^^^^^^^^ kwd
+                  ^^^^^ var
+                        ^^^^^ kwd
+                              ^ punct
+|   ?s ex:name ?name .
+    ^^ var
+         ^ punct
+               ^^^^^ var
+                     ^ punct
+|   FILTER (LANG(?name) = "en")
+    ^^^^^^ kwd
+           ^ punct
+            ^^^^ kwd
+                ^ punct
+                 ^^^^^ var
+                      ^ punct
+                        ^ oper
+                          ^^^^ str
+                              ^ punct
+| } LIMIT 10
+  ^ punct
+    ^^^^^ kwd
+          ^^ num

@@ -1,0 +1,8 @@
+| #!/usr/bin/env node
+  ^^^^^^^^^^^^^^^^^^^ cmnt
+| @sealed
+  ^^^^^^^ var
+| class Foo {}
+  ^^^^^ kwd
+        ^^^ type
+            ^^ punct

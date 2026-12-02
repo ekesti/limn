@@ -1,0 +1,30 @@
+| (* F# (* nested *) comment *)
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| module Demo
+  ^^^^^^ kwd
+         ^^^^ type
+| type Box<'a> = { Value: 'a }
+  ^^^^ kwd
+       ^^^ type
+          ^ oper
+           ^^ type
+             ^ oper
+               ^ oper
+                 ^ punct
+                        ^ punct
+                          ^^ type
+                             ^ punct
+| let greet (name: string) = @"C:\tmp" + name
+  ^^^ kwd
+      ^^^^^ func
+            ^ punct
+                 ^ punct
+                   ^^^^^^ type
+                         ^ punct
+                           ^ oper
+                             ^^^^^^^^^ str
+                                       ^ oper
+| let ch = 'x'
+  ^^^ kwd
+         ^ oper
+           ^^^ str

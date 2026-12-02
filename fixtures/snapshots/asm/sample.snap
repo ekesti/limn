@@ -1,0 +1,12 @@
+| .global _start
+  ^^^^^^^ kwd
+| _start:
+  ^^^^^^^ section
+|   mov rax, 0x10 ; imm
+    ^^^ kwd
+        ^^^ var
+           ^ punct
+             ^^^^ num
+                  ^^^^^ cmnt
+|   ret
+    ^^^ kwd

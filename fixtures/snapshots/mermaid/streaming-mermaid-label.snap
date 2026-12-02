@@ -1,0 +1,6 @@
+| flowchart LR
+  ^^^^^^^^^ section
+            ^^ kwd
+|   A -->|stream chunks
+      ^^^ oper
+         ^^^^^^^^^^^^^^ str

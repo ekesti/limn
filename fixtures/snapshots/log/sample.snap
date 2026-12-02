@@ -1,0 +1,14 @@
+| 2026-11-29T15:30:00Z ERROR failed host=127.0.0.1:8080 latency=12ms url=https://example.com "timeout"
+  ^^^^^^^^^^^^^^^^^^^^ cmnt
+                       ^^^^^ err
+                             ^^^^^^ err
+                                    ^^^^ prop
+                                        ^ oper
+                                         ^^^^^^^^^^^^^^ num
+                                                        ^^^^^^^ prop
+                                                               ^ oper
+                                                                ^^^^ num
+                                                                     ^^^ prop
+                                                                        ^ oper
+                                                                         ^^^^^^^^^^^^^^^^^^^ str
+                                                                                             ^^^^^^^^^ str

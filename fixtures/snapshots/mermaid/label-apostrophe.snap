@@ -1,0 +1,9 @@
+| flowchart TD
+  ^^^^^^^^^ section
+            ^^ kwd
+|   A[User's Profile] --> B[It's Done]
+     ^ punct
+                    ^ punct
+                      ^^^ oper
+                           ^ punct
+                                     ^ punct

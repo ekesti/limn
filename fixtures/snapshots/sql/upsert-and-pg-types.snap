@@ -1,0 +1,22 @@
+| INSERT INTO users (id) VALUES (1) ON CONFLICT (id) DO UPDATE SET updated = now()::timestamptz;
+  ^^^^^^ kwd
+         ^^^^ kwd
+              ^^^^^ func
+                    ^ punct
+                       ^ punct
+                         ^^^^^^ kwd
+                                ^ punct
+                                 ^ num
+                                  ^ punct
+                                    ^^ kwd
+                                       ^^^^^^^^ kwd
+                                                ^ punct
+                                                   ^ punct
+                                                     ^^ kwd
+                                                        ^^^^^^ kwd
+                                                               ^^^ kwd
+                                                                           ^ oper
+                                                                             ^^^ func
+                                                                                ^^^^ punct
+                                                                                    ^^^^^^^^^^^ type
+                                                                                               ^ punct

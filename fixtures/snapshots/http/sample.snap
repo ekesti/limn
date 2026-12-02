@@ -1,0 +1,19 @@
+| POST /api/items HTTP/1.1
+  ^^^^ kwd
+       ^^^^^^^^^^ str
+                  ^^^^^^^^ const
+| Content-Type: application/json
+  ^^^^^^^^^^^^ prop
+              ^ oper
+                ^^^^^^^^^^^^^^^^ str
+|
+| {"ok": true, "n": 1}
+  ^ punct
+   ^^^^ prop
+       ^ punct
+         ^^^^ const
+             ^ punct
+               ^^^ prop
+                  ^ punct
+                    ^ num
+                     ^ punct

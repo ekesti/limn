@@ -1,0 +1,3 @@
+:root { --accent: #7aa2f7; }
+[data-lang="ts"] > a::before { content: "TS\20"; color: var(--accent); width: calc(100% - 16px); }
+.a{display:flex;color:inherit;}

@@ -1,0 +1,12 @@
+| a { content: "\2022 #{$x}"; }
+    ^ punct
+      ^^^^^^^ prop
+             ^ punct
+               ^ str
+                ^^^^^^ esc
+                      ^^ kwd
+                        ^^ var
+                          ^ kwd
+                           ^ str
+                            ^ punct
+                              ^ punct

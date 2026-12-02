@@ -1,0 +1,23 @@
+| %{ MATLAB block comment %}
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| function y = norm2(A)
+  ^^^^^^^^ kwd
+             ^ oper
+               ^^^^^ func
+                    ^ punct
+                      ^ punct
+|   s = 'it''s ok';
+      ^ oper
+        ^^^ str
+           ^^ esc
+             ^^^^^ str
+                  ^ punct
+|   y = A' * A + 1;
+      ^ oper
+         ^ oper
+           ^ oper
+               ^ oper
+                 ^ num
+                  ^ punct
+| end
+  ^^^ kwd

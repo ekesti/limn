@@ -1,0 +1,29 @@
+| #!/usr/bin/env bash
+  ^^^^^^^^^^^^^^^^^^^ cmnt
+| # TODO check
+  ^^^^^^^^^^^^ cmnt
+| NAME="world"
+  ^^^^ var
+      ^ oper
+       ^^^^^^^ str
+| if [ -n "$NAME" ]; then
+  ^^ kwd
+     ^ punct
+       ^^ prop
+          ^ str
+           ^^^^^ var
+                ^ str
+                  ^^ punct
+                     ^^^^ kwd
+|   echo "hi ${NAME} $(pwd)" --flag
+    ^^^^ func
+         ^^^^ str
+             ^^^^^^^ var
+                    ^ str
+                     ^^ punct
+                       ^^^ func
+                          ^ punct
+                           ^ str
+                             ^^^^^^ prop
+| fi
+  ^^ kwd

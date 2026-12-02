@@ -1,0 +1,11 @@
+| unsigned long long x = 10ULL; float f = 1.5F;
+  ^^^^^^^^ type
+           ^^^^ type
+                ^^^^ type
+                       ^ oper
+                         ^^^^^ num
+                              ^ punct
+                                ^^^^^ type
+                                        ^ oper
+                                          ^^^^ num
+                                              ^ punct

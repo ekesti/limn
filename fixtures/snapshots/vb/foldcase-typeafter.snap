@@ -1,0 +1,11 @@
+| Public Class Greeter
+  ^^^^^^ kwd
+         ^^^^^ kwd
+               ^^^^^^^ type
+|   Dim x As CustomType
+    ^^^ kwd
+          ^^ kwd
+             ^^^^^^^^^^ type
+| End Class
+  ^^^ kwd
+      ^^^^^ kwd

@@ -1,0 +1,20 @@
+| #region Test
+  ^^^^^^^ kwd
+| using System;
+  ^^^^^ kwd
+              ^ punct
+| class App { static void Main() => Console.WriteLine("ok"); }
+  ^^^^^ kwd
+        ^^^ type
+            ^ punct
+              ^^^^^^ kwd
+                     ^^^^ type
+                          ^^^^ func
+                              ^^ punct
+                                 ^^ oper
+                                           ^ punct
+                                            ^^^^^^^^^ func
+                                                     ^ punct
+                                                      ^^^^ str
+                                                          ^^ punct
+                                                             ^ punct

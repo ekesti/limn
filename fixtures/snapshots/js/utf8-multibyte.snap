@@ -1,0 +1,6 @@
+| // 你好
+  ^^^^^ cmnt
+| const x = 1
+  ^^^^^ kwd
+          ^ oper
+            ^ num

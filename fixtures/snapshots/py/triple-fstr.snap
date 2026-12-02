@@ -1,0 +1,14 @@
+| msg = """hello\nworld"""
+      ^ oper
+        ^^^^^^^^ str
+                ^^ esc
+                  ^^^^^^^^ str
+| label = f"count={len(items)}"
+        ^ oper
+          ^^^^^^^^ str
+                  ^ kwd
+                   ^^^ func
+                      ^ punct
+                            ^ punct
+                             ^ kwd
+                              ^ str

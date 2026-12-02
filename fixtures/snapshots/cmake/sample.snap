@@ -1,0 +1,22 @@
+| # build
+  ^^^^^^^ cmnt
+| cmake_minimum_required(VERSION 3.20)
+  ^^^^^^^^^^^^^^^^^^^^^^ kwd
+                        ^ punct
+                                 ^^^^ num
+                                     ^ punct
+| project(limn)
+  ^^^^^^^ kwd
+         ^ punct
+              ^ punct
+| set(SRC "main.c")
+  ^^^ kwd
+     ^ punct
+          ^^^^^^^^ str
+                  ^ punct
+| target_link_libraries(app PRIVATE ${SRC})
+  ^^^^^^^^^^^^^^^^^^^^^ kwd
+                       ^ punct
+                            ^^^^^^^ const
+                                    ^^^^^^ var
+                                          ^ punct

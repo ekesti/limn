@@ -1,0 +1,19 @@
+| let actor = "bob"
+  ^^^ kwd
+            ^ oper
+              ^^^^^ str
+| var some = 1
+  ^^^ kwd
+           ^ oper
+             ^ num
+| actor Counter {}
+  ^^^^^ kwd
+        ^^^^^^^ type
+                ^^ punct
+| func f() -> some View {}
+  ^^^^ kwd
+       ^ func
+        ^^ punct
+           ^^ oper
+              ^^^^ kwd
+                        ^^ punct

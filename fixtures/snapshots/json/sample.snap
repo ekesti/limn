@@ -1,0 +1,22 @@
+| {
+  ^ punct
+|   // jsonc
+    ^^^^^^^^ cmnt
+|   "name": "limn\n",
+    ^^^^^^ prop
+          ^ punct
+            ^^^^^ str
+                 ^^ esc
+                   ^ str
+                    ^ punct
+|   "count": 42,
+    ^^^^^^^ prop
+           ^ punct
+             ^^ num
+               ^ punct
+|   "ok": true
+    ^^^^ prop
+        ^ punct
+          ^^^^ const
+| }
+  ^ punct

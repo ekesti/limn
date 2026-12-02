@@ -1,0 +1,1 @@
+double h = 0x1.8p-2f + 0x1_0p+3d;

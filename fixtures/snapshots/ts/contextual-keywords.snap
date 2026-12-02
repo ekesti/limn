@@ -1,0 +1,75 @@
+| const type = a;
+  ^^^^^ kwd
+             ^ oper
+                ^ punct
+| const string = "a";
+  ^^^^^ kwd
+               ^ oper
+                 ^^^ str
+                    ^ punct
+| const get = () => 1;
+  ^^^^^ kwd
+        ^^^ func
+            ^ oper
+              ^^ punct
+                 ^^ kwd
+                    ^ num
+                     ^ punct
+| const { type, from, get } = obj;
+  ^^^^^ kwd
+        ^ punct
+              ^ punct
+                    ^ punct
+                          ^ punct
+                            ^ oper
+                                 ^ punct
+| function f(type: string, from: number) { return type + from; }
+  ^^^^^^^^ kwd
+           ^ func
+            ^ punct
+                 ^ punct
+                   ^^^^^^ type
+                         ^ punct
+                               ^ punct
+                                 ^^^^^^ type
+                                       ^ punct
+                                         ^ punct
+                                           ^^^^^^ kwd
+                                                       ^ oper
+                                                             ^ punct
+                                                               ^ punct
+| type Foo = number;
+  ^^^^ kwd
+       ^^^ type
+           ^ oper
+             ^^^^^^ type
+                   ^ punct
+| export type * from "./baz";
+  ^^^^^^ kwd
+         ^^^^ kwd
+              ^ oper
+                ^^^^ kwd
+                     ^^^^^^^ str
+                            ^ punct
+| const enum Color { Red }
+  ^^^^^ kwd
+        ^^^^ kwd
+             ^^^^^ type
+                   ^ punct
+                         ^ punct
+| const x = y as (string | number);
+  ^^^^^ kwd
+          ^ oper
+              ^^ kwd
+                 ^ punct
+                  ^^^^^^ type
+                         ^ oper
+                           ^^^^^^ type
+                                 ^^ punct
+| readonly [number, string];
+  ^^^^^^^^ kwd
+           ^ punct
+            ^^^^^^ type
+                  ^ punct
+                    ^^^^^^ type
+                          ^^ punct

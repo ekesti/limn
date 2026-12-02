@@ -1,0 +1,3 @@
+| `unclosed ${nested
+  ^^^^^^^^^^ str
+            ^^ kwd

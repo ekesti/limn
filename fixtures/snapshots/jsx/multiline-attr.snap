@@ -1,0 +1,9 @@
+| <div className="a
+  ^ punct
+   ^^^ var
+       ^^^^^^^^^ prop
+                ^ oper
+                 ^^~ str
+| b" />
+  ^^ str
+     ^^ punct

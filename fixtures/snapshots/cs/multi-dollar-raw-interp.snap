@@ -1,0 +1,8 @@
+| var s = $$"""hello {{x}} and {literal}""";
+  ^^^ kwd
+        ^ oper
+          ^^^^^^^^^^^ str
+                     ^^ kwd
+                        ^^ kwd
+                          ^^^^^^^^^^^^^^^^^ str
+                                           ^ punct

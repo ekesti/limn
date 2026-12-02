@@ -1,0 +1,37 @@
+| date: 2026-11-29
+  ^^^^ prop
+      ^ punct
+        ^^^^^^^^^^ str
+| title: true love # keep together
+  ^^^^^ prop
+       ^ punct
+         ^^^^^^^^^ str
+                   ^^^^^^^^^^^^^^^ cmnt
+| host: 127.0.0.1
+  ^^^^ prop
+      ^ punct
+        ^^^^^^^^^ str
+| flow: { ok: true, msg: yes or no, ip: 10.0.0.1, tag: [1, 1deadbeef] }
+  ^^^^ prop
+      ^ punct
+        ^ punct
+          ^^ prop
+            ^ punct
+              ^^^^ const
+                  ^ punct
+                    ^^^ prop
+                       ^ punct
+                         ^^^^^^^^^ str
+                                  ^ punct
+                                    ^^ prop
+                                      ^ punct
+                                        ^^^^^^^^ str
+                                                ^ punct
+                                                  ^^^ prop
+                                                     ^ punct
+                                                       ^ punct
+                                                        ^ num
+                                                         ^ punct
+                                                           ^^^^^^^^^ str
+                                                                    ^ punct
+                                                                      ^ punct

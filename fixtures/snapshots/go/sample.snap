@@ -1,0 +1,23 @@
+| package main
+  ^^^^^^^ kwd
+| // TODO: check
+  ^^^^^^^^^^^^^^ cmnt
+| func add(a, b int) int { s := `raw\n`; return a + b + len(s) }
+  ^^^^ kwd
+       ^^^ func
+          ^ punct
+            ^ punct
+                ^^^ type
+                   ^ punct
+                     ^^^ type
+                         ^ punct
+                             ^^ oper
+                                ^^^^^^^ str
+                                       ^ punct
+                                         ^^^^^^ kwd
+                                                  ^ oper
+                                                      ^ oper
+                                                        ^^^ func
+                                                           ^ punct
+                                                             ^ punct
+                                                               ^ punct

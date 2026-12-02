@@ -1,0 +1,21 @@
+| s = ''
+    ^ oper
+      ^^~ str
+|   a
+  ^^^~ str
+|   ''\n
+  ^^ str
+    ^^^^ esc
+        ~ str
+|   ''${x}
+  ^^ str
+    ^^^ esc
+       ^^^~ str
+| '';
+  ^^ str
+    ^ punct
+| let y = 1;
+  ^^^ kwd
+        ^ oper
+          ^ num
+           ^ punct

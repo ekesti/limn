@@ -1,0 +1,5 @@
+# manifest
+[package]
+name = "limn"
+port = 8080
+enabled = true

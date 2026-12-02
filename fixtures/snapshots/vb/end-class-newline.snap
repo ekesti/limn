@@ -1,0 +1,10 @@
+| Public Class Greeter
+  ^^^^^^ kwd
+         ^^^^^ kwd
+               ^^^^^^^ type
+| End Class
+  ^^^ kwd
+      ^^^^^ kwd
+| x = 1
+    ^ oper
+      ^ num

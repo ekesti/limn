@@ -1,0 +1,89 @@
+| %define N 10
+  ^^^^^^^ kwd
+            ^^ num
+| section .data
+  ^^^^^^^ kwd
+          ^^^^^ kwd
+| msg db `hi\n`, 0
+      ^^ kwd
+         ^^^ str
+            ^^ esc
+              ^ str
+               ^ punct
+                 ^ num
+| len equ $ - msg
+      ^^^ kwd
+          ^ oper
+            ^ oper
+| mov ax, 1100_1000b
+  ^^^ kwd
+      ^^ var
+        ^ punct
+          ^^^^^^^^^^ num
+| mov ax, 1100_1000y
+  ^^^ kwd
+      ^^ var
+        ^ punct
+          ^^^^^^^^^^ num
+| mov ax, 0b1100_1000
+  ^^^ kwd
+      ^^ var
+        ^ punct
+          ^^^^^^^^^^^ num
+| mov ax, 0y1100_1000
+  ^^^ kwd
+      ^^ var
+        ^ punct
+          ^^^^^^^^^^^ num
+| mov ax, 0q777
+  ^^^ kwd
+      ^^ var
+        ^ punct
+          ^^^^^ num
+| mov ax, 777q
+  ^^^ kwd
+      ^^ var
+        ^ punct
+          ^^^^ num
+| mov ax, 0hff
+  ^^^ kwd
+      ^^ var
+        ^ punct
+          ^^^^ num
+| mov ax, 0abh
+  ^^^ kwd
+      ^^ var
+        ^ punct
+          ^^^^ num
+| mov ax, 0d200
+  ^^^ kwd
+      ^^ var
+        ^ punct
+          ^^^^^ num
+| mov ax, 200d
+  ^^^ kwd
+      ^^ var
+        ^ punct
+          ^^^^ num
+| mov ax, $0ff
+  ^^^ kwd
+      ^^ var
+        ^ punct
+          ^^^^ num
+| mov qword [rel msg + rcx*8], r8d
+  ^^^ kwd
+      ^^^^^ type
+            ^ punct
+             ^^^ kwd
+                     ^ oper
+                       ^^^ var
+                          ^ oper
+                           ^ num
+                            ^^ punct
+                               ^^^ var
+| rep movsb
+  ^^^ kwd
+      ^^^^^ kwd
+| dd 1.222_222_222
+  ^^ kwd
+     ^^^^^^^^^^^^^ num

@@ -1,0 +1,9 @@
+| let[@inline] f x = x [@@deprecated]
+  ^^^ kwd
+     ^ punct
+      ^^^^^^^ var
+             ^ punct
+                   ^ oper
+                       ^ punct
+                        ^^^^^^^^^^^^ var
+                                    ^ punct

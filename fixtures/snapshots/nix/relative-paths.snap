@@ -1,0 +1,4 @@
+| import ./default.nix ../other.nix
+  ^^^^^^ kwd
+         ^^^^^^^^^^^^^ str
+                       ^^^^^^^^^^^^ str

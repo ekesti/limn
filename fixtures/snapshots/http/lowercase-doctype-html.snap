@@ -1,0 +1,16 @@
+| HTTP/1.1 200 OK
+  ^^^^^^^^ kwd
+           ^^^ str
+               ^^ const
+|
+| <!doctype html><script>const x = 1;</script>
+  ^^^^^^^^^^^^^^^ section
+                 ^ punct
+                  ^^^^^^ kwd
+                        ^ punct
+                         ^^^^^ kwd
+                                 ^ oper
+                                   ^ num
+                                    ^^^ punct
+                                       ^^^^^^ kwd
+                                             ^ punct

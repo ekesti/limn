@@ -1,0 +1,14 @@
+| abstract type Animal end
+  ^^^^^^^^ kwd
+           ^^^^ kwd
+                ^^^^^^ type
+                       ^^^ kwd
+| struct Point{T<:Real} x::T end
+  ^^^^^^ kwd
+         ^^^^^ type
+              ^ punct
+                ^^ oper
+                  ^^^^ type
+                      ^ punct
+                         ^^ punct
+                             ^^^ kwd

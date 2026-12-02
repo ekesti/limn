@@ -1,0 +1,8 @@
+| const x = 1.
+  ^^^^^ kwd
+          ^ oper
+            ^ num
+             ^ punct
+| return x;
+  ^^^^^^ kwd
+          ^ punct

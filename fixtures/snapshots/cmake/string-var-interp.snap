@@ -1,0 +1,7 @@
+| message(STATUS "dir=${CMAKE_SOURCE_DIR}")
+  ^^^^^^^ kwd
+         ^ punct
+                 ^^^^^ str
+                      ^^^^^^^^^^^^^^^^^^^ var
+                                         ^ str
+                                          ^ punct

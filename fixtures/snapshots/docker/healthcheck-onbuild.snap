@@ -1,0 +1,23 @@
+| HEALTHCHECK --interval=30s CMD curl -f http://localhost/ || exit 1
+  ^^^^^^^^^^^ kwd
+              ^^^^^^^^^^ prop
+                        ^ oper
+                             ^^^ kwd
+                                 ^^^^ func
+                                      ^^ prop
+                                                           ^^ oper
+                                                              ^^^^ kwd
+                                                                   ^ num
+| HEALTHCHECK NONE
+  ^^^^^^^^^^^ kwd
+              ^^^^ kwd
+| ONBUILD RUN echo "hi"
+  ^^^^^^^ kwd
+          ^^^ kwd
+              ^^^^ func
+                   ^^^^ str
+| ARG VER=1.0
+  ^^^ kwd
+      ^^^ var
+         ^ oper
+          ^^^ num

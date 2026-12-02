@@ -1,0 +1,2 @@
+// schema
+model User { id Int @id name String }

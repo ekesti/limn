@@ -1,0 +1,12 @@
+| func Foo[T any](x T) T { y := x; return y }
+  ^^^^ kwd
+       ^^^ func
+          ^ punct
+             ^^^ type
+                ^^ punct
+                     ^ punct
+                         ^ punct
+                             ^^ oper
+                                 ^ punct
+                                   ^^^^^^ kwd
+                                            ^ punct

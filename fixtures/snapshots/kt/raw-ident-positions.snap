@@ -1,0 +1,13 @@
+| fun `my test`() {}
+  ^^^ kwd
+      ^^^^^^^^^ func
+               ^^ punct
+                  ^^ punct
+| class `when` {}
+  ^^^^^ kwd
+        ^^^^^^ type
+               ^^ punct
+| x.`in`()
+   ^ punct
+    ^^^^ func
+        ^^ punct

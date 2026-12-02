@@ -1,0 +1,47 @@
+| :root { --accent: #7aa2f7; }
+  ^^^^^ kwd
+        ^ punct
+          ^^^^^^^^ prop
+                  ^ punct
+                    ^^^^^^^ num
+                           ^ punct
+                             ^ punct
+| [data-lang="ts"] > a::before { content: "TS\20"; color: var(--accent); width: calc(100% - 16px); }
+  ^ punct
+            ^ oper
+             ^^^^ str
+                 ^ punct
+                   ^ oper
+                      ^^^^^^^^ kwd
+                               ^ punct
+                                 ^^^^^^^ prop
+                                        ^ punct
+                                          ^^^ str
+                                             ^^^ esc
+                                                ^ str
+                                                 ^ punct
+                                                   ^^^^^ prop
+                                                        ^ punct
+                                                          ^^^ func
+                                                             ^ punct
+                                                              ^^^^^^^^ var
+                                                                      ^^ punct
+                                                                         ^^^^^ prop
+                                                                              ^ punct
+                                                                                ^^^^ func
+                                                                                    ^ punct
+                                                                                     ^^^^ num
+                                                                                          ^ oper
+                                                                                            ^^^^ num
+                                                                                                ^^ punct
+                                                                                                   ^ punct
+| .a{display:flex;color:inherit;}
+  ^^ type
+    ^ punct
+     ^^^^^^^ prop
+            ^ punct
+                 ^ punct
+                  ^^^^^ prop
+                       ^ punct
+                        ^^^^^^^ const
+                               ^^ punct

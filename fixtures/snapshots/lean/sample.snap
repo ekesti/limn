@@ -1,0 +1,22 @@
+| /- Lean /- nested -/ comment -/
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| structure Point where
+  ^^^^^^^^^ kwd
+            ^^^^^ type
+                  ^^^^^ kwd
+|   x : Nat
+      ^ punct
+        ^^^ type
+| theorem id_eq (n : Nat) : n = n := by
+  ^^^^^^^ kwd
+          ^^^^^ func
+                ^ punct
+                   ^ punct
+                     ^^^ type
+                        ^ punct
+                          ^ punct
+                              ^ oper
+                                  ^^ oper
+                                     ^^ kwd
+|   rfl
+    ^^^ const

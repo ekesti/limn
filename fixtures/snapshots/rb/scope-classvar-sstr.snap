@@ -1,0 +1,18 @@
+| Foo::Bar.new(:ok)
+     ^^ punct
+          ^ punct
+           ^^^ func
+              ^ punct
+               ^^^ const
+                  ^ punct
+| @@count = 1
+  ^^^^^^^ var
+          ^ oper
+            ^ num
+| s = 'it\'s \n' + "hi"
+    ^ oper
+      ^^^ str
+         ^^ esc
+           ^^^^^ str
+                 ^ oper
+                   ^^^^ str

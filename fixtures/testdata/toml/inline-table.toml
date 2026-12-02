@@ -1,0 +1,6 @@
+point = { x = 1, y = "hi", flag = true }
+arr = [
+  "one",
+  2,
+  { nested = false },
+]

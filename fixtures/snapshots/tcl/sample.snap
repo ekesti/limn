@@ -1,0 +1,22 @@
+| # Tcl sample
+  ^^^^^^^^^^^^ cmnt
+| proc greet {name} {
+  ^^^^ kwd
+       ^^^^^ func
+             ^ punct
+                  ^ punct
+                    ^ punct
+|   set msg "hi ${name}"
+    ^^^ kwd
+            ^^^^ str
+                ^^^^^^^ var
+                       ^ str
+|   puts "$msg $name"
+    ^^^^ kwd
+         ^ str
+          ^^^^ var
+              ^ str
+               ^^^^^ var
+                    ^ str
+| }
+  ^ punct

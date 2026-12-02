@@ -1,0 +1,14 @@
+| model User {
+  ^^^^^ kwd
+        ^^^^ type
+             ^ punct
+|   id Int @id
+       ^^^ type
+           ^^^ var
+|   @@map("users")
+    ^^^^^ var
+         ^ punct
+          ^^^^^^^ str
+                 ^ punct
+| }
+  ^ punct

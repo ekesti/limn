@@ -1,0 +1,15 @@
+| --[[ multi ]]
+  ^^^^^^^^^^^^^ cmnt
+| local s = [=[raw]=]
+  ^^^^^ kwd
+          ^ oper
+            ^^^^^^^^^ str
+| function add(a, b) return a + b end
+  ^^^^^^^^ kwd
+           ^^^ func
+              ^ punct
+                ^ punct
+                   ^ punct
+                     ^^^^^^ kwd
+                              ^ oper
+                                  ^^^ kwd

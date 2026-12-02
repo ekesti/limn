@@ -1,0 +1,20 @@
+| cat <<EOF | grep hi
+  ^^^ func
+      ^^ oper
+        ^^^ kwd
+            ^ oper
+              ^^^^ func
+| EOF_not
+  ^^^^^^^~ str
+| hi
+  ^^~ str
+| EOF
+  ^^^ kwd
+| cat <<-END
+  ^^^ func
+      ^^^ oper
+         ^^^ kwd
+| 	hello
+  ^^^^^^~ str
+| 	END
+  ^^^^ kwd

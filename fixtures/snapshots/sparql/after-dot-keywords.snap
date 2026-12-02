@@ -1,0 +1,25 @@
+| SELECT ?s WHERE { ?s ex:p ?o .
+  ^^^^^^ kwd
+         ^^ var
+            ^^^^^ kwd
+                  ^ punct
+                    ^^ var
+                         ^ punct
+                            ^^ var
+                               ^ punct
+| OPTIONAL { ?s ex:q ?r . }
+  ^^^^^^^^ kwd
+           ^ punct
+             ^^ var
+                  ^ punct
+                     ^^ var
+                        ^ punct
+                          ^ punct
+| FILTER(?o > 1) }
+  ^^^^^^ kwd
+        ^ punct
+         ^^ var
+            ^ oper
+              ^ num
+               ^ punct
+                 ^ punct

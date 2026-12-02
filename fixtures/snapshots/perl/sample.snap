@@ -1,0 +1,33 @@
+| =pod
+  ^^^^~ cmnt
+| Perl POD doc
+  ^^^^^^^^^^^^~ cmnt
+| =cut
+  ^^^^ cmnt
+| use strict;
+  ^^^ kwd
+            ^ punct
+| my $line = "hello 42";
+  ^^ kwd
+     ^^^^^ var
+           ^ oper
+             ^^^^^^^^^^ str
+                       ^ punct
+| if ($line =~ /\d+/i) { print $line, $_; }
+  ^^ kwd
+     ^ punct
+      ^^^^^ var
+            ^^ oper
+               ^ punct
+                ^^ esc
+                  ^ oper
+                   ^ punct
+                    ^ kwd
+                     ^ punct
+                       ^ punct
+                         ^^^^^ kwd
+                               ^^^^^ var
+                                    ^ punct
+                                      ^^ var
+                                        ^ punct
+                                          ^ punct

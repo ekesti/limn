@@ -1,0 +1,16 @@
+| function f(a: number, b: string) { return cond ? a : b; }
+  ^^^^^^^^ kwd
+           ^ func
+            ^ punct
+              ^ punct
+                ^^^^^^ type
+                      ^ punct
+                         ^ punct
+                           ^^^^^^ type
+                                 ^ punct
+                                   ^ punct
+                                     ^^^^^^ kwd
+                                                 ^ oper
+                                                     ^ punct
+                                                        ^ punct
+                                                          ^ punct

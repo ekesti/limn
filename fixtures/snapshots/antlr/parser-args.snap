@@ -1,0 +1,7 @@
+| expr[int x] : [a-z]+ ;
+      ^ punct
+            ^ punct
+              ^ punct
+                ^^^^^ str
+                     ^ oper
+                       ^ punct

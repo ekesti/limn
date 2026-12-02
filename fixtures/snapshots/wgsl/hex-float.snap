@@ -1,0 +1,7 @@
+| const x: f32 = 0x1.8p+1f;
+  ^^^^^ kwd
+         ^ punct
+           ^^^ type
+               ^ oper
+                 ^^^^^^^^^ num
+                          ^ punct

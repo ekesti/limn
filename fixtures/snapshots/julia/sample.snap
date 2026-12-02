@@ -1,0 +1,29 @@
+| #= Julia #= nested =# comment =#
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| module Demo
+  ^^^^^^ kwd
+         ^^^^ type
+| @inline function norm(A::Matrix{Float64})
+  ^^^^^^^ var
+          ^^^^^^^^ kwd
+                   ^^^^ func
+                       ^ punct
+                         ^^ punct
+                           ^^^^^^ type
+                                 ^ punct
+                                  ^^^^^^^ type
+                                         ^^ punct
+|   return A' * A, 'x', :ok, 3.14
+    ^^^^^^ kwd
+            ^ oper
+              ^ oper
+                 ^ punct
+                   ^^^ str
+                      ^ punct
+                        ^^^ const
+                           ^ punct
+                             ^^^^ num
+| end
+  ^^^ kwd
+| end
+  ^^^ kwd

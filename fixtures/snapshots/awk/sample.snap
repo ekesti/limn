@@ -1,0 +1,34 @@
+| # AWK sample
+  ^^^^^^^^^^^^ cmnt
+| BEGIN { total = 0 }
+  ^^^^^ kwd
+        ^ punct
+                ^ oper
+                  ^ num
+                    ^ punct
+| /^err/ && $2 > 10 { total += $2; print $1, total }
+  ^ punct
+   ^ oper
+    ^^^ str
+       ^ punct
+         ^^ oper
+            ^^ var
+               ^ oper
+                 ^^ num
+                    ^ punct
+                            ^^ oper
+                               ^^ var
+                                 ^ punct
+                                   ^^^^^ kwd
+                                         ^^ var
+                                           ^ punct
+                                                   ^ punct
+| END { printf "sum=%d\n", total }
+  ^^^ kwd
+      ^ punct
+        ^^^^^^ kwd
+               ^^^^^^^ str
+                      ^^ esc
+                        ^ str
+                         ^ punct
+                                 ^ punct

@@ -1,0 +1,20 @@
+| SELECT ?x WHERE { ?s <http://ex/p> ?x . FILTER(?x<10&&?y>5) }
+  ^^^^^^ kwd
+         ^^ var
+            ^^^^^ kwd
+                  ^ punct
+                    ^^ var
+                       ^^^^^^^^^^^^^ str
+                                     ^^ var
+                                        ^ punct
+                                          ^^^^^^ kwd
+                                                ^ punct
+                                                 ^^ var
+                                                   ^ oper
+                                                    ^^ num
+                                                      ^^ oper
+                                                        ^^ var
+                                                          ^ oper
+                                                           ^ num
+                                                            ^ punct
+                                                              ^ punct

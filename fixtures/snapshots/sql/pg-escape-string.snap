@@ -1,0 +1,13 @@
+| SELECT E'it\'s ok\n', 'a''b' FROM t;
+  ^^^^^^ kwd
+         ^^^^ str
+             ^^ esc
+               ^^^^ str
+                   ^^ esc
+                     ^ str
+                      ^ punct
+                        ^^ str
+                          ^^ esc
+                            ^^ str
+                               ^^^^ kwd
+                                     ^ punct

@@ -1,0 +1,11 @@
+| #[[block
+  ^^^^^^^^~ cmnt
+| comment]]
+  ^^^^^^^^^ cmnt
+| set(X [[raw
+  ^^^ kwd
+     ^ punct
+        ^^^^^~ str
+| string]])
+  ^^^^^^^^ str
+          ^ punct

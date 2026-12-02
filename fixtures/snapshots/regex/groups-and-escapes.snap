@@ -1,0 +1,18 @@
+| (?<host>[\w.-]+)(?:\p{Letter}+)(?<=a)(?i)foo\k<host>\u{1F600}
+  ^ punct
+   ^^ oper
+     ^^^^ var
+         ^ oper
+          ^^^^^^ type
+                ^ oper
+                 ^^ punct
+                   ^^ oper
+                     ^^^^^^^^^^ esc
+                               ^ oper
+                                ^^ punct
+                                  ^^^ oper
+                                      ^^ punct
+                                        ^ oper
+                                         ^ kwd
+                                          ^ punct
+                                              ^^^^^^^^^^^^^^^^^ esc

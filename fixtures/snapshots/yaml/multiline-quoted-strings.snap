@@ -1,0 +1,16 @@
+| a: "hello
+  ^ prop
+   ^ punct
+     ^^^^^^~ str
+|   key: world"
+  ^^^^^^^^^^^^^ str
+| b: 'hi
+  ^ prop
+   ^ punct
+     ^^^~ str
+|   k: v'
+  ^^^^^^^ str
+| next: 1
+  ^^^^ prop
+      ^ punct
+        ^ num

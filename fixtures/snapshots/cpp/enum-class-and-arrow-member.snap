@@ -1,0 +1,20 @@
+| enum class Color { Red };
+  ^^^^ kwd
+       ^^^^^ kwd
+             ^^^^^ type
+                   ^ punct
+                         ^^ punct
+| auto f() -> Widget { return ptr->field + ptr->method(); }
+  ^^^^ kwd
+       ^ func
+        ^^ punct
+           ^^ oper
+              ^^^^^^ type
+                     ^ punct
+                       ^^^^^^ kwd
+                                 ^^ oper
+                                         ^ oper
+                                              ^^ oper
+                                                ^^^^^^ func
+                                                      ^^^ punct
+                                                          ^ punct

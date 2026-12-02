@@ -1,0 +1,11 @@
+| - - a: 1
+  ^ oper
+    ^ oper
+      ^ prop
+       ^ punct
+         ^ num
+|   - b: 2
+    ^ oper
+      ^ prop
+       ^ punct
+         ^ num

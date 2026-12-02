@@ -1,0 +1,3 @@
+.PHONY: test
+test:
+	@echo $(VAR) && go test ./...

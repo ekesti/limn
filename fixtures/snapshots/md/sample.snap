@@ -1,0 +1,19 @@
+| # Title
+  ^^^^^^^ section
+| > quote
+  ^^^^^^^ cmnt
+| **bold** *em* `code` [link](https://example.com)
+  ^^^^^^^^ kwd
+           ^^^^ type
+                ^^^^^^ str
+                       ^^^^^^ func
+                             ^ punct
+                              ^^^^^^^^^^^^^^^^^^^ str
+                                                 ^ punct
+| ```go
+  ^^^ kwd
+     ^^ type
+| package main
+  ^^^^^^^ kwd
+| ```
+  ^^^ kwd

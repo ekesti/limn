@@ -1,0 +1,18 @@
+| fn foo<T>(x: T) { bar::<u32>(1); }
+  ^^ kwd
+     ^^^ func
+        ^ oper
+          ^ oper
+           ^ punct
+             ^ punct
+                ^ punct
+                  ^ punct
+                    ^^^ func
+                       ^^ punct
+                         ^ oper
+                          ^^^ type
+                             ^ oper
+                              ^ punct
+                               ^ num
+                                ^^ punct
+                                   ^ punct

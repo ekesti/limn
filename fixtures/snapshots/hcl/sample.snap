@@ -1,0 +1,16 @@
+| # infra
+  ^^^^^^^ cmnt
+| resource "aws_s3_bucket" "b" { bucket = "limn-${var.env}" count = 1 }
+  ^^^^^^^^ kwd
+           ^^^^^^^^^^^^^^^ str
+                           ^^^ str
+                               ^ punct
+                                        ^ oper
+                                          ^^^^^^ str
+                                                ^^ kwd
+                                                     ^ punct
+                                                         ^ kwd
+                                                          ^ str
+                                                                  ^ oper
+                                                                    ^ num
+                                                                      ^ punct

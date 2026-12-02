@@ -1,0 +1,1 @@
+const @"type" = 0x1p-2 + 0x1.8p+3;

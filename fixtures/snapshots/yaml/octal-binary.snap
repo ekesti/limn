@@ -1,0 +1,12 @@
+| oct: 0o755
+  ^^^ prop
+     ^ punct
+       ^^^^^ num
+| bin: 0b1010
+  ^^^ prop
+     ^ punct
+       ^^^^^^ num
+| hex: 0x1f
+  ^^^ prop
+     ^ punct
+       ^^^^ num

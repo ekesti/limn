@@ -1,0 +1,20 @@
+| <?php
+  ^^^^^ kwd
+| $s = $a . true . null . match($x) { 1 => "b" };
+  ^^ var
+     ^ oper
+       ^^ var
+          ^ punct
+            ^^^^ const
+                 ^ punct
+                   ^^^^ const
+                        ^ punct
+                          ^^^^^ kwd
+                               ^ punct
+                                ^^ var
+                                  ^ punct
+                                    ^ punct
+                                      ^ num
+                                        ^^ oper
+                                           ^^^ str
+                                               ^^ punct

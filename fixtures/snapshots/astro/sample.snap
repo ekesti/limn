@@ -1,0 +1,18 @@
+| ---
+  ^^^ section
+| const name: string = 'limn'
+  ^^^^^ kwd
+            ^ punct
+              ^^^^^^ type
+                     ^ oper
+                       ^^^^^^ str
+| ---
+  ^^^ section
+| <Layout client:load>{name}</Layout>
+  ^ punct
+   ^^^^^^ type
+          ^^^^^^^^^^^ kwd
+                     ^^ punct
+                           ^^^ punct
+                              ^^^^^^ type
+                                    ^ punct

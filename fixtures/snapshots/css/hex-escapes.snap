@@ -1,0 +1,9 @@
+| a { content: "\2022 \00a0 \1f600"; }
+    ^ punct
+      ^^^^^^^ prop
+             ^ punct
+               ^ str
+                ^^^^^^^^^^^^^^^^^^ esc
+                                  ^ str
+                                   ^ punct
+                                     ^ punct

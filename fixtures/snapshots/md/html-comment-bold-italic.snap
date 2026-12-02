@@ -1,0 +1,7 @@
+| <!-- html
+  ^^^^^^^^^~ cmnt
+| comment -->
+  ^^^^^^^^^^^ cmnt
+| ***bold italic*** and ___also___
+  ^^^^^^^^^^^^^^^^^ kwd
+                        ^^^^^^^^^^ kwd

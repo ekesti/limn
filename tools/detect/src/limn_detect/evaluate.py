@@ -131,22 +131,24 @@ def eval_ood_fixtures(det: Int8Detector) -> dict[str, tuple[int, int]]:
         if misses:
             print("  Misses:", misses[:15])
 
-    tok_dir = FIXTURES_DIR / "tokens"
-    if tok_dir.exists():
+    cases_dir = FIXTURES_DIR / "testdata"
+    if cases_dir.exists():
         tot, ok = 0, 0
         misses = []
-        for p in sorted(tok_dir.glob("*.json")):
-            if p.name == "edge.json":
-                continue
-            for c in json.loads(p.read_text(encoding="utf-8")):
+        for lang_dir in sorted(p for p in cases_dir.iterdir() if p.is_dir()):
+            lang = lang_dir.name
+            for p in sorted(f for f in lang_dir.iterdir() if f.is_file() and not f.name.startswith(".")):
+                src = p.read_text(encoding="utf-8")
+                if not src:
+                    continue
                 tot += 1
-                pred = det.predict(c["src"])
-                if pred == c["lang"]:
+                pred = det.predict(src)
+                if pred == lang:
                     ok += 1
                 else:
-                    misses.append((c["name"], c["lang"], pred))
-        out["tokens/*.json"] = (ok, tot)
-        print(f"=== OOD fixtures/tokens/*.json: {ok}/{tot} ({ok/tot*100:.1f}%) ===")
+                    misses.append((f"{lang}/{p.stem}", lang, pred))
+        out["testdata/*"] = (ok, tot)
+        print(f"=== OOD fixtures/testdata/*: {ok}/{tot} ({ok/tot*100:.1f}%) ===")
         if misses:
             print("  Misses:", misses[:15])
     return out

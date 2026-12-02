@@ -5,17 +5,17 @@
     feature = "detect"
 ))]
 
-use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::collections::{BTreeSet, HashMap};
+use std::path::Path;
 
 use limn::render::{AnsiOptions, AnsiRenderer, HtmlOptions, HtmlRenderer, HtmlWrapper};
-use limn::{detect, lang, render, theme};
+use limn::{Token, TokenKind, detect, lang, render, theme};
 
 #[derive(Debug)]
 enum Json {
     Null,
     Bool(bool),
-    Num(u64),
+    Num,
     Str(String),
     Arr(Vec<Self>),
     Obj(HashMap<String, Self>),
@@ -40,13 +40,6 @@ impl Json {
         match self {
             Self::Str(s) => s,
             other => panic!("expected string, got {other:?}"),
-        }
-    }
-
-    fn as_u32(&self) -> u32 {
-        match self {
-            Self::Num(n) => *n as u32,
-            other => panic!("expected number, got {other:?}"),
         }
     }
 
@@ -197,12 +190,10 @@ impl<'a> JsonParser<'a> {
     }
 
     fn parse_num(&mut self) -> Json {
-        let start = self.pos;
         while self.pos < self.bytes.len() && self.bytes[self.pos].is_ascii_digit() {
             self.pos += 1;
         }
-        let s = core::str::from_utf8(&self.bytes[start..self.pos]).unwrap();
-        Json::Num(s.parse().unwrap())
+        Json::Num
     }
 }
 
@@ -217,26 +208,105 @@ fn load_json(rel: &str) -> Json {
     load_json_path(&path)
 }
 
-fn list_token_fixture_files() -> Vec<PathBuf> {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("..")
-        .join("fixtures")
-        .join("tokens");
-    let entries =
-        std::fs::read_dir(&dir).unwrap_or_else(|e| panic!("read_dir {}: {e}", dir.display()));
-    let mut files: Vec<PathBuf> = entries
-        .filter_map(|res| {
-            let path = res.ok()?.path();
-            if path.extension().and_then(|ext| ext.to_str()) == Some("json") {
-                Some(path)
-            } else {
-                None
+fn strip_case_ext(name: &str) -> &str {
+    match name.rfind('.') {
+        Some(dot) if dot > 0 => &name[..dot],
+        _ => name,
+    }
+}
+
+fn assert_token_invariants(src: &str, toks: &[Token], label: &str) {
+    let mut prev_end = 0u32;
+    let mut prev_kind: Option<TokenKind> = None;
+    for (i, tok) in toks.iter().enumerate() {
+        assert!(
+            tok.start == prev_end && tok.end > tok.start,
+            "{label}: invalid span at [{i}] ({}..{}, expected start={prev_end})",
+            tok.start,
+            tok.end
+        );
+        if let Some(pk) = prev_kind {
+            assert_ne!(
+                tok.kind,
+                pk,
+                "{label}: adjacent tokens [{}, {i}] share kind {}",
+                i - 1,
+                tok.kind.as_str()
+            );
+        }
+        prev_end = tok.end;
+        prev_kind = Some(tok.kind);
+    }
+    assert_eq!(
+        prev_end as usize,
+        src.len(),
+        "{label}: tokens ended at {prev_end}, expected src.len()={}",
+        src.len()
+    );
+}
+
+fn format_snapshot(src: &str, toks: &[Token]) -> String {
+    if src.is_empty() {
+        return String::new();
+    }
+    let mut out = String::new();
+    let bytes = src.as_bytes();
+    let mut pos = 0usize;
+    let mut ti = 0usize;
+
+    while pos < bytes.len() {
+        let nl = bytes[pos..].iter().position(|&b| b == b'\n');
+        let has_nl = nl.is_some();
+        let line_end = if let Some(rel) = nl {
+            pos + rel
+        } else {
+            bytes.len()
+        };
+        let next_pos = if has_nl { line_end + 1 } else { bytes.len() };
+        let line_text = &src[pos..line_end];
+
+        if line_text.is_empty() {
+            out.push_str("|\n");
+        } else {
+            out.push_str("| ");
+            out.push_str(line_text);
+            out.push('\n');
+        }
+
+        while ti < toks.len() && (toks[ti].end as usize) <= pos {
+            ti += 1;
+        }
+        for tok in &toks[ti..] {
+            if (tok.start as usize) >= next_pos {
+                break;
             }
-        })
-        .collect();
-    files.sort();
-    assert!(!files.is_empty(), "no fixture files in {}", dir.display());
-    files
+            if tok.kind == TokenKind::Plain {
+                continue;
+            }
+            let seg_start = (tok.start as usize).max(pos);
+            let seg_end = (tok.end as usize).min(line_end);
+            let covers_nl = has_nl && (tok.end as usize) > line_end;
+            let n_carets = src[seg_start..seg_end].chars().count();
+            if n_carets == 0 && !covers_nl {
+                continue;
+            }
+            out.push_str("  ");
+            for ch in src[pos..seg_start].chars() {
+                out.push(if ch == '\t' { '\t' } else { ' ' });
+            }
+            for _ in 0..n_carets {
+                out.push('^');
+            }
+            if covers_nl {
+                out.push('~');
+            }
+            out.push(' ');
+            out.push_str(tok.kind.as_str());
+            out.push('\n');
+        }
+        pos = next_pos;
+    }
+    out
 }
 
 fn opt_str<'a>(obj: &'a HashMap<String, Json>, key: &str) -> &'a str {
@@ -258,45 +328,75 @@ fn fixtures_tokens() {
     let reg = lang::all();
     assert!(!reg.names().is_empty());
 
-    let files = list_token_fixture_files();
-    assert!(!files.is_empty());
-    let mut covered = std::collections::BTreeSet::new();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let cases_root = root.join("fixtures").join("testdata");
+    let snaps_root = root.join("fixtures").join("snapshots");
+
+    let mut lang_dirs: Vec<String> = std::fs::read_dir(&cases_root)
+        .unwrap_or_else(|e| panic!("read_dir {}: {e}", cases_root.display()))
+        .filter_map(|res| {
+            let entry = res.ok()?;
+            if entry.file_type().ok()?.is_dir() {
+                Some(entry.file_name().to_string_lossy().into_owned())
+            } else {
+                None
+            }
+        })
+        .collect();
+    lang_dirs.sort();
+
+    let mut covered = BTreeSet::new();
+    let mut expected_snaps = BTreeSet::new();
     let mut total = 0usize;
 
-    for path in files {
-        let root = load_json_path(&path);
-        for tc in root.as_arr() {
-            total += 1;
-            let obj = tc.as_obj();
-            let name = obj["name"].as_str();
-            let lang_name = obj["lang"].as_str();
-            let src = obj["src"].as_str();
-            let want_toks = obj["tokens"].as_arr();
-            if let Some(g) = reg.lookup(lang_name) {
-                covered.insert(g.name());
-            }
+    for lang_name in lang_dirs {
+        let g = reg
+            .lookup(&lang_name)
+            .unwrap_or_else(|| panic!("unknown language directory fixtures/testdata/{lang_name}"));
+        covered.insert(g.name());
 
-            let got = reg.tokenize(src, lang_name);
-            assert_eq!(
-                got.len(),
-                want_toks.len(),
-                "token count mismatch in {name} ({}): got={got:?}",
-                path.display()
+        let lang_dir = cases_root.join(&lang_name);
+        let mut files: Vec<String> = std::fs::read_dir(&lang_dir)
+            .unwrap_or_else(|e| panic!("read_dir {}: {e}", lang_dir.display()))
+            .filter_map(|res| {
+                let entry = res.ok()?;
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if !name.starts_with('.') && entry.file_type().ok()?.is_file() {
+                    Some(name)
+                } else {
+                    None
+                }
+            })
+            .collect();
+        files.sort();
+
+        for file in files {
+            let stem = strip_case_ext(&file);
+            let snap_rel = format!("{lang_name}/{stem}.snap");
+            assert!(
+                expected_snaps.insert(snap_rel.clone()),
+                "duplicate case stem {lang_name}/{stem}"
             );
-            for (i, (g, w)) in got.iter().zip(want_toks.iter()).enumerate() {
-                let wobj = w.as_obj();
-                assert_eq!(
-                    (g.start, g.end, g.kind.as_str()),
-                    (
-                        wobj["start"].as_u32(),
-                        wobj["end"].as_u32(),
-                        wobj["kind"].as_str()
-                    ),
-                    "token[{i}] mismatch in {name} ({}, text={:?})",
-                    path.display(),
-                    g.text(src)
-                );
-            }
+            total += 1;
+
+            let case_path = lang_dir.join(&file);
+            let snap_path = snaps_root.join(&lang_name).join(format!("{stem}.snap"));
+            let src = std::fs::read_to_string(&case_path)
+                .unwrap_or_else(|e| panic!("read {}: {e}", case_path.display()));
+            let want = std::fs::read_to_string(&snap_path).unwrap_or_else(|e| {
+                panic!("read {}: {e} (run `just snap-update`)", snap_path.display())
+            });
+
+            let toks = reg.tokenize(&src, &lang_name);
+            let label = format!("{lang_name}/{stem}");
+            assert_token_invariants(&src, &toks, &label);
+            let got = format_snapshot(&src, &toks);
+            assert_eq!(
+                got,
+                want,
+                "snapshot mismatch for {label} ({})",
+                snap_path.display()
+            );
         }
     }
 
@@ -306,6 +406,27 @@ fn fixtures_tokens() {
             covered.contains(lang_name),
             "missing token fixture for language {lang_name}"
         );
+    }
+
+    for entry in std::fs::read_dir(&snaps_root)
+        .unwrap_or_else(|e| panic!("read_dir {}: {e}", snaps_root.display()))
+    {
+        let entry = entry.unwrap();
+        if !entry.file_type().unwrap().is_dir() {
+            continue;
+        }
+        let lang_name = entry.file_name().to_string_lossy().into_owned();
+        for f in std::fs::read_dir(entry.path()).unwrap() {
+            let f = f.unwrap();
+            let name = f.file_name().to_string_lossy().into_owned();
+            if name.ends_with(".snap") {
+                let rel = format!("{lang_name}/{name}");
+                assert!(
+                    expected_snaps.contains(&rel),
+                    "orphan snapshot fixtures/snapshots/{rel} (run `just snap-update`)"
+                );
+            }
+        }
     }
 }
 

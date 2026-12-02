@@ -1,0 +1,1 @@
+x = a / b / c; s =~ /^(?<n>\d+)$/im; when /ok/

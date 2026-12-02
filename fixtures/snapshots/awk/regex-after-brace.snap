@@ -1,0 +1,15 @@
+| BEGIN { FS="," } /^foo#bar/ { print $1 }
+  ^^^^^ kwd
+        ^ punct
+          ^^ const
+            ^ oper
+             ^^^ str
+                 ^ punct
+                   ^ punct
+                    ^ oper
+                     ^^^^^^^ str
+                            ^ punct
+                              ^ punct
+                                ^^^^^ kwd
+                                      ^^ var
+                                         ^ punct

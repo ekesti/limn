@@ -1,0 +1,24 @@
+| public record User(string Name);
+  ^^^^^^ kwd
+         ^^^^^^ kwd
+                ^^^^ type
+                    ^ punct
+                     ^^^^^^ type
+                                ^^ punct
+| var s = $"hi {name} {{ok}}";
+  ^^^ kwd
+        ^ oper
+          ^^^^^ str
+               ^ kwd
+                    ^ kwd
+                     ^ str
+                      ^^ esc
+                        ^^ str
+                          ^^ esc
+                            ^ str
+                             ^ punct
+| var p = @"C:\a\b";
+  ^^^ kwd
+        ^ oper
+          ^^^^^^^^^ str
+                   ^ punct

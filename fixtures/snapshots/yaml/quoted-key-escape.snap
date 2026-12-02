@@ -1,0 +1,6 @@
+| "a\nb": 1
+  ^^ prop
+    ^^ esc
+      ^^ prop
+        ^ punct
+          ^ num

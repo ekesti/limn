@@ -1,0 +1,1 @@
+obj.type = req.delete()

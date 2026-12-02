@@ -1,0 +1,22 @@
+| val a = "cost $100"; val b = s"hi $name ${1 + 2}"; val c = raw"\n$x"
+  ^^^ kwd
+        ^ oper
+          ^^^^^^^^^^^ str
+                     ^ punct
+                       ^^^ kwd
+                             ^ oper
+                               ^^^^^ str
+                                    ^^^^^ var
+                                         ^ str
+                                          ^^ kwd
+                                            ^ num
+                                              ^ oper
+                                                ^ num
+                                                 ^ kwd
+                                                  ^ str
+                                                   ^ punct
+                                                     ^^^ kwd
+                                                           ^ oper
+                                                             ^^^^^^ str
+                                                                   ^^ var
+                                                                     ^ str

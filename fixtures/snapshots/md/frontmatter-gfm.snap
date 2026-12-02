@@ -1,0 +1,22 @@
+| ---
+  ^^^ section
+| title: hi
+  ^^^^^ prop
+       ^ punct
+         ^^ str
+| ---
+  ^^^ section
+| - [x] done
+  ^ oper
+    ^^^ const
+| | a | b |
+  ^ punct
+      ^ punct
+          ^ punct
+| [ref][1]
+  ^^^^^ func
+       ^^^ type
+| [1]: https://example.com
+  ^^^ func
+     ^ punct
+       ^^^^^^^^^^^^^^^^^^^ str

@@ -1,0 +1,23 @@
+| // sass
+  ^^^^^^^ cmnt
+| $fg: #112233;
+  ^^^ var
+     ^ punct
+       ^^^^^^^ num
+              ^ punct
+| .card { color: $fg; &:hover { padding: 8px; } }
+  ^^^^^ type
+        ^ punct
+          ^^^^^ prop
+               ^ punct
+                 ^^^ var
+                    ^ punct
+                      ^ oper
+                       ^^^^^^ kwd
+                              ^ punct
+                                ^^^^^^^ prop
+                                       ^ punct
+                                         ^^^ num
+                                            ^ punct
+                                              ^ punct
+                                                ^ punct

@@ -1,0 +1,11 @@
+| [foo."bar#baz"] # comment
+  ^ punct
+   ^^^ section
+      ^ punct
+       ^^^^^^^^^ section
+                ^ punct
+                  ^^^^^^^^^ cmnt
+| x = 1
+  ^ prop
+    ^ oper
+      ^ num

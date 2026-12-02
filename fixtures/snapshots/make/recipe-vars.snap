@@ -1,0 +1,17 @@
+| all: app
+  ^^^ section
+     ^ punct
+| 	$(CC) -o $@ $< "$(FLAGS)"
+  	^^^^^ var
+  	      ^^ prop
+  	         ^^ var
+  	            ^^ var
+  	               ^ str
+  	                ^^^^^^^^ var
+  	                        ^ str
+| 	echo $$(pwd) $$HOME
+  	^^^^ func
+  	      ^^ punct
+  	        ^^^ func
+  	           ^ punct
+  	              ^^^^^ var

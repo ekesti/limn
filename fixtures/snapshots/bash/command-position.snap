@@ -1,0 +1,43 @@
+| export FIRN_SERVER=https://cache.so1ve.dev
+  ^^^^^^ kwd
+         ^^^^^^^^^^^ var
+                    ^ oper
+| export FIRN_ADMIN_TOKEN=<admin-token>
+  ^^^^^^ kwd
+         ^^^^^^^^^^^^^^^^ var
+                         ^^ oper
+                                      ^ oper
+|
+| firn status
+  ^^^^ func
+| firn ls -q latchshot --owner so1ve
+  ^^^^ func
+          ^^ prop
+                       ^^^^^^^ prop
+| firn pr ls
+  ^^^^ func
+| firn pr rm so1ve latchshot 7
+  ^^^^ func
+                             ^ num
+| firn gc --dry-run
+  ^^^^ func
+          ^^^^^^^^^ prop
+| FOO=1 sudo firn gc && ./run.sh
+  ^^^ var
+     ^ oper
+      ^ num
+        ^^^^ func
+             ^^^^ func
+                     ^^ oper
+                        ^^^^^^^^ func
+| for f in a b; do rm "$f"; done
+  ^^^ kwd
+        ^^ kwd
+              ^ punct
+                ^^ kwd
+                   ^^ func
+                      ^ str
+                       ^^ var
+                         ^ str
+                          ^ punct
+                            ^^^^ kwd

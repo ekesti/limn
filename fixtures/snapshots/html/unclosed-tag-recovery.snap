@@ -1,0 +1,13 @@
+| <div class="a"
+  ^ punct
+   ^^^ kwd
+       ^^^^^ prop
+            ^ oper
+             ^^^ str
+| <p>hi</p>
+  ^ punct
+   ^ kwd
+    ^ punct
+       ^^ punct
+         ^ kwd
+          ^ punct

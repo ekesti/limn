@@ -1,0 +1,39 @@
+| ' VB sample
+  ^^^^^^^^^^^ cmnt
+| #Region "Demo"
+  ^^^^^^^ kwd
+          ^^^^^^ str
+| Public Function Add(a As Integer, b As Integer) As Integer
+  ^^^^^^ kwd
+         ^^^^^^^^ kwd
+                  ^^^ func
+                     ^ punct
+                        ^^ kwd
+                           ^^^^^^^ type
+                                  ^ punct
+                                      ^^ kwd
+                                         ^^^^^^^ type
+                                                ^ punct
+                                                  ^^ kwd
+                                                     ^^^^^^^ type
+|   Dim s As String = "hi ""vb"""
+    ^^^ kwd
+          ^^ kwd
+             ^^^^^^ type
+                    ^ oper
+                      ^^^^ str
+                          ^^ esc
+                            ^^ str
+                              ^^ esc
+                                ^ str
+|   Return a + b + &H10
+    ^^^^^^ kwd
+             ^ oper
+                 ^ oper
+                   ^^^^ num
+| End Function
+  ^^^ kwd
+      ^^^^^^^^ kwd
+| #End Region
+  ^^^^ kwd
+       ^^^^^^ kwd

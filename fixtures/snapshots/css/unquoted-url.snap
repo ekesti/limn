@@ -1,0 +1,14 @@
+| .bg { background: url(https://example.com/a.png); color: #fff; }
+  ^^^ type
+      ^ punct
+        ^^^^^^^^^^ prop
+                  ^ punct
+                    ^^^ func
+                       ^ punct
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                                 ^^ punct
+                                                    ^^^^^ prop
+                                                         ^ punct
+                                                           ^^^^ num
+                                                               ^ punct
+                                                                 ^ punct

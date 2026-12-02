@@ -1,0 +1,41 @@
+| <?php
+  ^^^^^ kwd
+| function f() {
+  ^^^^^^^^ kwd
+           ^ func
+            ^^ punct
+               ^ punct
+|   $s = <<<EOT
+    ^^ var
+       ^ oper
+         ^^^ oper
+            ^^^ kwd
+|     hello $name and {$u->id}\n
+  ^^^^^^^^^^ str
+            ^^^^^ var
+                 ^^^^^ str
+                      ^ kwd
+                       ^^ var
+                         ^^ oper
+                             ^ kwd
+                              ^^ esc
+                                ~ str
+|     EOT;
+  ^^^^^^^ kwd
+         ^ punct
+|   $r = <<<'NOW'
+    ^^ var
+       ^ oper
+         ^^^ oper
+            ^^^^^ kwd
+|     raw $name
+  ^^^^^^^^^^^^^~ str
+|     NOW;
+  ^^^^^^^ kwd
+         ^ punct
+|   return $s;
+    ^^^^^^ kwd
+           ^^ var
+             ^ punct
+| }
+  ^ punct

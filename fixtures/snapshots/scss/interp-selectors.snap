@@ -1,0 +1,18 @@
+| .icon-#{$name}:hover { margin-#{$side}: #{$size}; color: red; }
+  ^^^^^^ type
+        ^^ kwd
+          ^^^^^ var
+               ^^^^^^^ kwd
+                       ^ punct
+                                ^^ kwd
+                                  ^^^^^ var
+                                       ^ kwd
+                                        ^ punct
+                                          ^^ kwd
+                                            ^^^^^ var
+                                                 ^ kwd
+                                                  ^ punct
+                                                    ^^^^^ prop
+                                                         ^ punct
+                                                              ^ punct
+                                                                ^ punct

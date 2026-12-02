@@ -1,0 +1,18 @@
+| x <- 10 %% 3 + 20 %% 7
+    ^^ oper
+       ^^ num
+          ^^ oper
+             ^ num
+               ^ oper
+                 ^^ num
+                    ^^ oper
+                       ^ num
+| y <- .
+    ^^ oper
+       ^ punct
+| if (TRUE) 1
+  ^^ kwd
+     ^ punct
+      ^^^^ const
+          ^ punct
+            ^ num

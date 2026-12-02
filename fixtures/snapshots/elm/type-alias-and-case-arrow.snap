@@ -1,0 +1,15 @@
+| type alias User = { name : String }
+  ^^^^ kwd
+       ^^^^^ kwd
+             ^^^^ type
+                  ^ oper
+                    ^ punct
+                           ^ punct
+                             ^^^^^^ type
+                                    ^ punct
+| f m = case m of
+      ^ oper
+        ^^^^ kwd
+               ^^ kwd
+|   Inc -> x'
+        ^^ oper

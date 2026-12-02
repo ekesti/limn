@@ -1,0 +1,12 @@
+| #If DEBUG Then
+  ^^^ kwd
+            ^^^^ kwd
+| #Region "Helpers"
+  ^^^^^^^ kwd
+          ^^^^^^^^^ str
+| #End Region
+  ^^^^ kwd
+       ^^^^^^ kwd
+| #End If
+  ^^^^ kwd
+       ^^ kwd

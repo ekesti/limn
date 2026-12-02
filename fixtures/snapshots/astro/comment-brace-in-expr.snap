@@ -1,0 +1,13 @@
+| <div>{/* } */ name}<span>hi</span></div>
+  ^ punct
+   ^^^ kwd
+      ^^ punct
+        ^^^^^^^ cmnt
+                    ^^ punct
+                      ^^^^ kwd
+                          ^ punct
+                             ^^ punct
+                               ^^^^ kwd
+                                   ^^^ punct
+                                      ^^^ kwd
+                                         ^ punct

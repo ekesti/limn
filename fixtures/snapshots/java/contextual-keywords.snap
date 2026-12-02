@@ -1,0 +1,29 @@
+| var record = 1;
+  ^^^ kwd
+             ^ oper
+               ^ num
+                ^ punct
+| int to = 10;
+  ^^^ type
+         ^ oper
+           ^^ num
+             ^ punct
+| boolean open = true;
+  ^^^^^^^ type
+               ^ oper
+                 ^^^^ const
+                     ^ punct
+| copy(from, to);
+  ^^^^ func
+      ^ punct
+           ^ punct
+               ^^ punct
+| record Point(int x, int y) {}
+  ^^^^^^ kwd
+         ^^^^^ type
+              ^ punct
+               ^^^ type
+                    ^ punct
+                      ^^^ type
+                           ^ punct
+                             ^^ punct

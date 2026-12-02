@@ -1,0 +1,5 @@
+| :func:`tokenize` is fast.
+  ^^^^^^ func
+        ^^^^^^^^^^ str
+| :param x: value
+  ^^^^^^^^^ prop

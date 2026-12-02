@@ -1,0 +1,22 @@
+| int final = 1;
+  ^^^ type
+            ^ oper
+              ^ num
+               ^ punct
+| bool override = false;
+  ^^^^ type
+                ^ oper
+                  ^^^^^ const
+                       ^ punct
+| struct S final { virtual void f() override; };
+  ^^^^^^ kwd
+         ^ type
+           ^^^^^ kwd
+                 ^ punct
+                   ^^^^^^^ kwd
+                           ^^^^ type
+                                ^ func
+                                 ^^ punct
+                                    ^^^^^^^^ kwd
+                                            ^ punct
+                                              ^^ punct

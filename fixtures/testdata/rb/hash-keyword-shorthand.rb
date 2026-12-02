@@ -1,0 +1,1 @@
+x = { if: 1, end: 2, type: :json }; y = cond ? true : false

@@ -1,0 +1,9 @@
+steps:
+  - name: Build
+    run: |- # cmd
+      echo "foo: bar"
+      - not a list
+
+      echo done
+  - name: Test
+    msg: "a\nb"

@@ -1,0 +1,7 @@
+server {
+  listen 8080;
+  location /srv/user/index {
+    proxy_pass http://127.0.0.1$request_uri;
+  }
+  location ~* \.png$ { return 301 https://$host; }
+}

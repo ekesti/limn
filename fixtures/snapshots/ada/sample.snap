@@ -1,0 +1,36 @@
+| -- Ada sample
+  ^^^^^^^^^^^^^ cmnt
+| procedure Main is
+  ^^^^^^^^^ kwd
+            ^^^^ func
+                 ^^ kwd
+|   S : String := "hi ""Ada""";
+      ^ punct
+        ^^^^^^ type
+               ^^ oper
+                  ^^^^ str
+                      ^^ esc
+                        ^^^ str
+                           ^^ esc
+                             ^ str
+                              ^ punct
+|   C : Character := 'A';
+      ^ punct
+        ^^^^^^^^^ type
+                  ^^ oper
+                     ^^^ str
+                        ^ punct
+|   N : Natural := S'Length;
+      ^ punct
+        ^^^^^^^ type
+                ^^ oper
+                    ^^^^^^^ prop
+                           ^ punct
+| begin
+  ^^^^^ kwd
+|   null;
+    ^^^^ const
+        ^ punct
+| end Main;
+  ^^^ kwd
+          ^ punct

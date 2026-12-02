@@ -1,0 +1,12 @@
+| FROM golang:1.24 AS build
+  ^^^^ kwd
+                   ^^ kwd
+                      ^^^^^ type
+| WORKDIR /src
+  ^^^^^^^ kwd
+| RUN echo "hi" && go build ./...
+  ^^^ kwd
+      ^^^^ func
+           ^^^^ str
+                ^^ oper
+                   ^^ func

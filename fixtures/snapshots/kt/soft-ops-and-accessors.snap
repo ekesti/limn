@@ -1,0 +1,30 @@
+| val x = data * 2; val y = open[0]
+  ^^^ kwd
+        ^ oper
+               ^ oper
+                 ^ num
+                  ^ punct
+                    ^^^ kwd
+                          ^ oper
+                                ^ punct
+                                 ^ num
+                                  ^ punct
+| var n: Int = 0
+  ^^^ kwd
+       ^ punct
+         ^^^ type
+             ^ oper
+               ^ num
+|   get() = field
+    ^^^ kwd
+       ^^ punct
+          ^ oper
+|   set(v) { field = v }
+    ^^^ kwd
+       ^ punct
+         ^ punct
+           ^ punct
+                   ^ oper
+                       ^ punct
+| return data
+  ^^^^^^ kwd

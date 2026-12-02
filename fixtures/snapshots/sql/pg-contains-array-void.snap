@@ -1,0 +1,18 @@
+| CREATE FUNCTION f() RETURNS void AS $$SELECT tags @> ARRAY['a']$$ LANGUAGE sql;
+  ^^^^^^ kwd
+         ^^^^^^^^ kwd
+                  ^ func
+                   ^^ punct
+                      ^^^^^^^ kwd
+                              ^^^^ type
+                                   ^^ kwd
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                                                    ^^^^^^^^ kwd
+                                                                                ^ punct
+| SELECT tags @> ARRAY['a'];
+  ^^^^^^ kwd
+              ^^ oper
+                 ^^^^^ kwd
+                      ^ punct
+                       ^^^ str
+                          ^^ punct

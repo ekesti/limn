@@ -1,0 +1,20 @@
+| @MainActor struct User { let s = "hi \(1 + 2)"; func run() {} }
+  ^^^^^^^^^^ var
+             ^^^^^^ kwd
+                    ^^^^ type
+                         ^ punct
+                           ^^^ kwd
+                                 ^ oper
+                                   ^^^^ str
+                                       ^^ kwd
+                                         ^ num
+                                           ^ oper
+                                             ^ num
+                                              ^ kwd
+                                               ^ str
+                                                ^ punct
+                                                  ^^^^ kwd
+                                                       ^^^ func
+                                                          ^^ punct
+                                                             ^^ punct
+                                                                ^ punct

@@ -1,0 +1,18 @@
+| echo $((1 + (2 * 3))) "$((a + 1))"
+  ^^^^ func
+       ^^^ kwd
+          ^ num
+            ^ oper
+              ^ punct
+               ^ num
+                 ^ oper
+                   ^ num
+                    ^ punct
+                     ^^ kwd
+                        ^ str
+                         ^^^ kwd
+                            ^ var
+                              ^ oper
+                                ^ num
+                                 ^^ kwd
+                                   ^ str

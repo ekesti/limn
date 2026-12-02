@@ -1,0 +1,9 @@
+| a = FR"hi {x}"; b = RB'raw\n'
+    ^ oper
+      ^^^^^^ str
+            ^ kwd
+              ^ kwd
+               ^ str
+                ^ punct
+                    ^ oper
+                      ^^^^^^^^^ str

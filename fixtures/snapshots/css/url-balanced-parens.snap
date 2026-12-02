@@ -1,0 +1,19 @@
+| .a { background: url(https://example.com/a_(1).png); mask: url(a\)b.png); color: red; }
+  ^^ type
+     ^ punct
+       ^^^^^^^^^^ prop
+                 ^ punct
+                   ^^^ func
+                      ^ punct
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                                    ^^ punct
+                                                       ^^^^ prop
+                                                           ^ punct
+                                                             ^^^ func
+                                                                ^ punct
+                                                                 ^^^^^^^^ str
+                                                                         ^^ punct
+                                                                            ^^^^^ prop
+                                                                                 ^ punct
+                                                                                      ^ punct
+                                                                                        ^ punct

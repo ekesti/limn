@@ -1,0 +1,25 @@
+| #lang racket
+  ^^^^^^^^^^^^ section
+| #| nested #| comment |# |#
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| (define (square x)
+  ^ punct
+   ^^^^^^ kwd
+          ^ punct
+           ^^^^^^ func
+                   ^ punct
+|   (let ([ok #t])
+    ^ punct
+     ^^^ kwd
+         ^^ punct
+           ^^ func
+              ^^ const
+                ^^ punct
+|     (if ok (* x x) #f)))
+      ^ punct
+       ^^ kwd
+             ^ punct
+              ^ func
+                   ^ punct
+                     ^^ const
+                       ^^^ punct

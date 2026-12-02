@@ -1,0 +1,17 @@
+| s = "hi $name $(1 + 2)"; r = r"\d+"; b = b"ok"
+    ^ oper
+      ^^^^ str
+          ^^^^^ var
+               ^ str
+                ^^ kwd
+                  ^ num
+                    ^ oper
+                      ^ num
+                       ^ kwd
+                        ^ str
+                         ^ punct
+                             ^ oper
+                               ^^^^^^ str
+                                     ^ punct
+                                         ^ oper
+                                           ^^^^^ str

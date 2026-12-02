@@ -1,0 +1,36 @@
+| export function Dashboard<Row extends { id: string }>(props: { rows: Row[] }) {
+  ^^^^^^ kwd
+         ^^^^^^^^ kwd
+                  ^^^^^^^^^ func
+                           ^ oper
+                                ^^^^^^^ kwd
+                                        ^ punct
+                                            ^ punct
+                                              ^^^^^^ type
+                                                     ^ punct
+                                                      ^ oper
+                                                       ^ punct
+                                                             ^ punct
+                                                               ^ punct
+                                                                     ^ punct
+                                                                          ^^ punct
+                                                                             ^^ punct
+                                                                                ^ punct
+|   return useMemo<{ a: number }>(() => ({ a: 1 }), []);
+    ^^^^^^ kwd
+           ^^^^^^^ func
+                  ^ oper
+                   ^ punct
+                      ^ punct
+                        ^^^^^^ type
+                               ^ punct
+                                ^ oper
+                                 ^^^ punct
+                                     ^^ kwd
+                                        ^^ punct
+                                            ^ punct
+                                              ^ num
+                                                ^^^ punct
+                                                    ^^^^ punct
+| }
+  ^ punct

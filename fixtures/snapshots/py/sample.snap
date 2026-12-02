@@ -1,0 +1,25 @@
+| @dec
+  ^^^^ var
+| def greet(name: str) -> str:
+  ^^^ kwd
+      ^^^^^ func
+           ^ punct
+                ^ punct
+                  ^^^ type
+                     ^ punct
+                       ^^ oper
+                          ^^^ type
+                             ^ punct
+|     return f"hi {name.upper()} {{ok}}"
+      ^^^^^^ kwd
+             ^^^^^ str
+                  ^ kwd
+                       ^ punct
+                        ^^^^^ func
+                             ^^ punct
+                               ^ kwd
+                                ^ str
+                                 ^^ esc
+                                   ^^ str
+                                     ^^ esc
+                                       ^ str

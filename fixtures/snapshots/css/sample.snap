@@ -1,0 +1,23 @@
+| /* styles */
+  ^^^^^^^^^^^^ cmnt
+| @media (min-width: 600px) { .btn#ok { color: #ff00aa; width: 10px !important; } }
+  ^^^^^^ kwd
+         ^ punct
+          ^^^^^^^^^ prop
+                   ^ punct
+                     ^^^^^ num
+                          ^ punct
+                            ^ punct
+                              ^^^^^^^ type
+                                      ^ punct
+                                        ^^^^^ prop
+                                             ^ punct
+                                               ^^^^^^^ num
+                                                      ^ punct
+                                                        ^^^^^ prop
+                                                             ^ punct
+                                                               ^^^^ num
+                                                                    ^^^^^^^^^^ kwd
+                                                                              ^ punct
+                                                                                ^ punct
+                                                                                  ^ punct

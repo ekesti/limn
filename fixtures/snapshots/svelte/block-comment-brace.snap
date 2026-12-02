@@ -1,0 +1,8 @@
+| <button>{/* comment } */ count}</button>
+  ^ punct
+   ^^^^^^ kwd
+         ^^ punct
+           ^^^^^^^^^^^^^^^ cmnt
+                                ^^^ punct
+                                   ^^^^^^ kwd
+                                         ^ punct

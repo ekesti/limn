@@ -1,0 +1,49 @@
+| struct Foo final : Bar { void f() override; };
+  ^^^^^^ kwd
+         ^^^ type
+             ^^^^^ kwd
+                   ^ punct
+                         ^ punct
+                           ^^^^ type
+                                ^ func
+                                 ^^ punct
+                                    ^^^^^^^^ kwd
+                                            ^ punct
+                                              ^^ punct
+| export module m;
+  ^^^^^^ kwd
+         ^^^^^^ kwd
+                 ^ punct
+| import <iostream>;
+  ^^^^^^ kwd
+         ^ oper
+                  ^ oper
+                   ^ punct
+| ptr->string; ptr->span(); auto f() -> std::string;
+     ^^ oper
+             ^ punct
+                  ^^ oper
+                    ^^^^ func
+                        ^^^ punct
+                            ^^^^ kwd
+                                 ^ func
+                                  ^^ punct
+                                     ^^ oper
+                                        ^^^ type
+                                           ^^ punct
+                                             ^^^^^^ type
+                                                   ^ punct
+| int x = final * 2; int y = override[0]; final(x);
+  ^^^ type
+        ^ oper
+                ^ oper
+                  ^ num
+                   ^ punct
+                     ^^^ type
+                           ^ oper
+                                     ^ punct
+                                      ^ num
+                                       ^^ punct
+                                          ^^^^^ func
+                                               ^ punct
+                                                 ^^ punct

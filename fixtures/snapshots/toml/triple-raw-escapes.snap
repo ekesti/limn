@@ -1,0 +1,10 @@
+| a = '''C:\path\'''
+  ^ prop
+    ^ oper
+      ^^^^^^^^^^^^^^ str
+| b = "hi\n"
+  ^ prop
+    ^ oper
+      ^^^ str
+         ^^ esc
+           ^ str

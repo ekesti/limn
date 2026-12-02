@@ -1,0 +1,1 @@
+$obj->match(); $obj?->default; $obj->string; function match() {}

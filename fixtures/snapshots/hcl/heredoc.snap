@@ -1,0 +1,11 @@
+| user_data = <<-EOF
+            ^ oper
+              ^^^ oper
+                 ^^^ kwd
+|   echo "hi"
+  ^^^^^^^^^^^~ str
+| EOF
+  ^^^ kwd
+| port = 80
+       ^ oper
+         ^^ num

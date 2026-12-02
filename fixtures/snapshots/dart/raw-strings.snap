@@ -1,0 +1,11 @@
+| final s = r"C:\" + r'no $interp'; final m = r"""raw""";
+  ^^^^^ kwd
+          ^ oper
+            ^^^^^^ str
+                   ^ oper
+                     ^^^^^^^^^^^^^ str
+                                  ^ punct
+                                    ^^^^^ kwd
+                                            ^ oper
+                                              ^^^^^^^^^^ str
+                                                        ^ punct

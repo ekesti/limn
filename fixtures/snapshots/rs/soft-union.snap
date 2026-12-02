@@ -1,0 +1,17 @@
+| let union = a | b;
+  ^^^ kwd
+            ^ oper
+                ^ oper
+                   ^ punct
+| union!(a, b);
+  ^^^^^^ func
+        ^ punct
+          ^ punct
+             ^^ punct
+| union MyUnion { x: u32 }
+  ^^^^^ kwd
+        ^^^^^^^ type
+                ^ punct
+                   ^ punct
+                     ^^^ type
+                         ^ punct

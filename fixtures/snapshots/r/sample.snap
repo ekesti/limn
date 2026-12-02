@@ -1,0 +1,21 @@
+| # stats
+  ^^^^^^^ cmnt
+| f <- function(x) { if (TRUE) return(c(1, 2)) }
+    ^^ oper
+       ^^^^^^^^ kwd
+               ^ punct
+                 ^ punct
+                   ^ punct
+                     ^^ kwd
+                        ^ punct
+                         ^^^^ const
+                             ^ punct
+                               ^^^^^^ kwd
+                                     ^ punct
+                                      ^ func
+                                       ^ punct
+                                        ^ num
+                                         ^ punct
+                                           ^ num
+                                            ^^ punct
+                                               ^ punct

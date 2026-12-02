@@ -1,0 +1,15 @@
+| const s = `a ${`b ${1 + 2}`} c`;
+  ^^^^^ kwd
+          ^ oper
+            ^^^ str
+               ^^ kwd
+                 ^^^ str
+                    ^^ kwd
+                      ^ num
+                        ^ oper
+                          ^ num
+                           ^ kwd
+                            ^ str
+                             ^ kwd
+                              ^^^ str
+                                 ^ punct

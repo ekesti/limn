@@ -1,0 +1,12 @@
+| diff --git a/x.go b/x.go
+  ^^^^^^^^^^^^^^^^^^^^^^^^ section
+| --- a/x.go
+  ^^^^^^^^^^ section
+| +++ a/x.go
+  ^^^^^^^^^^ section
+| @@ -1,2 +1,2 @@
+  ^^^^^^^^^^^^^^^ kwd
+| -old
+  ^^^^ del
+| +new
+  ^^^^ ins

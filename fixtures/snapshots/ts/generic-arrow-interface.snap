@@ -1,0 +1,19 @@
+| const id = <T>(x: T): T => x; interface C { default?: boolean; }
+  ^^^^^ kwd
+        ^^ func
+           ^ oper
+             ^ oper
+               ^ oper
+                ^ punct
+                  ^ punct
+                     ^^ punct
+                          ^^ kwd
+                              ^ punct
+                                ^^^^^^^^^ kwd
+                                          ^ type
+                                            ^ punct
+                                                     ^ oper
+                                                      ^ punct
+                                                        ^^^^^^^ type
+                                                               ^ punct
+                                                                 ^ punct

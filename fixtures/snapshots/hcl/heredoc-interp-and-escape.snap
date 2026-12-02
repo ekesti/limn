@@ -1,0 +1,28 @@
+| locals {
+  ^^^^^^ kwd
+         ^ punct
+|   s = "literal $${x} and ${var.y}"
+      ^ oper
+        ^^^^^^^^^ str
+                 ^^^ esc
+                    ^^^^^^^ str
+                           ^^ kwd
+                                ^ punct
+                                  ^ kwd
+                                   ^ str
+|   h = <<-EOF
+      ^ oper
+        ^^^ oper
+           ^^^ kwd
+|     echo $${lit} ${var.name}
+  ^^^^^^^^^ str
+           ^^^ esc
+              ^^^^^ str
+                   ^^ kwd
+                        ^ punct
+                             ^ kwd
+                              ~ str
+|   EOF
+  ^^^^^ kwd
+| }
+  ^ punct

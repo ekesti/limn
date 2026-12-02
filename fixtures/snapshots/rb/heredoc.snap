@@ -1,0 +1,21 @@
+| s = <<~EOF
+    ^ oper
+      ^^^ oper
+         ^^^ kwd
+|   hello #{name + 1}
+  ^^^^^^^^ str
+          ^^ kwd
+                 ^ oper
+                   ^ num
+                    ^ kwd
+                     ~ str
+| EOF
+  ^^^ kwd
+| x = <<'RAW'
+    ^ oper
+      ^^ oper
+        ^^^^^ kwd
+|   #{raw}
+  ^^^^^^^^~ str
+| RAW
+  ^^^ kwd

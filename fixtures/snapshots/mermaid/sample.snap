@@ -1,0 +1,13 @@
+| flowchart LR
+  ^^^^^^^^^ section
+            ^^ kwd
+|   %% flow
+    ^^^^^^^ cmnt
+|   A["Start"] -->|go| B[Done]
+     ^ punct
+      ^^^^^^^ str
+             ^ punct
+               ^^^ oper
+                  ^^^^ str
+                        ^ punct
+                             ^ punct

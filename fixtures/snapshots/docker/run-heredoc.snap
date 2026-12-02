@@ -1,0 +1,18 @@
+| RUN --mount=type=cache,target=/cache <<EOF
+  ^^^ kwd
+      ^^^^^^^ prop
+             ^ oper
+                  ^ oper
+                               ^ oper
+                                       ^^ oper
+                                         ^^^ kwd
+| echo "hello $USER"
+  ^^^^ func
+       ^^^^^^^ str
+              ^^^^^ var
+                   ^ str
+| cargo build --release
+  ^^^^^ func
+              ^^^^^^^^^ prop
+| EOF
+  ^^^ kwd

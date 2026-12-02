@@ -1,0 +1,15 @@
+| x = 1.
+    ^ oper
+      ^ num
+       ^ punct
+| if (n := len(y)) > 0: return n
+  ^^ kwd
+     ^ punct
+        ^^ oper
+           ^^^ func
+              ^ punct
+                ^^ punct
+                   ^ oper
+                     ^ num
+                      ^ punct
+                        ^^^^^^ kwd

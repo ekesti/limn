@@ -1,0 +1,15 @@
+| @echo off
+  ^ oper
+   ^^^^ kwd
+        ^^^ kwd
+| REM build
+  ^^^^^^^^^ cmnt
+| set NAME=limn
+  ^^^ kwd
+          ^ oper
+| echo "%NAME%" %%i
+  ^^^^ kwd
+       ^^^^^^^^ str
+                ^^^ var
+| goto :eof
+  ^^^^ kwd

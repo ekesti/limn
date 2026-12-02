@@ -1,0 +1,1 @@
+const format = (x) => obj.return + obj.default;

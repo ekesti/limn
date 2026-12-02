@@ -1,0 +1,1 @@
+SELECT ?x WHERE { ?s <http://ex/p> ?x . FILTER(?x<10&&?y>5) }

@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { detect, detectIn } from "../src/detect.js";
-import { KIND_COUNT, kindName, Registry, TokenKind } from "../src/index.js";
+import { KIND_COUNT, kindName, Registry, type Token, TokenKind } from "../src/index.js";
 import { all } from "../src/lang.js";
 import {
   AnsiRenderer,
@@ -22,13 +22,6 @@ import {
 } from "../src/theme.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-
-interface TokenFixture {
-  name: string;
-  lang: string;
-  src: string;
-  tokens: { start: number; end: number; kind: string }[];
-}
 
 interface DetectFixture {
   name: string;
@@ -50,20 +43,55 @@ interface RenderFixture {
   want: string;
 }
 
-function buildUtf8ByteToUtf16Map(src: string): number[] {
-  const map: number[] = [0];
-  let i = 0;
-  while (i < src.length) {
+function stripCaseExt(filename: string): string {
+  const dot = filename.lastIndexOf(".");
+  return dot > 0 ? filename.slice(0, dot) : filename;
+}
+
+function countCodepoints(src: string, start: number, end: number): number {
+  let n = 0;
+  for (let i = start; i < end; ) {
     const cp = src.codePointAt(i)!;
-    const utf16Len = cp > 0xffff ? 2 : 1;
-    const utf8Len = cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
-    for (let k = 1; k < utf8Len; k++) {
-      map.push(i);
-    }
-    i += utf16Len;
-    map.push(i);
+    n++;
+    i += cp > 0xffff ? 2 : 1;
   }
-  return map;
+  return n;
+}
+
+function formatSnapshot(src: string, tokens: readonly Token[]): string {
+  if (src.length === 0) return "";
+  const lines: string[] = [];
+  let pos = 0;
+  let ti = 0;
+  while (pos < src.length) {
+    const nl = src.indexOf("\n", pos);
+    const hasNL = nl >= 0;
+    const lineEnd = hasNL ? nl : src.length;
+    const nextPos = hasNL ? nl + 1 : src.length;
+    const lineText = src.slice(pos, lineEnd);
+    lines.push(lineText.length > 0 ? `| ${lineText}` : "|");
+
+    while (ti < tokens.length && tokens[ti]!.end <= pos) ti++;
+    for (let j = ti; j < tokens.length; j++) {
+      const tok = tokens[j]!;
+      if (tok.start >= nextPos) break;
+      if (tok.kind === TokenKind.Plain) continue;
+      const segStart = tok.start > pos ? tok.start : pos;
+      const segEnd = tok.end < lineEnd ? tok.end : lineEnd;
+      const coversNL = hasNL && tok.end > lineEnd;
+      const nCarets = countCodepoints(src, segStart, segEnd);
+      if (nCarets === 0 && !coversNL) continue;
+      let indent = "";
+      for (let i = pos; i < segStart; ) {
+        const cp = src.codePointAt(i)!;
+        indent += cp === 9 ? "\t" : " ";
+        i += cp > 0xffff ? 2 : 1;
+      }
+      lines.push(`  ${indent}${"^".repeat(nCarets)}${coversNL ? "~" : ""} ${kindName(tok.kind)}`);
+    }
+    pos = nextPos;
+  }
+  return `${lines.join("\n")}\n`;
 }
 
 function loadJson<T>(rel: string): T {
@@ -75,42 +103,65 @@ describe("golden fixtures", () => {
     const reg = all();
     expect(reg.names().length).toBeGreaterThan(0);
 
-    const dir = join(ROOT, "fixtures", "tokens");
-    const files = readdirSync(dir)
-      .filter((f) => f.endsWith(".json"))
+    const casesRoot = join(ROOT, "fixtures", "testdata");
+    const snapsRoot = join(ROOT, "fixtures", "snapshots");
+    const langDirs = readdirSync(casesRoot)
+      .filter((name) => statSync(join(casesRoot, name)).isDirectory())
       .sort();
-    expect(files.length).toBeGreaterThan(0);
+    expect(langDirs.length).toBeGreaterThan(0);
 
     const covered = new Set<string>();
+    const expectedSnaps = new Set<string>();
     let total = 0;
-    for (const file of files) {
-      const cases = JSON.parse(
-        readFileSync(join(dir, file), "utf8"),
-      ) as TokenFixture[];
-      for (const tc of cases) {
+
+    for (const langName of langDirs) {
+      const g = reg.lookup(langName);
+      expect(g, `unknown language directory fixtures/testdata/${langName}`).toBeDefined();
+      covered.add(g!.name);
+
+      const dir = join(casesRoot, langName);
+      const files = readdirSync(dir)
+        .filter((f) => !f.startsWith(".") && statSync(join(dir, f)).isFile())
+        .sort();
+      for (const file of files) {
+        const stem = stripCaseExt(file);
+        const snapRel = `${langName}/${stem}.snap`;
+        expect(expectedSnaps.has(snapRel), `duplicate case stem ${langName}/${stem}`).toBe(false);
+        expectedSnaps.add(snapRel);
         total++;
-        const g = reg.lookup(tc.lang);
-        if (g) covered.add(g.name);
-        const byteToUtf16 = buildUtf8ByteToUtf16Map(tc.src);
-        const got = reg.tokenize(tc.src, tc.lang);
-        expect(got.length, `token count mismatch in ${tc.name} (${file})`).toBe(
-          tc.tokens.length,
-        );
+
+        const src = readFileSync(join(dir, file), "utf8");
+        const want = readFileSync(join(snapsRoot, langName, `${stem}.snap`), "utf8");
+        const got = reg.tokenize(src, langName);
+
+        let prevEnd = 0;
+        let prevKind: TokenKind | -1 = -1;
         for (let i = 0; i < got.length; i++) {
-          const g = got[i]!;
-          const w = tc.tokens[i]!;
-          const wantStart = byteToUtf16[w.start]!;
-          const wantEnd = byteToUtf16[w.end]!;
-          expect(
-            [g.start, g.end, kindName(g.kind)],
-            `token[${i}] mismatch in ${tc.name} (${file}, text=${JSON.stringify(tc.src.slice(g.start, g.end))})`,
-          ).toEqual([wantStart, wantEnd, w.kind]);
+          const tok = got[i]!;
+          expect(tok.start, `gap/overlap at ${langName}/${stem}[${i}]`).toBe(prevEnd);
+          expect(tok.end, `empty token at ${langName}/${stem}[${i}]`).toBeGreaterThan(tok.start);
+          expect(tok.kind, `uncoalesced kind at ${langName}/${stem}[${i}]`).not.toBe(prevKind);
+          prevEnd = tok.end;
+          prevKind = tok.kind;
         }
+        expect(prevEnd, `incomplete coverage in ${langName}/${stem}`).toBe(src.length);
+        expect(formatSnapshot(src, got), `snapshot mismatch in ${langName}/${stem}`).toBe(want);
       }
     }
+
     expect(total).toBeGreaterThan(0);
     for (const name of reg.names()) {
       expect(covered.has(name), `missing token fixture for language ${name}`).toBe(true);
+    }
+
+    for (const langName of readdirSync(snapsRoot)) {
+      const dir = join(snapsRoot, langName);
+      if (!statSync(dir).isDirectory()) continue;
+      for (const file of readdirSync(dir)) {
+        if (!file.endsWith(".snap")) continue;
+        const rel = `${langName}/${file}`;
+        expect(expectedSnaps.has(rel), `orphan snapshot fixtures/snapshots/${rel}`).toBe(true);
+      }
     }
   });
 

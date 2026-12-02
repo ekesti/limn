@@ -1,0 +1,20 @@
+| @Override
+  ^^^^^^^^^ var
+| public class Main { String s = """
+  ^^^^^^ kwd
+         ^^^^^ kwd
+               ^^^^ type
+                    ^ punct
+                      ^^^^^^ type
+                               ^ oper
+                                 ^^^~ str
+| hello
+  ^^^^^~ str
+| """; int n = 42; }
+  ^^^ str
+     ^ punct
+       ^^^ type
+             ^ oper
+               ^^ num
+                 ^ punct
+                   ^ punct

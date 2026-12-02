@@ -1,0 +1,24 @@
+| $ a-b + sum_(i=1)^n x_i + sin(x) $
+  ^ kwd
+    ^ var
+     ^ oper
+      ^ var
+        ^ oper
+          ^^^ var
+             ^ oper
+              ^ punct
+               ^ var
+                ^ oper
+                 ^ num
+                  ^ punct
+                   ^ oper
+                    ^ var
+                      ^ var
+                       ^ oper
+                        ^ var
+                          ^ oper
+                            ^^^ func
+                               ^ punct
+                                ^ var
+                                 ^ punct
+                                   ^ kwd

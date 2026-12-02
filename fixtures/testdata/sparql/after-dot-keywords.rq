@@ -1,0 +1,3 @@
+SELECT ?s WHERE { ?s ex:p ?o .
+OPTIONAL { ?s ex:q ?r . }
+FILTER(?o > 1) }

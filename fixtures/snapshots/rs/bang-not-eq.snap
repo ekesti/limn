@@ -1,0 +1,16 @@
+| if!(a!=b) { println!("ok"); vec![1]; }
+  ^^ kwd
+    ^ oper
+     ^ punct
+       ^^ oper
+          ^ punct
+            ^ punct
+              ^^^^^^^^ func
+                      ^ punct
+                       ^^^^ str
+                           ^^ punct
+                              ^^^^ func
+                                  ^ punct
+                                   ^ num
+                                    ^^ punct
+                                       ^ punct

@@ -1,0 +1,31 @@
+| <script lang="ts">let n: number = 1</script>
+  ^ punct
+   ^^^^^^ kwd
+          ^^^^ prop
+              ^ oper
+               ^^^^ str
+                   ^ punct
+                    ^^^ kwd
+                         ^ punct
+                           ^^^^^^ type
+                                  ^ oper
+                                    ^ num
+                                     ^^ punct
+                                       ^^^^^^ kwd
+                                             ^ punct
+| {#if n > 0}<button on:click={inc}>{n}</button>{/if}
+  ^ punct
+   ^^^ kwd
+         ^ oper
+           ^ num
+            ^^ punct
+              ^^^^^^ kwd
+                     ^^^^^^^^ kwd
+                             ^ oper
+                              ^ punct
+                                  ^^^ punct
+                                      ^^^ punct
+                                         ^^^^^^ kwd
+                                               ^^ punct
+                                                 ^^^ kwd
+                                                    ^ punct

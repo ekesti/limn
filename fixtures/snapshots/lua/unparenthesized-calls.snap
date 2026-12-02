@@ -1,0 +1,47 @@
+| foobar"param"
+  ^^^^^^ func
+        ^^^^^^^ str
+| foobar'x'
+  ^^^^^^ func
+        ^^^ str
+| foobar[[long]]
+  ^^^^^^ func
+        ^^^^^^^^ str
+| foobar[=[raw]=]
+  ^^^^^^ func
+        ^^^^^^^^^ str
+| foobar { a = 1 }
+  ^^^^^^ func
+         ^ punct
+             ^ oper
+               ^ num
+                 ^ punct
+| obj.foobar"param"
+     ^ punct
+      ^^^^^^ func
+            ^^^^^^^ str
+| obj.foobar { a = 1 }
+     ^ punct
+      ^^^^^^ func
+             ^ punct
+                 ^ oper
+                   ^ num
+                     ^ punct
+| obj:method"param"
+     ^ punct
+      ^^^^^^ func
+            ^^^^^^^ str
+| return "ok"
+  ^^^^^^ kwd
+         ^^^^ str
+| t.x = "val"
+   ^ punct
+      ^ oper
+        ^^^^^ str
+| t.x[1] = 2
+   ^ punct
+     ^ punct
+      ^ num
+       ^ punct
+         ^ oper
+           ^ num

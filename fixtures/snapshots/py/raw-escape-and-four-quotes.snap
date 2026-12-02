@@ -1,0 +1,13 @@
+| s = r"a\"" + rf"b\"{x}" + 3.14j + """hi"""" + y
+    ^ oper
+      ^^^^^^ str
+             ^ oper
+               ^^^^^^ str
+                     ^ kwd
+                       ^ kwd
+                        ^ str
+                          ^ oper
+                            ^^^^^ num
+                                  ^ oper
+                                    ^^^^^^^^^ str
+                                              ^ oper

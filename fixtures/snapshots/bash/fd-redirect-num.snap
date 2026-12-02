@@ -1,0 +1,7 @@
+| cmd 2>&1 | tee /tmp/out.log
+  ^^^ func
+      ^ num
+       ^^ oper
+         ^ num
+           ^ oper
+             ^^^ func

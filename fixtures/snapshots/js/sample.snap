@@ -1,0 +1,25 @@
+| const re = /abc\d+/gi; const x = a / b / c; const s = `hi ${1 + 2}`;
+  ^^^^^ kwd
+           ^ oper
+             ^ punct
+              ^^^ str
+                 ^^ esc
+                   ^ oper
+                    ^ punct
+                     ^^ kwd
+                       ^ punct
+                         ^^^^^ kwd
+                                 ^ oper
+                                     ^ oper
+                                         ^ oper
+                                            ^ punct
+                                              ^^^^^ kwd
+                                                      ^ oper
+                                                        ^^^^ str
+                                                            ^^ kwd
+                                                              ^ num
+                                                                ^ oper
+                                                                  ^ num
+                                                                   ^ kwd
+                                                                    ^ str
+                                                                     ^ punct

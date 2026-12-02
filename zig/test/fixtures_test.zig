@@ -1,19 +1,6 @@
 const std = @import("std");
 const limn = @import("limn");
 
-const TokenItem = struct {
-    start: u32,
-    end: u32,
-    kind: []const u8,
-};
-
-const TokenFixture = struct {
-    name: []const u8,
-    lang: []const u8,
-    src: []const u8,
-    tokens: []const TokenItem,
-};
-
 const DetectFixture = struct {
     name: []const u8,
     src: []const u8,
@@ -34,56 +21,140 @@ const RenderFixture = struct {
     want: []const u8,
 };
 
-test "fixtures tokens match 1:1 across all files" {
+fn stripCaseExt(name: []const u8) []const u8 {
+    if (std.mem.lastIndexOfScalar(u8, name, '.')) |dot| {
+        if (dot > 0) return name[0..dot];
+    }
+    return name;
+}
+
+fn countCodepoints(slice: []const u8) usize {
+    return std.unicode.utf8CountCodepoints(slice) catch slice.len;
+}
+
+fn formatSnapshot(alloc: std.mem.Allocator, src: []const u8, toks: []const limn.Token) ![]u8 {
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(alloc);
+    if (src.len == 0) return out.toOwnedSlice(alloc);
+
+    var pos: usize = 0;
+    var ti: usize = 0;
+    while (pos < src.len) {
+        const nl_rel = std.mem.indexOfScalar(u8, src[pos..], '\n');
+        const has_nl = nl_rel != null;
+        const line_end = if (nl_rel) |rel| pos + rel else src.len;
+        const next_pos = if (has_nl) line_end + 1 else src.len;
+        const line_text = src[pos..line_end];
+
+        if (line_text.len > 0) {
+            try out.appendSlice(alloc, "| ");
+            try out.appendSlice(alloc, line_text);
+            try out.append(alloc, '\n');
+        } else {
+            try out.appendSlice(alloc, "|\n");
+        }
+
+        while (ti < toks.len and toks[ti].end <= pos) ti += 1;
+        for (toks[ti..]) |tok| {
+            if (tok.start >= next_pos) break;
+            if (tok.kind == .plain) continue;
+            const seg_start = @max(@as(usize, tok.start), pos);
+            const seg_end = @min(@as(usize, tok.end), line_end);
+            const covers_nl = has_nl and tok.end > line_end;
+            const n_carets = countCodepoints(src[seg_start..seg_end]);
+            if (n_carets == 0 and !covers_nl) continue;
+
+            try out.appendSlice(alloc, "  ");
+            var idx = pos;
+            while (idx < seg_start) {
+                const c = src[idx];
+                const clen = std.unicode.utf8ByteSequenceLength(c) catch 1;
+                try out.append(alloc, if (c == '\t') '\t' else ' ');
+                idx = @min(idx + clen, seg_start);
+            }
+            for (0..n_carets) |_| try out.append(alloc, '^');
+            if (covers_nl) try out.append(alloc, '~');
+            try out.append(alloc, ' ');
+            try out.appendSlice(alloc, tok.kind.asStr());
+            try out.append(alloc, '\n');
+        }
+        pos = next_pos;
+    }
+    return out.toOwnedSlice(alloc);
+}
+
+test "fixtures tokens match 1:1 across all snapshot files" {
     const alloc = std.testing.allocator;
     const io = std.testing.io;
     const reg = limn.lang.all();
 
-    var dir = try std.Io.Dir.cwd().openDir(io, "fixtures/tokens", .{ .iterate = true });
-    defer dir.close(io);
+    var cases_dir = try std.Io.Dir.cwd().openDir(io, "fixtures/testdata", .{ .iterate = true });
+    defer cases_dir.close(io);
+    var snaps_dir = try std.Io.Dir.cwd().openDir(io, "fixtures/snapshots", .{ .iterate = true });
+    defer snaps_dir.close(io);
 
-    var file_count: usize = 0;
+    var lang_count: usize = 0;
     var total_cases: usize = 0;
 
-    var it = dir.iterate();
-    while (try it.next(io)) |entry| {
-        if (!std.mem.endsWith(u8, entry.name, ".json")) continue;
-        file_count += 1;
+    var lang_it = cases_dir.iterate();
+    while (try lang_it.next(io)) |lang_entry| {
+        if (lang_entry.kind != .directory) continue;
+        const lang_name = lang_entry.name;
+        try std.testing.expect(reg.lookup(lang_name) != null);
+        lang_count += 1;
 
-        const bytes = try dir.readFileAlloc(io, entry.name, alloc, .unlimited);
-        defer alloc.free(bytes);
+        var sub = try cases_dir.openDir(io, lang_name, .{ .iterate = true });
+        defer sub.close(io);
+        var snap_sub = try snaps_dir.openDir(io, lang_name, .{ .iterate = true });
+        defer snap_sub.close(io);
 
-        const parsed = try std.json.parseFromSlice([]const TokenFixture, alloc, bytes, .{
-            .ignore_unknown_fields = true,
-        });
-        defer parsed.deinit();
-
-        for (parsed.value) |tc| {
+        var case_count_in_lang: usize = 0;
+        var file_it = sub.iterate();
+        while (try file_it.next(io)) |entry| {
+            if (entry.kind != .file or entry.name[0] == '.') continue;
+            case_count_in_lang += 1;
             total_cases += 1;
-            const got = try reg.tokenize(alloc, tc.src, tc.lang);
-            defer alloc.free(got);
 
-            if (got.len != tc.tokens.len) {
-                std.debug.print(
-                    "\ntoken count mismatch in {s}/{s} ({s}): got {d}, want {d}\n",
-                    .{ entry.name, tc.name, tc.lang, got.len, tc.tokens.len },
-                );
+            const stem = stripCaseExt(entry.name);
+            const snap_name = try std.fmt.allocPrint(alloc, "{s}.snap", .{stem});
+            defer alloc.free(snap_name);
+
+            const src = try sub.readFileAlloc(io, entry.name, alloc, .unlimited);
+            defer alloc.free(src);
+            const want = try snap_sub.readFileAlloc(io, snap_name, alloc, .unlimited);
+            defer alloc.free(want);
+
+            const toks = try reg.tokenize(alloc, src, lang_name);
+            defer alloc.free(toks);
+
+            var prev_end: u32 = 0;
+            for (toks, 0..) |tok, idx| {
+                try std.testing.expectEqual(prev_end, tok.start);
+                try std.testing.expect(tok.end > tok.start);
+                if (idx > 0) try std.testing.expect(tok.kind != toks[idx - 1].kind);
+                prev_end = tok.end;
+            }
+            try std.testing.expectEqual(@as(usize, prev_end), src.len);
+
+            const got = try formatSnapshot(alloc, src, toks);
+            defer alloc.free(got);
+            if (!std.mem.eql(u8, got, want)) {
+                std.debug.print("\nsnapshot mismatch in {s}/{s}\n--- want ---\n{s}--- got ---\n{s}", .{ lang_name, stem, want, got });
                 return error.TestExpectedEqual;
             }
-            for (got, tc.tokens, 0..) |g, w, idx| {
-                const ok = g.start == w.start and g.end == w.end and std.mem.eql(u8, g.kind.asStr(), w.kind);
-                if (!ok) {
-                    std.debug.print(
-                        "\ntoken[{d}] mismatch in {s}/{s} ({s}): got=({d},{d},{s}) want=({d},{d},{s}) text={s}\n",
-                        .{ idx, entry.name, tc.name, tc.lang, g.start, g.end, g.kind.asStr(), w.start, w.end, w.kind, g.text(tc.src) },
-                    );
-                    return error.TestExpectedEqual;
-                }
+        }
+
+        var snap_count_in_lang: usize = 0;
+        var snap_it = snap_sub.iterate();
+        while (try snap_it.next(io)) |entry| {
+            if (entry.kind == .file and std.mem.endsWith(u8, entry.name, ".snap")) {
+                snap_count_in_lang += 1;
             }
         }
+        try std.testing.expectEqual(case_count_in_lang, snap_count_in_lang);
     }
 
-    try std.testing.expect(file_count >= 7);
+    try std.testing.expectEqual(reg.names().len, lang_count);
     try std.testing.expect(total_cases > 0);
 }
 

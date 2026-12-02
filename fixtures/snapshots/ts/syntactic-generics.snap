@@ -1,0 +1,14 @@
+| const wrap = async <T>(x: T): Promise<T> => x;
+  ^^^^^ kwd
+        ^^^^ func
+             ^ oper
+               ^^^^^ kwd
+                     ^ oper
+                       ^ oper
+                        ^ punct
+                          ^ punct
+                             ^^ punct
+                                       ^ oper
+                                         ^ oper
+                                           ^^ kwd
+                                               ^ punct

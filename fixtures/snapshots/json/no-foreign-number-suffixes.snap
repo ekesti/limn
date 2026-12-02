@@ -1,0 +1,10 @@
+| {"a": 123usize, "b": 123n}
+  ^ punct
+   ^^^ prop
+      ^ punct
+        ^^^ num
+                ^ punct
+                  ^^^ prop
+                     ^ punct
+                       ^^^ num
+                           ^ punct

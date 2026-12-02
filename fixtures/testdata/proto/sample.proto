@@ -1,0 +1,3 @@
+// msg
+syntax = "proto3";
+message User { string name = 1; bool ok = 2; }

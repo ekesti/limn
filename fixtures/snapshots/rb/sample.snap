@@ -1,0 +1,19 @@
+| =begin
+  ^^^^^^~ cmnt
+| doc
+  ^^^~ cmnt
+| =end
+  ^^^^ cmnt
+| def empty?; "#{@x}"; :ok; end
+  ^^^ kwd
+      ^^^^^^ func
+            ^ punct
+              ^ str
+               ^^ kwd
+                 ^^ var
+                   ^ kwd
+                    ^ str
+                     ^ punct
+                       ^^^ const
+                          ^ punct
+                            ^^^ kwd

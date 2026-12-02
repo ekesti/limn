@@ -1,0 +1,5 @@
+| # comment \
+  ^^^^^^^^^^^ cmnt
+| RUN echo hi
+  ^^^ kwd
+      ^^^^ func

@@ -1,0 +1,19 @@
+| VERSION=1.2.3
+  ^^^^^^^ var
+         ^ oper
+| IP=127.0.0.1
+  ^^ var
+    ^ oper
+| PORT=8080/tcp
+  ^^^^ var
+      ^ oper
+| N=1.5
+  ^ var
+   ^ oper
+    ^^^ num
+| exit 0
+  ^^^^ kwd
+       ^ num
+| sleep 1.5
+  ^^^^^ func
+        ^^^ num

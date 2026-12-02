@@ -1,0 +1,25 @@
+| val data = 1
+  ^^^ kwd
+           ^ oper
+             ^ num
+| var open = true
+  ^^^ kwd
+           ^ oper
+             ^^^^ const
+| if (open && data > 0) {}
+  ^^ kwd
+     ^ punct
+           ^^ oper
+                   ^ oper
+                     ^ num
+                      ^ punct
+                        ^^ punct
+| data class User(val name: String)
+  ^^^^ kwd
+       ^^^^^ kwd
+             ^^^^ type
+                 ^ punct
+                  ^^^ kwd
+                          ^ punct
+                            ^^^^^^ type
+                                  ^ punct

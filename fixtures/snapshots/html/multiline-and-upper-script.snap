@@ -1,0 +1,20 @@
+| <div class="a
+  ^ punct
+   ^^^ kwd
+       ^^^^^ prop
+            ^ oper
+             ^^~ str
+|   b">hi</div><SCRIPT>const x = 1;</SCRIPT>
+  ^^^^ str
+      ^ punct
+         ^^ punct
+           ^^^ kwd
+              ^^ punct
+                ^^^^^^ kwd
+                      ^ punct
+                       ^^^^^ kwd
+                               ^ oper
+                                 ^ num
+                                  ^^^ punct
+                                     ^^^^^^ kwd
+                                           ^ punct

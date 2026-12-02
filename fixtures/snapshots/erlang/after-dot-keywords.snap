@@ -1,0 +1,14 @@
+| foo() -> ok.
+  ^^^ func
+     ^^ punct
+        ^^ oper
+           ^^ const
+             ^ punct
+| case X of 1 -> true end.
+  ^^^^ kwd
+         ^^ kwd
+            ^ num
+              ^^ oper
+                 ^^^^ const
+                      ^^^ kwd
+                         ^ punct

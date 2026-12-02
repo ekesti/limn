@@ -1,0 +1,37 @@
+| var @class = 1; var @event = @string.Length;
+  ^^^ kwd
+             ^ oper
+               ^ num
+                ^ punct
+                  ^^^ kwd
+                             ^ oper
+                                      ^ punct
+                                             ^ punct
+| if (x is not null and > 0 or < -10) {}
+  ^^ kwd
+     ^ punct
+        ^^ kwd
+           ^^^ kwd
+               ^^^^ const
+                    ^^^ kwd
+                        ^ oper
+                          ^ num
+                            ^^ kwd
+                               ^ oper
+                                 ^ oper
+                                  ^^ num
+                                    ^ punct
+                                      ^^ punct
+| public partial class Foo { int y = record * 2; return get }
+  ^^^^^^ kwd
+         ^^^^^^^ kwd
+                 ^^^^^ kwd
+                       ^^^ type
+                           ^ punct
+                             ^^^ type
+                                   ^ oper
+                                            ^ oper
+                                              ^ num
+                                               ^ punct
+                                                 ^^^^^^ kwd
+                                                            ^ punct

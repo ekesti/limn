@@ -1,0 +1,10 @@
+| Check **bold text
+        ^^^^^^^^^^^ kwd
+| Run `limn.tok
+      ^^^^^^^^^ str
+| Strike ~~old
+         ^^^^^ del
+| See [docs](https://ex
+      ^^^^^^ func
+            ^ punct
+             ^^^^^^^^^^ str

@@ -1,0 +1,11 @@
+| pub fn @"my fn"() void {}
+  ^^^ kwd
+      ^^ kwd
+         ^^^^^^^^ func
+                 ^^ punct
+                    ^^^^ type
+                         ^^ punct
+| x.@"type"()
+   ^ punct
+    ^^^^^^^ func
+           ^^ punct

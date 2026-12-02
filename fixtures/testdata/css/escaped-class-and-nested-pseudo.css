@@ -1,0 +1,5 @@
+.hover\:bg-red-500 > div::after { content: ""; }
+@media (min-width: 768px) {
+  div::after { color: #fff; }
+  a:hover, a:focus { color: #112233; }
+}

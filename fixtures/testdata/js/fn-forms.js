@@ -1,0 +1,1 @@
+const f1 = async (a, b) => a; const f2 = x => x; const f3 = function() {}; const n = (a + b) * 2; fn?.();

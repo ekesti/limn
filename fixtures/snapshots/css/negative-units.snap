@@ -1,0 +1,15 @@
+| .box { margin: -10px -0.5rem; transform: translateX(-50%); }
+  ^^^^ type
+       ^ punct
+         ^^^^^^ prop
+               ^ punct
+                 ^^^^^ num
+                       ^^^^^^^ num
+                              ^ punct
+                                ^^^^^^^^^ prop
+                                         ^ punct
+                                           ^^^^^^^^^^ func
+                                                     ^ punct
+                                                      ^^^^ num
+                                                          ^^ punct
+                                                             ^ punct

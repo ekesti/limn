@@ -1,0 +1,1 @@
+interface Props { count: number; ok: boolean } const Counter = ({ count, ok }: Props) => (<Button disabled={count < 0} label="inc">{ok ? count + 1 : 0}</Button>);

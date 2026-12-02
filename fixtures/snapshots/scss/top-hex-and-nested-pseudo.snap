@@ -1,0 +1,23 @@
+| $primary: #5da994;
+  ^^^^^^^^ var
+          ^ punct
+            ^^^^^^^ num
+                   ^ punct
+| .card { a:hover { color: $primary; } div::after { content: ""; } }
+  ^^^^^ type
+        ^ punct
+           ^^^^^^ kwd
+                  ^ punct
+                    ^^^^^ prop
+                         ^ punct
+                           ^^^^^^^^ var
+                                   ^ punct
+                                     ^ punct
+                                          ^^^^^^^ kwd
+                                                  ^ punct
+                                                    ^^^^^^^ prop
+                                                           ^ punct
+                                                             ^^ str
+                                                               ^ punct
+                                                                 ^ punct
+                                                                   ^ punct

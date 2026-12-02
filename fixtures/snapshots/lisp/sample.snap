@@ -1,0 +1,26 @@
+| #| Lisp #| nested |# comment |#
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| (defun add (x y)
+  ^ punct
+   ^^^^^ kwd
+             ^ punct
+              ^ func
+                 ^ punct
+|   ; sum two numbers
+    ^^^^^^^^^^^^^^^^^ cmnt
+|   (let ((tag :sum))
+    ^ punct
+     ^^^ kwd
+         ^^ punct
+           ^^^ func
+               ^^^^ const
+                   ^^ punct
+|     (list tag (+ x y) nil t)))
+      ^ punct
+       ^^^^ func
+                ^ punct
+                 ^ func
+                      ^ punct
+                        ^^^ const
+                            ^ const
+                             ^^^ punct

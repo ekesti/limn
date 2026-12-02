@@ -1,0 +1,16 @@
+| <?php
+  ^^^^^ kwd
+| $name = "limn";
+  ^^^^^ var
+        ^ oper
+          ^^^^^^ str
+                ^ punct
+| echo "hello {$name}\n";
+  ^^^^ kwd
+       ^^^^^^^ str
+              ^ kwd
+               ^^^^^ var
+                    ^ kwd
+                     ^^ esc
+                       ^ str
+                        ^ punct

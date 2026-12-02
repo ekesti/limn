@@ -1,0 +1,14 @@
+| const x = a / b / c; return /re\d+/gi;
+  ^^^^^ kwd
+          ^ oper
+              ^ oper
+                  ^ oper
+                     ^ punct
+                       ^^^^^^ kwd
+                              ^ punct
+                               ^^ str
+                                 ^^ esc
+                                   ^ oper
+                                    ^ punct
+                                     ^^ kwd
+                                       ^ punct

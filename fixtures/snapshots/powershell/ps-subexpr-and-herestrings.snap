@@ -1,0 +1,29 @@
+| $a = "hi $($map["k"])"
+  ^^ var
+     ^ oper
+       ^^^^ str
+           ^^ kwd
+             ^^^^ var
+                 ^ punct
+                  ^^^ str
+                     ^ punct
+                      ^ kwd
+                       ^ str
+| $b = @"
+  ^^ var
+     ^ oper
+       ^^~ str
+| hello "world" $name
+  ^^^^^^^^^^^^^^ str
+                ^^^^^ var
+                     ~ str
+| "@
+  ^^ str
+| $c = @'
+  ^^ var
+     ^ oper
+       ^^~ str
+| raw 'q' $x
+  ^^^^^^^^^^~ str
+| '@
+  ^^ str

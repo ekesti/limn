@@ -1,0 +1,40 @@
+| // Verilog sample
+  ^^^^^^^^^^^^^^^^^ cmnt
+| `define WIDTH 8
+  ^^^^^^^ var
+                ^ num
+| module alu(input logic [7:0] a, output logic [7:0] y);
+  ^^^^^^ kwd
+         ^^^ type
+            ^ punct
+             ^^^^^ kwd
+                   ^^^^^ type
+                         ^ punct
+                          ^ num
+                           ^ punct
+                            ^ num
+                             ^ punct
+                                ^ punct
+                                  ^^^^^^ kwd
+                                         ^^^^^ type
+                                               ^ punct
+                                                ^ num
+                                                 ^ punct
+                                                  ^ num
+                                                   ^ punct
+                                                      ^^ punct
+|   always_comb y = a + 8'hFF;
+    ^^^^^^^^^^^ kwd
+                  ^ oper
+                      ^ oper
+                        ^^^^^ num
+                             ^ punct
+|   initial $display("y=%h", y);
+    ^^^^^^^ kwd
+            ^^^^^^^^ func
+                    ^ punct
+                     ^^^^^^ str
+                           ^ punct
+                              ^^ punct
+| endmodule
+  ^^^^^^^^^ kwd

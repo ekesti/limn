@@ -1,0 +1,7 @@
+| bl target
+  ^^ kwd
+| mov bl, 0ffh
+  ^^^ kwd
+      ^^ var
+        ^ punct
+          ^^^^ num

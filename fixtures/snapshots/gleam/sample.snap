@@ -1,0 +1,24 @@
+| // greet
+  ^^^^^^^^ cmnt
+| pub fn hi(name: String) -> Option(String) { let _ = @deprecated
+  ^^^ kwd
+      ^^ kwd
+         ^^ func
+           ^ punct
+                ^ punct
+                  ^^^^^^ type
+                        ^ punct
+                          ^^ oper
+                             ^^^^^^ type
+                                   ^ punct
+                                    ^^^^^^ type
+                                          ^ punct
+                                            ^ punct
+                                              ^^^ kwd
+                                                    ^ oper
+                                                      ^^^^^^^^^^^ var
+|   Some(name) }
+    ^^^^ const
+        ^ punct
+             ^ punct
+               ^ punct

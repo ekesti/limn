@@ -1,0 +1,15 @@
+| my $a = 'C:\new\file'; my $b = "hi $name ${id}";
+  ^^ kwd
+     ^^ var
+        ^ oper
+          ^^^^^^^^^^^^^ str
+                       ^ punct
+                         ^^ kwd
+                            ^^ var
+                               ^ oper
+                                 ^^^^ str
+                                     ^^^^^ var
+                                          ^ str
+                                           ^^^^^ var
+                                                ^ str
+                                                 ^ punct

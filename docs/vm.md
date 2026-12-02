@@ -140,4 +140,4 @@ Each mode carries a compiler-generated `action[256]` table dispatched by a singl
 1. Add `syntax/langs/<lang>.ts` exporting a default `SyntaxLang` (using `defineLang` or `codeLang` from `syntax/dsl/index.ts`).
 2. Add training data and retrain the detector via `uv run --project tools/detect limn-detect add-lang <lang> ...` (updates `tools/detect/model.json`).
 3. Run `just gen` to regenerate bytecode tables, registries, and detection tables across all 4 targets.
-4. Add `fixtures/tokens/<lang>.json` and run `just check`.
+4. Add source cases under `fixtures/testdata/<lang>/`, run `just snap-update`, review the generated `fixtures/snapshots/<lang>/*.snap`, and run `just check`.

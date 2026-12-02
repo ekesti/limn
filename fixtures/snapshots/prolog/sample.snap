@@ -1,0 +1,29 @@
+| % Prolog sample
+  ^^^^^^^^^^^^^^^ cmnt
+| parent(alice, bob).
+  ^^^^^^ func
+        ^ punct
+              ^ punct
+                   ^^ punct
+| ancestor(X, Y) :- parent(X, Y).
+  ^^^^^^^^ func
+          ^ punct
+           ^ var
+            ^ punct
+              ^ var
+               ^ punct
+                 ^^ kwd
+                    ^^^^^^ func
+                          ^ punct
+                           ^ var
+                            ^ punct
+                              ^ var
+                               ^^ punct
+| ?- ancestor('alice', Who).
+  ^^ kwd
+     ^^^^^^^^ func
+             ^ punct
+              ^^^^^^^ const
+                     ^ punct
+                       ^^^ var
+                          ^^ punct

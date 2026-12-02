@@ -1,0 +1,16 @@
+| let c = #"""hello "# world""""#;
+  ^^^ kwd
+        ^ oper
+          ^^^^^^^^^^^^^^^^^^^^^^^ str
+                                 ^ punct
+| func multi<
+  ^^^^ kwd
+       ^^^^^ func
+            ^ oper
+|   T
+| >(x: T) {}
+  ^ oper
+   ^ punct
+     ^ punct
+        ^ punct
+          ^^ punct

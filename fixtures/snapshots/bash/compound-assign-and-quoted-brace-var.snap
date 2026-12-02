@@ -1,0 +1,20 @@
+| echo ${var:-"default with } brace"} next
+  ^^^^ func
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ var
+| arr+=(1 2 3)
+  ^^^ var
+     ^^ oper
+       ^ punct
+        ^ num
+          ^ num
+            ^ num
+             ^ punct
+| FOO+=bar
+  ^^^ var
+     ^^ oper
+| a[0]=1
+  ^ var
+   ^ punct
+     ^ punct
+      ^ oper
+       ^ num

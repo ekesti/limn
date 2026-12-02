@@ -1,0 +1,19 @@
+| echo $'a\nb' `ls -la`
+  ^^^^ func
+       ^^^ str
+          ^^ esc
+            ^^ str
+               ^ punct
+                ^^ func
+                   ^^^ prop
+                      ^ punct
+| cat <<'EOF'
+  ^^^ func
+      ^^ oper
+        ^^^^^ kwd
+| hello world
+  ^^^^^^^^^^^~ str
+| EOF
+  ^^^ kwd
+| echo ok
+  ^^^^ func

@@ -1,0 +1,15 @@
+| <?xml version="1.0"?>
+  ^^^^^^^^^^^^^^^^^^^^^ section
+| <root attr="1"><![CDATA[raw]]>&amp;</root>
+  ^ punct
+   ^^^^ kwd
+        ^^^^ prop
+            ^ oper
+             ^^^ str
+                ^ punct
+                 ^^^^^^^^^ kwd
+                             ^^^ kwd
+                                ^^^^^ esc
+                                     ^^ punct
+                                       ^^^^ kwd
+                                           ^ punct

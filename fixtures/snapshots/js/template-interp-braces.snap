@@ -1,0 +1,12 @@
+| const s = `a ${ { k: 1 } }`;
+  ^^^^^ kwd
+          ^ oper
+            ^^^ str
+               ^^ kwd
+                  ^ punct
+                     ^ punct
+                       ^ num
+                         ^ punct
+                           ^ kwd
+                            ^ str
+                             ^ punct

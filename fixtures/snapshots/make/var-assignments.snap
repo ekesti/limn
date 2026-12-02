@@ -1,0 +1,11 @@
+| CC := gcc
+  ^^ var
+     ^^ oper
+| CFLAGS += -O2
+  ^^^^^^ var
+         ^^ oper
+| build: main.c
+  ^^^^^ section
+       ^ punct
+| 	$(CC) main.c
+  	^^^^^ var

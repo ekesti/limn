@@ -1,0 +1,9 @@
+| a = ~s(hello \) world)
+    ^ oper
+      ^^^^^^^^^^^^^^^^^^ str
+| b = ~r<foo/bar>i
+    ^ oper
+      ^^^^^^^^^^^^ str
+| c = ~s|hi|
+    ^ oper
+      ^^^^^^ str

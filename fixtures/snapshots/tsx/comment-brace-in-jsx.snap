@@ -1,0 +1,28 @@
+| const el = <div>{/* } comment */}<span>hi</span></div>;
+  ^^^^^ kwd
+           ^ oper
+             ^ punct
+              ^^^ var
+                 ^^ punct
+                   ^^^^^^^^^^^^^^^ cmnt
+                                  ^^ punct
+                                    ^^^^ var
+                                        ^ punct
+                                           ^^ punct
+                                             ^^^^ var
+                                                 ^^^ punct
+                                                    ^^^ var
+                                                       ^^ punct
+| const b = <div>{
+  ^^^^^ kwd
+          ^ oper
+            ^ punct
+             ^^^ var
+                ^^ punct
+|   // }
+    ^^^^ cmnt
+|   name
+| }</div>;
+  ^^^ punct
+     ^^^ var
+        ^^ punct

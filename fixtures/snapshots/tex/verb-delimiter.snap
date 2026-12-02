@@ -1,0 +1,9 @@
+| \verb|a$b| and \verb*+c$d+ and $x + 1$
+  ^^^^^ func
+       ^^^^^ str
+                 ^^^^^^ func
+                       ^^^^^ str
+                                 ^ kwd
+                                    ^ oper
+                                      ^ num
+                                       ^ kwd

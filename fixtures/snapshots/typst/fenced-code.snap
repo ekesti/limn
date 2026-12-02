@@ -1,0 +1,18 @@
+| = Demo
+  ^^^^^^ section
+| ```rs
+  ^^^ kwd
+     ^^ type
+| fn main() {}
+  ^^ kwd
+     ^^^^ func
+         ^^ punct
+            ^^ punct
+| ```
+  ^^^ kwd
+| ```
+  ^^^~ str
+| raw
+  ^^^~ str
+| ```
+  ^^^ str

@@ -1,0 +1,16 @@
+| ---
+  ^^^ section
+| name: limn # TODO
+  ^^^^ prop
+      ^ punct
+        ^^^^ str
+             ^^^^^^ cmnt
+| items:
+  ^^^^^ prop
+       ^ punct
+|   - true
+    ^ oper
+      ^^^^ const
+|   - 42
+    ^ oper
+      ^^ num

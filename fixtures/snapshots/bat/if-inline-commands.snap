@@ -1,0 +1,19 @@
+| if "%VAR%"=="hello" echo %VAR%
+  ^^ kwd
+     ^^^^^^^ str
+            ^^ oper
+              ^^^^^^^ str
+                      ^^^^ kwd
+                           ^^^^^ var
+| if errorlevel 1 exit /b 1
+  ^^ kwd
+     ^^^^^^^^^^ kwd
+                ^ num
+                  ^^^^ kwd
+                          ^ num
+| if "%A%"=="1" goto :done
+  ^^ kwd
+     ^^^^^ str
+          ^^ oper
+            ^^^ str
+                ^^^^ kwd

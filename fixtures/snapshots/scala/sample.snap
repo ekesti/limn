@@ -1,0 +1,19 @@
+| /* /* nested */ */
+  ^^^^^^^^^^^^^^^^^^ cmnt
+| @main def run(): Unit = println(s"n=${1 + 2}")
+  ^^^^^ var
+        ^^^ kwd
+            ^^^ func
+               ^^^ punct
+                   ^^^^ type
+                        ^ oper
+                          ^^^^^^^ func
+                                 ^ punct
+                                  ^^^^ str
+                                      ^^ kwd
+                                        ^ num
+                                          ^ oper
+                                            ^ num
+                                             ^ kwd
+                                              ^ str
+                                               ^ punct

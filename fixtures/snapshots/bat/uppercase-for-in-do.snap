@@ -1,0 +1,15 @@
+| ECHO OFF
+  ^^^^ kwd
+       ^^^ kwd
+| FOR %%i IN (1 2 3) DO ECHO %%i
+  ^^^ kwd
+      ^^^ var
+          ^^ kwd
+             ^ punct
+              ^ num
+                ^ num
+                  ^ num
+                   ^ punct
+                     ^^ kwd
+                        ^^^^ kwd
+                             ^^^ var

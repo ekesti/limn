@@ -1,0 +1,20 @@
+| date = 2026-11-29
+  ^^^^ prop
+       ^ oper
+         ^^^^^^^^^^ str
+| host = 127.0.0.1
+  ^^^^ prop
+       ^ oper
+         ^^^^^^^^^ str
+| ver = 1e2-rc1
+  ^^^ prop
+      ^ oper
+        ^^^^^^^ str
+| port = 8080
+  ^^^^ prop
+       ^ oper
+         ^^^^ num
+| enabled = true
+  ^^^^^^^ prop
+          ^ oper
+            ^^^^ const

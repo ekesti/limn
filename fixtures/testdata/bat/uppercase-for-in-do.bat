@@ -1,0 +1,2 @@
+ECHO OFF
+FOR %%i IN (1 2 3) DO ECHO %%i

@@ -1,0 +1,11 @@
+| const format = (x) => obj.return + obj.default;
+  ^^^^^ kwd
+        ^^^^^^ func
+               ^ oper
+                 ^ punct
+                   ^ punct
+                     ^^ kwd
+                           ^ punct
+                                   ^ oper
+                                        ^ punct
+                                                ^ punct

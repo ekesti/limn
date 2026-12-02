@@ -1,0 +1,8 @@
+| =beginning
+  ^ oper
+| =begin
+  ^^^^^^~ cmnt
+| hi
+  ^^~ cmnt
+| =end
+  ^^^^ cmnt

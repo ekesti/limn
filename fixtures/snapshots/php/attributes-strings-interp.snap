@@ -1,0 +1,28 @@
+| <?php
+  ^^^^^ kwd
+| #[Route("/api", methods: ["GET"])]
+  ^^ punct
+    ^^^^^ var
+         ^ punct
+          ^^^^^^ str
+                ^ punct
+                         ^ punct
+                           ^ punct
+                            ^^^^^ str
+                                 ^^^ punct
+| $s = 'it\'s'; $t = "{$user->name}";
+  ^^ var
+     ^ oper
+       ^^^ str
+          ^^ esc
+            ^^ str
+              ^ punct
+                ^^ var
+                   ^ oper
+                     ^ str
+                      ^ kwd
+                       ^^^^^ var
+                            ^^ oper
+                                  ^ kwd
+                                   ^ str
+                                    ^ punct

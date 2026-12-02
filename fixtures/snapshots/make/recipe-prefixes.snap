@@ -1,0 +1,18 @@
+| all:
+  ^^^ section
+     ^ punct
+| 	@echo hi
+  	^ oper
+  	 ^^^^ func
+| 	-rm -f $(OBJS)
+  	^ oper
+  	 ^^ func
+  	    ^^ prop
+  	       ^^^^^^^ var
+| 	@-rm -f a
+  	^^ oper
+  	  ^^ func
+  	     ^^ prop
+| 	+make sub
+  	^ oper
+  	 ^^^^ func

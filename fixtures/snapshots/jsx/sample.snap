@@ -1,0 +1,21 @@
+| const el = <Button onClick={() => fn(1)} label="go">{items.length}</Button>;
+  ^^^^^ kwd
+           ^ oper
+             ^ punct
+              ^^^^^^ type
+                     ^^^^^^^ prop
+                            ^ oper
+                             ^^^ punct
+                                 ^^ kwd
+                                    ^^ func
+                                      ^ punct
+                                       ^ num
+                                        ^^ punct
+                                           ^^^^^ prop
+                                                ^ oper
+                                                 ^^^^ str
+                                                     ^^ punct
+                                                            ^ punct
+                                                                   ^^^ punct
+                                                                      ^^^^^^ type
+                                                                            ^^ punct

@@ -1,0 +1,18 @@
+| if (x is not null) { var p = new Point(1, 2); }
+  ^^ kwd
+     ^ punct
+        ^^ kwd
+           ^^^ kwd
+               ^^^^ const
+                   ^ punct
+                     ^ punct
+                       ^^^ kwd
+                             ^ oper
+                               ^^^ kwd
+                                   ^^^^^ type
+                                        ^ punct
+                                         ^ num
+                                          ^ punct
+                                            ^ num
+                                             ^^ punct
+                                                ^ punct

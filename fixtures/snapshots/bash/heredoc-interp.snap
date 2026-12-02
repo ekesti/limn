@@ -1,0 +1,18 @@
+| cat <<EOF
+  ^^^ func
+      ^^ oper
+        ^^^ kwd
+| hello $USER
+  ^^^^^^ str
+        ^^^^^ var
+             ~ str
+| EOF
+  ^^^ kwd
+| cat <<'EOF'
+  ^^^ func
+      ^^ oper
+        ^^^^^ kwd
+| hello $USER
+  ^^^^^^^^^^^~ str
+| EOF
+  ^^^ kwd

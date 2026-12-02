@@ -1,0 +1,21 @@
+| #version 450
+  ^^^^^^^^ kwd
+           ^^^ num
+| // shader
+  ^^^^^^^^^ cmnt
+| uniform vec3 uColor;
+  ^^^^^^^ kwd
+          ^^^^ type
+                     ^ punct
+| void main() { gl_FragColor = vec4(uColor, 1.0); }
+  ^^^^ type
+       ^^^^ func
+           ^^ punct
+              ^ punct
+                             ^ oper
+                               ^^^^ type
+                                   ^ punct
+                                          ^ punct
+                                            ^^^ num
+                                               ^^ punct
+                                                  ^ punct

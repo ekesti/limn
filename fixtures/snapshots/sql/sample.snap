@@ -1,0 +1,13 @@
+| -- query
+  ^^^^^^^^ cmnt
+| SELECT id, name FROM users WHERE active = TRUE AND age >= 18;
+  ^^^^^^ kwd
+           ^ punct
+                  ^^^^ kwd
+                             ^^^^^ kwd
+                                          ^ oper
+                                            ^^^^ const
+                                                 ^^^ kwd
+                                                         ^^ oper
+                                                            ^^ num
+                                                              ^ punct

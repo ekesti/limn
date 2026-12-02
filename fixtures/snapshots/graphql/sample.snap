@@ -1,0 +1,21 @@
+| # query
+  ^^^^^^^ cmnt
+| query GetUser($id: ID!) { user(id: $id) { ...Fields name } }
+  ^^^^^ kwd
+        ^^^^^^^ func
+               ^ punct
+                ^^^ var
+                   ^ punct
+                     ^^ type
+                       ^ oper
+                        ^ punct
+                          ^ punct
+                            ^^^^ func
+                                ^ punct
+                                   ^ punct
+                                     ^^^ var
+                                        ^ punct
+                                          ^ punct
+                                            ^^^ punct
+                                                           ^ punct
+                                                             ^ punct

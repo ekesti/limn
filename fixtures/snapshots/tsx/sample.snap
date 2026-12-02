@@ -1,0 +1,24 @@
+| interface P { n: number }
+  ^^^^^^^^^ kwd
+            ^ type
+              ^ punct
+                 ^ punct
+                   ^^^^^^ type
+                          ^ punct
+| const View = ({ n }: P) => <Panel count={n + 1} />;
+  ^^^^^ kwd
+        ^^^^ func
+             ^ oper
+               ^^ punct
+                    ^^ punct
+                        ^ punct
+                          ^^ kwd
+                             ^ punct
+                              ^^^^^ type
+                                    ^^^^^ prop
+                                         ^ oper
+                                          ^ punct
+                                             ^ oper
+                                               ^ num
+                                                ^ punct
+                                                  ^^^ punct

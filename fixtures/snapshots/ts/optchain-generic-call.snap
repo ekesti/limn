@@ -1,0 +1,15 @@
+| const a = fn?.(); const b = fn?.<string>();
+  ^^^^^ kwd
+          ^ oper
+            ^^ func
+              ^ oper
+               ^^^^ punct
+                    ^^^^^ kwd
+                            ^ oper
+                              ^^ func
+                                ^ oper
+                                 ^ punct
+                                  ^ oper
+                                   ^^^^^^ type
+                                         ^ oper
+                                          ^^^ punct

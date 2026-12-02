@@ -1,0 +1,19 @@
+| arr=(1 2); if (( a > 0 )); then echo $a; fi
+  ^^^ var
+     ^ oper
+      ^ punct
+       ^ num
+         ^ num
+          ^^ punct
+             ^^ kwd
+                ^^ kwd
+                   ^ var
+                     ^ oper
+                       ^ num
+                         ^^ kwd
+                           ^ punct
+                             ^^^^ kwd
+                                  ^^^^ func
+                                       ^^ var
+                                         ^ punct
+                                           ^^ kwd

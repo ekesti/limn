@@ -1,0 +1,22 @@
+| #include <vector>
+  ^^^^^^^^ kwd
+           ^^^^^^^^ str
+| const char* s = R"raw(hello)raw";
+  ^^^^^ kwd
+        ^^^^ type
+            ^ oper
+                ^ oper
+                  ^^^^^^^^^^^^^^^^ str
+                                  ^ punct
+| std::vector<int> v{1, 2};
+  ^^^ type
+     ^^ punct
+       ^^^^^^ type
+             ^ oper
+              ^^^ type
+                 ^ oper
+                    ^ punct
+                     ^ num
+                      ^ punct
+                        ^ num
+                         ^^ punct

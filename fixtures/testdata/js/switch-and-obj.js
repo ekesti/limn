@@ -1,0 +1,1 @@
+switch (x) { case 1: return { a: 1, default: 2 }; default: break; }

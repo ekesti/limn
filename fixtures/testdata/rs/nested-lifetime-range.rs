@@ -1,0 +1,1 @@
+/* outer /* inner */ still */ fn f<'a>(s: &'a str) { for i in 0..10 { let c = 'x'; let r = r#"hi"#; } }

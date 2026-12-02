@@ -1,0 +1,18 @@
+| class A { #x = 1; get() { return this.#x; } }
+  ^^^^^ kwd
+        ^ type
+          ^ punct
+            ^^ prop
+               ^ oper
+                 ^ num
+                  ^ punct
+                    ^^^ func
+                       ^^ punct
+                          ^ punct
+                            ^^^^^^ kwd
+                                   ^^^^ kwd
+                                       ^ punct
+                                        ^^ prop
+                                          ^ punct
+                                            ^ punct
+                                              ^ punct

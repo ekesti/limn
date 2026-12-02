@@ -1,0 +1,1 @@
+val x = open * 2; val y = using[0]; open(1); return open

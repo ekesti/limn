@@ -1,0 +1,22 @@
+| This is a set of rules for true or false and not none in context.
+| #let x = true
+  ^^^^ kwd
+         ^ oper
+           ^^^^ const
+| #if x [not a keyword]
+  ^^^ kwd
+        ^ punct
+                      ^ punct
+| #text(fill: red)[for in true]
+  ^^^^^ func
+       ^ punct
+            ^ punct
+                 ^ punct
+| #{ let a = 1; a }
+  ^ kwd
+   ^ punct
+     ^^^ kwd
+           ^ oper
+             ^ num
+              ^ punct
+                  ^ punct

@@ -1,0 +1,10 @@
+| let x = t.0.1 + 0.5;
+  ^^^ kwd
+        ^ oper
+           ^ punct
+            ^ num
+             ^ punct
+              ^ num
+                ^ oper
+                  ^^^ num
+                     ^ punct

@@ -1,0 +1,1 @@
+const MAX_LEN = 1; const X = 2; const Foo = bar;

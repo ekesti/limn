@@ -6,25 +6,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/ekesti/limn"
 	"github.com/ekesti/limn/lang"
 	"github.com/ekesti/limn/render"
 	"github.com/ekesti/limn/theme"
 )
-
-type fixtureTokenCase struct {
-	Name   string         `json:"name"`
-	Lang   string         `json:"lang"`
-	Src    string         `json:"src"`
-	Tokens []fixtureToken `json:"tokens"`
-}
-
-type fixtureToken struct {
-	Start uint32 `json:"start"`
-	End   uint32 `json:"end"`
-	Kind  string `json:"kind"`
-}
 
 type fixtureDetectCase struct {
 	Name string `json:"name"`
@@ -46,41 +34,156 @@ type fixtureRenderCase struct {
 	Want           string `json:"want"`
 }
 
-func TestFixtureTokens(t *testing.T) {
-	files, err := filepath.Glob(filepath.Join("fixtures", "tokens", "*.json"))
-	if err != nil {
-		t.Fatalf("glob fixtures/tokens/*.json: %v", err)
+func stripCaseExt(filename string) string {
+	if dot := strings.LastIndexByte(filename, '.'); dot > 0 {
+		return filename[:dot]
 	}
-	if len(files) == 0 {
-		t.Fatal("no fixture files found in fixtures/tokens/*.json")
+	return filename
+}
+
+func assertTokenInvariants(t *testing.T, src string, toks []limn.Token) {
+	t.Helper()
+	var prevEnd uint32
+	var prevKind limn.TokenKind
+	for i, tok := range toks {
+		if tok.Start != prevEnd || tok.End <= tok.Start {
+			t.Fatalf("token[%d] invalid span {%d,%d} (expected start=%d)", i, tok.Start, tok.End, prevEnd)
+		}
+		if i > 0 && tok.Kind == prevKind {
+			t.Fatalf("adjacent tokens [%d] and [%d] share kind %s", i-1, i, tok.Kind)
+		}
+		prevEnd = tok.End
+		prevKind = tok.Kind
+	}
+	if int(prevEnd) != len(src) {
+		t.Fatalf("tokens ended at %d, want len(src)=%d", prevEnd, len(src))
+	}
+}
+
+func formatSnapshot(src string, toks []limn.Token) string {
+	if len(src) == 0 {
+		return ""
+	}
+	var sb strings.Builder
+	pos := 0
+	ti := 0
+	for pos < len(src) {
+		nl := strings.IndexByte(src[pos:], '\n')
+		hasNL := nl >= 0
+		lineEnd := len(src)
+		nextPos := len(src)
+		if hasNL {
+			lineEnd = pos + nl
+			nextPos = lineEnd + 1
+		}
+		lineText := src[pos:lineEnd]
+		if len(lineText) > 0 {
+			sb.WriteString("| ")
+			sb.WriteString(lineText)
+			sb.WriteByte('\n')
+		} else {
+			sb.WriteString("|\n")
+		}
+
+		for ti < len(toks) && int(toks[ti].End) <= pos {
+			ti++
+		}
+		for j := ti; j < len(toks); j++ {
+			tok := toks[j]
+			if int(tok.Start) >= nextPos {
+				break
+			}
+			if tok.Kind == limn.Plain {
+				continue
+			}
+			segStart := max(int(tok.Start), pos)
+			segEnd := min(int(tok.End), lineEnd)
+			coversNL := hasNL && int(tok.End) > lineEnd
+			nCarets := utf8.RuneCountInString(src[segStart:segEnd])
+			if nCarets == 0 && !coversNL {
+				continue
+			}
+			sb.WriteString("  ")
+			for _, r := range src[pos:segStart] {
+				if r == '\t' {
+					sb.WriteByte('\t')
+				} else {
+					sb.WriteByte(' ')
+				}
+			}
+			for range nCarets {
+				sb.WriteByte('^')
+			}
+			if coversNL {
+				sb.WriteByte('~')
+			}
+			sb.WriteByte(' ')
+			sb.WriteString(tok.Kind.String())
+			sb.WriteByte('\n')
+		}
+		pos = nextPos
+	}
+	return sb.String()
+}
+
+func TestFixtureTokens(t *testing.T) {
+	casesRoot := filepath.Join("fixtures", "testdata")
+	snapsRoot := filepath.Join("fixtures", "snapshots")
+	langDirs, err := os.ReadDir(casesRoot)
+	if err != nil {
+		t.Fatalf("read %s: %v", casesRoot, err)
 	}
 
 	reg := lang.All()
+	covered := make(map[string]bool)
+	expectedSnaps := make(map[string]bool)
 	total := 0
 
-	for _, f := range files {
-		raw, err := os.ReadFile(f)
+	for _, dirEntry := range langDirs {
+		if !dirEntry.IsDir() {
+			continue
+		}
+		langName := dirEntry.Name()
+		g := reg.Lookup(langName)
+		if g == nil {
+			t.Fatalf("unknown language directory fixtures/testdata/%s", langName)
+		}
+		covered[g.Name()] = true
+
+		files, err := os.ReadDir(filepath.Join(casesRoot, langName))
 		if err != nil {
-			t.Fatalf("read %s: %v", f, err)
+			t.Fatalf("read fixtures/testdata/%s: %v", langName, err)
 		}
-		var cases []fixtureTokenCase
-		if err := json.Unmarshal(raw, &cases); err != nil {
-			t.Fatalf("parse %s: %v", f, err)
-		}
-		group := strings.TrimSuffix(filepath.Base(f), ".json")
-		for _, tc := range cases {
+		for _, f := range files {
+			if f.IsDir() || strings.HasPrefix(f.Name(), ".") {
+				continue
+			}
+			stem := stripCaseExt(f.Name())
+			casePath := filepath.Join(casesRoot, langName, f.Name())
+			snapRel := filepath.Join(langName, stem+".snap")
+			snapPath := filepath.Join(snapsRoot, snapRel)
+			if expectedSnaps[snapRel] {
+				t.Fatalf("duplicate case stem %s/%s", langName, stem)
+			}
+			expectedSnaps[snapRel] = true
 			total++
-			t.Run(group+"/"+tc.Name, func(t *testing.T) {
-				toks := reg.Tokenize(tc.Src, tc.Lang)
-				if len(toks) != len(tc.Tokens) {
-					t.Fatalf("len(tokens) = %d, want %d\ngot=%+v", len(toks), len(tc.Tokens), toks)
+
+			t.Run(langName+"/"+stem, func(t *testing.T) {
+				rawSrc, err := os.ReadFile(casePath)
+				if err != nil {
+					t.Fatalf("read %s: %v", casePath, err)
 				}
-				for i, tok := range toks {
-					want := tc.Tokens[i]
-					if tok.Start != want.Start || tok.End != want.End || tok.Kind.String() != want.Kind {
-						t.Fatalf("token[%d] = {%d,%d,%s}, want {%d,%d,%s}",
-							i, tok.Start, tok.End, tok.Kind.String(), want.Start, want.End, want.Kind)
-					}
+				rawSnap, err := os.ReadFile(snapPath)
+				if err != nil {
+					t.Fatalf("read %s: %v (run `just snap-update`)", snapPath, err)
+				}
+				src := string(rawSrc)
+				toks := reg.Tokenize(src, langName)
+				assertTokenInvariants(t, src, toks)
+				got := formatSnapshot(src, toks)
+				want := string(rawSnap)
+				if got != want {
+					t.Fatalf("snapshot mismatch for %s/%s\n--- want ---\n%s--- got ---\n%s", langName, stem, want, got)
 				}
 			})
 		}
@@ -88,6 +191,34 @@ func TestFixtureTokens(t *testing.T) {
 
 	if total == 0 {
 		t.Fatal("loaded 0 token fixture cases")
+	}
+	for _, name := range reg.Names() {
+		if !covered[name] {
+			t.Fatalf("missing fixture cases for language %s", name)
+		}
+	}
+
+	snapDirs, err := os.ReadDir(snapsRoot)
+	if err != nil {
+		t.Fatalf("read %s: %v", snapsRoot, err)
+	}
+	for _, d := range snapDirs {
+		if !d.IsDir() {
+			continue
+		}
+		files, err := os.ReadDir(filepath.Join(snapsRoot, d.Name()))
+		if err != nil {
+			t.Fatalf("read fixtures/snapshots/%s: %v", d.Name(), err)
+		}
+		for _, f := range files {
+			if !strings.HasSuffix(f.Name(), ".snap") {
+				continue
+			}
+			rel := filepath.Join(d.Name(), f.Name())
+			if !expectedSnaps[rel] {
+				t.Fatalf("orphan snapshot fixtures/snapshots/%s (run `just snap-update`)", rel)
+			}
+		}
 	}
 }
 

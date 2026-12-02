@@ -1,0 +1,10 @@
+| // schema
+  ^^^^^^^^^ cmnt
+| model User { id Int @id name String }
+  ^^^^^ kwd
+        ^^^^ type
+             ^ punct
+                  ^^^ type
+                      ^^^ var
+                               ^^^^^^ type
+                                      ^ punct

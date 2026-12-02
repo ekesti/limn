@@ -1,0 +1,44 @@
+| (* OCaml (* nested *) comment *)
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| type 'a box = { value : 'a }
+  ^^^^ kwd
+       ^^ type
+              ^ oper
+                ^ punct
+                        ^ punct
+                          ^^ type
+                             ^ punct
+| let hi (x : int) = match Some x with
+  ^^^ kwd
+      ^^ func
+         ^ punct
+            ^ punct
+              ^^^ type
+                 ^ punct
+                   ^ oper
+                     ^^^^^ kwd
+                           ^^^^ const
+                                  ^^^^ kwd
+|   | Some n -> ('a', `Ok, n + 1)
+    ^ oper
+      ^^^^ const
+             ^^ oper
+                ^ punct
+                 ^^^ str
+                    ^ punct
+                      ^^^ const
+                         ^ punct
+                             ^ oper
+                               ^ num
+                                ^ punct
+|   | None -> ('z', `Err, 0)
+    ^ oper
+      ^^^^ const
+           ^^ oper
+              ^ punct
+               ^^^ str
+                  ^ punct
+                    ^^^^ const
+                        ^ punct
+                          ^ num
+                           ^ punct

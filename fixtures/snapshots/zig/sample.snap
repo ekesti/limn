@@ -1,0 +1,22 @@
+| const std = @import("std");
+  ^^^^^ kwd
+            ^ oper
+              ^^^^^^^ func
+                     ^ punct
+                      ^^^^^ str
+                           ^^ punct
+| pub fn main() void { const s = \\multiline
+  ^^^ kwd
+      ^^ kwd
+         ^^^^ func
+             ^^ punct
+                ^^^^ type
+                     ^ punct
+                       ^^^^^ kwd
+                               ^ oper
+                                 ^^^^^^^^^^^ str
+| ; _ = s; }
+  ^ punct
+      ^ oper
+         ^ punct
+           ^ punct

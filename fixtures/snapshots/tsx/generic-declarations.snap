@@ -1,0 +1,72 @@
+| interface Column<T> {
+  ^^^^^^^^^ kwd
+            ^^^^^^ type
+                  ^ oper
+                    ^ oper
+                      ^ punct
+|   readonly key: keyof T;
+    ^^^^^^^^ kwd
+                ^ punct
+                  ^^^^^ kwd
+                         ^ punct
+| }
+  ^ punct
+| class QueryCache<T> extends Base<T> {
+  ^^^^^ kwd
+        ^^^^^^^^^^ type
+                  ^ oper
+                    ^ oper
+                      ^^^^^^^ kwd
+                              ^^^^ type
+                                  ^ oper
+                                    ^ oper
+                                      ^ punct
+|   #entries = new Map<string, T>();
+    ^^^^^^^^ prop
+             ^ oper
+               ^^^ kwd
+                   ^^^ type
+                      ^ oper
+                       ^^^^^^ type
+                             ^ punct
+                                ^ oper
+                                 ^^^ punct
+| }
+  ^ punct
+| type Pair<A, B> = [A, B];
+  ^^^^ kwd
+       ^^^^ type
+           ^ oper
+             ^ punct
+                ^ oper
+                  ^ oper
+                    ^ punct
+                      ^ punct
+                         ^^ punct
+| const x = y as Array<string>;
+  ^^^^^ kwd
+          ^ oper
+              ^^ kwd
+                 ^^^^^ type
+                      ^ oper
+                       ^^^^^^ type
+                             ^ oper
+                              ^ punct
+| const el = <section><Header /><DataTable<Row> rows={rows} /></section>;
+  ^^^^^ kwd
+           ^ oper
+             ^ punct
+              ^^^^^^^ var
+                     ^^ punct
+                       ^^^^^^ type
+                              ^^^ punct
+                                 ^^^^^^^^^ type
+                                          ^ punct
+                                              ^ punct
+                                                ^^^^ prop
+                                                    ^ oper
+                                                     ^ punct
+                                                          ^ punct
+                                                            ^^^^ punct
+                                                                ^^^^^^^ var
+                                                                       ^^ punct

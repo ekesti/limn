@@ -1,0 +1,44 @@
+| const from = 1; const of = 2; const get = 4;
+  ^^^^^ kwd
+             ^ oper
+               ^ num
+                ^ punct
+                  ^^^^^ kwd
+                           ^ oper
+                             ^ num
+                              ^ punct
+                                ^^^^^ kwd
+                                          ^ oper
+                                            ^ num
+                                             ^ punct
+| const { from, get, set } = obj;
+  ^^^^^ kwd
+        ^ punct
+              ^ punct
+                   ^ punct
+                         ^ punct
+                           ^ oper
+                                ^ punct
+| class A { get() {} get x() { return 1; } }
+  ^^^^^ kwd
+        ^ type
+          ^ punct
+            ^^^ func
+               ^^ punct
+                  ^^ punct
+                     ^^^ kwd
+                         ^ func
+                          ^^ punct
+                             ^ punct
+                               ^^^^^^ kwd
+                                      ^ num
+                                       ^ punct
+                                         ^ punct
+                                           ^ punct
+| for (const x of arr) {}
+  ^^^ kwd
+      ^ punct
+       ^^^^^ kwd
+               ^^ kwd
+                     ^ punct
+                       ^^ punct

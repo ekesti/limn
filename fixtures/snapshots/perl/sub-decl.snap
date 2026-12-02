@@ -1,0 +1,18 @@
+| sub greet { my $x = shift; }
+  ^^^ kwd
+      ^^^^^ func
+            ^ punct
+              ^^ kwd
+                 ^^ var
+                    ^ oper
+                      ^^^^^ kwd
+                           ^ punct
+                             ^ punct
+| my $f = sub { 1 };
+  ^^ kwd
+     ^^ var
+        ^ oper
+          ^^^ kwd
+              ^ punct
+                ^ num
+                  ^^ punct

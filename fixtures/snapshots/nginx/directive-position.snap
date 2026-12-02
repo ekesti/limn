@@ -1,0 +1,27 @@
+| server {
+  ^^^^^^ kwd
+         ^ punct
+|   listen 8080;
+    ^^^^^^ kwd
+           ^^^^ num
+               ^ punct
+|   location /srv/user/index {
+    ^^^^^^^^ kwd
+                             ^ punct
+|     proxy_pass http://127.0.0.1$request_uri;
+      ^^^^^^^^^^ kwd
+                                 ^^^^^^^^^^^^ var
+                                             ^ punct
+|   }
+    ^ punct
+|   location ~* \.png$ { return 301 https://$host; }
+    ^^^^^^^^ kwd
+             ^^ oper
+                       ^ punct
+                         ^^^^^^ kwd
+                                ^^^ num
+                                            ^^^^^ var
+                                                 ^ punct
+                                                   ^ punct
+| }
+  ^ punct

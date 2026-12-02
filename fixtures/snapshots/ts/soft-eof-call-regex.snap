@@ -1,0 +1,73 @@
+| const a = type * 2; const b = from[0]; const c = from < end;
+  ^^^^^ kwd
+          ^ oper
+                 ^ oper
+                   ^ num
+                    ^ punct
+                      ^^^^^ kwd
+                              ^ oper
+                                    ^ punct
+                                     ^ num
+                                      ^^ punct
+                                         ^^^^^ kwd
+                                                 ^ oper
+                                                        ^ oper
+                                                             ^ punct
+| get(x); function get() {} function* from<T>(x: T) {}
+  ^^^ func
+     ^ punct
+       ^^ punct
+          ^^^^^^^^ kwd
+                   ^^^ func
+                      ^^ punct
+                         ^^ punct
+                            ^^^^^^^^ kwd
+                                    ^ oper
+                                      ^^^^ func
+                                          ^ oper
+                                            ^ oper
+                                             ^ punct
+                                               ^ punct
+                                                  ^ punct
+                                                    ^^ punct
+| class Foo { static get() {} static async *from() {} get name() {} }
+  ^^^^^ kwd
+        ^^^ type
+            ^ punct
+              ^^^^^^ kwd
+                     ^^^ func
+                        ^^ punct
+                           ^^ punct
+                              ^^^^^^ kwd
+                                     ^^^^^ kwd
+                                           ^ oper
+                                            ^^^^ func
+                                                ^^ punct
+                                                   ^^ punct
+                                                      ^^^ kwd
+                                                          ^^^^ func
+                                                              ^^ punct
+                                                                 ^^ punct
+                                                                    ^ punct
+| const async = true; console.log(async);
+  ^^^^^ kwd
+              ^ oper
+                ^^^^ const
+                    ^ punct
+                             ^ punct
+                              ^^^ func
+                                 ^ punct
+                                       ^^ punct
+| if (x) /foo/.test(y);
+  ^^ kwd
+     ^ punct
+       ^ punct
+         ^ punct
+          ^^^ str
+             ^^ punct
+               ^^^^ func
+                   ^ punct
+                     ^^ punct
+| const z = type
+  ^^^^^ kwd
+          ^ oper

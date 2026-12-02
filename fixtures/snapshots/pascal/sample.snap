@@ -1,0 +1,35 @@
+| {$MODE OBJFPC}
+  ^^^^^^^^^^^^^^ var
+| program Demo;
+  ^^^^^^^ kwd
+          ^^^^ type
+              ^ punct
+| { brace comment }
+  ^^^^^^^^^^^^^^^^^ cmnt
+| var s: string;
+  ^^^ kwd
+       ^ punct
+         ^^^^^^ type
+               ^ punct
+| begin
+  ^^^^^ kwd
+|   s := 'it''s' + #10;
+      ^^ oper
+         ^^^ str
+            ^^ esc
+              ^^ str
+                 ^ oper
+                   ^^^ str
+                      ^ punct
+|   if true then WriteLn(s, $FF);
+    ^^ kwd
+       ^^^^ const
+            ^^^^ kwd
+                 ^^^^^^^ func
+                        ^ punct
+                          ^ punct
+                            ^^^ num
+                               ^^ punct
+| end.
+  ^^^ kwd
+     ^ punct

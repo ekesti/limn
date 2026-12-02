@@ -1,0 +1,36 @@
+| #[derive(Debug)]
+  ^^ punct
+    ^^^^^^ var
+          ^ punct
+                ^^ punct
+| fn f<'a>(s: &'a str) -> usize { /* /* nest */ */ let r = r#"raw"#; println!("{}", r); 0..10; 1 }
+  ^^ kwd
+     ^ func
+      ^ oper
+       ^^ type
+         ^ oper
+          ^ punct
+            ^ punct
+              ^ oper
+               ^^ type
+                  ^^^ type
+                     ^ punct
+                       ^^ oper
+                          ^^^^^ type
+                                ^ punct
+                                  ^^^^^^^^^^^^^^^^ cmnt
+                                                   ^^^ kwd
+                                                         ^ oper
+                                                           ^^^^^^^^ str
+                                                                   ^ punct
+                                                                     ^^^^^^^^ func
+                                                                             ^ punct
+                                                                              ^^^^ str
+                                                                                  ^ punct
+                                                                                     ^^ punct
+                                                                                        ^ num
+                                                                                         ^^ punct
+                                                                                           ^^ num
+                                                                                             ^ punct
+                                                                                               ^ num
+                                                                                                 ^ punct

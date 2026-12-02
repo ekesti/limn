@@ -1,0 +1,18 @@
+| { dot: .5, neg: -.5, arr: [.25, -.75] }
+  ^ punct
+    ^^^ prop
+       ^ punct
+         ^^ num
+           ^ punct
+             ^^^ prop
+                ^ punct
+                  ^^^ num
+                     ^ punct
+                       ^^^ prop
+                          ^ punct
+                            ^ punct
+                             ^^^ num
+                                ^ punct
+                                  ^^^^ num
+                                      ^ punct
+                                        ^ punct

@@ -1,0 +1,22 @@
+| #include <stdio.h>
+  ^^^^^^^^ kwd
+           ^^^^^^^^^ str
+| /* comment */
+  ^^^^^^^^^^^^^ cmnt
+| int main(void) { printf("hi\n"); return 0; }
+  ^^^ type
+      ^^^^ func
+          ^ punct
+           ^^^^ type
+               ^ punct
+                 ^ punct
+                   ^^^^^^ func
+                         ^ punct
+                          ^^^ str
+                             ^^ esc
+                               ^ str
+                                ^^ punct
+                                   ^^^^^^ kwd
+                                          ^ num
+                                           ^ punct
+                                             ^ punct

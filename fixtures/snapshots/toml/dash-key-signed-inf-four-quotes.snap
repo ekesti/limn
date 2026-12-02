@@ -1,0 +1,12 @@
+| -key = -inf
+  ^^^^ prop
+       ^ oper
+         ^^^^ num
+| s = """hello""""
+  ^ prop
+    ^ oper
+      ^^^^^^^^^^^^ str
+| k = 1
+  ^ prop
+    ^ oper
+      ^ num

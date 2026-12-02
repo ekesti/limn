@@ -1,0 +1,13 @@
+| x = a%(b+c)
+    ^ oper
+       ^ oper
+        ^ punct
+          ^ oper
+            ^ punct
+| def greet
+  ^^^ kwd
+      ^^^^^ func
+|   puts "hi"
+         ^^^^ str
+| end
+  ^^^ kwd

@@ -1,0 +1,1 @@
+let x = async * 2; let y = open[0]; return open

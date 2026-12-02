@@ -1,0 +1,11 @@
+| .PHONY: test
+  ^^^^^^ kwd
+| test:
+  ^^^^ section
+      ^ punct
+| 	@echo $(VAR) && go test ./...
+  	^ oper
+  	 ^^^^ func
+  	      ^^^^^^ var
+  	             ^^ oper
+  	                ^^ func

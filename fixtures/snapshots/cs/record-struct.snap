@@ -1,0 +1,8 @@
+| public record struct Foo(int X);
+  ^^^^^^ kwd
+         ^^^^^^ kwd
+                ^^^^^^ kwd
+                       ^^^ type
+                          ^ punct
+                           ^^^ type
+                                ^^ punct

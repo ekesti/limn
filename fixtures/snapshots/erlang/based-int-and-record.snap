@@ -1,0 +1,10 @@
+| X = 16#FF, R = #rec{a = 1}.
+    ^ oper
+      ^^^^^ num
+           ^ punct
+               ^ oper
+                 ^^^^ type
+                     ^ punct
+                        ^ oper
+                          ^ num
+                           ^^ punct

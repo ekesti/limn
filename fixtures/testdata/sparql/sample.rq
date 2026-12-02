@@ -1,0 +1,6 @@
+# SPARQL sample
+PREFIX ex: <http://example.org/>
+SELECT DISTINCT ?name WHERE {
+  ?s ex:name ?name .
+  FILTER (LANG(?name) = "en")
+} LIMIT 10

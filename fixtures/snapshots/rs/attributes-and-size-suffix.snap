@@ -1,0 +1,25 @@
+| #![allow(unused)]
+  ^^^ punct
+     ^^^^^ var
+          ^ punct
+                 ^^ punct
+| #[cfg(feature = "simd")]
+  ^^ punct
+    ^^^ var
+       ^ punct
+                ^ oper
+                  ^^^^^^ str
+                        ^^ punct
+| #[rustfmt::skip]
+  ^^ punct
+    ^^^^^^^ var
+           ^^ punct
+             ^^^^ var
+                 ^ punct
+| let n = 1_000usize + 42isize;
+  ^^^ kwd
+        ^ oper
+          ^^^^^^^^^^ num
+                     ^ oper
+                       ^^^^^^^ num
+                              ^ punct

@@ -1,0 +1,11 @@
+| COPY <<EOF /app/config.json
+  ^^^^ kwd
+       ^^ oper
+         ^^^ kwd
+| {"a": 1}
+  ^^^^^^^^~ str
+| EOF
+  ^^^ kwd
+| RUN echo ok
+  ^^^ kwd
+      ^^^^ func

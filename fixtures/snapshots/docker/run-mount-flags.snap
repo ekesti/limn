@@ -1,0 +1,9 @@
+| RUN --mount=type=cache,target=/root/.cache \
+  ^^^ kwd
+      ^^^^^^^ prop
+             ^ oper
+                  ^ oper
+                               ^ oper
+|     pip install -r requirements.txt
+      ^^^ func
+                  ^^ prop

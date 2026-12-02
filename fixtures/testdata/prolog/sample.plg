@@ -1,0 +1,4 @@
+% Prolog sample
+parent(alice, bob).
+ancestor(X, Y) :- parent(X, Y).
+?- ancestor('alice', Who).

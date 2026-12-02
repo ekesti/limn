@@ -1,0 +1,7 @@
+| SELECT 'it''s' FROM t;
+  ^^^^^^ kwd
+         ^^^ str
+            ^^ esc
+              ^^ str
+                 ^^^^ kwd
+                       ^ punct

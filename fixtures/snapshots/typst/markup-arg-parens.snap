@@ -1,0 +1,4 @@
+| #emph[1) hello (world)]
+  ^^^^^ func
+       ^ punct
+                        ^ punct

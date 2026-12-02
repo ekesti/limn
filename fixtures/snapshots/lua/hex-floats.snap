@@ -1,0 +1,6 @@
+| local n = 0x1.8p-2 + 0x.8p+1
+  ^^^^^ kwd
+          ^ oper
+            ^^^^^^^^ num
+                     ^ oper
+                       ^^^^^^^ num

@@ -1,0 +1,14 @@
+| const el = <MyComp<string> a={1} />;
+  ^^^^^ kwd
+           ^ oper
+             ^ punct
+              ^^^^^^ type
+                    ^ punct
+                     ^^^^^^ type
+                           ^ punct
+                             ^ prop
+                              ^ oper
+                               ^ punct
+                                ^ num
+                                 ^ punct
+                                   ^^^ punct

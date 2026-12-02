@@ -8,13 +8,21 @@ gen:
 gen-check:
     bun tools/compiler/index.ts --check
 
+# Regenerate token snapshots in fixtures/snapshots/ from fixtures/testdata/
+snap-update:
+    bun tools/snap.ts
+
+# Check token snapshots in fixtures/snapshots/ are up to date
+snap-check:
+    bun tools/snap.ts --check
+
 # Format sources across all implementations
 fmt:
-    gofumpt -w .
+    gofumpt -w *.go cmd internal lang render theme bench/corpus bench/go
     cargo fmt --manifest-path rust/Cargo.toml
     zig fmt build.zig build.zig.zon zig
     tombi format --offline rust/Cargo.toml rust-toolchain.toml
-    treefmt --no-cache
+    treefmt --no-cache devenv.nix
 
 # Run linters and format checks across all implementations
 lint:
@@ -74,7 +82,7 @@ bench-compare:
     zig run -O ReleaseFast --dep limn -Mroot=bench/zig/main.zig -Mlimn=zig/src/root.zig
 
 # Run full repository verification
-check: gen-check lint test
+check: gen-check snap-check lint test
 
 # Start the interactive browser playground locally
 web:

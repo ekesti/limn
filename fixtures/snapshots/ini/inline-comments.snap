@@ -1,0 +1,15 @@
+| [server] # hdr
+  ^ punct
+   ^^^^^^ section
+         ^ punct
+           ^^^^^ cmnt
+| port = 8080 # inline
+  ^^^^ prop
+       ^ oper
+         ^^^^ num
+              ^^^^^^^^ cmnt
+| host = localhost ; semi
+  ^^^^ prop
+       ^ oper
+         ^^^^^^^^^ str
+                   ^^^^^^ cmnt

@@ -1,0 +1,14 @@
+| let f x = match x with | Some v -> v + 1 | None -> 0
+  ^^^ kwd
+          ^ oper
+            ^^^^^ kwd
+                    ^^^^ kwd
+                         ^ oper
+                           ^^^^ const
+                                  ^^ oper
+                                       ^ oper
+                                         ^ num
+                                           ^ oper
+                                             ^^^^ const
+                                                  ^^ oper
+                                                     ^ num

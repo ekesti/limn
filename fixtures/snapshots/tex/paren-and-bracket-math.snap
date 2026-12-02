@@ -1,0 +1,16 @@
+| Inline \(x^2 + 1\) and display \[\sum_{i=1}^n i\].
+         ^^ kwd
+            ^ oper
+             ^ num
+               ^ oper
+                 ^ num
+                  ^^ kwd
+                                 ^^ kwd
+                                   ^^^^ func
+                                       ^ oper
+                                        ^ punct
+                                          ^ oper
+                                           ^ num
+                                            ^ punct
+                                             ^ oper
+                                                 ^^ kwd

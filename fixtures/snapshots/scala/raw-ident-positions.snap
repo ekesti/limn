@@ -1,0 +1,14 @@
+| def `my-fn`() = 1
+  ^^^ kwd
+      ^^^^^^^ func
+             ^^ punct
+                ^ oper
+                  ^ num
+| class `type` {}
+  ^^^^^ kwd
+        ^^^^^^ type
+               ^^ punct
+| x.`match`()
+   ^ punct
+    ^^^^^^^ func
+           ^^ punct

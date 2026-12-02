@@ -1,0 +1,12 @@
+| @[simp, inline] def f (x : Nat) := x
+  ^^ punct
+    ^^^^ var
+        ^ punct
+                ^ punct
+                  ^^^ kwd
+                      ^ func
+                        ^ punct
+                           ^ punct
+                             ^^^ type
+                                ^ punct
+                                  ^^ oper

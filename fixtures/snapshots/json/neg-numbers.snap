@@ -1,0 +1,14 @@
+| {"a": -1, "b": -0.5, "c": -bad}
+  ^ punct
+   ^^^ prop
+      ^ punct
+        ^^ num
+          ^ punct
+            ^^^ prop
+               ^ punct
+                 ^^^^ num
+                     ^ punct
+                       ^^^ prop
+                          ^ punct
+                            ^ oper
+                                ^ punct

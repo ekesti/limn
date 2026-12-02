@@ -1,0 +1,32 @@
+| steps:
+  ^^^^^ prop
+       ^ punct
+|   - name: Build
+    ^ oper
+      ^^^^ prop
+          ^ punct
+            ^^^^^ str
+|     run: |- # cmd
+      ^^^ prop
+         ^ punct
+           ^^ oper
+              ^^^^^ cmnt
+|       echo "foo: bar"
+        ^^^^^^^^^^^^^^^~ str
+|       - not a list
+  ^^^^^^^^^^^^^^^^^^~ str
+|
+  ~ str
+|       echo done
+  ^^^^^^^^^^^^^^^ str
+|   - name: Test
+    ^ oper
+      ^^^^ prop
+          ^ punct
+            ^^^^ str
+|     msg: "a\nb"
+      ^^^ prop
+         ^ punct
+           ^^ str
+             ^^ esc
+               ^^ str

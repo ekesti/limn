@@ -1,0 +1,17 @@
+| const el = <><div><span>don't stop</span><Icon /></div><Footer /></>;
+  ^^^^^ kwd
+           ^ oper
+             ^^^ punct
+                ^^^ var
+                   ^^ punct
+                     ^^^^ var
+                         ^ punct
+                                    ^^ punct
+                                      ^^^^ var
+                                          ^^ punct
+                                            ^^^^ type
+                                                 ^^^^ punct
+                                                     ^^^ var
+                                                        ^^ punct
+                                                          ^^^^^^ type
+                                                                 ^^^^^^ punct

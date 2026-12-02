@@ -1,0 +1,29 @@
+| <input title="C:\dir\" /><p>hello</p>
+  ^ punct
+   ^^^^^ kwd
+         ^^^^^ prop
+              ^ oper
+               ^^^^^^^^^ str
+                         ^^^ punct
+                            ^ kwd
+                             ^ punct
+                                   ^^ punct
+                                     ^ kwd
+                                      ^ punct
+| <script type="application/json">{"a": 1, "b": true}</script>
+  ^ punct
+   ^^^^^^ kwd
+          ^^^^ prop
+              ^ oper
+               ^^^^^^^^^^^^^^^^^^ str
+                                 ^^ punct
+                                   ^^^ prop
+                                      ^ punct
+                                        ^ num
+                                         ^ punct
+                                           ^^^ prop
+                                              ^ punct
+                                                ^^^^ const
+                                                    ^^^ punct
+                                                       ^^^^^^ kwd
+                                                             ^ punct

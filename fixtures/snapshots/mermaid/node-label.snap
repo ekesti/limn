@@ -1,0 +1,9 @@
+| flowchart LR
+  ^^^^^^^^^ section
+            ^^ kwd
+|   A[Click note of left and right end] --> B(state class title)
+     ^ punct
+                                      ^ punct
+                                        ^^^ oper
+                                             ^ punct
+                                                               ^ punct

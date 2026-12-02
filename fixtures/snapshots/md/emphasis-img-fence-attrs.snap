@@ -1,0 +1,17 @@
+| 2 * 3 * 4 _em_ __strong__ foo_bar_baz ![alt](img.png)
+            ^^^^ type
+                 ^^^^^^^^^^ kwd
+                                        ^^^^^^ func
+                                              ^ punct
+                                               ^^^^^^^ str
+                                                      ^ punct
+| ```rs,no_run
+  ^^^ kwd
+     ^^^^^^^^^ type
+| fn main() {}
+  ^^ kwd
+     ^^^^ func
+         ^^ punct
+            ^^ punct
+| ```
+  ^^^ kwd

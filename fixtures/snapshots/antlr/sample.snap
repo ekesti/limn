@@ -1,0 +1,30 @@
+| // ANTLR4 sample
+  ^^^^^^^^^^^^^^^^ cmnt
+| grammar Expr;
+  ^^^^^^^ kwd
+          ^^^^ type
+              ^ punct
+| @header { package expr; }
+  ^^^^^^^ var
+          ^ punct
+                        ^ punct
+                          ^ punct
+| expr : expr '+' term #AddExpr
+       ^ punct
+              ^^^ str
+                       ^^^^^^^^ section
+|      | ID ;
+       ^ oper
+            ^ punct
+| ID : [a-zA-Z_]+ ;
+     ^ punct
+       ^^^^^^^^^ str
+                ^ oper
+                  ^ punct
+| WS : [ \t]+ -> skip ;
+     ^ punct
+       ^^^^^ str
+            ^ oper
+              ^^ oper
+                 ^^^^ const
+                      ^ punct

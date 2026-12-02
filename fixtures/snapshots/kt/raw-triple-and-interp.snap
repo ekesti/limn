@@ -1,0 +1,15 @@
+| val a = """C:\"""
+  ^^^ kwd
+        ^ oper
+          ^^^^^^^^^ str
+| val b = "hi $name ${n + 1}"
+  ^^^ kwd
+        ^ oper
+          ^^^^ str
+              ^^^^^ var
+                   ^ str
+                    ^^ kwd
+                        ^ oper
+                          ^ num
+                           ^ kwd
+                            ^ str

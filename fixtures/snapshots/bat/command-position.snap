@@ -1,0 +1,14 @@
+| firn pr del
+  ^^^^ func
+| echo turn on copy type
+  ^^^^ kwd
+| for %%i in (*.txt) do del %%i
+  ^^^ kwd
+      ^^^ var
+          ^^ kwd
+             ^ punct
+               ^ punct
+                   ^ punct
+                     ^^ kwd
+                        ^^^ func
+                            ^^^ var

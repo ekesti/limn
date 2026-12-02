@@ -1,0 +1,20 @@
+| interface User { readonly id: string }
+  ^^^^^^^^^ kwd
+            ^^^^ type
+                 ^ punct
+                   ^^^^^^^^ kwd
+                              ^ punct
+                                ^^^^^^ type
+                                       ^ punct
+| const u: User = { id: `u-${1}` };
+  ^^^^^ kwd
+         ^ punct
+                ^ oper
+                  ^ punct
+                      ^ punct
+                        ^^^ str
+                           ^^ kwd
+                             ^ num
+                              ^ kwd
+                               ^ str
+                                 ^^ punct

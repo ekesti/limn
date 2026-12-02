@@ -1,0 +1,24 @@
+| def match(a, b):
+  ^^^ kwd
+      ^^^^^ func
+           ^ punct
+             ^ punct
+                ^^ punct
+|     return case
+      ^^^^^^ kwd
+| match [a, b]:
+  ^^^^^ kwd
+        ^ punct
+          ^ punct
+             ^^ punct
+|     case (1, -2): pass
+      ^^^^ kwd
+           ^ punct
+            ^ num
+             ^ punct
+               ^ oper
+                ^ num
+                 ^^ punct
+                    ^^^^ kwd
+| x = match
+    ^ oper

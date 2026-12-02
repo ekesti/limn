@@ -1,0 +1,20 @@
+| <ul>{items.map((x) => <li class="item">{x}</li>)}</ul>
+  ^ punct
+   ^^ kwd
+     ^^ punct
+            ^ punct
+             ^^^ func
+                ^^ punct
+                   ^ punct
+                     ^^ kwd
+                        ^ punct
+                         ^^ var
+                            ^^^^^ prop
+                                 ^ oper
+                                  ^^^^^^ str
+                                        ^^ punct
+                                           ^^^ punct
+                                              ^^ var
+                                                ^^^^^ punct
+                                                     ^^ kwd
+                                                       ^ punct

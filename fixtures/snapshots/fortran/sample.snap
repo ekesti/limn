@@ -1,0 +1,37 @@
+| ! Fortran sample
+  ^^^^^^^^^^^^^^^^ cmnt
+| PROGRAM demo
+  ^^^^^^^ kwd
+|   IMPLICIT NONE
+    ^^^^^^^^ kwd
+             ^^^^ kwd
+|   LOGICAL :: ok = .TRUE.
+    ^^^^^^^ type
+            ^^ punct
+                  ^ oper
+                    ^^^^^^ const
+|   CHARACTER(LEN=8) :: s = 'it''s ok'
+    ^^^^^^^^^ type
+             ^ punct
+                 ^ oper
+                  ^ num
+                   ^ punct
+                     ^^ punct
+                          ^ oper
+                            ^^^ str
+                               ^^ esc
+                                 ^^^^^ str
+|   IF (ok .AND. 1 < 2) PRINT *, s
+    ^^ kwd
+       ^ punct
+           ^^^^^ oper
+                 ^ num
+                   ^ oper
+                     ^ num
+                      ^ punct
+                        ^^^^^ kwd
+                              ^ oper
+                               ^ punct
+| END PROGRAM demo
+  ^^^ kwd
+      ^^^^^^^ kwd

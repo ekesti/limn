@@ -1,0 +1,23 @@
+| @use "sass:math";
+  ^^^^ kwd
+       ^^^^^^^^^^^ str
+                  ^ punct
+| .a { width: math.div(100px, 2); background: url(https://example.com/a_(1).png); }
+  ^^ type
+     ^ punct
+       ^^^^^ prop
+            ^ punct
+                  ^ punct
+                   ^^^ func
+                      ^ punct
+                       ^^^^^ num
+                            ^ punct
+                              ^ num
+                               ^^ punct
+                                  ^^^^^^^^^^ prop
+                                            ^ punct
+                                              ^^^ func
+                                                 ^ punct
+                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                                                               ^^ punct
+                                                                                  ^ punct

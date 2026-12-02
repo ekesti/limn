@@ -1,0 +1,7 @@
+| FROM alpine:3.20 AS builder
+  ^^^^ kwd
+                   ^^ kwd
+                      ^^^^^^^ type
+| RUN echo hi
+  ^^^ kwd
+      ^^^^ func

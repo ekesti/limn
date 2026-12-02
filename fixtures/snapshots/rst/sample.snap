@@ -1,0 +1,18 @@
+| Title
+| =====
+  ^^^^^ section
+|
+| .. code-block:: python
+  ^^^ punct
+     ^^^^^^^^^^ kwd
+               ^^ punct
+                  ^^^^^^ type
+|
+|    print("hi")
+|
+| Use ``limn`` with :func:`tokenize` and **bold** or *em*.
+      ^^^^^^^^ str
+                    ^^^^^^ func
+                          ^^^^^^^^^^ str
+                                         ^^^^^^^^ kwd
+                                                     ^^^^ type

@@ -1,0 +1,29 @@
+| diff <(sort a.txt) <(sort b.txt)
+  ^^^^ func
+       ^^ punct
+         ^^^^ func
+                   ^ punct
+                     ^^ punct
+                       ^^^^ func
+                                 ^ punct
+| case "$1" in
+  ^^^^ kwd
+       ^ str
+        ^^ var
+          ^ str
+            ^^ kwd
+|   --help|-h) echo "help" ;;
+    ^^^^^^ prop
+          ^ oper
+           ^^ prop
+             ^ punct
+               ^^^^ func
+                    ^^^^^^ str
+                           ^^ punct
+|   *) echo "other" ;;
+     ^ punct
+       ^^^^ func
+            ^^^^^^^ str
+                    ^^ punct
+| esac
+  ^^^^ kwd

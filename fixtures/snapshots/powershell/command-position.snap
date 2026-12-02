@@ -1,0 +1,16 @@
+| firn ls -Owner my-org my-repo
+  ^^^^ func
+          ^^^^^^ prop
+| Write-Host end of data
+  ^^^^^^^^^^ func
+| foreach ($x in $xs) { Get-Item $x }
+  ^^^^^^^ kwd
+          ^ punct
+           ^^ var
+              ^^ kwd
+                 ^^^ var
+                    ^ punct
+                      ^ punct
+                        ^^^^^^^^ func
+                                 ^^ var
+                                    ^ punct

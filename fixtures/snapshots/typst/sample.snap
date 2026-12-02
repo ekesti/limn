@@ -1,0 +1,19 @@
+| = Heading
+  ^^^^^^^^^ section
+| #let x = 10pt
+  ^^^^ kwd
+         ^ oper
+           ^^^^ num
+| #set text(size: 12pt)
+  ^^^^ kwd
+       ^^^^ func
+           ^ punct
+                ^ punct
+                  ^^^^ num
+                      ^ punct
+| $alpha + 1$
+  ^ kwd
+   ^^^^^ var
+         ^ oper
+           ^ num
+            ^ kwd

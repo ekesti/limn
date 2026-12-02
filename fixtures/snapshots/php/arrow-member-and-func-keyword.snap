@@ -1,0 +1,15 @@
+| $obj->match(); $obj?->default; $obj->string; function match() {}
+  ^^^^ var
+      ^^ oper
+        ^^^^^ func
+             ^^^ punct
+                 ^^^^ var
+                     ^^^ oper
+                               ^ punct
+                                 ^^^^ var
+                                     ^^ oper
+                                             ^ punct
+                                               ^^^^^^^^ kwd
+                                                        ^^^^^ func
+                                                             ^^ punct
+                                                                ^^ punct

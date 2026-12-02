@@ -1,0 +1,3 @@
+FROM golang:1.24 AS build
+WORKDIR /src
+RUN echo "hi" && go build ./...

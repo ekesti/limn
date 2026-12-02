@@ -1,0 +1,6 @@
+diff --git a/x.go b/x.go
+--- a/x.go
++++ a/x.go
+@@ -1,2 +1,2 @@
+-old
++new

@@ -1,0 +1,22 @@
+| {- Haskell {- nested -} comment -}
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| module Demo where
+  ^^^^^^ kwd
+              ^^^^^ kwd
+| data Box a = Box a deriving (Show)
+  ^^^^ kwd
+       ^^^ type
+             ^ oper
+                     ^^^^^^^^ kwd
+                              ^ punct
+                               ^^^^ type
+                                   ^ punct
+| id' :: a -> a
+      ^^ punct
+           ^^ oper
+| id' x = let c = 'a' in x
+        ^ oper
+          ^^^ kwd
+                ^ oper
+                  ^^^ str
+                      ^^ kwd

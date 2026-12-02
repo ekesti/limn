@@ -1,0 +1,8 @@
+| def foo do
+  ^^^ kwd
+      ^^^ func
+          ^^ kwd
+|   :ok
+    ^^^ const
+| end
+  ^^^ kwd

@@ -1,0 +1,4 @@
+date: 2026-11-29
+title: true love # keep together
+host: 127.0.0.1
+flow: { ok: true, msg: yes or no, ip: 10.0.0.1, tag: [1, 1deadbeef] }
