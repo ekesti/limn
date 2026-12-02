@@ -27,7 +27,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Typecheck grammars and compiler
-        run: bunx -p typescript tsc --noEmit
+        run: bunx tsc --noEmit
 
       - name: Run compiler tests
         run: bun test tools/
@@ -40,7 +40,7 @@ jobs:
 
       - name: Typecheck and build web playground
         run: |
-          bunx -p typescript tsc -p web/tsconfig.json --noEmit
+          bunx tsc -p web/tsconfig.json --noEmit
           bun web/serve.ts --build
 
   go:
@@ -51,21 +51,43 @@ jobs:
       cgo-enabled: "0"
       gofumpt-version: v0.12.0
 
+  go-integrations:
+    name: Go Integrations
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Verify goldmarklimn
+        run: |
+          tmpwork="$(mktemp -d)"
+          trap 'rm -rf "$tmpwork"' EXIT
+          GOWORK="$tmpwork/go.work" go work init . ./integrations/go/goldmarklimn
+          cd integrations/go/goldmarklimn
+          GOWORK="$tmpwork/go.work" go vet ./...
+          GOWORK="$tmpwork/go.work" go test -count=1 ./...
+
   rust:
     name: Rust
     uses: so1ve/workflows/.github/workflows/rust-ci.yml@v2
     with:
       toolchain: nightly
-      working-directory: rust
       clippy-command: |
-        cargo clippy --all-targets --all-features -- -D warnings
-        cargo clippy --no-default-features -- -D warnings
-        for feat in $(sed -n 's/^\(lang-[a-z0-9-]*\)[[:space:]]*=.*/\1/p' Cargo.toml); do
-          cargo clippy --no-default-features --features "$feat" -- -D warnings
+        cargo clippy --workspace --all-targets -- -D warnings
+        cargo clippy -p limn-hl --all-targets --all-features -- -D warnings
+        cargo clippy -p limn-hl --no-default-features -- -D warnings
+        for feat in $(sed -n 's/^\(lang-[a-z0-9-]*\)[[:space:]]*=.*/\1/p' rust/Cargo.toml); do
+          cargo clippy -p limn-hl --no-default-features --features "$feat" -- -D warnings
         done
       test-command: |
-        cargo test --all-features
-        cargo test --no-default-features
+        cargo test --workspace
+        cargo test -p limn-hl --all-features
+        cargo test -p limn-hl --no-default-features
+        cargo check --workspace --no-default-features
 
   js:
     name: JS / TypeScript
@@ -78,17 +100,11 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Typecheck JS package
-        run: bunx -p typescript tsc -p js/tsconfig.json --noEmit
-
-      - name: Build standalone ESM
+      - name: Build, typecheck, and test JS packages
         run: |
-          rm -rf js/dist
-          bun run --cwd js build:js
-          bunx -p typescript tsc -p js/tsconfig.build.json
-
-      - name: Run JS tests
-        run: bun run --cwd js test
+          bun run build
+          bun run typecheck
+          bun run test
 
   zig:
     name: Zig & C ABI

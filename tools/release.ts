@@ -1,91 +1,35 @@
-const CARGO_MANIFEST = "rust/Cargo.toml";
-const NPM_MANIFEST = "js/package.json";
-const ZON_MANIFEST = "build.zig.zon";
+import { $ } from "bun";
 
 const SEMVER_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
-const ZON_VERSION_RE = /^(\s*\.version\s*=\s*")([^"]+)(")/m;
-const CARGO_PKG_HEADER_RE = /^\[package\]\s*$/m;
-const TOML_SECTION_RE = /^\[[^\]]+\]/m;
-const CARGO_VERSION_RE = /^(version\s*=\s*")([^"]+)(")/m;
-const JSON_VERSION_RE = /("version"\s*:\s*")([^"]+)(")/;
 
-interface ManifestHandler {
-  readonly path: string;
-  read(text: string): string;
-  write(text: string, version: string): string;
+interface Slot {
+  path: string;
+  re: RegExp;
 }
 
-function cargoPackageRange(text: string): [number, number] {
-  const pkgMatch = CARGO_PKG_HEADER_RE.exec(text);
-  if (!pkgMatch) {
-    throw new Error(`${CARGO_MANIFEST}: missing [package] section`);
-  }
-  const start = pkgMatch.index + pkgMatch[0].length;
-  const rest = text.slice(start);
-  const nextSection = TOML_SECTION_RE.exec(rest);
-  const end = nextSection ? start + nextSection.index : text.length;
-  return [start, end];
-}
+async function collectSlots(): Promise<Slot[]> {
+  const integrations = await Array.fromAsync(
+    new Bun.Glob("integrations/js/*/package.json").scan(),
+  );
+  const npmPaths = ["js/package.json", ...integrations.sort()];
 
-const MANIFESTS: readonly ManifestHandler[] = [
-  {
-    path: CARGO_MANIFEST,
-    read(text: string): string {
-      const [start, end] = cargoPackageRange(text);
-      const m = CARGO_VERSION_RE.exec(text.slice(start, end));
-      if (!m) {
-        throw new Error(`${CARGO_MANIFEST}: missing version in [package]`);
-      }
-      return m[2];
+  return [
+    {
+      path: "Cargo.toml",
+      re: /^(\[workspace\.package\](?:\n(?!\[)[^\n]*)*\nversion = ")([^"]+)(")/m,
     },
-    write(text: string, version: string): string {
-      const [start, end] = cargoPackageRange(text);
-      const slice = text.slice(start, end);
-      if (!CARGO_VERSION_RE.test(slice)) {
-        throw new Error(`${CARGO_MANIFEST}: missing version in [package]`);
-      }
-      const updated = slice.replace(CARGO_VERSION_RE, `$1${version}$3`);
-      return text.slice(0, start) + updated + text.slice(end);
+    {
+      path: "Cargo.toml",
+      re: /^(limn-hl = \{[^\n]*\bversion = ")([^"]+)(")/m,
     },
-  },
-  {
-    path: NPM_MANIFEST,
-    read(text: string): string {
-      const parsed: unknown = JSON.parse(text);
-      if (
-        typeof parsed !== "object" ||
-        parsed === null ||
-        !("version" in parsed) ||
-        typeof (parsed as { version: unknown }).version !== "string"
-      ) {
-        throw new Error(`${NPM_MANIFEST}: missing string version field`);
-      }
-      return (parsed as { version: string }).version;
+    ...npmPaths.map((path) => ({ path, re: /^(\s*"version": ")([^"]+)(")/m })),
+    { path: "build.zig.zon", re: /^(\s*\.version = ")([^"]+)(")/m },
+    {
+      path: "integrations/go/goldmarklimn/go.mod",
+      re: /^(\s*github\.com\/ekesti\/limn v)(\S+)()/m,
     },
-    write(text: string, version: string): string {
-      if (!JSON_VERSION_RE.test(text)) {
-        throw new Error(`${NPM_MANIFEST}: missing "version" field`);
-      }
-      return text.replace(JSON_VERSION_RE, `$1${version}$3`);
-    },
-  },
-  {
-    path: ZON_MANIFEST,
-    read(text: string): string {
-      const m = ZON_VERSION_RE.exec(text);
-      if (!m) {
-        throw new Error(`${ZON_MANIFEST}: missing .version field`);
-      }
-      return m[2];
-    },
-    write(text: string, version: string): string {
-      if (!ZON_VERSION_RE.test(text)) {
-        throw new Error(`${ZON_MANIFEST}: missing .version field`);
-      }
-      return text.replace(ZON_VERSION_RE, `$1${version}$3`);
-    },
-  },
-];
+  ];
+}
 
 function parseVersion(raw: string): string {
   const version = raw.startsWith("v") ? raw.slice(1) : raw;
@@ -97,133 +41,93 @@ function parseVersion(raw: string): string {
   return version;
 }
 
-async function readVersions(): Promise<
-  { path: string; version: string; text: string }[]
-> {
-  return Promise.all(
-    MANIFESTS.map(async (m) => {
-      const text = await Bun.file(m.path).text();
-      return { path: m.path, version: m.read(text), text };
-    }),
-  );
+async function syncVersions(
+  slots: readonly Slot[],
+  target?: string,
+): Promise<{ versions: { path: string; version: string }[]; changed: string[] }> {
+  const files = new Map<string, string>();
+  const versions: { path: string; version: string }[] = [];
+  const changed = new Set<string>();
+
+  for (const { path, re } of slots) {
+    const text = files.get(path) ?? (await Bun.file(path).text());
+    const match = re.exec(text);
+    if (!match) {
+      throw new Error(`${path}: version field not found`);
+    }
+    versions.push({ path, version: match[2] });
+    if (target !== undefined && match[2] !== target) {
+      files.set(path, text.replace(re, `$1${target}$3`));
+      changed.add(path);
+    } else {
+      files.set(path, text);
+    }
+  }
+
+  for (const path of changed) {
+    await Bun.write(path, files.get(path)!);
+  }
+  return { versions, changed: [...changed] };
 }
 
 async function runCheck(expectedRaw?: string): Promise<void> {
-  const expected =
-    expectedRaw !== undefined && expectedRaw !== ""
-      ? parseVersion(expectedRaw)
-      : undefined;
-  const entries = await readVersions();
-  const invalid = entries.filter((e) => !SEMVER_RE.test(e.version));
-  const baseline = expected ?? entries[0].version;
-  const mismatched = entries.filter((e) => e.version !== baseline);
-
-  if (invalid.length > 0 || mismatched.length > 0) {
+  const expected = expectedRaw ? parseVersion(expectedRaw) : undefined;
+  const { versions } = await syncVersions(await collectSlots());
+  const baseline = expected ?? versions[0].version;
+  const bad = versions.filter(
+    (v) => !SEMVER_RE.test(v.version) || v.version !== baseline,
+  );
+  if (bad.length > 0) {
     console.error("version check failed:");
-    if (expected !== undefined) {
-      console.error(`  expected: ${expected}`);
-    }
-    for (const entry of entries) {
-      console.error(`  ${entry.path}: ${entry.version}`);
-    }
+    if (expected) console.error(`  expected: ${expected}`);
+    for (const v of versions) console.error(`  ${v.path}: ${v.version}`);
     process.exit(1);
   }
-
-  console.log(
-    `ok: ${baseline} (${entries.map((e) => e.path).join(", ")})`,
-  );
+  const uniquePaths = [...new Set(versions.map((v) => v.path))];
+  console.log(`ok: ${baseline} (${uniquePaths.join(", ")})`);
 }
 
-async function writeVersions(version: string): Promise<string[]> {
-  const entries = await readVersions();
-  const changed: string[] = [];
-  for (let i = 0; i < MANIFESTS.length; i++) {
-    const handler = MANIFESTS[i];
-    const entry = entries[i];
-    if (entry.version !== version) {
-      await Bun.write(handler.path, handler.write(entry.text, version));
-      changed.push(handler.path);
-    }
-  }
-  return changed;
-}
-
-async function runBump(rawVersion: string | undefined): Promise<void> {
-  if (!rawVersion) {
-    usageAndExit();
-  }
+async function runBump(rawVersion?: string): Promise<void> {
+  if (!rawVersion) usageAndExit();
   const version = parseVersion(rawVersion);
-  const changed = await writeVersions(version);
-  if (changed.length === 0) {
-    console.log(`all manifests already at ${version}`);
-  } else {
-    console.log(`updated to ${version}: ${changed.join(", ")}`);
-  }
-  console.log("next steps:");
-  console.log("  just check");
+  const { changed } = await syncVersions(await collectSlots(), version);
   console.log(
-    `  git add ${MANIFESTS.map((m) => m.path).join(" ")} && git commit -m "chore: release v${version}"`,
+    changed.length === 0
+      ? `all manifests already at ${version}`
+      : `updated to ${version}: ${changed.join(", ")}`,
   );
-  console.log(`  git tag -a v${version} -m "v${version}"`);
-  console.log(`  git push origin main v${version}`);
 }
 
-function runCommand(cmd: string[], quiet = false): { code: number; stdout: string } {
-  const res = Bun.spawnSync({
-    cmd,
-    stdin: "inherit",
-    stdout: quiet ? "pipe" : "inherit",
-    stderr: quiet ? "pipe" : "inherit",
-  });
-  const stdout = res.stdout ? new TextDecoder().decode(res.stdout) : "";
-  return { code: res.exitCode, stdout };
-}
-
-function mustRun(cmd: string[]): void {
-  const { code } = runCommand(cmd, false);
-  if (code !== 0) {
-    process.exit(code);
-  }
-}
-
-async function runRelease(rawVersion: string | undefined): Promise<void> {
-  if (!rawVersion) {
-    usageAndExit();
-  }
+async function runRelease(rawVersion?: string): Promise<void> {
+  if (!rawVersion) usageAndExit();
   const version = parseVersion(rawVersion);
   const tag = `v${version}`;
 
-  const status = runCommand(["git", "status", "--porcelain"], true);
-  if (status.code !== 0) {
-    throw new Error("failed to inspect git status");
-  }
-  if (status.stdout.trim() !== "") {
+  if ((await $`git status --porcelain`.text()).trim() !== "") {
     throw new Error("working tree is not clean; commit or stash changes first");
   }
-
-  const tagCheck = runCommand(
-    ["git", "rev-parse", "-q", "--verify", `refs/tags/${tag}`],
-    true,
-  );
-  if (tagCheck.code === 0) {
+  const existing = await $`git rev-parse -q --verify refs/tags/${tag}`
+    .quiet()
+    .nothrow();
+  if (existing.exitCode === 0) {
     throw new Error(`tag ${tag} already exists`);
   }
 
-  const changed = await writeVersions(version);
+  const slots = await collectSlots();
+  const { changed } = await syncVersions(slots, version);
   if (changed.length > 0) {
     console.log(`updated to ${version}: ${changed.join(", ")}`);
   }
 
-  mustRun(["just", "check"]);
+  await $`just check`;
 
-  const paths = MANIFESTS.map((m) => m.path);
-  mustRun(["git", "add", ...paths]);
-  const cached = runCommand(["git", "diff", "--cached", "--quiet"], true);
-  if (cached.code !== 0) {
-    mustRun(["git", "commit", "-m", `chore: release ${tag}`]);
+  const paths = [...new Set(slots.map((s) => s.path))];
+  await $`git add ${paths}`;
+  if ((await $`git diff --cached --quiet`.quiet().nothrow()).exitCode !== 0) {
+    await $`git commit -m ${`chore: release ${tag}`}`;
   }
 
-  mustRun(["git", "tag", "-a", tag, "-m", tag]);
+  await $`git tag -a ${tag} -m ${tag}`;
   console.log(`Created tag ${tag}. Push to publish: git push origin main ${tag}`);
 }
 
@@ -234,25 +138,13 @@ function usageAndExit(): never {
   process.exit(1);
 }
 
-async function main(): Promise<void> {
-  const [subcmd, arg] = Bun.argv.slice(2);
-  switch (subcmd) {
-    case "check":
-      await runCheck(arg);
-      break;
-    case "bump":
-      await runBump(arg);
-      break;
-    case "release":
-      await runRelease(arg);
-      break;
-    default:
-      usageAndExit();
-  }
-}
-
-main().catch((err: unknown) => {
-  const msg = err instanceof Error ? err.message : String(err);
-  console.error(`release: ${msg}`);
+const [subcmd, arg] = Bun.argv.slice(2);
+try {
+  if (subcmd === "check") await runCheck(arg);
+  else if (subcmd === "bump") await runBump(arg);
+  else if (subcmd === "release") await runRelease(arg);
+  else usageAndExit();
+} catch (err) {
+  console.error(`release: ${err instanceof Error ? err.message : String(err)}`);
   process.exit(1);
-});
+}
