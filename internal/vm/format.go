@@ -239,19 +239,19 @@ type vmRule struct {
 }
 
 type fastIdentInfo struct {
-	cont              [256]uint8
-	tableIdx          int8
-	simple            bool
-	callParen         bool
-	nChecks           uint8
-	checks            [maxWordChecks]vmWordCheck
-	fallbackKind      limn.TokenKind
+	cont          [256]uint8
+	tableIdx      int8
+	simple        bool
+	callParen     bool
+	nChecks       uint8
+	checks        [maxWordChecks]vmWordCheck
+	fallbackKind  limn.TokenKind
 	wtFirstMask   bitMask
 	wordTransFold bool
 	wordTrans     []vmWordTrans
 	kindTransKind limn.TokenKind
-	kindTrans         vmTrans
-	trans             vmTrans
+	kindTrans     vmTrans
+	trans         vmTrans
 }
 
 type fastQuotedInfo struct {
