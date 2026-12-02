@@ -2,7 +2,7 @@
 name = "limn-hl"
 version.workspace = true
 edition.workspace = true
-description = "Fast, lightweight, zero-dependency, native multi-target syntax highlighter compiled from one shared grammar spec, with built-in language detection"
+description = "A fast, zero-dependency, synchronous lexical syntax highlighter."
 readme = "../README.md"
 repository.workspace = true
 license.workspace = true

@@ -1,4 +1,4 @@
-//! Fast, lightweight, zero-dependency, synchronous syntax highlighter.
+//! A fast, zero-dependency, synchronous lexical syntax highlighter.
 
 mod cursor;
 #[cfg(feature = "detect")]
