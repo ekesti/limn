@@ -158,13 +158,13 @@ pub fn scanVMMode(src: []const u8, cm: *const CompiledVM, start_mode: u8, e: *Em
                 while (end < n and hasBit(cont, src[end])) end += 1;
                 if (wr.table_idx >= 0) {
                     const w = src[i..end];
-                    const k = cm.tables[@intCast(wr.table_idx)].lookup(w);
+                    const k = cm.tableLookup(@intCast(wr.table_idx), w);
                     if (k != .plain) {
                         e.emit(i, end, k);
                         i = end;
                         line_start = false;
                         if (wr.word_trans.len > 0 and hasBit(wr.wt_first_mask, wtTag(b, src[end - 1], w.len, wr.word_trans_fold))) {
-                            if (lookupWordTrans(w, wr.word_trans, wr.word_trans_fold)) |wt| {
+                            if (lookupWordTrans(cm, w, wr.word_trans, wr.word_trans_fold)) |wt| {
                                 mode = applyTrans(mode, &stack, &sp, wt.trans);
                                 m = &cm.modes[mode];
                             }
@@ -184,7 +184,7 @@ pub fn scanVMMode(src: []const u8, cm: *const CompiledVM, start_mode: u8, e: *Em
             act_ident_guard, act_ident_fast => {
                 if (act == act_ident_guard and i + 1 < n and hasBit(cm.masks[m.ident_guard_mask], src[i + 1])) {
                     var matched = false;
-                    for (m.chains[m.guard_chain[b]]) |r_idx| {
+                    for (cm.chainAt(m, cm.guardChainByte(m, b))) |r_idx| {
                         if (execRule(src, i, line_start, r_idx, cm, e)) |res| {
                             i = res.end;
                             line_start = res.end > 0 and src[res.end - 1] == '\n';
@@ -262,10 +262,10 @@ pub fn scanVMMode(src: []const u8, cm: *const CompiledVM, start_mode: u8, e: *Em
             },
 
             act_lit_guard => {
-                const lg = m.lit_guards[m.guard_chain[b]];
+                const lg = cm.lit_guard_pool[@as(usize, m.lit_guards.off) + cm.guardChainByte(m, b)];
                 if (i + 1 < n and hasBit(cm.masks[lg.mask_idx], src[i + 1])) {
                     var matched = false;
-                    for (m.chains[lg.chain_idx]) |r_idx| {
+                    for (cm.chainAt(m, lg.chain_idx)) |r_idx| {
                         if (execRule(src, i, line_start, r_idx, cm, e)) |res| {
                             if (res.end > i) {
                                 i = res.end;
@@ -301,7 +301,7 @@ pub fn scanVMMode(src: []const u8, cm: *const CompiledVM, start_mode: u8, e: *Em
             },
 
             act_emit_trans_base...act_direct_base - 1 => {
-                const sl = m.fast_single[act - act_emit_trans_base];
+                const sl = cm.fast_single_pool[@as(usize, m.fast_single.off) + (act - act_emit_trans_base)];
                 if (sl.emit != .plain) e.emit(i, i + 1, sl.emit);
                 i += 1;
                 line_start = false;
@@ -329,7 +329,7 @@ pub fn scanVMMode(src: []const u8, cm: *const CompiledVM, start_mode: u8, e: *Em
                 matched = true;
             }
         } else {
-            for (m.chains[act - act_chain_base]) |r_idx| {
+            for (cm.chainAt(m, act - act_chain_base)) |r_idx| {
                 if (execRule(src, i, line_start, r_idx, cm, e)) |res| {
                     if (res.end > i) {
                         i = res.end;

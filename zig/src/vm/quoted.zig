@@ -2,6 +2,7 @@ const std = @import("std");
 const cursor = @import("../cursor.zig");
 const fmt = @import("format.zig");
 
+const CompiledVM = fmt.CompiledVM;
 const Emitter = fmt.Emitter;
 const ExecResult = fmt.ExecResult;
 const QuotedRule = fmt.QuotedRule;
@@ -37,14 +38,15 @@ pub fn quoteStopMask(q: u8, multiline: bool) u8 {
     };
 }
 
-pub fn execQuoted(src: []const u8, pos: usize, r: *const QuotedRule, e: *Emitter) ?ExecResult {
+pub fn execQuoted(src: []const u8, pos: usize, r: *const QuotedRule, cm: *const CompiledVM, e: *Emitter) ?ExecResult {
     const n = src.len;
     const flags = r.flags;
     const q = r.quote_byte;
     var body_pos = pos + 1;
     if ((flags & qf_has_prefix) != 0) {
-        if (!matchPrefix(src, pos, r.prefix, (flags & qf_prefix_fold) != 0)) return null;
-        const q_pos = pos + r.prefix.len;
+        const prefix = cm.str(r.prefix_idx);
+        if (!matchPrefix(src, pos, prefix, (flags & qf_prefix_fold) != 0)) return null;
+        const q_pos = pos + prefix.len;
         if (q_pos >= n or src[q_pos] != q) return null;
         body_pos = q_pos + 1;
     }

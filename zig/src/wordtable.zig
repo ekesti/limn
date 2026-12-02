@@ -39,7 +39,11 @@ fn tableSizeFor(count: usize) usize {
     return size;
 }
 
-fn recordLenMask(len_mask: *[256]u32, fold_case: bool, first: u8, n: usize) void {
+fn recordLenMask(len_mask: *[128]u32, has_non_ascii: *bool, fold_case: bool, first: u8, n: usize) void {
+    if (first >= 128) {
+        has_non_ascii.* = true;
+        return;
+    }
     const bit: u32 = if (n < 32) @as(u32, 1) << @intCast(n) else 1;
     len_mask[first] |= bit;
     if (fold_case and first >= 'a' and first <= 'z') {
@@ -59,24 +63,30 @@ fn insertSlot(slots: []WordSlot, bytes: []const u8, off: u16, kind: TokenKind) v
     };
 }
 
-/// Compact open-addressed comptime lookup table for keywords, types, and constants.
-pub const WordTable = struct {
+pub const CompiledWordTable = struct {
+    table: WordTable,
     blob: []const u8,
     slots: []const WordSlot,
-    len_mask: [256]u32,
-    max_len: usize,
-    fold_case: bool,
+};
 
-    pub const empty: WordTable = .{
-        .blob = "",
-        .slots = &.{},
-        .len_mask = @splat(0),
-        .max_len = 0,
-        .fold_case = false,
-    };
+/// Pointer-free comptime lookup table descriptor referencing shared VM `wt_blob` and `wt_slots`.
+pub const WordTable = struct {
+    slots_off: u16 = 0,
+    slots_mask: u16 = 0,
+    max_len: u8 = 0,
+    fold_case: bool = false,
+    has_non_ascii: bool = false,
+    len_mask: [128]u32 = @splat(0),
 
-    /// Compiles groups at comptime into static .rodata with zero runtime init.
-    pub fn initComptime(comptime fold_case: bool, comptime groups: []const WordGroup) WordTable {
+    pub const empty: WordTable = .{};
+
+    /// Compiles groups at comptime into a pointer-free descriptor + blob/slots slices.
+    pub fn buildComptime(
+        comptime fold_case: bool,
+        comptime groups: []const WordGroup,
+        comptime base_blob_off: usize,
+        comptime base_slots_off: usize,
+    ) CompiledWordTable {
         @setEvalBranchQuota(500_000);
 
         const Entry = struct { word: []const u8, kind: TokenKind };
@@ -113,55 +123,78 @@ pub const WordTable = struct {
             }
         }
 
-        if (entries.len == 0) return empty;
+        if (entries.len == 0) {
+            return .{ .table = empty, .blob = "", .slots = &.{} };
+        }
 
         const size = tableSizeFor(entries.len);
         var slots_arr: [size]WordSlot = @splat(WordSlot{});
         var blob: []const u8 = "";
-        var len_mask: [256]u32 = @splat(0);
+        var len_mask: [128]u32 = @splat(0);
+        var has_non_ascii = false;
         var max_len: usize = 0;
 
         for (entries) |entry| {
             const bytes = entry.word;
-            if (bytes.len == 0 or bytes.len > 255 or blob.len + bytes.len > 65535) continue;
-            const off: u16 = @intCast(blob.len);
+            if (bytes.len == 0 or bytes.len > 255 or base_blob_off + blob.len + bytes.len > 65535) continue;
+            const off: u16 = @intCast(base_blob_off + blob.len);
             blob = blob ++ bytes;
             max_len = @max(max_len, bytes.len);
-            recordLenMask(&len_mask, fold_case, bytes[0], bytes.len);
+            recordLenMask(&len_mask, &has_non_ascii, fold_case, bytes[0], bytes.len);
             insertSlot(&slots_arr, bytes, off, entry.kind);
         }
 
         const frozen_slots = slots_arr;
         return .{
+            .table = .{
+                .slots_off = @intCast(base_slots_off),
+                .slots_mask = @intCast(size - 1),
+                .max_len = @intCast(max_len),
+                .fold_case = fold_case,
+                .has_non_ascii = has_non_ascii,
+                .len_mask = len_mask,
+            },
             .blob = blob,
             .slots = &frozen_slots,
-            .len_mask = len_mask,
-            .max_len = max_len,
-            .fold_case = fold_case,
         };
     }
 
-    pub inline fn lookup(self: *const WordTable, word: []const u8) TokenKind {
+    pub inline fn lookup(
+        self: *const WordTable,
+        blob: []const u8,
+        slots: []const WordSlot,
+        word: []const u8,
+    ) TokenKind {
         const n = word.len;
-        if (n == 0 or n > self.max_len or
-            (n < 32 and (self.len_mask[word[0]] & (@as(u32, 1) << @intCast(n))) == 0))
-        {
+        if (n == 0 or n > self.max_len) return .plain;
+        const c0 = word[0];
+        if (c0 < 128) {
+            if (n < 32 and (self.len_mask[c0] & (@as(u32, 1) << @intCast(n))) == 0) {
+                return .plain;
+            }
+        } else if (!self.has_non_ascii) {
             return .plain;
         }
-        return self.lookupSlow(word);
+        return self.lookupSlow(blob, slots, word);
     }
 
-    fn lookupSlow(self: *const WordTable, word: []const u8) TokenKind {
+    fn lookupSlow(
+        self: *const WordTable,
+        blob: []const u8,
+        slots: []const WordSlot,
+        word: []const u8,
+    ) TokenKind {
         const n = word.len;
-        const mask = self.slots.len - 1;
+        const base: usize = self.slots_off;
+        const mask: usize = self.slots_mask;
         const tag = wordTag(word, self.fold_case);
         var idx = @as(usize, mixWordTag(tag)) & mask;
         while (true) {
-            const s = self.slots[idx];
+            const s = slots[base + idx];
             if (s.tag == 0) return .plain;
             if (s.tag == tag) {
                 if (n <= 3) return s.kind;
-                const cand = self.blob[@as(usize, s.off)..][0..n];
+                const cand = blob[@as(usize, s.off)..][0..n];
                 const matched = if (self.fold_case)
                     std.ascii.eqlIgnoreCase(cand, word)
                 else

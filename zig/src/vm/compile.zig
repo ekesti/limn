@@ -19,12 +19,14 @@ const PatRule = fmt.PatRule;
 const PoolSpec = fmt.PoolSpec;
 const QuotedRule = fmt.QuotedRule;
 const RuleRef = fmt.RuleRef;
+const Span = fmt.Span;
 const TokenKind = fmt.TokenKind;
 const VMSpec = fmt.VMSpec;
 const VMTrans = fmt.VMTrans;
 const VMWordCheck = fmt.VMWordCheck;
 const VMWordTrans = fmt.VMWordTrans;
 const WordRule = fmt.WordRule;
+const WordSlot = fmt.WordSlot;
 const WordTable = fmt.WordTable;
 const cf_block = fmt.cf_block;
 const hdr_prev_mask = fmt.hdr_prev_mask;
@@ -76,49 +78,36 @@ fn readTrans(comptime code: []const u8, comptime p: *usize) VMTrans {
     return .{ .op = op, .mode = mode, .ret_mode = ret_mode };
 }
 
-fn readWordTrans(
-    comptime code: []const u8,
-    comptime p: *usize,
-    comptime strs: []const []const u8,
-) []const VMWordTrans {
-    const cnt: usize = code[p.*];
-    p.* += 1;
-    comptime var out: [cnt]VMWordTrans = undefined;
-    inline for (0..cnt) |i| {
-        const w = strs[code[p.*]];
-        p.* += 1;
-        out[i] = .{ .word = w, .trans = readTrans(code, p) };
-    }
-    const final = out;
-    return &final;
-}
-
-fn readStrSlice(
-    comptime code: []const u8,
-    comptime p: *usize,
-    comptime strs: []const []const u8,
-    comptime cnt: usize,
-) []const []const u8 {
-    comptime var out: [cnt][]const u8 = undefined;
-    inline for (0..cnt) |i| {
-        out[i] = strs[code[p.*]];
-        p.* += 1;
-    }
-    const final = out;
-    return &final;
+fn poolStr(comptime pool: *const CompiledPool, comptime idx: u8) []const u8 {
+    return pool.str_blob[pool.str_offs[idx]..pool.str_offs[@as(usize, idx) + 1]];
 }
 
 pub fn compilePoolComptime(comptime spec: PoolSpec) CompiledPool {
     @setEvalBranchQuota(5_000_000);
     comptime {
+        var total_str_bytes: usize = 0;
+        for (spec.strings) |s| total_str_bytes += s.len;
+        var str_blob: [total_str_bytes]u8 = undefined;
+        var str_offs: [spec.strings.len + 1]u16 = undefined;
+        var off: usize = 0;
+        for (spec.strings, 0..) |s, i| {
+            str_offs[i] = @intCast(off);
+            @memcpy(str_blob[off .. off + s.len], s);
+            off += s.len;
+        }
+        str_offs[spec.strings.len] = @intCast(off);
+        const final_str_blob = str_blob;
+        const final_str_offs = str_offs;
+
         var masks: [spec.masks.len]BitMask = undefined;
         for (spec.masks, 0..) |ms, i| {
             masks[i] = makeBitMask(ms);
         }
         const final_masks = masks;
         return .{
-            .strings = spec.strings,
-            .masks = &final_masks,
+            .str_blob = if (total_str_bytes > 0) &final_str_blob else "",
+            .str_offs = if (spec.strings.len > 0) &final_str_offs else &.{},
+            .masks = if (spec.masks.len > 0) &final_masks else &.{},
             .pat_code = spec.pat_code,
             .rule_code = spec.rule_code,
         };
@@ -130,8 +119,13 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
     comptime {
         const pool = spec.pool;
         var tables: [spec.tables.len]WordTable = undefined;
+        var wt_blob: []const u8 = "";
+        var wt_slots: []const WordSlot = &.{};
         for (spec.tables, 0..) |ts, i| {
-            tables[i] = WordTable.initComptime(ts.fold_case, ts.groups);
+            const built = WordTable.buildComptime(ts.fold_case, ts.groups, wt_blob.len, wt_slots.len);
+            tables[i] = built.table;
+            if (built.blob.len > 0) wt_blob = wt_blob ++ built.blob;
+            if (built.slots.len > 0) wt_slots = wt_slots ++ built.slots;
         }
         const final_tables = tables;
 
@@ -154,6 +148,9 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
         var n_quoted: usize = 0;
         var n_comments: usize = 0;
         var n_pats: usize = 0;
+
+        var str_idx_pool: []const u8 = &.{};
+        var word_trans_pool: []const VMWordTrans = &.{};
 
         for (0..num_rules) |i| {
             var op = code[p];
@@ -190,7 +187,9 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                     const flags = src_code[sp + 1];
                     const cnt: usize = src_code[sp + 2];
                     sp += 3;
-                    const rule_lits = readStrSlice(src_code, &sp, pool.strings, cnt);
+                    const lits_off: u16 = @intCast(str_idx_pool.len);
+                    str_idx_pool = str_idx_pool ++ src_code[sp .. sp + cnt];
+                    sp += cnt;
                     var next_mask: u8 = no_mask;
                     if ((flags & lf_has_next_mask) != 0) {
                         next_mask = src_code[sp];
@@ -204,7 +203,7 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                         .flags = flags,
                         .next_mask = next_mask,
                         .trans = trans,
-                        .lits = rule_lits,
+                        .lits = .{ .off = lits_off, .len = @intCast(cnt) },
                     };
                     n_lits += 1;
                 },
@@ -227,13 +226,24 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                         sp += 1;
                     }
                     if ((r.flags & wf_has_word_trans) != 0) {
-                        r.word_trans = readWordTrans(src_code, &sp, pool.strings);
-                        for (r.word_trans) |wt| {
-                            if (wt.word.len > 0) {
-                                const tag = fmt.wtTag(wt.word[0], wt.word[wt.word.len - 1], wt.word.len, r.word_trans_fold);
+                        const wt_cnt: usize = src_code[sp];
+                        sp += 1;
+                        const wt_off: u16 = @intCast(word_trans_pool.len);
+                        var wt_chunk: [wt_cnt]VMWordTrans = undefined;
+                        for (0..wt_cnt) |j| {
+                            const w_idx = src_code[sp];
+                            sp += 1;
+                            const tr = readTrans(src_code, &sp);
+                            wt_chunk[j] = .{ .word_idx = w_idx, .trans = tr };
+                            const w = poolStr(pool, w_idx);
+                            if (w.len > 0) {
+                                const tag = fmt.wtTag(w[0], w[w.len - 1], w.len, r.word_trans_fold);
                                 r.wt_first_mask[tag >> 6] |= @as(u64, 1) << @intCast(tag & 63);
                             }
                         }
+                        const frozen_wt = wt_chunk;
+                        word_trans_pool = word_trans_pool ++ &frozen_wt;
+                        r.word_trans = .{ .off = wt_off, .len = @intCast(wt_cnt) };
                     }
                     if ((r.flags & wf_has_kind_trans) != 0) {
                         r.kind_trans_kind = @fromBackingInt(@intCast(src_code[sp]));
@@ -285,9 +295,9 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                     const emit: TokenKind = @fromBackingInt(@intCast(src_code[sp + 1]));
                     const flags = src_code[sp + 2];
                     sp += 3;
-                    var prefix: []const u8 = "";
+                    var prefix_idx: u8 = no_mask;
                     if ((flags & qf_has_prefix) != 0) {
-                        prefix = pool.strings[src_code[sp]];
+                        prefix_idx = src_code[sp];
                         sp += 1;
                     }
                     rule_refs[i] = .{ .op = op_quoted, .sub = @intCast(n_quoted) };
@@ -299,7 +309,7 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                         .flags = flags,
                         .stop_mask = quoteStopMask(q_byte, (flags & qf_multiline) != 0),
                         .trans = trans,
-                        .prefix = prefix,
+                        .prefix_idx = prefix_idx,
                     };
                     n_quoted += 1;
                 },
@@ -312,13 +322,16 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                     };
                     sp += 1;
                     if ((r.flags & cf_block) != 0) {
-                        r.open = pool.strings[src_code[sp]];
-                        r.close_str = pool.strings[src_code[sp + 1]];
+                        r.open_idx = src_code[sp];
+                        r.close_idx = src_code[sp + 1];
                         sp += 2;
                     } else {
                         const cnt: usize = src_code[sp];
                         sp += 1;
-                        r.lits = readStrSlice(src_code, &sp, pool.strings, cnt);
+                        const lits_off: u16 = @intCast(str_idx_pool.len);
+                        str_idx_pool = str_idx_pool ++ src_code[sp .. sp + cnt];
+                        sp += cnt;
+                        r.lits = .{ .off = lits_off, .len = @intCast(cnt) };
                     }
                     rule_refs[i] = .{ .op = op_comment, .sub = @intCast(n_comments) };
                     comments_buf[n_comments] = r;
@@ -350,6 +363,12 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
         const final_comments: [n_comments]CommentRule = comments_buf[0..n_comments].*;
         const final_pats: [n_pats]PatRule = pats_buf[0..n_pats].*;
 
+        var fast_single_pool: []const FastSingleLit = &.{};
+        var lit_guard_pool: []const FastLitGuard = &.{};
+        var chain_spans: []const Span = &.{};
+        var chain_data: []const u8 = &.{};
+        var guard_chain_pool: []const u8 = &.{};
+
         var modes: [num_modes]CompiledMode = undefined;
         for (0..num_modes) |mi| {
             var m: CompiledMode = .{};
@@ -377,7 +396,7 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                     const cnt = code[p + 1];
                     p += 2;
                     if ((cnt & 0x80) != 0) {
-                        m.guard_chain = modes[cnt & 0x7f].guard_chain;
+                        m.guard_chain_off = modes[cnt & 0x7f].guard_chain_off;
                         inherited_gc = true;
                     } else {
                         for (0..cnt) |_| {
@@ -391,10 +410,11 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                     p += 1;
                     if ((cnt & 0x80) != 0) {
                         const base = modes[cnt & 0x7f];
-                        m.guard_chain = base.guard_chain;
+                        m.guard_chain_off = base.guard_chain_off;
                         m.lit_guards = base.lit_guards;
                         inherited_gc = true;
                     } else {
+                        const lg_off: u16 = @intCast(lit_guard_pool.len);
                         var lgs: [cnt]FastLitGuard = undefined;
                         for (0..cnt) |j| {
                             const b = code[p];
@@ -411,12 +431,14 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                             };
                         }
                         const final_lgs = lgs;
-                        m.lit_guards = &final_lgs;
+                        lit_guard_pool = lit_guard_pool ++ &final_lgs;
+                        m.lit_guards = .{ .off = lg_off, .len = @intCast(cnt) };
                     }
                 }
                 if (!inherited_gc) {
                     const final_gc = gc;
-                    m.guard_chain = &final_gc;
+                    m.guard_chain_off = @intCast(guard_chain_pool.len);
+                    guard_chain_pool = guard_chain_pool ++ &final_gc;
                 }
             }
             if ((mflags & mf_has_fast_quoted) != 0) {
@@ -446,6 +468,7 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                 m.fast_single = modes[sl_byte & 0x7f].fast_single;
             } else if (sl_byte > 0) {
                 const sl_cnt: usize = sl_byte;
+                const sl_off: u16 = @intCast(fast_single_pool.len);
                 var sls: [sl_cnt]FastSingleLit = undefined;
                 for (0..sl_cnt) |j| {
                     const emit: TokenKind = @fromBackingInt(@intCast(code[p]));
@@ -456,7 +479,8 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                     };
                 }
                 const final_sls = sls;
-                m.fast_single = &final_sls;
+                fast_single_pool = fast_single_pool ++ &final_sls;
+                m.fast_single = .{ .off = sl_off, .len = @intCast(sl_cnt) };
             }
 
             const ch_byte = code[p];
@@ -465,15 +489,19 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                 m.chains = modes[ch_byte & 0x7f].chains;
             } else if (ch_byte > 0) {
                 const chain_cnt: usize = ch_byte;
-                var chains: [chain_cnt][]const u8 = undefined;
+                const ch_off: u16 = @intCast(chain_spans.len);
+                var spans: [chain_cnt]Span = undefined;
                 for (0..chain_cnt) |j| {
                     const clen: usize = code[p];
                     p += 1;
-                    chains[j] = code[p .. p + clen];
+                    const d_off: u16 = @intCast(chain_data.len);
+                    chain_data = chain_data ++ code[p .. p + clen];
                     p += clen;
+                    spans[j] = .{ .off = d_off, .len = @intCast(clen) };
                 }
-                const final_chains = chains;
-                m.chains = &final_chains;
+                const final_spans = spans;
+                chain_spans = chain_spans ++ &final_spans;
+                m.chains = .{ .off = ch_off, .len = @intCast(chain_cnt) };
             }
 
             if (code[p] == 0) {
@@ -502,18 +530,28 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
         const final_modes = modes;
 
         return .{
-            .tables = &final_tables,
-            .strings = pool.strings,
+            .tables = if (spec.tables.len > 0) &final_tables else &.{},
+            .wt_blob = wt_blob,
+            .wt_slots = wt_slots,
+            .str_blob = pool.str_blob,
+            .str_offs = pool.str_offs,
             .masks = pool.masks,
             .pat_code = pool.pat_code,
-            .rule_refs = &final_rule_refs,
-            .lits = &final_lits,
-            .words = &final_words,
-            .nums = &final_nums,
-            .quoted = &final_quoted,
-            .comments = &final_comments,
-            .pats = &final_pats,
-            .modes = &final_modes,
+            .rule_refs = if (num_rules > 0) &final_rule_refs else &.{},
+            .lits = if (n_lits > 0) &final_lits else &.{},
+            .words = if (n_words > 0) &final_words else &.{},
+            .nums = if (n_nums > 0) &final_nums else &.{},
+            .quoted = if (n_quoted > 0) &final_quoted else &.{},
+            .comments = if (n_comments > 0) &final_comments else &.{},
+            .pats = if (n_pats > 0) &final_pats else &.{},
+            .str_idx_pool = str_idx_pool,
+            .word_trans_pool = word_trans_pool,
+            .fast_single_pool = fast_single_pool,
+            .lit_guard_pool = lit_guard_pool,
+            .chain_spans = chain_spans,
+            .chain_data = chain_data,
+            .guard_chain_pool = guard_chain_pool,
+            .modes = if (num_modes > 0) &final_modes else &.{},
             .embeds = spec.embeds,
             .start_mode = spec.start_mode,
         };

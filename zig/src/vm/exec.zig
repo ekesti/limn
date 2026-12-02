@@ -71,7 +71,7 @@ pub fn matchWordChecks(
         } else if (!hasBit(guard, '\n')) {
             continue;
         }
-        if (chk.skip_table >= 0 and cm.tables[@intCast(chk.skip_table)].lookup(w) != .plain) {
+        if (chk.skip_table >= 0 and cm.tableLookup(@intCast(chk.skip_table), w) != .plain) {
             continue;
         }
         if (execPatMatchEnd(src, p, cm, chk.pat_off)) |pat_end| {
@@ -122,7 +122,7 @@ pub fn execWord(
     }
     var demoted = false;
     if (r.table_idx >= 0) {
-        const k = cm.tables[@intCast(r.table_idx)].lookup(w);
+        const k = cm.tableLookup(@intCast(r.table_idx), w);
         if (k != .plain) {
             if (checks.len > 0) {
                 if (matchWordChecks(src, w, end, checks, wc_on_table_hit, cm)) |ck| {
@@ -137,7 +137,7 @@ pub fn execWord(
             if (!demoted) {
                 if (k == r.kind_trans_kind and r.kind_trans.op != tr_stay) tr = r.kind_trans;
                 if (r.word_trans.len > 0 and hasBit(r.wt_first_mask, wtTag(src[pos], src[end - 1], w.len, r.word_trans_fold))) {
-                    if (lookupWordTrans(w, r.word_trans, r.word_trans_fold)) |wt| tr = wt.trans;
+                    if (lookupWordTrans(cm, w, r.word_trans, r.word_trans_fold)) |wt| tr = wt.trans;
                 }
                 e.emit(pos, end, k);
                 return .{ .end = end, .tr = tr };
@@ -178,7 +178,8 @@ pub fn execRule(
             const fold = (r.flags & lf_case_insensitive) != 0;
             const req_space = (r.flags & lf_require_space_after) != 0;
             const has_next = r.next_mask != no_mask;
-            for (r.lits) |lit| {
+            for (cm.str_idx_pool[r.lits.off .. @as(usize, r.lits.off) + r.lits.len]) |s_idx| {
+                const lit = cm.str(s_idx);
                 if (matchPrefix(src, pos, lit, fold)) {
                     const end = pos + lit.len;
                     if (req_space and end < n and !isWordSpace(src[end])) continue;
@@ -213,27 +214,30 @@ pub fn execRule(
         op_quoted => {
             const r = &cm.quoted[ref.sub];
             if (!checkRuleHdr(src, pos, line_start, r.hdr, r.prev_mask, cm)) return null;
-            return execQuoted(src, pos, r, e);
+            return execQuoted(src, pos, r, cm, e);
         },
 
         op_comment => {
             const r = &cm.comments[ref.sub];
             if (!checkRuleHdr(src, pos, line_start, r.hdr, r.prev_mask, cm)) return null;
             if ((r.flags & cf_block) != 0) {
-                if (!std.mem.startsWith(u8, src[pos..], r.open)) return null;
+                const open = cm.str(r.open_idx);
+                if (!std.mem.startsWith(u8, src[pos..], open)) return null;
+                const close_str = cm.str(r.close_idx);
                 var end: usize = n;
                 if ((r.flags & cf_nested) != 0) {
-                    end = cursor.scanNestedComment(src, pos + r.open.len, r.open, r.close_str);
+                    end = cursor.scanNestedComment(src, pos + open.len, open, close_str);
                 } else {
-                    const after = pos + r.open.len;
-                    if (std.mem.indexOf(u8, src[after..], r.close_str)) |idx| {
-                        end = after + idx + r.close_str.len;
+                    const after = pos + open.len;
+                    if (std.mem.indexOf(u8, src[after..], close_str)) |idx| {
+                        end = after + idx + close_str.len;
                     }
                 }
                 e.emit(pos, end, .comment);
                 return .{ .end = end, .tr = r.trans };
             }
-            for (r.lits) |lit| {
+            for (cm.str_idx_pool[r.lits.off .. @as(usize, r.lits.off) + r.lits.len]) |s_idx| {
+                const lit = cm.str(s_idx);
                 if (std.mem.startsWith(u8, src[pos..], lit)) {
                     const end = findNL(src, pos + lit.len, n);
                     e.emit(pos, end, .comment);

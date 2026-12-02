@@ -7,6 +7,7 @@ pub const Emitter = engine.Emitter;
 pub const Grammar = engine.Grammar;
 pub const TokenKind = token.TokenKind;
 pub const WordGroup = wordtable.WordGroup;
+pub const WordSlot = wordtable.WordSlot;
 pub const WordTable = wordtable.WordTable;
 
 pub const WordTableSpec = struct {
@@ -22,7 +23,8 @@ pub const PoolSpec = struct {
 };
 
 pub const CompiledPool = struct {
-    strings: []const []const u8,
+    str_blob: []const u8,
+    str_offs: []const u16,
     masks: []const BitMask,
     pat_code: []const u8,
     rule_code: []const u8,
@@ -145,6 +147,12 @@ pub const act_direct_base: u8 = 45;
 pub const act_chain_base: u8 = 160;
 pub const no_mask: u8 = 0xff;
 pub const no_rule: u8 = 0xff;
+pub const no_off: u16 = 0xffff;
+
+pub const Span = struct {
+    off: u16 = 0,
+    len: u8 = 0,
+};
 
 pub const BitMask = [4]u64;
 pub const empty_mask: BitMask = .{ 0, 0, 0, 0 };
@@ -174,7 +182,7 @@ pub const VMTrans = struct {
 };
 
 pub const VMWordTrans = struct {
-    word: []const u8,
+    word_idx: u8,
     trans: VMTrans,
 };
 
@@ -200,7 +208,7 @@ pub const LitRule = struct {
     flags: u8 = 0,
     next_mask: u8 = no_mask,
     trans: VMTrans = .{},
-    lits: []const []const u8 = &.{},
+    lits: Span = .{},
 };
 
 pub const WordRule = struct {
@@ -216,7 +224,7 @@ pub const WordRule = struct {
     kind_trans: VMTrans = .{},
     word_trans_fold: bool = false,
     wt_first_mask: BitMask = empty_mask,
-    word_trans: []const VMWordTrans = &.{},
+    word_trans: Span = .{},
     checks: [max_word_checks]VMWordCheck = @splat(.{}),
 };
 
@@ -237,7 +245,7 @@ pub const QuotedRule = struct {
     flags: u8 = 0,
     stop_mask: u8 = 0,
     trans: VMTrans = .{},
-    prefix: []const u8 = "",
+    prefix_idx: u8 = no_mask,
 };
 
 pub const CommentRule = struct {
@@ -245,9 +253,9 @@ pub const CommentRule = struct {
     prev_mask: u8 = no_mask,
     flags: u8 = 0,
     trans: VMTrans = .{},
-    open: []const u8 = "",
-    close_str: []const u8 = "",
-    lits: []const []const u8 = &.{},
+    open_idx: u8 = no_mask,
+    close_idx: u8 = no_mask,
+    lits: Span = .{},
 };
 
 pub const PatRule = struct {
@@ -280,15 +288,18 @@ pub const CompiledMode = struct {
     fast_ident_idx: u8 = no_rule,
     fast_quoted_idx: [2]u8 = .{ no_rule, no_rule },
     ident_guard_mask: u8 = no_mask,
-    fast_single: []const FastSingleLit = &.{},
-    chains: []const []const u8 = &.{},
-    lit_guards: []const FastLitGuard = &.{},
-    guard_chain: []const u8 = &.{},
+    guard_chain_off: u16 = no_off,
+    fast_single: Span = .{},
+    chains: Span = .{},
+    lit_guards: Span = .{},
 };
 
 pub const CompiledVM = struct {
     tables: []const WordTable,
-    strings: []const []const u8,
+    wt_blob: []const u8,
+    wt_slots: []const WordSlot,
+    str_blob: []const u8,
+    str_offs: []const u16,
     masks: []const BitMask,
     pat_code: []const u8,
     rule_refs: []const RuleRef,
@@ -298,9 +309,33 @@ pub const CompiledVM = struct {
     quoted: []const QuotedRule,
     comments: []const CommentRule,
     pats: []const PatRule,
+    str_idx_pool: []const u8,
+    word_trans_pool: []const VMWordTrans,
+    fast_single_pool: []const FastSingleLit,
+    lit_guard_pool: []const FastLitGuard,
+    chain_spans: []const Span,
+    chain_data: []const u8,
+    guard_chain_pool: []const u8,
     modes: []const CompiledMode,
     embeds: []const *const fn () *const Grammar,
     start_mode: u8 = 0,
+
+    pub inline fn str(self: *const CompiledVM, idx: u8) []const u8 {
+        return self.str_blob[self.str_offs[idx]..self.str_offs[@as(usize, idx) + 1]];
+    }
+
+    pub inline fn tableLookup(self: *const CompiledVM, idx: usize, word: []const u8) TokenKind {
+        return self.tables[idx].lookup(self.wt_blob, self.wt_slots, word);
+    }
+
+    pub inline fn chainAt(self: *const CompiledVM, m: *const CompiledMode, c_idx: usize) []const u8 {
+        const sp = self.chain_spans[@as(usize, m.chains.off) + c_idx];
+        return self.chain_data[sp.off .. @as(usize, sp.off) + sp.len];
+    }
+
+    pub inline fn guardChainByte(self: *const CompiledVM, m: *const CompiledMode, b: u8) u8 {
+        return self.guard_chain_pool[@as(usize, m.guard_chain_off) + b];
+    }
 };
 
 pub const ExecResult = struct {
@@ -314,9 +349,10 @@ pub inline fn wtTag(first: u8, last: u8, len: usize, fold: bool) u8 {
     return f ^ (l << 3) ^ (@as(u8, @truncate(len)) *% 17);
 }
 
-pub fn lookupWordTrans(w: []const u8, list: []const VMWordTrans, fold: bool) ?VMWordTrans {
-    for (list) |wt| {
-        const eq = if (fold) std.ascii.eqlIgnoreCase(wt.word, w) else std.mem.eql(u8, wt.word, w);
+pub fn lookupWordTrans(cm: *const CompiledVM, w: []const u8, span: Span, fold: bool) ?VMWordTrans {
+    for (cm.word_trans_pool[span.off .. @as(usize, span.off) + span.len]) |wt| {
+        const s = cm.str(wt.word_idx);
+        const eq = if (fold) std.ascii.eqlIgnoreCase(s, w) else std.mem.eql(u8, s, w);
         if (eq) return wt;
     }
     return null;

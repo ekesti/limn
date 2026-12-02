@@ -153,7 +153,7 @@ pub fn runPat(
                                         em.embed(src, a, b, cm.embeds[act.arg1](), @fromBackingInt(@intCast(act.arg2)));
                                     },
                                     1 => {
-                                        const g = em.lookup(cm.strings[act.arg1]);
+                                        const g = em.lookup(cm.str(act.arg1));
                                         em.embed(src, a, b, g, .plain);
                                     },
                                     2 => {
@@ -191,7 +191,7 @@ pub fn runPat(
             },
 
             pat_op_lit => {
-                const s = cm.strings[code[pc]];
+                const s = cm.str(code[pc]);
                 pc += 1;
                 const slen = s.len;
                 if (limit - cur < slen or
@@ -205,7 +205,7 @@ pub fn runPat(
             },
 
             pat_op_lit_fold => {
-                const s = cm.strings[code[pc]];
+                const s = cm.str(code[pc]);
                 pc += 1;
                 if (limit - cur < s.len or !matchPrefix(src, cur, s, true)) {
                     failed = true;
@@ -260,7 +260,7 @@ pub fn runPat(
                 const fail_off = @as(u16, code[pc]) | (@as(u16, code[pc + 1]) << 8);
                 pc += 2;
                 if (code[pc] == pat_op_lit) {
-                    const s = cm.strings[code[pc + 1]];
+                    const s = cm.str(code[pc + 1]);
                     if (limit - cur < s.len or (s.len > 0 and src[cur] != s[0])) {
                         pc = fail_off;
                         continue;
@@ -296,7 +296,7 @@ pub fn runPat(
                 const matched = if (sub_op == pat_op_class and code[so + 2] == pat_op_ret)
                     cur < limit and hasBit(cm.masks[code[so + 1]], src[cur])
                 else if (sub_op == pat_op_lit and code[so + 2] == pat_op_ret) blk: {
-                    const s = cm.strings[code[so + 1]];
+                    const s = cm.str(code[so + 1]);
                     break :blk limit - cur >= s.len and std.mem.eql(u8, src[cur .. cur + s.len], s);
                 } else runPat(src, cur, limit, sub_off, cm, null, null) != null;
                 if (matched == neg) failed = true;
@@ -346,7 +346,7 @@ pub fn runPat(
                     if (b <= a) failed = true;
                 }
                 if (!failed) {
-                    var k = cm.tables[t_idx].lookup(src[la..lb]);
+                    var k = cm.tableLookup(t_idx, src[la..lb]);
                     if (k == .plain) {
                         if ((flags & 2) != 0) {
                             failed = true;
@@ -447,7 +447,7 @@ pub fn runPat(
             },
 
             pat_op_until => {
-                const close_str = cm.strings[code[pc]];
+                const close_str = cm.str(code[pc]);
                 const flags = code[pc + 1];
                 pc += 2;
                 var after_mask: ?BitMask = null;
@@ -530,7 +530,7 @@ pub fn runPat(
                     }
                     continue;
                 }
-                const pre_str = cm.strings[pre_idx];
+                const pre_str = cm.str(pre_idx);
                 const pre_len = pre_str.len;
                 const need_post: usize = if (post_b != 0) 1 else 0;
                 var body_end = limit;
