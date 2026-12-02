@@ -1,0 +1,4 @@
+github.com/ekesti/limn v0.4.1 h1:LHQSfes2XvuvGatPYHMq4G8Q+ZoP3lcTWrAKm7g4laQ=
+github.com/ekesti/limn v0.4.1/go.mod h1:c0wd7hCO74/XSr+D9FlufkEFa+9dZxYfV02iVuWbYt4=
+github.com/yuin/goldmark v1.7.13 h1:GPddIs617DnBLFFVJFgpo1aBfe/4xcvMc3SB5t/D0pA=
+github.com/yuin/goldmark v1.7.13/go.mod h1:ip/1k0VRfGynBgxOz0yCqHrbZXhcjxyuS66Brc7iBKg=
