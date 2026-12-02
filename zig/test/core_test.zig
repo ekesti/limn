@@ -162,3 +162,20 @@ test "detectIn restricts candidates to registry" {
     const sample = "package main\nfunc main() {}\n";
     try std.testing.expectEqualStrings(limn.detect(sample), limn.detectIn(sample, limn.lang.all()));
 }
+
+test "all themes and semantic slots" {
+    try std.testing.expect(limn.theme.names.len > 0);
+    for (limn.theme.names) |name| {
+        const th = limn.theme.byName(name) orelse return error.MissingTheme;
+        try std.testing.expectEqualStrings(name, th.name);
+        try std.testing.expect(th.bg.hex.len > 0 and th.bg.rgb != null);
+        try std.testing.expect(th.fg.hex.len > 0 and th.fg.rgb != null);
+        try std.testing.expect(th.numbers.hex.len > 0 and th.numbers.rgb != null);
+        for (limn.semantic_kinds) |kind| {
+            const slot = th.tokens[kind.index()];
+            try std.testing.expect(slot.hex.len > 0 and slot.rgb != null);
+        }
+    }
+    try std.testing.expect(limn.theme.byName("TOKYO-NIGHT") != null);
+    try std.testing.expectEqual(&limn.theme.undefined_theme, limn.theme.byName("undefined-theme").?);
+}

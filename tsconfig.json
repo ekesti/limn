@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "types": ["bun"]
   },
-  "include": ["syntax/**/*.ts", "themes/**/*.ts", "tools/compiler/**/*.ts", "tools/release.ts", "tools/snap.ts"]
+  "include": ["syntax/**/*.ts", "themes/**/*.ts", "tools/compiler/**/*.ts", "tools/release.ts", "tools/snap.ts", "tools/verify.ts"]
 }

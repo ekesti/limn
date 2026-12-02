@@ -11,8 +11,8 @@ import { kindName, type Token, TokenKind } from "../js/src/index.ts";
 import { all } from "../js/src/lang.ts";
 
 const ROOT = resolve(import.meta.dir, "..");
-const CASES_DIR = join(ROOT, "fixtures", "testdata");
-const SNAPS_DIR = join(ROOT, "fixtures", "snapshots");
+export const CASES_DIR = join(ROOT, "fixtures", "testdata");
+export const SNAPS_DIR = join(ROOT, "fixtures", "snapshots");
 
 function stripExt(filename: string): string {
   const dot = filename.lastIndexOf(".");
@@ -113,7 +113,72 @@ export function formatSnapshot(src: string, tokens: readonly Token[]): string {
   return `${lines.join("\n")}\n`;
 }
 
-function collectCases(): Array<{ lang: string; stem: string; casePath: string; snapPath: string }> {
+function splitSnapshotLines(s: string): string[] {
+  if (s.length === 0) return [];
+  return (s.endsWith("\n") ? s.slice(0, -1) : s).split("\n");
+}
+
+function formatSnapshotLine(line: string): string {
+  return line.includes("\r") ? JSON.stringify(line) : line;
+}
+
+/** Formats a compact, human-readable diff between expected and actual snapshots. */
+export function formatSnapshotDiff(want: string, got: string): string {
+  if (want.replaceAll("\r\n", "\n") === got) {
+    return "line endings differ (want has CRLF, got has LF)";
+  }
+  if (got.replaceAll("\r\n", "\n") === want) {
+    return "line endings differ (want has LF, got has CRLF)";
+  }
+
+  const wantLines = splitSnapshotLines(want);
+  const gotLines = splitSnapshotLines(got);
+  let first = 0;
+  while (first < wantLines.length && first < gotLines.length && wantLines[first] === gotLines[first]) {
+    first++;
+  }
+  let wEnd = wantLines.length;
+  let gEnd = gotLines.length;
+  while (wEnd > first && gEnd > first && wantLines[wEnd - 1] === gotLines[gEnd - 1]) {
+    wEnd--;
+    gEnd--;
+  }
+  if (wEnd === first && gEnd === first) {
+    return `trailing newline differs (want ${want.length} bytes, got ${got.length} bytes)`;
+  }
+
+  const maxDiffLines = 8;
+  const out = [
+    `first diff at line ${first + 1} (want ${wantLines.length} lines, got ${gotLines.length} lines)`,
+  ];
+  for (let i = Math.max(0, first - 2); i < first; i++) {
+    out.push(`  ${formatSnapshotLine(wantLines[i]!)}`);
+  }
+  const wLimit = Math.min(wEnd, first + maxDiffLines);
+  for (let i = first; i < wLimit; i++) {
+    out.push(`- ${formatSnapshotLine(wantLines[i]!)}`);
+  }
+  if (wEnd > wLimit) {
+    out.push(`  ... (${wEnd - wLimit} more want lines)`);
+  }
+  const gLimit = Math.min(gEnd, first + maxDiffLines);
+  for (let i = first; i < gLimit; i++) {
+    out.push(`+ ${formatSnapshotLine(gotLines[i]!)}`);
+  }
+  if (gEnd > gLimit) {
+    out.push(`  ... (${gEnd - gLimit} more got lines)`);
+  }
+  return out.join("\n");
+}
+
+export interface FixtureCase {
+  lang: string;
+  stem: string;
+  casePath: string;
+  snapPath: string;
+}
+
+export function collectCases(): FixtureCase[] {
   const out: Array<{ lang: string; stem: string; casePath: string; snapPath: string }> = [];
   const langs = readdirSync(CASES_DIR)
     .filter((name) => statSync(join(CASES_DIR, name)).isDirectory())
@@ -141,7 +206,7 @@ function collectCases(): Array<{ lang: string; stem: string; casePath: string; s
   return out;
 }
 
-function collectExistingSnaps(): Set<string> {
+export function collectExistingSnaps(): Set<string> {
   const out = new Set<string>();
   let langs: string[];
   try {

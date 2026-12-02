@@ -63,8 +63,12 @@ test-js:
 test-zig:
     zig build test
 
+# Verify shared token snapshots, detect, and render fixtures across all targets
+verify *targets="":
+    bun tools/verify.ts {{targets}}
+
 # Run tests across all implementations
-test: test-compiler test-go test-rust test-js test-zig
+test: test-compiler test-go test-rust test-js test-zig verify
 
 # Run throughput benchmarks across all implementations
 bench:

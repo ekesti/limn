@@ -16,6 +16,10 @@ name = "limn"
 name = "bench"
 required-features = ["all-langs", "detect", "render", "themes"]
 
+[[example]]
+name = "parity"
+required-features = ["all-langs", "detect", "render", "themes"]
+
 [dependencies]
 
 [features]

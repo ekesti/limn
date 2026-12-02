@@ -5,4 +5,4 @@ js/src/generated/** linguist-generated=true
 zig/src/generated/** linguist-generated=true
 grammars/detect_model.json linguist-generated=true
 fixtures/testdata/** -text
-fixtures/snapshots/** linguist-generated=true
+fixtures/snapshots/** -text linguist-generated=true

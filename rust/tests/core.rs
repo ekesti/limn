@@ -220,3 +220,32 @@ fn detect_in_restricts_to_registry() {
     let sample = "package main\nfunc main() {}\n";
     assert_eq!(limn::detect_in(sample, all), limn::detect(sample));
 }
+
+#[cfg(feature = "themes")]
+#[test]
+fn themes_metadata_and_palettes() {
+    use limn::theme;
+
+    let names = theme::names();
+    assert!(!names.is_empty());
+
+    for &name in names {
+        let th = theme::by_name(name).unwrap_or_else(|| panic!("missing theme {name}"));
+        assert_eq!(th.name, name);
+        assert!(matches!(th.scheme.as_str(), "light" | "dark"));
+        assert!(!th.bg.hex.is_empty() && th.bg.rgb.is_some());
+        assert!(!th.fg.hex.is_empty() && th.fg.rgb.is_some());
+        assert!(!th.numbers.hex.is_empty() && th.numbers.rgb.is_some());
+
+        for kind in TokenKind::all_semantic() {
+            let slot = th.tokens[kind.index()];
+            assert!(!slot.hex.is_empty() && slot.rgb.is_some());
+        }
+    }
+
+    assert!(theme::by_name("TOKYO-NIGHT").is_some());
+    assert_eq!(
+        theme::by_name("undefined-theme").map(|t| t.name),
+        Some(theme::UNDEFINED_THEME.name)
+    );
+}

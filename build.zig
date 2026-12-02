@@ -52,19 +52,6 @@ pub fn build(b: *std.Build) void {
     });
     const run_core_tests = b.addRunArtifact(core_tests);
 
-    const fixtures_tests = b.addTest(.{
-        .name = "fixtures_test",
-        .root_module = b.createModule(.{
-            .root_source_file = b.path("zig/test/fixtures_test.zig"),
-            .target = target,
-            .optimize = optimize,
-            .imports = &.{
-                .{ .name = "limn", .module = limn_mod },
-            },
-        }),
-    });
-    const run_fixtures_tests = b.addRunArtifact(fixtures_tests);
-
     const c_test_exe = b.addExecutable(.{
         .name = "c_api_test",
         .root_module = b.createModule(.{
@@ -87,10 +74,9 @@ pub fn build(b: *std.Build) void {
     });
     const run_lib_tests = b.addRunArtifact(lib_tests);
 
-    const test_step = b.step("test", "Run Zig unit/fixture tests and C ABI tests");
+    const test_step = b.step("test", "Run Zig unit tests and C ABI tests");
     test_step.dependOn(&run_lib_tests.step);
     test_step.dependOn(&run_core_tests.step);
-    test_step.dependOn(&run_fixtures_tests.step);
     test_step.dependOn(&run_c_tests.step);
 
     const bench_exe = b.addExecutable(.{
@@ -107,4 +93,19 @@ pub fn build(b: *std.Build) void {
     const run_bench = b.addRunArtifact(bench_exe);
     const bench_step = b.step("bench", "Run Zig throughput benchmarks");
     bench_step.dependOn(&run_bench.step);
+
+    const parity_exe = b.addExecutable(.{
+        .name = "limn_parity",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("zig/test/parity.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "limn", .module = limn_mod },
+            },
+        }),
+    });
+    const install_parity = b.addInstallArtifact(parity_exe, .{});
+    const parity_step = b.step("parity", "Build the parity test adapter binary");
+    parity_step.dependOn(&install_parity.step);
 }

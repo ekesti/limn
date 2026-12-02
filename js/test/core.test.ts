@@ -1,8 +1,12 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   eachToken,
   eachTokenWhile,
   Grammar,
+  KIND_COUNT,
   Registry,
   splitLines,
   type Token,
@@ -13,7 +17,16 @@ import {
 import { detect, detectIn } from "../src/detect.js";
 import { all, c, go, js } from "../src/lang.js";
 import { AnsiRenderer } from "../src/render/index.js";
-import { tokyoNight } from "../src/theme.js";
+import {
+  byName,
+  defaultTheme,
+  NAMES,
+  names,
+  tokyoNight,
+  undefinedTheme,
+} from "../src/theme.js";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 function assertValidPartition(
   label: string,
@@ -266,5 +279,61 @@ describe("core runtime", () => {
     expect(full.tokenize(mdSrc, "md")).toEqual(expected);
     const ansi = new AnsiRenderer({ theme: tokyoNight, italicComments: true });
     expect(ansi.highlight(full, mdSrc, "md")).toBe(ansi.render(mdSrc, expected));
+  });
+
+  test("detect parity against detect_parity.json", () => {
+    const parity = JSON.parse(
+      readFileSync(join(ROOT, "fixtures", "detect_parity.json"), "utf8"),
+    ) as { name: string; src: string; hits: number; top: { lang: string; score: number }[] }[];
+    const full = all();
+    for (const tc of parity) {
+      expect(detect(tc.src), `parity detect mismatch in ${tc.name}`).toBe(tc.top[0]!.lang);
+      for (let i = 0; i + 1 < tc.top.length; i++) {
+        const a = tc.top[i]!.lang;
+        const b = tc.top[i + 1]!.lang;
+        const gs = [a, b]
+          .filter((n) => n !== "plain")
+          .map((n) => full.lookup(n)!);
+        if (gs.length > 0 && (a === "plain" || b === "plain" || gs.length === 2)) {
+          const got = detectIn(tc.src, new Registry(gs));
+          if (a !== "plain" && b !== "plain") {
+            expect(got, `parity pair (${a},${b}) in ${tc.name}`).toBe(
+              got === "plain" ? "plain" : a,
+            );
+          } else {
+            expect(got, `parity pair (${a},${b}) in ${tc.name}`).toBe(a);
+          }
+        }
+      }
+    }
+  });
+
+  test("themes metadata and palettes", () => {
+    expect(NAMES.length).toBeGreaterThan(0);
+    expect(names()).toEqual([...NAMES]);
+
+    const hexRe = /^#[0-9a-f]{6}$/;
+    for (const name of NAMES) {
+      const th = byName(name);
+      expect(th, `missing theme ${name}`).toBeDefined();
+      expect(th!.name).toBe(name);
+      expect(th!.scheme === "light" || th!.scheme === "dark").toBe(true);
+      expect(hexRe.test(th!.bg)).toBe(true);
+      expect(hexRe.test(th!.fg)).toBe(true);
+      expect(hexRe.test(th!.numbers)).toBe(true);
+      expect(th!.tokens.length).toBe(KIND_COUNT);
+      expect(th!.tokens[TokenKind.Plain]).toBe("");
+
+      for (let kind = TokenKind.Keyword; kind <= TokenKind.Error; kind++) {
+        const slot = th!.tokens[kind]!;
+        expect(hexRe.test(slot)).toBe(true);
+      }
+    }
+
+    expect(byName("TOKYO-NIGHT")).toBe(tokyoNight);
+    expect(byName("  default  ")).toBe(defaultTheme);
+    expect(byName("undefined-theme")).toBe(undefinedTheme);
+    expect(byName("")).toBeUndefined();
+    expect(byName("nonexistent")).toBeUndefined();
   });
 });
