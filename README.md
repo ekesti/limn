@@ -8,14 +8,23 @@
 [![crates.io](https://img.shields.io/crates/v/limn-hl.svg)](https://crates.io/crates/limn-hl)
 [![npm](https://img.shields.io/npm/v/limn-hl.svg)](https://www.npmjs.com/package/limn-hl)
 
-A synchronous lexical syntax highlighter. Try it in the [online playground](https://ekesti.github.io/limn/).
+A fast, zero-dependency, synchronous lexical syntax highlighter. Try it in the [online playground](https://ekesti.github.io/limn/).
 
 - **Unified.** One shared grammar spec compiled into native runtimes for Go, Rust, JS/TS, and Zig (plus a prebuilt C99 ABI library), producing identical tokens across targets.
-- **Compact.** Zero runtime dependencies, bytecode-driven grammars, selective imports, and scanning at hundreds of MB/s.
-- **Self-contained.** Ships with [built-in languages and themes](https://github.com/ekesti/limn/blob/main/docs/languages.md), offline language detection, HTML and 24-bit ANSI renderers, and zero-copy token streaming.
+- **Compact.** Zero runtime dependencies, bytecode-driven grammars, selective imports, and 48-330 MB/s end-to-end HTML throughput.
+- **Self-contained.** Ships with [85 languages and 26 themes](https://github.com/ekesti/limn/blob/main/docs/languages.md), offline language detection, HTML and 24-bit ANSI renderers, zero-copy token streaming, and [framework integrations](https://github.com/ekesti/limn/blob/main/docs/integrations.md).
 
 > [!NOTE]
-> `limn` is a lexical highlighter. It does not build an AST or resolve symbols across scopes; use Tree-sitter or Shiki if you need semantic highlighting or TextMate scope parity.
+> `limn` is a lexical highlighter. It does not build an AST or resolve symbols across scopes; use Tree-sitter or Shiki when you need semantic highlighting or VS Code TextMate scope parity.
+
+#### Why limn?
+
+Syntax highlighters usually make you give up at least one of **speed**, **footprint**, or **highlighting quality**:
+
+- **TextMate & parser engines** (Shiki, syntect, Tree-sitter) maximize accuracy, but pull in Oniguruma, async WASM loaders, or multi-megabyte grammar bundles and run around 1 MB/s.
+- **Regex lexers** (Prism, highlight.js, Chroma) are lighter to embed, but backtrack on regexes, break on stateful edge cases (nested interpolation, raw strings, embedded languages), and diverge across ecosystems.
+
+`limn` targets the sweet spot across all three: a zero-dependency bytecode scanner VM that handles stateful syntax cleanly, stays compact (selective imports, ~117 KB gzipped in JS for all 85 languages, 26 themes, and offline detection), and runs synchronously at 48-330 MB/s with identical tokens across every runtime.
 
 #### Performance
 
