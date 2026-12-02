@@ -13,11 +13,9 @@ import {
   type SyntaxLangMeta,
   type SyntaxModeDef,
   type SyntaxRule,
-  type SyntaxWordTrans,
   type Trans,
   trans,
 } from "./rules.ts";
-import type { WordTable } from "./words.ts";
 
 /** Mutable fluent mode builder exposed inside `defineLang`. */
 export class ModeBuilder implements ModeRef {
@@ -177,27 +175,63 @@ export class GrammarBuilder {
       );
   }
 
-  /** Declares a reusable mode after type-introducing keywords (`class`, `struct`, `->`). */
-  typeExpect(opts?: {
-    readonly name?: string;
-    readonly start?: CharSet;
-    readonly cont?: CharSet;
-    readonly table?: WordTable;
-    readonly prefixRules?: readonly SyntaxRule[];
-    readonly wordTrans?: readonly SyntaxWordTrans[];
-  }): ModeBuilder {
+  /** Declares a one-shot identifier expect mode (`typeExpect`, `funcExpect`, `varExpect`, etc.). */
+  expectIdent(
+    name: string,
+    opts: IdentOpts & {
+      readonly prefixRules?: readonly SyntaxRule[];
+    },
+  ): ModeBuilder {
+    const { prefixRules, ...identOpts } = opts;
     return this.expect(
-      opts?.name ?? "typeExpect",
-      ...(opts?.prefixRules ?? []),
-      ident({
-        start: opts?.start,
-        cont: opts?.cont,
-        table: opts?.table,
-        wordTrans: opts?.wordTrans,
-        fallback: "type",
-        trans: trans.pop(),
-      }),
+      name,
+      ...(prefixRules ?? []),
+      ident({ trans: trans.pop(), ...identOpts }),
     );
+  }
+
+  /**
+   * Declares a paired outer + nested delimiter mode (`{...}`, `(...)`, `[...]`, `{{...}}`, `((...))`).
+   * Call `wire(body)` once the inner body rules are ready, or pass `outerPrefix`/`nestedPrefix` to `inheritRoot`.
+   */
+  delimPair(opts: {
+    readonly name: string;
+    readonly nestedName?: string;
+    readonly open: string;
+    readonly close: string;
+    readonly outerClose?: string;
+    readonly outerCloseKind?: TokenKey;
+    readonly closeKind?: TokenKey;
+  }): {
+    readonly outer: ModeBuilder;
+    readonly nested: ModeBuilder;
+    readonly outerPrefix: readonly SyntaxRule[];
+    readonly nestedPrefix: readonly SyntaxRule[];
+    wire(body: readonly SyntaxRule[] | ((mode: ModeRef) => readonly SyntaxRule[])): void;
+  } {
+    const outer = this.mode(opts.name).skipSpaces();
+    const nested = this.mode(opts.nestedName ?? `${opts.name}Nested`).skipSpaces();
+    const closeKind = opts.closeKind ?? "punct";
+    const outerCloseKind = opts.outerCloseKind ?? closeKind;
+    const openRule = lit(opts.open, "punct", { trans: trans.push(nested) });
+    const closeRule = lit(opts.close, closeKind, { trans: trans.pop() });
+    const outerPrefix: readonly SyntaxRule[] =
+      opts.outerClose && opts.outerClose !== opts.close
+        ? [openRule, lit(opts.outerClose, outerCloseKind, { trans: trans.pop() }), closeRule]
+        : [openRule, lit(opts.close, outerCloseKind, { trans: trans.pop() })];
+    const nestedPrefix: readonly SyntaxRule[] = [openRule, closeRule];
+    return {
+      outer,
+      nested,
+      outerPrefix,
+      nestedPrefix,
+      wire(body) {
+        const outerBody = typeof body === "function" ? body(outer) : body;
+        const nestedBody = typeof body === "function" ? body(nested) : body;
+        outer.rules(...outerPrefix, ...outerBody);
+        nested.rules(...nestedPrefix, ...nestedBody);
+      },
+    };
   }
 
   buildModes(): readonly SyntaxModeDef[] {

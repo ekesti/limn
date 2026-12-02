@@ -51,7 +51,7 @@ Grammar authors write pure declarative specs using `defineLang` and never manage
 - **`CharSet` (`cs`)**: Immutable 256-byte set algebra (`cs.identStart`, `cs.identCont`, `cs.hyphenIdent`, `cs.of(...)`, `cs.not(...)`, `.union()`, `.exclude()`, `.invert()`) compiled directly to canonical sorted inclusive byte-range masks (`RangeMask`).
 - **`WordTable` (`words`)**: Named keyword/type/constant tables passed by reference to `ident()`, `.classify()`, and `p.classifySpan()`, automatically collected and deduplicated during lowering.
 - **Tree-Structured `Pattern` (`p`)**: Fluent semantic decorators (`.emit()`, `.classify()`, `.embed()`, `.embedMode()`, `.embedLookup()`) and explicit-capture structural combinators (`p.delimited`, `p.fenced`, `p.inlineDelim`, `p.heredoc`, `p.balanced`, `p.until`, `p.indentBlock`). Lowering allocates internal mark slots automatically.
-- **Typed `ModeRef` Handles**: `g.mode("name")`, `g.expect("name", ...)`, `g.interpString(...)`, `g.afterDot(...)`, `g.typeExpect(...)` validate every transition target at compile time.
+- **Typed `ModeRef` Handles**: `g.mode("name")`, `g.expect("name", ...)`, `g.expectIdent("name", ...)`, `g.delimPair(...)`, `g.interpString(...)`, `g.afterDot(...)` validate every transition target at compile time.
 - **Automatic FIRST-Byte Inference (`tools/compiler/lower/first.ts`)**: Statically computes the trigger mask (`firstMask`) for every `rule(pattern)` and the 1-byte `guardMask` for every `Word` lookahead check, including sound narrowing through `p.look()` and single-byte `p.notLook()`.
 
 ## Backend VM IR v3 Instruction Set

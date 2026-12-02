@@ -120,8 +120,14 @@ function buildBashSpec(opts: {
       const argExpectIn = g.mode("argExpectIn");
       const argInTest = g.mode("argInTest");
       const dstr = g.mode("dstr");
-      const arith = g.mode("arith");
-      const arithNested = g.mode("arithNested");
+      const arithPair = g.delimPair({
+        name: "arith",
+        nestedName: "arithNested",
+        open: "(",
+        close: ")",
+        outerClose: "))",
+        outerCloseKind: "kwd",
+      });
       const heredocStr = makeMode ? undefined : g.mode("heredocStr");
       const makeDollar = makeMode ? g.mode("makeDollar") : undefined;
       const subshell: SubshellTarget = makeMode ? { direct: "bash" } : { selfMode: cmd };
@@ -262,7 +268,7 @@ function buildBashSpec(opts: {
           lit(")", "punct", { trans: g.to(cmd) }),
           lit(["]", "}"], "punct", { trans: g.to(arg) }),
           ...(isCmd || mName === "argExpectIn"
-            ? [lit("((", "kwd", { trans: g.push(arith, { returnTo: arg }) })]
+            ? [lit("((", "kwd", { trans: g.push(arithPair.outer, { returnTo: arg }) })]
             : []),
           lit("(", "punct", { trans: isCmd ? undefined : g.to(arg) }),
           rule(
@@ -360,34 +366,20 @@ function buildBashSpec(opts: {
           ...bashDollarRules(makeMode, "makeDollar", subshell),
         );
 
-      if (arith && arithNested) {
-        const arithCommon = [
-          lit("(", "punct", { trans: g.push(arithNested) }),
-          number(),
-          ...bashDollarRules(false, "makeDollar", subshell),
-          lit(
-            [
-              "++", "--", "**", "<<=", ">>=", "<<", ">>", "<=", ">=", "==", "!=",
-              "&&", "||", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=",
-              "+", "-", "*", "/", "%", "&", "|", "^", "~", "!", "=", "<", ">", "?", ":",
-            ],
-            "oper",
-          ),
-          lit([",", ";"], "punct"),
-          ident({ fallback: "var" }),
-        ] as const;
-
-        arith
-          .skipSpaces()
-          .rules(
-            lit("))", "kwd", { trans: g.pop() }),
-            lit(")", "punct", { trans: g.pop() }),
-            ...arithCommon,
-          );
-        arithNested
-          .skipSpaces()
-          .rules(lit(")", "punct", { trans: g.pop() }), ...arithCommon);
-      }
+      arithPair.wire([
+        number(),
+        ...bashDollarRules(false, "makeDollar", subshell),
+        lit(
+          [
+            "++", "--", "**", "<<=", ">>=", "<<", ">>", "<=", ">=", "==", "!=",
+            "&&", "||", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=",
+            "+", "-", "*", "/", "%", "&", "|", "^", "~", "!", "=", "<", ">", "?", ":",
+          ],
+          "oper",
+        ),
+        lit([",", ";"], "punct"),
+        ident({ fallback: "var" }),
+      ]);
 
       if (heredocStr) {
         heredocStr

@@ -168,51 +168,39 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
         checks: [{ when: "onFallback", match: afterIdentPat, emit: "func" }],
       });
 
-      const typeName = g.typeExpect({
-        name: "typeName",
+      const typeName = g.expectIdent("typeName", {
         start: JS_START,
         cont: JS_CONT,
         table: mainTable,
+        fallback: "type",
       });
 
-      const varExpect = g.expect(
-        "varExpect",
-        ...comments,
-        ident({
-          start: JS_START,
-          cont: JS_CONT,
-          table: CONST_ENUM_TABLE,
-          wordTrans: [{ word: "enum", trans: g.to(typeName) }],
-          checks: [{ when: "onFallback", match: jsFuncRhsPat, emit: "func" }],
-          fallback: "plain",
-          trans: g.pop(),
-        }),
-      );
+      const varExpect = g.expectIdent("varExpect", {
+        start: JS_START,
+        cont: JS_CONT,
+        table: CONST_ENUM_TABLE,
+        wordTrans: [{ word: "enum", trans: g.to(typeName) }],
+        checks: [{ when: "onFallback", match: jsFuncRhsPat, emit: "func" }],
+        fallback: "plain",
+        prefixRules: comments,
+      });
 
-      const funcExpect = g.expect(
-        "funcExpect",
-        ...comments,
-        lit("*", "oper"),
-        ident({
-          start: JS_START,
-          cont: JS_CONT,
-          fallback: "func",
-          trans: g.pop(),
-        }),
-      );
+      const funcExpect = g.expectIdent("funcExpect", {
+        start: JS_START,
+        cont: JS_CONT,
+        fallback: "func",
+        prefixRules: [...comments, lit("*", "oper")],
+      });
 
       const importExportExpect = typed
-        ? g.expect(
-            "importExportExpect",
-            ...comments,
-            ident({
-              start: JS_START,
-              cont: JS_CONT,
-              table: IMPORT_TYPE_TABLE,
-              requireTableHit: true,
-              trans: g.to(typeName),
-            }),
-          )
+        ? g.expectIdent("importExportExpect", {
+            start: JS_START,
+            cont: JS_CONT,
+            table: IMPORT_TYPE_TABLE,
+            requireTableHit: true,
+            trans: g.to(typeName),
+            prefixRules: comments,
+          })
         : undefined;
 
       const condHead = g.mode("condHead");

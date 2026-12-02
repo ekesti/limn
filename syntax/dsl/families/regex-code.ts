@@ -79,13 +79,12 @@ export function regexCodeLang(spec: RegexCodeLangInput): SyntaxLang {
       const rootVal = g.mode("rootVal");
       const afterDot = spec.afterDot ? g.afterDot({ cont }) : undefined;
       const typeExpect =
-        typeAfterWords.length > 0 ? g.typeExpect({ cont, table }) : undefined;
+        typeAfterWords.length > 0
+          ? g.expectIdent("typeExpect", { cont, table, fallback: "type" })
+          : undefined;
       const funcExpect =
         funcAfterWords.length > 0
-          ? g.expect(
-              "funcExpect",
-              ident({ cont, table, fallback: "func", trans: g.pop() }),
-            )
+          ? g.expectIdent("funcExpect", { cont, table, fallback: "func" })
           : undefined;
       const interpExpr = spec.interpBraces ? g.mode("interpExpr") : undefined;
       const interpExprVal = spec.interpBraces ? g.mode("interpExprVal") : undefined;

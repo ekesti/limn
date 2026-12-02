@@ -6,22 +6,21 @@ export default codeLang({
   group: "app",
   extensions: ["cs"],
   rules: (g, ctx) => {
-    const interpExpr2 = g.mode("interpExpr2").skipSpaces();
-    const interpNested2 = g.mode("interpNested2").skipSpaces();
-    ctx.inheritRoot(interpExpr2, [
-      lit("{", "punct", { trans: g.push(interpNested2) }),
-      lit("}}", "kwd", { trans: g.pop() }),
-      lit("}", "punct", { trans: g.pop() }),
-    ]);
-    ctx.inheritRoot(interpNested2, [
-      lit("{", "punct", { trans: g.push(interpNested2) }),
-      lit("}", "punct", { trans: g.pop() }),
-    ]);
+    const interp2 = g.delimPair({
+      name: "interpExpr2",
+      nestedName: "interpNested2",
+      open: "{",
+      close: "}",
+      outerClose: "}}",
+      outerCloseKind: "kwd",
+    });
+    ctx.inheritRoot(interp2.outer, interp2.outerPrefix);
+    ctx.inheritRoot(interp2.nested, interp2.nestedPrefix);
     const csInterpRaw2 = g.interpString("csInterpRaw2", {
       close: '"""',
       multiline: true,
       exprOpener: "{{",
-      exprMode: interpExpr2,
+      exprMode: interp2.outer,
       escLits: ["{{{", "}}}"],
     });
     return [

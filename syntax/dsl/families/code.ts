@@ -131,11 +131,15 @@ export function bracketAttr(
   openers: readonly string[],
 ): SyntaxRule {
   const attrHead = g.mode("attrHead");
-  const attrBody = g.mode("attrBody").skipSpaces();
-  const attrNested = g.mode("attrNested").skipSpaces();
+  const attrPair = g.delimPair({
+    name: "attrBody",
+    nestedName: "attrNested",
+    open: "[",
+    close: "]",
+  });
   attrHead
     .skipSpaces()
-    .onDefault(g.toReconsume(attrBody))
+    .onDefault(g.toReconsume(attrPair.outer))
     .rules(
       lit("]", "punct", { trans: g.pop() }),
       lit(["::", "\\"], "punct"),
@@ -148,15 +152,11 @@ export function bracketAttr(
         start: ctx.start,
         cont: ctx.cont,
         fallback: "var",
-        trans: g.to(attrBody),
+        trans: g.to(attrPair.outer),
       }),
     );
-  const nestRules = [
-    lit("[", "punct", { trans: g.push(attrNested) }),
-    lit("]", "punct", { trans: g.pop() }),
-  ];
-  ctx.inheritRoot(attrBody, nestRules);
-  ctx.inheritRoot(attrNested, nestRules);
+  ctx.inheritRoot(attrPair.outer, attrPair.outerPrefix);
+  ctx.inheritRoot(attrPair.nested, attrPair.nestedPrefix);
   return lit(openers, "punct", { trans: g.push(attrHead) });
 }
 
@@ -184,29 +184,16 @@ function genericCallPat(kind: "<>" | "[]", comments: CodeLangInput["comments"]) 
     ...commentSkips(comments),
     ...(kind === "<>" ? ["->"] : []),
   );
-  if (kind === "<>") {
-    return p.limit(
-      128,
-      p.seq(
-        p.opt("::"),
-        "<",
-        p.notLook(p.char(cs.of(" \t\r\n="))),
-        p.balanced("<", ">", {
-          skip,
-          requireClose: true,
-          stop: cs.of("\n;{}"),
-        }),
-        p.span(cs.ws),
-        "(",
-      ),
-    );
-  }
+  const open = kind === "<>" ? "<" : "[";
+  const close = kind === "<>" ? ">" : "]";
+  const rejectNext = kind === "<>" ? " \t\r\n=" : " \t\r\n]";
   return p.limit(
     128,
     p.seq(
-      "[",
-      p.notLook(p.char(cs.of(" \t\r\n]"))),
-      p.balanced("[", "]", {
+      ...(kind === "<>" ? [p.opt("::")] : []),
+      open,
+      p.notLook(p.char(cs.of(rejectNext))),
+      p.balanced(open, close, {
         skip,
         requireClose: true,
         stop: cs.of("\n;{}"),
@@ -353,10 +340,11 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       const typeAfterWords = (spec.words.typeAfter ?? "").split(/\s+/).filter(Boolean);
       const typeExpect =
         typeAfterWords.length > 0 || spec.words.typeAfterArrow
-          ? g.typeExpect({
+          ? g.expectIdent("typeExpect", {
               start: startSet,
               cont: contSet,
               table: mainTable,
+              fallback: "type",
               prefixRules: rawIdent ? [rule(rawIdent.emit("type"), { trans: g.pop() })] : undefined,
               wordTrans:
                 typeAfterWords.length > 0
@@ -367,34 +355,35 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       const funcAfterWords = (spec.words.funcAfter ?? "").split(/\s+/).filter(Boolean);
       const funcExpect =
         funcAfterWords.length > 0
-          ? g.expect(
-              "funcExpect",
-              ...(rawIdent ? [rule(rawIdent.emit("func"), { trans: g.pop() })] : []),
-              ident({
-                start: startSet,
-                cont: contSet,
-                fallback: "func",
-                trans: g.pop(),
-              }),
-            )
+          ? g.expectIdent("funcExpect", {
+              start: startSet,
+              cont: contSet,
+              fallback: "func",
+              prefixRules: rawIdent ? [rule(rawIdent.emit("func"), { trans: g.pop() })] : undefined,
+            })
           : undefined;
       const varAfterWords = (spec.words.varAfter ?? "").split(/\s+/).filter(Boolean);
       const varExpect =
         varAfterWords.length > 0
-          ? g.expect(
-              "varExpect",
-              ...(rawIdent ? [rule(rawIdent, { trans: g.pop() })] : []),
-              ident({
-                start: startSet,
-                cont: contSet,
-                fallback: "plain",
-                trans: g.pop(),
-              }),
-            )
+          ? g.expectIdent("varExpect", {
+              start: startSet,
+              cont: contSet,
+              fallback: "plain",
+              prefixRules: rawIdent ? [rule(rawIdent, { trans: g.pop() })] : undefined,
+            })
           : undefined;
 
-      const interpExprMode = interpOpen ? g.mode("interpExpr") : undefined;
-      const interpNestedMode = interpOpen ? g.mode("interpNested") : undefined;
+      const parenInterp = interpOpen === "\\(" || interpOpen === "$(";
+      const interpPair = interpOpen
+        ? g.delimPair({
+            name: "interpExpr",
+            nestedName: "interpNested",
+            open: parenInterp ? "(" : "{",
+            close: parenInterp ? ")" : "}",
+            outerCloseKind: "kwd",
+          })
+        : undefined;
+      const interpExprMode = interpPair?.outer;
 
       const deferred: Array<{ mode: ModeBuilder; prefix: readonly SyntaxRule[] }> = [];
       const ctx: CodeContext = {
@@ -553,26 +542,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       );
 
       root.skipSpaces().rules(...rules);
-
-      if (interpOpen && interpExprMode && interpNestedMode) {
-        const parenInterp = interpOpen === "\\(" || interpOpen === "$(";
-        const openB = parenInterp ? "(" : "{";
-        const closeB = parenInterp ? ")" : "}";
-        interpExprMode
-          .skipSpaces()
-          .rules(
-            lit(openB, "punct", { trans: g.push(interpNestedMode) }),
-            lit(closeB, "kwd", { trans: g.pop() }),
-            ...rules,
-          );
-        interpNestedMode
-          .skipSpaces()
-          .rules(
-            lit(openB, "punct", { trans: g.push(interpNestedMode) }),
-            lit(closeB, "punct", { trans: g.pop() }),
-            ...rules,
-          );
-      }
+      interpPair?.wire(rules);
 
       for (const { mode, prefix } of deferred) {
         mode.rules(...prefix, ...rules);

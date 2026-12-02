@@ -42,11 +42,16 @@ export default defineLang(
     const cmd = g.mode("cmd");
     const arg = g.mode("arg");
     const forIn = g.mode("forIn");
-    const subExpr = g.mode("subExpr");
-    const subNested = g.mode("subNested");
+    const subPair = g.delimPair({
+      name: "subExpr",
+      nestedName: "subNested",
+      open: "(",
+      close: ")",
+      outerCloseKind: "kwd",
+    });
     const psInterpRules = [
       nextRune("`", "esc"),
-      lit("$(", "kwd", { trans: g.push(subExpr) }),
+      lit("$(", "kwd", { trans: g.push(subPair.outer) }),
       balancedRule("${", "}", "var"),
       sigil("$", { start: cs.identStart, cont: PS_VAR, emit: "var" }),
     ] as const;
@@ -154,15 +159,9 @@ export default defineLang(
       }),
     );
 
-    const subRules = (m: ModeRef) =>
-      [
-        lit("(", "punct", { trans: g.push(subNested) }),
-        lit(")", m === subExpr ? "kwd" : "punct", { trans: g.pop() }),
-        ...common(m),
-        hyphenIdent({ prevNot: cs.hyphenIdent, table: psKwds, callParen: true }),
-      ] as const;
-
-    subExpr.skipSpaces().rules(...subRules(subExpr));
-    subNested.skipSpaces().rules(...subRules(subNested));
+    subPair.wire((m) => [
+      ...common(m),
+      hyphenIdent({ prevNot: cs.hyphenIdent, table: psKwds, callParen: true }),
+    ]);
   },
 );
