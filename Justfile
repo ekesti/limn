@@ -28,7 +28,7 @@ fmt:
 _go-int cmd:
     tmpwork="$(mktemp -d)"; trap 'rm -rf "$tmpwork"' EXIT; \
       export GOWORK="$tmpwork/go.work"; \
-      go work init . ./integrations/go/goldmarklimn && \
+      go work init "$PWD" "$PWD/integrations/go/goldmarklimn" && \
       (cd integrations/go/goldmarklimn && {{cmd}})
 
 # Run linters and format checks across all implementations

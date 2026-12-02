@@ -66,10 +66,11 @@ jobs:
         run: |
           tmpwork="$(mktemp -d)"
           trap 'rm -rf "$tmpwork"' EXIT
-          GOWORK="$tmpwork/go.work" go work init . ./integrations/go/goldmarklimn
+          export GOWORK="$tmpwork/go.work"
+          go work init "$PWD" "$PWD/integrations/go/goldmarklimn"
           cd integrations/go/goldmarklimn
-          GOWORK="$tmpwork/go.work" go vet ./...
-          GOWORK="$tmpwork/go.work" go test -count=1 ./...
+          go vet ./...
+          go test -count=1 ./...
 
   rust:
     name: Rust

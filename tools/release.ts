@@ -91,6 +91,9 @@ async function runBump(rawVersion?: string): Promise<void> {
   if (!rawVersion) usageAndExit();
   const version = parseVersion(rawVersion);
   const { changed } = await syncVersions(await collectSlots(), version);
+  if (changed.some((p) => p.endsWith("package.json"))) {
+    await $`bun install --lockfile-only`.quiet();
+  }
   console.log(
     changed.length === 0
       ? `all manifests already at ${version}`
@@ -115,13 +118,16 @@ async function runRelease(rawVersion?: string): Promise<void> {
 
   const slots = await collectSlots();
   const { changed } = await syncVersions(slots, version);
+  if (changed.some((p) => p.endsWith("package.json"))) {
+    await $`bun install --lockfile-only`.quiet();
+  }
   if (changed.length > 0) {
     console.log(`updated to ${version}: ${changed.join(", ")}`);
   }
 
   await $`just check`;
 
-  const paths = [...new Set(slots.map((s) => s.path))];
+  const paths = [...new Set([...slots.map((s) => s.path), "bun.lock"])];
   await $`git add ${paths}`;
   if ((await $`git diff --cached --quiet`.quiet().nothrow()).exitCode !== 0) {
     await $`git commit -m ${`chore: release ${tag}`}`;

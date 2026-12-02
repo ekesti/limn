@@ -45,8 +45,9 @@ jobs:
           go test -count=1 ./...
           tmpwork="$(mktemp -d)"
           trap 'rm -rf "$tmpwork"' EXIT
-          GOWORK="$tmpwork/go.work" go work init . ./integrations/go/goldmarklimn
-          (cd integrations/go/goldmarklimn && GOWORK="$tmpwork/go.work" go vet ./... && GOWORK="$tmpwork/go.work" go test -count=1 ./...)
+          export GOWORK="$tmpwork/go.work"
+          go work init "$PWD" "$PWD/integrations/go/goldmarklimn"
+          (cd integrations/go/goldmarklimn && go vet ./... && go test -count=1 ./...)
 
       - name: Verify Rust and crate packaging
         run: |
