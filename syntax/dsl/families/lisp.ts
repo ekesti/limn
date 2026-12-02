@@ -6,7 +6,6 @@ import {
   ident,
   lineComment,
   lit,
-  number,
   rule,
   string,
   type SyntaxLang,
@@ -55,6 +54,17 @@ export function lispLang(spec: LispLangInput): SyntaxLang {
       const root = g.mode("root");
       const afterOpen = g.mode("afterOpen");
 
+      // Only treat a digit-leading token as a number when not followed by symbol continuation chars
+      // (so symbols like `1+`, `1-`, `2d-vec` stay intact instead of splitting off the leading digit).
+      const numPat = p
+        .seq(
+          p.look(p.char(cs.digit)),
+          p.stdNum(),
+          p.opt(p.seq("/", p.span(cs.digit, { min: 1 }))),
+          p.notLook(p.char(cont)),
+        )
+        .emit("num");
+
       const shared: SyntaxRule[] = [
         lineComment(";"),
         ...(spec.blockComment ? [blockComment("#|", "|#", { nested: true })] : []),
@@ -65,14 +75,14 @@ export function lispLang(spec: LispLangInput): SyntaxLang {
             .seq(charPrefix, p.choice(p.span(cs.identCont, { min: 1 }), p.anyUtf8()))
             .emit("str"),
         ),
-        number(),
+        rule(numPat),
         lit(spec.punct, "punct"),
       ];
 
       root.skipSpaces().rules(
         lit(openers, "punct", { trans: g.push(afterOpen) }),
         ...shared,
-        ident({ cont, table, fallback: "plain" }),
+        ident({ start: cs.identStart.union(cs.digit), cont, table, fallback: "plain" }),
       );
 
       afterOpen
@@ -81,8 +91,9 @@ export function lispLang(spec: LispLangInput): SyntaxLang {
         .rules(
           lit(openers, "punct", { trans: g.push(afterOpen) }),
           lit(closers, "punct", { trans: g.pop() }),
+          rule(numPat, { trans: g.pop() }),
           ident({
-            start: cs.identStart.union("+-*/<>=!?"),
+            start: cs.identStart.union(cs.digit, "+-*/<>=!?"),
             cont,
             table,
             fallback: "func",
