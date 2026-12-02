@@ -1,4 +1,4 @@
-<img width="2400" height="800" alt="header" src="https://raw.githubusercontent.com/ekesti/limn/main/assets/og.png" />
+![header](https://raw.githubusercontent.com/ekesti/limn/main/assets/og.png)
 
 ### limn
 
