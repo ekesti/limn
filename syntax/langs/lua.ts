@@ -33,6 +33,17 @@ export default codeLang({
     keywords:
       "and break do else elseif end for function goto if in local not or repeat return then until while",
     constants: "true false nil",
+    // Lua unparenthesized calls: `f"str"`, `f'str'`, `f[[str]]`, `f[=[str]=]`, `f{...}` (root + afterDot).
+    callChecks: [
+      {
+        when: "onFallback",
+        match: p.choice(
+          p.char(cs.of(`"'{`)),
+          p.seq("[", p.span(cs.of("=")), "["),
+        ),
+        emit: "func",
+      },
+    ],
   },
   comments: { line: "--" },
   strings: [

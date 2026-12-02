@@ -79,6 +79,7 @@ export interface CodeLangInput extends SyntaxLangMeta {
     readonly funcAfter?: string;
     readonly varAfter?: string;
     readonly checks?: readonly SyntaxWordCheck[];
+    readonly callChecks?: readonly SyntaxWordCheck[];
   };
   readonly afterDot?: "member" | "noSpace" | false;
   readonly afterDotKeywords?: string;
@@ -290,9 +291,13 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
             ];
           })()
         : undefined;
+      const afterDotChecks =
+        spec.words.callChecks?.length || genericChecks?.length
+          ? [...(spec.words.callChecks ?? []), ...(genericChecks ?? [])]
+          : undefined;
       const rootChecks =
-        softChecks?.length || spec.words.checks?.length || genericChecks?.length
-          ? [...(softChecks ?? []), ...(spec.words.checks ?? []), ...(genericChecks ?? [])]
+        softChecks?.length || spec.words.checks?.length || afterDotChecks?.length
+          ? [...(softChecks ?? []), ...(spec.words.checks ?? []), ...(afterDotChecks ?? [])]
           : undefined;
 
       const rawIdent = spec.words.rawIdent;
@@ -334,7 +339,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
               cont: contSet,
               skipSpaces: afterDotMode === "member",
               prefixRules: afterDotPrefixRules.length > 0 ? afterDotPrefixRules : undefined,
-              checks: genericChecks,
+              checks: afterDotChecks,
             })
           : undefined;
       const typeAfterWords = (spec.words.typeAfter ?? "").split(/\s+/).filter(Boolean);
