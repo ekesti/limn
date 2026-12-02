@@ -36,15 +36,158 @@ import {
 } from "./dispatch.ts";
 import { compilePat, type PatCompileCtx } from "./pat.ts";
 
-export interface EncodedLang {
-  readonly spec: LangSpec;
-  readonly baseLang?: string;
-  readonly startMode: number;
+export interface EncodedPool {
+  readonly id: string;
+  readonly rustCfg?: string;
   readonly strings: readonly string[];
   readonly masks: readonly RangeMask[];
-  readonly embeds: readonly string[];
   readonly patCode: readonly number[];
+  readonly ruleCode: readonly number[];
+}
+
+export interface EncodedLang {
+  readonly spec: LangSpec;
+  readonly poolId: string;
+  readonly baseLang?: string;
+  readonly startMode: number;
+  readonly embeds: readonly string[];
   readonly code: readonly number[];
+}
+
+export interface EncodedBundle {
+  readonly pools: readonly EncodedPool[];
+  readonly langs: readonly EncodedLang[];
+}
+
+interface PoolBuilder {
+  readonly id: string;
+  readonly rustCfg?: string;
+  readonly strings: string[];
+  readonly strMap: Map<string, number>;
+  readonly masks: RangeMask[];
+  readonly maskMap: Map<string, number>;
+  readonly patCode: number[];
+  readonly patMap: Map<string, number>;
+  readonly ruleCode: number[];
+  strIdx(s: string): number;
+  maskIdx(m: RangeMask): number;
+  patOff(node: PatNode, embedIdx: (name: string) => number): number;
+}
+
+function collectDirectEmbeds(node: PatNode, out: string[]): void {
+  switch (node.p) {
+    case "seq":
+      for (const item of node.items) collectDirectEmbeds(item, out);
+      break;
+    case "choice":
+      for (const alt of node.alts) collectDirectEmbeds(alt, out);
+      break;
+    case "opt":
+    case "repeat":
+    case "look":
+      collectDirectEmbeds(node.item, out);
+      break;
+    case "token":
+    case "embedBody":
+      collectDirectEmbeds(node.body, out);
+      if (node.p === "embedBody" && node.direct) out.push(node.direct);
+      break;
+    case "embed":
+      if (node.direct) out.push(node.direct);
+      break;
+    case "balanced":
+      if (node.skip) collectDirectEmbeds(node.skip, out);
+      break;
+    default:
+      break;
+  }
+}
+
+function createPoolBuilder(id: string, rustCfg?: string): PoolBuilder {
+  const strings: string[] = [];
+  const strMap = new Map<string, number>();
+  const masks: RangeMask[] = [];
+  const maskMap = new Map<string, number>();
+  const patCode: number[] = [];
+  const patMap = new Map<string, number>();
+  const ruleCode: number[] = [];
+
+  const strIdx = (s: string): number => {
+    let idx = strMap.get(s);
+    if (idx === undefined) {
+      idx = strings.length;
+      if (idx > 254) throw new Error(`pool ${id}: string pool > 254`);
+      strings.push(s);
+      strMap.set(s, idx);
+    }
+    return idx;
+  };
+
+  const maskIdx = (m: RangeMask): number => {
+    let idx = maskMap.get(m);
+    if (idx === undefined) {
+      idx = masks.length;
+      if (idx > 254) throw new Error(`pool ${id}: mask pool > 254`);
+      masks.push(m);
+      maskMap.set(m, idx);
+    }
+    return idx;
+  };
+
+  const patOff = (node: PatNode, embedIdx: (name: string) => number): number => {
+    const directNames: string[] = [];
+    collectDirectEmbeds(node, directNames);
+    const embedSig = directNames.map((n) => `${n}=${embedIdx(n)}`).join(",");
+    const key = embedSig ? `${JSON.stringify(node)}|${embedSig}` : JSON.stringify(node);
+    let off = patMap.get(key);
+    if (off === undefined) {
+      const patCtx: PatCompileCtx = {
+        strIdx,
+        maskIdx,
+        embedIdx,
+        subPatOff: (sub) => patOff(sub, embedIdx),
+        buf: patCode,
+      };
+      off = compilePat(node, patCtx);
+      if (off > 0xffff) throw new Error(`pool ${id}: patCode offset > 65535`);
+      patMap.set(key, off);
+    }
+    return off;
+  };
+
+  return {
+    id,
+    rustCfg,
+    strings,
+    strMap,
+    masks,
+    maskMap,
+    patCode,
+    patMap,
+    ruleCode,
+    strIdx,
+    maskIdx,
+    patOff,
+  };
+}
+
+interface EncodedRuleEntry {
+  readonly op: number;
+  readonly hdrBase: number;
+  readonly prevMaskByte: number | undefined;
+  readonly transBytes: readonly number[] | undefined;
+  readonly bodyBytes: readonly number[];
+  readonly matcherBytes: readonly number[];
+  readonly matcherKey: string;
+}
+
+interface PreparedLang {
+  readonly spec: LangSpec;
+  readonly poolId: string;
+  readonly embeds: readonly string[];
+  readonly rules: readonly EncodedRuleEntry[];
+  readonly compiledModes: readonly CompiledModeIR[];
+  readonly oldToNew: ReadonlyMap<number, number>;
 }
 
 export function escapeByteStr(s: string): string {
@@ -62,10 +205,11 @@ export function escapeByteStr(s: string): string {
   return out + '"';
 }
 
-export function encodeLang(
+function prepareLang(
   lang: LangSpec,
+  pool: PoolBuilder,
   extraEntryModes?: ReadonlySet<string>,
-): EncodedLang {
+): PreparedLang {
   const modeIdx = new Map<string, number>();
   lang.modes.forEach((m, i) => {
     if (modeIdx.has(m.name)) {
@@ -454,32 +598,6 @@ export function encodeLang(
     }
   }
 
-  const strings: string[] = [];
-  const strMap = new Map<string, number>();
-  const strIdx = (s: string): number => {
-    let idx = strMap.get(s);
-    if (idx === undefined) {
-      idx = strings.length;
-      if (idx > 254) throw new Error(`${lang.name}: string pool > 254`);
-      strings.push(s);
-      strMap.set(s, idx);
-    }
-    return idx;
-  };
-
-  const masks: RangeMask[] = [];
-  const maskMap = new Map<string, number>();
-  const maskIdx = (m: RangeMask): number => {
-    let idx = maskMap.get(m);
-    if (idx === undefined) {
-      idx = masks.length;
-      if (idx > 254) throw new Error(`${lang.name}: mask pool > 254`);
-      masks.push(m);
-      maskMap.set(m, idx);
-    }
-    return idx;
-  };
-
   const embeds: string[] = [];
   const embedMap = new Map<string, number>();
   const embedIdx = (name: string): number => {
@@ -493,52 +611,32 @@ export function encodeLang(
     return idx;
   };
 
-  const patCode: number[] = [];
-  const patMap = new Map<string, number>();
-  const patOff = (node: PatNode): number => {
-    const key = JSON.stringify(node);
-    let off = patMap.get(key);
-    if (off === undefined) {
-      off = compilePat(node, patCtx);
-      patMap.set(key, off);
-    }
-    return off;
-  };
-  const patCtx: PatCompileCtx = {
-    strIdx,
-    maskIdx,
-    embedIdx,
-    subPatOff: patOff,
-    buf: patCode,
-  };
+  const strIdx = pool.strIdx;
+  const maskIdx = pool.maskIdx;
+  const patOff = (node: PatNode): number => pool.patOff(node, embedIdx);
 
-  const code: number[] = [rulePool.length, lang.modes.length];
-
+  const rules: EncodedRuleEntry[] = [];
   for (const r of rulePool) {
-    code.push(r.op);
-    let hdr = 0;
-    if (r.atLineStart) hdr |= VMHdrFlag.AtLineStart;
+    let hdrBase = 0;
+    if (r.atLineStart) hdrBase |= VMHdrFlag.AtLineStart;
     if (r.prevMask !== undefined) {
-      hdr |= VMHdrFlag.PrevMask;
-      if (r.prevInvert) hdr |= VMHdrFlag.PrevInvert;
+      hdrBase |= VMHdrFlag.PrevMask;
+      if (r.prevInvert) hdrBase |= VMHdrFlag.PrevInvert;
     }
-    if (r.trans && r.trans.op !== "stay") hdr |= VMHdrFlag.Trans;
-    code.push(hdr);
+    const prevMaskByte = r.prevMask !== undefined ? maskIdx(r.prevMask) : undefined;
+    const transBytes =
+      r.trans && r.trans.op !== "stay" ? encodeTrans(r.trans, modeIdx) : undefined;
 
-    if (r.prevMask !== undefined) code.push(maskIdx(r.prevMask));
-    if (r.trans && r.trans.op !== "stay") {
-      code.push(...encodeTrans(r.trans, modeIdx));
-    }
-
+    const bodyBytes: number[] = [];
     switch (r.op) {
       case VMOp.Lit: {
         let sub = 0;
         if (r.caseInsensitive) sub |= VMLitFlag.CaseInsensitive;
         if (r.requireSpaceAfter) sub |= VMLitFlag.RequireSpaceAfter;
         if (r.nextMask !== undefined) sub |= VMLitFlag.HasNextMask;
-        code.push(TOKEN_KIND_ID[r.emit ?? "plain"], sub, r.lits.length);
-        for (const s of r.lits) code.push(strIdx(s));
-        if (r.nextMask !== undefined) code.push(maskIdx(r.nextMask));
+        bodyBytes.push(TOKEN_KIND_ID[r.emit ?? "plain"], sub, r.lits.length);
+        for (const s of r.lits) bodyBytes.push(strIdx(s));
+        if (r.nextMask !== undefined) bodyBytes.push(maskIdx(r.nextMask));
         break;
       }
       case VMOp.Word: {
@@ -554,18 +652,18 @@ export function encodeLang(
           sub |= VMWordFlag.HasKindTrans;
         }
 
-        code.push(sub, maskIdx(r.contMask), r.table ?? 0xff);
+        bodyBytes.push(sub, maskIdx(r.contMask), r.table ?? 0xff);
         if (sub & VMWordFlag.HasFallback) {
-          code.push(TOKEN_KIND_ID[r.fallbackKind!]);
+          bodyBytes.push(TOKEN_KIND_ID[r.fallbackKind!]);
         }
         if (r.wordTrans?.length) {
-          code.push(r.wordTrans.length);
+          bodyBytes.push(r.wordTrans.length);
           for (const wt of r.wordTrans) {
-            code.push(strIdx(wt.word), ...encodeTrans(wt.trans, modeIdx));
+            bodyBytes.push(strIdx(wt.word), ...encodeTrans(wt.trans, modeIdx));
           }
         }
         if (sub & VMWordFlag.HasKindTrans) {
-          code.push(
+          bodyBytes.push(
             TOKEN_KIND_ID[r.kindTrans!.kind],
             ...encodeTrans(r.kindTrans!.trans, modeIdx),
           );
@@ -574,7 +672,7 @@ export function encodeLang(
           const off = patOff(chk.node);
           const chkHdr =
             (chk.when & 3) | (chk.consume ? 4 : 0) | (chk.noSpace ? 8 : 0);
-          code.push(
+          bodyBytes.push(
             chkHdr,
             TOKEN_KIND_ID[chk.kind],
             chk.skipTable ?? 0xff,
@@ -588,10 +686,10 @@ export function encodeLang(
       case VMOp.Number: {
         let sub = r.dotLeading ? VMNumFlag.DotLeading : 0;
         if (r.suffix) sub |= VMNumFlag.HasSuffix;
-        code.push(sub);
+        bodyBytes.push(sub);
         if (r.suffix) {
           const off = patOff(r.suffix.node);
-          code.push(maskIdx(r.suffix.guardMask), off & 0xff, (off >>> 8) & 0xff);
+          bodyBytes.push(maskIdx(r.suffix.guardMask), off & 0xff, (off >>> 8) & 0xff);
         }
         break;
       }
@@ -601,110 +699,275 @@ export function encodeLang(
         if (r.triple) sub |= VMQuotedFlag.Triple;
         if (r.prefix) sub |= VMQuotedFlag.HasPrefix;
         if (r.prefixFold) sub |= VMQuotedFlag.PrefixFold;
-        code.push(r.quoteByte, TOKEN_KIND_ID[r.emit ?? "plain"], sub);
-        if (r.prefix) code.push(strIdx(r.prefix));
+        bodyBytes.push(r.quoteByte, TOKEN_KIND_ID[r.emit ?? "plain"], sub);
+        if (r.prefix) bodyBytes.push(strIdx(r.prefix));
         break;
       }
       case VMOp.Comment: {
         let sub = 0;
         if (r.block) sub |= VMCommentFlag.Block;
         if (r.nested) sub |= VMCommentFlag.Nested;
-        code.push(sub);
+        bodyBytes.push(sub);
         if (r.block) {
-          code.push(strIdx(r.open!), strIdx(r.close!));
+          bodyBytes.push(strIdx(r.open!), strIdx(r.close!));
         } else {
-          code.push(r.lits!.length);
-          for (const s of r.lits!) code.push(strIdx(s));
+          bodyBytes.push(r.lits!.length);
+          for (const s of r.lits!) bodyBytes.push(strIdx(s));
         }
         break;
       }
       case VMOp.Pat: {
         const off = patOff(r.node);
-        code.push(off & 0xff, (off >>> 8) & 0xff);
+        bodyBytes.push(off & 0xff, (off >>> 8) & 0xff);
         break;
       }
     }
+
+    const matcherBytes: number[] = [r.op, hdrBase];
+    if (prevMaskByte !== undefined) matcherBytes.push(prevMaskByte);
+    matcherBytes.push(...bodyBytes);
+    rules.push({
+      op: r.op,
+      hdrBase,
+      prevMaskByte,
+      transBytes,
+      bodyBytes,
+      matcherBytes,
+      matcherKey: matcherBytes.join(","),
+    });
   }
 
-  for (let mi = 0; mi < compiledModes.length; mi++) {
-    const cm = compiledModes[mi]!;
-    let mflags = 0;
-    if (cm.litGuards.length > 0) mflags |= VMModeFlag.HasLitGuard;
-    if (cm.defaultKind !== 0) mflags |= VMModeFlag.HasDefaultKind;
-    if (cm.newlineTrans[0] !== VMTransOp.Stay) {
-      mflags |= VMModeFlag.HasNewlineTrans;
-    }
-    if (cm.defaultTrans[0] !== VMTransOp.Stay) {
-      mflags |= VMModeFlag.HasDefaultTrans;
-    }
-    if (cm.fastIdentIdx >= 0) mflags |= VMModeFlag.HasFastIdent;
-    if (cm.identGuardMask !== undefined) mflags |= VMModeFlag.HasIdentGuard;
-    if (cm.fastQuoted.length > 0) mflags |= VMModeFlag.HasFastQuoted;
-    const hasNumTrans = cm.numTrans[0] !== VMTransOp.Stay;
-    const hasNumSuffix = cm.numSuffix !== undefined;
-    if (hasNumTrans || hasNumSuffix) mflags |= VMModeFlag.HasFastNum;
-
-    code.push(mflags);
-    if (mflags & VMModeFlag.HasDefaultKind) code.push(cm.defaultKind);
-    if (mflags & VMModeFlag.HasNewlineTrans) code.push(...cm.newlineTrans);
-    if (mflags & VMModeFlag.HasDefaultTrans) code.push(...cm.defaultTrans);
-    if (mflags & VMModeFlag.HasFastIdent) {
-      code.push(oldToNew.get(cm.fastIdentIdx)!);
-    }
-    if (mflags & VMModeFlag.HasIdentGuard) {
-      code.push(maskIdx(cm.identGuardMask!), cm.guardEntries.length);
-      for (const [b, cIdx] of cm.guardEntries) code.push(b, cIdx);
-    }
-    if (mflags & VMModeFlag.HasLitGuard) {
-      code.push(cm.litGuards.length);
-      for (const lg of cm.litGuards) {
-        code.push(lg.byte, maskIdx(lg.mask), lg.chainIdx, lg.emit, ...lg.trans);
-      }
-    }
-    if (mflags & VMModeFlag.HasFastQuoted) {
-      code.push(cm.fastQuoted.length, ...cm.fastQuoted);
-    }
-    if (mflags & VMModeFlag.HasFastNum) {
-      const nflags = (hasNumTrans ? 1 : 0) | (hasNumSuffix ? 2 : 0);
-      code.push(nflags);
-      if (hasNumTrans) code.push(...cm.numTrans);
-      if (hasNumSuffix) {
-        const off = patOff(cm.numSuffix!.node);
-        code.push(maskIdx(cm.numSuffix!.guardMask), off & 0xff, (off >>> 8) & 0xff);
-      }
-    }
-
-    code.push(cm.singleLits.length);
-    for (const sl of cm.singleLits) code.push(sl.emit, ...sl.trans);
-
-    code.push(cm.chains.length);
-    for (const ch of cm.chains) code.push(ch.length, ...ch);
-
-    const rle = rleEncode256(cm.action);
-    let bestDelta: number[] | null = null;
-    let bestLen = rle.length;
-    for (let bi = 0; bi < mi; bi++) {
-      const baseAct = compiledModes[bi]!.action;
-      let diffCount = 0;
-      for (let b = 0; b < 256; b++) {
-        if (cm.action[b] !== baseAct[b]) diffCount++;
-      }
-      if (diffCount <= 255 && 3 + diffCount * 2 < bestLen) {
-        bestLen = 3 + diffCount * 2;
-        const delta: number[] = [0, bi, diffCount];
-        for (let b = 0; b < 256; b++) {
-          if (cm.action[b] !== baseAct[b]) delta.push(b, cm.action[b]!);
-        }
-        bestDelta = delta;
-      }
-    }
-    code.push(...(bestDelta ?? rle));
-  }
-
-  return { spec: lang, startMode: 0, strings, masks, embeds, patCode, code };
+  return {
+    spec: lang,
+    poolId: pool.id,
+    embeds,
+    rules,
+    compiledModes,
+    oldToNew,
+  };
 }
 
-export function encodeAllLangs(langs: readonly LangSpec[]): EncodedLang[] {
+function finalizePool(
+  pool: PoolBuilder,
+  prepared: readonly PreparedLang[],
+): EncodedLang[] {
+  const counts = new Map<string, { count: number; bytes: readonly number[] }>();
+  for (const pl of prepared) {
+    for (const r of pl.rules) {
+      const cur = counts.get(r.matcherKey);
+      if (cur) cur.count++;
+      else counts.set(r.matcherKey, { count: 1, bytes: r.matcherBytes });
+    }
+  }
+
+  const sharedOff = new Map<string, number>();
+  for (const [key, { count, bytes }] of counts) {
+    // Sharing saves bytes when count * bytes.length > bytes.length + count * 3.
+    if (count >= 2 && bytes.length * (count - 1) > count * 3) {
+      const off = pool.ruleCode.length;
+      if (off > 0xffff) throw new Error(`pool ${pool.id}: ruleCode offset > 65535`);
+      sharedOff.set(key, off);
+      pool.ruleCode.push(...bytes);
+    }
+  }
+
+  const encoded: EncodedLang[] = [];
+  for (const pl of prepared) {
+    const code: number[] = [pl.rules.length, pl.compiledModes.length];
+    for (const r of pl.rules) {
+      const off = sharedOff.get(r.matcherKey);
+      if (off !== undefined) {
+        if (r.transBytes) {
+          code.push(VMOp.SharedRefTrans, off & 0xff, (off >>> 8) & 0xff, ...r.transBytes);
+        } else {
+          code.push(VMOp.SharedRef, off & 0xff, (off >>> 8) & 0xff);
+        }
+      } else {
+        const hdr = r.hdrBase | (r.transBytes ? VMHdrFlag.Trans : 0);
+        code.push(r.op, hdr);
+        if (r.prevMaskByte !== undefined) code.push(r.prevMaskByte);
+        if (r.transBytes) code.push(...r.transBytes);
+        code.push(...r.bodyBytes);
+      }
+    }
+
+    const patOff = (node: PatNode): number =>
+      pool.patOff(node, (name) => {
+        const idx = pl.embeds.indexOf(name);
+        if (idx < 0) throw new Error(`${pl.spec.name}: missing embed ${name}`);
+        return idx;
+      });
+
+    const guardEntriesKeys: string[] = [];
+    const litGuardsKeys: string[] = [];
+    const singleLitsKeys: string[] = [];
+    const chainsKeys: string[] = [];
+
+    for (let mi = 0; mi < pl.compiledModes.length; mi++) {
+      const cm = pl.compiledModes[mi]!;
+      const geKey = cm.guardEntries.map(([b, c]) => `${b}:${c}`).join(",");
+      const lgKey = cm.litGuards
+        .map((lg) => `${lg.byte}:${pool.maskIdx(lg.mask)}:${lg.chainIdx}:${lg.emit}:${lg.trans.join(".")}`)
+        .join(";");
+      const slKey = cm.singleLits.map((sl) => `${sl.emit}:${sl.trans.join(".")}`).join(";");
+      const chKey = cm.chains.map((ch) => ch.join(".")).join(";");
+
+      let mflags = 0;
+      if (cm.litGuards.length > 0) mflags |= VMModeFlag.HasLitGuard;
+      if (cm.defaultKind !== 0) mflags |= VMModeFlag.HasDefaultKind;
+      if (cm.newlineTrans[0] !== VMTransOp.Stay) {
+        mflags |= VMModeFlag.HasNewlineTrans;
+      }
+      if (cm.defaultTrans[0] !== VMTransOp.Stay) {
+        mflags |= VMModeFlag.HasDefaultTrans;
+      }
+      if (cm.fastIdentIdx >= 0) mflags |= VMModeFlag.HasFastIdent;
+      if (cm.identGuardMask !== undefined) mflags |= VMModeFlag.HasIdentGuard;
+      if (cm.fastQuoted.length > 0) mflags |= VMModeFlag.HasFastQuoted;
+      const hasNumTrans = cm.numTrans[0] !== VMTransOp.Stay;
+      const hasNumSuffix = cm.numSuffix !== undefined;
+      if (hasNumTrans || hasNumSuffix) mflags |= VMModeFlag.HasFastNum;
+
+      code.push(mflags);
+      if (mflags & VMModeFlag.HasDefaultKind) code.push(cm.defaultKind);
+      if (mflags & VMModeFlag.HasNewlineTrans) code.push(...cm.newlineTrans);
+      if (mflags & VMModeFlag.HasDefaultTrans) code.push(...cm.defaultTrans);
+      if (mflags & VMModeFlag.HasFastIdent) {
+        code.push(pl.oldToNew.get(cm.fastIdentIdx)!);
+      }
+
+      // Check whether full guardChain (identGuard + litGuards) matches an earlier mode.
+      let guardInherit = -1;
+      if (mflags & (VMModeFlag.HasIdentGuard | VMModeFlag.HasLitGuard)) {
+        for (let bi = 0; bi < mi && bi < 128; bi++) {
+          if (guardEntriesKeys[bi] === geKey && litGuardsKeys[bi] === lgKey) {
+            guardInherit = bi;
+            break;
+          }
+        }
+      }
+
+      if (mflags & VMModeFlag.HasIdentGuard) {
+        if (guardInherit >= 0) {
+          code.push(pool.maskIdx(cm.identGuardMask!), 0x80 | guardInherit);
+        } else {
+          code.push(pool.maskIdx(cm.identGuardMask!), cm.guardEntries.length);
+          for (const [b, cIdx] of cm.guardEntries) code.push(b, cIdx);
+        }
+      }
+      if (mflags & VMModeFlag.HasLitGuard) {
+        if (guardInherit >= 0) {
+          code.push(0x80 | guardInherit);
+        } else {
+          code.push(cm.litGuards.length);
+          for (const lg of cm.litGuards) {
+            code.push(lg.byte, pool.maskIdx(lg.mask), lg.chainIdx, lg.emit, ...lg.trans);
+          }
+        }
+      }
+      if (mflags & VMModeFlag.HasFastQuoted) {
+        code.push(cm.fastQuoted.length, ...cm.fastQuoted);
+      }
+      if (mflags & VMModeFlag.HasFastNum) {
+        const nflags = (hasNumTrans ? 1 : 0) | (hasNumSuffix ? 2 : 0);
+        code.push(nflags);
+        if (hasNumTrans) code.push(...cm.numTrans);
+        if (hasNumSuffix) {
+          const off = patOff(cm.numSuffix!.node);
+          code.push(pool.maskIdx(cm.numSuffix!.guardMask), off & 0xff, (off >>> 8) & 0xff);
+        }
+      }
+
+      let slInherit = -1;
+      if (cm.singleLits.length > 0) {
+        for (let bi = 0; bi < mi && bi < 128; bi++) {
+          if (singleLitsKeys[bi] === slKey) {
+            slInherit = bi;
+            break;
+          }
+        }
+      }
+      if (slInherit >= 0) {
+        code.push(0x80 | slInherit);
+      } else {
+        code.push(cm.singleLits.length);
+        for (const sl of cm.singleLits) code.push(sl.emit, ...sl.trans);
+      }
+
+      let chInherit = -1;
+      if (cm.chains.length > 0) {
+        for (let bi = 0; bi < mi && bi < 128; bi++) {
+          if (chainsKeys[bi] === chKey) {
+            chInherit = bi;
+            break;
+          }
+        }
+      }
+      if (chInherit >= 0) {
+        code.push(0x80 | chInherit);
+      } else {
+        code.push(cm.chains.length);
+        for (const ch of cm.chains) code.push(ch.length, ...ch);
+      }
+
+      guardEntriesKeys.push(geKey);
+      litGuardsKeys.push(lgKey);
+      singleLitsKeys.push(slKey);
+      chainsKeys.push(chKey);
+
+      const rle = rleEncode256(cm.action);
+      let bestDelta: number[] | null = null;
+      let bestLen = rle.length;
+      for (let bi = 0; bi < mi; bi++) {
+        const baseAct = pl.compiledModes[bi]!.action;
+        let diffCount = 0;
+        for (let b = 0; b < 256; b++) {
+          if (cm.action[b] !== baseAct[b]) diffCount++;
+        }
+        if (diffCount <= 255 && 3 + diffCount * 2 < bestLen) {
+          bestLen = 3 + diffCount * 2;
+          const delta: number[] = [0, bi, diffCount];
+          for (let b = 0; b < 256; b++) {
+            if (cm.action[b] !== baseAct[b]) delta.push(b, cm.action[b]!);
+          }
+          bestDelta = delta;
+        }
+      }
+      code.push(...(bestDelta ?? rle));
+    }
+
+    encoded.push({
+      spec: pl.spec,
+      poolId: pl.poolId,
+      startMode: 0,
+      embeds: pl.embeds,
+      code,
+    });
+  }
+  return encoded;
+}
+
+export function encodeLang(
+  lang: LangSpec,
+  extraEntryModes?: ReadonlySet<string>,
+): EncodedLang & { readonly pool: EncodedPool } {
+  const pool = createPoolBuilder(lang.rustCfg ? lang.name : lang.group, lang.rustCfg);
+  const prepared = prepareLang(lang, pool, extraEntryModes);
+  const [enc] = finalizePool(pool, [prepared]);
+  return {
+    ...enc!,
+    pool: {
+      id: pool.id,
+      rustCfg: pool.rustCfg,
+      strings: pool.strings,
+      masks: pool.masks,
+      patCode: pool.patCode,
+      ruleCode: pool.ruleCode,
+    },
+  };
+}
+
+export function encodeAllLangs(langs: readonly LangSpec[]): EncodedBundle {
   const derivedEntries = new Map<string, Set<string>>();
   for (const lang of langs) {
     if (lang.baseLang && lang.entryMode) {
@@ -716,12 +979,36 @@ export function encodeAllLangs(langs: readonly LangSpec[]): EncodedLang[] {
       set.add(lang.entryMode);
     }
   }
-  const byName = new Map<string, EncodedLang>();
+
+  const poolBuilders = new Map<string, PoolBuilder>();
+  const preparedByPool = new Map<string, PreparedLang[]>();
   for (const lang of langs) {
-    if (!lang.baseLang) {
-      byName.set(lang.name, encodeLang(lang, derivedEntries.get(lang.name)));
+    if (lang.baseLang) continue;
+    const poolId = lang.rustCfg ? lang.name : lang.group;
+    let pool = poolBuilders.get(poolId);
+    if (!pool) {
+      pool = createPoolBuilder(poolId, lang.rustCfg);
+      poolBuilders.set(poolId, pool);
+      preparedByPool.set(poolId, []);
     }
+    preparedByPool.get(poolId)!.push(prepareLang(lang, pool, derivedEntries.get(lang.name)));
   }
+
+  const byName = new Map<string, EncodedLang>();
+  const pools: EncodedPool[] = [];
+  for (const [poolId, pool] of poolBuilders) {
+    const encodedList = finalizePool(pool, preparedByPool.get(poolId)!);
+    for (const enc of encodedList) byName.set(enc.spec.name, enc);
+    pools.push({
+      id: pool.id,
+      rustCfg: pool.rustCfg,
+      strings: pool.strings,
+      masks: pool.masks,
+      patCode: pool.patCode,
+      ruleCode: pool.ruleCode,
+    });
+  }
+
   const result: EncodedLang[] = [];
   for (const lang of langs) {
     if (!lang.baseLang) {
@@ -742,14 +1029,12 @@ export function encodeAllLangs(langs: readonly LangSpec[]): EncodedLang[] {
     }
     result.push({
       spec: lang,
+      poolId: base.poolId,
       baseLang: lang.baseLang,
       startMode,
-      strings: [],
-      masks: [],
       embeds: base.embeds,
-      patCode: [],
       code: [],
     });
   }
-  return result;
+  return { pools, langs: result };
 }

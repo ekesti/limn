@@ -14,15 +14,27 @@ pub const WordTableSpec = struct {
     groups: []const WordGroup = &.{},
 };
 
+pub const PoolSpec = struct {
+    strings: []const []const u8 = &.{},
+    masks: []const []const u8 = &.{},
+    pat_code: []const u8 = &.{},
+    rule_code: []const u8 = &.{},
+};
+
+pub const CompiledPool = struct {
+    strings: []const []const u8,
+    masks: []const BitMask,
+    pat_code: []const u8,
+    rule_code: []const u8,
+};
+
 pub const VMSpec = struct {
     name: []const u8,
     aliases: []const []const u8 = &.{},
     start_mode: u8 = 0,
+    pool: *const CompiledPool,
     tables: []const WordTableSpec = &.{},
-    strings: []const []const u8 = &.{},
-    masks: []const []const u8 = &.{},
     embeds: []const *const fn () *const Grammar = &.{},
-    pat_code: []const u8 = &.{},
     code: []const u8,
 };
 
@@ -32,6 +44,8 @@ pub const op_number: u8 = 2;
 pub const op_quoted: u8 = 3;
 pub const op_comment: u8 = 4;
 pub const op_pat: u8 = 5;
+pub const op_shared_ref: u8 = 6;
+pub const op_shared_ref_trans: u8 = 7;
 
 pub const pat_op_ret: u8 = 0;
 pub const pat_op_lit: u8 = 1;
@@ -52,12 +66,11 @@ pub const pat_op_balanced: u8 = 15;
 pub const pat_op_until: u8 = 16;
 pub const pat_op_scan_fence_close: u8 = 17;
 pub const pat_op_scan_delim_close: u8 = 18;
-pub const pat_op_scan_inline_close: u8 = 19;
-pub const pat_op_scan_line_close: u8 = 20;
-pub const pat_op_scan_indent_block: u8 = 21;
-pub const pat_op_set_limit: u8 = 22;
-pub const pat_op_std_num: u8 = 23;
-pub const pat_op_scan_escape: u8 = 24;
+pub const pat_op_scan_line_close: u8 = 19;
+pub const pat_op_scan_indent_block: u8 = 20;
+pub const pat_op_set_limit: u8 = 21;
+pub const pat_op_std_num: u8 = 22;
+pub const pat_op_scan_escape: u8 = 23;
 
 pub const hdr_at_line_start: u8 = 1 << 0;
 pub const hdr_prev_mask: u8 = 1 << 1;
@@ -130,7 +143,8 @@ pub const act_emit_single_base: u8 = 12;
 pub const act_emit_trans_base: u8 = 29;
 pub const act_direct_base: u8 = 45;
 pub const act_chain_base: u8 = 160;
-pub const max_emit_trans_slots: usize = 16;
+pub const no_mask: u8 = 0xff;
+pub const no_rule: u8 = 0xff;
 
 pub const BitMask = [4]u64;
 pub const empty_mask: BitMask = .{ 0, 0, 0, 0 };
@@ -170,56 +184,77 @@ pub const VMWordCheck = struct {
     consume: bool = false,
     no_space: bool = false,
     skip_table: i8 = -1,
-    guard: BitMask = empty_mask,
+    guard_mask: u8 = no_mask,
     pat_off: u16 = 0,
 };
 
-pub const VMRule = struct {
+pub const RuleRef = struct {
     op: u8 = 0,
+    sub: u8 = 0,
+};
+
+pub const LitRule = struct {
     hdr: u8 = 0,
-    prev_mask: BitMask = empty_mask,
-    trans: VMTrans = .{},
+    prev_mask: u8 = no_mask,
     emit: TokenKind = .plain,
-    sub8: u8 = 0,
+    flags: u8 = 0,
+    next_mask: u8 = no_mask,
+    trans: VMTrans = .{},
     lits: []const []const u8 = &.{},
-    next_mask: BitMask = empty_mask,
-    cont_mask: BitMask = empty_mask,
+};
+
+pub const WordRule = struct {
+    hdr: u8 = 0,
+    prev_mask: u8 = no_mask,
+    flags: u8 = 0,
+    cont_mask: u8 = no_mask,
     table_idx: i8 = -1,
-    word_trans_fold: bool = false,
     fallback_kind: TokenKind = .plain,
-    word_trans: []const VMWordTrans = &.{},
     kind_trans_kind: TokenKind = .plain,
-    kind_trans: VMTrans = .{},
-    checks: [max_word_checks]VMWordCheck = @splat(.{}),
     n_checks: u8 = 0,
+    trans: VMTrans = .{},
+    kind_trans: VMTrans = .{},
+    word_trans_fold: bool = false,
+    wt_first_mask: BitMask = empty_mask,
+    word_trans: []const VMWordTrans = &.{},
+    checks: [max_word_checks]VMWordCheck = @splat(.{}),
+};
+
+pub const NumRule = struct {
+    hdr: u8 = 0,
+    prev_mask: u8 = no_mask,
+    flags: u8 = 0,
+    suffix_mask: u8 = no_mask,
+    trans: VMTrans = .{},
+    suffix_pat: u16 = 0,
+};
+
+pub const QuotedRule = struct {
+    hdr: u8 = 0,
+    prev_mask: u8 = no_mask,
     quote_byte: u8 = 0,
+    emit: TokenKind = .plain,
+    flags: u8 = 0,
+    stop_mask: u8 = 0,
+    trans: VMTrans = .{},
+    prefix: []const u8 = "",
+};
+
+pub const CommentRule = struct {
+    hdr: u8 = 0,
+    prev_mask: u8 = no_mask,
+    flags: u8 = 0,
+    trans: VMTrans = .{},
     open: []const u8 = "",
     close_str: []const u8 = "",
+    lits: []const []const u8 = &.{},
+};
+
+pub const PatRule = struct {
+    hdr: u8 = 0,
+    prev_mask: u8 = no_mask,
+    trans: VMTrans = .{},
     pat_off: u16 = 0,
-};
-
-pub const FastIdentInfo = struct {
-    cont: [256]u8 = @splat(0),
-    table_idx: i8 = -1,
-    call_paren: bool = false,
-    checks: [max_word_checks]VMWordCheck = @splat(.{}),
-    n_checks: u8 = 0,
-    fallback_kind: TokenKind = .plain,
-    wt_first_mask: BitMask = empty_mask,
-    word_trans_fold: bool = false,
-    word_trans: []const VMWordTrans = &.{},
-    kind_trans_kind: TokenKind = .plain,
-    kind_trans: VMTrans = .{},
-    trans: VMTrans = .{},
-};
-
-pub const FastQuotedInfo = struct {
-    stop: [256]u8 = @splat(0),
-    quote_byte: u8 = 0,
-    emit: TokenKind = .plain,
-    esc_mode: u8 = qesc_none,
-    multiline: bool = false,
-    trans: VMTrans = .{},
 };
 
 pub const FastSingleLit = struct {
@@ -228,7 +263,7 @@ pub const FastSingleLit = struct {
 };
 
 pub const FastLitGuard = struct {
-    mask: BitMask = empty_mask,
+    mask_idx: u8 = no_mask,
     chain_idx: u8 = 0,
     emit: TokenKind = .plain,
     trans: VMTrans = .{},
@@ -236,19 +271,19 @@ pub const FastLitGuard = struct {
 
 pub const CompiledMode = struct {
     action: [256]u8 = @splat(0),
-    fast_single: [max_emit_trans_slots]FastSingleLit = @splat(.{}),
     default_kind: TokenKind = .plain,
     newline_tr: VMTrans = .{},
     default_tr: VMTrans = .{},
     num_trans: VMTrans = .{},
-    num_suffix_mask: ?u8 = null,
+    num_suffix_mask: u8 = no_mask,
     num_suffix_pat: u16 = 0,
-    ident_guard_mask: BitMask = empty_mask,
+    fast_ident_idx: u8 = no_rule,
+    fast_quoted_idx: [2]u8 = .{ no_rule, no_rule },
+    ident_guard_mask: u8 = no_mask,
+    fast_single: []const FastSingleLit = &.{},
     chains: []const []const u8 = &.{},
     lit_guards: []const FastLitGuard = &.{},
-    guard_chain: [256]u8 = @splat(0),
-    fast_ident: FastIdentInfo = .{},
-    fast_quoted: [2]FastQuotedInfo = .{ .{}, .{} },
+    guard_chain: []const u8 = &.{},
 };
 
 pub const CompiledVM = struct {
@@ -256,7 +291,13 @@ pub const CompiledVM = struct {
     strings: []const []const u8,
     masks: []const BitMask,
     pat_code: []const u8,
-    rules: []const VMRule,
+    rule_refs: []const RuleRef,
+    lits: []const LitRule,
+    words: []const WordRule,
+    nums: []const NumRule,
+    quoted: []const QuotedRule,
+    comments: []const CommentRule,
+    pats: []const PatRule,
     modes: []const CompiledMode,
     embeds: []const *const fn () *const Grammar,
     start_mode: u8 = 0,

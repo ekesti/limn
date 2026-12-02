@@ -12,27 +12,45 @@ import {
   QF_MULTILINE,
   QF_PREFIX_FOLD,
   QF_TRIPLE,
-  type VMRule,
+  type QuotedRule,
 } from "./format.js";
 
-export function execQuoted(src: string, pos: number, r: VMRule, e: Emitter): boolean {
+export const QUOTE_CLASS = /* @__PURE__ */ (() => {
+  const t = new Uint8Array(256);
+  t[10] = 1 << 0;
+  t[92] = 1 << 1;
+  t[34] = 1 << 2;
+  t[39] = 1 << 3;
+  t[96] = 1 << 4;
+  return t;
+})();
+
+export function quoteStopMask(q: number, multiline: boolean): number {
+  const base = (1 << 1) | (multiline ? 0 : 1 << 0);
+  if (q === 34) return base | (1 << 2);
+  if (q === 39) return base | (1 << 3);
+  if (q === 96) return base | (1 << 4);
+  return 0;
+}
+
+export function execQuoted(src: string, pos: number, r: QuotedRule, e: Emitter): boolean {
   const n = src.length;
-  const sub = r.sub8;
+  const flags = r.flags;
   const q = r.quoteByte;
   let bodyPos = pos + 1;
-  if (sub & QF_HAS_PREFIX) {
-    if (sub & QF_PREFIX_FOLD ? !matchPrefixFold(src, pos, r.open) : !src.startsWith(r.open, pos)) {
+  if (flags & QF_HAS_PREFIX) {
+    if (flags & QF_PREFIX_FOLD ? !matchPrefixFold(src, pos, r.prefix) : !src.startsWith(r.prefix, pos)) {
       return false;
     }
-    const qPos = pos + r.open.length;
+    const qPos = pos + r.prefix.length;
     if (qPos >= n || src.charCodeAt(qPos) !== q) return false;
     bodyPos = qPos + 1;
   }
 
-  const escMode = sub & QF_ESC_MASK;
-  const multiline = (sub & QF_MULTILINE) !== 0;
+  const escMode = flags & QF_ESC_MASK;
+  const multiline = (flags & QF_MULTILINE) !== 0;
 
-  if (sub & QF_TRIPLE) {
+  if (flags & QF_TRIPLE) {
     if (bodyPos + 1 >= n || src.charCodeAt(bodyPos) !== q || src.charCodeAt(bodyPos + 1) !== q) {
       return false;
     }
@@ -56,10 +74,16 @@ export function execQuoted(src: string, pos: number, r: VMRule, e: Emitter): boo
     return true;
   }
 
-  execRes.end =
-    escMode === QESC_BACKSLASH
-      ? scanQuotedEscTail(src, pos, bodyPos, q, multiline, r.emit, e)
-      : scanQuotedSkip(src, pos, bodyPos, q, multiline, r.emit, e);
+  execRes.end = scanQuotedBackslash(
+    src,
+    pos,
+    bodyPos,
+    q,
+    multiline,
+    escMode === QESC_BACKSLASH,
+    r.emit,
+    e,
+  );
   execRes.tr = r.trans;
   return true;
 }
@@ -114,18 +138,19 @@ export function scanRawQuoted(src: string, bodyPos: number, q: number, multiline
   return src.length;
 }
 
-export function scanQuotedEscTail(
+export function scanQuotedBackslash(
   src: string,
   start: number,
-  escPos: number,
+  scanStart: number,
   q: number,
   multiline: boolean,
+  emitEsc: boolean,
   kind: TokenKind,
   e: Emitter,
 ): number {
   const n = src.length;
   let segStart = start;
-  let j = escPos;
+  let j = scanStart;
   while (j < n) {
     const c = src.charCodeAt(j);
     if (c === q) {
@@ -137,45 +162,21 @@ export function scanQuotedEscTail(
       return j;
     }
     if (c === 92 && j + 1 < n) {
-      if (j > segStart) e.emit(segStart, j, kind);
-      const escEnd = scanEscape(src, j);
-      e.emit(j, escEnd, TokenKind.Escape);
-      j = escEnd;
-      segStart = j;
+      if (emitEsc) {
+        if (j > segStart) e.emit(segStart, j, kind);
+        const escEnd = scanEscape(src, j);
+        e.emit(j, escEnd, TokenKind.Escape);
+        j = escEnd;
+        segStart = j;
+        continue;
+      }
+      j += 2;
       continue;
     }
     j++;
   }
   if (n > segStart) e.emit(segStart, n, kind);
   return n;
-}
-
-export function scanQuotedSkip(
-  src: string,
-  pos: number,
-  scanStart: number,
-  q: number,
-  multiline: boolean,
-  emit: TokenKind,
-  e: Emitter,
-): number {
-  const n = src.length;
-  let i = scanStart;
-  while (i < n) {
-    const c = src.charCodeAt(i);
-    if (c === q) {
-      i++;
-      break;
-    }
-    if (c === 10 && !multiline) break;
-    if (c === 92 && i + 1 < n) {
-      i += 2;
-      continue;
-    }
-    i++;
-  }
-  e.emit(pos, i, emit);
-  return i;
 }
 
 function scanTripleQuoted(

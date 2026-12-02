@@ -6,13 +6,12 @@ const quoted = @import("quoted.zig");
 
 const execPatMatchEnd = pat.execPatMatchEnd;
 const execRule = exec.execRule;
-const matchWordChecks = exec.matchWordChecks;
+const execWord = exec.execWord;
+const quote_class = quoted.quote_class;
 const scanRawQuoted = quoted.scanRawQuoted;
-const scanQuotedEscTail = quoted.scanQuotedEscTail;
-const scanQuotedSkip = quoted.scanQuotedSkip;
+const scanQuotedBackslash = quoted.scanQuotedBackslash;
 const CompiledVM = fmt.CompiledVM;
 const Emitter = fmt.Emitter;
-const TokenKind = fmt.TokenKind;
 const VMTrans = fmt.VMTrans;
 const act_chain_base = fmt.act_chain_base;
 const act_default_run = fmt.act_default_run;
@@ -32,9 +31,11 @@ const act_skip_ws = fmt.act_skip_ws;
 const act_skip_ws_nl = fmt.act_skip_ws_nl;
 const hasBit = fmt.hasBit;
 const lookupWordTrans = fmt.lookupWordTrans;
-const wtTag = fmt.wtTag;
+const no_mask = fmt.no_mask;
 const qesc_backslash = fmt.qesc_backslash;
 const qesc_none = fmt.qesc_none;
+const qf_esc_mask = fmt.qf_esc_mask;
+const qf_multiline = fmt.qf_multiline;
 const skipHSpace = fmt.skipHSpace;
 const tr_pop = fmt.tr_pop;
 const tr_pop_reconsume = fmt.tr_pop_reconsume;
@@ -43,9 +44,8 @@ const tr_reset = fmt.tr_reset;
 const tr_set = fmt.tr_set;
 const tr_set_reconsume = fmt.tr_set_reconsume;
 const tr_stay = fmt.tr_stay;
-const wc_before_table = fmt.wc_before_table;
-const wc_on_fallback = fmt.wc_on_fallback;
-const wc_on_table_hit = fmt.wc_on_table_hit;
+const wf_call_paren = fmt.wf_call_paren;
+const wtTag = fmt.wtTag;
 
 inline fn applyTrans(mode: u8, stack: *[64]u8, sp: *usize, tr: VMTrans) u8 {
     return switch (tr.op) {
@@ -148,18 +148,19 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
             },
 
             act_ident_simple => {
-                const fi = &m.fast_ident;
+                const wr = &cm.words[m.fast_ident_idx];
+                const cont = cm.masks[wr.cont_mask];
                 var end = i + 1;
-                while (end < n and fi.cont[src[end]] != 0) end += 1;
-                if (fi.table_idx >= 0) {
+                while (end < n and hasBit(cont, src[end])) end += 1;
+                if (wr.table_idx >= 0) {
                     const w = src[i..end];
-                    const k = cm.tables[@intCast(fi.table_idx)].lookup(w);
+                    const k = cm.tables[@intCast(wr.table_idx)].lookup(w);
                     if (k != .plain) {
                         e.emit(i, end, k);
                         i = end;
                         line_start = false;
-                        if (fi.word_trans.len > 0 and hasBit(fi.wt_first_mask, wtTag(b, src[end - 1], w.len, fi.word_trans_fold))) {
-                            if (lookupWordTrans(w, fi.word_trans, fi.word_trans_fold)) |wt| {
+                        if (wr.word_trans.len > 0 and hasBit(wr.wt_first_mask, wtTag(b, src[end - 1], w.len, wr.word_trans_fold))) {
+                            if (lookupWordTrans(w, wr.word_trans, wr.word_trans_fold)) |wt| {
                                 mode = applyTrans(mode, &stack, &sp, wt.trans);
                                 m = &cm.modes[mode];
                             }
@@ -167,7 +168,7 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
                         continue;
                     }
                 }
-                if (fi.call_paren) {
+                if ((wr.flags & wf_call_paren) != 0) {
                     const p = skipHSpace(src, end);
                     if (p < n and src[p] == '(') e.emit(i, end, .func);
                 }
@@ -177,10 +178,10 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
             },
 
             act_ident_guard, act_ident_fast => {
-                if (act == act_ident_guard and i + 1 < n and hasBit(m.ident_guard_mask, src[i + 1])) {
+                if (act == act_ident_guard and i + 1 < n and hasBit(cm.masks[m.ident_guard_mask], src[i + 1])) {
                     var matched = false;
                     for (m.chains[m.guard_chain[b]]) |r_idx| {
-                        if (execRule(src, i, line_start, &cm.rules[r_idx], cm, e)) |res| {
+                        if (execRule(src, i, line_start, r_idx, cm, e)) |res| {
                             i = res.end;
                             line_start = res.end > 0 and src[res.end - 1] == '\n';
                             if (res.tr.op != tr_stay) {
@@ -193,77 +194,22 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
                     }
                     if (matched) continue;
                 }
-                const fi = &m.fast_ident;
-                var end = i + 1;
-                while (end < n and fi.cont[src[end]] != 0) end += 1;
-
-                const w = src[i..end];
-                var next_tr = fi.trans;
-                var kind: TokenKind = .plain;
-                var resolved = false;
-                const checks = fi.checks[0..fi.n_checks];
-                if (checks.len > 0) {
-                    if (matchWordChecks(src, w, end, checks, wc_before_table, cm)) |ck| {
-                        end = ck.end;
-                        kind = ck.kind;
-                        resolved = true;
+                if (execWord(src, i, &cm.words[m.fast_ident_idx], cm, e)) |res| {
+                    i = res.end;
+                    line_start = false;
+                    if (res.tr.op != tr_stay) {
+                        mode = applyTrans(mode, &stack, &sp, res.tr);
+                        m = &cm.modes[mode];
                     }
-                }
-                if (!resolved and fi.table_idx >= 0) {
-                    const k = cm.tables[@intCast(fi.table_idx)].lookup(w);
-                    if (k != .plain) {
-                        var demoted = false;
-                        if (checks.len > 0) {
-                            if (matchWordChecks(src, w, end, checks, wc_on_table_hit, cm)) |ck| {
-                                end = ck.end;
-                                if (ck.kind != .plain) {
-                                    kind = ck.kind;
-                                    resolved = true;
-                                } else {
-                                    demoted = true;
-                                }
-                            }
-                        }
-                        if (!resolved and !demoted) {
-                            kind = k;
-                            if (k == fi.kind_trans_kind and fi.kind_trans.op != tr_stay) next_tr = fi.kind_trans;
-                            if (fi.word_trans.len > 0 and hasBit(fi.wt_first_mask, wtTag(b, src[end - 1], w.len, fi.word_trans_fold))) {
-                                if (lookupWordTrans(w, fi.word_trans, fi.word_trans_fold)) |wt| next_tr = wt.trans;
-                            }
-                            resolved = true;
-                        }
-                    }
-                }
-                if (!resolved) {
-                    if (checks.len > 0) {
-                        if (matchWordChecks(src, w, end, checks, wc_on_fallback, cm)) |ck| {
-                            end = ck.end;
-                            kind = ck.kind;
-                        }
-                    }
-                    if (kind == .plain and fi.call_paren) {
-                        const p = skipHSpace(src, end);
-                        if (p < n and src[p] == '(') kind = .func;
-                    }
-                    if (kind == .plain) kind = fi.fallback_kind;
-                }
-                if (kind != .plain) e.emit(i, end, kind);
-                i = end;
-                line_start = false;
-                if (next_tr.op != tr_stay) {
-                    mode = applyTrans(mode, &stack, &sp, next_tr);
-                    m = &cm.modes[mode];
                 }
                 continue;
             },
 
             act_number_fast => {
                 var end = cursor.scanNumber(src, i);
-                if (m.num_suffix_mask) |mask_idx| {
-                    if (end < n and hasBit(cm.masks[mask_idx], src[end])) {
-                        if (execPatMatchEnd(src, end, cm, m.num_suffix_pat)) |pat_end| {
-                            end = pat_end;
-                        }
+                if (m.num_suffix_mask != no_mask and end < n and hasBit(cm.masks[m.num_suffix_mask], src[end])) {
+                    if (execPatMatchEnd(src, end, cm, m.num_suffix_pat)) |pat_end| {
+                        end = pat_end;
                     }
                 }
                 e.emit(i, end, .number);
@@ -277,21 +223,26 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
             },
 
             act_quoted_fast0, act_quoted_fast1 => {
-                const fq = &m.fast_quoted[act - act_quoted_fast0];
-                const end = if (fq.esc_mode == qesc_none) blk: {
-                    const fe = scanRawQuoted(src, i + 1, fq.quote_byte, fq.multiline);
+                const fq = &cm.quoted[m.fast_quoted_idx[act - act_quoted_fast0]];
+                const esc_mode = fq.flags & qf_esc_mask;
+                const multiline = (fq.flags & qf_multiline) != 0;
+                const end = if (esc_mode == qesc_none) blk: {
+                    const fe = scanRawQuoted(src, i + 1, fq.quote_byte, multiline);
                     e.emit(i, fe, fq.emit);
                     break :blk fe;
                 } else blk: {
                     const q = fq.quote_byte;
-                    const stop = &fq.stop;
                     var j = i + 1;
-                    while (j < n and stop[src[j]] == 0) j += 1;
+                    if (fq.stop_mask != 0) {
+                        const mask = fq.stop_mask;
+                        while (j < n and (quote_class[src[j]] & mask) == 0) j += 1;
+                    } else if (multiline) {
+                        while (j < n and src[j] != q and src[j] != '\\') j += 1;
+                    } else {
+                        while (j < n and src[j] != q and src[j] != '\\' and src[j] != '\n') j += 1;
+                    }
                     if (j < n and src[j] == '\\') {
-                        if (fq.esc_mode == qesc_backslash) {
-                            break :blk scanQuotedEscTail(src, i, j, q, fq.multiline, fq.emit, e);
-                        }
-                        break :blk scanQuotedSkip(src, i, j, q, fq.multiline, fq.emit, e);
+                        break :blk scanQuotedBackslash(src, i, j, q, multiline, esc_mode == qesc_backslash, fq.emit, e);
                     }
                     const fe = if (j < n and src[j] == q) j + 1 else j;
                     e.emit(i, fe, fq.emit);
@@ -308,10 +259,10 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
 
             act_lit_guard => {
                 const lg = m.lit_guards[m.guard_chain[b]];
-                if (i + 1 < n and hasBit(lg.mask, src[i + 1])) {
+                if (i + 1 < n and hasBit(cm.masks[lg.mask_idx], src[i + 1])) {
                     var matched = false;
                     for (m.chains[lg.chain_idx]) |r_idx| {
-                        if (execRule(src, i, line_start, &cm.rules[r_idx], cm, e)) |res| {
+                        if (execRule(src, i, line_start, r_idx, cm, e)) |res| {
                             if (res.end > i) {
                                 i = res.end;
                                 line_start = src[res.end - 1] == '\n';
@@ -362,7 +313,7 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
 
         var matched = false;
         if (act < act_chain_base) {
-            if (execRule(src, i, line_start, &cm.rules[act - act_direct_base], cm, e)) |res| {
+            if (execRule(src, i, line_start, act - act_direct_base, cm, e)) |res| {
                 if (res.end > i) {
                     i = res.end;
                     line_start = src[res.end - 1] == '\n';
@@ -375,7 +326,7 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
             }
         } else {
             for (m.chains[act - act_chain_base]) |r_idx| {
-                if (execRule(src, i, line_start, &cm.rules[r_idx], cm, e)) |res| {
+                if (execRule(src, i, line_start, r_idx, cm, e)) |res| {
                     if (res.end > i) {
                         i = res.end;
                         line_start = src[res.end - 1] == '\n';

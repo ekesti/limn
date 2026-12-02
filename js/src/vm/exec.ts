@@ -38,6 +38,8 @@ import {
   WC_ON_TABLE_HIT,
   WF_CALL_PAREN,
   WF_REQUIRE_TABLE_HIT,
+  type WordRule,
+  wtTag,
 } from "./format.js";
 import { execPatMatchEnd, runPat } from "./pat.js";
 import { execQuoted } from "./quoted.js";
@@ -81,6 +83,91 @@ export function matchWordChecks(
   return -1;
 }
 
+export function execWord(
+  src: string,
+  pos: number,
+  r: WordRule,
+  cm: CompiledVM,
+  e: Emitter,
+): boolean {
+  const n = src.length;
+  const flags = r.flags;
+  let end = pos + 1;
+  const cont = r.contMask;
+  while (end < n) {
+    const c = src.charCodeAt(end);
+    if (cont[c < 0x80 ? c : 0x80]! === 0) break;
+    end++;
+  }
+
+  let tr = r.trans;
+  if (r.checks.length > 0) {
+    const ck = matchWordChecks(src, pos, end, r.checks, WC_BEFORE_TABLE, cm);
+    if (ck >= 0) {
+      end = wordCheckRes.end;
+      if (ck !== TokenKind.Plain) e.emit(pos, end, ck as TokenKind);
+      execRes.end = end;
+      execRes.tr = tr;
+      return true;
+    }
+  }
+
+  let demoted = false;
+  if (r.tableIdx >= 0) {
+    const k = cm.tables[r.tableIdx]!.lookupSpan(src, pos, end);
+    if (k !== TokenKind.Plain) {
+      if (r.checks.length > 0) {
+        const ck = matchWordChecks(src, pos, end, r.checks, WC_ON_TABLE_HIT, cm);
+        if (ck >= 0) {
+          end = wordCheckRes.end;
+          if (ck !== TokenKind.Plain) {
+            e.emit(pos, end, ck as TokenKind);
+            execRes.end = end;
+            execRes.tr = tr;
+            return true;
+          }
+          demoted = true;
+        }
+      }
+      if (!demoted) {
+        if (k === r.kindTransKind && r.kindTrans.op !== TR_STAY) tr = r.kindTrans;
+        if (
+          r.wordTrans.length > 0 &&
+          r.wtFirstMask[
+            wtTag(src.charCodeAt(pos) & 0xff, src.charCodeAt(end - 1) & 0xff, end - pos, r.wordTransFold)
+          ]! !== 0
+        ) {
+          const wt = lookupWordTransSpan(src, pos, end, r.wordTrans, r.wordTransFold);
+          if (wt !== undefined) tr = wt.trans;
+        }
+        e.emit(pos, end, k);
+        execRes.end = end;
+        execRes.tr = tr;
+        return true;
+      }
+    }
+  }
+
+  if (flags & WF_REQUIRE_TABLE_HIT) return false;
+
+  let kind: TokenKind = TokenKind.Plain;
+  if (r.checks.length > 0) {
+    const ck = matchWordChecks(src, pos, end, r.checks, WC_ON_FALLBACK, cm);
+    if (ck >= 0) {
+      end = wordCheckRes.end;
+      kind = ck as TokenKind;
+    }
+  }
+  if (kind === TokenKind.Plain && flags & WF_CALL_PAREN && hasCallParen(src, end)) {
+    kind = TokenKind.Func;
+  }
+  if (kind === TokenKind.Plain) kind = r.fallbackKind;
+  if (kind !== TokenKind.Plain) e.emit(pos, end, kind);
+  execRes.end = end;
+  execRes.tr = tr;
+  return true;
+}
+
 export function execRule(
   src: string,
   pos: number,
@@ -99,9 +186,9 @@ export function execRule(
 
   switch (r.op) {
     case OP_LIT: {
-      const fold = (r.sub8 & LF_CASE_INSENSITIVE) !== 0;
-      const reqSpace = (r.sub8 & LF_REQUIRE_SPACE_AFTER) !== 0;
-      const hasNext = (r.sub8 & LF_HAS_NEXT_MASK) !== 0;
+      const fold = (r.flags & LF_CASE_INSENSITIVE) !== 0;
+      const reqSpace = (r.flags & LF_REQUIRE_SPACE_AFTER) !== 0;
+      const hasNext = (r.flags & LF_HAS_NEXT_MASK) !== 0;
       for (let i = 0; i < r.lits.length; i++) {
         const lit = r.lits[i]!;
         const ok = fold
@@ -119,82 +206,16 @@ export function execRule(
       return false;
     }
 
-    case OP_WORD: {
-      const sub = r.sub8;
-      let end = pos + 1;
-      const cont = r.contMask;
-      while (end < n && hasMask(cont, src.charCodeAt(end))) end++;
-
-      let tr = r.trans;
-      if (r.checks.length > 0) {
-        const ck = matchWordChecks(src, pos, end, r.checks, WC_BEFORE_TABLE, cm);
-        if (ck >= 0) {
-          end = wordCheckRes.end;
-          if (ck !== TokenKind.Plain) e.emit(pos, end, ck as TokenKind);
-          execRes.end = end;
-          execRes.tr = tr;
-          return true;
-        }
-      }
-
-      let demoted = false;
-      if (r.tableIdx >= 0) {
-        const k = cm.tables[r.tableIdx]!.lookupSpan(src, pos, end);
-        if (k !== TokenKind.Plain) {
-          if (r.checks.length > 0) {
-            const ck = matchWordChecks(src, pos, end, r.checks, WC_ON_TABLE_HIT, cm);
-            if (ck >= 0) {
-              end = wordCheckRes.end;
-              if (ck !== TokenKind.Plain) {
-                e.emit(pos, end, ck as TokenKind);
-                execRes.end = end;
-                execRes.tr = tr;
-                return true;
-              }
-              demoted = true;
-            }
-          }
-          if (!demoted) {
-            if (k === r.kindTransKind && r.kindTrans.op !== TR_STAY) tr = r.kindTrans;
-            if (r.wordTrans.length > 0) {
-              const wt = lookupWordTransSpan(src, pos, end, r.wordTrans, r.wordTransFold);
-              if (wt !== undefined) tr = wt.trans;
-            }
-            e.emit(pos, end, k);
-            execRes.end = end;
-            execRes.tr = tr;
-            return true;
-          }
-        }
-      }
-
-      if (sub & WF_REQUIRE_TABLE_HIT) return false;
-
-      let kind: TokenKind = TokenKind.Plain;
-      if (r.checks.length > 0) {
-        const ck = matchWordChecks(src, pos, end, r.checks, WC_ON_FALLBACK, cm);
-        if (ck >= 0) {
-          end = wordCheckRes.end;
-          kind = ck as TokenKind;
-        }
-      }
-      if (kind === TokenKind.Plain && sub & WF_CALL_PAREN && hasCallParen(src, end)) {
-        kind = TokenKind.Func;
-      }
-      if (kind === TokenKind.Plain) kind = r.fallbackKind;
-      if (kind !== TokenKind.Plain) e.emit(pos, end, kind);
-      execRes.end = end;
-      execRes.tr = tr;
-      return true;
-    }
+    case OP_WORD:
+      return execWord(src, pos, r, cm, e);
 
     case OP_NUMBER: {
-      if (r.sub8 & NF_DOT_LEADING && (pos + 1 >= n || !isDigit(src.charCodeAt(pos + 1)))) {
+      if (r.flags & NF_DOT_LEADING && (pos + 1 >= n || !isDigit(src.charCodeAt(pos + 1)))) {
         return false;
       }
       let end = scanNumber(src, pos);
-      if (r.sub8 & NF_HAS_SUFFIX && end < n && hasMask(r.nextMask, src.charCodeAt(end))) {
-        const patEnd = execPatMatchEnd(src, end, cm, r.patOff);
+      if (r.flags & NF_HAS_SUFFIX && end < n && hasMask(r.suffixMask, src.charCodeAt(end))) {
+        const patEnd = execPatMatchEnd(src, end, cm, r.suffixPat);
         if (patEnd >= 0) end = patEnd;
       }
       e.emit(pos, end, TokenKind.Number);
@@ -207,10 +228,10 @@ export function execRule(
       return execQuoted(src, pos, r, e);
 
     case OP_COMMENT: {
-      if (r.sub8 & CF_BLOCK) {
+      if (r.flags & CF_BLOCK) {
         if (!src.startsWith(r.open, pos)) return false;
         let end: number;
-        if (r.sub8 & CF_NESTED) {
+        if (r.flags & CF_NESTED) {
           end = scanNestedComment(src, pos + r.open.length, r.open, r.closeStr);
         } else {
           const idx = src.indexOf(r.closeStr, pos + r.open.length);

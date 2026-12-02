@@ -32,26 +32,47 @@ type WordTableSpec struct {
 	Groups   []WordGroupSpec
 }
 
+// Pool holds group-shared flat string, mask, pattern, and rule bytecode pools.
+type Pool struct {
+	Strings  []string
+	Masks    []string
+	PatCode  []byte
+	RuleCode []byte
+
+	once  sync.Once
+	masks []bitMask
+}
+
+func (p *Pool) compiledMasks() []bitMask {
+	p.once.Do(func() {
+		p.masks = make([]bitMask, len(p.Masks))
+		for i, ms := range p.Masks {
+			p.masks[i] = makeBitMask(ms)
+		}
+	})
+	return p.masks
+}
+
 // Spec holds precompiled bytecode and pools for a VM-driven language grammar.
 type Spec struct {
 	Name      string
 	Aliases   []string
 	StartMode uint8
+	Pool      *Pool
 	Tables    []WordTableSpec
-	Strings   []string
-	Masks     []string
 	Embeds    []func() *limn.Grammar
-	PatCode   []byte
 	Code      []byte
 }
 
 const (
-	opLit     uint8 = 0
-	opWord    uint8 = 1
-	opNumber  uint8 = 2
-	opQuoted  uint8 = 3
-	opComment uint8 = 4
-	opPat     uint8 = 5
+	opLit            uint8 = 0
+	opWord           uint8 = 1
+	opNumber         uint8 = 2
+	opQuoted         uint8 = 3
+	opComment        uint8 = 4
+	opPat            uint8 = 5
+	opSharedRef      uint8 = 6
+	opSharedRefTrans uint8 = 7
 )
 
 const (
@@ -74,12 +95,11 @@ const (
 	patOpUntil           uint8 = 16
 	patOpScanFenceClose  uint8 = 17
 	patOpScanDelimClose  uint8 = 18
-	patOpScanInlineClose uint8 = 19
-	patOpScanLineClose   uint8 = 20
-	patOpScanIndentBlock uint8 = 21
-	patOpSetLimit        uint8 = 22
-	patOpStdNum          uint8 = 23
-	patOpScanEscape      uint8 = 24
+	patOpScanLineClose   uint8 = 19
+	patOpScanIndentBlock uint8 = 20
+	patOpSetLimit        uint8 = 21
+	patOpStdNum          uint8 = 22
+	patOpScanEscape      uint8 = 23
 )
 
 const (
@@ -172,8 +192,9 @@ const (
 	actEmitTransBase  uint8 = 29
 	actDirectBase     uint8 = 45
 	actChainBase      uint8 = 160
-	maxEmitTransSlots       = 16
 	maxWordChecks           = 3
+	noMask            uint8 = 0xff
+	noRule            uint8 = 0xff
 )
 
 type bitMask [4]uint64
@@ -210,56 +231,77 @@ type vmWordCheck struct {
 	consume   bool
 	noSpace   bool
 	skipTable int8
-	guard     bitMask
+	guardMask uint8
 	patOff    uint16
 }
 
-type vmRule struct {
-	op            uint8
+type ruleRef struct {
+	op  uint8
+	sub uint8
+}
+
+type litRule struct {
+	hdr      uint8
+	prevMask uint8
+	emit     limn.TokenKind
+	flags    uint8
+	nextMask uint8
+	trans    vmTrans
+	lits     []string
+}
+
+type wordRule struct {
 	hdr           uint8
-	prevMask      bitMask
-	trans         vmTrans
-	emit          limn.TokenKind
-	sub8          uint8
-	lits          []string
-	nextMask      bitMask
-	contMask      bitMask
+	prevMask      uint8
+	flags         uint8
+	contMask      uint8
 	tableIdx      int8
-	wordTransFold bool
 	fallbackKind  limn.TokenKind
-	wordTrans     []vmWordTrans
 	kindTransKind limn.TokenKind
-	kindTrans     vmTrans
 	nChecks       uint8
-	checks        [maxWordChecks]vmWordCheck
-	quoteByte     byte
-	open          string
-	closeStr      string
-	patOff        uint16
-}
-
-type fastIdentInfo struct {
-	cont          [256]uint8
-	tableIdx      int8
-	callParen     bool
-	nChecks           uint8
-	checks            [maxWordChecks]vmWordCheck
-	fallbackKind      limn.TokenKind
-	wtFirstMask   bitMask
-	wordTransFold bool
-	wordTrans     []vmWordTrans
-	kindTransKind limn.TokenKind
-	kindTrans     vmTrans
 	trans         vmTrans
+	kindTrans     vmTrans
+	wordTransFold bool
+	wtFirstMask   bitMask
+	wordTrans     []vmWordTrans
+	checks        [maxWordChecks]vmWordCheck
 }
 
-type fastQuotedInfo struct {
-	stop      [256]uint8
+type numRule struct {
+	hdr        uint8
+	prevMask   uint8
+	flags      uint8
+	suffixMask uint8
+	trans      vmTrans
+	suffixPat  uint16
+}
+
+type quotedRule struct {
+	hdr       uint8
+	prevMask  uint8
 	quoteByte byte
 	emit      limn.TokenKind
-	escMode   uint8
-	multiline bool
+	flags     uint8
+	stopMask  uint8
 	trans     vmTrans
+	prefix    string
+}
+
+type commentRule struct {
+	hdr      uint8
+	prevMask uint8
+	flags    uint8
+	trans    vmTrans
+	open     string
+	closeStr string
+	lits     []string
+}
+
+type patRule struct {
+	hdr      uint8
+	prevMask uint8
+	trans    vmTrans
+	patOff   uint16
 }
 
 type fastSingleLit struct {
@@ -268,7 +310,7 @@ type fastSingleLit struct {
 }
 
 type fastLitGuard struct {
-	mask     bitMask
+	maskIdx  uint8
 	chainIdx uint8
 	emit     limn.TokenKind
 	trans    vmTrans
@@ -276,19 +318,19 @@ type fastLitGuard struct {
 
 type compiledMode struct {
 	action         [256]uint8
-	fastSingle     [maxEmitTransSlots]fastSingleLit
 	defaultKind    limn.TokenKind
 	newlineTr      vmTrans
 	defaultTr      vmTrans
 	numTrans       vmTrans
-	numSuffixMask  int16
+	numSuffixMask  uint8
 	numSuffixPat   uint16
-	identGuardMask bitMask
+	fastIdentIdx   uint8
+	fastQuotedIdx  [2]uint8
+	identGuardMask uint8
+	fastSingle     []fastSingleLit
 	chains         [][]uint8
 	litGuards      []fastLitGuard
-	guardChain     [256]uint8
-	fastIdent      fastIdentInfo
-	fastQuoted     [2]fastQuotedInfo
+	guardChain     []uint8
 }
 
 type compiledVM struct {
@@ -296,7 +338,13 @@ type compiledVM struct {
 	strings   []string
 	masks     []bitMask
 	patCode   []byte
-	rules     []vmRule
+	ruleRefs  []ruleRef
+	lits      []litRule
+	words     []wordRule
+	nums      []numRule
+	quoted    []quotedRule
+	comments  []commentRule
+	pats      []patRule
 	modes     []compiledMode
 	embeds    []func() *limn.Grammar
 	startMode uint8

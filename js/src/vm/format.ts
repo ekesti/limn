@@ -19,16 +19,31 @@ export interface VMWordTableSpec {
   readonly groups: ReadonlyArray<{ readonly kind: number; readonly words: string }>;
 }
 
+/** Group-shared precompiled pool specification. */
+export interface VMPoolSpec {
+  readonly strings?: readonly string[];
+  readonly masks?: readonly string[];
+  readonly patCode?: string;
+  readonly ruleCode?: string;
+}
+
+/** Decoded group-shared pool cached once per language group. */
+export interface CompiledPool {
+  readonly strings: readonly string[];
+  readonly stringsLower: readonly string[];
+  readonly masks: readonly Uint8Array[];
+  readonly patCode: Uint8Array;
+  readonly ruleCode: Uint8Array;
+}
+
 /** Precompiled bytecode and pool specification for a VM-driven language grammar. */
 export interface VMSpec {
   readonly name: string;
   readonly aliases?: readonly string[];
   readonly startMode?: number;
+  readonly pool: () => CompiledPool;
   readonly tables?: readonly VMWordTableSpec[];
-  readonly strings?: readonly string[];
-  readonly masks?: readonly string[];
   readonly embeds?: ReadonlyArray<() => Grammar>;
-  readonly patCode?: string;
   readonly code: string;
 }
 
@@ -38,6 +53,8 @@ export const OP_NUMBER = 2;
 export const OP_QUOTED = 3;
 export const OP_COMMENT = 4;
 export const OP_PAT = 5;
+export const OP_SHARED_REF = 6;
+export const OP_SHARED_REF_TRANS = 7;
 
 export const PAT_OP_RET = 0;
 export const PAT_OP_LIT = 1;
@@ -58,12 +75,11 @@ export const PAT_OP_BALANCED = 15;
 export const PAT_OP_UNTIL = 16;
 export const PAT_OP_SCAN_FENCE_CLOSE = 17;
 export const PAT_OP_SCAN_DELIM_CLOSE = 18;
-export const PAT_OP_SCAN_INLINE_CLOSE = 19;
-export const PAT_OP_SCAN_LINE_CLOSE = 20;
-export const PAT_OP_SCAN_INDENT_BLOCK = 21;
-export const PAT_OP_SET_LIMIT = 22;
-export const PAT_OP_STD_NUM = 23;
-export const PAT_OP_SCAN_ESCAPE = 24;
+export const PAT_OP_SCAN_LINE_CLOSE = 19;
+export const PAT_OP_SCAN_INDENT_BLOCK = 20;
+export const PAT_OP_SET_LIMIT = 21;
+export const PAT_OP_STD_NUM = 22;
+export const PAT_OP_SCAN_ESCAPE = 23;
 
 export const HDR_AT_LINE_START = 1 << 0;
 export const HDR_PREV_MASK = 1 << 1;
@@ -176,75 +192,77 @@ export interface VMWordCheck {
   readonly patOff: number;
 }
 
-export interface VMRule {
-  readonly op: number;
+export interface LitRule {
+  readonly op: typeof OP_LIT;
   readonly hdr: number;
   readonly prevMask: Uint8Array;
   readonly trans: VMTrans;
   readonly emit: TokenKind;
-  readonly sub8: number;
+  readonly flags: number;
   readonly lits: readonly string[];
   readonly litsLower: readonly string[];
   readonly nextMask: Uint8Array;
+}
+
+export interface WordRule {
+  readonly op: typeof OP_WORD;
+  readonly hdr: number;
+  readonly prevMask: Uint8Array;
+  readonly trans: VMTrans;
+  readonly flags: number;
   readonly contMask: Uint8Array;
   readonly tableIdx: number;
   readonly wordTransFold: boolean;
   readonly fallbackKind: TokenKind;
+  readonly wtFirstMask: Uint8Array;
   readonly wordTrans: readonly VMWordTrans[];
   readonly kindTransKind: TokenKind;
   readonly kindTrans: VMTrans;
   readonly checks: readonly VMWordCheck[];
+}
+
+export interface NumRule {
+  readonly op: typeof OP_NUMBER;
+  readonly hdr: number;
+  readonly prevMask: Uint8Array;
+  readonly trans: VMTrans;
+  readonly flags: number;
+  readonly suffixMask: Uint8Array;
+  readonly suffixPat: number;
+}
+
+export interface QuotedRule {
+  readonly op: typeof OP_QUOTED;
+  readonly hdr: number;
+  readonly prevMask: Uint8Array;
+  readonly trans: VMTrans;
   readonly quoteByte: number;
+  readonly emit: TokenKind;
+  readonly flags: number;
+  readonly stopMask: number;
+  readonly prefix: string;
+}
+
+export interface CommentRule {
+  readonly op: typeof OP_COMMENT;
+  readonly hdr: number;
+  readonly prevMask: Uint8Array;
+  readonly trans: VMTrans;
+  readonly flags: number;
   readonly open: string;
   readonly closeStr: string;
+  readonly lits: readonly string[];
+}
+
+export interface PatRule {
+  readonly op: typeof OP_PAT;
+  readonly hdr: number;
+  readonly prevMask: Uint8Array;
+  readonly trans: VMTrans;
   readonly patOff: number;
 }
 
-export interface FastIdentInfo {
-  readonly cont: Uint8Array;
-  readonly tableIdx: number;
-  readonly callParen: boolean;
-  readonly checks: readonly VMWordCheck[];
-  readonly fallbackKind: TokenKind;
-  readonly wtFirstMask: Uint8Array;
-  readonly wordTransFold: boolean;
-  readonly wordTrans: readonly VMWordTrans[];
-  readonly kindTransKind: TokenKind;
-  readonly kindTrans: VMTrans;
-  readonly trans: VMTrans;
-}
-
-export const DISABLED_FAST_IDENT: FastIdentInfo = {
-  cont: new Uint8Array(256),
-  tableIdx: -1,
-  callParen: false,
-  checks: [],
-  fallbackKind: TokenKind.Plain,
-  wtFirstMask: EMPTY_MASK,
-  wordTransFold: false,
-  wordTrans: [],
-  kindTransKind: TokenKind.Plain,
-  kindTrans: STAY_TRANS,
-  trans: STAY_TRANS,
-};
-
-export interface FastQuotedInfo {
-  readonly stop: Uint8Array;
-  readonly quoteByte: number;
-  readonly emit: TokenKind;
-  readonly escMode: number;
-  readonly multiline: boolean;
-  readonly trans: VMTrans;
-}
-
-export const DISABLED_FAST_QUOTED: FastQuotedInfo = {
-  stop: EMPTY_MASK,
-  quoteByte: 0,
-  emit: TokenKind.Plain,
-  escMode: QESC_NONE,
-  multiline: false,
-  trans: STAY_TRANS,
-};
+export type VMRule = LitRule | WordRule | NumRule | QuotedRule | CommentRule | PatRule;
 
 export interface FastSingleLit {
   readonly emit: TokenKind;
@@ -271,8 +289,9 @@ export interface CompiledMode {
   readonly numHasSuffix: boolean;
   readonly numSuffixPat: number;
   readonly numSuffixGuard: Uint8Array;
-  readonly fastIdent: FastIdentInfo;
-  readonly fastQuoted: readonly [FastQuotedInfo, FastQuotedInfo];
+  readonly fastIdent: WordRule | undefined;
+  readonly fastQuoted0: QuotedRule | undefined;
+  readonly fastQuoted1: QuotedRule | undefined;
   readonly fastSingle: readonly FastSingleLit[];
 }
 

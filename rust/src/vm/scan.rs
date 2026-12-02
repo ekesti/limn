@@ -1,12 +1,12 @@
-use super::exec::exec_rule;
-use super::pat::{PatScratch, eval_word_check, run_pat};
-use super::quoted::{scan_quoted_esc_tail, scan_quoted_skip, scan_raw_quoted};
+use super::exec::{exec_rule, exec_word};
+use super::pat::{PatScratch, run_pat};
+use super::quoted::{QUOTE_CLASS, scan_quoted_backslash, scan_raw_quoted};
 use super::{
     ACT_CHAIN_BASE, ACT_DEFAULT_RUN, ACT_DIRECT_BASE, ACT_EMIT_SINGLE_BASE, ACT_EMIT_TRANS_BASE,
     ACT_IDENT_FAST, ACT_IDENT_GUARD, ACT_IDENT_SIMPLE, ACT_LIT_GUARD, ACT_NEWLINE, ACT_NUMBER_FAST,
     ACT_POP_RECONSUME, ACT_QUOTED_FAST0, ACT_QUOTED_FAST1, ACT_SKIP_WS, ACT_SKIP_WS_NL, CompiledVM,
-    Q_ESC_BACKSLASH, Q_ESC_NONE, TR_POP, TR_POP_RECONSUME, TR_PUSH, TR_RESET, TR_SET,
-    TR_SET_RECONSUME, TR_STAY, VMTrans, WC_BEFORE_TABLE, WC_ON_FALLBACK, WC_ON_TABLE_HIT, has_bit,
+    NO_MASK, Q_ESC_BACKSLASH, Q_ESC_NONE, QF_ESC_MASK, QF_MULTILINE, TR_POP, TR_POP_RECONSUME,
+    TR_PUSH, TR_RESET, TR_SET, TR_SET_RECONSUME, TR_STAY, VMTrans, WF_CALL_PAREN, has_bit,
     lookup_word_trans, skip_hspace, token_kind, wt_tag,
 };
 use crate::cursor::scan_number;
@@ -134,25 +134,26 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
             }
 
             ACT_IDENT_SIMPLE => {
-                let fi = &m.fast_ident;
+                let wr = &cm.words[m.fast_ident_idx as usize];
+                let cont = &cm.masks[wr.cont_mask as usize];
                 let mut end = i + 1;
-                while end < n && fi.cont[src[end] as usize] != 0 {
+                while end < n && has_bit(cont, src[end]) {
                     end += 1;
                 }
-                if fi.table_idx >= 0 {
+                if wr.table_idx >= 0 {
                     let w = &src[i..end];
-                    let k = cm.tables[fi.table_idx as usize].lookup_bytes(w);
+                    let k = cm.tables[wr.table_idx as usize].lookup_bytes(w);
                     if k != TokenKind::Plain {
                         e.emit(i, end, k);
                         i = end;
                         line_start = false;
-                        if !fi.word_trans.is_empty()
+                        if !wr.word_trans.is_empty()
                             && has_bit(
-                                &fi.wt_first_mask,
-                                wt_tag(b, src[end - 1], w.len(), fi.word_trans_fold),
+                                &wr.wt_first_mask,
+                                wt_tag(b, src[end - 1], w.len(), wr.word_trans_fold),
                             )
                             && let Some(wt) =
-                                lookup_word_trans(w, &fi.word_trans, fi.word_trans_fold)
+                                lookup_word_trans(w, &wr.word_trans, wr.word_trans_fold)
                         {
                             mode = apply_trans(mode, &mut stack, &mut sp, wt.trans);
                             m = &cm.modes[mode as usize];
@@ -160,7 +161,7 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                         continue;
                     }
                 }
-                if fi.call_paren {
+                if wr.flags & WF_CALL_PAREN != 0 {
                     let p = skip_hspace(src, end);
                     if p < n && src[p] == b'(' {
                         e.emit(i, end, TokenKind::Func);
@@ -172,18 +173,15 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
             }
 
             ACT_IDENT_GUARD | ACT_IDENT_FAST => {
-                if act == ACT_IDENT_GUARD && i + 1 < n && has_bit(&m.ident_guard_mask, src[i + 1]) {
+                if act == ACT_IDENT_GUARD
+                    && i + 1 < n
+                    && has_bit(&cm.masks[m.ident_guard_mask as usize], src[i + 1])
+                {
                     let mut matched = false;
                     for &r_idx in m.chains[m.guard_chain[b as usize] as usize] {
-                        if let Some((end, tr)) = exec_rule(
-                            src_str,
-                            i,
-                            line_start,
-                            &cm.rules[r_idx as usize],
-                            cm,
-                            e,
-                            &mut ps,
-                        ) {
+                        if let Some((end, tr)) =
+                            exec_rule(src_str, i, line_start, r_idx, cm, e, &mut ps)
+                        {
                             i = end;
                             line_start = end > 0 && src[end - 1] == b'\n';
                             if tr.op != TR_STAY {
@@ -198,109 +196,29 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                         continue;
                     }
                 }
-                let fi = &m.fast_ident;
-                let mut end = i + 1;
-                while end < n && fi.cont[src[end] as usize] != 0 {
-                    end += 1;
-                }
-
-                let w = &src[i..end];
-                let mut next_tr = fi.trans;
-                let mut kind = TokenKind::Plain;
-                let mut pre_matched = false;
-                for chk in &fi.checks[..fi.n_checks as usize] {
-                    if chk.when != WC_BEFORE_TABLE {
-                        continue;
+                if let Some((end, tr)) = exec_word(
+                    src_str,
+                    i,
+                    &cm.words[m.fast_ident_idx as usize],
+                    cm,
+                    e,
+                    &mut ps,
+                ) {
+                    i = end;
+                    line_start = false;
+                    if tr.op != TR_STAY {
+                        mode = apply_trans(mode, &mut stack, &mut sp, tr);
+                        m = &cm.modes[mode as usize];
                     }
-                    if let Some(new_end) = eval_word_check(src_str, end, chk, cm, &mut ps) {
-                        end = new_end;
-                        kind = chk.kind;
-                        pre_matched = true;
-                        break;
-                    }
-                }
-                if !pre_matched && fi.table_idx >= 0 {
-                    let k = cm.tables[fi.table_idx as usize].lookup_bytes(w);
-                    if k != TokenKind::Plain {
-                        let mut demoted = false;
-                        for chk in &fi.checks[..fi.n_checks as usize] {
-                            if chk.when != WC_ON_TABLE_HIT {
-                                continue;
-                            }
-                            if chk.skip_table >= 0
-                                && cm.tables[chk.skip_table as usize].lookup_bytes(w)
-                                    != TokenKind::Plain
-                            {
-                                continue;
-                            }
-                            if let Some(new_end) = eval_word_check(src_str, end, chk, cm, &mut ps) {
-                                end = new_end;
-                                if chk.kind != TokenKind::Plain {
-                                    kind = chk.kind;
-                                    pre_matched = true;
-                                } else {
-                                    demoted = true;
-                                }
-                                break;
-                            }
-                        }
-                        if !pre_matched && !demoted {
-                            kind = k;
-                            if k == fi.kind_trans_kind && fi.kind_trans.op != TR_STAY {
-                                next_tr = fi.kind_trans;
-                            }
-                            if !fi.word_trans.is_empty()
-                                && has_bit(
-                                    &fi.wt_first_mask,
-                                    wt_tag(b, src[end - 1], w.len(), fi.word_trans_fold),
-                                )
-                                && let Some(wt) =
-                                    lookup_word_trans(w, &fi.word_trans, fi.word_trans_fold)
-                            {
-                                next_tr = wt.trans;
-                            }
-                            pre_matched = true;
-                        }
-                    }
-                }
-                if !pre_matched {
-                    for chk in &fi.checks[..fi.n_checks as usize] {
-                        if chk.when != WC_ON_FALLBACK {
-                            continue;
-                        }
-                        if let Some(new_end) = eval_word_check(src_str, end, chk, cm, &mut ps) {
-                            end = new_end;
-                            kind = chk.kind;
-                            break;
-                        }
-                    }
-                    if kind == TokenKind::Plain && fi.call_paren {
-                        let p = skip_hspace(src, end);
-                        if p < n && src[p] == b'(' {
-                            kind = TokenKind::Func;
-                        }
-                    }
-                    if kind == TokenKind::Plain {
-                        kind = fi.fallback_kind;
-                    }
-                }
-                if kind != TokenKind::Plain {
-                    e.emit(i, end, kind);
-                }
-                i = end;
-                line_start = false;
-                if next_tr.op != TR_STAY {
-                    mode = apply_trans(mode, &mut stack, &mut sp, next_tr);
-                    m = &cm.modes[mode as usize];
                 }
                 continue;
             }
 
             ACT_NUMBER_FAST => {
                 let mut end = scan_number(src_str, i);
-                if let Some(mask_idx) = m.num_suffix_mask
+                if m.num_suffix_mask != NO_MASK
                     && end < n
-                    && has_bit(&cm.masks[mask_idx as usize], src[end])
+                    && has_bit(&cm.masks[m.num_suffix_mask as usize], src[end])
                     && let Some(pat_end) =
                         run_pat(src_str, end, n, m.num_suffix_pat, cm, None, &mut ps, 0)
                 {
@@ -317,24 +235,41 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
             }
 
             ACT_QUOTED_FAST0 | ACT_QUOTED_FAST1 => {
-                let fq = &m.fast_quoted[(act - ACT_QUOTED_FAST0) as usize];
-                let end = if fq.esc_mode == Q_ESC_NONE {
-                    let fe = scan_raw_quoted(src, i + 1, fq.quote_byte, fq.multiline);
+                let fq = &cm.quoted[m.fast_quoted_idx[(act - ACT_QUOTED_FAST0) as usize] as usize];
+                let esc_mode = fq.flags & QF_ESC_MASK;
+                let multiline = fq.flags & QF_MULTILINE != 0;
+                let end = if esc_mode == Q_ESC_NONE {
+                    let fe = scan_raw_quoted(src, i + 1, fq.quote_byte, multiline);
                     e.emit(i, fe, fq.emit);
                     fe
                 } else {
                     let q = fq.quote_byte;
-                    let stop = &fq.stop;
                     let mut j = i + 1;
-                    while j < n && stop[src[j] as usize] == 0 {
-                        j += 1;
+                    let mask = fq.stop_mask;
+                    if mask != 0 {
+                        while j < n && QUOTE_CLASS[src[j] as usize] & mask == 0 {
+                            j += 1;
+                        }
+                    } else if multiline {
+                        while j < n && src[j] != q && src[j] != b'\\' {
+                            j += 1;
+                        }
+                    } else {
+                        while j < n && src[j] != q && src[j] != b'\\' && src[j] != b'\n' {
+                            j += 1;
+                        }
                     }
                     if j < n && src[j] == b'\\' {
-                        if fq.esc_mode == Q_ESC_BACKSLASH {
-                            scan_quoted_esc_tail(src_str, i, j, q, fq.multiline, fq.emit, e)
-                        } else {
-                            scan_quoted_skip(src, i, j, q, fq.multiline, fq.emit, e)
-                        }
+                        scan_quoted_backslash(
+                            src_str,
+                            i,
+                            j,
+                            q,
+                            multiline,
+                            esc_mode == Q_ESC_BACKSLASH,
+                            fq.emit,
+                            e,
+                        )
                     } else {
                         let fe = if j < n && src[j] == q { j + 1 } else { j };
                         e.emit(i, fe, fq.emit);
@@ -352,18 +287,12 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
 
             ACT_LIT_GUARD => {
                 let lg = m.lit_guards[m.guard_chain[b as usize] as usize];
-                if i + 1 < n && has_bit(&lg.mask, src[i + 1]) {
+                if i + 1 < n && has_bit(&cm.masks[lg.mask_idx as usize], src[i + 1]) {
                     let mut matched = false;
                     for &r_idx in m.chains[lg.chain_idx as usize] {
-                        if let Some((end, tr)) = exec_rule(
-                            src_str,
-                            i,
-                            line_start,
-                            &cm.rules[r_idx as usize],
-                            cm,
-                            e,
-                            &mut ps,
-                        ) {
+                        if let Some((end, tr)) =
+                            exec_rule(src_str, i, line_start, r_idx, cm, e, &mut ps)
+                        {
                             if end > i {
                                 i = end;
                                 line_start = src[end - 1] == b'\n';
@@ -426,7 +355,7 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
                 src_str,
                 i,
                 line_start,
-                &cm.rules[(act - ACT_DIRECT_BASE) as usize],
+                act - ACT_DIRECT_BASE,
                 cm,
                 e,
                 &mut ps,
@@ -443,15 +372,7 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
             }
         } else {
             for &r_idx in m.chains[(act - ACT_CHAIN_BASE) as usize] {
-                if let Some((end, tr)) = exec_rule(
-                    src_str,
-                    i,
-                    line_start,
-                    &cm.rules[r_idx as usize],
-                    cm,
-                    e,
-                    &mut ps,
-                ) {
+                if let Some((end, tr)) = exec_rule(src_str, i, line_start, r_idx, cm, e, &mut ps) {
                     if end > i {
                         i = end;
                         line_start = src[end - 1] == b'\n';

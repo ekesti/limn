@@ -125,19 +125,20 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 			continue
 
 		case actIdentSimple:
-			fi := &m.fastIdent
+			wRule := &cm.words[m.fastIdentIdx]
+			cont := &cm.masks[wRule.contMask]
 			end := i + 1
-			for end < n && fi.cont[src[end]] != 0 {
+			for end < n && hasBit(cont, src[end]) {
 				end++
 			}
 			w := src[i:end]
-			if fi.tableIdx >= 0 {
-				if k := cm.tables[fi.tableIdx].lookup(w); k != limn.Plain {
+			if wRule.tableIdx >= 0 {
+				if k := cm.tables[wRule.tableIdx].lookup(w); k != limn.Plain {
 					e.Emit(i, end, k)
 					i = end
 					lineStart = false
-					if len(fi.wordTrans) > 0 && hasBit(&fi.wtFirstMask, wtTag(b, src[end-1], len(w), fi.wordTransFold)) {
-						if wt, ok := lookupWordTrans(w, fi.wordTrans, fi.wordTransFold); ok {
+					if len(wRule.wordTrans) > 0 && hasBit(&wRule.wtFirstMask, wtTag(b, src[end-1], len(w), wRule.wordTransFold)) {
+						if wt, ok := lookupWordTrans(w, wRule.wordTrans, wRule.wordTransFold); ok {
 							mode = applyTrans(mode, &stack, &sp, wt.trans)
 							m = &cm.modes[mode]
 						}
@@ -145,7 +146,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 					continue
 				}
 			}
-			if fi.callParen {
+			if wRule.flags&wfCallParen != 0 {
 				p := skipHSpace(src, end)
 				if p < n && src[p] == '(' {
 					e.Emit(i, end, limn.Func)
@@ -156,10 +157,10 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 			continue
 
 		case actIdentGuard:
-			if i+1 < n && hasBit(&m.identGuardMask, src[i+1]) {
+			if i+1 < n && hasBit(&cm.masks[m.identGuardMask], src[i+1]) {
 				matched := false
 				for _, rIdx := range m.chains[m.guardChain[b]] {
-					if end, tr, ok := execRule(src, i, lineStart, &cm.rules[rIdx], cm, e, &ps); ok {
+					if end, tr, ok := execRule(src, i, lineStart, rIdx, cm, e, &ps); ok {
 						i = end
 						lineStart = end > 0 && src[end-1] == '\n'
 						if tr.op != trStay {
@@ -177,100 +178,18 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 			fallthrough
 
 		case actIdentFast:
-			fi := &m.fastIdent
-			end := i + 1
-			for end < n && fi.cont[src[end]] != 0 {
-				end++
-			}
-
-			w := src[i:end]
-			nextTr := fi.trans
-			kind := limn.Plain
-			preMatched := false
-			for ci := uint8(0); ci < fi.nChecks; ci++ {
-				chk := &fi.checks[ci]
-				if chk.when != wcBeforeTable {
-					continue
-				}
-				if newEnd, ok := evalWordCheck(src, end, chk, cm, &ps); ok {
-					end = newEnd
-					kind = chk.kind
-					preMatched = true
-					break
-				}
-			}
-			if !preMatched && fi.tableIdx >= 0 {
-				if k := cm.tables[fi.tableIdx].lookup(w); k != limn.Plain {
-					demoted := false
-					for ci := uint8(0); ci < fi.nChecks; ci++ {
-						chk := &fi.checks[ci]
-						if chk.when != wcOnTableHit {
-							continue
-						}
-						if chk.skipTable >= 0 && cm.tables[chk.skipTable].lookup(w) != limn.Plain {
-							continue
-						}
-						if newEnd, ok := evalWordCheck(src, end, chk, cm, &ps); ok {
-							end = newEnd
-							if chk.kind != limn.Plain {
-								kind = chk.kind
-								preMatched = true
-							} else {
-								demoted = true
-							}
-							break
-						}
-					}
-					if !preMatched && !demoted {
-						kind = k
-						if k == fi.kindTransKind && fi.kindTrans.op != trStay {
-							nextTr = fi.kindTrans
-						}
-						if len(fi.wordTrans) > 0 && hasBit(&fi.wtFirstMask, wtTag(b, src[end-1], len(w), fi.wordTransFold)) {
-							if wt, ok := lookupWordTrans(w, fi.wordTrans, fi.wordTransFold); ok {
-								nextTr = wt.trans
-							}
-						}
-						preMatched = true
-					}
-				}
-			}
-			if !preMatched {
-				for ci := uint8(0); ci < fi.nChecks; ci++ {
-					chk := &fi.checks[ci]
-					if chk.when != wcOnFallback {
-						continue
-					}
-					if newEnd, ok := evalWordCheck(src, end, chk, cm, &ps); ok {
-						end = newEnd
-						kind = chk.kind
-						break
-					}
-				}
-				if kind == limn.Plain && fi.callParen {
-					p := skipHSpace(src, end)
-					if p < n && src[p] == '(' {
-						kind = limn.Func
-					}
-				}
-				if kind == limn.Plain {
-					kind = fi.fallbackKind
-				}
-			}
-			if kind != limn.Plain {
-				e.Emit(i, end, kind)
-			}
+			end, tr, _ := execWord(src, i, &cm.words[m.fastIdentIdx], cm, e, &ps)
 			i = end
 			lineStart = false
-			if nextTr.op != trStay {
-				mode = applyTrans(mode, &stack, &sp, nextTr)
+			if tr.op != trStay {
+				mode = applyTrans(mode, &stack, &sp, tr)
 				m = &cm.modes[mode]
 			}
 			continue
 
 		case actNumberFast:
 			end := scanNumber(src, i)
-			if m.numSuffixMask >= 0 && end < n && hasBit(&cm.masks[m.numSuffixMask], src[end]) {
+			if m.numSuffixMask != noMask && end < n && hasBit(&cm.masks[m.numSuffixMask], src[end]) {
 				if patEnd, ok := runPat(src, end, n, m.numSuffixPat, cm, nil, &ps, 0); ok {
 					end = patEnd
 				}
@@ -285,24 +204,39 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 			continue
 
 		case actQuotedFast0, actQuotedFast1:
-			fq := &m.fastQuoted[act-actQuotedFast0]
+			fq := &cm.quoted[m.fastQuotedIdx[act-actQuotedFast0]]
+			escMode := fq.flags & qfEscMask
+			multiline := fq.flags&qfMultiline != 0
 			var end int
-			if fq.escMode == qEscNone {
-				end = scanRawQuoted(src, i+1, fq.quoteByte, fq.multiline)
+			if escMode == qEscNone {
+				end = scanRawQuoted(src, i+1, fq.quoteByte, multiline)
 				e.Emit(i, end, fq.emit)
 			} else {
 				q := fq.quoteByte
-				stop := &fq.stop
 				j := i + 1
-				for j < n && stop[src[j]] == 0 {
-					j++
+				if mask := fq.stopMask; mask != 0 {
+					for j < n && quoteClass[src[j]]&mask == 0 {
+						j++
+					}
+				} else if multiline {
+					for j < n {
+						c := src[j]
+						if c == q || c == '\\' {
+							break
+						}
+						j++
+					}
+				} else {
+					for j < n {
+						c := src[j]
+						if c == q || c == '\\' || c == '\n' {
+							break
+						}
+						j++
+					}
 				}
 				if j < n && src[j] == '\\' {
-					if fq.escMode == qEscBackslash {
-						end = scanQuotedEscTail(src, i, j, q, fq.multiline, fq.emit, e)
-					} else {
-						end = scanQuotedSkip(src, i, j, q, fq.multiline, fq.emit, e)
-					}
+					end = scanQuotedBackslash(src, i, j, q, multiline, escMode == qEscBackslash, fq.emit, e)
 				} else {
 					if j < n && src[j] == q {
 						end = j + 1
@@ -322,10 +256,10 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 
 		case actLitGuard:
 			lg := &m.litGuards[m.guardChain[b]]
-			if i+1 < n && hasBit(&lg.mask, src[i+1]) {
+			if i+1 < n && hasBit(&cm.masks[lg.maskIdx], src[i+1]) {
 				matched := false
 				for _, rIdx := range m.chains[lg.chainIdx] {
-					if end, tr, ok := execRule(src, i, lineStart, &cm.rules[rIdx], cm, e, &ps); ok {
+					if end, tr, ok := execRule(src, i, lineStart, rIdx, cm, e, &ps); ok {
 						if end > i {
 							i = end
 							lineStart = src[end-1] == '\n'
@@ -380,7 +314,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 
 		matched := false
 		if act < actChainBase {
-			if end, tr, ok := execRule(src, i, lineStart, &cm.rules[act-actDirectBase], cm, e, &ps); ok {
+			if end, tr, ok := execRule(src, i, lineStart, act-actDirectBase, cm, e, &ps); ok {
 				if end > i {
 					i = end
 					lineStart = src[end-1] == '\n'
@@ -393,7 +327,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 			}
 		} else {
 			for _, rIdx := range m.chains[act-actChainBase] {
-				if end, tr, ok := execRule(src, i, lineStart, &cm.rules[rIdx], cm, e, &ps); ok {
+				if end, tr, ok := execRule(src, i, lineStart, rIdx, cm, e, &ps); ok {
 					if end > i {
 						i = end
 						lineStart = src[end-1] == '\n'

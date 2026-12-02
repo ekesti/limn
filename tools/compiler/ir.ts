@@ -136,6 +136,8 @@ export enum VMOp {
   Quoted = 3,
   Comment = 4,
   Pat = 5,
+  SharedRef = 6,
+  SharedRefTrans = 7,
 }
 
 export enum VMHdrFlag {
@@ -365,13 +367,12 @@ export enum PatOp {
   Balanced = 15, // openB, closeB, flags(1=requireClose,2=stopMask,4=hasSkip), stopMaskIdx?, skipGuardMaskIdx?, skipOff(u16)?, innerEndSlot, outerEndSlot
   Until = 16, // closeStrIdx, flags(1=fold,2=afterMask,4=consumeClose), afterMaskIdx?, endSlot
   ScanFenceClose = 17, // capA, capB, maxLead, bodyEndSlot, closeEndSlot
-  ScanDelimClose = 18, // capA, capB, preStrIdx, postByte, bodyEndSlot, closeEndSlot
-  ScanInlineClose = 19, // capA, capB, bodyEndSlot, closeEndSlot
-  ScanLineClose = 20, // capA, capB, flags(1=stripSpace,2=stripTab,4=allowTrail), bodyEndSlot, closeEndSlot
-  ScanIndentBlock = 21, // blockStartSlot, indentA(0xff=none), indentB, prefixByte(0=none), bodyStartSlot, bodyEndSlot
-  SetLimit = 22, // maxBytes (u16)
-  StdNum = 23,
-  ScanEscape = 24,
+  ScanDelimClose = 18, // capA, capB, preStrIdx(0xff=inline), postByte, flags(1=singleLine), bodyEndSlot, closeEndSlot
+  ScanLineClose = 19, // capA, capB, flags(1=stripSpace,2=stripTab,4=allowTrail), bodyEndSlot, closeEndSlot
+  ScanIndentBlock = 20, // blockStartSlot, indentA(0xff=none), indentB, prefixByte(0=none), bodyStartSlot, bodyEndSlot
+  SetLimit = 21, // maxBytes (u16)
+  StdNum = 22,
+  ScanEscape = 23,
 }
 
 export type PatAssertKind = 0 | 1 | 2 | 3;
@@ -466,13 +467,7 @@ export type PatNode =
       readonly capB: string;
       readonly pre: string;
       readonly postByte: number;
-      readonly bodyEndSlot?: string;
-      readonly closeEndSlot?: string;
-    }
-  | {
-      readonly p: "scanInlineClose";
-      readonly capA: string;
-      readonly capB: string;
+      readonly singleLine?: boolean;
       readonly bodyEndSlot?: string;
       readonly closeEndSlot?: string;
     }

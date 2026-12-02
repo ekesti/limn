@@ -25,7 +25,6 @@ import {
   PAT_OP_SCAN_ESCAPE,
   PAT_OP_SCAN_FENCE_CLOSE,
   PAT_OP_SCAN_INDENT_BLOCK,
-  PAT_OP_SCAN_INLINE_CLOSE,
   PAT_OP_SCAN_LINE_CLOSE,
   PAT_OP_SET_LIMIT,
   PAT_OP_SPAN,
@@ -512,12 +511,33 @@ export function runPat(
       case PAT_OP_SCAN_DELIM_CLOSE: {
         const capStart = marks[base + code[pc++]!]!;
         const capEnd = marks[base + code[pc++]!]!;
-        const preStr = cm.strings[code[pc++]!]!;
+        const preIdx = code[pc++]!;
         const postB = code[pc++]!;
+        const flags = code[pc++]!;
         const bodyEndSlot = code[pc++]!;
         const closeEndSlot = code[pc++]!;
         const capStr = src.slice(capStart, capEnd);
         const capLen = capEnd - capStart;
+        if (flags & 1) {
+          const nl = src.indexOf("\n", cur);
+          const le = nl >= 0 && nl < limit ? nl : limit;
+          const idx = src.indexOf(capStr, cur);
+          if (idx >= 0 && idx + capLen <= le) {
+            const end = idx + capLen;
+            marks[base + bodyEndSlot] = end;
+            marks[base + closeEndSlot] = end;
+            cur = end;
+          } else if (cur < le) {
+            marks[base + bodyEndSlot] = le;
+            marks[base + closeEndSlot] = le;
+            cur = le;
+          } else {
+            marks[base + bodyEndSlot] = capStart;
+            marks[base + closeEndSlot] = cur;
+          }
+          break;
+        }
+        const preStr = cm.strings[preIdx]!;
         const preLen = preStr.length;
         const needPost = postB !== 0 ? 1 : 0;
         let bodyEnd = limit;
@@ -541,32 +561,6 @@ export function runPat(
         marks[base + bodyEndSlot] = bodyEnd;
         marks[base + closeEndSlot] = closeEnd;
         cur = closeEnd;
-        break;
-      }
-
-      case PAT_OP_SCAN_INLINE_CLOSE: {
-        const capStart = marks[base + code[pc++]!]!;
-        const capEnd = marks[base + code[pc++]!]!;
-        const bodyEndSlot = code[pc++]!;
-        const closeEndSlot = code[pc++]!;
-        const capStr = src.slice(capStart, capEnd);
-        const capLen = capEnd - capStart;
-        const nl = src.indexOf("\n", cur);
-        const le = nl >= 0 && nl < limit ? nl : limit;
-        const idx = src.indexOf(capStr, cur);
-        if (idx >= 0 && idx + capLen <= le) {
-          const end = idx + capLen;
-          marks[base + bodyEndSlot] = end;
-          marks[base + closeEndSlot] = end;
-          cur = end;
-        } else if (cur < le) {
-          marks[base + bodyEndSlot] = le;
-          marks[base + closeEndSlot] = le;
-          cur = le;
-        } else {
-          marks[base + bodyEndSlot] = capStart;
-          marks[base + closeEndSlot] = cur;
-        }
         break;
       }
 

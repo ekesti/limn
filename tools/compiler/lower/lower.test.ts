@@ -269,7 +269,7 @@ describe("lowerLang + encodeLang integration", () => {
 
     const encoded = encodeLang(ir);
     expect(encoded.code.length).toBeGreaterThan(0);
-    expect(encoded.patCode.length).toBeGreaterThan(0);
+    expect(encoded.pool.patCode.length).toBeGreaterThan(0);
   });
 
   test("rejects unknown mode references and conflicting prevIn/prevNot", () => {

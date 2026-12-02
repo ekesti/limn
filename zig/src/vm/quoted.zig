@@ -4,8 +4,8 @@ const fmt = @import("format.zig");
 
 const Emitter = fmt.Emitter;
 const ExecResult = fmt.ExecResult;
+const QuotedRule = fmt.QuotedRule;
 const TokenKind = fmt.TokenKind;
-const VMRule = fmt.VMRule;
 const findNL = fmt.findNL;
 const matchPrefix = fmt.matchPrefix;
 const qesc_backslash = fmt.qesc_backslash;
@@ -17,22 +17,42 @@ const qf_multiline = fmt.qf_multiline;
 const qf_prefix_fold = fmt.qf_prefix_fold;
 const qf_triple = fmt.qf_triple;
 
-pub fn execQuoted(src: []const u8, pos: usize, r: *const VMRule, e: *Emitter) ?ExecResult {
+pub const quote_class: [256]u8 = blk: {
+    var t: [256]u8 = @splat(0);
+    t['\n'] = 1 << 0;
+    t['\\'] = 1 << 1;
+    t['"'] = 1 << 2;
+    t['\''] = 1 << 3;
+    t['`'] = 1 << 4;
+    break :blk t;
+};
+
+pub fn quoteStopMask(q: u8, multiline: bool) u8 {
+    const base: u8 = (1 << 1) | if (multiline) @as(u8, 0) else @as(u8, 1 << 0);
+    return switch (q) {
+        '"' => base | (1 << 2),
+        '\'' => base | (1 << 3),
+        '`' => base | (1 << 4),
+        else => 0,
+    };
+}
+
+pub fn execQuoted(src: []const u8, pos: usize, r: *const QuotedRule, e: *Emitter) ?ExecResult {
     const n = src.len;
-    const sub = r.sub8;
+    const flags = r.flags;
     const q = r.quote_byte;
     var body_pos = pos + 1;
-    if ((sub & qf_has_prefix) != 0) {
-        if (!matchPrefix(src, pos, r.open, (sub & qf_prefix_fold) != 0)) return null;
-        const q_pos = pos + r.open.len;
+    if ((flags & qf_has_prefix) != 0) {
+        if (!matchPrefix(src, pos, r.prefix, (flags & qf_prefix_fold) != 0)) return null;
+        const q_pos = pos + r.prefix.len;
         if (q_pos >= n or src[q_pos] != q) return null;
         body_pos = q_pos + 1;
     }
 
-    const esc_mode = sub & qf_esc_mask;
-    const multiline = (sub & qf_multiline) != 0;
+    const esc_mode = flags & qf_esc_mask;
+    const multiline = (flags & qf_multiline) != 0;
 
-    if ((sub & qf_triple) != 0) {
+    if ((flags & qf_triple) != 0) {
         if (body_pos + 1 >= n or src[body_pos] != q or src[body_pos + 1] != q) return null;
         const close_seq = src[body_pos - 1 .. body_pos + 2];
         const end = scanTripleQuoted(src, pos, body_pos + 2, close_seq, esc_mode, r.emit, e);
@@ -50,10 +70,7 @@ pub fn execQuoted(src: []const u8, pos: usize, r: *const VMRule, e: *Emitter) ?E
         return .{ .end = end, .tr = r.trans };
     }
 
-    const end = if (esc_mode == qesc_backslash)
-        scanQuotedEscTail(src, pos, body_pos, q, multiline, r.emit, e)
-    else
-        scanQuotedSkip(src, pos, body_pos, q, multiline, r.emit, e);
+    const end = scanQuotedBackslash(src, pos, body_pos, q, multiline, esc_mode == qesc_backslash, r.emit, e);
     return .{ .end = end, .tr = r.trans };
 }
 
@@ -105,18 +122,19 @@ pub inline fn scanRawQuoted(src: []const u8, body_pos: usize, q: u8, multiline: 
     return n;
 }
 
-pub fn scanQuotedEscTail(
+pub fn scanQuotedBackslash(
     src: []const u8,
     start: usize,
-    esc_pos: usize,
+    scan_start: usize,
     q: u8,
     multiline: bool,
+    emit_esc: bool,
     kind: TokenKind,
     e: *Emitter,
 ) usize {
     const n = src.len;
     var seg_start = start;
-    var j = esc_pos;
+    var j = scan_start;
     while (j < n) {
         const c = src[j];
         if (c == q) {
@@ -128,45 +146,21 @@ pub fn scanQuotedEscTail(
             return j;
         }
         if (c == '\\' and j + 1 < n) {
-            if (j > seg_start) e.emit(seg_start, j, kind);
-            const esc_end = cursor.scanEscape(src, j);
-            e.emit(j, esc_end, .escape);
-            j = esc_end;
-            seg_start = j;
+            if (emit_esc) {
+                if (j > seg_start) e.emit(seg_start, j, kind);
+                const esc_end = cursor.scanEscape(src, j);
+                e.emit(j, esc_end, .escape);
+                j = esc_end;
+                seg_start = j;
+                continue;
+            }
+            j += 2;
             continue;
         }
         j += 1;
     }
     if (n > seg_start) e.emit(seg_start, n, kind);
     return n;
-}
-
-pub fn scanQuotedSkip(
-    src: []const u8,
-    pos: usize,
-    scan_start: usize,
-    q: u8,
-    multiline: bool,
-    emit: TokenKind,
-    e: *Emitter,
-) usize {
-    const n = src.len;
-    var i = scan_start;
-    while (i < n) {
-        const c = src[i];
-        if (c == q) {
-            i += 1;
-            break;
-        }
-        if (c == '\n' and !multiline) break;
-        if (c == '\\' and i + 1 < n) {
-            i += 2;
-            continue;
-        }
-        i += 1;
-    }
-    e.emit(pos, i, emit);
-    return i;
 }
 
 fn scanTripleQuoted(

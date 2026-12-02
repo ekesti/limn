@@ -6,26 +6,51 @@ import (
 	"github.com/ekesti/limn"
 )
 
-func execQuoted(src string, pos int, r *vmRule, e *limn.Emitter) (int, vmTrans, bool) {
+var quoteClass = [256]uint8{
+	'\n': 1 << 0,
+	'\\': 1 << 1,
+	'"':  1 << 2,
+	'\'': 1 << 3,
+	'`':  1 << 4,
+}
+
+func quoteStopMask(q byte, multiline bool) uint8 {
+	var m uint8 = 1 << 1
+	if !multiline {
+		m |= 1 << 0
+	}
+	switch q {
+	case '"':
+		return m | (1 << 2)
+	case '\'':
+		return m | (1 << 3)
+	case '`':
+		return m | (1 << 4)
+	default:
+		return 0
+	}
+}
+
+func execQuoted(src string, pos int, r *quotedRule, e *limn.Emitter) (int, vmTrans, bool) {
 	n := len(src)
-	sub := r.sub8
+	flags := r.flags
 	q := r.quoteByte
 	bodyPos := pos + 1
-	if sub&qfHasPrefix != 0 {
-		if !matchPrefix(src, pos, r.open, sub&qfPrefixFold != 0) {
+	if flags&qfHasPrefix != 0 {
+		if !matchPrefix(src, pos, r.prefix, flags&qfPrefixFold != 0) {
 			return 0, vmTrans{}, false
 		}
-		qPos := pos + len(r.open)
+		qPos := pos + len(r.prefix)
 		if qPos >= n || src[qPos] != q {
 			return 0, vmTrans{}, false
 		}
 		bodyPos = qPos + 1
 	}
 
-	escMode := sub & qfEscMask
-	multiline := sub&qfMultiline != 0
+	escMode := flags & qfEscMask
+	multiline := flags&qfMultiline != 0
 
-	if sub&qfTriple != 0 {
+	if flags&qfTriple != 0 {
 		if bodyPos+1 >= n || src[bodyPos] != q || src[bodyPos+1] != q {
 			return 0, vmTrans{}, false
 		}
@@ -45,12 +70,7 @@ func execQuoted(src string, pos int, r *vmRule, e *limn.Emitter) (int, vmTrans, 
 		return end, r.trans, true
 	}
 
-	if escMode == qEscBackslash {
-		end := scanQuotedEscTail(src, pos, bodyPos, q, multiline, r.emit, e)
-		return end, r.trans, true
-	}
-
-	end := scanQuotedSkip(src, pos, bodyPos, q, multiline, r.emit, e)
+	end := scanQuotedBackslash(src, pos, bodyPos, q, multiline, escMode == qEscBackslash, r.emit, e)
 	return end, r.trans, true
 }
 
@@ -106,10 +126,10 @@ func scanRawQuoted(src string, bodyPos int, q byte, multiline bool) int {
 	return n
 }
 
-func scanQuotedEscTail(src string, start, escPos int, q byte, multiline bool, kind limn.TokenKind, e *limn.Emitter) int {
+func scanQuotedBackslash(src string, start, scanStart int, q byte, multiline, emitEsc bool, kind limn.TokenKind, e *limn.Emitter) int {
 	n := len(src)
 	segStart := start
-	j := escPos
+	j := scanStart
 	for j < n {
 		c := src[j]
 		if c == q {
@@ -123,13 +143,17 @@ func scanQuotedEscTail(src string, start, escPos int, q byte, multiline bool, ki
 			return j
 		}
 		if c == '\\' && j+1 < n {
-			if j > segStart {
-				e.Emit(segStart, j, kind)
+			if emitEsc {
+				if j > segStart {
+					e.Emit(segStart, j, kind)
+				}
+				escEnd := scanEscape(src, j)
+				e.Emit(j, escEnd, limn.Escape)
+				j = escEnd
+				segStart = j
+				continue
 			}
-			escEnd := scanEscape(src, j)
-			e.Emit(j, escEnd, limn.Escape)
-			j = escEnd
-			segStart = j
+			j += 2
 			continue
 		}
 		j++
@@ -138,28 +162,6 @@ func scanQuotedEscTail(src string, start, escPos int, q byte, multiline bool, ki
 		e.Emit(segStart, n, kind)
 	}
 	return n
-}
-
-func scanQuotedSkip(src string, pos, scanStart int, q byte, multiline bool, emit limn.TokenKind, e *limn.Emitter) int {
-	n := len(src)
-	i := scanStart
-	for i < n {
-		c := src[i]
-		if c == q {
-			i++
-			break
-		}
-		if c == '\n' && !multiline {
-			break
-		}
-		if c == '\\' && i+1 < n {
-			i += 2
-			continue
-		}
-		i++
-	}
-	e.Emit(pos, i, emit)
-	return i
 }
 
 func scanTripleQuoted(src string, start, bodyPos int, closeDelim string, escMode uint8, kind limn.TokenKind, e *limn.Emitter) int {

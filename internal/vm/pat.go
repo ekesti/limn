@@ -35,11 +35,12 @@ func evalWordCheck(src string, end int, chk *vmWordCheck, cm *compiledVM, ps *pa
 	if !chk.consume && !chk.noSpace {
 		p = skipHSpace(src, end)
 	}
+	guard := &cm.masks[chk.guardMask]
 	if p < len(src) {
-		if !hasBit(&chk.guard, src[p]) {
+		if !hasBit(guard, src[p]) {
 			return end, false
 		}
-	} else if !hasBit(&chk.guard, '\n') {
+	} else if !hasBit(guard, '\n') {
 		return end, false
 	}
 	patEnd, ok := runPat(src, p, len(src), chk.patOff, cm, nil, ps, 0)
@@ -486,13 +487,35 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 		case patOpScanDelimClose:
 			capStart := marks[code[pc]]
 			capEnd := marks[code[pc+1]]
-			preStr := cm.strings[code[pc+2]]
+			preIdx := code[pc+2]
 			postB := code[pc+3]
-			bodyEndSlot := code[pc+4]
-			closeEndSlot := code[pc+5]
-			pc += 6
+			flags := code[pc+4]
+			bodyEndSlot := code[pc+5]
+			closeEndSlot := code[pc+6]
+			pc += 7
 			capStr := src[capStart:capEnd]
 			capLen := capEnd - capStart
+			if flags&1 != 0 {
+				le := limit
+				if nl := strings.IndexByte(src[cur:limit], '\n'); nl >= 0 {
+					le = cur + nl
+				}
+				if idx := strings.Index(src[cur:le], capStr); idx >= 0 {
+					end := cur + idx + capLen
+					marks[bodyEndSlot] = end
+					marks[closeEndSlot] = end
+					cur = end
+				} else if cur < le {
+					marks[bodyEndSlot] = le
+					marks[closeEndSlot] = le
+					cur = le
+				} else {
+					marks[bodyEndSlot] = capStart
+					marks[closeEndSlot] = cur
+				}
+				continue
+			}
+			preStr := cm.strings[preIdx]
 			preLen := len(preStr)
 			needPost := 0
 			if postB != 0 {
@@ -522,33 +545,6 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			marks[bodyEndSlot] = bodyEnd
 			marks[closeEndSlot] = closeEnd
 			cur = closeEnd
-			continue
-
-		case patOpScanInlineClose:
-			capStart := marks[code[pc]]
-			capEnd := marks[code[pc+1]]
-			bodyEndSlot := code[pc+2]
-			closeEndSlot := code[pc+3]
-			pc += 4
-			capStr := src[capStart:capEnd]
-			capLen := capEnd - capStart
-			le := limit
-			if nl := strings.IndexByte(src[cur:limit], '\n'); nl >= 0 {
-				le = cur + nl
-			}
-			if idx := strings.Index(src[cur:le], capStr); idx >= 0 {
-				end := cur + idx + capLen
-				marks[bodyEndSlot] = end
-				marks[closeEndSlot] = end
-				cur = end
-			} else if cur < le {
-				marks[bodyEndSlot] = le
-				marks[closeEndSlot] = le
-				cur = le
-			} else {
-				marks[bodyEndSlot] = capStart
-				marks[closeEndSlot] = cur
-			}
 			continue
 
 		case patOpScanLineClose:

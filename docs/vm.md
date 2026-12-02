@@ -4,16 +4,18 @@ Limn compiles declarative specs for all built-in languages (plus 2 internal sub-
 
 ## Three-Layer Compiler Pipeline and Directory Layout
 
-Dependencies flow strictly downward from the declarative Frontend DSL, through static analysis and lowering, into Backend VM IR v2, bytecode encoding, and the 4 independent target runtimes:
+Dependencies flow strictly downward from the declarative Frontend DSL, through static analysis and lowering, into Backend VM IR v3, group-shared flat byte pools, bytecode encoding, and the 4 independent target runtimes:
 
 ```
-syntax/                     Declarative Frontend DSL v2 (TypeScript)
+syntax/                     Declarative Frontend DSL (TypeScript)
   langs/                    Flat per-language files (<lang>.ts, auto-discovered)
   dsl/                      Declarative authoring primitives & language-family templates
     charset.ts              256-byte CharSet algebra (cs.*)
     words.ts                Named WordTable declarations (words(...))
     pattern.ts              Tree-structured Pattern AST (p.*, .emit/.classify/.embed)
-    lang.ts                 defineLang / ModeRef / Trans / core rule constructors
+    rules.ts                Core rule constructors (lit, ident, number, string, comment, rule)
+    helpers.ts              Reusable mode/rule helpers (sigil, barewordRule, ...)
+    lang.ts                 defineLang / ModeRef / Trans builder
     families/               Reusable family templates (code.ts, css.ts, html.ts, js*.ts)
 
 themes/                     Declarative color palettes
@@ -22,7 +24,7 @@ themes/                     Declarative color palettes
 tools/
   compiler/                 Multi-target compiler (Bun / TypeScript)
     index.ts                CLI entrypoint wiring syntax + themes -> lower -> bytecode -> emitters
-    ir.ts                   Backend VM IR v2 contract (RangeMask, VMOp, PatOp, LangSpec)
+    ir.ts                   Backend VM IR v3 contract (RangeMask, VMOp, PatOp, LangSpec)
     grammars.ts             Auto-discovers syntax/langs/*.ts and lowers each via lower/
     lower/                  Lowering & static analysis layer
       first.ts              Sound FIRST-byte static analysis (eliminates manual trigger masks)
@@ -40,7 +42,7 @@ Runtime targets             Pure modular VM runtimes (format, compile, scan, exe
   Zig:        zig/src/vm.zig + vm/*.zig   -> zig/src/generated/{detect,grammars,lang,themes}.zig
 ```
 
-Each VM runtime is split into 6 focused modules mirroring each other across all 4 targets (`format`/`vm.rs`, `compile`, `scan`, `exec`, `quoted`, `pat`), depends only on its sibling core primitives (`token`, `wordtable`, `cursor`, `engine`), and never imports from `lang/`. In Go, `internal/vm` avoids package-level `init()` and initializes grammars lazily via `OnceGrammar`. In Zig, `makeVMGrammar` decodes bytecode into static `.rodata` entirely at `comptime`.
+Each VM runtime is split into 6 focused modules mirroring each other across all 4 targets (`format`/`vm.rs`, `compile`, `scan`, `exec`, `quoted`, `pat`), depends only on its sibling core primitives (`token`, `wordtable`, `cursor`, `engine`), and never imports from `lang/`. In Go, `internal/vm` avoids package-level `init()` and initializes grammars and group pools lazily via `OnceGrammar` and `Pool.compiledMasks()`. In Rust, `Pool` compiles masks once per `lang-*` feature group via `OnceLock`. In Zig, `compilePoolComptime` and `makeVMGrammar` decode group pools and grammars into static `.rodata` at `comptime`. In TypeScript, `oncePool` and `onceGrammar` decode pools and grammars lazily while keeping every group tree-shakeable.
 
 ## Frontend Declarative DSL and Lowering
 
@@ -52,30 +54,33 @@ Grammar authors write pure declarative specs using `defineLang` and never manage
 - **Typed `ModeRef` Handles**: `g.mode("name")`, `g.expect("name", ...)`, `g.interpString(...)`, `g.afterDot(...)`, `g.typeExpect(...)` validate every transition target at compile time.
 - **Automatic FIRST-Byte Inference (`tools/compiler/lower/first.ts`)**: Statically computes the trigger mask (`firstMask`) for every `rule(pattern)` and the 1-byte `guardMask` for every `Word` lookahead check, including sound narrowing through `p.look()` and single-byte `p.notLook()`.
 
-## Backend VM IR v2 Instruction Set
+## Backend VM IR v3 Instruction Set
 
-After lowering, a `LangSpec` consists of word tables, a deduplicated and pruned rule pool, a unified `masks` pool (each entry encoded as sorted inclusive `[lo, hi]` byte pairs decoded into `[4]u64` bitmasks in Go/Rust/Zig and `Uint8Array(256)` in TS), a deduplicated pattern bytecode buffer (`patCode`), and up to 128 modes. The scanner maintains a mode index, a 64-entry mode stack, and a `lineStart` boolean.
+After lowering, languages are grouped by their `lang-*` feature group into 9 group-shared flat byte pools (plus a standalone pool for cross-group `regex`). Each `Pool` holds deduplicated `strings` (`<= 254`, `u8` indexed), `masks` (`<= 254`, `u8` indexed, compiled once per group into `[4]u64` bitmasks in Go/Rust/Zig and `Uint8Array(256)` in TS), `patCode`, and shared matcher `ruleCode`. Each language spec stores only its `pool` reference, language-specific `tables`, direct `embeds`, and compact `code` for rules and up to 128 modes.
 
-### 6 Pure Bytecode Opcodes (`VMOp`)
+At runtime, rules are stored in 6 compact typed pools (`lits`, `words`, `nums`, `quoted`, `comments`, `pats`) indexed by a 2-byte `RuleRef` (`op`, `sub`), referencing masks by 1-byte `u8` indices (`0xff` = none) instead of embedding 32-byte masks per rule. `CompiledMode` keeps only the 256-byte `action` table, compact fast-path indices (`fastIdentIdx`, `fastQuotedIdx[2]`, `identGuardMask`, `numSuffixMask`), and sparse slices (`guardChain`, `litGuards`, `fastSingle`, `chains`) allocated only for modes that use them.
+
+### 6 Core Rule Opcodes + 2 Shared-Ref Tags (`VMOp`)
 
 | Op | Purpose | Notes |
 | --- | --- | --- |
-| `Lit` | Fixed literal match | Optional case-folding, trailing-whitespace check, and next-byte mask |
-| `Word` | Identifier, key, or bareword scan | Uses a single unified `contMask`, `WordTable`, optional call-paren detection, `wordTrans`, and up to 3 unified `checks` (`BeforeTable`, `OnTableHit`, `OnFallback`, optional `consume`) with auto-inferred 1-byte guard masks |
-| `Number` | Standard numeric literal scan | Optional dot-leading floats and language-defined `suffix` pattern with auto-inferred 1-byte guard mask |
-| `Quoted` | Delimited strings and chars | Orthogonal 2-bit `escapeMode` (`0=None`, `1=BackslashSkip`, `2=Backslash`, `3=Doubled`), plus `multiline`, `triple`, and `prefix`/`prefixFold` |
-| `Comment` | Line and block comments | Optional nested balancing and word-table highlighting inside comments |
-| `Pat` | Language-agnostic PEG pattern | Backtracking micro-VM (`PatOp`) for multi-part spans, structured literals, dynamic embeds, regexes, escapes, variable-length delimiters, balanced blocks, heredocs, indented blocks, and fenced blocks |
+| `Lit` (`0`) | Fixed literal match | Optional case-folding, trailing-whitespace check, and next-byte mask |
+| `Word` (`1`) | Identifier, key, or bareword scan | Uses `contMask` index, `WordTable`, optional call-paren detection, `wordTrans` (with bloom-filter tag mask), `kindTrans`, and up to 3 unified `checks` (`BeforeTable`, `OnTableHit`, `OnFallback`, optional `consume`/`noSpace`) with auto-inferred 1-byte guard masks |
+| `Number` (`2`) | Standard numeric literal scan | Optional dot-leading floats and language-defined `suffix` pattern with auto-inferred 1-byte guard mask |
+| `Quoted` (`3`) | Delimited strings and chars | Orthogonal 2-bit `escapeMode` (`0=None`, `1=BackslashSkip`, `2=Backslash`, `3=Doubled`), plus `multiline`, `triple`, `prefix`/`prefixFold`, and precomputed 1-byte `stopMask` against a shared 256-byte `quoteClass` table |
+| `Comment` (`4`) | Line and block comments | Optional nested balancing |
+| `Pat` (`5`) | Language-agnostic PEG pattern | Backtracking micro-VM (`PatOp`) for multi-part spans, structured literals, dynamic embeds, regexes, escapes, variable-length delimiters, balanced blocks, heredocs, indented blocks, and fenced blocks |
+| `SharedRef` (`6`) / `SharedRefTrans` (`7`) | Group-shared matcher reference | 3-byte (or 5-byte with transition) reference into `Pool.ruleCode` for matchers reused across languages in the same group |
 
-Every rule header supports `AtLineStart`, a unified `PrevMask` (with optional `PrevInvert` flag replacing separate `prevNot` and `boundary` checks), and an optional mode transition.
+Every rule header supports `AtLineStart`, a unified `PrevMask` (with optional `PrevInvert` flag), and an optional mode transition.
 
 ### Language-Agnostic Pattern Micro-VM (`PatOp`)
 
-Structured constructs (Markdown/Typst fenced code blocks, Markdown inline code spans, HTML `<script>`/`<style>` embeds, Svelte/Astro/JSX brace expressions, Dockerfile line continuations, HTTP payload sniffing, log timestamps, inline `/regex/flags`, Lua `--[=[...]=]`, Rust `r#"..."#`, C++ `R"delim(...)delim"`, Bash heredocs, YAML block scalars, Batch `%VAR%`, and JS/TS arrow-function lookahead) compile into `patCode` using 25 orthogonal micro-opcodes:
+Structured constructs (Markdown/Typst fenced code blocks, Markdown inline code spans, HTML `<script>`/`<style>` embeds, Svelte/Astro/JSX brace expressions, Dockerfile line continuations, HTTP payload sniffing, log timestamps, inline `/regex/flags`, Lua `--[=[...]=]`, Rust `r#"..."#`, C++ `R"delim(...)delim"`, Bash heredocs, YAML block scalars, Batch `%VAR%`, and JS/TS arrow-function lookahead) compile into `patCode` using 24 orthogonal micro-opcodes:
 
-`Ret`, `Lit`, `LitFold`, `Class`, `Span`, `AnyUtf8`, `Assert`, `Choice`, `Commit`, `Jump`, `Look`, `Mark`, `Emit`, `EmitTable`, `Embed`, `Balanced`, `Until`, `ScanFenceClose`, `ScanDelimClose`, `ScanInlineClose`, `ScanLineClose`, `ScanIndentBlock`, `SetLimit`, `StdNum`, `ScanEscape`.
+`Ret`, `Lit`, `LitFold`, `Class`, `Span`, `AnyUtf8`, `Assert`, `Choice`, `Commit`, `Jump`, `Look`, `Mark`, `Emit`, `EmitTable`, `Embed`, `Balanced`, `Until`, `ScanFenceClose`, `ScanDelimClose`, `ScanLineClose`, `ScanIndentBlock`, `SetLimit`, `StdNum`, `ScanEscape`.
 
-All `Class` and `Span` operations use unified 256-bit masks (negation is simply the complemented mask at compile time). Dynamic-delimiter scanners (`ScanFenceClose`, `ScanDelimClose`, `ScanInlineClose`, `ScanLineClose`, `ScanIndentBlock`) take explicit mark-slot operands with zero implicit global capture state.
+All `Class` and `Span` operations use unified 256-bit masks (negation is simply the complemented mask at compile time). Dynamic-delimiter scanners (`ScanFenceClose`, `ScanDelimClose` with optional single-line inline mode, `ScanLineClose`, `ScanIndentBlock`) take explicit mark-slot operands with zero implicit global capture state.
 
 `runPat` uses fixed mark slots (`[16]`), compact `u32` backtrack frames (`[16]`), and deferred action buffers (`[16]`, stably sorted by span start on `Ret`) so failed branches roll back cleanly with zero heap allocations. In TypeScript, a small reusable scratch-frame pool preserves zero allocations across re-entrant `Embed` calls. Common hot cases are short-circuited in place without recursion or backtracking:
 
@@ -97,13 +102,13 @@ Every rule, per-word `wordTrans`, mode `newlineTrans`, and mode `defaultTrans` e
 
 ## Bytecode Wire Format
 
-`tools/compiler/bytecode/` validates the mode graph, compiles each mode's 256-entry dispatch table and fast-path metadata at build time, prunes rules absorbed into fast actions, and encodes each language into dense pools (`strings`, `masks`, `embeds`, `patCode`, `code`) plus `tables`:
+`tools/compiler/bytecode/` validates the mode graph, compiles each mode's 256-entry dispatch table and fast-path metadata at build time, prunes rules absorbed into fast actions, deduplicates shared pools and matcher records per language group, and encodes each language into:
 
 1. Header: `[numRules, numModes]`.
-2. Rule records (`0..numRules - 1`): `[op, hdr, prevMaskIdx?, trans?, ...opPayload]`. Rule shapes and `PatNode` subtrees are structurally deduplicated across modes.
-3. Mode records (`0..numModes - 1`): `[mflags, defaultKind?, newlineTr?, defaultTr?, fastIdentIdx?, identGuard?, litGuards?, fastQuoted?, numTrans?, singleLits, chains, rleAction256]`. Mode `0` is the initial root mode.
+2. Rule records (`0..numRules - 1`): either an inline rule `[op, hdr, prevMaskIdx?, trans?, ...opPayload]` or a group-shared matcher reference `[SharedRef, offLo, offHi]` / `[SharedRefTrans, offLo, offHi, trans]`.
+3. Mode records (`0..numModes - 1`): `[mflags, defaultKind?, newlineTr?, defaultTr?, fastIdentIdx?, identGuard?, litGuards?, fastQuoted?, fastNum?, singleLits, chains, actionDeltaOrRLE]`. Mode `0` is the initial root mode. Count bytes with bit 7 set (`0x80 | baseMode`) reuse unchanged `guardChain`/`litGuards`, `fastSingle`, or `chains` slices from an earlier mode, and `action[256]` uses delta patching (`[0, baseMode, nPatches, ...]`) whenever smaller than RLE.
 
-Runtimes only decode the pre-compiled tables into memory (or `.rodata` in Zig) and expand helper lookup tables (`fi.cont[256]`, `fq.stop[256]`, and split `wordTrans` / `nonTableWordTrans` first-byte masks).
+Runtimes only decode the pre-compiled tables into typed rule slices and sparse `CompiledMode` structs (or static `.rodata` in Zig) with zero per-mode 256-byte helper copies.
 
 ## Pre-Compiled 256-Byte Dispatch
 
@@ -111,12 +116,12 @@ Each mode carries a compiler-generated `action[256]` table dispatched by a singl
 
 1. **Tag `0` (`SkipWS`) / Tag `1` (`SkipWSNL`)**: Skip horizontal whitespace (and `\n` when the mode has no newline state change) with a fast `c > ' '` exit.
 2. **Tag `2` (`DefaultRun`) / Tag `3` (`Newline`)**: Consume maximal runs of unmatched bytes as `defaultKind` or handle newline transitions.
-3. **Tag `4` (`IdentSimple`)**: Tight inline identifier scan (`fi.cont[256]`) for plain word rules without post-word `checks`, handling `WordTable` lookups, call-paren detection, and masked `wordTrans`.
-4. **Tag `5` (`IdentFast`)**: Full inline identifier scan supporting unified `checks` (`BeforeTable`, `OnTableHit`, `OnFallback`).
-5. **Tag `6` (`IdentGuard`)**: Conditional identifier fast path checking prefix-string guards (such as Rust `b`/`c`/`r`, Python `f`/`r`/`b`/`u`, or C++ `R` prefixed literals) before falling through to `IdentSimple`/`IdentFast`.
+3. **Tag `4` (`IdentSimple`)**: Tight inline identifier scan referencing `cm.words[m.fastIdentIdx]` directly for plain word rules without post-word `checks`, handling `WordTable` lookups, call-paren detection, and bloom-filtered `wordTrans`.
+4. **Tag `5` (`IdentFast`)**: Dispatches directly to the shared `execWord` handler on `cm.words[m.fastIdentIdx]` supporting unified `checks` (`BeforeTable`, `OnTableHit`, `OnFallback`).
+5. **Tag `6` (`IdentGuard`)**: Conditional identifier fast path checking prefix-string guards (such as Rust `b`/`c`/`r`, Python `f`/`r`/`b`/`u`, or C++ `R` prefixed literals) before falling through to `IdentFast`.
 6. **Tag `7` (`NumberFast`)**: Standard numeric literal scan inlined directly inside `scanVM`.
 7. **Tag `8` (`PopReconsume`)**: Pop or switch one-shot lookahead modes (`afterDot`, `typeExpect`, `ppInclude`, `lineStart`) on mismatch without consuming the byte.
-8. **Tags `9..10` (`QuotedFast0` / `QuotedFast1`)**: Unconditional single-rule `Quoted` string/char scan inlined in `scanVM`. Raw strings (`EscNone`) scan via `IndexByte`/`memchr`/`indexOf`; backslash strings scan a precomputed 256-byte `stop` table (`quote`, `\`, and `\n` if single-line) and split escapes only from the first `\` onward with zero rescanning.
+8. **Tags `9..10` (`QuotedFast0` / `QuotedFast1`)**: Unconditional single-rule `Quoted` string/char scan referencing `cm.quoted[m.fastQuotedIdx[slot]]`. Raw strings (`EscNone`) scan via `IndexByte`/`memchr`/`indexOf`; backslash strings scan a single global 256-byte `quoteClass` table using the rule's precomputed `stopMask` and hand off to unified `scanQuotedBackslash` only on the first `\`.
 9. **Tag `11` (`LitGuard`)**: Pre-compiled second-byte guard for multi-rule punctuation bytes whose fallback is a 1-byte literal (such as `.`, `/`, `=`, `+`, `-`, `<`, `(`). If the next byte is not in the rule chain's second-byte mask, the fallback literal is emitted immediately without invoking `execRule`.
 10. **Tags `12..28` (`EmitSingleBase + kind`) & `29..44` (`EmitTransBase + slot`)**: Unconditional single-byte token coalescing (`{`, `}`, `;`) and single-byte literals with mode transitions (`,`, `[`, `]`, `:`).
 11. **Tags `45..159` (`DirectBase + rIdx`) & `160..255` (`ChainBase + cIdx`)**: Direct single-rule dispatch or deduplicated candidate chain evaluated via `execRule`.

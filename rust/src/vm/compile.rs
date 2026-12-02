@@ -1,15 +1,17 @@
+use super::quoted::quote_stop_mask;
 use super::scan::scan_vm;
 use super::{
-    CF_BLOCK, CompiledMode, CompiledVM, FastIdentInfo, FastLitGuard, FastQuotedInfo, FastSingleLit,
-    HDR_PREV_MASK, HDR_TRANS, LF_HAS_NEXT_MASK, MF_HAS_DEFAULT_KIND, MF_HAS_DEFAULT_TRANS,
-    MF_HAS_FAST_IDENT, MF_HAS_FAST_NUM, MF_HAS_FAST_QUOTED, MF_HAS_IDENT_GUARD, MF_HAS_LIT_GUARD,
-    MF_HAS_NEWLINE_TRANS, NF_HAS_SUFFIX, OP_COMMENT, OP_LIT, OP_NUMBER, OP_PAT, OP_QUOTED, OP_WORD,
-    QF_ESC_MASK, QF_HAS_PREFIX, QF_MULTILINE, TR_POP_RECONSUME, TR_PUSH, TR_PUSH_RET, TR_STAY,
-    VMRule, VMSpec, VMTrans, VMWordCheck, VMWordTrans, WF_CALL_PAREN, WF_HAS_FALLBACK,
-    WF_HAS_KIND_TRANS, WF_HAS_WORD_TRANS, has_bit, make_bit_mask, token_kind, wt_tag,
+    CF_BLOCK, CommentRule, CompiledMode, CompiledVM, EMPTY_MASK, FastLitGuard, FastSingleLit,
+    HDR_PREV_MASK, HDR_TRANS, LF_HAS_NEXT_MASK, LitRule, MAX_WORD_CHECKS, MF_HAS_DEFAULT_KIND,
+    MF_HAS_DEFAULT_TRANS, MF_HAS_FAST_IDENT, MF_HAS_FAST_NUM, MF_HAS_FAST_QUOTED,
+    MF_HAS_IDENT_GUARD, MF_HAS_LIT_GUARD, MF_HAS_NEWLINE_TRANS, NF_HAS_SUFFIX, NO_MASK, NO_RULE,
+    NumRule, OP_COMMENT, OP_LIT, OP_NUMBER, OP_PAT, OP_QUOTED, OP_SHARED_REF, OP_SHARED_REF_TRANS,
+    OP_WORD, PatRule, QF_HAS_PREFIX, QF_MULTILINE, QuotedRule, RuleRef, TR_POP_RECONSUME, TR_PUSH,
+    TR_PUSH_RET, TR_STAY, VMSpec, VMTrans, VMWordCheck, VMWordTrans, WF_HAS_FALLBACK,
+    WF_HAS_KIND_TRANS, WF_HAS_WORD_TRANS, WordRule, token_kind, wt_tag,
 };
-use crate::Grammar;
 use crate::wordtable::{WordGroup, WordTable};
+use crate::{Grammar, TokenKind};
 
 fn read_trans(code: &[u8], p: &mut usize) -> VMTrans {
     let mut op = code[*p];
@@ -63,131 +65,251 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
         })
         .collect();
 
-    let masks: Vec<[u64; 4]> = spec.masks.iter().map(|m| make_bit_mask(m)).collect();
+    let pool = spec.pool;
+    let masks = pool.compiled_masks();
     let code = spec.code;
     let mut p = 0usize;
     let num_rules = code[p] as usize;
     let num_modes = code[p + 1] as usize;
     p += 2;
 
-    let mut rules = Vec::with_capacity(num_rules);
+    let mut rule_refs = Vec::with_capacity(num_rules);
+    let mut lits = Vec::new();
+    let mut words = Vec::new();
+    let mut nums = Vec::new();
+    let mut quoted = Vec::new();
+    let mut comments = Vec::new();
+    let mut pats = Vec::new();
+
     for _ in 0..num_rules {
-        let mut r = VMRule {
-            op: code[p],
-            hdr: code[p + 1],
-            ..VMRule::default()
+        let mut op = code[p];
+        p += 1;
+        let (src_code, mut sp, mut trans, has_trans_override) =
+            if op == OP_SHARED_REF || op == OP_SHARED_REF_TRANS {
+                let off = u16::from_le_bytes([code[p], code[p + 1]]) as usize;
+                p += 2;
+                let tr = if op == OP_SHARED_REF_TRANS {
+                    read_trans(code, &mut p)
+                } else {
+                    VMTrans::default()
+                };
+                op = pool.rule_code[off];
+                (pool.rule_code, off + 1, tr, true)
+            } else {
+                (code, p, VMTrans::default(), false)
+            };
+        let hdr = src_code[sp];
+        sp += 1;
+
+        let prev_mask = if hdr & HDR_PREV_MASK != 0 {
+            let m = src_code[sp];
+            sp += 1;
+            m
+        } else {
+            NO_MASK
         };
-        p += 2;
-
-        if r.hdr & HDR_PREV_MASK != 0 {
-            r.prev_mask = masks[code[p] as usize];
-            p += 1;
-        }
-        if r.hdr & HDR_TRANS != 0 {
-            r.trans = read_trans(code, &mut p);
+        if !has_trans_override && hdr & HDR_TRANS != 0 {
+            trans = read_trans(src_code, &mut sp);
         }
 
-        match r.op {
+        match op {
             OP_LIT => {
-                r.emit = token_kind(code[p]);
-                r.sub8 = code[p + 1];
-                let cnt = code[p + 2] as usize;
-                p += 3;
-                r.lits = Vec::with_capacity(cnt);
+                let emit = token_kind(src_code[sp]);
+                let flags = src_code[sp + 1];
+                let cnt = src_code[sp + 2] as usize;
+                sp += 3;
+                let mut rule_lits = Vec::with_capacity(cnt);
                 for _ in 0..cnt {
-                    r.lits.push(spec.strings[code[p] as usize].as_bytes());
-                    p += 1;
+                    rule_lits.push(pool.strings[src_code[sp] as usize].as_bytes());
+                    sp += 1;
                 }
-                if r.sub8 & LF_HAS_NEXT_MASK != 0 {
-                    r.next_mask = masks[code[p] as usize];
-                    p += 1;
-                }
+                let next_mask = if flags & LF_HAS_NEXT_MASK != 0 {
+                    let m = src_code[sp];
+                    sp += 1;
+                    m
+                } else {
+                    NO_MASK
+                };
+                rule_refs.push(RuleRef::Lit(lits.len() as u8));
+                lits.push(LitRule {
+                    hdr,
+                    prev_mask,
+                    emit,
+                    flags,
+                    next_mask,
+                    trans,
+                    lits: rule_lits,
+                });
             }
             OP_WORD => {
-                r.sub8 = code[p];
-                r.cont_mask = masks[code[p + 1] as usize];
-                let t_idx = code[p + 2];
-                if t_idx != 0xff {
-                    r.table_idx = i8::try_from(t_idx).unwrap_or(-1);
-                    r.word_trans_fold = spec.tables[t_idx as usize].fold_case;
-                }
-                p += 3;
-                if r.sub8 & WF_HAS_FALLBACK != 0 {
-                    r.fallback_kind = token_kind(code[p]);
-                    p += 1;
-                }
-                if r.sub8 & WF_HAS_WORD_TRANS != 0 {
-                    r.word_trans = read_word_trans(code, &mut p, spec.strings);
-                }
-                if r.sub8 & WF_HAS_KIND_TRANS != 0 {
-                    r.kind_trans_kind = token_kind(code[p]);
-                    p += 1;
-                    r.kind_trans = read_trans(code, &mut p);
-                }
-                r.n_checks = (r.sub8 >> 6) & 3;
-                for ci in 0..r.n_checks as usize {
-                    let chk_hdr = code[p];
-                    let st = code[p + 2];
+                let flags = src_code[sp];
+                let cont_mask = src_code[sp + 1];
+                let t_idx = src_code[sp + 2];
+                let (table_idx, word_trans_fold) = if t_idx != 0xff {
+                    (
+                        i8::try_from(t_idx).unwrap_or(-1),
+                        spec.tables[t_idx as usize].fold_case,
+                    )
+                } else {
+                    (-1, false)
+                };
+                sp += 3;
+                let fallback_kind = if flags & WF_HAS_FALLBACK != 0 {
+                    let k = token_kind(src_code[sp]);
+                    sp += 1;
+                    k
+                } else {
+                    TokenKind::Plain
+                };
+                let mut wt_first_mask = EMPTY_MASK;
+                let word_trans = if flags & WF_HAS_WORD_TRANS != 0 {
+                    let wt_list = read_word_trans(src_code, &mut sp, pool.strings);
+                    for wt in &wt_list {
+                        if let (Some(&b0), Some(&bl)) = (wt.word.first(), wt.word.last()) {
+                            let tag = wt_tag(b0, bl, wt.word.len(), word_trans_fold);
+                            wt_first_mask[(tag >> 6) as usize] |= 1u64 << (tag & 63);
+                        }
+                    }
+                    wt_list
+                } else {
+                    Vec::new()
+                };
+                let (kind_trans_kind, kind_trans) = if flags & WF_HAS_KIND_TRANS != 0 {
+                    let k = token_kind(src_code[sp]);
+                    sp += 1;
+                    (k, read_trans(src_code, &mut sp))
+                } else {
+                    (TokenKind::Plain, VMTrans::default())
+                };
+                let n_checks = (flags >> 6) & 3;
+                let mut checks = [VMWordCheck::default(); MAX_WORD_CHECKS];
+                for chk in checks.iter_mut().take(n_checks as usize) {
+                    let chk_hdr = src_code[sp];
+                    let st = src_code[sp + 2];
                     let skip_table = if st == 0xff {
                         -1
                     } else {
                         i8::try_from(st).unwrap_or(-1)
                     };
-                    r.checks[ci] = VMWordCheck {
+                    *chk = VMWordCheck {
                         when: chk_hdr & 3,
-                        kind: token_kind(code[p + 1]),
+                        kind: token_kind(src_code[sp + 1]),
                         consume: chk_hdr & 4 != 0,
                         no_space: chk_hdr & 8 != 0,
                         skip_table,
-                        guard: masks[code[p + 3] as usize],
-                        pat_off: u16::from_le_bytes([code[p + 4], code[p + 5]]),
+                        guard_mask: src_code[sp + 3],
+                        pat_off: u16::from_le_bytes([src_code[sp + 4], src_code[sp + 5]]),
                     };
-                    p += 6;
+                    sp += 6;
                 }
+                rule_refs.push(RuleRef::Word(words.len() as u8));
+                words.push(WordRule {
+                    hdr,
+                    prev_mask,
+                    flags,
+                    cont_mask,
+                    table_idx,
+                    fallback_kind,
+                    kind_trans_kind,
+                    n_checks,
+                    trans,
+                    kind_trans,
+                    word_trans_fold,
+                    wt_first_mask,
+                    word_trans,
+                    checks,
+                });
             }
             OP_NUMBER => {
-                r.sub8 = code[p];
-                p += 1;
-                if r.sub8 & NF_HAS_SUFFIX != 0 {
-                    r.next_mask = masks[code[p] as usize];
-                    r.pat_off = u16::from_le_bytes([code[p + 1], code[p + 2]]);
-                    p += 3;
-                }
+                let flags = src_code[sp];
+                sp += 1;
+                let (suffix_mask, suffix_pat) = if flags & NF_HAS_SUFFIX != 0 {
+                    let m = src_code[sp];
+                    let pat = u16::from_le_bytes([src_code[sp + 1], src_code[sp + 2]]);
+                    sp += 3;
+                    (m, pat)
+                } else {
+                    (NO_MASK, 0)
+                };
+                rule_refs.push(RuleRef::Num(nums.len() as u8));
+                nums.push(NumRule {
+                    hdr,
+                    prev_mask,
+                    flags,
+                    suffix_mask,
+                    trans,
+                    suffix_pat,
+                });
             }
             OP_QUOTED => {
-                r.quote_byte = code[p];
-                r.emit = token_kind(code[p + 1]);
-                r.sub8 = code[p + 2];
-                p += 3;
-                if r.sub8 & QF_HAS_PREFIX != 0 {
-                    r.open = spec.strings[code[p] as usize].as_bytes();
-                    p += 1;
-                }
+                let quote_byte = src_code[sp];
+                let emit = token_kind(src_code[sp + 1]);
+                let flags = src_code[sp + 2];
+                sp += 3;
+                let prefix = if flags & QF_HAS_PREFIX != 0 {
+                    let s = pool.strings[src_code[sp] as usize].as_bytes();
+                    sp += 1;
+                    s
+                } else {
+                    b""
+                };
+                rule_refs.push(RuleRef::Quoted(quoted.len() as u8));
+                quoted.push(QuotedRule {
+                    hdr,
+                    prev_mask,
+                    quote_byte,
+                    emit,
+                    flags,
+                    stop_mask: quote_stop_mask(quote_byte, flags & QF_MULTILINE != 0),
+                    trans,
+                    prefix,
+                });
             }
             OP_COMMENT => {
-                r.sub8 = code[p];
-                p += 1;
-                if r.sub8 & CF_BLOCK != 0 {
-                    r.open = spec.strings[code[p] as usize].as_bytes();
-                    r.close_str = spec.strings[code[p + 1] as usize].as_bytes();
-                    p += 2;
+                let flags = src_code[sp];
+                sp += 1;
+                let (open, close_str, rule_lits) = if flags & CF_BLOCK != 0 {
+                    let o = pool.strings[src_code[sp] as usize].as_bytes();
+                    let c = pool.strings[src_code[sp + 1] as usize].as_bytes();
+                    sp += 2;
+                    (o, c, Vec::new())
                 } else {
-                    let cnt = code[p] as usize;
-                    p += 1;
-                    r.lits = Vec::with_capacity(cnt);
+                    let cnt = src_code[sp] as usize;
+                    sp += 1;
+                    let mut v = Vec::with_capacity(cnt);
                     for _ in 0..cnt {
-                        r.lits.push(spec.strings[code[p] as usize].as_bytes());
-                        p += 1;
+                        v.push(pool.strings[src_code[sp] as usize].as_bytes());
+                        sp += 1;
                     }
-                }
+                    (b"".as_slice(), b"".as_slice(), v)
+                };
+                rule_refs.push(RuleRef::Comment(comments.len() as u8));
+                comments.push(CommentRule {
+                    hdr,
+                    prev_mask,
+                    flags,
+                    trans,
+                    open,
+                    close_str,
+                    lits: rule_lits,
+                });
             }
             OP_PAT => {
-                r.pat_off = u16::from_le_bytes([code[p], code[p + 1]]);
-                p += 2;
+                let pat_off = u16::from_le_bytes([src_code[sp], src_code[sp + 1]]);
+                sp += 2;
+                rule_refs.push(RuleRef::Pat(pats.len() as u8));
+                pats.push(PatRule {
+                    hdr,
+                    prev_mask,
+                    trans,
+                    pat_off,
+                });
             }
             _ => {}
         }
-        rules.push(r);
+        if !has_trans_override {
+            p = sp;
+        }
     }
 
     let mut modes: Vec<CompiledMode> = Vec::with_capacity(num_modes);
@@ -207,86 +329,63 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
             m.default_tr = read_trans(code, &mut p);
         }
         if mflags & MF_HAS_FAST_IDENT != 0 {
-            let r = &rules[code[p] as usize];
+            if let RuleRef::Word(sub) = rule_refs[code[p] as usize] {
+                m.fast_ident_idx = sub;
+            }
             p += 1;
-            let mut cont = [0u8; 256];
-            for (b, slot) in cont.iter_mut().enumerate() {
-                if has_bit(&r.cont_mask, b as u8) {
-                    *slot = 1;
-                }
-            }
-            let mut wt_first_mask = [0u64; 4];
-            for wt in &r.word_trans {
-                if let (Some(&b0), Some(&bl)) = (wt.word.first(), wt.word.last()) {
-                    let tag = wt_tag(b0, bl, wt.word.len(), r.word_trans_fold);
-                    wt_first_mask[(tag >> 6) as usize] |= 1u64 << (tag & 63);
-                }
-            }
-            m.fast_ident = FastIdentInfo {
-                cont,
-                table_idx: r.table_idx,
-                call_paren: r.sub8 & WF_CALL_PAREN != 0,
-                n_checks: r.n_checks,
-                checks: r.checks,
-                fallback_kind: r.fallback_kind,
-                wt_first_mask,
-                word_trans_fold: r.word_trans_fold,
-                word_trans: r.word_trans.clone(),
-                kind_trans_kind: r.kind_trans_kind,
-                kind_trans: r.kind_trans,
-                trans: r.trans,
-            };
         }
         if mflags & MF_HAS_IDENT_GUARD != 0 {
-            m.ident_guard_mask = masks[code[p] as usize];
-            let cnt = code[p + 1] as usize;
+            m.ident_guard_mask = code[p];
+            let cnt = code[p + 1];
             p += 2;
-            for _ in 0..cnt {
-                m.guard_chain[code[p] as usize] = code[p + 1];
-                p += 2;
+            if cnt & 0x80 != 0 {
+                m.guard_chain = modes[(cnt & 0x7f) as usize].guard_chain.clone();
+            } else {
+                m.guard_chain = vec![0u8; 256];
+                for _ in 0..cnt as usize {
+                    m.guard_chain[code[p] as usize] = code[p + 1];
+                    p += 2;
+                }
             }
         }
         if mflags & MF_HAS_LIT_GUARD != 0 {
-            let cnt = code[p] as usize;
+            let cnt = code[p];
             p += 1;
-            m.lit_guards.reserve(cnt);
-            for j in 0..cnt {
-                let b = code[p] as usize;
-                let mask_idx = code[p + 1] as usize;
-                let chain_idx = code[p + 2];
-                let emit = token_kind(code[p + 3]);
-                p += 4;
-                m.guard_chain[b] = j as u8;
-                m.lit_guards.push(FastLitGuard {
-                    mask: masks[mask_idx],
-                    chain_idx,
-                    emit,
-                    trans: read_trans(code, &mut p),
-                });
+            if cnt & 0x80 != 0 {
+                let base = &modes[(cnt & 0x7f) as usize];
+                m.guard_chain = base.guard_chain.clone();
+                m.lit_guards = base.lit_guards.clone();
+            } else {
+                if m.guard_chain.is_empty() {
+                    m.guard_chain = vec![0u8; 256];
+                }
+                m.lit_guards.reserve(cnt as usize);
+                for j in 0..cnt as usize {
+                    let b = code[p] as usize;
+                    let mask_idx = code[p + 1];
+                    let chain_idx = code[p + 2];
+                    let emit = token_kind(code[p + 3]);
+                    p += 4;
+                    m.guard_chain[b] = j as u8;
+                    m.lit_guards.push(FastLitGuard {
+                        mask_idx,
+                        chain_idx,
+                        emit,
+                        trans: read_trans(code, &mut p),
+                    });
+                }
             }
         }
         if mflags & MF_HAS_FAST_QUOTED != 0 {
             let cnt = code[p] as usize;
             p += 1;
-            for slot in m.fast_quoted.iter_mut().take(cnt) {
-                let r_idx = code[p];
-                p += 1;
-                let r = &rules[r_idx as usize];
-                let multiline = r.sub8 & QF_MULTILINE != 0;
-                let mut stop = [0u8; 256];
-                stop[r.quote_byte as usize] = 1;
-                stop[b'\\' as usize] = 1;
-                if !multiline {
-                    stop[b'\n' as usize] = 1;
+            for slot in m.fast_quoted_idx.iter_mut().take(cnt) {
+                if let RuleRef::Quoted(sub) = rule_refs[code[p] as usize] {
+                    *slot = sub;
+                } else {
+                    *slot = NO_RULE;
                 }
-                *slot = FastQuotedInfo {
-                    stop,
-                    quote_byte: r.quote_byte,
-                    emit: r.emit,
-                    esc_mode: r.sub8 & QF_ESC_MASK,
-                    multiline,
-                    trans: r.trans,
-                };
+                p += 1;
             }
         }
         if mflags & MF_HAS_FAST_NUM != 0 {
@@ -296,31 +395,40 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
                 m.num_trans = read_trans(code, &mut p);
             }
             if nflags & 2 != 0 {
-                m.num_suffix_mask = Some(code[p]);
+                m.num_suffix_mask = code[p];
                 m.num_suffix_pat = u16::from_le_bytes([code[p + 1], code[p + 2]]);
                 p += 3;
             }
         }
 
-        let sl_cnt = code[p] as usize;
+        let sl_byte = code[p];
         p += 1;
-        for slot in m.fast_single.iter_mut().take(sl_cnt) {
-            let emit = token_kind(code[p]);
-            p += 1;
-            *slot = FastSingleLit {
-                emit,
-                trans: read_trans(code, &mut p),
-            };
+        if sl_byte & 0x80 != 0 {
+            m.fast_single = modes[(sl_byte & 0x7f) as usize].fast_single.clone();
+        } else if sl_byte > 0 {
+            m.fast_single.reserve(sl_byte as usize);
+            for _ in 0..sl_byte as usize {
+                let emit = token_kind(code[p]);
+                p += 1;
+                m.fast_single.push(FastSingleLit {
+                    emit,
+                    trans: read_trans(code, &mut p),
+                });
+            }
         }
 
-        let chain_cnt = code[p] as usize;
+        let ch_byte = code[p];
         p += 1;
-        m.chains.reserve(chain_cnt);
-        for _ in 0..chain_cnt {
-            let clen = code[p] as usize;
-            p += 1;
-            m.chains.push(&code[p..p + clen]);
-            p += clen;
+        if ch_byte & 0x80 != 0 {
+            m.chains = modes[(ch_byte & 0x7f) as usize].chains.clone();
+        } else if ch_byte > 0 {
+            m.chains.reserve(ch_byte as usize);
+            for _ in 0..ch_byte as usize {
+                let clen = code[p] as usize;
+                p += 1;
+                m.chains.push(&code[p..p + clen]);
+                p += clen;
+            }
         }
 
         if code[p] == 0 {
@@ -348,10 +456,16 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
 
     let cm = CompiledVM {
         tables,
-        strings: spec.strings,
+        strings: pool.strings,
         masks,
-        pat_code: spec.pat_code,
-        rules,
+        pat_code: pool.pat_code,
+        rule_refs,
+        lits,
+        words,
+        nums,
+        quoted,
+        comments,
+        pats,
         modes,
         embeds: spec.embeds,
         start_mode: spec.start_mode,

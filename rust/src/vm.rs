@@ -4,6 +4,8 @@ mod pat;
 mod quoted;
 mod scan;
 
+use std::sync::OnceLock;
+
 pub use compile::build_vm_grammar;
 
 use crate::cursor::find_byte;
@@ -15,15 +17,44 @@ pub struct Table {
     pub groups: &'static [(u8, &'static str)],
 }
 
+pub struct Pool {
+    pub strings: &'static [&'static str],
+    pub masks: &'static [&'static [u8]],
+    pub pat_code: &'static [u8],
+    pub rule_code: &'static [u8],
+    compiled_masks: OnceLock<Vec<BitMask>>,
+}
+
+impl Pool {
+    #[must_use]
+    pub const fn new(
+        strings: &'static [&'static str],
+        masks: &'static [&'static [u8]],
+        pat_code: &'static [u8],
+        rule_code: &'static [u8],
+    ) -> Self {
+        Self {
+            strings,
+            masks,
+            pat_code,
+            rule_code,
+            compiled_masks: OnceLock::new(),
+        }
+    }
+
+    pub(super) fn compiled_masks(&'static self) -> &'static [BitMask] {
+        self.compiled_masks
+            .get_or_init(|| self.masks.iter().map(|m| make_bit_mask(m)).collect())
+    }
+}
+
 pub struct VMSpec {
     pub name: &'static str,
     pub aliases: &'static [&'static str],
     pub start_mode: u8,
+    pub pool: &'static Pool,
     pub tables: &'static [Table],
-    pub strings: &'static [&'static str],
-    pub masks: &'static [&'static [u8]],
     pub embeds: &'static [fn() -> &'static Grammar],
-    pub pat_code: &'static [u8],
     pub code: &'static [u8],
 }
 
@@ -33,6 +64,8 @@ const OP_NUMBER: u8 = 2;
 const OP_QUOTED: u8 = 3;
 const OP_COMMENT: u8 = 4;
 const OP_PAT: u8 = 5;
+const OP_SHARED_REF: u8 = 6;
+const OP_SHARED_REF_TRANS: u8 = 7;
 
 const PAT_OP_RET: u8 = 0;
 const PAT_OP_LIT: u8 = 1;
@@ -53,12 +86,11 @@ const PAT_OP_BALANCED: u8 = 15;
 const PAT_OP_UNTIL: u8 = 16;
 const PAT_OP_SCAN_FENCE_CLOSE: u8 = 17;
 const PAT_OP_SCAN_DELIM_CLOSE: u8 = 18;
-const PAT_OP_SCAN_INLINE_CLOSE: u8 = 19;
-const PAT_OP_SCAN_LINE_CLOSE: u8 = 20;
-const PAT_OP_SCAN_INDENT_BLOCK: u8 = 21;
-const PAT_OP_SET_LIMIT: u8 = 22;
-const PAT_OP_STD_NUM: u8 = 23;
-const PAT_OP_SCAN_ESCAPE: u8 = 24;
+const PAT_OP_SCAN_LINE_CLOSE: u8 = 19;
+const PAT_OP_SCAN_INDENT_BLOCK: u8 = 20;
+const PAT_OP_SET_LIMIT: u8 = 21;
+const PAT_OP_STD_NUM: u8 = 22;
+const PAT_OP_SCAN_ESCAPE: u8 = 23;
 
 const HDR_AT_LINE_START: u8 = 1 << 0;
 const HDR_PREV_MASK: u8 = 1 << 1;
@@ -129,8 +161,9 @@ const ACT_EMIT_SINGLE_BASE: u8 = 12;
 const ACT_EMIT_TRANS_BASE: u8 = 29;
 const ACT_DIRECT_BASE: u8 = 45;
 const ACT_CHAIN_BASE: u8 = 160;
-const MAX_EMIT_TRANS_SLOTS: usize = 16;
 const MAX_WORD_CHECKS: usize = 3;
+const NO_MASK: u8 = 0xff;
+const NO_RULE: u8 = 0xff;
 
 const fn token_kind(v: u8) -> TokenKind {
     match v {
@@ -207,7 +240,7 @@ struct VMWordCheck {
     consume: bool,
     no_space: bool,
     skip_table: i8,
-    guard: BitMask,
+    guard_mask: u8,
     pat_off: u16,
 }
 
@@ -219,119 +252,84 @@ impl Default for VMWordCheck {
             consume: false,
             no_space: false,
             skip_table: -1,
-            guard: EMPTY_MASK,
+            guard_mask: NO_MASK,
             pat_off: 0,
-        }
-    }
-}
-
-struct VMRule {
-    op: u8,
-    hdr: u8,
-    prev_mask: BitMask,
-    trans: VMTrans,
-    emit: TokenKind,
-    sub8: u8,
-    lits: Vec<&'static [u8]>,
-    next_mask: BitMask,
-    cont_mask: BitMask,
-    table_idx: i8,
-    word_trans_fold: bool,
-    fallback_kind: TokenKind,
-    word_trans: Vec<VMWordTrans>,
-    kind_trans_kind: TokenKind,
-    kind_trans: VMTrans,
-    n_checks: u8,
-    checks: [VMWordCheck; MAX_WORD_CHECKS],
-    quote_byte: u8,
-    open: &'static [u8],
-    close_str: &'static [u8],
-    pat_off: u16,
-}
-
-impl Default for VMRule {
-    fn default() -> Self {
-        Self {
-            op: 0,
-            hdr: 0,
-            prev_mask: EMPTY_MASK,
-            trans: VMTrans::default(),
-            emit: TokenKind::Plain,
-            sub8: 0,
-            lits: Vec::new(),
-            next_mask: EMPTY_MASK,
-            cont_mask: EMPTY_MASK,
-            table_idx: -1,
-            word_trans_fold: false,
-            fallback_kind: TokenKind::Plain,
-            word_trans: Vec::new(),
-            kind_trans_kind: TokenKind::Plain,
-            kind_trans: VMTrans::default(),
-            n_checks: 0,
-            checks: [VMWordCheck::default(); MAX_WORD_CHECKS],
-            quote_byte: 0,
-            open: b"",
-            close_str: b"",
-            pat_off: 0,
-        }
-    }
-}
-
-struct FastIdentInfo {
-    cont: [u8; 256],
-    table_idx: i8,
-    call_paren: bool,
-    n_checks: u8,
-    checks: [VMWordCheck; MAX_WORD_CHECKS],
-    fallback_kind: TokenKind,
-    wt_first_mask: BitMask,
-    word_trans_fold: bool,
-    word_trans: Vec<VMWordTrans>,
-    kind_trans_kind: TokenKind,
-    kind_trans: VMTrans,
-    trans: VMTrans,
-}
-
-impl Default for FastIdentInfo {
-    fn default() -> Self {
-        Self {
-            cont: [0; 256],
-            table_idx: -1,
-            call_paren: false,
-            n_checks: 0,
-            checks: [VMWordCheck::default(); MAX_WORD_CHECKS],
-            fallback_kind: TokenKind::Plain,
-            wt_first_mask: EMPTY_MASK,
-            word_trans_fold: false,
-            word_trans: Vec::new(),
-            kind_trans_kind: TokenKind::Plain,
-            kind_trans: VMTrans::default(),
-            trans: VMTrans::default(),
         }
     }
 }
 
 #[derive(Clone, Copy)]
-struct FastQuotedInfo {
-    stop: [u8; 256],
-    quote_byte: u8,
-    emit: TokenKind,
-    esc_mode: u8,
-    multiline: bool,
-    trans: VMTrans,
+enum RuleRef {
+    Lit(u8),
+    Word(u8),
+    Num(u8),
+    Quoted(u8),
+    Comment(u8),
+    Pat(u8),
 }
 
-impl Default for FastQuotedInfo {
-    fn default() -> Self {
-        Self {
-            stop: [0; 256],
-            quote_byte: 0,
-            emit: TokenKind::Plain,
-            esc_mode: Q_ESC_NONE,
-            multiline: false,
-            trans: VMTrans::default(),
-        }
-    }
+struct LitRule {
+    hdr: u8,
+    prev_mask: u8,
+    emit: TokenKind,
+    flags: u8,
+    next_mask: u8,
+    trans: VMTrans,
+    lits: Vec<&'static [u8]>,
+}
+
+struct WordRule {
+    hdr: u8,
+    prev_mask: u8,
+    flags: u8,
+    cont_mask: u8,
+    table_idx: i8,
+    fallback_kind: TokenKind,
+    kind_trans_kind: TokenKind,
+    n_checks: u8,
+    trans: VMTrans,
+    kind_trans: VMTrans,
+    word_trans_fold: bool,
+    wt_first_mask: BitMask,
+    word_trans: Vec<VMWordTrans>,
+    checks: [VMWordCheck; MAX_WORD_CHECKS],
+}
+
+struct NumRule {
+    hdr: u8,
+    prev_mask: u8,
+    flags: u8,
+    suffix_mask: u8,
+    trans: VMTrans,
+    suffix_pat: u16,
+}
+
+struct QuotedRule {
+    hdr: u8,
+    prev_mask: u8,
+    quote_byte: u8,
+    emit: TokenKind,
+    flags: u8,
+    stop_mask: u8,
+    trans: VMTrans,
+    prefix: &'static [u8],
+}
+
+struct CommentRule {
+    hdr: u8,
+    prev_mask: u8,
+    flags: u8,
+    trans: VMTrans,
+    open: &'static [u8],
+    close_str: &'static [u8],
+    lits: Vec<&'static [u8]>,
+}
+
+struct PatRule {
+    hdr: u8,
+    prev_mask: u8,
+    trans: VMTrans,
+    pat_off: u16,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -340,18 +338,9 @@ struct FastSingleLit {
     trans: VMTrans,
 }
 
-impl Default for FastSingleLit {
-    fn default() -> Self {
-        Self {
-            emit: TokenKind::Plain,
-            trans: VMTrans::default(),
-        }
-    }
-}
-
 #[derive(Clone, Copy)]
 struct FastLitGuard {
-    mask: BitMask,
+    mask_idx: u8,
     chain_idx: u8,
     emit: TokenKind,
     trans: VMTrans,
@@ -359,38 +348,38 @@ struct FastLitGuard {
 
 struct CompiledMode {
     action: [u8; 256],
-    fast_single: [FastSingleLit; MAX_EMIT_TRANS_SLOTS],
     default_kind: TokenKind,
     newline_tr: VMTrans,
     default_tr: VMTrans,
     num_trans: VMTrans,
-    num_suffix_mask: Option<u8>,
+    num_suffix_mask: u8,
     num_suffix_pat: u16,
-    ident_guard_mask: BitMask,
+    fast_ident_idx: u8,
+    fast_quoted_idx: [u8; 2],
+    ident_guard_mask: u8,
+    fast_single: Vec<FastSingleLit>,
     chains: Vec<&'static [u8]>,
     lit_guards: Vec<FastLitGuard>,
-    guard_chain: [u8; 256],
-    fast_ident: FastIdentInfo,
-    fast_quoted: [FastQuotedInfo; 2],
+    guard_chain: Vec<u8>,
 }
 
 impl Default for CompiledMode {
     fn default() -> Self {
         Self {
             action: [0; 256],
-            guard_chain: [0; 256],
-            ident_guard_mask: EMPTY_MASK,
-            lit_guards: Vec::new(),
-            chains: Vec::new(),
             default_kind: TokenKind::Plain,
             newline_tr: VMTrans::default(),
             default_tr: VMTrans::default(),
             num_trans: VMTrans::default(),
-            num_suffix_mask: None,
+            num_suffix_mask: NO_MASK,
             num_suffix_pat: 0,
-            fast_ident: FastIdentInfo::default(),
-            fast_quoted: [FastQuotedInfo::default(); 2],
-            fast_single: [FastSingleLit::default(); MAX_EMIT_TRANS_SLOTS],
+            fast_ident_idx: NO_RULE,
+            fast_quoted_idx: [NO_RULE; 2],
+            ident_guard_mask: NO_MASK,
+            fast_single: Vec::new(),
+            chains: Vec::new(),
+            lit_guards: Vec::new(),
+            guard_chain: Vec::new(),
         }
     }
 }
@@ -398,9 +387,15 @@ impl Default for CompiledMode {
 struct CompiledVM {
     tables: Vec<WordTable>,
     strings: &'static [&'static str],
-    masks: Vec<BitMask>,
+    masks: &'static [BitMask],
     pat_code: &'static [u8],
-    rules: Vec<VMRule>,
+    rule_refs: Vec<RuleRef>,
+    lits: Vec<LitRule>,
+    words: Vec<WordRule>,
+    nums: Vec<NumRule>,
+    quoted: Vec<QuotedRule>,
+    comments: Vec<CommentRule>,
+    pats: Vec<PatRule>,
     modes: Vec<CompiledMode>,
     embeds: &'static [fn() -> &'static Grammar],
     start_mode: u8,

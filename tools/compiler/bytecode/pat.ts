@@ -62,7 +62,6 @@ function buildSlotAlloc(root: PatNode): SlotAlloc {
         break;
       case "scanFenceClose":
       case "scanDelimClose":
-      case "scanInlineClose":
       case "scanLineClose":
         reads.add(node.capA);
         reads.add(node.capB);
@@ -381,26 +380,14 @@ function emitNode(
       let temps = 0;
       const bodyEnd = resolveOutSlot(alloc, node.bodyEndSlot, () => temps++);
       const closeEnd = resolveOutSlot(alloc, node.closeEndSlot, () => temps++);
+      const flags = node.singleLine ? 1 : 0;
       buf.push(
         PatOp.ScanDelimClose,
         getSlot(alloc, node.capA),
         getSlot(alloc, node.capB),
-        ctx.strIdx(node.pre),
+        node.singleLine ? 0xff : ctx.strIdx(node.pre),
         node.postByte,
-        bodyEnd,
-        closeEnd,
-      );
-      alloc.tempDepth -= temps;
-      break;
-    }
-    case "scanInlineClose": {
-      let temps = 0;
-      const bodyEnd = resolveOutSlot(alloc, node.bodyEndSlot, () => temps++);
-      const closeEnd = resolveOutSlot(alloc, node.closeEndSlot, () => temps++);
-      buf.push(
-        PatOp.ScanInlineClose,
-        getSlot(alloc, node.capA),
-        getSlot(alloc, node.capB),
+        flags,
         bodyEnd,
         closeEnd,
       );

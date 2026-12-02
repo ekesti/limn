@@ -436,9 +436,12 @@ function lowerPatternNode(
           lowerPatternNode(ctx, st, ast.delim),
           { p: "mark", slot: capEnd },
           {
-            p: "scanInlineClose",
+            p: "scanDelimClose",
             capA: capStart,
             capB: capEnd,
+            pre: "",
+            postByte: 0,
+            singleLine: true,
             bodyEndSlot: bodyEnd,
             closeEndSlot: closeEnd,
           },

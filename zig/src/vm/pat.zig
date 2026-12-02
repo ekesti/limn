@@ -29,7 +29,6 @@ const pat_op_scan_delim_close = fmt.pat_op_scan_delim_close;
 const pat_op_scan_escape = fmt.pat_op_scan_escape;
 const pat_op_scan_fence_close = fmt.pat_op_scan_fence_close;
 const pat_op_scan_indent_block = fmt.pat_op_scan_indent_block;
-const pat_op_scan_inline_close = fmt.pat_op_scan_inline_close;
 const pat_op_scan_line_close = fmt.pat_op_scan_line_close;
 const pat_op_set_limit = fmt.pat_op_set_limit;
 const pat_op_span = fmt.pat_op_span;
@@ -490,13 +489,32 @@ pub fn runPat(
             pat_op_scan_delim_close => {
                 const cap_start = marks[code[pc]];
                 const cap_end = marks[code[pc + 1]];
-                const pre_str = cm.strings[code[pc + 2]];
+                const pre_idx = code[pc + 2];
                 const post_b = code[pc + 3];
-                const body_end_slot = code[pc + 4];
-                const close_end_slot = code[pc + 5];
-                pc += 6;
+                const flags = code[pc + 4];
+                const body_end_slot = code[pc + 5];
+                const close_end_slot = code[pc + 6];
+                pc += 7;
                 const cap_str = src[cap_start..cap_end];
                 const cap_len = cap_end - cap_start;
+                if ((flags & 1) != 0) {
+                    const le = findNL(src, cur, limit);
+                    if (std.mem.indexOf(u8, src[cur..le], cap_str)) |idx| {
+                        const end = cur + idx + cap_len;
+                        marks[body_end_slot] = end;
+                        marks[close_end_slot] = end;
+                        cur = end;
+                    } else if (cur < le) {
+                        marks[body_end_slot] = le;
+                        marks[close_end_slot] = le;
+                        cur = le;
+                    } else {
+                        marks[body_end_slot] = cap_start;
+                        marks[close_end_slot] = cur;
+                    }
+                    continue;
+                }
+                const pre_str = cm.strings[pre_idx];
                 const pre_len = pre_str.len;
                 const need_post: usize = if (post_b != 0) 1 else 0;
                 var body_end = limit;
@@ -521,30 +539,6 @@ pub fn runPat(
                 marks[body_end_slot] = body_end;
                 marks[close_end_slot] = close_end;
                 cur = close_end;
-            },
-
-            pat_op_scan_inline_close => {
-                const cap_start = marks[code[pc]];
-                const cap_end = marks[code[pc + 1]];
-                const body_end_slot = code[pc + 2];
-                const close_end_slot = code[pc + 3];
-                pc += 4;
-                const cap_str = src[cap_start..cap_end];
-                const cap_len = cap_end - cap_start;
-                const le = findNL(src, cur, limit);
-                if (std.mem.indexOf(u8, src[cur..le], cap_str)) |idx| {
-                    const end = cur + idx + cap_len;
-                    marks[body_end_slot] = end;
-                    marks[close_end_slot] = end;
-                    cur = end;
-                } else if (cur < le) {
-                    marks[body_end_slot] = le;
-                    marks[close_end_slot] = le;
-                    cur = le;
-                } else {
-                    marks[body_end_slot] = cap_start;
-                    marks[close_end_slot] = cur;
-                }
             },
 
             pat_op_scan_line_close => {

@@ -67,13 +67,13 @@ async function main(): Promise<void> {
 
   checkSpecs();
 
-  const encodedLangs = encodeAllLangs(VM_LANGS);
-  checkRustFeatureDeps(encodedLangs);
+  const bundle = encodeAllLangs(VM_LANGS);
+  checkRustFeatureDeps(bundle.langs);
   const outputs: GeneratedFile[] = [
-    ...generateGo(encodedLangs),
-    ...generateRust(encodedLangs),
-    ...generateTS(encodedLangs),
-    ...generateZig(encodedLangs),
+    ...generateGo(bundle),
+    ...generateRust(bundle),
+    ...generateTS(bundle),
+    ...generateZig(bundle),
   ];
 
   if (values.check) {

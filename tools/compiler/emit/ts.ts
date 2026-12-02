@@ -10,8 +10,8 @@ import {
 } from "../detect.ts";
 import { ALL_LANGS } from "../grammars.ts";
 import { THEMES, TOKEN_KEYS } from "../../../themes/index.ts";
-import { type EncodedLang, escapeByteStr } from "../bytecode/encode.ts";
-import { camelCase, type GeneratedFile, HEADER } from "./common.ts";
+import { type EncodedBundle, escapeByteStr } from "../bytecode/encode.ts";
+import { camelCase, type GeneratedFile, HEADER, pascalCase } from "./common.ts";
 
 function tsThemeIdent(name: string): string {
   return name === "default" ? "defaultTheme" : camelCase(name);
@@ -76,7 +76,8 @@ function renderTSThemes(): string {
   return lines.join("\n") + "\n";
 }
 
-function renderTSGrammars(encodedLangs: readonly EncodedLang[]): string {
+function renderTSGrammars(bundle: EncodedBundle): string {
+  const { pools, langs: encodedLangs } = bundle;
   const referencedBases = new Set(
     encodedLangs.map((e) => e.baseLang).filter((x): x is string => !!x),
   );
@@ -85,17 +86,16 @@ function renderTSGrammars(encodedLangs: readonly EncodedLang[]): string {
     "",
     'import type { Grammar } from "../engine.js";',
     referencedBases.size > 0
-      ? 'import { buildVMGrammar, onceGrammar, type VMSpec } from "../vm/index.js";'
-      : 'import { buildVMGrammar, onceGrammar } from "../vm/index.js";',
+      ? 'import { buildVMGrammar, onceGrammar, oncePool, type VMSpec } from "../vm/index.js";'
+      : 'import { buildVMGrammar, onceGrammar, oncePool } from "../vm/index.js";',
   ];
 
-  // Share repeated masks and strings as pure module constants (tree-shakeable).
+  // Share repeated masks and strings across group pools as pure module constants (tree-shakeable).
   const maskCounts = new Map<string, number>();
   const strCounts = new Map<string, number>();
-  for (const enc of encodedLangs) {
-    if (enc.baseLang) continue;
-    for (const m of enc.masks) maskCounts.set(m, (maskCounts.get(m) ?? 0) + 1);
-    for (const s of enc.strings) strCounts.set(s, (strCounts.get(s) ?? 0) + 1);
+  for (const pool of pools) {
+    for (const m of pool.masks) maskCounts.set(m, (maskCounts.get(m) ?? 0) + 1);
+    for (const s of pool.strings) strCounts.set(s, (strCounts.get(s) ?? 0) + 1);
   }
   const maskIds = new Map<string, string>();
   const maskDecls: string[] = [];
@@ -120,8 +120,25 @@ function renderTSGrammars(encodedLangs: readonly EncodedLang[]): string {
   if (maskDecls.length) lines.push("", ...maskDecls);
   if (strDecls.length) lines.push("", ...strDecls);
 
+  for (const pool of pools) {
+    const id = `pool${pascalCase(pool.id)}`;
+    lines.push(
+      "",
+      `const ${id} = /*@__PURE__*/ oncePool({`,
+      `  strings: [${pool.strings.map((s) => strIds.get(s) ?? JSON.stringify(s)).join(", ")}],`,
+      `  masks: [${pool.masks.map((m) => maskIds.get(m) ?? escapeByteStr(m)).join(", ")}],`,
+      ...(pool.patCode.length
+        ? [`  patCode: ${JSON.stringify(Buffer.from(pool.patCode).toString("base64"))},`]
+        : []),
+      ...(pool.ruleCode.length
+        ? [`  ruleCode: ${JSON.stringify(Buffer.from(pool.ruleCode).toString("base64"))},`]
+        : []),
+      "});",
+    );
+  }
+
   for (const enc of encodedLangs) {
-    const { spec, baseLang, startMode, strings, masks, embeds, patCode, code } = enc;
+    const { spec, poolId, baseLang, startMode, embeds, code } = enc;
     const fnName = camelCase(spec.name);
     const vis = spec.internal ? "const" : "export const";
     if (baseLang) {
@@ -142,6 +159,7 @@ function renderTSGrammars(encodedLangs: readonly EncodedLang[]): string {
         `  aliases: [${spec.aliases.map((a) => JSON.stringify(a)).join(", ")}],`,
       );
     }
+    specLines.push(`  pool: pool${pascalCase(poolId)},`);
     if (spec.tables.length) {
       const tbls = spec.tables
         .map((tbl) => {
@@ -156,23 +174,8 @@ function renderTSGrammars(encodedLangs: readonly EncodedLang[]): string {
         .join(", ");
       specLines.push(`  tables: [${tbls}],`);
     }
-    if (strings.length) {
-      specLines.push(
-        `  strings: [${strings.map((s) => strIds.get(s) ?? JSON.stringify(s)).join(", ")}],`,
-      );
-    }
-    if (masks.length) {
-      specLines.push(
-        `  masks: [${masks.map((m) => maskIds.get(m) ?? escapeByteStr(m)).join(", ")}],`,
-      );
-    }
     if (embeds.length) {
       specLines.push(`  embeds: [${embeds.map((n) => camelCase(n)).join(", ")}],`);
-    }
-    if (patCode.length) {
-      specLines.push(
-        `  patCode: ${JSON.stringify(Buffer.from(patCode).toString("base64"))},`,
-      );
     }
     specLines.push(
       `  code: ${JSON.stringify(Buffer.from(code).toString("base64"))},`,
@@ -291,10 +294,10 @@ function renderTSDetect(): string {
   return lines.join("\n") + "\n";
 }
 
-export function generateTS(encodedLangs: readonly EncodedLang[]): GeneratedFile[] {
+export function generateTS(bundle: EncodedBundle): GeneratedFile[] {
   return [
     ["js/src/generated/themes.ts", renderTSThemes()],
-    ["js/src/generated/grammars.ts", renderTSGrammars(encodedLangs)],
+    ["js/src/generated/grammars.ts", renderTSGrammars(bundle)],
     ["js/src/generated/lang.ts", renderTSRegistry()],
     ["js/src/generated/detect.ts", renderTSDetect()],
   ];

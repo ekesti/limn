@@ -10,7 +10,7 @@ import {
 } from "../detect.ts";
 import { ALL_LANGS } from "../grammars.ts";
 import { THEMES, TOKEN_KEYS } from "../../../themes/index.ts";
-import { type EncodedLang, escapeByteStr } from "../bytecode/encode.ts";
+import { type EncodedBundle, escapeByteStr } from "../bytecode/encode.ts";
 import {
   encodeEntryChunks,
   type GeneratedFile,
@@ -99,7 +99,8 @@ function chunkNums(
   return out;
 }
 
-function renderRustGrammars(encodedLangs: readonly EncodedLang[]): string {
+function renderRustGrammars(bundle: EncodedBundle): string {
+  const { pools, langs: encodedLangs } = bundle;
   const lines: string[] = [
     ...RUST_HEADER,
     "",
@@ -112,8 +113,29 @@ function renderRustGrammars(encodedLangs: readonly EncodedLang[]): string {
     "use crate::vm;",
   ];
 
+  for (const pool of pools) {
+    const cfg = pool.rustCfg
+      ? `#[cfg(${pool.rustCfg})]`
+      : `#[cfg(feature = "lang-${pool.id}")]`;
+    const id = `POOL_${screamingSnake(pool.id)}`;
+    lines.push(
+      "",
+      cfg,
+      `static ${id}: vm::Pool = vm::Pool::new(`,
+      `    &[${pool.strings.map((s) => escapeByteStr(s)).join(", ")}],`,
+      `    &[${pool.masks.map((m) => `b${escapeByteStr(m)}`).join(", ")}],`,
+      "    &[",
+      ...chunkNums(pool.patCode, 24, "        "),
+      "    ],",
+      "    &[",
+      ...chunkNums(pool.ruleCode, 24, "        "),
+      "    ],",
+      ");",
+    );
+  }
+
   for (const enc of encodedLangs) {
-    const { spec, baseLang, startMode, strings, masks, embeds, patCode, code } = enc;
+    const { spec, poolId, baseLang, startMode, embeds, code } = enc;
     const cfg = spec.rustCfg
       ? `#[cfg(${spec.rustCfg})]`
       : `#[cfg(feature = "lang-${spec.group}")]`;
@@ -128,11 +150,9 @@ function renderRustGrammars(encodedLangs: readonly EncodedLang[]): string {
         `    name: ${JSON.stringify(spec.name)},`,
         `    aliases: &[${(spec.aliases ?? []).map((a) => JSON.stringify(a)).join(", ")}],`,
         `    start_mode: ${startMode},`,
+        `    pool: ${baseId}.pool,`,
         `    tables: ${baseId}.tables,`,
-        `    strings: ${baseId}.strings,`,
-        `    masks: ${baseId}.masks,`,
         `    embeds: ${baseId}.embeds,`,
-        `    pat_code: ${baseId}.pat_code,`,
         `    code: ${baseId}.code,`,
         "};",
       );
@@ -144,6 +164,7 @@ function renderRustGrammars(encodedLangs: readonly EncodedLang[]): string {
         `    name: ${JSON.stringify(spec.name)},`,
         `    aliases: &[${(spec.aliases ?? []).map((a) => JSON.stringify(a)).join(", ")}],`,
         `    start_mode: ${startMode},`,
+        `    pool: &POOL_${screamingSnake(poolId)},`,
       );
       if (spec.tables.length) {
         lines.push("    tables: &[");
@@ -160,12 +181,7 @@ function renderRustGrammars(encodedLangs: readonly EncodedLang[]): string {
         lines.push("    tables: &[],");
       }
       lines.push(
-        `    strings: &[${strings.map((s) => escapeByteStr(s)).join(", ")}],`,
-        `    masks: &[${masks.map((m) => `b${escapeByteStr(m)}`).join(", ")}],`,
         `    embeds: &[${embeds.map((n) => snakeCase(n)).join(", ")}],`,
-        "    pat_code: &[",
-        ...chunkNums(patCode, 24, "        "),
-        "    ],",
         "    code: &[",
         ...chunkNums(code, 24, "        "),
         "    ],",
@@ -337,11 +353,11 @@ function renderRustDetect(): string {
   return lines.join("\n") + "\n";
 }
 
-export function generateRust(encodedLangs: readonly EncodedLang[]): GeneratedFile[] {
+export function generateRust(bundle: EncodedBundle): GeneratedFile[] {
   return [
     ["rust/src/generated.rs", renderRustGeneratedMod()],
     ["rust/src/generated/themes.rs", renderRustThemes()],
-    ["rust/src/generated/grammars.rs", renderRustGrammars(encodedLangs)],
+    ["rust/src/generated/grammars.rs", renderRustGrammars(bundle)],
     ["rust/src/generated/lang.rs", renderRustRegistry()],
     ["rust/src/generated/detect.rs", renderRustDetect()],
   ];

@@ -10,7 +10,7 @@ import {
 } from "../detect.ts";
 import { ALL_LANGS } from "../grammars.ts";
 import { THEMES, TOKEN_KEYS, type TokenKey } from "../../../themes/index.ts";
-import { type EncodedLang, escapeByteStr } from "../bytecode/encode.ts";
+import { type EncodedBundle, escapeByteStr } from "../bytecode/encode.ts";
 import {
   camelCase,
   encodeEntryChunks,
@@ -138,7 +138,8 @@ function renderGoThemes(): string {
   return lines.join("\n") + "\n";
 }
 
-function renderGoGrammars(encodedLangs: readonly EncodedLang[]): string {
+function renderGoGrammars(bundle: EncodedBundle): string {
+  const { pools, langs: encodedLangs } = bundle;
   const lines: string[] = [
     HEADER,
     "",
@@ -172,9 +173,35 @@ function renderGoGrammars(encodedLangs: readonly EncodedLang[]): string {
     }
   };
 
+  for (const pool of pools) {
+    const id = `pool${pascalCase(pool.id)}`;
+    lines.push("", `var ${id} = vm.Pool{`);
+    const fields: Array<readonly [string, string]> = [];
+    if (pool.strings.length) {
+      fields.push([
+        "Strings",
+        `[]string{${pool.strings.map((s) => escapeByteStr(s)).join(", ")}},`,
+      ]);
+    }
+    if (pool.masks.length) {
+      fields.push([
+        "Masks",
+        `[]string{${pool.masks.map((m) => escapeByteStr(m)).join(", ")}},`,
+      ]);
+    }
+    if (pool.patCode.length) {
+      fields.push(["PatCode", `[]byte{${pool.patCode.join(", ")}},`]);
+    }
+    if (pool.ruleCode.length) {
+      fields.push(["RuleCode", `[]byte{${pool.ruleCode.join(", ")}},`]);
+    }
+    if (fields.length) pushAligned(fields);
+    lines.push("}");
+  }
+
   for (const enc of encodedLangs) {
     if (enc.baseLang) continue;
-    const { spec, strings, masks, patCode, code } = enc;
+    const { spec, poolId, code } = enc;
     const id = `spec${pascalCase(spec.name)}`;
     lines.push("", `var ${id} = vm.Spec{`);
     const pre: Array<readonly [string, string]> = [
@@ -186,23 +213,10 @@ function renderGoGrammars(encodedLangs: readonly EncodedLang[]): string {
         `[]string{${spec.aliases.map((a) => JSON.stringify(a)).join(", ")}},`,
       ]);
     }
-    const post: Array<readonly [string, string]> = [];
-    if (strings.length) {
-      post.push([
-        "Strings",
-        `[]string{${strings.map((s) => escapeByteStr(s)).join(", ")}},`,
-      ]);
-    }
-    if (masks.length) {
-      post.push([
-        "Masks",
-        `[]string{${masks.map((m) => escapeByteStr(m)).join(", ")}},`,
-      ]);
-    }
-    if (patCode.length) {
-      post.push(["PatCode", `[]byte{${patCode.join(", ")}},`]);
-    }
-    post.push(["Code", `[]byte{${code.join(", ")}},`]);
+    pre.push(["Pool", `&pool${pascalCase(poolId)},`]);
+    const post: Array<readonly [string, string]> = [
+      ["Code", `[]byte{${code.join(", ")}},`],
+    ];
 
     if (spec.tables.length) {
       pushAligned(pre);
@@ -422,10 +436,10 @@ function renderGoDetect(): string {
   return lines.join("\n") + "\n";
 }
 
-export function generateGo(encodedLangs: readonly EncodedLang[]): GeneratedFile[] {
+export function generateGo(bundle: EncodedBundle): GeneratedFile[] {
   return [
     ["theme/themes_gen.go", renderGoThemes()],
-    ["lang/grammars_gen.go", renderGoGrammars(encodedLangs)],
+    ["lang/grammars_gen.go", renderGoGrammars(bundle)],
     ["lang/lang_gen.go", renderGoRegistry()],
     ["cmd/limn/ext_gen.go", renderGoCLIExtensions()],
     ["detect_gen.go", renderGoDetect()],

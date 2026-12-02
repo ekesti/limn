@@ -153,7 +153,6 @@ export function analyzeFirst(node: PatNode): FirstInfo {
     case "until":
     case "scanFenceClose":
     case "scanDelimClose":
-    case "scanInlineClose":
     case "scanLineClose":
     case "scanIndentBlock":
       return { bytes: fullSet(), nullable: true };

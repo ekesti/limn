@@ -2,10 +2,9 @@ use super::{
     BitMask, CompiledVM, PAT_OP_ANY_UTF8, PAT_OP_ASSERT, PAT_OP_BALANCED, PAT_OP_CHOICE,
     PAT_OP_CLASS, PAT_OP_COMMIT, PAT_OP_EMBED, PAT_OP_EMIT, PAT_OP_EMIT_TABLE, PAT_OP_JUMP,
     PAT_OP_LIT, PAT_OP_LIT_FOLD, PAT_OP_LOOK, PAT_OP_MARK, PAT_OP_RET, PAT_OP_SCAN_DELIM_CLOSE,
-    PAT_OP_SCAN_ESCAPE, PAT_OP_SCAN_FENCE_CLOSE, PAT_OP_SCAN_INDENT_BLOCK,
-    PAT_OP_SCAN_INLINE_CLOSE, PAT_OP_SCAN_LINE_CLOSE, PAT_OP_SET_LIMIT, PAT_OP_SPAN,
-    PAT_OP_STD_NUM, PAT_OP_UNTIL, find_nl, has_bit, is_word_space, match_prefix, skip_utf8_char,
-    token_kind,
+    PAT_OP_SCAN_ESCAPE, PAT_OP_SCAN_FENCE_CLOSE, PAT_OP_SCAN_INDENT_BLOCK, PAT_OP_SCAN_LINE_CLOSE,
+    PAT_OP_SET_LIMIT, PAT_OP_SPAN, PAT_OP_STD_NUM, PAT_OP_UNTIL, find_nl, has_bit, is_word_space,
+    match_prefix, skip_utf8_char, token_kind,
 };
 use crate::cursor::{find_byte, find_bytes, is_digit, scan_escape, scan_number};
 use crate::{Emitter, TokenKind};
@@ -51,11 +50,12 @@ pub(super) fn eval_word_check(
     } else {
         super::skip_hspace(src, end)
     };
+    let guard = &cm.masks[chk.guard_mask as usize];
     if p < src.len() {
-        if !has_bit(&chk.guard, src[p]) {
+        if !has_bit(guard, src[p]) {
             return None;
         }
-    } else if !has_bit(&chk.guard, b'\n') {
+    } else if !has_bit(guard, b'\n') {
         return None;
     }
     let pat_end = run_pat(src_str, p, src.len(), chk.pat_off, cm, None, ps, 0)?;
@@ -549,13 +549,32 @@ pub(super) fn run_pat(
             PAT_OP_SCAN_DELIM_CLOSE => {
                 let cap_start = marks[code[pc] as usize];
                 let cap_end = marks[code[pc + 1] as usize];
-                let pre_str = cm.strings[code[pc + 2] as usize].as_bytes();
+                let pre_idx = code[pc + 2];
                 let post_b = code[pc + 3];
-                let body_end_slot = code[pc + 4] as usize;
-                let close_end_slot = code[pc + 5] as usize;
-                pc += 6;
+                let flags = code[pc + 4];
+                let body_end_slot = code[pc + 5] as usize;
+                let close_end_slot = code[pc + 6] as usize;
+                pc += 7;
                 let cap_str = &src[cap_start..cap_end];
                 let cap_len = cap_end - cap_start;
+                if flags & 1 != 0 {
+                    let le = find_nl(src, cur, limit);
+                    if let Some(idx) = find_bytes(&src[cur..le], cap_str) {
+                        let end = cur + idx + cap_len;
+                        marks[body_end_slot] = end;
+                        marks[close_end_slot] = end;
+                        cur = end;
+                    } else if cur < le {
+                        marks[body_end_slot] = le;
+                        marks[close_end_slot] = le;
+                        cur = le;
+                    } else {
+                        marks[body_end_slot] = cap_start;
+                        marks[close_end_slot] = cur;
+                    }
+                    continue;
+                }
+                let pre_str = cm.strings[pre_idx as usize].as_bytes();
                 let pre_len = pre_str.len();
                 let need_post = usize::from(post_b != 0);
                 let mut body_end = limit;
@@ -579,30 +598,6 @@ pub(super) fn run_pat(
                 marks[body_end_slot] = body_end;
                 marks[close_end_slot] = close_end;
                 cur = close_end;
-            }
-
-            PAT_OP_SCAN_INLINE_CLOSE => {
-                let cap_start = marks[code[pc] as usize];
-                let cap_end = marks[code[pc + 1] as usize];
-                let body_end_slot = code[pc + 2] as usize;
-                let close_end_slot = code[pc + 3] as usize;
-                pc += 4;
-                let cap_str = &src[cap_start..cap_end];
-                let cap_len = cap_end - cap_start;
-                let le = find_nl(src, cur, limit);
-                if let Some(idx) = find_bytes(&src[cur..le], cap_str) {
-                    let end = cur + idx + cap_len;
-                    marks[body_end_slot] = end;
-                    marks[close_end_slot] = end;
-                    cur = end;
-                } else if cur < le {
-                    marks[body_end_slot] = le;
-                    marks[close_end_slot] = le;
-                    cur = le;
-                } else {
-                    marks[body_end_slot] = cap_start;
-                    marks[close_end_slot] = cur;
-                }
             }
 
             PAT_OP_SCAN_LINE_CLOSE => {
