@@ -33,13 +33,20 @@ tools/
     bytecode/               Pure bytecode compiler (pat.ts, dispatch.ts, encode.ts)
     emit/                   Target emitters (common.ts, go.ts, rust.ts, ts.ts, zig.ts)
   detect/                   Offline language-detection training toolchain, Go scorer, and model.json
-  release.ts                Version check, bump, and local release helper
+  snap.ts                   Golden token snapshot generator and checker (fixtures/snapshots/)
+  verify.ts                 Cross-runtime parity runner across JS, Go, Rust, and Zig
+  release.ts                Lockstep version check, bump, and local release helper
 
 Runtime targets             Pure modular VM runtimes (format, compile, scan, exec, quoted, pat):
   Go:         internal/vm/*.go            -> detect_gen.go, lang/{grammars,lang}_gen.go, theme/themes_gen.go, cmd/limn/ext_gen.go
   Rust:       rust/src/vm.rs + vm/*.rs    -> rust/src/generated.rs + generated/{detect,grammars,lang,themes}.rs
   TypeScript: js/src/vm/*.ts              -> js/src/generated/{detect,grammars,lang,themes}.ts
   Zig:        zig/src/vm.zig + vm/*.zig   -> zig/src/generated/{detect,grammars,lang,themes}.zig
+
+integrations/               Zero-core-dependency framework adapters:
+  js/{rehype,markdown-it,marked}/         @limn-hl/* npm packages (root Bun workspace)
+  go/goldmarklimn/                        goldmark Extender module
+  rust/{limn-ratatui,limn-pulldown-cmark}/  Ratatui and pulldown-cmark crates (root Cargo workspace)
 ```
 
 Each VM runtime is split into 6 focused modules mirroring each other across all 4 targets (`format`/`vm.rs`, `compile`, `scan`, `exec`, `quoted`, `pat`), depends only on its sibling core primitives (`token`, `wordtable`, `cursor`, `engine`), and never imports from `lang/`. In Go, `internal/vm` avoids package-level `init()` and initializes grammars and group pools lazily via `OnceGrammar` and `Pool.compiledMasks()`. In Rust, `Pool` compiles masks once per `lang-*` feature group via `OnceLock`. In Zig, `compilePoolComptime` and `makeVMGrammar` decode group pools and grammars into static `.rodata` at `comptime`. In TypeScript, `oncePool` and `onceGrammar` decode pools and grammars lazily while keeping every group tree-shakeable.
@@ -133,11 +140,6 @@ Each mode carries a compiler-generated `action[256]` table dispatched by a singl
 
 ## Unified Language Detection
 
-`tools/compiler/detect.ts` loads `tools/detect/model.json` (trained offline via `tools/detect/`) along with shebang and unambiguous header fast paths across all built-in languages. `tools/compiler/` hashes feature keys with FNV-1a (`u32`, verified collision-free at compile time), sorts them ascending, and emits static `u32`/`u16`/`u8` + packed `int8` tables (`detect_gen.go`, `rust/src/generated/detect.rs`, Base64-encoded `js/src/generated/detect.ts`, and `zig/src/generated/detect.zig`). All four runtimes share the same single-pass `<= 4 KB` scanner and pure-integer L2 scoring formula (`Detect` and `DetectIn`) with zero heap allocations in Go, Rust, and Zig.
+`tools/compiler/detect.ts` loads `tools/detect/model.json` (trained offline via `tools/detect/`, `41kb` tier: `56.1 KB` static `.rodata` in native targets, `47.0 KB` gzipped in JS; `96.7%` highlight-equivalence / `88.6%` exact accuracy on repo-disjoint tests) along with shebang and unambiguous header fast paths across all built-in languages. `tools/compiler/` hashes feature keys with FNV-1a (`u32`, verified collision-free at compile time), sorts them ascending, and emits static `u32`/`u16`/`u8` + packed `int8` tables (`detect_gen.go`, `rust/src/generated/detect.rs`, Base64-encoded `js/src/generated/detect.ts`, and `zig/src/generated/detect.zig`). All four runtimes share the same single-pass `<= 4 KB` scanner and pure-integer L2 scoring formula (`Detect` and `DetectIn`) with zero heap allocations in Go, Rust, and Zig.
 
-## Adding a New Language
-
-1. Add `syntax/langs/<lang>.ts` exporting a default `SyntaxLang` (using `defineLang` or `codeLang` from `syntax/dsl/index.ts`).
-2. Add training data and retrain the detector via `uv run --project tools/detect limn-detect add-lang <lang> ...` (updates `tools/detect/model.json`).
-3. Run `just gen` to regenerate bytecode tables, registries, and detection tables across all 4 targets.
-4. Add source cases under `fixtures/testdata/<lang>/`, run `just snap-update`, review the generated `fixtures/snapshots/<lang>/*.snap`, and run `just check`.
+For step-by-step instructions on adding languages, adding themes, running cross-runtime verification, or releasing, see [`CONTRIBUTING.md`](../CONTRIBUTING.md).

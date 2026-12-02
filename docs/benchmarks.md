@@ -1,4 +1,4 @@
-# Benchmarks
+# Benchmarks and Sizes
 
 Measured on AMD Ryzen 7 PRO 8840HS (Linux `7.3.6` x86_64) across four ~3-4 KB source files in [`bench/corpus`](../bench/corpus):
 
@@ -7,7 +7,7 @@ Measured on AMD Ryzen 7 PRO 8840HS (Linux `7.3.6` x86_64) across four ~3-4 KB so
 - `sample.rs` (3,788 B)
 - `sample.json` (2,965 B)
 
-Higher is better.
+Higher is better for throughput; lower is better for size.
 
 ## `limn` Tokenization Throughput
 
@@ -30,6 +30,19 @@ Higher is better.
 | Node.js | Prism (`1.30.0`) | 16.81 MB/s | 6.08 MB/s | 10.97 MB/s | 16.96 MB/s | 5.2x to 7.9x slower |
 | Node.js | highlight.js (`11.12.0`) | 15.08 MB/s | 3.40 MB/s | 10.39 MB/s | 4.19 MB/s | 5.8x to 21.7x slower |
 | Node.js | Shiki (`4.6.0`) | 0.68 MB/s | 0.49 MB/s | 0.72 MB/s | 1.56 MB/s | 58x to 128x slower |
+
+## Bundle and Binary Sizes
+
+JavaScript browser bundles measured with `bun build --minify --target browser` and gzip level 9:
+
+| Target / Configuration | Minified / Native | Gzipped |
+| --- | ---: | ---: |
+| JS: single language (`ts`) + HTML renderer + 1 theme | 46.4 KB | 17.4 KB |
+| JS: all 85 languages + HTML & ANSI renderers + 26 themes | 168.6 KB | 69.5 KB |
+| JS: offline detector (`limn-hl/detect`) | 71.2 KB | 47.0 KB |
+| JS: full bundle (all 85 languages + 26 themes + render + detect) | 239.5 KB | 115.7 KB |
+| Native detector table (Go / Rust / Zig `.rodata`, 0 allocs) | 56.1 KB | - |
+| Zig C99 shared library (`liblimn.so`, `ReleaseFast`, stripped, all 85 languages + themes + detect) | 907 KB | - |
 
 ## Methodology and Reproduction
 

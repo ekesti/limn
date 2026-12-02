@@ -22,10 +22,10 @@ All three JS adapters have zero runtime dependencies and accept `registry` expli
 Highlights `<pre><code>` blocks directly inside HAST via `eachToken` with no HTML string serialization or re-parsing.
 
 ```ts
+import rehypeLimn from "@limn-hl/rehype";
 import { detectIn } from "limn-hl/detect";
 import { all } from "limn-hl/lang";
 import { tokyoNight } from "limn-hl/theme";
-import rehypeLimn from "@limn-hl/rehype";
 import rehypeStringify from "rehype-stringify";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
@@ -53,11 +53,11 @@ For CSS-class styling instead of inline styles, pass `classes: true` (and option
 Hooks `markdown-it`'s `highlight` callback synchronously without double `<pre>` wrapping.
 
 ```ts
+import markdownItLimn from "@limn-hl/markdown-it";
 import { detectIn } from "limn-hl/detect";
 import { all } from "limn-hl/lang";
 import { tokyoNight } from "limn-hl/theme";
 import MarkdownIt from "markdown-it";
-import markdownItLimn from "@limn-hl/markdown-it";
 
 const md = new MarkdownIt().use(markdownItLimn, {
   registry: all(),
@@ -73,12 +73,12 @@ const html = md.render(markdown);
 Synchronous `marked` v13+ extension suited for streaming Markdown rendering. Pass a subset `Registry` to keep browser bundles small.
 
 ```ts
+import markedLimn from "@limn-hl/marked";
 import { Registry } from "limn-hl";
 import { detectIn } from "limn-hl/detect";
 import { bash, py, ts } from "limn-hl/lang";
 import { githubDark } from "limn-hl/theme";
 import { Marked } from "marked";
-import markedLimn from "@limn-hl/marked";
 
 const marked = new Marked(
   markedLimn({
@@ -217,13 +217,13 @@ func main() {
 }
 ```
 
-Set `Registry`, `HTML` (`Classes`, `ClassPrefix`, `Theme`, `LineNumbers`), or `Priority` on `goldmarklimn.Options` to customize output or restrict loaded languages.
+Set `Options.Registry` to restrict loaded languages, `Options.HTML.Classes = true` for CSS-class output, or `Options.Priority` to change the `goldmark` node renderer priority (default `200`).
 
 ## Rust
 
 ### `limn-ratatui`
 
-Streams `limn::each_token` into Ratatui `Text` / `Line` / `Span` values with zero C or Oniguruma dependencies, expanding `\t` to tab stops while keeping non-tab spans zero-copy.
+Streams `limn::each_token` into `ratatui_core` (re-exported by `ratatui`) `Text`, `Line`, and `Span` values with zero C or Oniguruma dependencies. Tabs expand to `tab_width` spaces by default (`4`); spans without `'\t'` (or with `tab_width: 0`) borrow directly from `src`.
 
 ```rust
 use limn_ratatui::limn::{lang, theme};
@@ -239,7 +239,7 @@ let src = "fn main() {\n    println!(\"hello\");\n}\n";
 let text = renderer.highlight(lang::all(), src, "rs");
 ```
 
-`Renderer` also provides `highlight_owned` (returns `Text<'static>`) and `render` (renders pre-computed tokens), plus `token_style` for custom widgets. Disable default features (`default-features = false`) to select a custom subset of languages from `limn-hl`.
+Also provides `Renderer::highlight_owned` (for `Text<'static>`), `Renderer::render` (from precomputed `&[Token]`), and `token_style`. Disable default features (`default-features = false`) to pick a subset of languages from `limn-hl`.
 
 ### `limn-pulldown-cmark`
 

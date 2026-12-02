@@ -3,6 +3,7 @@ name = "limn-pulldown-cmark"
 version.workspace = true
 edition.workspace = true
 description = "Stream-highlight fenced code blocks in pulldown-cmark Markdown events with limn"
+readme = "README.md"
 repository.workspace = true
 license.workspace = true
 keywords = ["limn", "markdown", "pulldown-cmark", "syntax-highlighting"]
