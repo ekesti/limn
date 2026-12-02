@@ -1,0 +1,21 @@
+[package]
+name = "limn-pulldown-cmark"
+version.workspace = true
+edition.workspace = true
+description = "Stream-highlight fenced code blocks in pulldown-cmark Markdown events with limn"
+repository.workspace = true
+license.workspace = true
+keywords = ["limn", "markdown", "pulldown-cmark", "syntax-highlighting"]
+categories = ["text-processing", "web-programming"]
+
+[dependencies]
+limn-hl = { workspace = true, features = ["render"] }
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+
+[features]
+default = ["all-langs", "detect"]
+all-langs = ["limn-hl/all-langs"]
+detect = ["limn-hl/detect"]
+
+[lints]
+workspace = true

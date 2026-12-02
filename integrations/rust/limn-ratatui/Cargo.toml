@@ -1,0 +1,23 @@
+[package]
+name = "limn-ratatui"
+description = "Stream limn syntax highlighting tokens directly into Ratatui Text, Line, and Span values"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["limn", "ratatui", "syntax-highlighting", "tui"]
+categories = ["command-line-interface", "text-processing"]
+
+[dependencies]
+limn-hl = { workspace = true, features = ["themes"] }
+ratatui-core = "0.1"
+
+[dev-dependencies]
+ratatui = { version = "0.30", default-features = false }
+
+[features]
+default = ["all-langs"]
+all-langs = ["limn-hl/all-langs"]
+
+[lints]
+workspace = true
