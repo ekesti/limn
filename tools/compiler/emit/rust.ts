@@ -342,12 +342,8 @@ function renderRustDetect(): string {
     ...chunkNums(DETECT_FEATS.map((f) => f.hash), 12, "    "),
     "];",
     "",
-    `pub const FEAT_OFF: [u16; ${DETECT_FEATS.length}] = [`,
-    ...chunkNums(DETECT_FEATS.map((f) => f.off), 24, "    "),
-    "];",
-    "",
-    `pub const FEAT_CNT: [u8; ${DETECT_FEATS.length}] = [`,
-    ...chunkNums(DETECT_FEATS.map((f) => f.cnt), 32, "    "),
+    `pub const FEAT_OFF: [u16; ${DETECT_FEATS.length + 1}] = [`,
+    ...chunkNums([...DETECT_FEATS.map((f) => f.off), DETECT_ENTRIES.length], 24, "    "),
     "];",
   );
   return lines.join("\n") + "\n";

@@ -147,9 +147,9 @@ func (s *detectScorer) addHash(h uint32) {
 	}
 	s.seen[word] |= bit
 	s.hits++
-	off := uint32(detectFeatOff[id])
-	end := (off + uint32(detectFeatCnt[id])) * 2
-	for idx := off * 2; idx < end; idx += 2 {
+	off := uint32(detectFeatOff[id]) * 2
+	end := uint32(detectFeatOff[id+1]) * 2
+	for idx := off; idx < end; idx += 2 {
 		s.scores[detectEntries[idx]] += int32(int8(detectEntries[idx+1]))
 	}
 }

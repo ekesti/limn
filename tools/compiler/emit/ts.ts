@@ -274,24 +274,48 @@ function renderTSRegistry(): string {
   return lines.join("\n") + "\n";
 }
 
+function encodeAscii90(v: number): string {
+  let out = "";
+  let rem = v;
+  while (rem >= 90) {
+    out += "~";
+    rem -= 90;
+  }
+  return out + String.fromCharCode(rem < 57 ? rem + 35 : rem + 36);
+}
+
 function renderTSDetect(): string {
   const n = DETECT_FEATS.length;
-  const m = DETECT_ENTRIES.length;
-  const blob = new Uint8Array(n * 7 + m * 2);
-  const view = new DataView(blob.buffer);
+  const hashBytes: number[] = [];
+  let prevHash = 0;
+  let cntStr = "";
+  let langStr = "";
+  const weights: number[] = [];
+
   for (let i = 0; i < n; i++) {
     const f = DETECT_FEATS[i]!;
-    view.setUint32(i * 4, f.hash, true);
-    view.setUint16(n * 4 + i * 2, f.off, true);
-    blob[n * 6 + i] = f.cnt;
+    let dh = ((f.hash >>> 0) - prevHash) >>> 0;
+    prevHash = f.hash >>> 0;
+    while (dh >= 0x80) {
+      hashBytes.push((dh & 0x7f) | 0x80);
+      dh >>>= 7;
+    }
+    hashBytes.push(dh);
+    cntStr += encodeAscii90(f.cnt);
+
+    const pairs = DETECT_ENTRIES.slice(f.off, f.off + f.cnt).sort(
+      (a, b) => a.lang - b.lang,
+    );
+    let prevLang = -1;
+    for (const p of pairs) {
+      langStr += encodeAscii90(p.lang - prevLang - 1);
+      prevLang = p.lang;
+      weights.push(p.weight & 0xff);
+    }
   }
-  const entBase = n * 7;
-  for (let i = 0; i < m; i++) {
-    const e = DETECT_ENTRIES[i]!;
-    blob[entBase + i * 2] = e.lang & 0xff;
-    blob[entBase + i * 2 + 1] = e.weight & 0xff;
-  }
-  const b64 = Buffer.from(blob).toString("base64");
+
+  const hashB64 = Buffer.from(hashBytes).toString("base64");
+  const weightB64 = Buffer.from(weights).toString("base64");
   const lines: string[] = [
     HEADER,
     "",
@@ -315,7 +339,10 @@ function renderTSDetect(): string {
     ),
     "];",
     "",
-    `export const DETECT_BLOB_B64 = ${JSON.stringify(b64)};`,
+    `export const DETECT_HASH_B64 = ${JSON.stringify(hashB64)};`,
+    `export const DETECT_CNT_STR = ${JSON.stringify(cntStr)};`,
+    `export const DETECT_LANG_STR = ${JSON.stringify(langStr)};`,
+    `export const DETECT_WEIGHT_B64 = ${JSON.stringify(weightB64)};`,
   ];
   return lines.join("\n") + "\n";
 }

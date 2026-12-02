@@ -110,7 +110,7 @@ const Scorer = struct {
         self.seen[word] |= bit;
         self.hits += 1;
         var idx: usize = @as(usize, gen.feat_off[id]) * 2;
-        const end: usize = idx + @as(usize, gen.feat_cnt[id]) * 2;
+        const end: usize = @as(usize, gen.feat_off[id + 1]) * 2;
         while (idx < end) : (idx += 2) {
             self.scores[gen.entries[idx]] += @as(i32, @as(i8, @bitCast(gen.entries[idx + 1])));
         }

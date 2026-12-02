@@ -424,14 +424,9 @@ function renderGoDetect(): string {
     12,
   );
   pushNumArr(
-    `var detectFeatOff = [${DETECT_FEATS.length}]uint16`,
-    DETECT_FEATS.map((f) => f.off),
+    `var detectFeatOff = [${DETECT_FEATS.length + 1}]uint16`,
+    [...DETECT_FEATS.map((f) => f.off), DETECT_ENTRIES.length],
     24,
-  );
-  pushNumArr(
-    `var detectFeatCnt = [${DETECT_FEATS.length}]uint8`,
-    DETECT_FEATS.map((f) => f.cnt),
-    32,
   );
   return lines.join("\n") + "\n";
 }

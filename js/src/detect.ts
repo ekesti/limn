@@ -1,14 +1,17 @@
 import { decodeBase64 } from "./base64.js";
 import type { Registry } from "./engine.js";
 import {
-  DETECT_BLOB_B64,
+  DETECT_CNT_STR,
   DETECT_FEAT_COUNT,
+  DETECT_HASH_B64,
   DETECT_LANG_BIAS,
   DETECT_LANG_COUNT,
   DETECT_LANG_NAMES,
+  DETECT_LANG_STR,
   DETECT_MAX_BYTES,
   DETECT_PREFIXES,
   DETECT_SHEBANGS,
+  DETECT_WEIGHT_B64,
 } from "./generated/detect.js";
 
 const utf8Buf = new Uint8Array(DETECT_MAX_BYTES + 4);
@@ -47,26 +50,70 @@ const H_T = fnv32Str(FNV32_OFFSET, "T:");
 interface DetectTable {
   readonly hashes: Uint32Array;
   readonly offs: Uint16Array;
-  readonly cnts: Uint8Array;
-  readonly entries: Uint8Array;
+  readonly langs: Uint8Array;
+  readonly weights: Int8Array;
 }
 
 let cachedTable: DetectTable | null = null;
 
 function ensureTable(): DetectTable {
   if (cachedTable !== null) return cachedTable;
-  const raw = decodeBase64(DETECT_BLOB_B64);
-  const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
   const n = DETECT_FEAT_COUNT;
+  const hashBytes = decodeBase64(DETECT_HASH_B64);
   const hashes = new Uint32Array(n);
-  const offs = new Uint16Array(n);
+  let hp = 0;
+  let prevHash = 0;
   for (let i = 0; i < n; i++) {
-    hashes[i] = view.getUint32(i * 4, true);
-    offs[i] = view.getUint16(n * 4 + i * 2, true);
+    let dh = 0;
+    let shift = 0;
+    while (true) {
+      const b = hashBytes[hp++]!;
+      dh |= (b & 0x7f) << shift;
+      if ((b & 0x80) === 0) break;
+      shift += 7;
+    }
+    prevHash = (prevHash + (dh >>> 0)) >>> 0;
+    hashes[i] = prevHash;
   }
-  const cnts = raw.subarray(n * 6, n * 7);
-  const entries = raw.subarray(n * 7);
-  cachedTable = { hashes, offs, cnts, entries };
+
+  const offs = new Uint16Array(n + 1);
+  let cp = 0;
+  let total = 0;
+  for (let i = 0; i < n; i++) {
+    offs[i] = total;
+    let cnt = 0;
+    let c = DETECT_CNT_STR.charCodeAt(cp++);
+    while (c === 126) {
+      cnt += 90;
+      c = DETECT_CNT_STR.charCodeAt(cp++);
+    }
+    cnt += c < 92 ? c - 35 : c - 36;
+    total += cnt;
+  }
+  offs[n] = total;
+
+  const langs = new Uint8Array(total);
+  let lp = 0;
+  for (let i = 0; i < n; i++) {
+    const start = offs[i]!;
+    const end = offs[i + 1]!;
+    let prevLang = -1;
+    for (let j = start; j < end; j++) {
+      let d = 0;
+      let c = DETECT_LANG_STR.charCodeAt(lp++);
+      while (c === 126) {
+        d += 90;
+        c = DETECT_LANG_STR.charCodeAt(lp++);
+      }
+      d += c < 92 ? c - 35 : c - 36;
+      prevLang += d + 1;
+      langs[j] = prevLang;
+    }
+  }
+
+  const wBytes = decodeBase64(DETECT_WEIGHT_B64);
+  const weights = new Int8Array(wBytes.buffer, wBytes.byteOffset, wBytes.byteLength);
+  cachedTable = { hashes, offs, langs, weights };
   return cachedTable;
 }
 
@@ -223,7 +270,7 @@ function detectImpl(src: string, reg: Registry | null): string {
   while (te > ts && isASCIIWS(b[te - 1]!)) te--;
   if (ts >= te) return "plain";
 
-  const { hashes, offs, cnts, entries } = ensureTable();
+  const { hashes, offs, langs, weights } = ensureTable();
   scoresBuf.fill(0);
   seenBuf.fill(0);
   let hits = 0;
@@ -248,13 +295,10 @@ function detectImpl(src: string, reg: Registry | null): string {
     if ((seenBuf[word]! & bit) !== 0) return;
     seenBuf[word] = seenBuf[word]! | bit;
     hits++;
-    let idx = offs[id]! * 2;
-    const end = idx + cnts[id]! * 2;
-    for (; idx < end; idx += 2) {
-      const lang = entries[idx]!;
-      const rawW = entries[idx + 1]!;
-      const w = rawW >= 128 ? rawW - 256 : rawW;
-      scoresBuf[lang] = scoresBuf[lang]! + w;
+    const end = offs[id + 1]!;
+    for (let idx = offs[id]!; idx < end; idx++) {
+      const lang = langs[idx]!;
+      scoresBuf[lang] = scoresBuf[lang]! + weights[idx]!;
     }
   };
 

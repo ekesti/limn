@@ -296,14 +296,9 @@ function renderZigDetect(): string {
     12,
   );
   pushNumArr(
-    `pub const feat_off = [${DETECT_FEATS.length}]u16`,
-    DETECT_FEATS.map((f) => f.off),
+    `pub const feat_off = [${DETECT_FEATS.length + 1}]u16`,
+    [...DETECT_FEATS.map((f) => f.off), DETECT_ENTRIES.length],
     24,
-  );
-  pushNumArr(
-    `pub const feat_cnt = [${DETECT_FEATS.length}]u8`,
-    DETECT_FEATS.map((f) => f.cnt),
-    32,
   );
   return lines.join("\n") + "\n";
 }

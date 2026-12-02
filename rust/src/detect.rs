@@ -2,7 +2,7 @@ use crate::Registry;
 use crate::cursor::{find_byte, find_bytes};
 use crate::generated::detect::{
     DETECT_FEAT_COUNT, DETECT_LANG_BIAS, DETECT_LANG_COUNT, DETECT_LANG_NAMES, DETECT_MAX_BYTES,
-    ENTRIES, FEAT_CNT, FEAT_HASH, FEAT_OFF, PREFIXES, SHEBANGS,
+    ENTRIES, FEAT_HASH, FEAT_OFF, PREFIXES, SHEBANGS,
 };
 
 #[inline]
@@ -119,7 +119,7 @@ impl Scorer {
         self.seen[word] |= bit;
         self.hits += 1;
         let mut i = usize::from(FEAT_OFF[id]) * 2;
-        let end = i + usize::from(FEAT_CNT[id]) * 2;
+        let end = usize::from(FEAT_OFF[id + 1]) * 2;
         while i < end {
             self.scores[usize::from(ENTRIES[i])] += i32::from(ENTRIES[i + 1] as i8);
             i += 2;

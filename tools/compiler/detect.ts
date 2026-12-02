@@ -97,13 +97,13 @@ for (let i = 0; i < hashedFeatures.length; i++) {
     );
   }
   const off = compiledEntries.length;
-  if (off > 0xffff) {
-    throw new Error(`tools/detect/model.json entry offset overflow: ${off}`);
-  }
   for (const [lang, weight] of f.pairs) {
     compiledEntries.push({ lang, weight });
   }
   compiledFeats.push({ hash: f.hash, off, cnt: f.pairs.length });
+}
+if (compiledEntries.length > 0xffff) {
+  throw new Error(`tools/detect/model.json entry count overflow: ${compiledEntries.length}`);
 }
 
 export const DETECT_FEATS: readonly DetectFeat[] = compiledFeats;
