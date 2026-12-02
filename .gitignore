@@ -30,6 +30,10 @@ coverage.*
 /bench/js/bun.lock
 /bench/js/package-lock.json
 
+# integrations
+/integrations/js/*/dist/
+/integrations/js/*/node_modules/
+
 # detect trainer
 /tools/detect/.venv/
 /tools/detect/data/

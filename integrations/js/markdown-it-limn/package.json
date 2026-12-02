@@ -1,0 +1,35 @@
+{
+  "name": "markdown-it-limn",
+  "version": "0.4.1",
+  "description": "markdown-it plugin for synchronous syntax highlighting with limn",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ekesti/limn.git",
+    "directory": "integrations/js/markdown-it-limn"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "peerDependencies": {
+    "limn-hl": "workspace:^",
+    "markdown-it": ">=12.0.0"
+  },
+  "scripts": {
+    "build:js": "bun build src/index.ts --root src --outdir dist --format esm --no-bundle --target browser",
+    "build:types": "tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && bun run build:js && bun run build:types",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "bun test test"
+  }
+}

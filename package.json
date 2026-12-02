@@ -3,9 +3,24 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "js"
+    "js",
+    "integrations/js/*"
   ],
+  "scripts": {
+    "build": "bun run --cwd js build && bun --filter '*-limn' build",
+    "typecheck": "bun run --cwd js typecheck && bun --filter '*-limn' typecheck",
+    "test": "bun --filter '*' test"
+  },
   "devDependencies": {
-    "@types/bun": "^1.4.5"
+    "@types/bun": "^1.4.5",
+    "@types/hast": "^3.0.4",
+    "@types/markdown-it": "^14.1.2",
+    "markdown-it": "^14.1.0",
+    "marked": "^15.0.0",
+    "rehype-stringify": "^10.0.1",
+    "remark-parse": "^11.0.0",
+    "remark-rehype": "^11.1.1",
+    "typescript": "^5.8.0",
+    "unified": "^11.0.5"
   }
 }
