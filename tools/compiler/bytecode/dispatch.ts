@@ -53,27 +53,60 @@ export function encodeTrans(
   }
 }
 
-function addCand(cands: number[][], b: number, rIdx: number): void {
+function sameByte(a: number, b: number, fold: boolean): boolean {
+  if (a === b) return true;
+  if (!fold) return false;
+  return (a | 32) === (b | 32) && (a | 32) >= 97 && (a | 32) <= 122;
+}
+
+function isUnconditionalSingleByte(r: RuleDef, b: number): boolean {
+  if (
+    r.op !== VMOp.Lit ||
+    r.atLineStart ||
+    r.prevMask ||
+    r.requireSpaceAfter ||
+    r.nextMask
+  ) {
+    return false;
+  }
+  const fold = !!r.caseInsensitive;
+  for (const s of r.lits) {
+    if (s.length === 1 && sameByte(s.charCodeAt(0) & 0xff, b, fold)) return true;
+  }
+  return false;
+}
+
+function addCand(
+  cands: number[][],
+  rules: readonly RuleDef[],
+  b: number,
+  rIdx: number,
+): void {
   const cs = cands[b]!;
-  if (cs.length > 0 && cs[cs.length - 1] === rIdx) return;
+  if (cs.length > 0) {
+    const last = cs[cs.length - 1]!;
+    if (last === rIdx || isUnconditionalSingleByte(rules[last]!, b)) return;
+  }
   cs.push(rIdx);
 }
 
 function addLitCand(
   cands: number[][],
+  rules: readonly RuleDef[],
   first: number,
   rIdx: number,
   fold: boolean,
 ): void {
-  addCand(cands, first, rIdx);
+  addCand(cands, rules, first, rIdx);
   if (fold) {
-    if (first >= 65 && first <= 90) addCand(cands, first + 32, rIdx);
-    else if (first >= 97 && first <= 122) addCand(cands, first - 32, rIdx);
+    if (first >= 65 && first <= 90) addCand(cands, rules, first + 32, rIdx);
+    else if (first >= 97 && first <= 122) addCand(cands, rules, first - 32, rIdx);
   }
 }
 
 export function registerRuleCands(
   cands: number[][],
+  rules: readonly RuleDef[],
   r: RuleDef,
   rIdx: number,
 ): void {
@@ -81,40 +114,56 @@ export function registerRuleCands(
     case VMOp.Lit:
       for (const s of r.lits) {
         if (s.length > 0) {
-          addLitCand(cands, s.charCodeAt(0) & 0xff, rIdx, !!r.caseInsensitive);
+          addLitCand(
+            cands,
+            rules,
+            s.charCodeAt(0) & 0xff,
+            rIdx,
+            !!r.caseInsensitive,
+          );
         }
       }
       break;
     case VMOp.Word:
-      for (const b of bytesFromRangeMask(r.startMask)) addCand(cands, b, rIdx);
+      for (const b of bytesFromRangeMask(r.startMask)) {
+        addCand(cands, rules, b, rIdx);
+      }
       break;
     case VMOp.Number:
       if (r.dotLeading) {
-        addCand(cands, 46, rIdx);
+        addCand(cands, rules, 46, rIdx);
       } else {
-        for (let b = 48; b <= 57; b++) addCand(cands, b, rIdx);
+        for (let b = 48; b <= 57; b++) addCand(cands, rules, b, rIdx);
       }
       break;
     case VMOp.Quoted:
       if (r.prefix && r.prefix.length > 0) {
-        addLitCand(cands, r.prefix.charCodeAt(0) & 0xff, rIdx, !!r.prefixFold);
+        addLitCand(
+          cands,
+          rules,
+          r.prefix.charCodeAt(0) & 0xff,
+          rIdx,
+          !!r.prefixFold,
+        );
       } else {
-        addCand(cands, r.quoteByte, rIdx);
+        addCand(cands, rules, r.quoteByte, rIdx);
       }
       break;
     case VMOp.Comment:
       if (r.block) {
         if (r.open && r.open.length > 0) {
-          addCand(cands, r.open.charCodeAt(0) & 0xff, rIdx);
+          addCand(cands, rules, r.open.charCodeAt(0) & 0xff, rIdx);
         }
       } else {
         for (const s of r.lits ?? []) {
-          if (s.length > 0) addCand(cands, s.charCodeAt(0) & 0xff, rIdx);
+          if (s.length > 0) addCand(cands, rules, s.charCodeAt(0) & 0xff, rIdx);
         }
       }
       break;
     case VMOp.Pat:
-      for (const b of bytesFromRangeMask(r.firstMask)) addCand(cands, b, rIdx);
+      for (const b of bytesFromRangeMask(r.firstMask)) {
+        addCand(cands, rules, b, rIdx);
+      }
       break;
   }
 }
@@ -317,9 +366,7 @@ export function collectLitGuard(
     last.caseInsensitive ||
     last.requireSpaceAfter ||
     last.nextMask ||
-    last.lits.length !== 1 ||
-    last.lits[0]!.length !== 1 ||
-    (last.lits[0]!.charCodeAt(0) & 0xff) !== b
+    !canEmitSingle(last.lits, b)
   ) {
     return null;
   }

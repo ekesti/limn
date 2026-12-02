@@ -89,6 +89,37 @@ function renderTSGrammars(encodedLangs: readonly EncodedLang[]): string {
       : 'import { buildVMGrammar, onceGrammar } from "../vm/index.js";',
   ];
 
+  // Share repeated masks and strings as pure module constants (tree-shakeable).
+  const maskCounts = new Map<string, number>();
+  const strCounts = new Map<string, number>();
+  for (const enc of encodedLangs) {
+    if (enc.baseLang) continue;
+    for (const m of enc.masks) maskCounts.set(m, (maskCounts.get(m) ?? 0) + 1);
+    for (const s of enc.strings) strCounts.set(s, (strCounts.get(s) ?? 0) + 1);
+  }
+  const maskIds = new Map<string, string>();
+  const maskDecls: string[] = [];
+  for (const [m, cnt] of maskCounts) {
+    const lit = escapeByteStr(m);
+    if (cnt >= 2 && lit.length * (cnt - 1) > 14 + cnt * 3) {
+      const id = `M${maskDecls.length}`;
+      maskIds.set(m, id);
+      maskDecls.push(`const ${id} = ${lit};`);
+    }
+  }
+  const strIds = new Map<string, string>();
+  const strDecls: string[] = [];
+  for (const [s, cnt] of strCounts) {
+    const lit = JSON.stringify(s);
+    if (cnt >= 3 && lit.length * (cnt - 1) > 14 + cnt * 3) {
+      const id = `S${strDecls.length}`;
+      strIds.set(s, id);
+      strDecls.push(`const ${id} = ${lit};`);
+    }
+  }
+  if (maskDecls.length) lines.push("", ...maskDecls);
+  if (strDecls.length) lines.push("", ...strDecls);
+
   for (const enc of encodedLangs) {
     const { spec, baseLang, startMode, strings, masks, embeds, patCode, code } = enc;
     const fnName = camelCase(spec.name);
@@ -126,10 +157,14 @@ function renderTSGrammars(encodedLangs: readonly EncodedLang[]): string {
       specLines.push(`  tables: [${tbls}],`);
     }
     if (strings.length) {
-      specLines.push(`  strings: [${strings.map((s) => JSON.stringify(s)).join(", ")}],`);
+      specLines.push(
+        `  strings: [${strings.map((s) => strIds.get(s) ?? JSON.stringify(s)).join(", ")}],`,
+      );
     }
     if (masks.length) {
-      specLines.push(`  masks: [${masks.map(escapeByteStr).join(", ")}],`);
+      specLines.push(
+        `  masks: [${masks.map((m) => maskIds.get(m) ?? escapeByteStr(m)).join(", ")}],`,
+      );
     }
     if (embeds.length) {
       specLines.push(`  embeds: [${embeds.map((n) => camelCase(n)).join(", ")}],`);

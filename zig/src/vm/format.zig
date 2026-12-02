@@ -201,7 +201,6 @@ pub const VMRule = struct {
 pub const FastIdentInfo = struct {
     cont: [256]u8 = @splat(0),
     table_idx: i8 = -1,
-    simple: bool = false,
     call_paren: bool = false,
     checks: [max_word_checks]VMWordCheck = @splat(.{}),
     n_checks: u8 = 0,

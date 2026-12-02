@@ -1,16 +1,15 @@
 use super::scan::scan_vm;
 use super::{
-    ACT_IDENT_FAST, ACT_IDENT_SIMPLE, CF_BLOCK, CompiledMode, CompiledVM, FastIdentInfo,
-    FastLitGuard, FastQuotedInfo, FastSingleLit, HDR_PREV_MASK, HDR_TRANS, LF_HAS_NEXT_MASK,
-    MF_HAS_DEFAULT_KIND, MF_HAS_DEFAULT_TRANS, MF_HAS_FAST_IDENT, MF_HAS_FAST_NUM,
-    MF_HAS_FAST_QUOTED, MF_HAS_IDENT_GUARD, MF_HAS_LIT_GUARD, MF_HAS_NEWLINE_TRANS, NF_HAS_SUFFIX,
-    OP_COMMENT, OP_LIT, OP_NUMBER, OP_PAT, OP_QUOTED, OP_WORD, QF_ESC_MASK, QF_HAS_PREFIX,
-    QF_MULTILINE, TR_POP_RECONSUME, TR_PUSH, TR_PUSH_RET, TR_STAY, VMRule, VMSpec, VMTrans,
-    VMWordCheck, VMWordTrans, WF_CALL_PAREN, WF_HAS_FALLBACK, WF_HAS_KIND_TRANS, WF_HAS_WORD_TRANS,
-    has_bit, make_bit_mask, token_kind, wt_tag,
+    CF_BLOCK, CompiledMode, CompiledVM, FastIdentInfo, FastLitGuard, FastQuotedInfo, FastSingleLit,
+    HDR_PREV_MASK, HDR_TRANS, LF_HAS_NEXT_MASK, MF_HAS_DEFAULT_KIND, MF_HAS_DEFAULT_TRANS,
+    MF_HAS_FAST_IDENT, MF_HAS_FAST_NUM, MF_HAS_FAST_QUOTED, MF_HAS_IDENT_GUARD, MF_HAS_LIT_GUARD,
+    MF_HAS_NEWLINE_TRANS, NF_HAS_SUFFIX, OP_COMMENT, OP_LIT, OP_NUMBER, OP_PAT, OP_QUOTED, OP_WORD,
+    QF_ESC_MASK, QF_HAS_PREFIX, QF_MULTILINE, TR_POP_RECONSUME, TR_PUSH, TR_PUSH_RET, TR_STAY,
+    VMRule, VMSpec, VMTrans, VMWordCheck, VMWordTrans, WF_CALL_PAREN, WF_HAS_FALLBACK,
+    WF_HAS_KIND_TRANS, WF_HAS_WORD_TRANS, has_bit, make_bit_mask, token_kind, wt_tag,
 };
+use crate::Grammar;
 use crate::wordtable::{WordGroup, WordTable};
-use crate::{Grammar, TokenKind};
 
 fn read_trans(code: &[u8], p: &mut usize) -> VMTrans {
     let mut op = code[*p];
@@ -191,7 +190,7 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
         rules.push(r);
     }
 
-    let mut modes = Vec::with_capacity(num_modes);
+    let mut modes: Vec<CompiledMode> = Vec::with_capacity(num_modes);
     for _ in 0..num_modes {
         let mut m = CompiledMode::default();
         let mflags = code[p];
@@ -223,14 +222,9 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
                     wt_first_mask[(tag >> 6) as usize] |= 1u64 << (tag & 63);
                 }
             }
-            let simple = r.n_checks == 0
-                && r.fallback_kind == TokenKind::Plain
-                && r.trans.op == TR_STAY
-                && r.kind_trans.op == TR_STAY;
             m.fast_ident = FastIdentInfo {
                 cont,
                 table_idx: r.table_idx,
-                simple,
                 call_paren: r.sub8 & WF_CALL_PAREN != 0,
                 n_checks: r.n_checks,
                 checks: r.checks,
@@ -329,16 +323,24 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
             p += clen;
         }
 
-        let mut b = 0usize;
-        while b < 256 {
-            let cnt = code[p] as usize;
-            let mut val = code[p + 1];
-            p += 2;
-            if val == ACT_IDENT_FAST && m.fast_ident.simple {
-                val = ACT_IDENT_SIMPLE;
+        if code[p] == 0 {
+            let base_idx = code[p + 1] as usize;
+            let n_patches = code[p + 2] as usize;
+            p += 3;
+            m.action = modes[base_idx].action;
+            for _ in 0..n_patches {
+                m.action[code[p] as usize] = code[p + 1];
+                p += 2;
             }
-            m.action[b..b + cnt].fill(val);
-            b += cnt;
+        } else {
+            let mut b = 0usize;
+            while b < 256 {
+                let cnt = code[p] as usize;
+                let val = code[p + 1];
+                p += 2;
+                m.action[b..b + cnt].fill(val);
+                b += cnt;
+            }
         }
 
         modes.push(m);

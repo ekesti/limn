@@ -157,6 +157,7 @@ export function encodeLang(
 
   const expandRule = (r: RuleDef): RuleDef[] => {
     if (r.op !== VMOp.Lit || r.lits.length <= 1) return [r];
+    if (r.lits.every((s) => s.length === 1)) return [r];
     const groups = new Map<number, string[]>();
     const order: number[] = [];
     for (const s of r.lits) {
@@ -204,7 +205,7 @@ export function encodeLang(
     const m = lang.modes[mi]!;
     const rIds = modeRuleIds[mi]!;
     const cands: number[][] = Array.from({ length: 256 }, () => []);
-    for (const rIdx of rIds) registerRuleCands(cands, rawPool[rIdx]!, rIdx);
+    for (const rIdx of rIds) registerRuleCands(cands, rawPool, rawPool[rIdx]!, rIdx);
 
     let fastIdentIdx = -1;
     for (let b = 0; b < 256; b++) {
@@ -214,6 +215,14 @@ export function encodeLang(
         break;
       }
     }
+    const fastIdentRule = fastIdentIdx >= 0 ? rawPool[fastIdentIdx]! : undefined;
+    const fastIdentSimple =
+      fastIdentRule !== undefined &&
+      fastIdentRule.op === VMOp.Word &&
+      (!fastIdentRule.checks || fastIdentRule.checks.length === 0) &&
+      (!fastIdentRule.fallbackKind || fastIdentRule.fallbackKind === "plain") &&
+      (!fastIdentRule.trans || fastIdentRule.trans.op === "stay") &&
+      (!fastIdentRule.kindTrans || fastIdentRule.kindTrans.trans.op === "stay");
 
     const skipSpaces = !!m.skipSpaces;
     const defaultKind = TOKEN_KIND_ID[m.defaultKind ?? "plain"];
@@ -280,7 +289,7 @@ export function encodeLang(
         const rIdx = cs[0]!;
         const r = rawPool[rIdx]!;
         if (rIdx === fastIdentIdx) {
-          action[b] = VMAct.IdentFast;
+          action[b] = fastIdentSimple ? VMAct.IdentSimple : VMAct.IdentFast;
           referencedRules.add(rIdx);
         } else if (
           r.op === VMOp.Number &&
@@ -327,8 +336,7 @@ export function encodeLang(
           !r.caseInsensitive &&
           !r.requireSpaceAfter &&
           !r.nextMask &&
-          r.lits.length === 1 &&
-          r.lits[0]!.length === 1 &&
+          canEmitSingle(r.lits, b) &&
           singleLits.length < MAX_EMIT_TRANS_SLOTS
         ) {
           const emit = TOKEN_KIND_ID[r.emit ?? "plain"];
@@ -618,7 +626,8 @@ export function encodeLang(
     }
   }
 
-  for (const cm of compiledModes) {
+  for (let mi = 0; mi < compiledModes.length; mi++) {
+    const cm = compiledModes[mi]!;
     let mflags = 0;
     if (cm.litGuards.length > 0) mflags |= VMModeFlag.HasLitGuard;
     if (cm.defaultKind !== 0) mflags |= VMModeFlag.HasDefaultKind;
@@ -671,7 +680,25 @@ export function encodeLang(
     code.push(cm.chains.length);
     for (const ch of cm.chains) code.push(ch.length, ...ch);
 
-    code.push(...rleEncode256(cm.action));
+    const rle = rleEncode256(cm.action);
+    let bestDelta: number[] | null = null;
+    let bestLen = rle.length;
+    for (let bi = 0; bi < mi; bi++) {
+      const baseAct = compiledModes[bi]!.action;
+      let diffCount = 0;
+      for (let b = 0; b < 256; b++) {
+        if (cm.action[b] !== baseAct[b]) diffCount++;
+      }
+      if (diffCount <= 255 && 3 + diffCount * 2 < bestLen) {
+        bestLen = 3 + diffCount * 2;
+        const delta: number[] = [0, bi, diffCount];
+        for (let b = 0; b < 256; b++) {
+          if (cm.action[b] !== baseAct[b]) delta.push(b, cm.action[b]!);
+        }
+        bestDelta = delta;
+      }
+    }
+    code.push(...(bestDelta ?? rle));
   }
 
   return { spec: lang, startMode: 0, strings, masks, embeds, patCode, code };

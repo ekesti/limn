@@ -196,14 +196,9 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 					wtFirstMask[tag>>6] |= uint64(1) << (tag & 63)
 				}
 			}
-			simple := r.nChecks == 0 &&
-				r.fallbackKind == limn.Plain &&
-				r.trans.op == trStay &&
-				r.kindTrans.op == trStay
 			m.fastIdent = fastIdentInfo{
 				cont:          cont,
 				tableIdx:      r.tableIdx,
-				simple:        simple,
 				callParen:     r.sub8&wfCallParen != 0,
 				nChecks:       r.nChecks,
 				checks:        r.checks,
@@ -301,16 +296,24 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 			}
 		}
 
-		for b := 0; b < 256; {
-			cnt := int(code[p])
-			val := code[p+1]
-			p += 2
-			if val == actIdentFast && m.fastIdent.simple {
-				val = actIdentSimple
+		if code[p] == 0 {
+			baseIdx := code[p+1]
+			nPatches := int(code[p+2])
+			p += 3
+			m.action = modes[baseIdx].action
+			for j := 0; j < nPatches; j++ {
+				m.action[code[p]] = code[p+1]
+				p += 2
 			}
-			for k := 0; k < cnt; k++ {
-				m.action[b] = val
-				b++
+		} else {
+			for b := 0; b < 256; {
+				cnt := int(code[p])
+				val := code[p+1]
+				p += 2
+				for k := 0; k < cnt; k++ {
+					m.action[b] = val
+					b++
+				}
 			}
 		}
 	}

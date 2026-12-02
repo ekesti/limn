@@ -3,8 +3,6 @@ import { Grammar } from "../engine.js";
 import { TokenKind } from "../token.js";
 import { WordTable } from "../wordtable.js";
 import {
-  ACT_IDENT_FAST,
-  ACT_IDENT_SIMPLE,
   CF_BLOCK,
   type CompiledMode,
   type CompiledVM,
@@ -271,15 +269,9 @@ function compileVM(spec: VMSpec): CompiledVM {
           wtFirstMask[tag] = 1;
         }
       }
-      const simple =
-        r.checks.length === 0 &&
-        r.fallbackKind === TokenKind.Plain &&
-        r.trans.op === TR_STAY &&
-        r.kindTrans.op === TR_STAY;
       fastIdent = {
         cont: r.contMask,
         tableIdx: r.tableIdx,
-        simple,
         callParen: (r.sub8 & WF_CALL_PAREN) !== 0,
         checks: r.checks,
         fallbackKind: r.fallbackKind,
@@ -376,12 +368,22 @@ function compileVM(spec: VMSpec): CompiledVM {
     }
 
     const action = new Uint8Array(256);
-    for (let b = 0; b < 256; ) {
-      const cnt = rd.code[rd.p++]!;
-      let val = rd.code[rd.p++]!;
-      if (val === ACT_IDENT_FAST && fastIdent.simple) val = ACT_IDENT_SIMPLE;
-      action.fill(val, b, b + cnt);
-      b += cnt;
+    if (rd.code[rd.p] === 0) {
+      const baseIdx = rd.code[rd.p + 1]!;
+      const nPatches = rd.code[rd.p + 2]!;
+      rd.p += 3;
+      action.set(modes[baseIdx]!.action);
+      for (let j = 0; j < nPatches; j++) {
+        action[rd.code[rd.p]!] = rd.code[rd.p + 1]!;
+        rd.p += 2;
+      }
+    } else {
+      for (let b = 0; b < 256; ) {
+        const cnt = rd.code[rd.p++]!;
+        const val = rd.code[rd.p++]!;
+        action.fill(val, b, b + cnt);
+        b += cnt;
+      }
     }
 
     modes.push({

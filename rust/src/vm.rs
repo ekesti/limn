@@ -280,7 +280,6 @@ impl Default for VMRule {
 struct FastIdentInfo {
     cont: [u8; 256],
     table_idx: i8,
-    simple: bool,
     call_paren: bool,
     n_checks: u8,
     checks: [VMWordCheck; MAX_WORD_CHECKS],
@@ -298,7 +297,6 @@ impl Default for FastIdentInfo {
         Self {
             cont: [0; 256],
             table_idx: -1,
-            simple: false,
             call_paren: false,
             n_checks: 0,
             checks: [VMWordCheck::default(); MAX_WORD_CHECKS],

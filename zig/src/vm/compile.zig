@@ -18,8 +18,6 @@ const VMTrans = fmt.VMTrans;
 const VMWordCheck = fmt.VMWordCheck;
 const VMWordTrans = fmt.VMWordTrans;
 const WordTable = fmt.WordTable;
-const act_ident_fast = fmt.act_ident_fast;
-const act_ident_simple = fmt.act_ident_simple;
 const cf_block = fmt.cf_block;
 const hasBit = fmt.hasBit;
 const hdr_prev_mask = fmt.hdr_prev_mask;
@@ -265,14 +263,9 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                         wt_first_mask[tag >> 6] |= @as(u64, 1) << @intCast(tag & 63);
                     }
                 }
-                const simple = r.n_checks == 0 and
-                    r.fallback_kind == .plain and
-                    r.trans.op == tr_stay and
-                    r.kind_trans.op == tr_stay;
                 m.fast_ident = FastIdentInfo{
                     .cont = cont,
                     .table_idx = r.table_idx,
-                    .simple = simple,
                     .call_paren = (r.sub8 & wf_call_paren) != 0,
                     .checks = r.checks,
                     .n_checks = r.n_checks,
@@ -376,15 +369,25 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
             const final_chains = chains;
             m.chains = &final_chains;
 
-            var b: usize = 0;
-            while (b < 256) {
-                const cnt: usize = code[p];
-                var val = code[p + 1];
-                p += 2;
-                if (val == act_ident_fast and m.fast_ident.simple) val = act_ident_simple;
-                for (0..cnt) |_| {
-                    m.action[b] = val;
-                    b += 1;
+            if (code[p] == 0) {
+                const base_idx: usize = code[p + 1];
+                const n_patches: usize = code[p + 2];
+                p += 3;
+                m.action = modes[base_idx].action;
+                for (0..n_patches) |_| {
+                    m.action[code[p]] = code[p + 1];
+                    p += 2;
+                }
+            } else {
+                var b: usize = 0;
+                while (b < 256) {
+                    const cnt: usize = code[p];
+                    const val = code[p + 1];
+                    p += 2;
+                    for (0..cnt) |_| {
+                        m.action[b] = val;
+                        b += 1;
+                    }
                 }
             }
             modes[mi] = m;

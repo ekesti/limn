@@ -241,11 +241,10 @@ type vmRule struct {
 type fastIdentInfo struct {
 	cont          [256]uint8
 	tableIdx      int8
-	simple        bool
 	callParen     bool
-	nChecks       uint8
-	checks        [maxWordChecks]vmWordCheck
-	fallbackKind  limn.TokenKind
+	nChecks           uint8
+	checks            [maxWordChecks]vmWordCheck
+	fallbackKind      limn.TokenKind
 	wtFirstMask   bitMask
 	wordTransFold bool
 	wordTrans     []vmWordTrans

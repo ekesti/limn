@@ -203,7 +203,6 @@ export interface VMRule {
 export interface FastIdentInfo {
   readonly cont: Uint8Array;
   readonly tableIdx: number;
-  readonly simple: boolean;
   readonly callParen: boolean;
   readonly checks: readonly VMWordCheck[];
   readonly fallbackKind: TokenKind;
@@ -218,7 +217,6 @@ export interface FastIdentInfo {
 export const DISABLED_FAST_IDENT: FastIdentInfo = {
   cont: new Uint8Array(256),
   tableIdx: -1,
-  simple: false,
   callParen: false,
   checks: [],
   fallbackKind: TokenKind.Plain,
