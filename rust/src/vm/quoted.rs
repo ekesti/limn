@@ -5,7 +5,7 @@ use super::{
 use crate::cursor::{find_byte, find_bytes, scan_escape};
 use crate::{Emitter, TokenKind};
 
-pub(super) const QUOTE_CLASS: [u8; 256] = {
+const QUOTE_CLASS: [u8; 256] = {
     let mut t = [0u8; 256];
     t[b'\n' as usize] = 1 << 0;
     t[b'\\' as usize] = 1 << 1;
@@ -71,17 +71,75 @@ pub(super) fn exec_quoted(
         return Some((end, r.trans));
     }
 
-    let end = scan_quoted_backslash(
+    let end = scan_fast_backslash_quoted(
         src_str,
         pos,
         body_pos,
         q,
         multiline,
         esc_mode == Q_ESC_BACKSLASH,
+        r.stop_mask,
         r.emit,
         e,
     );
     Some((end, r.trans))
+}
+
+#[inline]
+pub(super) fn scan_fast_quoted(
+    src_str: &str,
+    start: usize,
+    fq: &QuotedRule,
+    e: &mut Emitter<'_>,
+) -> usize {
+    let esc_mode = fq.flags & QF_ESC_MASK;
+    let multiline = fq.flags & QF_MULTILINE != 0;
+    if esc_mode == Q_ESC_NONE {
+        let end = scan_raw_quoted(src_str.as_bytes(), start + 1, fq.quote_byte, multiline);
+        e.emit(start, end, fq.emit);
+        return end;
+    }
+    scan_fast_backslash_quoted(
+        src_str,
+        start,
+        start + 1,
+        fq.quote_byte,
+        multiline,
+        esc_mode == Q_ESC_BACKSLASH,
+        fq.stop_mask,
+        fq.emit,
+        e,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+#[inline]
+fn scan_fast_backslash_quoted(
+    src_str: &str,
+    start: usize,
+    body_pos: usize,
+    q: u8,
+    multiline: bool,
+    emit_esc: bool,
+    stop_mask: u8,
+    kind: TokenKind,
+    e: &mut Emitter<'_>,
+) -> usize {
+    let src = src_str.as_bytes();
+    let n = src.len();
+    if stop_mask != 0 {
+        let mut j = body_pos;
+        while j < n && QUOTE_CLASS[src[j] as usize] & stop_mask == 0 {
+            j += 1;
+        }
+        if j < n && src[j] == b'\\' {
+            return scan_quoted_backslash(src_str, start, j, q, multiline, emit_esc, kind, e);
+        }
+        let end = if j < n && src[j] == q { j + 1 } else { j };
+        e.emit(start, end, kind);
+        return end;
+    }
+    scan_quoted_backslash(src_str, start, body_pos, q, multiline, emit_esc, kind, e)
 }
 
 fn scan_doubled_quoted(
@@ -126,7 +184,7 @@ fn scan_doubled_quoted(
 }
 
 #[inline]
-pub(super) fn scan_raw_quoted(src: &[u8], body_pos: usize, q: u8, multiline: bool) -> usize {
+fn scan_raw_quoted(src: &[u8], body_pos: usize, q: u8, multiline: bool) -> usize {
     let n = src.len();
     if let Some(idx) = find_byte(&src[body_pos..], q) {
         if multiline {
@@ -144,7 +202,7 @@ pub(super) fn scan_raw_quoted(src: &[u8], body_pos: usize, q: u8, multiline: boo
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(super) fn scan_quoted_backslash(
+fn scan_quoted_backslash(
     src_str: &str,
     start: usize,
     scan_start: usize,

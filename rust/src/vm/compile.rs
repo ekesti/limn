@@ -4,11 +4,11 @@ use super::{
     CF_BLOCK, CommentRule, CompiledMode, CompiledVM, EMPTY_MASK, FastLitGuard, FastSingleLit,
     HDR_PREV_MASK, HDR_TRANS, LF_HAS_NEXT_MASK, LitRule, MAX_WORD_CHECKS, MF_HAS_DEFAULT_KIND,
     MF_HAS_DEFAULT_TRANS, MF_HAS_FAST_IDENT, MF_HAS_FAST_NUM, MF_HAS_FAST_QUOTED,
-    MF_HAS_IDENT_GUARD, MF_HAS_LIT_GUARD, MF_HAS_NEWLINE_TRANS, NF_HAS_SUFFIX, NO_MASK, NO_RULE,
-    NumRule, OP_COMMENT, OP_LIT, OP_NUMBER, OP_PAT, OP_QUOTED, OP_SHARED_REF, OP_SHARED_REF_TRANS,
-    OP_WORD, PatRule, QF_HAS_PREFIX, QF_MULTILINE, QuotedRule, RuleRef, TR_POP_RECONSUME, TR_PUSH,
-    TR_PUSH_RET, TR_STAY, VMSpec, VMTrans, VMWordCheck, VMWordTrans, WF_HAS_FALLBACK,
-    WF_HAS_KIND_TRANS, WF_HAS_WORD_TRANS, WordRule, token_kind, wt_tag,
+    MF_HAS_IDENT_GUARD, MF_HAS_LIT_GUARD, MF_HAS_NEWLINE_TRANS, NF_HAS_SUFFIX, NO_MASK, NO_OFF,
+    NO_RULE, NO_TABLE, NumRule, OP_COMMENT, OP_LIT, OP_NUMBER, OP_PAT, OP_QUOTED, OP_SHARED_REF,
+    OP_SHARED_REF_TRANS, OP_WORD, PatRule, QF_HAS_PREFIX, QF_MULTILINE, QuotedRule, RuleRef,
+    TR_POP_RECONSUME, TR_PUSH, TR_PUSH_RET, TR_STAY, VMSpec, VMTrans, VMWordCheck, VMWordTrans,
+    WF_HAS_FALLBACK, WF_HAS_KIND_TRANS, WF_HAS_WORD_TRANS, WordRule, wt_tag,
 };
 use crate::wordtable::{WordGroup, WordTable};
 use crate::{Grammar, TokenKind};
@@ -48,7 +48,7 @@ fn read_word_trans(code: &[u8], p: &mut usize, strs: &'static [&'static str]) ->
 }
 
 #[allow(clippy::too_many_lines)]
-pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
+pub(crate) fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
     let tables: Vec<WordTable> = spec
         .tables
         .iter()
@@ -57,7 +57,7 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
                 .groups
                 .iter()
                 .map(|&(k, w)| WordGroup {
-                    kind: token_kind(k),
+                    kind: TokenKind::from_u8(k),
                     words: w,
                 })
                 .collect();
@@ -114,7 +114,7 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
 
         match op {
             OP_LIT => {
-                let emit = token_kind(src_code[sp]);
+                let emit = TokenKind::from_u8(src_code[sp]);
                 let flags = src_code[sp + 1];
                 let cnt = src_code[sp + 2] as usize;
                 sp += 3;
@@ -144,18 +144,12 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
             OP_WORD => {
                 let flags = src_code[sp];
                 let cont_mask = src_code[sp + 1];
-                let t_idx = src_code[sp + 2];
-                let (table_idx, word_trans_fold) = if t_idx != 0xff {
-                    (
-                        i8::try_from(t_idx).unwrap_or(-1),
-                        spec.tables[t_idx as usize].fold_case,
-                    )
-                } else {
-                    (-1, false)
-                };
+                let table_idx = src_code[sp + 2];
+                let word_trans_fold =
+                    table_idx != NO_TABLE && spec.tables[table_idx as usize].fold_case;
                 sp += 3;
                 let fallback_kind = if flags & WF_HAS_FALLBACK != 0 {
-                    let k = token_kind(src_code[sp]);
+                    let k = TokenKind::from_u8(src_code[sp]);
                     sp += 1;
                     k
                 } else {
@@ -175,7 +169,7 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
                     Vec::new()
                 };
                 let (kind_trans_kind, kind_trans) = if flags & WF_HAS_KIND_TRANS != 0 {
-                    let k = token_kind(src_code[sp]);
+                    let k = TokenKind::from_u8(src_code[sp]);
                     sp += 1;
                     (k, read_trans(src_code, &mut sp))
                 } else {
@@ -185,18 +179,12 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
                 let mut checks = [VMWordCheck::default(); MAX_WORD_CHECKS];
                 for chk in checks.iter_mut().take(n_checks as usize) {
                     let chk_hdr = src_code[sp];
-                    let st = src_code[sp + 2];
-                    let skip_table = if st == 0xff {
-                        -1
-                    } else {
-                        i8::try_from(st).unwrap_or(-1)
-                    };
                     *chk = VMWordCheck {
                         when: chk_hdr & 3,
-                        kind: token_kind(src_code[sp + 1]),
+                        kind: TokenKind::from_u8(src_code[sp + 1]),
                         consume: chk_hdr & 4 != 0,
                         no_space: chk_hdr & 8 != 0,
-                        skip_table,
+                        skip_table: src_code[sp + 2],
                         guard_mask: src_code[sp + 3],
                         pat_off: u16::from_le_bytes([src_code[sp + 4], src_code[sp + 5]]),
                     };
@@ -243,7 +231,7 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
             }
             OP_QUOTED => {
                 let quote_byte = src_code[sp];
-                let emit = token_kind(src_code[sp + 1]);
+                let emit = TokenKind::from_u8(src_code[sp + 1]);
                 let flags = src_code[sp + 2];
                 sp += 3;
                 let prefix = if flags & QF_HAS_PREFIX != 0 {
@@ -312,6 +300,10 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
         }
     }
 
+    let mut fast_single_pool = Vec::new();
+    let mut lit_guard_pool = Vec::new();
+    let mut chains_pool = Vec::new();
+    let mut guard_chain_pool = Vec::new();
     let mut modes: Vec<CompiledMode> = Vec::with_capacity(num_modes);
     for _ in 0..num_modes {
         let mut m = CompiledMode::default();
@@ -319,7 +311,7 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
         p += 1;
 
         if mflags & MF_HAS_DEFAULT_KIND != 0 {
-            m.default_kind = token_kind(code[p]);
+            m.default_kind = TokenKind::from_u8(code[p]);
             p += 1;
         }
         if mflags & MF_HAS_NEWLINE_TRANS != 0 {
@@ -339,11 +331,13 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
             let cnt = code[p + 1];
             p += 2;
             if cnt & 0x80 != 0 {
-                m.guard_chain = modes[(cnt & 0x7f) as usize].guard_chain.clone();
+                m.guard_chain_off = modes[(cnt & 0x7f) as usize].guard_chain_off;
             } else {
-                m.guard_chain = vec![0u8; 256];
+                let base_off = guard_chain_pool.len();
+                m.guard_chain_off = base_off as u16;
+                guard_chain_pool.resize(base_off + 256, 0);
                 for _ in 0..cnt as usize {
-                    m.guard_chain[code[p] as usize] = code[p + 1];
+                    guard_chain_pool[base_off + code[p] as usize] = code[p + 1];
                     p += 2;
                 }
             }
@@ -353,21 +347,24 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
             p += 1;
             if cnt & 0x80 != 0 {
                 let base = &modes[(cnt & 0x7f) as usize];
-                m.guard_chain = base.guard_chain.clone();
-                m.lit_guards = base.lit_guards.clone();
+                m.guard_chain_off = base.guard_chain_off;
+                m.lit_guards_off = base.lit_guards_off;
             } else {
-                if m.guard_chain.is_empty() {
-                    m.guard_chain = vec![0u8; 256];
+                if m.guard_chain_off == NO_OFF {
+                    m.guard_chain_off = guard_chain_pool.len() as u16;
+                    guard_chain_pool.resize(guard_chain_pool.len() + 256, 0);
                 }
-                m.lit_guards.reserve(cnt as usize);
+                let gc_off = m.guard_chain_off as usize;
+                m.lit_guards_off = lit_guard_pool.len() as u16;
+                lit_guard_pool.reserve(cnt as usize);
                 for j in 0..cnt as usize {
                     let b = code[p] as usize;
                     let mask_idx = code[p + 1];
                     let chain_idx = code[p + 2];
-                    let emit = token_kind(code[p + 3]);
+                    let emit = TokenKind::from_u8(code[p + 3]);
                     p += 4;
-                    m.guard_chain[b] = j as u8;
-                    m.lit_guards.push(FastLitGuard {
+                    guard_chain_pool[gc_off + b] = j as u8;
+                    lit_guard_pool.push(FastLitGuard {
                         mask_idx,
                         chain_idx,
                         emit,
@@ -404,13 +401,14 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
         let sl_byte = code[p];
         p += 1;
         if sl_byte & 0x80 != 0 {
-            m.fast_single = modes[(sl_byte & 0x7f) as usize].fast_single.clone();
+            m.fast_single_off = modes[(sl_byte & 0x7f) as usize].fast_single_off;
         } else if sl_byte > 0 {
-            m.fast_single.reserve(sl_byte as usize);
+            m.fast_single_off = fast_single_pool.len() as u16;
+            fast_single_pool.reserve(sl_byte as usize);
             for _ in 0..sl_byte as usize {
-                let emit = token_kind(code[p]);
+                let emit = TokenKind::from_u8(code[p]);
                 p += 1;
-                m.fast_single.push(FastSingleLit {
+                fast_single_pool.push(FastSingleLit {
                     emit,
                     trans: read_trans(code, &mut p),
                 });
@@ -420,13 +418,14 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
         let ch_byte = code[p];
         p += 1;
         if ch_byte & 0x80 != 0 {
-            m.chains = modes[(ch_byte & 0x7f) as usize].chains.clone();
+            m.chains_off = modes[(ch_byte & 0x7f) as usize].chains_off;
         } else if ch_byte > 0 {
-            m.chains.reserve(ch_byte as usize);
+            m.chains_off = chains_pool.len() as u16;
+            chains_pool.reserve(ch_byte as usize);
             for _ in 0..ch_byte as usize {
                 let clen = code[p] as usize;
                 p += 1;
-                m.chains.push(&code[p..p + clen]);
+                chains_pool.push(&code[p..p + clen]);
                 p += clen;
             }
         }
@@ -466,6 +465,10 @@ pub fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
         quoted,
         comments,
         pats,
+        fast_single_pool,
+        lit_guard_pool,
+        chains_pool,
+        guard_chain_pool,
         modes,
         embeds: spec.embeds,
         start_mode: spec.start_mode,

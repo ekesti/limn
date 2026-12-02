@@ -5,7 +5,7 @@ use super::{
     PAT_OP_LIT, PAT_OP_LIT_FOLD, PAT_OP_LOOK, PAT_OP_MARK, PAT_OP_RET, PAT_OP_SCAN_DELIM_CLOSE,
     PAT_OP_SCAN_ESCAPE, PAT_OP_SCAN_FENCE_CLOSE, PAT_OP_SCAN_INDENT_BLOCK, PAT_OP_SCAN_LINE_CLOSE,
     PAT_OP_SET_LIMIT, PAT_OP_SPAN, PAT_OP_STD_NUM, PAT_OP_UNTIL, find_nl, has_bit, is_word_space,
-    match_prefix, skip_utf8_char, token_kind,
+    match_prefix, skip_utf8_char,
 };
 use crate::cursor::{find_byte, find_bytes, is_digit, scan_escape, scan_number};
 use crate::{Emitter, TokenKind};
@@ -35,32 +35,6 @@ struct PatBT {
 pub(super) struct PatScratch {
     bt: [PatBT; 32],
     acts: [PatAction; 16],
-}
-
-#[inline]
-pub(super) fn eval_word_check(
-    src_str: &str,
-    end: usize,
-    chk: &super::VMWordCheck,
-    cm: &CompiledVM,
-    ps: &mut PatScratch,
-) -> Option<usize> {
-    let src = src_str.as_bytes();
-    let p = if chk.consume || chk.no_space {
-        end
-    } else {
-        super::skip_hspace(src, end)
-    };
-    let guard = &cm.masks[chk.guard_mask as usize];
-    if p < src.len() {
-        if !has_bit(guard, src[p]) {
-            return None;
-        }
-    } else if !has_bit(guard, b'\n') {
-        return None;
-    }
-    let pat_end = run_pat(src_str, p, src.len(), chk.pat_off, cm, None, ps, 0)?;
-    Some(if chk.consume { pat_end } else { end })
 }
 
 fn find_until(
@@ -171,7 +145,7 @@ pub(super) fn run_pat(
                                         a,
                                         b,
                                         Some(cm.embeds[act.arg1 as usize]()),
-                                        token_kind(act.arg2),
+                                        TokenKind::from_u8(act.arg2),
                                     );
                                 }
                                 1 => {
@@ -196,7 +170,7 @@ pub(super) fn run_pat(
                                         src_str,
                                         a,
                                         b,
-                                        token_kind(act.arg2),
+                                        TokenKind::from_u8(act.arg2),
                                         Some(|sub: &str, child: &mut Emitter<'_>| {
                                             scan_vm_mode(sub, cm, target_mode, child);
                                         }),
@@ -351,7 +325,7 @@ pub(super) fn run_pat(
             PAT_OP_EMIT => {
                 let a = marks[code[pc] as usize];
                 let mut b = marks[code[pc + 1] as usize];
-                let kind = token_kind(code[pc + 2]);
+                let kind = TokenKind::from_u8(code[pc + 2]);
                 let flags = code[pc + 3];
                 pc += 4;
                 if flags & 1 != 0 {
@@ -377,7 +351,7 @@ pub(super) fn run_pat(
                 let la = marks[code[pc + 2] as usize];
                 let mut lb = marks[code[pc + 3] as usize];
                 let t_idx = code[pc + 4] as usize;
-                let fb = token_kind(code[pc + 5]);
+                let fb = TokenKind::from_u8(code[pc + 5]);
                 let flags = code[pc + 6];
                 pc += 7;
                 if flags & 1 != 0 {
@@ -517,258 +491,73 @@ pub(super) fn run_pat(
             }
 
             PAT_OP_SCAN_FENCE_CLOSE => {
-                let cap_start = marks[code[pc] as usize];
-                let cap_end = marks[code[pc + 1] as usize];
-                let max_lead = code[pc + 2] as usize;
-                let body_end_slot = code[pc + 3] as usize;
-                let close_end_slot = code[pc + 4] as usize;
-                pc += 5;
-                let cap_len = cap_end - cap_start;
-                let cap_ch = src[cap_start];
-                let mut pos = cur;
-                let mut body_end = limit;
-                let mut close_end = limit;
-                while pos < limit {
-                    let le = find_nl(src, pos, limit);
-                    let mut j = pos;
-                    while j < le && j < pos + max_lead && src[j] == b' ' {
-                        j += 1;
-                    }
-                    let mut cnt = 0usize;
-                    while j + cnt < le && src[j + cnt] == cap_ch {
-                        cnt += 1;
-                    }
-                    if cnt >= cap_len {
-                        let mut rest = j + cnt;
-                        while rest < le && matches!(src[rest], b' ' | b'\t' | b'\r') {
-                            rest += 1;
-                        }
-                        if rest == le {
-                            body_end = pos;
-                            close_end = le;
-                            break;
-                        }
-                    }
-                    if le == limit {
-                        break;
-                    }
-                    pos = le + 1;
-                }
-                marks[body_end_slot] = body_end;
-                marks[close_end_slot] = close_end;
+                let (body_end, close_end) = scan_fence_close(
+                    src,
+                    cur,
+                    limit,
+                    marks[code[pc] as usize],
+                    marks[code[pc + 1] as usize],
+                    code[pc + 2] as usize,
+                );
+                marks[code[pc + 3] as usize] = body_end;
+                marks[code[pc + 4] as usize] = close_end;
                 cur = close_end;
+                pc += 5;
             }
 
             PAT_OP_SCAN_DELIM_CLOSE => {
-                let cap_start = marks[code[pc] as usize];
-                let cap_end = marks[code[pc + 1] as usize];
-                let pre_idx = code[pc + 2];
-                let post_b = code[pc + 3];
-                let flags = code[pc + 4];
-                let body_end_slot = code[pc + 5] as usize;
-                let close_end_slot = code[pc + 6] as usize;
-                pc += 7;
-                let cap_str = &src[cap_start..cap_end];
-                let cap_len = cap_end - cap_start;
-                if flags & 1 != 0 {
-                    let le = find_nl(src, cur, limit);
-                    if let Some(idx) = find_bytes(&src[cur..le], cap_str) {
-                        let end = cur + idx + cap_len;
-                        marks[body_end_slot] = end;
-                        marks[close_end_slot] = end;
-                        cur = end;
-                    } else if cur < le {
-                        marks[body_end_slot] = le;
-                        marks[close_end_slot] = le;
-                        cur = le;
-                    } else {
-                        marks[body_end_slot] = cap_start;
-                        marks[close_end_slot] = cur;
-                    }
-                    continue;
-                }
-                let pre_str = cm.strings[pre_idx as usize].as_bytes();
-                let pre_len = pre_str.len();
-                let need_post = usize::from(post_b != 0);
-                let mut body_end = limit;
-                let mut close_end = limit;
-                let mut pos = cur;
-                while pos < limit {
-                    let Some(rel) = find_bytes(&src[pos..limit], pre_str) else {
-                        break;
-                    };
-                    let q_pos = pos + rel + pre_len;
-                    if q_pos + cap_len + need_post <= limit
-                        && &src[q_pos..q_pos + cap_len] == cap_str
-                        && (need_post == 0 || src[q_pos + cap_len] == post_b)
-                    {
-                        body_end = pos + rel;
-                        close_end = q_pos + cap_len + need_post;
-                        break;
-                    }
-                    pos += rel + 1;
-                }
-                marks[body_end_slot] = body_end;
-                marks[close_end_slot] = close_end;
+                let (body_end, close_end) = scan_delim_close(
+                    src,
+                    cur,
+                    limit,
+                    marks[code[pc] as usize],
+                    marks[code[pc + 1] as usize],
+                    code[pc + 2],
+                    code[pc + 3],
+                    code[pc + 4],
+                    cm,
+                );
+                marks[code[pc + 5] as usize] = body_end;
+                marks[code[pc + 6] as usize] = close_end;
                 cur = close_end;
+                pc += 7;
             }
 
             PAT_OP_SCAN_LINE_CLOSE => {
-                let cap_start = marks[code[pc] as usize];
-                let cap_end = marks[code[pc + 1] as usize];
-                let flags = code[pc + 2];
-                let body_end_slot = code[pc + 3] as usize;
-                let close_end_slot = code[pc + 4] as usize;
-                pc += 5;
-                let cap_str = &src[cap_start..cap_end];
-                let cap_len = cap_end - cap_start;
-                let strip_space = (flags & 1) != 0;
-                let strip_tab = (flags & 2) != 0;
-                let allow_trail = (flags & 4) != 0;
-                let mut body_end = limit;
-                let mut close_end = limit;
-                let mut pos = cur;
-                while pos < limit {
-                    let le = find_nl(src, pos, limit);
-                    let mut j = pos;
-                    if strip_space || strip_tab {
-                        while j < le
-                            && ((strip_space && src[j] == b' ') || (strip_tab && src[j] == b'\t'))
-                        {
-                            j += 1;
-                        }
-                    }
-                    let mut content_end = le;
-                    if content_end > j && src[content_end - 1] == b'\r' {
-                        content_end -= 1;
-                    }
-                    if allow_trail {
-                        if content_end - j >= cap_len && &src[j..j + cap_len] == cap_str {
-                            let after = j + cap_len;
-                            let is_word = after < content_end && {
-                                let b = src[after];
-                                b.is_ascii_alphanumeric() || b == b'_' || b >= 0x80
-                            };
-                            if !is_word {
-                                body_end = pos;
-                                close_end = if after == content_end { le } else { after };
-                                break;
-                            }
-                        }
-                    } else if content_end - j == cap_len && &src[j..content_end] == cap_str {
-                        body_end = pos;
-                        close_end = le;
-                        break;
-                    }
-                    if le == limit {
-                        break;
-                    }
-                    pos = le + 1;
-                }
-                marks[body_end_slot] = body_end;
-                marks[close_end_slot] = close_end;
+                let (body_end, close_end) = scan_line_close(
+                    src,
+                    cur,
+                    limit,
+                    marks[code[pc] as usize],
+                    marks[code[pc + 1] as usize],
+                    code[pc + 2],
+                );
+                marks[code[pc + 3] as usize] = body_end;
+                marks[code[pc + 4] as usize] = close_end;
                 cur = close_end;
+                pc += 5;
             }
 
             PAT_OP_SCAN_INDENT_BLOCK => {
-                let block_start = marks[code[pc] as usize];
                 let id_a = code[pc + 1];
                 let id_b = code[pc + 2];
-                let prefix_b = code[pc + 3];
-                let start_slot = code[pc + 4] as usize;
-                let end_slot = code[pc + 5] as usize;
-                pc += 6;
-                let mut hdr_end = cur;
-                if hdr_end > 0 && src[hdr_end - 1] == b'\n' {
-                    hdr_end -= 1;
-                }
-                let mut hdr_start = hdr_end;
-                while hdr_start > 0 && src[hdr_start - 1] != b'\n' {
-                    hdr_start -= 1;
-                }
-                let mut parent_indent = 0usize;
-                while hdr_start + parent_indent < hdr_end && src[hdr_start + parent_indent] == b' '
-                {
-                    parent_indent += 1;
-                }
-                if prefix_b != 0 {
-                    while hdr_start + parent_indent + 1 < block_start
-                        && src[hdr_start + parent_indent] == prefix_b
-                        && src[hdr_start + parent_indent + 1] == b' '
-                    {
-                        let mut q = hdr_start + parent_indent + 1;
-                        while q < block_start && src[q] == b' ' {
-                            q += 1;
-                        }
-                        if q < block_start {
-                            parent_indent = q - hdr_start;
-                        } else {
-                            break;
-                        }
-                    }
-                }
-                let mut min_indent: Option<usize> = if id_a != 0xff && id_b != 0xff {
-                    let cs = marks[id_a as usize];
-                    let ce = marks[id_b as usize];
-                    if ce == cs + 1 && src[cs].is_ascii_digit() && src[cs] != b'0' {
-                        Some(parent_indent + (src[cs] - b'0') as usize)
-                    } else {
-                        None
-                    }
+                let id_span = if id_a != 0xff && id_b != 0xff {
+                    Some((marks[id_a as usize], marks[id_b as usize]))
                 } else {
                     None
                 };
-                let mut first_start: Option<usize> = None;
-                let mut last_content_end = cur;
-                let mut pos = cur;
-                while pos < limit {
-                    let le = find_nl(src, pos, limit);
-                    let mut indent = 0usize;
-                    while pos + indent < le && src[pos + indent] == b' ' {
-                        indent += 1;
-                    }
-                    let mut ws_end = pos + indent;
-                    while ws_end < le && matches!(src[ws_end], b' ' | b'\t' | b'\r') {
-                        ws_end += 1;
-                    }
-                    if ws_end == le {
-                        if le == limit {
-                            break;
-                        }
-                        pos = le + 1;
-                        continue;
-                    }
-                    match min_indent {
-                        None => {
-                            if indent <= parent_indent {
-                                break;
-                            }
-                            min_indent = Some(indent);
-                        }
-                        Some(mi) if indent < mi => break,
-                        _ => {}
-                    }
-                    let mut content_end = le;
-                    if content_end > pos && src[content_end - 1] == b'\r' {
-                        content_end -= 1;
-                    }
-                    if first_start.is_none() {
-                        first_start = Some(pos + indent);
-                    }
-                    last_content_end = content_end;
-                    if le == limit {
-                        break;
-                    }
-                    pos = le + 1;
-                }
-                if let Some(fs) = first_start {
-                    marks[start_slot] = fs;
-                    marks[end_slot] = last_content_end;
-                    cur = last_content_end;
-                } else {
-                    marks[start_slot] = cur;
-                    marks[end_slot] = cur;
-                }
+                let (body_start, body_end) = scan_indent_block(
+                    src,
+                    cur,
+                    limit,
+                    marks[code[pc] as usize],
+                    id_span,
+                    code[pc + 3],
+                );
+                marks[code[pc + 4] as usize] = body_start;
+                marks[code[pc + 5] as usize] = body_end;
+                cur = body_end;
+                pc += 6;
             }
 
             PAT_OP_SET_LIMIT => {
@@ -812,5 +601,229 @@ pub(super) fn run_pat(
             pc = f.fail_pc as usize;
             n_acts = f.n_acts as usize;
         }
+    }
+}
+
+fn scan_fence_close(
+    src: &[u8],
+    cur: usize,
+    limit: usize,
+    cap_start: usize,
+    cap_end: usize,
+    max_lead: usize,
+) -> (usize, usize) {
+    let cap_len = cap_end - cap_start;
+    let cap_ch = src[cap_start];
+    let mut pos = cur;
+    while pos < limit {
+        let le = find_nl(src, pos, limit);
+        let mut j = pos;
+        while j < le && j < pos + max_lead && src[j] == b' ' {
+            j += 1;
+        }
+        let mut cnt = 0usize;
+        while j + cnt < le && src[j + cnt] == cap_ch {
+            cnt += 1;
+        }
+        if cnt >= cap_len {
+            let mut rest = j + cnt;
+            while rest < le && matches!(src[rest], b' ' | b'\t' | b'\r') {
+                rest += 1;
+            }
+            if rest == le {
+                return (pos, le);
+            }
+        }
+        if le == limit {
+            break;
+        }
+        pos = le + 1;
+    }
+    (limit, limit)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn scan_delim_close(
+    src: &[u8],
+    cur: usize,
+    limit: usize,
+    cap_start: usize,
+    cap_end: usize,
+    pre_idx: u8,
+    post_b: u8,
+    flags: u8,
+    cm: &CompiledVM,
+) -> (usize, usize) {
+    let cap_str = &src[cap_start..cap_end];
+    let cap_len = cap_end - cap_start;
+    if flags & 1 != 0 {
+        let le = find_nl(src, cur, limit);
+        if let Some(idx) = find_bytes(&src[cur..le], cap_str) {
+            let end = cur + idx + cap_len;
+            return (end, end);
+        }
+        if cur < le {
+            return (le, le);
+        }
+        return (cap_start, cur);
+    }
+    let pre_str = cm.strings[pre_idx as usize].as_bytes();
+    let pre_len = pre_str.len();
+    let need_post = usize::from(post_b != 0);
+    let mut pos = cur;
+    while pos < limit {
+        let Some(rel) = find_bytes(&src[pos..limit], pre_str) else {
+            break;
+        };
+        let q_pos = pos + rel + pre_len;
+        if q_pos + cap_len + need_post <= limit
+            && &src[q_pos..q_pos + cap_len] == cap_str
+            && (need_post == 0 || src[q_pos + cap_len] == post_b)
+        {
+            return (pos + rel, q_pos + cap_len + need_post);
+        }
+        pos += rel + 1;
+    }
+    (limit, limit)
+}
+
+fn scan_line_close(
+    src: &[u8],
+    cur: usize,
+    limit: usize,
+    cap_start: usize,
+    cap_end: usize,
+    flags: u8,
+) -> (usize, usize) {
+    let cap_str = &src[cap_start..cap_end];
+    let cap_len = cap_end - cap_start;
+    let strip_space = (flags & 1) != 0;
+    let strip_tab = (flags & 2) != 0;
+    let allow_trail = (flags & 4) != 0;
+    let mut pos = cur;
+    while pos < limit {
+        let le = find_nl(src, pos, limit);
+        let mut j = pos;
+        if strip_space || strip_tab {
+            while j < le && ((strip_space && src[j] == b' ') || (strip_tab && src[j] == b'\t')) {
+                j += 1;
+            }
+        }
+        let mut content_end = le;
+        if content_end > j && src[content_end - 1] == b'\r' {
+            content_end -= 1;
+        }
+        if allow_trail {
+            if content_end - j >= cap_len && &src[j..j + cap_len] == cap_str {
+                let after = j + cap_len;
+                let is_word = after < content_end && {
+                    let b = src[after];
+                    b.is_ascii_alphanumeric() || b == b'_' || b >= 0x80
+                };
+                if !is_word {
+                    return (pos, if after == content_end { le } else { after });
+                }
+            }
+        } else if content_end - j == cap_len && &src[j..content_end] == cap_str {
+            return (pos, le);
+        }
+        if le == limit {
+            break;
+        }
+        pos = le + 1;
+    }
+    (limit, limit)
+}
+
+fn scan_indent_block(
+    src: &[u8],
+    cur: usize,
+    limit: usize,
+    block_start: usize,
+    id_span: Option<(usize, usize)>,
+    prefix_b: u8,
+) -> (usize, usize) {
+    let mut hdr_end = cur;
+    if hdr_end > 0 && src[hdr_end - 1] == b'\n' {
+        hdr_end -= 1;
+    }
+    let mut hdr_start = hdr_end;
+    while hdr_start > 0 && src[hdr_start - 1] != b'\n' {
+        hdr_start -= 1;
+    }
+    let mut parent_indent = 0usize;
+    while hdr_start + parent_indent < hdr_end && src[hdr_start + parent_indent] == b' ' {
+        parent_indent += 1;
+    }
+    if prefix_b != 0 {
+        while hdr_start + parent_indent + 1 < block_start
+            && src[hdr_start + parent_indent] == prefix_b
+            && src[hdr_start + parent_indent + 1] == b' '
+        {
+            let mut q = hdr_start + parent_indent + 1;
+            while q < block_start && src[q] == b' ' {
+                q += 1;
+            }
+            if q < block_start {
+                parent_indent = q - hdr_start;
+            } else {
+                break;
+            }
+        }
+    }
+    let mut min_indent = id_span.and_then(|(cs, ce)| {
+        if ce == cs + 1 && src[cs].is_ascii_digit() && src[cs] != b'0' {
+            Some(parent_indent + (src[cs] - b'0') as usize)
+        } else {
+            None
+        }
+    });
+    let mut first_start = None;
+    let mut last_content_end = cur;
+    let mut pos = cur;
+    while pos < limit {
+        let le = find_nl(src, pos, limit);
+        let mut indent = 0usize;
+        while pos + indent < le && src[pos + indent] == b' ' {
+            indent += 1;
+        }
+        let mut ws_end = pos + indent;
+        while ws_end < le && matches!(src[ws_end], b' ' | b'\t' | b'\r') {
+            ws_end += 1;
+        }
+        if ws_end == le {
+            if le == limit {
+                break;
+            }
+            pos = le + 1;
+            continue;
+        }
+        match min_indent {
+            None => {
+                if indent <= parent_indent {
+                    break;
+                }
+                min_indent = Some(indent);
+            }
+            Some(mi) if indent < mi => break,
+            _ => {}
+        }
+        let mut content_end = le;
+        if content_end > pos && src[content_end - 1] == b'\r' {
+            content_end -= 1;
+        }
+        if first_start.is_none() {
+            first_start = Some(pos + indent);
+        }
+        last_content_end = content_end;
+        if le == limit {
+            break;
+        }
+        pos = le + 1;
+    }
+    if let Some(fs) = first_start {
+        (fs, last_content_end)
+    } else {
+        (cur, cur)
     }
 }

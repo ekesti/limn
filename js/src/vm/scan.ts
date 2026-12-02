@@ -24,10 +24,6 @@ import {
   execRes,
   hasMask,
   lookupWordTransSpan,
-  QESC_BACKSLASH,
-  QESC_NONE,
-  QF_ESC_MASK,
-  QF_MULTILINE,
   skipHSpace,
   TR_POP,
   TR_POP_RECONSUME,
@@ -40,11 +36,7 @@ import {
   WF_CALL_PAREN,
   wtTag,
 } from "./format.js";
-import {
-  QUOTE_CLASS,
-  scanQuotedBackslash,
-  scanRawQuoted,
-} from "./quoted.js";
+import { scanFastQuoted } from "./quoted.js";
 
 const SCAN_STACK_SLOTS = 64;
 const SCAN_MAX_DEPTH = 32;
@@ -78,6 +70,33 @@ function applyTransPacked(
     default:
       return (sp << 8) | mode;
   }
+}
+
+function applyReconsumePacked(
+  stack: Uint8Array,
+  stackBase: number,
+  sp: number,
+  tr: VMTrans,
+): number {
+  if (tr.op !== TR_SET_RECONSUME && sp > 0) {
+    sp--;
+    return (sp << 8) | stack[stackBase + sp]!;
+  }
+  return (sp << 8) | tr.mode;
+}
+
+function tryRuleChain(
+  src: string,
+  pos: number,
+  lineStart: boolean,
+  chain: Uint8Array,
+  cm: CompiledVM,
+  e: Emitter,
+): boolean {
+  for (let ci = 0; ci < chain.length; ci++) {
+    if (execRule(src, pos, lineStart, chain[ci]!, cm, e)) return true;
+  }
+  return false;
 }
 
 export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
@@ -161,17 +180,13 @@ export function scanVMMode(src: string, cm: CompiledVM, startMode: number, e: Em
         }
         continue;
 
-      case ACT_POP_RECONSUME:
-        if (m.defaultTr.op === TR_SET_RECONSUME) {
-          mode = m.defaultTr.mode;
-        } else if (sp > 0) {
-          sp--;
-          mode = stack[stackBase + sp]!;
-        } else {
-          mode = m.defaultTr.mode;
-        }
+      case ACT_POP_RECONSUME: {
+        const p = applyReconsumePacked(stack, stackBase, sp, m.defaultTr);
+        mode = p & 0xff;
+        sp = p >>> 8;
         m = modes[mode]!;
         continue;
+      }
 
       case ACT_IDENT_SIMPLE: {
         const wr = m.fastIdent!;
@@ -215,24 +230,22 @@ export function scanVMMode(src: string, cm: CompiledVM, startMode: number, e: Em
       }
 
       case ACT_IDENT_GUARD:
-        if (i + 1 < n && hasMask(m.identGuardMask, src.charCodeAt(i + 1))) {
-          const chain = m.chains[m.guardChain[b]!]!;
-          let matched = false;
-          for (let ci = 0; ci < chain.length; ci++) {
-            if (execRule(src, i, lineStart, chain[ci]!, cm, e)) {
-              i = execRes.end;
-              lineStart = execRes.end > 0 && src.charCodeAt(execRes.end - 1) === 10;
-              if (execRes.tr.op !== TR_STAY) {
-                const p = applyTransPacked(mode, stack, stackBase, sp, execRes.tr);
-                mode = p & 0xff;
-                sp = p >>> 8;
-                m = modes[mode]!;
-              }
-              matched = true;
-              break;
-            }
+        if (
+          i + 1 < n &&
+          hasMask(m.identGuardMask, src.charCodeAt(i + 1)) &&
+          tryRuleChain(src, i, lineStart, m.chains[m.guardChain[b]!]!, cm, e)
+        ) {
+          if (execRes.end > i) {
+            i = execRes.end;
+            lineStart = src.charCodeAt(execRes.end - 1) === 10;
           }
-          if (matched) continue;
+          if (execRes.tr.op !== TR_STAY) {
+            const p = applyTransPacked(mode, stack, stackBase, sp, execRes.tr);
+            mode = p & 0xff;
+            sp = p >>> 8;
+            m = modes[mode]!;
+          }
+          continue;
         }
       // falls through to ACT_IDENT_FAST
       case ACT_IDENT_FAST: {
@@ -250,7 +263,7 @@ export function scanVMMode(src: string, cm: CompiledVM, startMode: number, e: Em
 
       case ACT_NUMBER_FAST: {
         let end = scanNumber(src, i);
-        if (m.numHasSuffix && end < n && hasMask(m.numSuffixGuard, src.charCodeAt(end))) {
+        if (m.numSuffixGuard.length > 0 && end < n && hasMask(m.numSuffixGuard, src.charCodeAt(end))) {
           const patEnd = execPatMatchEnd(src, end, cm, m.numSuffixPat);
           if (patEnd >= 0) end = patEnd;
         }
@@ -269,52 +282,7 @@ export function scanVMMode(src: string, cm: CompiledVM, startMode: number, e: Em
       case ACT_QUOTED_FAST0:
       case ACT_QUOTED_FAST1: {
         const fq = (act === ACT_QUOTED_FAST0 ? m.fastQuoted0 : m.fastQuoted1)!;
-        const escMode = fq.flags & QF_ESC_MASK;
-        const multiline = (fq.flags & QF_MULTILINE) !== 0;
-        let end: number;
-        if (escMode === QESC_NONE) {
-          end = scanRawQuoted(src, i + 1, fq.quoteByte, multiline);
-          e.emit(i, end, fq.emit);
-        } else {
-          const q = fq.quoteByte;
-          const mask = fq.stopMask;
-          let j = i + 1;
-          if (mask !== 0) {
-            while (j < n) {
-              const c = src.charCodeAt(j);
-              if (c < 256 && (QUOTE_CLASS[c]! & mask) !== 0) break;
-              j++;
-            }
-          } else if (multiline) {
-            while (j < n) {
-              const c = src.charCodeAt(j);
-              if (c === q || c === 92) break;
-              j++;
-            }
-          } else {
-            while (j < n) {
-              const c = src.charCodeAt(j);
-              if (c === q || c === 92 || c === 10) break;
-              j++;
-            }
-          }
-          if (j < n && src.charCodeAt(j) === 92) {
-            end = scanQuotedBackslash(
-              src,
-              i,
-              j,
-              q,
-              multiline,
-              escMode === QESC_BACKSLASH,
-              fq.emit,
-              e,
-            );
-          } else {
-            end = j < n && src.charCodeAt(j) === q ? j + 1 : j;
-            e.emit(i, end, fq.emit);
-          }
-        }
-        i = end;
+        i = scanFastQuoted(src, i, fq, e);
         lineStart = false;
         if (fq.trans.op !== TR_STAY) {
           const p = applyTransPacked(mode, stack, stackBase, sp, fq.trans);
@@ -327,26 +295,22 @@ export function scanVMMode(src: string, cm: CompiledVM, startMode: number, e: Em
 
       case ACT_LIT_GUARD: {
         const lg = m.litGuards[m.guardChain[b]!]!;
-        if (i + 1 < n && hasMask(lg.mask, src.charCodeAt(i + 1))) {
-          const chain = m.chains[lg.chainIdx]!;
-          let matched = false;
-          for (let ci = 0; ci < chain.length; ci++) {
-            if (execRule(src, i, lineStart, chain[ci]!, cm, e)) {
-              if (execRes.end > i) {
-                i = execRes.end;
-                lineStart = src.charCodeAt(execRes.end - 1) === 10;
-              }
-              if (execRes.tr.op !== TR_STAY) {
-                const p = applyTransPacked(mode, stack, stackBase, sp, execRes.tr);
-                mode = p & 0xff;
-                sp = p >>> 8;
-                m = modes[mode]!;
-              }
-              matched = true;
-              break;
-            }
+        if (
+          i + 1 < n &&
+          hasMask(lg.mask, src.charCodeAt(i + 1)) &&
+          tryRuleChain(src, i, lineStart, m.chains[lg.chainIdx]!, cm, e)
+        ) {
+          if (execRes.end > i) {
+            i = execRes.end;
+            lineStart = src.charCodeAt(execRes.end - 1) === 10;
           }
-          if (matched) continue;
+          if (execRes.tr.op !== TR_STAY) {
+            const p = applyTransPacked(mode, stack, stackBase, sp, execRes.tr);
+            mode = p & 0xff;
+            sp = p >>> 8;
+            m = modes[mode]!;
+          }
+          continue;
         }
         if (lg.emit !== TokenKind.Plain) e.emit(i, i + 1, lg.emit);
         i++;
@@ -388,51 +352,28 @@ export function scanVMMode(src: string, cm: CompiledVM, startMode: number, e: Em
       continue;
     }
 
-    let matched = false;
-    if (act < ACT_CHAIN_BASE) {
-      if (execRule(src, i, lineStart, act - ACT_DIRECT_BASE, cm, e)) {
-        if (execRes.end > i) {
-          i = execRes.end;
-          lineStart = src.charCodeAt(execRes.end - 1) === 10;
-        }
-        if (execRes.tr.op !== TR_STAY) {
-          const p = applyTransPacked(mode, stack, stackBase, sp, execRes.tr);
-          mode = p & 0xff;
-          sp = p >>> 8;
-          m = modes[mode]!;
-        }
-        matched = true;
+    const matched =
+      act < ACT_CHAIN_BASE
+        ? execRule(src, i, lineStart, act - ACT_DIRECT_BASE, cm, e)
+        : tryRuleChain(src, i, lineStart, m.chains[act - ACT_CHAIN_BASE]!, cm, e);
+    if (matched) {
+      if (execRes.end > i) {
+        i = execRes.end;
+        lineStart = src.charCodeAt(execRes.end - 1) === 10;
       }
-    } else {
-      const chain = m.chains[act - ACT_CHAIN_BASE]!;
-      for (let ci = 0; ci < chain.length; ci++) {
-        if (execRule(src, i, lineStart, chain[ci]!, cm, e)) {
-          if (execRes.end > i) {
-            i = execRes.end;
-            lineStart = src.charCodeAt(execRes.end - 1) === 10;
-          }
-          if (execRes.tr.op !== TR_STAY) {
-            const p = applyTransPacked(mode, stack, stackBase, sp, execRes.tr);
-            mode = p & 0xff;
-            sp = p >>> 8;
-            m = modes[mode]!;
-          }
-          matched = true;
-          break;
-        }
+      if (execRes.tr.op !== TR_STAY) {
+        const p = applyTransPacked(mode, stack, stackBase, sp, execRes.tr);
+        mode = p & 0xff;
+        sp = p >>> 8;
+        m = modes[mode]!;
       }
+      continue;
     }
-    if (matched) continue;
 
     if (m.defaultTr.op === TR_POP_RECONSUME || m.defaultTr.op === TR_SET_RECONSUME) {
-      if (m.defaultTr.op === TR_SET_RECONSUME) {
-        mode = m.defaultTr.mode;
-      } else if (sp > 0) {
-        sp--;
-        mode = stack[stackBase + sp]!;
-      } else {
-        mode = m.defaultTr.mode;
-      }
+      const p = applyReconsumePacked(stack, stackBase, sp, m.defaultTr);
+      mode = p & 0xff;
+      sp = p >>> 8;
       m = modes[mode]!;
       continue;
     }

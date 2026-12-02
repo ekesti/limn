@@ -484,37 +484,18 @@ export function runPat(
         const maxLead = code[pc++]!;
         const bodyEndSlot = code[pc++]!;
         const closeEndSlot = code[pc++]!;
-        const capLen = capEnd - capStart;
-        const capCh = src.charCodeAt(capStart);
-        let pos = cur;
-        let bodyEnd = limit;
-        let closeEnd = limit;
-        while (pos < limit) {
-          const nl = src.indexOf("\n", pos);
-          const le = nl >= 0 && nl < limit ? nl : limit;
-          let j = pos;
-          while (j < le && j < pos + maxLead && src.charCodeAt(j) === 32) j++;
-          let cnt = 0;
-          while (j + cnt < le && src.charCodeAt(j + cnt) === capCh) cnt++;
-          if (cnt >= capLen) {
-            let rest = j + cnt;
-            while (rest < le) {
-              const rc = src.charCodeAt(rest);
-              if (rc !== 32 && rc !== 9 && rc !== 13) break;
-              rest++;
-            }
-            if (rest === le) {
-              bodyEnd = pos;
-              closeEnd = le;
-              break;
-            }
-          }
-          if (le === limit) break;
-          pos = le + 1;
-        }
-        marks[base + bodyEndSlot] = bodyEnd;
-        marks[base + closeEndSlot] = closeEnd;
-        cur = closeEnd;
+        cur = scanFenceClose(
+          src,
+          cur,
+          limit,
+          capStart,
+          capEnd,
+          maxLead,
+          marks,
+          base,
+          bodyEndSlot,
+          closeEndSlot,
+        );
         break;
       }
 
@@ -526,51 +507,21 @@ export function runPat(
         const flags = code[pc++]!;
         const bodyEndSlot = code[pc++]!;
         const closeEndSlot = code[pc++]!;
-        const capStr = src.slice(capStart, capEnd);
-        const capLen = capEnd - capStart;
-        if (flags & 1) {
-          const nl = src.indexOf("\n", cur);
-          const le = nl >= 0 && nl < limit ? nl : limit;
-          const idx = src.indexOf(capStr, cur);
-          if (idx >= 0 && idx + capLen <= le) {
-            const end = idx + capLen;
-            marks[base + bodyEndSlot] = end;
-            marks[base + closeEndSlot] = end;
-            cur = end;
-          } else if (cur < le) {
-            marks[base + bodyEndSlot] = le;
-            marks[base + closeEndSlot] = le;
-            cur = le;
-          } else {
-            marks[base + bodyEndSlot] = capStart;
-            marks[base + closeEndSlot] = cur;
-          }
-          break;
-        }
-        const preStr = cm.strings[preIdx]!;
-        const preLen = preStr.length;
-        const needPost = postB !== 0 ? 1 : 0;
-        let bodyEnd = limit;
-        let closeEnd = limit;
-        let pos = cur;
-        while (pos < limit) {
-          const rel = src.indexOf(preStr, pos);
-          if (rel < 0 || rel + preLen > limit) break;
-          const qPos = rel + preLen;
-          if (
-            qPos + capLen + needPost <= limit &&
-            src.startsWith(capStr, qPos) &&
-            (needPost === 0 || src.charCodeAt(qPos + capLen) === postB)
-          ) {
-            bodyEnd = rel;
-            closeEnd = qPos + capLen + needPost;
-            break;
-          }
-          pos = rel + 1;
-        }
-        marks[base + bodyEndSlot] = bodyEnd;
-        marks[base + closeEndSlot] = closeEnd;
-        cur = closeEnd;
+        cur = scanDelimClose(
+          src,
+          cur,
+          limit,
+          capStart,
+          capEnd,
+          preIdx,
+          postB,
+          flags,
+          cm,
+          marks,
+          base,
+          bodyEndSlot,
+          closeEndSlot,
+        );
         break;
       }
 
@@ -580,54 +531,18 @@ export function runPat(
         const flags = code[pc++]!;
         const bodyEndSlot = code[pc++]!;
         const closeEndSlot = code[pc++]!;
-        const capStr = src.slice(capStart, capEnd);
-        const capLen = capEnd - capStart;
-        const stripSpace = (flags & 1) !== 0;
-        const stripTab = (flags & 2) !== 0;
-        const allowTrail = (flags & 4) !== 0;
-        let bodyEnd = limit;
-        let closeEnd = limit;
-        let pos = cur;
-        while (pos < limit) {
-          const nl = src.indexOf("\n", pos);
-          const le = nl >= 0 && nl < limit ? nl : limit;
-          let j = pos;
-          if (stripSpace || stripTab) {
-            while (j < le) {
-              const ch = src.charCodeAt(j);
-              if ((stripSpace && ch === 32) || (stripTab && ch === 9)) j++;
-              else break;
-            }
-          }
-          let contentEnd = le;
-          if (contentEnd > j && src.charCodeAt(contentEnd - 1) === 13) contentEnd--;
-          if (allowTrail) {
-            if (contentEnd - j >= capLen && src.startsWith(capStr, j)) {
-              const after = j + capLen;
-              const b = after < contentEnd ? src.charCodeAt(after) : 0;
-              const isWord =
-                (b >= 97 && b <= 122) ||
-                (b >= 65 && b <= 90) ||
-                (b >= 48 && b <= 57) ||
-                b === 95 ||
-                b >= 128;
-              if (after === contentEnd || !isWord) {
-                bodyEnd = pos;
-                closeEnd = after === contentEnd ? le : after;
-                break;
-              }
-            }
-          } else if (contentEnd - j === capLen && src.startsWith(capStr, j)) {
-            bodyEnd = pos;
-            closeEnd = le;
-            break;
-          }
-          if (le === limit) break;
-          pos = le + 1;
-        }
-        marks[base + bodyEndSlot] = bodyEnd;
-        marks[base + closeEndSlot] = closeEnd;
-        cur = closeEnd;
+        cur = scanLineClose(
+          src,
+          cur,
+          limit,
+          capStart,
+          capEnd,
+          flags,
+          marks,
+          base,
+          bodyEndSlot,
+          closeEndSlot,
+        );
         break;
       }
 
@@ -638,78 +553,19 @@ export function runPat(
         const prefixB = code[pc++]!;
         const startSlot = code[pc++]!;
         const endSlot = code[pc++]!;
-        let hdrEnd = cur;
-        if (hdrEnd > 0 && src.charCodeAt(hdrEnd - 1) === 10) hdrEnd--;
-        let hdrStart = hdrEnd;
-        while (hdrStart > 0 && src.charCodeAt(hdrStart - 1) !== 10) hdrStart--;
-        let parentIndent = 0;
-        while (hdrStart + parentIndent < hdrEnd && src.charCodeAt(hdrStart + parentIndent) === 32) {
-          parentIndent++;
-        }
-        if (prefixB !== 0) {
-          while (
-            hdrStart + parentIndent + 1 < blockStart &&
-            src.charCodeAt(hdrStart + parentIndent) === prefixB &&
-            src.charCodeAt(hdrStart + parentIndent + 1) === 32
-          ) {
-            let q = hdrStart + parentIndent + 1;
-            while (q < blockStart && src.charCodeAt(q) === 32) q++;
-            if (q < blockStart) {
-              parentIndent = q - hdrStart;
-            } else {
-              break;
-            }
-          }
-        }
-        let minIndent = -1;
-        if (idA !== 0xff) {
-          const capStart = marks[base + idA]!;
-          const capEnd = marks[base + idB]!;
-          if (capEnd === capStart + 1) {
-            const d = src.charCodeAt(capStart);
-            if (d >= 49 && d <= 57) minIndent = parentIndent + (d - 48);
-          }
-        }
-        let firstStart = -1;
-        let lastContentEnd = cur;
-        let pos = cur;
-        while (pos < limit) {
-          const nl = src.indexOf("\n", pos);
-          const le = nl >= 0 && nl < limit ? nl : limit;
-          let indent = 0;
-          while (pos + indent < le && src.charCodeAt(pos + indent) === 32) indent++;
-          let k = pos + indent;
-          while (k < le) {
-            const ch = src.charCodeAt(k);
-            if (ch !== 32 && ch !== 9 && ch !== 13) break;
-            k++;
-          }
-          if (k === le) {
-            if (le === limit) break;
-            pos = le + 1;
-            continue;
-          }
-          if (minIndent < 0) {
-            if (indent <= parentIndent) break;
-            minIndent = indent;
-          } else if (indent < minIndent) {
-            break;
-          }
-          let contentEnd = le;
-          if (contentEnd > pos && src.charCodeAt(contentEnd - 1) === 13) contentEnd--;
-          if (firstStart < 0) firstStart = pos + indent;
-          lastContentEnd = contentEnd;
-          if (le === limit) break;
-          pos = le + 1;
-        }
-        if (firstStart < 0) {
-          marks[base + startSlot] = cur;
-          marks[base + endSlot] = cur;
-        } else {
-          marks[base + startSlot] = firstStart;
-          marks[base + endSlot] = lastContentEnd;
-          cur = lastContentEnd;
-        }
+        cur = scanIndentBlock(
+          src,
+          cur,
+          limit,
+          blockStart,
+          idA,
+          idB,
+          prefixB,
+          marks,
+          base,
+          startSlot,
+          endSlot,
+        );
         break;
       }
 
@@ -761,4 +617,261 @@ export function runPat(
   } finally {
     if (usePool) patDepth--;
   }
+}
+
+function findNL(src: string, pos: number, limit: number): number {
+  const nl = src.indexOf("\n", pos);
+  return nl >= 0 && nl < limit ? nl : limit;
+}
+
+function scanFenceClose(
+  src: string,
+  cur: number,
+  limit: number,
+  capStart: number,
+  capEnd: number,
+  maxLead: number,
+  marks: Int32Array,
+  base: number,
+  bodyEndSlot: number,
+  closeEndSlot: number,
+): number {
+  const capLen = capEnd - capStart;
+  const capCh = src.charCodeAt(capStart);
+  let pos = cur;
+  let bodyEnd = limit;
+  let closeEnd = limit;
+  while (pos < limit) {
+    const le = findNL(src, pos, limit);
+    let j = pos;
+    while (j < le && j < pos + maxLead && src.charCodeAt(j) === 32) j++;
+    let cnt = 0;
+    while (j + cnt < le && src.charCodeAt(j + cnt) === capCh) cnt++;
+    if (cnt >= capLen) {
+      let rest = j + cnt;
+      while (rest < le) {
+        const rc = src.charCodeAt(rest);
+        if (rc !== 32 && rc !== 9 && rc !== 13) break;
+        rest++;
+      }
+      if (rest === le) {
+        bodyEnd = pos;
+        closeEnd = le;
+        break;
+      }
+    }
+    if (le === limit) break;
+    pos = le + 1;
+  }
+  marks[base + bodyEndSlot] = bodyEnd;
+  marks[base + closeEndSlot] = closeEnd;
+  return closeEnd;
+}
+
+function scanDelimClose(
+  src: string,
+  cur: number,
+  limit: number,
+  capStart: number,
+  capEnd: number,
+  preIdx: number,
+  postB: number,
+  flags: number,
+  cm: CompiledVM,
+  marks: Int32Array,
+  base: number,
+  bodyEndSlot: number,
+  closeEndSlot: number,
+): number {
+  const capStr = src.slice(capStart, capEnd);
+  const capLen = capEnd - capStart;
+  if (flags & 1) {
+    const le = findNL(src, cur, limit);
+    const idx = src.indexOf(capStr, cur);
+    if (idx >= 0 && idx + capLen <= le) {
+      const end = idx + capLen;
+      marks[base + bodyEndSlot] = end;
+      marks[base + closeEndSlot] = end;
+      return end;
+    }
+    if (cur < le) {
+      marks[base + bodyEndSlot] = le;
+      marks[base + closeEndSlot] = le;
+      return le;
+    }
+    marks[base + bodyEndSlot] = capStart;
+    marks[base + closeEndSlot] = cur;
+    return cur;
+  }
+  const preStr = cm.strings[preIdx]!;
+  const preLen = preStr.length;
+  const needPost = postB !== 0 ? 1 : 0;
+  let bodyEnd = limit;
+  let closeEnd = limit;
+  let pos = cur;
+  while (pos < limit) {
+    const rel = src.indexOf(preStr, pos);
+    if (rel < 0 || rel + preLen > limit) break;
+    const qPos = rel + preLen;
+    if (
+      qPos + capLen + needPost <= limit &&
+      src.startsWith(capStr, qPos) &&
+      (needPost === 0 || src.charCodeAt(qPos + capLen) === postB)
+    ) {
+      bodyEnd = rel;
+      closeEnd = qPos + capLen + needPost;
+      break;
+    }
+    pos = rel + 1;
+  }
+  marks[base + bodyEndSlot] = bodyEnd;
+  marks[base + closeEndSlot] = closeEnd;
+  return closeEnd;
+}
+
+function scanLineClose(
+  src: string,
+  cur: number,
+  limit: number,
+  capStart: number,
+  capEnd: number,
+  flags: number,
+  marks: Int32Array,
+  base: number,
+  bodyEndSlot: number,
+  closeEndSlot: number,
+): number {
+  const capStr = src.slice(capStart, capEnd);
+  const capLen = capEnd - capStart;
+  const stripSpace = (flags & 1) !== 0;
+  const stripTab = (flags & 2) !== 0;
+  const allowTrail = (flags & 4) !== 0;
+  let bodyEnd = limit;
+  let closeEnd = limit;
+  let pos = cur;
+  while (pos < limit) {
+    const le = findNL(src, pos, limit);
+    let j = pos;
+    if (stripSpace || stripTab) {
+      while (j < le) {
+        const ch = src.charCodeAt(j);
+        if ((stripSpace && ch === 32) || (stripTab && ch === 9)) j++;
+        else break;
+      }
+    }
+    let contentEnd = le;
+    if (contentEnd > j && src.charCodeAt(contentEnd - 1) === 13) contentEnd--;
+    if (allowTrail) {
+      if (contentEnd - j >= capLen && src.startsWith(capStr, j)) {
+        const after = j + capLen;
+        const b = after < contentEnd ? src.charCodeAt(after) : 0;
+        const isWord =
+          (b >= 97 && b <= 122) ||
+          (b >= 65 && b <= 90) ||
+          (b >= 48 && b <= 57) ||
+          b === 95 ||
+          b >= 128;
+        if (after === contentEnd || !isWord) {
+          bodyEnd = pos;
+          closeEnd = after === contentEnd ? le : after;
+          break;
+        }
+      }
+    } else if (contentEnd - j === capLen && src.startsWith(capStr, j)) {
+      bodyEnd = pos;
+      closeEnd = le;
+      break;
+    }
+    if (le === limit) break;
+    pos = le + 1;
+  }
+  marks[base + bodyEndSlot] = bodyEnd;
+  marks[base + closeEndSlot] = closeEnd;
+  return closeEnd;
+}
+
+function scanIndentBlock(
+  src: string,
+  cur: number,
+  limit: number,
+  blockStart: number,
+  idA: number,
+  idB: number,
+  prefixB: number,
+  marks: Int32Array,
+  base: number,
+  startSlot: number,
+  endSlot: number,
+): number {
+  let hdrEnd = cur;
+  if (hdrEnd > 0 && src.charCodeAt(hdrEnd - 1) === 10) hdrEnd--;
+  let hdrStart = hdrEnd;
+  while (hdrStart > 0 && src.charCodeAt(hdrStart - 1) !== 10) hdrStart--;
+  let parentIndent = 0;
+  while (hdrStart + parentIndent < hdrEnd && src.charCodeAt(hdrStart + parentIndent) === 32) {
+    parentIndent++;
+  }
+  if (prefixB !== 0) {
+    while (
+      hdrStart + parentIndent + 1 < blockStart &&
+      src.charCodeAt(hdrStart + parentIndent) === prefixB &&
+      src.charCodeAt(hdrStart + parentIndent + 1) === 32
+    ) {
+      let q = hdrStart + parentIndent + 1;
+      while (q < blockStart && src.charCodeAt(q) === 32) q++;
+      if (q < blockStart) {
+        parentIndent = q - hdrStart;
+      } else {
+        break;
+      }
+    }
+  }
+  let minIndent = -1;
+  if (idA !== 0xff) {
+    const capStart = marks[base + idA]!;
+    const capEnd = marks[base + idB]!;
+    if (capEnd === capStart + 1) {
+      const d = src.charCodeAt(capStart);
+      if (d >= 49 && d <= 57) minIndent = parentIndent + (d - 48);
+    }
+  }
+  let firstStart = -1;
+  let lastContentEnd = cur;
+  let pos = cur;
+  while (pos < limit) {
+    const le = findNL(src, pos, limit);
+    let indent = 0;
+    while (pos + indent < le && src.charCodeAt(pos + indent) === 32) indent++;
+    let k = pos + indent;
+    while (k < le) {
+      const ch = src.charCodeAt(k);
+      if (ch !== 32 && ch !== 9 && ch !== 13) break;
+      k++;
+    }
+    if (k === le) {
+      if (le === limit) break;
+      pos = le + 1;
+      continue;
+    }
+    if (minIndent < 0) {
+      if (indent <= parentIndent) break;
+      minIndent = indent;
+    } else if (indent < minIndent) {
+      break;
+    }
+    let contentEnd = le;
+    if (contentEnd > pos && src.charCodeAt(contentEnd - 1) === 13) contentEnd--;
+    if (firstStart < 0) firstStart = pos + indent;
+    lastContentEnd = contentEnd;
+    if (le === limit) break;
+    pos = le + 1;
+  }
+  if (firstStart < 0) {
+    marks[base + startSlot] = cur;
+    marks[base + endSlot] = cur;
+    return cur;
+  }
+  marks[base + startSlot] = firstStart;
+  marks[base + endSlot] = lastContentEnd;
+  return lastContentEnd;
 }

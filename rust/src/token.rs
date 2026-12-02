@@ -46,6 +46,30 @@ impl TokenKind {
         self as usize
     }
 
+    #[cfg(feature = "__lang")]
+    #[must_use]
+    pub(crate) const fn from_u8(v: u8) -> Self {
+        match v {
+            1 => Self::Keyword,
+            2 => Self::Type,
+            3 => Self::Constant,
+            4 => Self::Number,
+            5 => Self::String,
+            6 => Self::Escape,
+            7 => Self::Comment,
+            8 => Self::Func,
+            9 => Self::Variable,
+            10 => Self::Property,
+            11 => Self::Operator,
+            12 => Self::Punctuation,
+            13 => Self::Section,
+            14 => Self::Inserted,
+            15 => Self::Deleted,
+            16 => Self::Error,
+            _ => Self::Plain,
+        }
+    }
+
     /// Returns an iterator over all non-`Plain` token kinds in canonical order.
     pub fn all_semantic() -> impl Iterator<Item = Self> {
         [

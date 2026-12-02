@@ -195,6 +195,7 @@ const (
 	maxWordChecks           = 3
 	noMask            uint8 = 0xff
 	noRule            uint8 = 0xff
+	noTable           uint8 = 0xff
 )
 
 type bitMask [4]uint64
@@ -230,7 +231,7 @@ type vmWordCheck struct {
 	kind      limn.TokenKind
 	consume   bool
 	noSpace   bool
-	skipTable int8
+	skipTable uint8
 	guardMask uint8
 	patOff    uint16
 }
@@ -255,7 +256,7 @@ type wordRule struct {
 	prevMask      uint8
 	flags         uint8
 	contMask      uint8
-	tableIdx      int8
+	tableIdx      uint8
 	fallbackKind  limn.TokenKind
 	kindTransKind limn.TokenKind
 	nChecks       uint8

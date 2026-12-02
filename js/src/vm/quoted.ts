@@ -15,7 +15,7 @@ import {
   type QuotedRule,
 } from "./format.js";
 
-export const QUOTE_CLASS = /* @__PURE__ */ (() => {
+const QUOTE_CLASS = /* @__PURE__ */ (() => {
   const t = new Uint8Array(256);
   t[10] = 1 << 0;
   t[92] = 1 << 1;
@@ -74,18 +74,69 @@ export function execQuoted(src: string, pos: number, r: QuotedRule, e: Emitter):
     return true;
   }
 
-  execRes.end = scanQuotedBackslash(
+  execRes.end = scanFastBackslashQuoted(
     src,
     pos,
     bodyPos,
     q,
     multiline,
+    r.stopMask,
     escMode === QESC_BACKSLASH,
     r.emit,
     e,
   );
   execRes.tr = r.trans;
   return true;
+}
+
+export function scanFastQuoted(src: string, pos: number, r: QuotedRule, e: Emitter): number {
+  const escMode = r.flags & QF_ESC_MASK;
+  const multiline = (r.flags & QF_MULTILINE) !== 0;
+  if (escMode === QESC_NONE) {
+    const end = scanRawQuoted(src, pos + 1, r.quoteByte, multiline);
+    e.emit(pos, end, r.emit);
+    return end;
+  }
+  return scanFastBackslashQuoted(
+    src,
+    pos,
+    pos + 1,
+    r.quoteByte,
+    multiline,
+    r.stopMask,
+    escMode === QESC_BACKSLASH,
+    r.emit,
+    e,
+  );
+}
+
+function scanFastBackslashQuoted(
+  src: string,
+  start: number,
+  bodyPos: number,
+  q: number,
+  multiline: boolean,
+  stopMask: number,
+  emitEsc: boolean,
+  kind: TokenKind,
+  e: Emitter,
+): number {
+  if (stopMask !== 0) {
+    const n = src.length;
+    let j = bodyPos;
+    while (j < n) {
+      const c = src.charCodeAt(j);
+      if (c < 256 && (QUOTE_CLASS[c]! & stopMask) !== 0) break;
+      j++;
+    }
+    if (j < n && src.charCodeAt(j) === 92) {
+      return scanQuotedBackslash(src, start, j, q, multiline, emitEsc, kind, e);
+    }
+    const end = j < n && src.charCodeAt(j) === q ? j + 1 : j;
+    e.emit(start, end, kind);
+    return end;
+  }
+  return scanQuotedBackslash(src, start, bodyPos, q, multiline, emitEsc, kind, e);
 }
 
 function scanDoubledQuoted(
@@ -123,7 +174,7 @@ function scanDoubledQuoted(
   return n;
 }
 
-export function scanRawQuoted(src: string, bodyPos: number, q: number, multiline: boolean): number {
+function scanRawQuoted(src: string, bodyPos: number, q: number, multiline: boolean): number {
   const qStr = String.fromCharCode(q);
   const idx = src.indexOf(qStr, bodyPos);
   if (idx >= 0) {
@@ -138,7 +189,7 @@ export function scanRawQuoted(src: string, bodyPos: number, q: number, multiline
   return src.length;
 }
 
-export function scanQuotedBackslash(
+function scanQuotedBackslash(
   src: string,
   start: number,
   scanStart: number,

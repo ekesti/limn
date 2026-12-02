@@ -43,10 +43,10 @@ import {
 import { execPatMatchEnd, runPat } from "./pat.js";
 import { execQuoted } from "./quoted.js";
 
-export const wordCheckRes = { end: 0 };
+const wordCheckRes = { end: 0 };
 
 /** Evaluates word lookahead checks matching `when`, returning the matched TokenKind or -1 if none matched. */
-export function matchWordChecks(
+function matchWordChecks(
   src: string,
   pos: number,
   end: number,

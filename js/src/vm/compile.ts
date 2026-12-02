@@ -384,14 +384,12 @@ function compileVM(
     }
 
     let numTrans = STAY_TRANS;
-    let numHasSuffix = false;
     let numSuffixPat = 0;
     let numSuffixGuard: Uint8Array = EMPTY_MASK;
     if (mflags & MF_HAS_FAST_NUM) {
       const nflags = rd.code[rd.p++]!;
       if (nflags & 1) numTrans = readTrans(rd);
       if (nflags & 2) {
-        numHasSuffix = true;
         numSuffixGuard = masks[rd.code[rd.p++]!]!;
         numSuffixPat = rd.code[rd.p++]! | (rd.code[rd.p++]! << 8);
       }
@@ -454,7 +452,6 @@ function compileVM(
       newlineTr,
       defaultTr,
       numTrans,
-      numHasSuffix,
       numSuffixPat,
       numSuffixGuard,
       fastIdent,

@@ -242,7 +242,6 @@ export interface CompiledMode {
   readonly newlineTr: VMTrans;
   readonly defaultTr: VMTrans;
   readonly numTrans: VMTrans;
-  readonly numHasSuffix: boolean;
   readonly numSuffixPat: number;
   readonly numSuffixGuard: Uint8Array;
   readonly fastIdent: WordRule | undefined;

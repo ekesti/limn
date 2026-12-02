@@ -114,18 +114,15 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 			})
 
 		case opWord:
-			r := wordRule{
-				hdr:      hdr,
-				prevMask: prevMask,
-				flags:    srcCode[sp],
-				contMask: srcCode[sp+1],
-				tableIdx: -1,
-				trans:    trans,
-			}
 			tIdx := srcCode[sp+2]
-			if tIdx != 0xff {
-				r.tableIdx = int8(tIdx)
-				r.wordTransFold = spec.Tables[tIdx].FoldCase
+			r := wordRule{
+				hdr:           hdr,
+				prevMask:      prevMask,
+				flags:         srcCode[sp],
+				contMask:      srcCode[sp+1],
+				tableIdx:      tIdx,
+				wordTransFold: tIdx != noTable && spec.Tables[tIdx].FoldCase,
+				trans:         trans,
 			}
 			sp += 3
 			if r.flags&wfHasFallback != 0 {
@@ -149,17 +146,12 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 			r.nChecks = (r.flags >> 6) & 3
 			for ci := uint8(0); ci < r.nChecks; ci++ {
 				chkHdr := srcCode[sp]
-				st := srcCode[sp+2]
-				skipTable := int8(-1)
-				if st != 0xff {
-					skipTable = int8(st)
-				}
 				r.checks[ci] = vmWordCheck{
 					when:      chkHdr & 3,
 					kind:      limn.TokenKind(srcCode[sp+1]),
 					consume:   chkHdr&4 != 0,
 					noSpace:   chkHdr&8 != 0,
-					skipTable: skipTable,
+					skipTable: srcCode[sp+2],
 					guardMask: srcCode[sp+3],
 					patOff:    uint16(srcCode[sp+4]) | (uint16(srcCode[sp+5]) << 8),
 				}

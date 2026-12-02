@@ -1,13 +1,12 @@
 use super::exec::{exec_rule, exec_word};
 use super::pat::{PatScratch, run_pat};
-use super::quoted::{QUOTE_CLASS, scan_quoted_backslash, scan_raw_quoted};
+use super::quoted::scan_fast_quoted;
 use super::{
     ACT_CHAIN_BASE, ACT_DEFAULT_RUN, ACT_DIRECT_BASE, ACT_EMIT_SINGLE_BASE, ACT_EMIT_TRANS_BASE,
     ACT_IDENT_FAST, ACT_IDENT_GUARD, ACT_IDENT_SIMPLE, ACT_LIT_GUARD, ACT_NEWLINE, ACT_NUMBER_FAST,
     ACT_POP_RECONSUME, ACT_QUOTED_FAST0, ACT_QUOTED_FAST1, ACT_SKIP_WS, ACT_SKIP_WS_NL, CompiledVM,
-    NO_MASK, Q_ESC_BACKSLASH, Q_ESC_NONE, QF_ESC_MASK, QF_MULTILINE, TR_POP, TR_POP_RECONSUME,
-    TR_PUSH, TR_RESET, TR_SET, TR_SET_RECONSUME, TR_STAY, VMTrans, WF_CALL_PAREN, has_bit,
-    lookup_word_trans, skip_hspace, token_kind, wt_tag,
+    NO_MASK, NO_TABLE, TR_POP, TR_POP_RECONSUME, TR_PUSH, TR_RESET, TR_SET, TR_SET_RECONSUME,
+    TR_STAY, VMTrans, WF_CALL_PAREN, has_bit, lookup_word_trans, skip_hspace, wt_tag,
 };
 use crate::cursor::scan_number;
 use crate::{Emitter, TokenKind};
@@ -41,6 +40,34 @@ fn apply_trans(mode: u8, stack: &mut [u8; 64], sp: &mut usize, tr: VMTrans) -> u
         }
         _ => mode,
     }
+}
+
+#[inline]
+fn apply_reconsume(tr: VMTrans, stack: &[u8; 64], sp: &mut usize) -> u8 {
+    if tr.op != TR_SET_RECONSUME && *sp > 0 {
+        *sp -= 1;
+        stack[*sp]
+    } else {
+        tr.mode
+    }
+}
+
+#[inline]
+fn try_rule_chain(
+    src_str: &str,
+    i: usize,
+    line_start: bool,
+    chain: &[u8],
+    cm: &CompiledVM,
+    e: &mut Emitter<'_>,
+    ps: &mut PatScratch,
+) -> Option<(usize, VMTrans)> {
+    for &r_idx in chain {
+        if let Some(res) = exec_rule(src_str, i, line_start, r_idx, cm, e, ps) {
+            return Some(res);
+        }
+    }
+    None
 }
 
 pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
@@ -125,14 +152,7 @@ pub(super) fn scan_vm_mode(src_str: &str, cm: &CompiledVM, start_mode: u8, e: &m
             }
 
             ACT_POP_RECONSUME => {
-                if m.default_tr.op == TR_SET_RECONSUME {
-                    mode = m.default_tr.mode;
-                } else if sp > 0 {
-                    sp -= 1;
-                    mode = stack[sp];
-                } else {
-                    mode = m.default_tr.mode;
-                }
+                mode = apply_reconsume(m.default_tr, &stack, &mut sp);
                 m = &cm.modes[mode as usize];
                 continue;
             }
@@ -144,7 +164,7 @@ pub(super) fn scan_vm_mode(src_str: &str, cm: &CompiledVM, start_mode: u8, e: &m
                 while end < n && has_bit(cont, src[end]) {
                     end += 1;
                 }
-                if wr.table_idx >= 0 {
+                if wr.table_idx != NO_TABLE {
                     let w = &src[i..end];
                     let k = cm.tables[wr.table_idx as usize].lookup_bytes(w);
                     if k != TokenKind::Plain {
@@ -180,25 +200,23 @@ pub(super) fn scan_vm_mode(src_str: &str, cm: &CompiledVM, start_mode: u8, e: &m
                 if act == ACT_IDENT_GUARD
                     && i + 1 < n
                     && has_bit(&cm.masks[m.ident_guard_mask as usize], src[i + 1])
+                    && let Some((end, tr)) = try_rule_chain(
+                        src_str,
+                        i,
+                        line_start,
+                        cm.chain_at(m, cm.guard_chain_byte(m, b)),
+                        cm,
+                        e,
+                        &mut ps,
+                    )
                 {
-                    let mut matched = false;
-                    for &r_idx in m.chains[m.guard_chain[b as usize] as usize] {
-                        if let Some((end, tr)) =
-                            exec_rule(src_str, i, line_start, r_idx, cm, e, &mut ps)
-                        {
-                            i = end;
-                            line_start = end > 0 && src[end - 1] == b'\n';
-                            if tr.op != TR_STAY {
-                                mode = apply_trans(mode, &mut stack, &mut sp, tr);
-                                m = &cm.modes[mode as usize];
-                            }
-                            matched = true;
-                            break;
-                        }
+                    i = end;
+                    line_start = end > 0 && src[end - 1] == b'\n';
+                    if tr.op != TR_STAY {
+                        mode = apply_trans(mode, &mut stack, &mut sp, tr);
+                        m = &cm.modes[mode as usize];
                     }
-                    if matched {
-                        continue;
-                    }
+                    continue;
                 }
                 if let Some((end, tr)) = exec_word(
                     src_str,
@@ -240,47 +258,7 @@ pub(super) fn scan_vm_mode(src_str: &str, cm: &CompiledVM, start_mode: u8, e: &m
 
             ACT_QUOTED_FAST0 | ACT_QUOTED_FAST1 => {
                 let fq = &cm.quoted[m.fast_quoted_idx[(act - ACT_QUOTED_FAST0) as usize] as usize];
-                let esc_mode = fq.flags & QF_ESC_MASK;
-                let multiline = fq.flags & QF_MULTILINE != 0;
-                let end = if esc_mode == Q_ESC_NONE {
-                    let fe = scan_raw_quoted(src, i + 1, fq.quote_byte, multiline);
-                    e.emit(i, fe, fq.emit);
-                    fe
-                } else {
-                    let q = fq.quote_byte;
-                    let mut j = i + 1;
-                    let mask = fq.stop_mask;
-                    if mask != 0 {
-                        while j < n && QUOTE_CLASS[src[j] as usize] & mask == 0 {
-                            j += 1;
-                        }
-                    } else if multiline {
-                        while j < n && src[j] != q && src[j] != b'\\' {
-                            j += 1;
-                        }
-                    } else {
-                        while j < n && src[j] != q && src[j] != b'\\' && src[j] != b'\n' {
-                            j += 1;
-                        }
-                    }
-                    if j < n && src[j] == b'\\' {
-                        scan_quoted_backslash(
-                            src_str,
-                            i,
-                            j,
-                            q,
-                            multiline,
-                            esc_mode == Q_ESC_BACKSLASH,
-                            fq.emit,
-                            e,
-                        )
-                    } else {
-                        let fe = if j < n && src[j] == q { j + 1 } else { j };
-                        e.emit(i, fe, fq.emit);
-                        fe
-                    }
-                };
-                i = end;
+                i = scan_fast_quoted(src_str, i, fq, e);
                 line_start = false;
                 if fq.trans.op != TR_STAY {
                     mode = apply_trans(mode, &mut stack, &mut sp, fq.trans);
@@ -290,28 +268,28 @@ pub(super) fn scan_vm_mode(src_str: &str, cm: &CompiledVM, start_mode: u8, e: &m
             }
 
             ACT_LIT_GUARD => {
-                let lg = m.lit_guards[m.guard_chain[b as usize] as usize];
-                if i + 1 < n && has_bit(&cm.masks[lg.mask_idx as usize], src[i + 1]) {
-                    let mut matched = false;
-                    for &r_idx in m.chains[lg.chain_idx as usize] {
-                        if let Some((end, tr)) =
-                            exec_rule(src_str, i, line_start, r_idx, cm, e, &mut ps)
-                        {
-                            if end > i {
-                                i = end;
-                                line_start = src[end - 1] == b'\n';
-                            }
-                            if tr.op != TR_STAY {
-                                mode = apply_trans(mode, &mut stack, &mut sp, tr);
-                                m = &cm.modes[mode as usize];
-                            }
-                            matched = true;
-                            break;
-                        }
+                let lg = cm.lit_guard_pool[m.lit_guards_off as usize + cm.guard_chain_byte(m, b)];
+                if i + 1 < n
+                    && has_bit(&cm.masks[lg.mask_idx as usize], src[i + 1])
+                    && let Some((end, tr)) = try_rule_chain(
+                        src_str,
+                        i,
+                        line_start,
+                        cm.chain_at(m, lg.chain_idx as usize),
+                        cm,
+                        e,
+                        &mut ps,
+                    )
+                {
+                    if end > i {
+                        i = end;
+                        line_start = src[end - 1] == b'\n';
                     }
-                    if matched {
-                        continue;
+                    if tr.op != TR_STAY {
+                        mode = apply_trans(mode, &mut stack, &mut sp, tr);
+                        m = &cm.modes[mode as usize];
                     }
+                    continue;
                 }
                 if lg.emit != TokenKind::Plain {
                     e.emit(i, i + 1, lg.emit);
@@ -331,13 +309,14 @@ pub(super) fn scan_vm_mode(src_str: &str, cm: &CompiledVM, start_mode: u8, e: &m
                 while i < n && m.action[src[i] as usize] == act {
                     i += 1;
                 }
-                e.emit(start, i, token_kind(act - ACT_EMIT_SINGLE_BASE));
+                e.emit(start, i, TokenKind::from_u8(act - ACT_EMIT_SINGLE_BASE));
                 line_start = false;
                 continue;
             }
 
             ACT_EMIT_TRANS_BASE..ACT_DIRECT_BASE => {
-                let sl = m.fast_single[(act - ACT_EMIT_TRANS_BASE) as usize];
+                let sl = cm.fast_single_pool
+                    [m.fast_single_off as usize + (act - ACT_EMIT_TRANS_BASE) as usize];
                 if sl.emit != TokenKind::Plain {
                     e.emit(i, i + 1, sl.emit);
                 }
@@ -353,9 +332,8 @@ pub(super) fn scan_vm_mode(src_str: &str, cm: &CompiledVM, start_mode: u8, e: &m
             _ => {}
         }
 
-        let mut matched = false;
-        if act < ACT_CHAIN_BASE {
-            if let Some((end, tr)) = exec_rule(
+        let res = if act < ACT_CHAIN_BASE {
+            exec_rule(
                 src_str,
                 i,
                 line_start,
@@ -363,46 +341,32 @@ pub(super) fn scan_vm_mode(src_str: &str, cm: &CompiledVM, start_mode: u8, e: &m
                 cm,
                 e,
                 &mut ps,
-            ) {
-                if end > i {
-                    i = end;
-                    line_start = src[end - 1] == b'\n';
-                }
-                if tr.op != TR_STAY {
-                    mode = apply_trans(mode, &mut stack, &mut sp, tr);
-                    m = &cm.modes[mode as usize];
-                }
-                matched = true;
-            }
+            )
         } else {
-            for &r_idx in m.chains[(act - ACT_CHAIN_BASE) as usize] {
-                if let Some((end, tr)) = exec_rule(src_str, i, line_start, r_idx, cm, e, &mut ps) {
-                    if end > i {
-                        i = end;
-                        line_start = src[end - 1] == b'\n';
-                    }
-                    if tr.op != TR_STAY {
-                        mode = apply_trans(mode, &mut stack, &mut sp, tr);
-                        m = &cm.modes[mode as usize];
-                    }
-                    matched = true;
-                    break;
-                }
+            try_rule_chain(
+                src_str,
+                i,
+                line_start,
+                cm.chain_at(m, (act - ACT_CHAIN_BASE) as usize),
+                cm,
+                e,
+                &mut ps,
+            )
+        };
+        if let Some((end, tr)) = res {
+            if end > i {
+                i = end;
+                line_start = src[end - 1] == b'\n';
             }
-        }
-        if matched {
+            if tr.op != TR_STAY {
+                mode = apply_trans(mode, &mut stack, &mut sp, tr);
+                m = &cm.modes[mode as usize];
+            }
             continue;
         }
 
         if m.default_tr.op == TR_POP_RECONSUME || m.default_tr.op == TR_SET_RECONSUME {
-            if m.default_tr.op == TR_SET_RECONSUME {
-                mode = m.default_tr.mode;
-            } else if sp > 0 {
-                sp -= 1;
-                mode = stack[sp];
-            } else {
-                mode = m.default_tr.mode;
-            }
+            mode = apply_reconsume(m.default_tr, &stack, &mut sp);
             m = &cm.modes[mode as usize];
             continue;
         }

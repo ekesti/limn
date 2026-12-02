@@ -146,6 +146,7 @@ pub const act_emit_trans_base: u8 = 29;
 pub const act_direct_base: u8 = 45;
 pub const act_chain_base: u8 = 160;
 pub const no_mask: u8 = 0xff;
+pub const no_table: u8 = 0xff;
 pub const no_rule: u8 = 0xff;
 pub const no_off: u16 = 0xffff;
 
@@ -191,7 +192,7 @@ pub const VMWordCheck = struct {
     kind: TokenKind = .plain,
     consume: bool = false,
     no_space: bool = false,
-    skip_table: i8 = -1,
+    skip_table: u8 = no_table,
     guard_mask: u8 = no_mask,
     pat_off: u16 = 0,
 };
@@ -216,7 +217,7 @@ pub const WordRule = struct {
     prev_mask: u8 = no_mask,
     flags: u8 = 0,
     cont_mask: u8 = no_mask,
-    table_idx: i8 = -1,
+    table_idx: u8 = no_table,
     fallback_kind: TokenKind = .plain,
     kind_trans_kind: TokenKind = .plain,
     n_checks: u8 = 0,
@@ -289,9 +290,9 @@ pub const CompiledMode = struct {
     fast_quoted_idx: [2]u8 = .{ no_rule, no_rule },
     ident_guard_mask: u8 = no_mask,
     guard_chain_off: u16 = no_off,
-    fast_single: Span = .{},
-    chains: Span = .{},
-    lit_guards: Span = .{},
+    fast_single_off: u16 = 0,
+    chains_off: u16 = 0,
+    lit_guards_off: u16 = 0,
 };
 
 pub const CompiledVM = struct {
@@ -329,7 +330,7 @@ pub const CompiledVM = struct {
     }
 
     pub inline fn chainAt(self: *const CompiledVM, m: *const CompiledMode, c_idx: usize) []const u8 {
-        const sp = self.chain_spans[@as(usize, m.chains.off) + c_idx];
+        const sp = self.chain_spans[@as(usize, m.chains_off) + c_idx];
         return self.chain_data[sp.off .. @as(usize, sp.off) + sp.len];
     }
 

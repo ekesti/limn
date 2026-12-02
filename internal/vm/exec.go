@@ -19,6 +19,42 @@ func checkRuleHdr(src string, pos int, lineStart bool, hdr, prevMask uint8, cm *
 	return true
 }
 
+func matchWordChecks(src, w string, end int, checks []vmWordCheck, when uint8, cm *compiledVM, ps *patScratch) (limn.TokenKind, int, bool) {
+	n := len(src)
+	wsPos := -1
+	for i := range checks {
+		chk := &checks[i]
+		if chk.when != when {
+			continue
+		}
+		p := end
+		if !chk.consume && !chk.noSpace {
+			if wsPos < 0 {
+				wsPos = skipHSpace(src, end)
+			}
+			p = wsPos
+		}
+		guard := &cm.masks[chk.guardMask]
+		if p < n {
+			if !hasBit(guard, src[p]) {
+				continue
+			}
+		} else if !hasBit(guard, '\n') {
+			continue
+		}
+		if chk.skipTable != noTable && cm.tables[chk.skipTable].lookup(w) != limn.Plain {
+			continue
+		}
+		if patEnd, ok := runPat(src, p, n, chk.patOff, cm, nil, ps, 0); ok {
+			if chk.consume {
+				return chk.kind, patEnd, true
+			}
+			return chk.kind, end, true
+		}
+	}
+	return limn.Plain, end, false
+}
+
 func execWord(src string, pos int, r *wordRule, cm *compiledVM, e *limn.Emitter, ps *patScratch) (int, vmTrans, bool) {
 	n := len(src)
 	flags := r.flags
@@ -30,39 +66,27 @@ func execWord(src string, pos int, r *wordRule, cm *compiledVM, e *limn.Emitter,
 
 	w := src[pos:end]
 	tr := r.trans
-	kind := limn.Plain
-	for ci := uint8(0); ci < r.nChecks; ci++ {
-		chk := &r.checks[ci]
-		if chk.when != wcBeforeTable {
-			continue
-		}
-		if newEnd, ok := evalWordCheck(src, end, chk, cm, ps); ok {
+	checks := r.checks[:r.nChecks]
+	if len(checks) > 0 {
+		if ck, newEnd, ok := matchWordChecks(src, w, end, checks, wcBeforeTable, cm, ps); ok {
 			end = newEnd
-			if chk.kind != limn.Plain {
-				e.Emit(pos, end, chk.kind)
+			if ck != limn.Plain {
+				e.Emit(pos, end, ck)
 			}
 			return end, tr, true
 		}
 	}
 	demoted := false
-	if r.tableIdx >= 0 {
+	if r.tableIdx != noTable {
 		if k := cm.tables[r.tableIdx].lookup(w); k != limn.Plain {
-			for ci := uint8(0); ci < r.nChecks; ci++ {
-				chk := &r.checks[ci]
-				if chk.when != wcOnTableHit {
-					continue
-				}
-				if chk.skipTable >= 0 && cm.tables[chk.skipTable].lookup(w) != limn.Plain {
-					continue
-				}
-				if newEnd, ok := evalWordCheck(src, end, chk, cm, ps); ok {
+			if len(checks) > 0 {
+				if ck, newEnd, ok := matchWordChecks(src, w, end, checks, wcOnTableHit, cm, ps); ok {
 					end = newEnd
-					if chk.kind != limn.Plain {
-						e.Emit(pos, end, chk.kind)
+					if ck != limn.Plain {
+						e.Emit(pos, end, ck)
 						return end, tr, true
 					}
 					demoted = true
-					break
 				}
 			}
 			if !demoted {
@@ -82,15 +106,11 @@ func execWord(src string, pos int, r *wordRule, cm *compiledVM, e *limn.Emitter,
 	if flags&wfRequireTableHit != 0 {
 		return 0, vmTrans{}, false
 	}
-	for ci := uint8(0); ci < r.nChecks; ci++ {
-		chk := &r.checks[ci]
-		if chk.when != wcOnFallback {
-			continue
-		}
-		if newEnd, ok := evalWordCheck(src, end, chk, cm, ps); ok {
+	kind := limn.Plain
+	if len(checks) > 0 {
+		if ck, newEnd, ok := matchWordChecks(src, w, end, checks, wcOnFallback, cm, ps); ok {
 			end = newEnd
-			kind = chk.kind
-			break
+			kind = ck
 		}
 	}
 	if kind == limn.Plain && flags&wfCallParen != 0 && hasCallParen(src, end) {

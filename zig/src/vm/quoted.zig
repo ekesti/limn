@@ -7,18 +7,8 @@ const Emitter = fmt.Emitter;
 const ExecResult = fmt.ExecResult;
 const QuotedRule = fmt.QuotedRule;
 const TokenKind = fmt.TokenKind;
-const findNL = fmt.findNL;
-const matchPrefix = fmt.matchPrefix;
-const qesc_backslash = fmt.qesc_backslash;
-const qesc_doubled = fmt.qesc_doubled;
-const qesc_none = fmt.qesc_none;
-const qf_esc_mask = fmt.qf_esc_mask;
-const qf_has_prefix = fmt.qf_has_prefix;
-const qf_multiline = fmt.qf_multiline;
-const qf_prefix_fold = fmt.qf_prefix_fold;
-const qf_triple = fmt.qf_triple;
 
-pub const quote_class: [256]u8 = blk: {
+const quote_class: [256]u8 = blk: {
     var t: [256]u8 = @splat(0);
     t['\n'] = 1 << 0;
     t['\\'] = 1 << 1;
@@ -43,37 +33,73 @@ pub fn execQuoted(src: []const u8, pos: usize, r: *const QuotedRule, cm: *const 
     const flags = r.flags;
     const q = r.quote_byte;
     var body_pos = pos + 1;
-    if ((flags & qf_has_prefix) != 0) {
+    if ((flags & fmt.qf_has_prefix) != 0) {
         const prefix = cm.str(r.prefix_idx);
-        if (!matchPrefix(src, pos, prefix, (flags & qf_prefix_fold) != 0)) return null;
+        if (!fmt.matchPrefix(src, pos, prefix, (flags & fmt.qf_prefix_fold) != 0)) return null;
         const q_pos = pos + prefix.len;
         if (q_pos >= n or src[q_pos] != q) return null;
         body_pos = q_pos + 1;
     }
 
-    const esc_mode = flags & qf_esc_mask;
-    const multiline = (flags & qf_multiline) != 0;
+    const esc_mode = flags & fmt.qf_esc_mask;
+    const multiline = (flags & fmt.qf_multiline) != 0;
 
-    if ((flags & qf_triple) != 0) {
+    if ((flags & fmt.qf_triple) != 0) {
         if (body_pos + 1 >= n or src[body_pos] != q or src[body_pos + 1] != q) return null;
         const close_seq = src[body_pos - 1 .. body_pos + 2];
         const end = scanTripleQuoted(src, pos, body_pos + 2, close_seq, esc_mode, r.emit, e);
         return .{ .end = end, .tr = r.trans };
     }
 
-    if (esc_mode == qesc_doubled) {
+    if (esc_mode == fmt.qesc_doubled) {
         const end = scanDoubledQuoted(src, pos, body_pos, q, multiline, r.emit, e);
         return .{ .end = end, .tr = r.trans };
     }
 
-    if (esc_mode == qesc_none) {
+    if (esc_mode == fmt.qesc_none) {
         const end = scanRawQuoted(src, body_pos, q, multiline);
         e.emit(pos, end, r.emit);
         return .{ .end = end, .tr = r.trans };
     }
 
-    const end = scanQuotedBackslash(src, pos, body_pos, q, multiline, esc_mode == qesc_backslash, r.emit, e);
+    const end = scanFastBackslashQuoted(src, pos, body_pos, q, multiline, r.stop_mask, esc_mode == fmt.qesc_backslash, r.emit, e);
     return .{ .end = end, .tr = r.trans };
+}
+
+pub inline fn scanFastQuoted(src: []const u8, pos: usize, r: *const QuotedRule, e: *Emitter) usize {
+    const esc_mode = r.flags & fmt.qf_esc_mask;
+    const multiline = (r.flags & fmt.qf_multiline) != 0;
+    if (esc_mode == fmt.qesc_none) {
+        const end = scanRawQuoted(src, pos + 1, r.quote_byte, multiline);
+        e.emit(pos, end, r.emit);
+        return end;
+    }
+    return scanFastBackslashQuoted(src, pos, pos + 1, r.quote_byte, multiline, r.stop_mask, esc_mode == fmt.qesc_backslash, r.emit, e);
+}
+
+inline fn scanFastBackslashQuoted(
+    src: []const u8,
+    start: usize,
+    body_pos: usize,
+    q: u8,
+    multiline: bool,
+    stop_mask: u8,
+    emit_esc: bool,
+    kind: TokenKind,
+    e: *Emitter,
+) usize {
+    if (stop_mask != 0) {
+        const n = src.len;
+        var j = body_pos;
+        while (j < n and (quote_class[src[j]] & stop_mask) == 0) j += 1;
+        if (j < n and src[j] == '\\') {
+            return scanQuotedBackslash(src, start, j, q, multiline, emit_esc, kind, e);
+        }
+        const end = if (j < n and src[j] == q) j + 1 else j;
+        e.emit(start, end, kind);
+        return end;
+    }
+    return scanQuotedBackslash(src, start, body_pos, q, multiline, emit_esc, kind, e);
 }
 
 fn scanDoubledQuoted(
@@ -111,7 +137,7 @@ fn scanDoubledQuoted(
     return n;
 }
 
-pub inline fn scanRawQuoted(src: []const u8, body_pos: usize, q: u8, multiline: bool) usize {
+inline fn scanRawQuoted(src: []const u8, body_pos: usize, q: u8, multiline: bool) usize {
     const n = src.len;
     if (std.mem.indexOfScalar(u8, src[body_pos..], q)) |idx| {
         if (multiline) return body_pos + idx + 1;
@@ -120,11 +146,11 @@ pub inline fn scanRawQuoted(src: []const u8, body_pos: usize, q: u8, multiline: 
         }
         return body_pos + idx + 1;
     }
-    if (!multiline) return findNL(src, body_pos, n);
+    if (!multiline) return fmt.findNL(src, body_pos, n);
     return n;
 }
 
-pub fn scanQuotedBackslash(
+fn scanQuotedBackslash(
     src: []const u8,
     start: usize,
     scan_start: usize,
@@ -177,7 +203,7 @@ fn scanTripleQuoted(
     const n = src.len;
     const c0 = close_delim[0];
     const clen = close_delim.len;
-    if (esc_mode == qesc_none) {
+    if (esc_mode == fmt.qesc_none) {
         var end: usize = if (std.mem.indexOf(u8, src[body_pos..], close_delim)) |idx|
             body_pos + idx + clen
         else
@@ -190,7 +216,7 @@ fn scanTripleQuoted(
         return end;
     }
 
-    const emit_esc = esc_mode == qesc_backslash;
+    const emit_esc = esc_mode == fmt.qesc_backslash;
     var seg_start = start;
     var i = body_pos;
     while (i < n) {

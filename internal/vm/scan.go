@@ -35,6 +35,23 @@ func applyTransSlow(mode uint8, stack *[64]uint8, sp *int, tr vmTrans) uint8 {
 	}
 }
 
+func applyReconsume(tr vmTrans, stack *[64]uint8, sp *int) uint8 {
+	if tr.op != trSetReconsume && *sp > 0 {
+		*sp--
+		return stack[*sp]
+	}
+	return tr.mode
+}
+
+func tryRuleChain(src string, i int, lineStart bool, chain []uint8, cm *compiledVM, e *limn.Emitter, ps *patScratch) (int, vmTrans, bool) {
+	for _, rIdx := range chain {
+		if end, tr, ok := execRule(src, i, lineStart, rIdx, cm, e, ps); ok {
+			return end, tr, true
+		}
+	}
+	return 0, vmTrans{}, false
+}
+
 func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 	scanVMMode(src, cm, cm.startMode, e)
 }
@@ -117,14 +134,7 @@ func scanVMMode(src string, cm *compiledVM, startMode uint8, e *limn.Emitter) {
 			continue
 
 		case actPopReconsume:
-			if m.defaultTr.op == trSetReconsume {
-				mode = m.defaultTr.mode
-			} else if sp > 0 {
-				sp--
-				mode = stack[sp]
-			} else {
-				mode = m.defaultTr.mode
-			}
+			mode = applyReconsume(m.defaultTr, &stack, &sp)
 			m = &cm.modes[mode]
 			continue
 
@@ -136,7 +146,7 @@ func scanVMMode(src string, cm *compiledVM, startMode uint8, e *limn.Emitter) {
 				end++
 			}
 			w := src[i:end]
-			if wRule.tableIdx >= 0 {
+			if wRule.tableIdx != noTable {
 				if k := cm.tables[wRule.tableIdx].lookup(w); k != limn.Plain {
 					e.Emit(i, end, k)
 					i = end
@@ -162,20 +172,13 @@ func scanVMMode(src string, cm *compiledVM, startMode uint8, e *limn.Emitter) {
 
 		case actIdentGuard:
 			if i+1 < n && hasBit(&cm.masks[m.identGuardMask], src[i+1]) {
-				matched := false
-				for _, rIdx := range m.chains[m.guardChain[b]] {
-					if end, tr, ok := execRule(src, i, lineStart, rIdx, cm, e, &ps); ok {
-						i = end
-						lineStart = end > 0 && src[end-1] == '\n'
-						if tr.op != trStay {
-							mode = applyTrans(mode, &stack, &sp, tr)
-							m = &cm.modes[mode]
-						}
-						matched = true
-						break
+				if end, tr, ok := tryRuleChain(src, i, lineStart, m.chains[m.guardChain[b]], cm, e, &ps); ok {
+					i = end
+					lineStart = end > 0 && src[end-1] == '\n'
+					if tr.op != trStay {
+						mode = applyTrans(mode, &stack, &sp, tr)
+						m = &cm.modes[mode]
 					}
-				}
-				if matched {
 					continue
 				}
 			}
@@ -209,48 +212,7 @@ func scanVMMode(src string, cm *compiledVM, startMode uint8, e *limn.Emitter) {
 
 		case actQuotedFast0, actQuotedFast1:
 			fq := &cm.quoted[m.fastQuotedIdx[act-actQuotedFast0]]
-			escMode := fq.flags & qfEscMask
-			multiline := fq.flags&qfMultiline != 0
-			var end int
-			if escMode == qEscNone {
-				end = scanRawQuoted(src, i+1, fq.quoteByte, multiline)
-				e.Emit(i, end, fq.emit)
-			} else {
-				q := fq.quoteByte
-				j := i + 1
-				if mask := fq.stopMask; mask != 0 {
-					for j < n && quoteClass[src[j]]&mask == 0 {
-						j++
-					}
-				} else if multiline {
-					for j < n {
-						c := src[j]
-						if c == q || c == '\\' {
-							break
-						}
-						j++
-					}
-				} else {
-					for j < n {
-						c := src[j]
-						if c == q || c == '\\' || c == '\n' {
-							break
-						}
-						j++
-					}
-				}
-				if j < n && src[j] == '\\' {
-					end = scanQuotedBackslash(src, i, j, q, multiline, escMode == qEscBackslash, fq.emit, e)
-				} else {
-					if j < n && src[j] == q {
-						end = j + 1
-					} else {
-						end = j
-					}
-					e.Emit(i, end, fq.emit)
-				}
-			}
-			i = end
+			i = scanFastQuoted(src, i, fq, e)
 			lineStart = false
 			if fq.trans.op != trStay {
 				mode = applyTrans(mode, &stack, &sp, fq.trans)
@@ -261,22 +223,15 @@ func scanVMMode(src string, cm *compiledVM, startMode uint8, e *limn.Emitter) {
 		case actLitGuard:
 			lg := &m.litGuards[m.guardChain[b]]
 			if i+1 < n && hasBit(&cm.masks[lg.maskIdx], src[i+1]) {
-				matched := false
-				for _, rIdx := range m.chains[lg.chainIdx] {
-					if end, tr, ok := execRule(src, i, lineStart, rIdx, cm, e, &ps); ok {
-						if end > i {
-							i = end
-							lineStart = src[end-1] == '\n'
-						}
-						if tr.op != trStay {
-							mode = applyTrans(mode, &stack, &sp, tr)
-							m = &cm.modes[mode]
-						}
-						matched = true
-						break
+				if end, tr, ok := tryRuleChain(src, i, lineStart, m.chains[lg.chainIdx], cm, e, &ps); ok {
+					if end > i {
+						i = end
+						lineStart = src[end-1] == '\n'
 					}
-				}
-				if matched {
+					if tr.op != trStay {
+						mode = applyTrans(mode, &stack, &sp, tr)
+						m = &cm.modes[mode]
+					}
 					continue
 				}
 			}
@@ -316,48 +271,30 @@ func scanVMMode(src string, cm *compiledVM, startMode uint8, e *limn.Emitter) {
 			continue
 		}
 
-		matched := false
+		var (
+			end int
+			tr  vmTrans
+			ok  bool
+		)
 		if act < actChainBase {
-			if end, tr, ok := execRule(src, i, lineStart, act-actDirectBase, cm, e, &ps); ok {
-				if end > i {
-					i = end
-					lineStart = src[end-1] == '\n'
-				}
-				if tr.op != trStay {
-					mode = applyTrans(mode, &stack, &sp, tr)
-					m = &cm.modes[mode]
-				}
-				matched = true
-			}
+			end, tr, ok = execRule(src, i, lineStart, act-actDirectBase, cm, e, &ps)
 		} else {
-			for _, rIdx := range m.chains[act-actChainBase] {
-				if end, tr, ok := execRule(src, i, lineStart, rIdx, cm, e, &ps); ok {
-					if end > i {
-						i = end
-						lineStart = src[end-1] == '\n'
-					}
-					if tr.op != trStay {
-						mode = applyTrans(mode, &stack, &sp, tr)
-						m = &cm.modes[mode]
-					}
-					matched = true
-					break
-				}
-			}
+			end, tr, ok = tryRuleChain(src, i, lineStart, m.chains[act-actChainBase], cm, e, &ps)
 		}
-		if matched {
+		if ok {
+			if end > i {
+				i = end
+				lineStart = src[end-1] == '\n'
+			}
+			if tr.op != trStay {
+				mode = applyTrans(mode, &stack, &sp, tr)
+				m = &cm.modes[mode]
+			}
 			continue
 		}
 
 		if m.defaultTr.op == trPopReconsume || m.defaultTr.op == trSetReconsume {
-			if m.defaultTr.op == trSetReconsume {
-				mode = m.defaultTr.mode
-			} else if sp > 0 {
-				sp--
-				mode = stack[sp]
-			} else {
-				mode = m.defaultTr.mode
-			}
+			mode = applyReconsume(m.defaultTr, &stack, &sp)
 			m = &cm.modes[mode]
 			continue
 		}

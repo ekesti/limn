@@ -6,28 +6,28 @@ mod scan;
 
 use std::sync::OnceLock;
 
-pub use compile::build_vm_grammar;
+pub(crate) use compile::build_vm_grammar;
 
 use crate::cursor::find_byte;
 use crate::wordtable::WordTable;
 use crate::{Grammar, TokenKind};
 
-pub struct Table {
-    pub fold_case: bool,
-    pub groups: &'static [(u8, &'static str)],
+pub(crate) struct Table {
+    pub(crate) fold_case: bool,
+    pub(crate) groups: &'static [(u8, &'static str)],
 }
 
-pub struct Pool {
-    pub strings: &'static [&'static str],
-    pub masks: &'static [&'static [u8]],
-    pub pat_code: &'static [u8],
-    pub rule_code: &'static [u8],
+pub(crate) struct Pool {
+    pub(crate) strings: &'static [&'static str],
+    pub(crate) masks: &'static [&'static [u8]],
+    pub(crate) pat_code: &'static [u8],
+    pub(crate) rule_code: &'static [u8],
     compiled_masks: OnceLock<Vec<BitMask>>,
 }
 
 impl Pool {
     #[must_use]
-    pub const fn new(
+    pub(crate) const fn new(
         strings: &'static [&'static str],
         masks: &'static [&'static [u8]],
         pat_code: &'static [u8],
@@ -48,14 +48,14 @@ impl Pool {
     }
 }
 
-pub struct VMSpec {
-    pub name: &'static str,
-    pub aliases: &'static [&'static str],
-    pub start_mode: u8,
-    pub pool: &'static Pool,
-    pub tables: &'static [Table],
-    pub embeds: &'static [fn() -> &'static Grammar],
-    pub code: &'static [u8],
+pub(crate) struct VMSpec {
+    pub(crate) name: &'static str,
+    pub(crate) aliases: &'static [&'static str],
+    pub(crate) start_mode: u8,
+    pub(crate) pool: &'static Pool,
+    pub(crate) tables: &'static [Table],
+    pub(crate) embeds: &'static [fn() -> &'static Grammar],
+    pub(crate) code: &'static [u8],
 }
 
 const OP_LIT: u8 = 0;
@@ -164,28 +164,8 @@ const ACT_CHAIN_BASE: u8 = 160;
 const MAX_WORD_CHECKS: usize = 3;
 const NO_MASK: u8 = 0xff;
 const NO_RULE: u8 = 0xff;
-
-const fn token_kind(v: u8) -> TokenKind {
-    match v {
-        1 => TokenKind::Keyword,
-        2 => TokenKind::Type,
-        3 => TokenKind::Constant,
-        4 => TokenKind::Number,
-        5 => TokenKind::String,
-        6 => TokenKind::Escape,
-        7 => TokenKind::Comment,
-        8 => TokenKind::Func,
-        9 => TokenKind::Variable,
-        10 => TokenKind::Property,
-        11 => TokenKind::Operator,
-        12 => TokenKind::Punctuation,
-        13 => TokenKind::Section,
-        14 => TokenKind::Inserted,
-        15 => TokenKind::Deleted,
-        16 => TokenKind::Error,
-        _ => TokenKind::Plain,
-    }
-}
+const NO_TABLE: u8 = 0xff;
+const NO_OFF: u16 = 0xffff;
 
 type BitMask = [u64; 4];
 
@@ -239,7 +219,7 @@ struct VMWordCheck {
     kind: TokenKind,
     consume: bool,
     no_space: bool,
-    skip_table: i8,
+    skip_table: u8,
     guard_mask: u8,
     pat_off: u16,
 }
@@ -251,7 +231,7 @@ impl Default for VMWordCheck {
             kind: TokenKind::Plain,
             consume: false,
             no_space: false,
-            skip_table: -1,
+            skip_table: NO_TABLE,
             guard_mask: NO_MASK,
             pat_off: 0,
         }
@@ -283,7 +263,7 @@ struct WordRule {
     prev_mask: u8,
     flags: u8,
     cont_mask: u8,
-    table_idx: i8,
+    table_idx: u8,
     fallback_kind: TokenKind,
     kind_trans_kind: TokenKind,
     n_checks: u8,
@@ -357,10 +337,10 @@ struct CompiledMode {
     fast_ident_idx: u8,
     fast_quoted_idx: [u8; 2],
     ident_guard_mask: u8,
-    fast_single: Vec<FastSingleLit>,
-    chains: Vec<&'static [u8]>,
-    lit_guards: Vec<FastLitGuard>,
-    guard_chain: Vec<u8>,
+    guard_chain_off: u16,
+    fast_single_off: u16,
+    chains_off: u16,
+    lit_guards_off: u16,
 }
 
 impl Default for CompiledMode {
@@ -376,10 +356,10 @@ impl Default for CompiledMode {
             fast_ident_idx: NO_RULE,
             fast_quoted_idx: [NO_RULE; 2],
             ident_guard_mask: NO_MASK,
-            fast_single: Vec::new(),
-            chains: Vec::new(),
-            lit_guards: Vec::new(),
-            guard_chain: Vec::new(),
+            guard_chain_off: NO_OFF,
+            fast_single_off: 0,
+            chains_off: 0,
+            lit_guards_off: 0,
         }
     }
 }
@@ -396,9 +376,25 @@ struct CompiledVM {
     quoted: Vec<QuotedRule>,
     comments: Vec<CommentRule>,
     pats: Vec<PatRule>,
+    fast_single_pool: Vec<FastSingleLit>,
+    lit_guard_pool: Vec<FastLitGuard>,
+    chains_pool: Vec<&'static [u8]>,
+    guard_chain_pool: Vec<u8>,
     modes: Vec<CompiledMode>,
     embeds: &'static [fn() -> &'static Grammar],
     start_mode: u8,
+}
+
+impl CompiledVM {
+    #[inline]
+    fn chain_at(&self, m: &CompiledMode, c_idx: usize) -> &'static [u8] {
+        self.chains_pool[m.chains_off as usize + c_idx]
+    }
+
+    #[inline]
+    fn guard_chain_byte(&self, m: &CompiledMode, b: u8) -> usize {
+        self.guard_chain_pool[m.guard_chain_off as usize + b as usize] as usize
+    }
 }
 
 #[inline]
