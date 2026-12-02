@@ -19,7 +19,7 @@
     },
     "integrations/js/markdown-it": {
       "name": "@limn-hl/markdown-it",
-      "version": "0.4.1",
+      "version": "0.5.0",
       "peerDependencies": {
         "limn-hl": "workspace:^",
         "markdown-it": ">=12.0.0",
@@ -27,7 +27,7 @@
     },
     "integrations/js/marked": {
       "name": "@limn-hl/marked",
-      "version": "0.4.1",
+      "version": "0.5.0",
       "peerDependencies": {
         "limn-hl": "workspace:^",
         "marked": ">=13.0.0",
@@ -35,14 +35,14 @@
     },
     "integrations/js/rehype": {
       "name": "@limn-hl/rehype",
-      "version": "0.4.1",
+      "version": "0.5.0",
       "peerDependencies": {
         "limn-hl": "workspace:^",
       },
     },
     "js": {
       "name": "limn-hl",
-      "version": "0.4.1",
+      "version": "0.5.0",
     },
   },
   "packages": {

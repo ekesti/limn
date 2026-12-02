@@ -1,6 +1,6 @@
 {
   "name": "@limn-hl/markdown-it",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "markdown-it plugin for synchronous syntax highlighting with limn",
   "keywords": ["limn", "limn-hl", "markdown-it", "markdown-it-limn", "syntax-highlighting", "vitepress"],
   "license": "MIT",
