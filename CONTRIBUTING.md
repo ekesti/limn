@@ -2,6 +2,8 @@
 
 `limn` generates all language tables, themes, and detection weights from one source of truth under [`syntax/`](syntax), [`themes/`](themes), and [`tools/detect/model.json`](tools/detect/model.json). Never edit `*_gen.go` or `generated/*` files by hand.
 
+AI tools and coding agents are welcome; see [`AI_POLICY.md`](AI_POLICY.md) for expectations on concise writing, root-cause fixes, and verification.
+
 ## Development Workflow
 
 All toolchains (Go, Rust nightly, Bun, Zig, `just`, `gofumpt`, `golangci-lint`, `tombi`) are pinned in [`devenv.nix`](devenv.nix). Common commands:

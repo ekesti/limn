@@ -81,6 +81,7 @@ See [`docs/usage.md`](https://github.com/ekesti/limn/blob/main/docs/usage.md) fo
 **Internals & Contributing**
 - [`docs/vm.md`](https://github.com/ekesti/limn/blob/main/docs/vm.md): Compiler pipeline, bytecode VM instruction set, dispatch tables, and offline detector architecture.
 - [`CONTRIBUTING.md`](https://github.com/ekesti/limn/blob/main/CONTRIBUTING.md): Adding languages and themes, running cross-runtime verification, retraining the detector, and releasing.
+- [`AI_POLICY.md`](https://github.com/ekesti/limn/blob/main/AI_POLICY.md): Guidelines for AI-assisted issues, PRs, grammar fixes, and VM changes.
 - [`tools/detect/README.md`](https://github.com/ekesti/limn/blob/main/tools/detect/README.md): Offline detector training toolchain and Go highlight-equivalence scorer.
 
 #### Performance
