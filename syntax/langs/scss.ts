@@ -4,10 +4,9 @@ import {
   lineComment,
   lit,
   stylesheetLang,
-  type SyntaxLang,
 } from "../dsl/index.ts";
 
-const lang: SyntaxLang = stylesheetLang({
+export default stylesheetLang({
   name: "scss",
   aliases: ["sass", "less"],
   group: "web",
@@ -38,5 +37,3 @@ const lang: SyntaxLang = stylesheetLang({
     return strRules;
   },
 });
-
-export default lang;

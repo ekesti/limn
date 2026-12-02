@@ -1,11 +1,9 @@
-import { jsLang, type SyntaxLang } from "../dsl/index.ts";
+import { jsLang } from "../dsl/index.ts";
 
-const lang: SyntaxLang = jsLang({
+export default jsLang({
   name: "js",
   aliases: ["javascript", "mjs", "cjs"],
   extensions: ["js", "mjs", "cjs"],
   typed: false,
   jsx: false,
 });
-
-export default lang;

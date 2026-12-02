@@ -1,9 +1,7 @@
-import { stylesheetLang, type SyntaxLang } from "../dsl/index.ts";
+import { stylesheetLang } from "../dsl/index.ts";
 
-const lang: SyntaxLang = stylesheetLang({
+export default stylesheetLang({
   name: "css",
   group: "web",
   extensions: ["css"],
 });
-
-export default lang;

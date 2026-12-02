@@ -1,10 +1,8 @@
-import { jsLang, type SyntaxLang } from "../dsl/index.ts";
+import { jsLang } from "../dsl/index.ts";
 
-const lang: SyntaxLang = jsLang({
+export default jsLang({
   name: "tsx",
   extensions: ["tsx"],
   typed: true,
   jsx: true,
 });
-
-export default lang;
