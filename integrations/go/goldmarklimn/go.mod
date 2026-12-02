@@ -6,3 +6,5 @@ require (
 	github.com/ekesti/limn v0.5.0
 	github.com/yuin/goldmark v1.7.13
 )
+
+replace github.com/ekesti/limn => ../../..

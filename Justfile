@@ -24,14 +24,6 @@ fmt:
     tombi format --offline Cargo.toml rust/Cargo.toml integrations/rust/*/Cargo.toml rust-toolchain.toml
     treefmt --no-cache devenv.nix
 
-# Run a command inside integrations/go/goldmarklimn linked against the local root module
-_go-int cmd:
-    tmpwork="$(mktemp -d)"; trap 'rm -rf "$tmpwork"' EXIT; \
-      export GOWORK="$tmpwork/go.work"; \
-      go work init "$PWD/integrations/go/goldmarklimn" && \
-      go work edit -replace "github.com/ekesti/limn=$PWD" && \
-      (cd integrations/go/goldmarklimn && {{cmd}})
-
 # Run linters and format checks across all implementations
 lint:
     tsc --noEmit
@@ -41,7 +33,7 @@ lint:
     bun web/serve.ts --build
     go vet ./...
     golangci-lint run ./...
-    just _go-int "go vet ./... && golangci-lint run ./..."
+    cd integrations/go/goldmarklimn && go vet ./... && golangci-lint run ./...
     cargo fmt --check
     cargo clippy --workspace --all-targets -- -D warnings
     cargo clippy -p limn-hl --all-targets --all-features -- -D warnings
@@ -55,7 +47,7 @@ lint:
 # Run Go unit, fixture, and integration tests
 test-go:
     go test -count=1 ./...
-    just _go-int "go test -count=1 ./..."
+    cd integrations/go/goldmarklimn && go test -count=1 ./...
 
 # Run Rust tests across workspace, all features, and minimal features
 test-rust:

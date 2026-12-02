@@ -63,13 +63,8 @@ jobs:
           cache: false
 
       - name: Verify goldmarklimn
+        working-directory: integrations/go/goldmarklimn
         run: |
-          tmpwork="$(mktemp -d)"
-          trap 'rm -rf "$tmpwork"' EXIT
-          export GOWORK="$tmpwork/go.work"
-          go work init "$PWD/integrations/go/goldmarklimn"
-          go work edit -replace "github.com/ekesti/limn=$PWD"
-          cd integrations/go/goldmarklimn
           go vet ./...
           go test -count=1 ./...
 
