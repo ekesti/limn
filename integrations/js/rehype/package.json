@@ -1,12 +1,16 @@
 {
-  "name": "markdown-it-limn",
+  "name": "@limn-hl/rehype",
   "version": "0.4.1",
-  "description": "markdown-it plugin for synchronous syntax highlighting with limn",
+  "description": "Rehype plugin for synchronous syntax highlighting with limn (zero HTML re-parsing)",
+  "keywords": ["limn", "limn-hl", "rehype", "rehype-limn", "syntax-highlighting", "unified", "mdx"],
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ekesti/limn.git",
-    "directory": "integrations/js/markdown-it-limn"
+    "directory": "integrations/js/rehype"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "type": "module",
   "sideEffects": false,
@@ -22,8 +26,7 @@
     "dist"
   ],
   "peerDependencies": {
-    "limn-hl": "workspace:^",
-    "markdown-it": ">=12.0.0"
+    "limn-hl": "workspace:^"
   },
   "scripts": {
     "build:js": "bun build src/index.ts --root src --outdir dist --format esm --no-bundle --target browser",

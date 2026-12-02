@@ -10,7 +10,7 @@ import type { HtmlOptions } from "limn-hl/render";
 /** Language detector compatible with detect and detectIn from "limn-hl/detect". */
 export type DetectFn = (src: string, registry: Registry) => string;
 
-/** Options configuring the rehype-limn plugin. */
+/** Options configuring the @limn-hl/rehype plugin. */
 export interface RehypeLimnOptions extends Omit<HtmlOptions, "wrapper"> {
   /** Grammar registry (e.g. all() from "limn-hl/lang" or a custom Registry). */
   registry: Registry;

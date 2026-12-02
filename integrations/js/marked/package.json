@@ -1,12 +1,16 @@
 {
-  "name": "rehype-limn",
+  "name": "@limn-hl/marked",
   "version": "0.4.1",
-  "description": "Rehype plugin for synchronous syntax highlighting with limn (zero HTML re-parsing)",
+  "description": "marked extension for synchronous syntax highlighting with limn",
+  "keywords": ["limn", "limn-hl", "marked", "marked-limn", "syntax-highlighting", "markdown"],
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ekesti/limn.git",
-    "directory": "integrations/js/rehype-limn"
+    "directory": "integrations/js/marked"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "type": "module",
   "sideEffects": false,
@@ -22,7 +26,8 @@
     "dist"
   ],
   "peerDependencies": {
-    "limn-hl": "workspace:^"
+    "limn-hl": "workspace:^",
+    "marked": ">=13.0.0"
   },
   "scripts": {
     "build:js": "bun build src/index.ts --root src --outdir dist --format esm --no-bundle --target browser",

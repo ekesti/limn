@@ -1,12 +1,16 @@
 {
-  "name": "marked-limn",
+  "name": "@limn-hl/markdown-it",
   "version": "0.4.1",
-  "description": "marked extension for synchronous syntax highlighting with limn",
+  "description": "markdown-it plugin for synchronous syntax highlighting with limn",
+  "keywords": ["limn", "limn-hl", "markdown-it", "markdown-it-limn", "syntax-highlighting", "vitepress"],
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ekesti/limn.git",
-    "directory": "integrations/js/marked-limn"
+    "directory": "integrations/js/markdown-it"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "type": "module",
   "sideEffects": false,
@@ -23,7 +27,7 @@
   ],
   "peerDependencies": {
     "limn-hl": "workspace:^",
-    "marked": ">=13.0.0"
+    "markdown-it": ">=12.0.0"
   },
   "scripts": {
     "build:js": "bun build src/index.ts --root src --outdir dist --format esm --no-bundle --target browser",

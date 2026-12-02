@@ -6,7 +6,7 @@ import { githubDark } from "limn-hl/theme";
 import { Marked } from "marked";
 import markedLimn from "../src/index.js";
 
-describe("marked-limn", () => {
+describe("@limn-hl/marked", () => {
   test("highlights fenced code blocks synchronously", () => {
     const marked = new Marked(
       markedLimn({ registry: all(), theme: githubDark }),

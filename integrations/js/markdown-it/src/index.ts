@@ -4,7 +4,7 @@ import { type HtmlOptions, HtmlRenderer } from "limn-hl/render";
 /** Language detector compatible with detect and detectIn from "limn-hl/detect". */
 export type DetectFn = (src: string, registry: Registry) => string;
 
-/** Options configuring the markdown-it-limn plugin. */
+/** Options configuring the @limn-hl/markdown-it plugin. */
 export interface MarkdownItLimnOptions extends Omit<HtmlOptions, "wrapper"> {
   /** Grammar registry (e.g. all() from "limn-hl/lang" or a custom Registry). */
   registry: Registry;

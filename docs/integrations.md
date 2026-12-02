@@ -6,9 +6,9 @@ Core `limn` packages stay zero-dependency. Official framework adapters live unde
 
 | Ecosystem | Package / Module | Directory | Target Frameworks |
 | --- | --- | --- | --- |
-| JS / TS | `rehype-limn` | [`integrations/js/rehype-limn`](../integrations/js/rehype-limn) | unified, MDX, Next.js, Astro, react-markdown, Fumadocs |
-| JS / TS | `markdown-it-limn` | [`integrations/js/markdown-it-limn`](../integrations/js/markdown-it-limn) | markdown-it, VitePress, Slidev |
-| JS / TS | `marked-limn` | [`integrations/js/marked-limn`](../integrations/js/marked-limn) | marked, streaming chat UIs |
+| JS / TS | `@limn-hl/rehype` | [`integrations/js/rehype`](../integrations/js/rehype) | unified, MDX, Next.js, Astro, react-markdown, Fumadocs |
+| JS / TS | `@limn-hl/markdown-it` | [`integrations/js/markdown-it`](../integrations/js/markdown-it) | markdown-it, VitePress, Slidev |
+| JS / TS | `@limn-hl/marked` | [`integrations/js/marked`](../integrations/js/marked) | marked, streaming chat UIs |
 | Go | `github.com/ekesti/limn/integrations/go/goldmarklimn` | [`integrations/go/goldmarklimn`](../integrations/go/goldmarklimn) | goldmark |
 | Rust | `limn-ratatui` | [`integrations/rust/limn-ratatui`](../integrations/rust/limn-ratatui) | Ratatui TUI apps |
 | Rust | `limn-pulldown-cmark` | [`integrations/rust/limn-pulldown-cmark`](../integrations/rust/limn-pulldown-cmark) | pulldown-cmark |
@@ -17,7 +17,7 @@ Core `limn` packages stay zero-dependency. Official framework adapters live unde
 
 All three JS adapters have zero runtime dependencies and accept `registry` explicitly so bundlers can tree-shake unused languages and omit `limn-hl/detect` unless you pass `detect` or `detectIn`.
 
-### `rehype-limn`
+### `@limn-hl/rehype`
 
 Highlights `<pre><code>` blocks directly inside HAST via `eachToken` with no HTML string serialization or re-parsing.
 
@@ -25,7 +25,7 @@ Highlights `<pre><code>` blocks directly inside HAST via `eachToken` with no HTM
 import { detectIn } from "limn-hl/detect";
 import { all } from "limn-hl/lang";
 import { tokyoNight } from "limn-hl/theme";
-import rehypeLimn from "rehype-limn";
+import rehypeLimn from "@limn-hl/rehype";
 import rehypeStringify from "rehype-stringify";
 import remarkParse from "remark-parse";
 import remarkRehype from "remark-rehype";
@@ -48,7 +48,7 @@ const html = String(
 
 For CSS-class styling instead of inline styles, pass `classes: true` (and optional `classPrefix`) and emit a stylesheet with `css(tokyoNight)` or `cssVars(tokyoNight)` from `limn-hl/render`.
 
-### `markdown-it-limn`
+### `@limn-hl/markdown-it`
 
 Hooks `markdown-it`'s `highlight` callback synchronously without double `<pre>` wrapping.
 
@@ -57,7 +57,7 @@ import { detectIn } from "limn-hl/detect";
 import { all } from "limn-hl/lang";
 import { tokyoNight } from "limn-hl/theme";
 import MarkdownIt from "markdown-it";
-import markdownItLimn from "markdown-it-limn";
+import markdownItLimn from "@limn-hl/markdown-it";
 
 const md = new MarkdownIt().use(markdownItLimn, {
   registry: all(),
@@ -68,7 +68,7 @@ const md = new MarkdownIt().use(markdownItLimn, {
 const html = md.render(markdown);
 ```
 
-### `marked-limn`
+### `@limn-hl/marked`
 
 Synchronous `marked` v13+ extension suited for streaming Markdown rendering. Pass a subset `Registry` to keep browser bundles small.
 
@@ -78,7 +78,7 @@ import { detectIn } from "limn-hl/detect";
 import { bash, py, ts } from "limn-hl/lang";
 import { githubDark } from "limn-hl/theme";
 import { Marked } from "marked";
-import markedLimn from "marked-limn";
+import markedLimn from "@limn-hl/marked";
 
 const marked = new Marked(
   markedLimn({

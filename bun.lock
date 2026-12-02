@@ -17,24 +17,24 @@
         "unified": "^11.0.5",
       },
     },
-    "integrations/js/markdown-it-limn": {
-      "name": "markdown-it-limn",
+    "integrations/js/markdown-it": {
+      "name": "@limn-hl/markdown-it",
       "version": "0.4.1",
       "peerDependencies": {
         "limn-hl": "workspace:^",
         "markdown-it": ">=12.0.0",
       },
     },
-    "integrations/js/marked-limn": {
-      "name": "marked-limn",
+    "integrations/js/marked": {
+      "name": "@limn-hl/marked",
       "version": "0.4.1",
       "peerDependencies": {
         "limn-hl": "workspace:^",
         "marked": ">=13.0.0",
       },
     },
-    "integrations/js/rehype-limn": {
-      "name": "rehype-limn",
+    "integrations/js/rehype": {
+      "name": "@limn-hl/rehype",
       "version": "0.4.1",
       "peerDependencies": {
         "limn-hl": "workspace:^",
@@ -46,6 +46,12 @@
     },
   },
   "packages": {
+    "@limn-hl/markdown-it": ["@limn-hl/markdown-it@workspace:integrations/js/markdown-it"],
+
+    "@limn-hl/marked": ["@limn-hl/marked@workspace:integrations/js/marked"],
+
+    "@limn-hl/rehype": ["@limn-hl/rehype@workspace:integrations/js/rehype"],
+
     "@types/bun": ["@types/bun@1.4.5", "", { "dependencies": { "bun-types": "1.4.5" } }, "sha512-DpgwNI9z0L1S0gtb45QLCWgwCUcMLnsHYMJHQvpNj7erGiCGBvpggltAIeARrtobNMKMuy0UP7i56tKKgwFs/Q=="],
 
     "@types/debug": ["@types/debug@4.1.13", "", { "dependencies": { "@types/ms": "*" } }, "sha512-KSVgmQmzMwPlmtljOomayoR89W4FynCAi3E8PPs7vmDVPe84hT+vGPKkJfThkmXs0x0jAaa9U8uW8bbfyS2fWw=="],
@@ -110,11 +116,7 @@
 
     "markdown-it": ["markdown-it@14.3.3", "", { "dependencies": { "argparse": "^2.0.1", "entities": "^4.5.0", "linkify-it": "^5.0.2", "mdurl": "^2.0.0", "punycode.js": "^2.3.1", "uc.micro": "^2.1.0" }, "bin": { "markdown-it": "bin/markdown-it.mjs" } }, "sha512-L//tDAkjTjJCU6pBUSBTgs3Kg4InVaZuUZog/b6V12UKhcDQ7S78877ibbCanRExwPuYP1CZD7Gd2dxSy1GXRg=="],
 
-    "markdown-it-limn": ["markdown-it-limn@workspace:integrations/js/markdown-it-limn"],
-
     "marked": ["marked@15.0.12", "", { "bin": { "marked": "bin/marked.js" } }, "sha512-8dD6FusOQSrpv9Z1rdNMdlSgQOIP880DHqnohobOmYLElGEqAL/JvxvuxZO16r4HtjTlfPRDC1hbvxC9dPN2nA=="],
-
-    "marked-limn": ["marked-limn@workspace:integrations/js/marked-limn"],
 
     "mdast-util-from-markdown": ["mdast-util-from-markdown@2.1.0", "", { "dependencies": { "@types/mdast": "^4.0.0", "@types/unist": "^3.0.0", "decode-named-character-reference": "^1.0.0", "devlop": "^1.0.0", "mdast-util-to-string": "^4.0.0", "micromark": "^4.0.0", "micromark-util-decode-numeric-character-reference": "^2.0.0", "micromark-util-decode-string": "^2.0.0", "micromark-util-normalize-identifier": "^2.0.0", "micromark-util-symbol": "^2.0.0", "micromark-util-types": "^2.0.0", "unist-util-stringify-position": "^4.0.0" } }, "sha512-KRLgmPaP2H1ul2bpoJkOS+9pAcDAAj9Nu1mqLnh8NLeJG5tlvj42TH80PIGBpROWlRXLk0lDrWNuZCFy/tsB4A=="],
 
@@ -173,8 +175,6 @@
     "property-information": ["property-information@7.2.0", "", {}, "sha512-IAtzIB6sUiWaJYrX9smp3V46pBGbBeLFRGdh25kg1334VcBlD8HzhPeNIWQH9zhGmo2itIe25EHt9dQP7G5hmg=="],
 
     "punycode.js": ["punycode.js@2.3.1", "", {}, "sha512-uxFIHU0YlHYhDQtV4R9J6a52SLx28BCjT+4ieh7IGbgwVJWO+km431c4yRlREUAsAmt/uMjQUyQHNEPf0M39CA=="],
-
-    "rehype-limn": ["rehype-limn@workspace:integrations/js/rehype-limn"],
 
     "rehype-stringify": ["rehype-stringify@10.0.1", "", { "dependencies": { "@types/hast": "^3.0.0", "hast-util-to-html": "^9.0.0", "unified": "^11.0.0" } }, "sha512-k9ecfXHmIPuFVI61B9DeLPN0qFHfawM6RsuX48hoqlaKSF61RskNjSm1lI8PhBEM0MRdLxVVm4WmTqJQccH9mA=="],
 

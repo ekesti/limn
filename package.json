@@ -7,8 +7,8 @@
     "integrations/js/*"
   ],
   "scripts": {
-    "build": "bun run --cwd js build && bun --filter '*-limn' build",
-    "typecheck": "bun run --cwd js typecheck && bun --filter '*-limn' typecheck",
+    "build": "bun run --cwd js build && bun --filter '@limn-hl/*' build",
+    "typecheck": "bun run --cwd js typecheck && bun --filter '@limn-hl/*' typecheck",
     "test": "bun --filter '*' test"
   },
   "devDependencies": {

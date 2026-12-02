@@ -21,7 +21,7 @@ function renderMd(md: string, opts: RehypeLimnOptions): string {
   );
 }
 
-describe("rehype-limn", () => {
+describe("@limn-hl/rehype", () => {
   test("highlights fenced code blocks with inline theme styles", () => {
     const md = "```go\npackage main\nfunc main() { println(\"hi\") }\n```\n";
     const html = renderMd(md, { registry: all(), theme: tokyoNight });

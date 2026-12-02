@@ -4,7 +4,7 @@ import { type HtmlOptions, HtmlRenderer } from "limn-hl/render";
 /** Language detector compatible with detect and detectIn from "limn-hl/detect". */
 export type DetectFn = (src: string, registry: Registry) => string;
 
-/** Options configuring the marked-limn extension. */
+/** Options configuring the @limn-hl/marked extension. */
 export interface MarkedLimnOptions extends Omit<HtmlOptions, "wrapper"> {
   /** Grammar registry (e.g. all() from "limn-hl/lang" or a custom Registry). */
   registry: Registry;

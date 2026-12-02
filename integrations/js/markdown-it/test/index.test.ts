@@ -6,7 +6,7 @@ import { tokyoNight } from "limn-hl/theme";
 import MarkdownIt from "markdown-it";
 import markdownItLimn from "../src/index.js";
 
-describe("markdown-it-limn", () => {
+describe("@limn-hl/markdown-it", () => {
   test("highlights fenced code blocks without double <pre> wrapping", () => {
     const md = new MarkdownIt().use(markdownItLimn, {
       registry: all(),
