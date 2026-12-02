@@ -4,6 +4,7 @@ export interface PatCompileCtx {
   readonly strIdx: (s: string) => number;
   readonly maskIdx: (mask: RangeMask) => number;
   readonly embedIdx: (name: string) => number;
+  readonly modeIdx: (name: string) => number;
   readonly subPatOff: (node: PatNode) => number;
   readonly buf: number[];
 }
@@ -297,6 +298,15 @@ function emitNode(
           getSlot(alloc, node.captureSlots[0]),
           getSlot(alloc, node.captureSlots[1]),
         );
+      } else if (node.selfMode) {
+        buf.push(
+          PatOp.Embed,
+          getSlot(alloc, node.a),
+          getSlot(alloc, node.b),
+          3,
+          ctx.modeIdx(node.selfMode),
+          TOKEN_KIND_ID[node.fallback ?? "plain"],
+        );
       }
       break;
     case "embedBody": {
@@ -316,8 +326,17 @@ function emitNode(
         );
       } else if (node.lookup) {
         buf.push(PatOp.Embed, s0, s1, 1, ctx.strIdx(node.lookup), 0);
+      } else if (node.selfMode) {
+        buf.push(
+          PatOp.Embed,
+          s0,
+          s1,
+          3,
+          ctx.modeIdx(node.selfMode),
+          TOKEN_KIND_ID[node.fallback ?? "plain"],
+        );
       } else {
-        throw new Error("pat.embed() requires direct or lookup target");
+        throw new Error("pat.embed() requires direct, lookup, or selfMode target");
       }
       alloc.tempDepth -= 2;
       break;

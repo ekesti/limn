@@ -1,6 +1,5 @@
 import {
   cs,
-  defineDerivedLang,
   lit,
   nextRune,
   p,
@@ -8,12 +7,11 @@ import {
   regexCodeLang,
   rule,
   sigilIdent,
-  type SyntaxLang,
 } from "../dsl/index.ts";
 
 const RB_CONT = cs.identCont.union("?!");
 
-const rbLang: SyntaxLang = regexCodeLang({
+export default regexCodeLang({
   name: "rb",
   aliases: ["ruby"],
   group: "scripting",
@@ -41,7 +39,7 @@ const rbLang: SyntaxLang = regexCodeLang({
   interpBraces: true,
   afterDot: true,
   dotLeadingNumber: true,
-  rules: (g, { interpExpr }) => {
+  rules: (g, { root, interpExpr }) => {
     const interpStr = g.interpString("interpStr", {
       close: '"',
       multiline: true,
@@ -54,7 +52,8 @@ const rbLang: SyntaxLang = regexCodeLang({
       multiline: true,
       escLits: ["\\'", "\\\\"],
     });
-    g.mode("heredocStr")
+    const heredocStr = g.mode("heredocStr");
+    heredocStr
       .defaultKind("str")
       .onNewline(g.stay())
       .rules(
@@ -63,7 +62,7 @@ const rbLang: SyntaxLang = regexCodeLang({
       );
 
     const delimWord = p.seq(p.char(cs.identStart), p.span(cs.identCont, { max: 31 }));
-    const restOfLine = p.span(cs.not("\n")).embed("rb");
+    const restOfLine = p.span(cs.not("\n")).embedMode(root);
     const rbPercentBody = pairedDelimBody();
 
     return ({ toExpr, toVal, valRetMode }) => [
@@ -122,7 +121,7 @@ const rbLang: SyntaxLang = regexCodeLang({
             delimKind: "kwd",
             restOfLine,
             bodyKind: "plain",
-            bodyEmbed: "rb-heredoc",
+            bodyMode: heredocStr,
           }),
           { trans: toVal },
         ),
@@ -130,16 +129,3 @@ const rbLang: SyntaxLang = regexCodeLang({
     ];
   },
 });
-
-const RB_LANGS: readonly SyntaxLang[] = [
-  rbLang,
-  defineDerivedLang({
-    name: "rb-heredoc",
-    group: "scripting",
-    internal: true,
-    baseLang: "rb",
-    entryMode: "heredocStr",
-  }),
-];
-
-export default RB_LANGS;

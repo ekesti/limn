@@ -384,6 +384,26 @@ pub const Emitter = struct {
         grammar: ?*const Grammar,
         fallback_kind: TokenKind,
     ) void {
+        if (grammar) |g| {
+            self.embedWith(src, start, end_raw, fallback_kind, g, struct {
+                fn run(gr: *const Grammar, sub: []const u8, child: *Emitter) void {
+                    gr.scan(sub, child);
+                }
+            }.run);
+        } else {
+            self.embedWith(src, start, end_raw, fallback_kind, {}, null);
+        }
+    }
+
+    pub fn embedWith(
+        self: *Emitter,
+        src: []const u8,
+        start: usize,
+        end_raw: usize,
+        fallback_kind: TokenKind,
+        ctx: anytype,
+        comptime scan_fn: ?fn (@TypeOf(ctx), []const u8, *Emitter) void,
+    ) void {
         const end = @min(end_raw, src.len);
         if (self.core.stop or start >= end) return;
         const abs_start: u32 = @max(self.base + @as(u32, @intCast(start)), self.core.last_end);
@@ -391,7 +411,7 @@ pub const Emitter = struct {
         if (abs_start >= abs_end) return;
 
         self.core.fillGap(self.host, abs_start);
-        if (grammar) |g| {
+        if (scan_fn) |run| {
             if (self.core.depth < max_embed_depth) {
                 const prev_kind = self.core.default_kind;
                 self.core.default_kind = fallback_kind;
@@ -403,7 +423,7 @@ pub const Emitter = struct {
                     .base = abs_start,
                     .limit = abs_end,
                 };
-                g.scan(src[start..end], &child);
+                run(ctx, src[start..end], &child);
                 self.core.depth -= 1;
                 self.core.fillGap(self.host, abs_end);
                 self.core.default_kind = prev_kind;

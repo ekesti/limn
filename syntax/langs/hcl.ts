@@ -1,12 +1,13 @@
-import { codeLang, cs, defineDerivedLang, lit, p, rule, type SyntaxLang } from "../dsl/index.ts";
+import { codeLang, cs, lit, p, rule } from "../dsl/index.ts";
 
-const hclLang: SyntaxLang = codeLang({
+export default codeLang({
   name: "hcl",
   aliases: ["terraform", "tf"],
   group: "data",
   extensions: ["hcl", "tf"],
   rules: (g, ctx) => {
-    g.mode("heredocStr")
+    const heredocStr = g.mode("heredocStr");
+    heredocStr
       .defaultKind("str")
       .onNewline(g.stay())
       .rules(
@@ -30,7 +31,7 @@ const hclLang: SyntaxLang = codeLang({
           delimKind: "kwd",
           restOfLine: p.span(cs.of(" \t\r")),
           bodyKind: "plain",
-          bodyEmbed: "hcl-heredoc",
+          bodyMode: heredocStr,
         }),
       ),
     );
@@ -45,16 +46,3 @@ const hclLang: SyntaxLang = codeLang({
   comments: { line: ["#", "//"], block: ["/*", "*/"] },
   strings: [{ quote: '"', escape: "backslash", interp: "${", escLits: ["$${", "%%{"] }],
 });
-
-const HCL_LANGS: readonly SyntaxLang[] = [
-  hclLang,
-  defineDerivedLang({
-    name: "hcl-heredoc",
-    group: "data",
-    internal: true,
-    baseLang: "hcl",
-    entryMode: "heredocStr",
-  }),
-];
-
-export default HCL_LANGS;

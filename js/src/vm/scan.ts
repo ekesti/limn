@@ -81,6 +81,10 @@ function applyTransPacked(
 }
 
 export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
+  scanVMMode(src, cm, cm.startMode, e);
+}
+
+export function scanVMMode(src: string, cm: CompiledVM, startMode: number, e: Emitter): void {
   const n = src.length;
   if (n === 0) return;
   const usePool = scanDepth < SCAN_MAX_DEPTH;
@@ -90,7 +94,7 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
   const stack = usePool ? scanStackPool : new Uint8Array(SCAN_STACK_SLOTS);
   const modes = cm.modes;
   let sp = 0;
-  let mode = cm.startMode;
+  let mode = startMode;
   let m = modes[mode]!;
   let i = 0;
   let lineStart = true;

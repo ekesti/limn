@@ -363,7 +363,7 @@ export enum PatOp {
   Mark = 11, // slot(0..15)
   Emit = 12, // slotA, slotB, kind, flags(1=trimRight)
   EmitTable = 13, // slotA, slotB, lookupA, lookupB, tableIdx, fallbackKind, flags(1=trimRight, 2=requireHit)
-  Embed = 14, // slotA, slotB, mode(0=direct,1=lookup,2=captureSlice), arg1, arg2
+  Embed = 14, // slotA, slotB, mode(0=direct,1=lookup,2=captureSlice,3=selfMode), arg1, arg2
   Balanced = 15, // openB, closeB, flags(1=requireClose,2=stopMask,4=hasSkip), stopMaskIdx?, skipGuardMaskIdx?, skipOff(u16)?, innerEndSlot, outerEndSlot
   Until = 16, // closeStrIdx, flags(1=fold,2=afterMask,4=consumeClose), afterMaskIdx?, endSlot
   ScanFenceClose = 17, // capA, capB, maxLead, bodyEndSlot, closeEndSlot
@@ -423,6 +423,7 @@ export type PatNode =
       readonly a: string;
       readonly b: string;
       readonly direct?: string;
+      readonly selfMode?: string;
       readonly fallback?: TokenKey;
       readonly lookup?: string;
       readonly captureSlots?: readonly [string, string];
@@ -431,6 +432,7 @@ export type PatNode =
       readonly p: "embedBody";
       readonly body: PatNode;
       readonly direct?: string;
+      readonly selfMode?: string;
       readonly fallback?: TokenKey;
       readonly lookup?: string;
     }

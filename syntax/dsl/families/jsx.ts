@@ -18,11 +18,11 @@ const JSX_TAG_LOWER = cs.lower.union("_$", cs.nonAscii);
 const JSX_TAG_CONT = cs.identCont.union(".-");
 const JSX_ATTR_SET = cs.identCont.union("-:");
 
-function jsxBraceEmbed(target: string, tr?: Trans): SyntaxRule {
+function jsxBraceEmbed(exprMode: ModeRef, tr?: Trans): SyntaxRule {
   return delimEmbed({
     open: "{",
     close: "}",
-    direct: target,
+    selfMode: exprMode,
     skip: JS_BALANCED_SKIP,
     trans: tr,
   });
@@ -36,7 +36,7 @@ export interface JsxModes {
 
 export function addJsxModes(
   g: GrammarBuilder,
-  langName: string,
+  exprMode: ModeRef,
   typed = false,
   typeName?: ModeRef,
 ): JsxModes {
@@ -99,12 +99,12 @@ export function addJsxModes(
           delimEmbed({
             open: "<",
             close: ">",
-            direct: langName,
+            selfMode: exprMode,
             stop: cs.of("\n;"),
           }),
         ]
       : []),
-    jsxBraceEmbed(langName),
+    jsxBraceEmbed(exprMode),
     ident({
       start: JSX_ATTR_SET,
       cont: JSX_ATTR_SET,
@@ -118,7 +118,7 @@ export function addJsxModes(
     lit("</>", "punct", { trans: g.pop() }),
     lit("</", "punct", { nextIn: JSX_TAG_START, trans: g.to(jsxCloseTag) }),
     lit("<", "punct", { nextIn: JSX_TAG_START, trans: g.push(jsxOpenTag) }),
-    jsxBraceEmbed(langName),
+    jsxBraceEmbed(exprMode),
   );
 
   jsxAttrEq
@@ -132,7 +132,7 @@ export function addJsxModes(
     .rules(
       string('"', { escape: "none", multiline: true, trans: g.to(jsxAttrs) }),
       string("'", { escape: "none", multiline: true, trans: g.to(jsxAttrs) }),
-      jsxBraceEmbed(langName, g.to(jsxAttrs)),
+      jsxBraceEmbed(exprMode, g.to(jsxAttrs)),
     );
 
   return { jsxBody, jsxOpenTag, jsxCloseTag };

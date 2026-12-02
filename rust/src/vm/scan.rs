@@ -43,8 +43,12 @@ fn apply_trans(mode: u8, stack: &mut [u8; 64], sp: &mut usize, tr: VMTrans) -> u
     }
 }
 
-#[allow(clippy::too_many_lines)]
 pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
+    scan_vm_mode(src_str, cm, cm.start_mode, e);
+}
+
+#[allow(clippy::too_many_lines)]
+pub(super) fn scan_vm_mode(src_str: &str, cm: &CompiledVM, start_mode: u8, e: &mut Emitter<'_>) {
     let src = src_str.as_bytes();
     let n = src.len();
     if n == 0 {
@@ -53,7 +57,7 @@ pub(super) fn scan_vm(src_str: &str, cm: &CompiledVM, e: &mut Emitter<'_>) {
     let mut stack = [0u8; 64];
     let mut ps = PatScratch::default();
     let mut sp = 0usize;
-    let mut mode = cm.start_mode;
+    let mut mode = start_mode;
     let mut m = &cm.modes[mode as usize];
     let mut i = 0usize;
     let mut line_start = true;

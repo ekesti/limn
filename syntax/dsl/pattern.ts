@@ -1,5 +1,6 @@
 import type { PatAssertKind, TokenKey } from "../../tools/compiler/ir.ts";
 import { type CharSet, cs } from "./charset.ts";
+import type { ModeTarget } from "./rules.ts";
 import type { WordTable } from "./words.ts";
 
 export type PatInput = Pattern | string;
@@ -7,6 +8,7 @@ export type PatInput = Pattern | string;
 export type BodyAction =
   | { readonly emit: TokenKey; readonly trimRight?: boolean }
   | { readonly embed: string; readonly fallback?: TokenKey }
+  | { readonly embedMode: ModeTarget; readonly fallback?: TokenKey }
   | { readonly embedLookup: string };
 
 export interface SpanOpts {
@@ -76,6 +78,7 @@ export interface HeredocOpts {
   readonly allowTrail?: boolean;
   readonly bodyKind: TokenKey;
   readonly bodyEmbed?: string;
+  readonly bodyMode?: ModeTarget;
   readonly closeKind?: TokenKey;
 }
 
@@ -129,6 +132,7 @@ export type PatternAST =
       readonly k: "embed";
       readonly inner: Pattern;
       readonly direct?: string;
+      readonly selfMode?: ModeTarget;
       readonly fallback?: TokenKey;
       readonly lookup?: string;
     }
@@ -185,6 +189,7 @@ export type PatternAST =
       readonly allowTrail?: boolean;
       readonly bodyKind: TokenKey;
       readonly bodyEmbed?: string;
+      readonly bodyMode?: ModeTarget;
       readonly closeKind: TokenKey;
     }
   | {
@@ -234,6 +239,11 @@ export class Pattern {
   /** Embeds the matched span with direct grammar `lang` (statically linked). */
   embed(lang: string, fallback?: TokenKey): Pattern {
     return new Pattern({ k: "embed", inner: this, direct: lang, fallback });
+  }
+
+  /** Embeds the matched span using a mode in the current grammar. */
+  embedMode(mode: ModeTarget, fallback?: TokenKey): Pattern {
+    return new Pattern({ k: "embed", inner: this, selfMode: mode, fallback });
   }
 
   /** Embeds the matched span with runtime registry lookup `lang`. */
@@ -413,6 +423,7 @@ export const p = {
       allowTrail: opts.allowTrail,
       bodyKind: opts.bodyKind,
       bodyEmbed: opts.bodyEmbed,
+      bodyMode: opts.bodyMode,
       closeKind: opts.closeKind ?? opts.delimKind,
     });
   },

@@ -45,7 +45,7 @@ export interface RegexCodeLangInput extends SyntaxLangMeta {
   readonly valPunct?: readonly string[];
   readonly rules: (
     g: GrammarBuilder,
-    init: { readonly interpExpr?: ModeRef },
+    init: { readonly root: ModeRef; readonly interpExpr?: ModeRef },
   ) => (ctx: RegexCodeContext) => readonly SyntaxRule[];
 }
 
@@ -92,7 +92,7 @@ export function regexCodeLang(spec: RegexCodeLangInput): SyntaxLang {
       const interpNested = spec.interpBraces ? g.mode("interpNested") : undefined;
       const interpNestedVal = spec.interpBraces ? g.mode("interpNestedVal") : undefined;
 
-      const buildExtra = spec.rules(g, { interpExpr });
+      const buildExtra = spec.rules(g, { root, interpExpr });
 
       const buildRules = (
         allowRegex: boolean,

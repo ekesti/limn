@@ -320,4 +320,39 @@ describe("lowerLang + encodeLang integration", () => {
 
     expect(inferFirstMask({ p: "lit", s: "" })).toBe("");
   });
+
+  test("lowers and encodes selfMode embeds without external embeds or dead-mode errors", () => {
+    const lang = defineLang({ name: "self-mode-test", group: "data" }, (g) => {
+      const root = g.mode("root");
+      const heredocBody = g.mode("heredocBody");
+      const subExpr = g.mode("subExpr");
+
+      root.rules(
+        rule(
+          p.heredoc({
+            open: "<<",
+            openKind: "oper",
+            delim: (cap) => cap(p.span(cs.identStart, { min: 1 })),
+            delimKind: "kwd",
+            restOfLine: p.span(cs.not("\n")).embedMode(root),
+            bodyKind: "str",
+            bodyMode: heredocBody,
+          }),
+        ),
+        rule(
+          p.seq(
+            p.lit("${").emit("punct"),
+            p.balanced("{", "}", { body: { embedMode: subExpr }, closeKind: "punct" }),
+          ),
+        ),
+      );
+      heredocBody.defaultKind("str").rules(lit("$", "var"));
+      subExpr.rules(lit("x", "kwd"));
+    });
+
+    const ir = lowerLang(lang);
+    const encoded = encodeLang(ir);
+    expect(encoded.embeds).toEqual([]);
+    expect(encoded.code.length).toBeGreaterThan(0);
+  });
 });

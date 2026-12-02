@@ -36,6 +36,10 @@ func applyTransSlow(mode uint8, stack *[64]uint8, sp *int, tr vmTrans) uint8 {
 }
 
 func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
+	scanVMMode(src, cm, cm.startMode, e)
+}
+
+func scanVMMode(src string, cm *compiledVM, startMode uint8, e *limn.Emitter) {
 	n := len(src)
 	if n == 0 {
 		return
@@ -43,7 +47,7 @@ func scanVM(src string, cm *compiledVM, e *limn.Emitter) {
 	var stack [64]uint8
 	var ps patScratch
 	sp := 0
-	mode := cm.startMode
+	mode := startMode
 	m := &cm.modes[mode]
 	i := 0
 	lineStart := true

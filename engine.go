@@ -154,6 +154,15 @@ func (e *Emitter) Lookup(name string) *Grammar {
 
 // Embed delegates src[start:end] to g with fallbackKind for unmatched gaps or nil/max-depth fallback.
 func (e *Emitter) Embed(src string, start, end int, g *Grammar, fallbackKind TokenKind) {
+	var scan ScanFunc
+	if g != nil {
+		scan = g.scan
+	}
+	e.EmbedFunc(src, start, end, scan, fallbackKind)
+}
+
+// EmbedFunc delegates src[start:end] to scan with fallbackKind for unmatched gaps or nil/max-depth fallback.
+func (e *Emitter) EmbedFunc(src string, start, end int, scan ScanFunc, fallbackKind TokenKind) {
 	s := e.s
 	start = max(start, 0)
 	end = min(end, len(src))
@@ -167,7 +176,7 @@ func (e *Emitter) Embed(src string, start, end int, g *Grammar, fallbackKind Tok
 	}
 
 	s.fillGap(absStart)
-	if g == nil || g.scan == nil || s.depth >= maxEmbedDepth {
+	if scan == nil || s.depth >= maxEmbedDepth {
 		s.pushToken(Token{Start: absStart, End: absEnd, Kind: fallbackKind})
 		s.lastEnd = absEnd
 		return
@@ -179,7 +188,7 @@ func (e *Emitter) Embed(src string, start, end int, g *Grammar, fallbackKind Tok
 	child := &s.frames[s.depth]
 	child.base = absStart
 	child.limit = absEnd
-	g.scan(src[start:end], child)
+	scan(src[start:end], child)
 	s.depth--
 	s.fillGap(absEnd)
 	s.defaultKind = prevKind

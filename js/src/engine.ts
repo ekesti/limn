@@ -308,6 +308,17 @@ export class Emitter {
     grammar: Grammar | undefined,
     fallbackKind: TokenKind,
   ): void {
+    this.embedScan(src, start, end, grammar?.scan, fallbackKind);
+  }
+
+  /** @internal Delegates src.slice(start, end) to scan with fallbackKind for unmatched gaps or fallback. */
+  embedScan(
+    src: string,
+    start: number,
+    end: number,
+    scan: ScanFunc | undefined,
+    fallbackKind: TokenKind,
+  ): void {
     const s = this.s;
     if (s.stop || start >= end) {
       return;
@@ -330,7 +341,7 @@ export class Emitter {
     }
 
     s.fillGap(absStart);
-    if (grammar === undefined || s.depth >= MAX_EMBED_DEPTH) {
+    if (scan === undefined || s.depth >= MAX_EMBED_DEPTH) {
       s.emitRaw(absStart, absEnd, fallbackKind);
       s.lastEnd = absEnd;
       return;
@@ -340,7 +351,7 @@ export class Emitter {
     s.defaultKind = fallbackKind;
     s.depth++;
     const child = new Emitter(s, absStart, absEnd);
-    grammar.scan(src.slice(clampedStart, clampedEnd), child);
+    scan(src.slice(clampedStart, clampedEnd), child);
     s.depth--;
     s.fillGap(absEnd);
     s.defaultKind = prevKind;

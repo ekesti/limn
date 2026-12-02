@@ -9,6 +9,7 @@ import {
   ident,
   lineComment,
   lit,
+  type ModeRef,
   nextRune,
   number,
   p,
@@ -50,9 +51,14 @@ const bashCmdTable = words({
 const bashInTable = words({ kwd: "in" });
 const BASH_OPER_CONT = cs.of("|&><=");
 
+type SubshellTarget =
+  | { readonly selfMode: ModeRef }
+  | { readonly direct: string };
+
 function bashDollarRules(
   makeMode: boolean,
   makeDollarMode: string,
+  subshell: SubshellTarget,
   tr?: Trans,
 ): SyntaxRule[] {
   const rules: SyntaxRule[] = [];
@@ -75,7 +81,7 @@ function bashDollarRules(
       delimEmbed({
         open: "$(",
         close: ")",
-        direct: "bash",
+        ...subshell,
         skip: HASH_BALANCED_SKIP,
         trans: tr,
       }),
@@ -118,6 +124,13 @@ function buildBashSpec(opts: {
       const arithNested = g.mode("arithNested");
       const heredocStr = makeMode ? undefined : g.mode("heredocStr");
       const makeDollar = makeMode ? g.mode("makeDollar") : undefined;
+      const subshell: SubshellTarget = makeMode ? { direct: "bash" } : { selfMode: cmd };
+      const backtickBody = p.repeat(
+        p.choice(
+          p.span(cs.not("`\\"), { min: 1 }),
+          p.seq("\\", p.char(cs.any)),
+        ),
+      );
 
       const cmdWordTrans: SyntaxWordTrans[] = [
         ...BASH_CMD_INTRO.map((w) => ({ word: w, trans: g.to(cmd) })),
@@ -159,25 +172,18 @@ function buildBashSpec(opts: {
           rule(
             p.seq(
               p.lit("`").emit("punct"),
-              p
-                .repeat(
-                  p.choice(
-                    p.span(cs.not("`\\"), { min: 1 }),
-                    p.seq("\\", p.char(cs.any)),
-                  ),
-                )
-                .embed("bash"),
+              makeMode ? backtickBody.embed("bash") : backtickBody.embedMode(cmd),
               p.opt(p.lit("`").emit("punct")),
             ),
             toArg ? { trans: toArg } : undefined,
           ),
-          ...bashDollarRules(makeMode, "makeDollar", toArg),
+          ...bashDollarRules(makeMode, "makeDollar", subshell, toArg),
           ...(makeMode
             ? []
             : ([true, false] as const).flatMap((stripTabs) => {
                 const open = stripTabs ? "<<-" : "<<";
                 const strip = stripTabs ? ("tab" as const) : undefined;
-                const restOfLine = p.span(cs.not("\n")).embed("bash-args");
+                const restOfLine = p.span(cs.not("\n")).embedMode(arg);
                 const delimWord = p.span(cs.not(" \t\n\r'\"\\;|&<>()"), {
                   min: 1,
                   max: 32,
@@ -209,7 +215,7 @@ function buildBashSpec(opts: {
                       delimKind: "kwd",
                       restOfLine,
                       bodyKind: "str",
-                      bodyEmbed: "bash-heredoc",
+                      bodyMode: heredocStr,
                     }),
                     { trans: g.to(cmd) },
                   ),
@@ -232,14 +238,14 @@ function buildBashSpec(opts: {
                 delimEmbed({
                   open: "<(",
                   close: ")",
-                  direct: "bash",
+                  selfMode: cmd,
                   skip: HASH_BALANCED_SKIP,
                   trans: toArg,
                 }),
                 delimEmbed({
                   open: ">(",
                   close: ")",
-                  direct: "bash",
+                  selfMode: cmd,
                   skip: HASH_BALANCED_SKIP,
                   trans: toArg,
                 }),
@@ -351,14 +357,14 @@ function buildBashSpec(opts: {
         .rules(
           lit('"', "str", { trans: g.pop() }),
           nextRune("\\", "esc"),
-          ...bashDollarRules(makeMode, "makeDollar"),
+          ...bashDollarRules(makeMode, "makeDollar", subshell),
         );
 
       if (arith && arithNested) {
         const arithCommon = [
           lit("(", "punct", { trans: g.push(arithNested) }),
           number(),
-          ...bashDollarRules(false, "makeDollar"),
+          ...bashDollarRules(false, "makeDollar", subshell),
           lit(
             [
               "++", "--", "**", "<<=", ">>=", "<<", ">>", "<=", ">=", "==", "!=",
@@ -389,7 +395,7 @@ function buildBashSpec(opts: {
           .onNewline(g.stay())
           .rules(
             nextRune("\\", "esc"),
-            ...bashDollarRules(false, "makeDollar"),
+            ...bashDollarRules(false, "makeDollar", subshell),
           );
       }
 
@@ -398,14 +404,14 @@ function buildBashSpec(opts: {
           .onDefault(g.popReconsume())
           .rules(
             lit("$-", "var", { trans: g.pop() }),
-            ...bashDollarRules(false, "makeDollar", g.pop()),
+            ...bashDollarRules(false, "makeDollar", subshell, g.pop()),
           );
       }
     },
   );
 }
 
-const BASH_LANGS: readonly SyntaxLang[] = [
+export default [
   buildBashSpec({
     name: "bash",
     aliases: ["sh", "shell", "zsh", "fish", "console"],
@@ -419,18 +425,9 @@ const BASH_LANGS: readonly SyntaxLang[] = [
     baseLang: "bash",
     entryMode: "arg",
   }),
-  defineDerivedLang({
-    name: "bash-heredoc",
-    group: "shell",
-    internal: true,
-    baseLang: "bash",
-    entryMode: "heredocStr",
-  }),
   buildBashSpec({
     name: "bash-make",
     internal: true,
     makeMode: true,
   }),
-];
-
-export default BASH_LANGS;
+] satisfies readonly SyntaxLang[];

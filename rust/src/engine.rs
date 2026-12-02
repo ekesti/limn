@@ -396,6 +396,23 @@ impl<'a> Emitter<'a> {
         grammar: Option<&Grammar>,
         fallback_kind: TokenKind,
     ) {
+        self.embed_with(
+            src,
+            start,
+            end,
+            fallback_kind,
+            grammar.map(|g| move |sub: &str, child: &mut Emitter<'_>| g.scan_into(sub, child)),
+        );
+    }
+
+    pub(crate) fn embed_with<F: FnOnce(&str, &mut Emitter<'_>)>(
+        &mut self,
+        src: &str,
+        start: usize,
+        end: usize,
+        fallback_kind: TokenKind,
+        scan: Option<F>,
+    ) {
         let end = end.min(src.len());
         if self.core.stop || start >= end {
             return;
@@ -407,7 +424,7 @@ impl<'a> Emitter<'a> {
         }
 
         self.core.fill_gap(self.ops, abs_start);
-        if let Some(g) = grammar
+        if let Some(f) = scan
             && self.core.depth < MAX_EMBED_DEPTH
         {
             let prev_kind = self.core.default_kind;
@@ -421,7 +438,7 @@ impl<'a> Emitter<'a> {
                     base: abs_start,
                     limit: abs_end,
                 };
-                g.scan_into(&src[start..end], &mut child);
+                f(&src[start..end], &mut child);
             }
             self.core.depth -= 1;
             self.core.fill_gap(self.ops, abs_end);

@@ -3,6 +3,7 @@ import { type CharSet, cs } from "./charset.ts";
 import { BALANCED_QUOTES, p, type Pattern, STRICT_NUM } from "./pattern.ts";
 import {
   ident,
+  type ModeTarget,
   rule,
   type SyntaxRule,
   type SyntaxRuleCommon,
@@ -142,12 +143,14 @@ export function sigilHyphen(prefix: string, opts?: Omit<SigilOpts, "start">): Sy
   return sigil(prefix, { start: cs.identStart, cont: cs.hyphenIdent, ...opts });
 }
 
-/** Matches a balanced delimiter (`{...}`, `$(...)`) whose inner content is tokenized by an embedded grammar. */
+/** Matches a balanced delimiter (`{...}`, `$(...)`) whose inner content is tokenized by an embedded grammar or mode. */
 export function delimEmbed(opts: {
   readonly open: string;
   readonly close: string;
   readonly direct?: string;
+  readonly selfMode?: ModeTarget;
   readonly lookup?: string;
+  readonly fallback?: TokenKey;
   readonly skip?: Pattern;
   readonly stop?: CharSet;
   readonly trans?: Trans;
@@ -159,9 +162,12 @@ export function delimEmbed(opts: {
       p.balanced(openByte, opts.close, {
         skip: opts.skip ?? BALANCED_QUOTES,
         stop: opts.stop,
-        body: opts.direct
-          ? { embed: opts.direct }
-          : { embedLookup: opts.lookup! },
+        body:
+          opts.selfMode !== undefined
+            ? { embedMode: opts.selfMode, fallback: opts.fallback }
+            : opts.direct !== undefined
+              ? { embed: opts.direct, fallback: opts.fallback }
+              : { embedLookup: opts.lookup! },
         closeKind: "punct",
       }),
     ),

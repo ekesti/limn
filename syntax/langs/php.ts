@@ -2,23 +2,22 @@ import {
   bracketAttr,
   codeLang,
   cs,
-  defineDerivedLang,
   lit,
   p,
   rule,
   sigilIdent,
-  type SyntaxLang,
 } from "../dsl/index.ts";
 
 const phpHeredocDelim = p.seq(p.char(cs.identStart), p.span(cs.identCont, { max: 31 }));
 
-const phpLang: SyntaxLang = codeLang({
+export default codeLang({
   name: "php",
   group: "app",
   extensions: ["php"],
   afterDot: false,
   rules: (g, ctx) => {
-    g.mode("heredocStr")
+    const heredocStr = g.mode("heredocStr");
+    heredocStr
       .defaultKind("str")
       .onNewline(g.stay())
       .rules(
@@ -61,7 +60,7 @@ const phpLang: SyntaxLang = codeLang({
           strip: "ws",
           allowTrail: true,
           bodyKind: "plain",
-          bodyEmbed: "php-heredoc",
+          bodyMode: heredocStr,
         }),
       ),
     ];
@@ -89,16 +88,3 @@ const phpLang: SyntaxLang = codeLang({
   ],
   sigils: { prefixes: "$" },
 });
-
-const PHP_LANGS: readonly SyntaxLang[] = [
-  phpLang,
-  defineDerivedLang({
-    name: "php-heredoc",
-    group: "app",
-    internal: true,
-    baseLang: "php",
-    entryMode: "heredocStr",
-  }),
-];
-
-export default PHP_LANGS;

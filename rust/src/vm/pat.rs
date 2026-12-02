@@ -1,3 +1,4 @@
+use super::scan::scan_vm_mode;
 use super::{
     BitMask, CompiledVM, PAT_OP_ANY_UTF8, PAT_OP_ASSERT, PAT_OP_BALANCED, PAT_OP_CHOICE,
     PAT_OP_CLASS, PAT_OP_COMMIT, PAT_OP_EMBED, PAT_OP_EMIT, PAT_OP_EMIT_TABLE, PAT_OP_JUMP,
@@ -188,6 +189,18 @@ pub(super) fn run_pat(
                                     } else {
                                         em.emit(a, b, TokenKind::Plain);
                                     }
+                                }
+                                3 => {
+                                    let target_mode = act.arg1;
+                                    em.embed_with(
+                                        src_str,
+                                        a,
+                                        b,
+                                        token_kind(act.arg2),
+                                        Some(|sub: &str, child: &mut Emitter<'_>| {
+                                            scan_vm_mode(sub, cm, target_mode, child);
+                                        }),
+                                    );
                                 }
                                 _ => {}
                             }

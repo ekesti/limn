@@ -93,6 +93,7 @@ function allocSlot(st: PatLowerState, prefix: string): string {
 }
 
 function lowerBodyAction(
+  ctx: LowerCtx,
   a: string,
   b: string,
   action: BodyAction,
@@ -104,6 +105,15 @@ function lowerBodyAction(
       b,
       kind: action.emit,
       trimRight: action.trimRight,
+    };
+  }
+  if ("embedMode" in action) {
+    return {
+      p: "embed",
+      a,
+      b,
+      selfMode: resolveMode(ctx, action.embedMode),
+      fallback: action.fallback,
     };
   }
   if ("embed" in action) {
@@ -262,6 +272,7 @@ function lowerPatternNode(
         p: "embedBody",
         body: lowerPatternNode(ctx, st, ast.inner),
         direct: ast.direct,
+        selfMode: ast.selfMode !== undefined ? resolveMode(ctx, ast.selfMode) : undefined,
         fallback: ast.fallback,
         lookup: ast.lookup,
       };
@@ -296,7 +307,7 @@ function lowerPatternNode(
           outerEndSlot: outerEnd,
         },
       ];
-      if (ast.body) items.push(lowerBodyAction(bodyStart, innerEnd, ast.body));
+      if (ast.body) items.push(lowerBodyAction(ctx, bodyStart, innerEnd, ast.body));
       if (ast.closeKind) {
         items.push({ p: "emit", a: innerEnd, b: outerEnd, kind: ast.closeKind });
       }
@@ -326,7 +337,7 @@ function lowerPatternNode(
             consumeClose: ast.consumeClose,
             endSlot: end,
           },
-          lowerBodyAction(start, end, ast.body),
+          lowerBodyAction(ctx, start, end, ast.body),
         ],
       };
     }
@@ -484,9 +495,17 @@ function lowerPatternNode(
           bodyEndSlot: bodyEnd,
           closeEndSlot: closeEnd,
         },
-        ast.bodyEmbed
-          ? { p: "embed", a: bodyStart, b: bodyEnd, direct: ast.bodyEmbed, fallback: ast.bodyKind }
-          : { p: "emit", a: bodyStart, b: bodyEnd, kind: ast.bodyKind },
+        ast.bodyMode !== undefined
+          ? {
+              p: "embed",
+              a: bodyStart,
+              b: bodyEnd,
+              selfMode: resolveMode(ctx, ast.bodyMode),
+              fallback: ast.bodyKind,
+            }
+          : ast.bodyEmbed
+            ? { p: "embed", a: bodyStart, b: bodyEnd, direct: ast.bodyEmbed, fallback: ast.bodyKind }
+            : { p: "emit", a: bodyStart, b: bodyEnd, kind: ast.bodyKind },
         { p: "emit", a: bodyEnd, b: closeEnd, kind: ast.closeKind },
       );
       return { p: "seq", items };

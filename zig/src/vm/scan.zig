@@ -73,11 +73,15 @@ inline fn applyTrans(mode: u8, stack: *[64]u8, sp: *usize, tr: VMTrans) u8 {
 }
 
 pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
+    scanVMMode(src, cm, cm.start_mode, e);
+}
+
+pub fn scanVMMode(src: []const u8, cm: *const CompiledVM, start_mode: u8, e: *Emitter) void {
     const n = src.len;
     if (n == 0) return;
     var stack: [64]u8 = undefined;
     var sp: usize = 0;
-    var mode: u8 = cm.start_mode;
+    var mode: u8 = start_mode;
     var m = &cm.modes[mode];
     var i: usize = 0;
     var line_start = true;

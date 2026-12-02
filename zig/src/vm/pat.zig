@@ -1,6 +1,7 @@
 const std = @import("std");
 const cursor = @import("../cursor.zig");
 const fmt = @import("format.zig");
+const scan = @import("scan.zig");
 
 const BitMask = fmt.BitMask;
 const CompiledVM = fmt.CompiledVM;
@@ -162,6 +163,21 @@ pub fn runPat(
                                         } else {
                                             em.emit(a, b, .plain);
                                         }
+                                    },
+                                    3 => {
+                                        const Ctx = struct { vm: *const CompiledVM, start_mode: u8 };
+                                        em.embedWith(
+                                            src,
+                                            a,
+                                            b,
+                                            @fromBackingInt(@intCast(act.arg2)),
+                                            Ctx{ .vm = cm, .start_mode = act.arg1 },
+                                            struct {
+                                                fn run(ctx: Ctx, sub: []const u8, child: *Emitter) void {
+                                                    scan.scanVMMode(sub, ctx.vm, ctx.start_mode, child);
+                                                }
+                                            }.run,
+                                        );
                                     },
                                     else => {},
                                 }

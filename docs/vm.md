@@ -50,7 +50,7 @@ Grammar authors write pure declarative specs using `defineLang` and never manage
 
 - **`CharSet` (`cs`)**: Immutable 256-byte set algebra (`cs.identStart`, `cs.identCont`, `cs.hyphenIdent`, `cs.of(...)`, `cs.not(...)`, `.union()`, `.exclude()`, `.invert()`) compiled directly to canonical sorted inclusive byte-range masks (`RangeMask`).
 - **`WordTable` (`words`)**: Named keyword/type/constant tables passed by reference to `ident()`, `.classify()`, and `p.classifySpan()`, automatically collected and deduplicated during lowering.
-- **Tree-Structured `Pattern` (`p`)**: Fluent semantic decorators (`.emit()`, `.classify()`, `.embed()`, `.embedLookup()`) and explicit-capture structural combinators (`p.delimited`, `p.fenced`, `p.inlineDelim`, `p.heredoc`, `p.balanced`, `p.until`, `p.indentBlock`). Lowering allocates internal mark slots automatically.
+- **Tree-Structured `Pattern` (`p`)**: Fluent semantic decorators (`.emit()`, `.classify()`, `.embed()`, `.embedMode()`, `.embedLookup()`) and explicit-capture structural combinators (`p.delimited`, `p.fenced`, `p.inlineDelim`, `p.heredoc`, `p.balanced`, `p.until`, `p.indentBlock`). Lowering allocates internal mark slots automatically.
 - **Typed `ModeRef` Handles**: `g.mode("name")`, `g.expect("name", ...)`, `g.interpString(...)`, `g.afterDot(...)`, `g.typeExpect(...)` validate every transition target at compile time.
 - **Automatic FIRST-Byte Inference (`tools/compiler/lower/first.ts`)**: Statically computes the trigger mask (`firstMask`) for every `rule(pattern)` and the 1-byte `guardMask` for every `Word` lookahead check, including sound narrowing through `p.look()` and single-byte `p.notLook()`.
 
@@ -80,7 +80,7 @@ Structured constructs (Markdown/Typst fenced code blocks, Markdown inline code s
 
 `Ret`, `Lit`, `LitFold`, `Class`, `Span`, `AnyUtf8`, `Assert`, `Choice`, `Commit`, `Jump`, `Look`, `Mark`, `Emit`, `EmitTable`, `Embed`, `Balanced`, `Until`, `ScanFenceClose`, `ScanDelimClose`, `ScanLineClose`, `ScanIndentBlock`, `SetLimit`, `StdNum`, `ScanEscape`.
 
-All `Class` and `Span` operations use unified 256-bit masks (negation is simply the complemented mask at compile time). Dynamic-delimiter scanners (`ScanFenceClose`, `ScanDelimClose` with optional single-line inline mode, `ScanLineClose`, `ScanIndentBlock`) take explicit mark-slot operands with zero implicit global capture state.
+All `Class` and `Span` operations use unified 256-bit masks (negation is simply the complemented mask at compile time). `Embed` supports four target modes (`0 = direct` statically linked grammar, `1 = lookup` by constant name, `2 = captureSlice` dynamic lookup from captured marks, `3 = selfMode` recursive scan starting at another mode in the current `CompiledVM`). Dynamic-delimiter scanners (`ScanFenceClose`, `ScanDelimClose` with optional single-line inline mode, `ScanLineClose`, `ScanIndentBlock`) take explicit mark-slot operands with zero implicit global capture state.
 
 `runPat` uses fixed mark slots (`[16]`), compact `u32` backtrack frames (`[16]`), and deferred action buffers (`[16]`, stably sorted by span start on `Ret`) so failed branches roll back cleanly with zero heap allocations. In TypeScript, a small reusable scratch-frame pool preserves zero allocations across re-entrant `Embed` calls. Common hot cases are short-circuited in place without recursion or backtracking:
 

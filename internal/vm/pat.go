@@ -152,6 +152,11 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 							} else {
 								e.Emit(a, b, limn.Plain)
 							}
+						case 3:
+							targetMode := act.arg1
+							e.EmbedFunc(src, a, b, func(sub string, child *limn.Emitter) {
+								scanVMMode(sub, cm, targetMode, child)
+							}, limn.TokenKind(act.arg2))
 						}
 					} else if act.kind != limn.Plain {
 						e.Emit(a, b, act.kind)

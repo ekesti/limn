@@ -242,7 +242,7 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
         backslashEscapes: true,
       });
 
-      const jsxModes = jsx ? addJsxModes(g, name, typed, typeName) : undefined;
+      const jsxModes = jsx ? addJsxModes(g, modeOf("expr"), typed, typeName) : undefined;
 
       for (const mi of JS_CODE_MODES) {
         const cur = modeOf(mi.name);

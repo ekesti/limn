@@ -1,6 +1,7 @@
 import { isDigit, scanEscape, scanNumber } from "../cursor.js";
 import type { Emitter } from "../engine.js";
 import { TokenKind } from "../token.js";
+import { scanVMMode } from "./scan.js";
 import {
   type CompiledVM,
   hasMask,
@@ -199,13 +200,22 @@ export function runPat(
                 e.embed(src, a, b, cm.embeds[actArg1![idx]!]!(), actArg2![idx]! as TokenKind);
               } else if (mode === 1) {
                 e.embed(src, a, b, e.lookup(cm.strings[actArg1![idx]!]!), TokenKind.Plain);
-              } else {
+              } else if (mode === 2) {
                 const lang = src.slice(marks[base + actArg1![idx]!]!, marks[base + actArg2![idx]!]!);
                 if (lang.length > 0) {
                   e.embed(src, a, b, e.lookup(lang), TokenKind.Plain);
                 } else {
                   e.emit(a, b, TokenKind.Plain);
                 }
+              } else if (mode === 3) {
+                const targetMode = actArg1![idx]!;
+                e.embedScan(
+                  src,
+                  a,
+                  b,
+                  (sub, child) => scanVMMode(sub, cm, targetMode, child),
+                  actArg2![idx]! as TokenKind,
+                );
               }
             } else {
               const k = actKind![idx]! as TokenKind;

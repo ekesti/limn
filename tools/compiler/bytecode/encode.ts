@@ -71,32 +71,44 @@ interface PoolBuilder {
   readonly ruleCode: number[];
   strIdx(s: string): number;
   maskIdx(m: RangeMask): number;
-  patOff(node: PatNode, embedIdx: (name: string) => number): number;
+  patOff(
+    node: PatNode,
+    embedIdx: (name: string) => number,
+    resolveModeIdx: (name: string) => number,
+  ): number;
 }
 
-function collectDirectEmbeds(node: PatNode, out: string[]): void {
+function collectPatBindings(
+  node: PatNode,
+  direct: string[],
+  selfModes: string[],
+): void {
   switch (node.p) {
     case "seq":
-      for (const item of node.items) collectDirectEmbeds(item, out);
+      for (const item of node.items) collectPatBindings(item, direct, selfModes);
       break;
     case "choice":
-      for (const alt of node.alts) collectDirectEmbeds(alt, out);
+      for (const alt of node.alts) collectPatBindings(alt, direct, selfModes);
       break;
     case "opt":
     case "repeat":
     case "look":
-      collectDirectEmbeds(node.item, out);
+      collectPatBindings(node.item, direct, selfModes);
       break;
     case "token":
     case "embedBody":
-      collectDirectEmbeds(node.body, out);
-      if (node.p === "embedBody" && node.direct) out.push(node.direct);
+      collectPatBindings(node.body, direct, selfModes);
+      if (node.p === "embedBody") {
+        if (node.direct) direct.push(node.direct);
+        if (node.selfMode) selfModes.push(node.selfMode);
+      }
       break;
     case "embed":
-      if (node.direct) out.push(node.direct);
+      if (node.direct) direct.push(node.direct);
+      if (node.selfMode) selfModes.push(node.selfMode);
       break;
     case "balanced":
-      if (node.skip) collectDirectEmbeds(node.skip, out);
+      if (node.skip) collectPatBindings(node.skip, direct, selfModes);
       break;
     default:
       break;
@@ -134,18 +146,26 @@ function createPoolBuilder(id: string, rustCfg?: string): PoolBuilder {
     return idx;
   };
 
-  const patOff = (node: PatNode, embedIdx: (name: string) => number): number => {
+  const patOff = (
+    node: PatNode,
+    embedIdx: (name: string) => number,
+    resolveModeIdx: (name: string) => number,
+  ): number => {
     const directNames: string[] = [];
-    collectDirectEmbeds(node, directNames);
-    const embedSig = directNames.map((n) => `${n}=${embedIdx(n)}`).join(",");
-    const key = embedSig ? `${JSON.stringify(node)}|${embedSig}` : JSON.stringify(node);
+    const selfModeNames: string[] = [];
+    collectPatBindings(node, directNames, selfModeNames);
+    const directSig = directNames.map((n) => `e:${n}=${embedIdx(n)}`).join(",");
+    const selfSig = selfModeNames.map((n) => `m:${n}=${resolveModeIdx(n)}`).join(",");
+    const sig = directSig && selfSig ? `${directSig};${selfSig}` : directSig || selfSig;
+    const key = sig ? `${JSON.stringify(node)}|${sig}` : JSON.stringify(node);
     let off = patMap.get(key);
     if (off === undefined) {
       const patCtx: PatCompileCtx = {
         strIdx,
         maskIdx,
         embedIdx,
-        subPatOff: (sub) => patOff(sub, embedIdx),
+        modeIdx: resolveModeIdx,
+        subPatOff: (sub) => patOff(sub, embedIdx, resolveModeIdx),
         buf: patCode,
       };
       off = compilePat(node, patCtx);
@@ -185,6 +205,7 @@ interface PreparedLang {
   readonly spec: LangSpec;
   readonly poolId: string;
   readonly embeds: readonly string[];
+  readonly modeIdx: ReadonlyMap<string, number>;
   readonly rules: readonly EncodedRuleEntry[];
   readonly compiledModes: readonly CompiledModeIR[];
   readonly oldToNew: ReadonlyMap<number, number>;
@@ -218,12 +239,27 @@ function prepareLang(
     modeIdx.set(m.name, i);
   });
 
+  const checkPatSelfModes = (modeName: string, node: PatNode): void => {
+    const selfModes: string[] = [];
+    collectPatBindings(node, [], selfModes);
+    for (const target of selfModes) {
+      if (!modeIdx.has(target)) {
+        throw new Error(`${lang.name}.${modeName}: unknown selfMode ${JSON.stringify(target)}`);
+      }
+    }
+  };
+
   for (const m of lang.modes) {
     checkTrans(lang.name, modeIdx, m.newlineTrans);
     checkTrans(lang.name, modeIdx, m.defaultTrans);
     for (const r of m.rules) {
       checkTrans(lang.name, modeIdx, r.trans);
-      if (r.op === VMOp.Word) {
+      if (r.op === VMOp.Pat) {
+        checkPatSelfModes(m.name, r.node);
+      } else if (r.op === VMOp.Number && r.suffix) {
+        checkPatSelfModes(m.name, r.suffix.node);
+      } else if (r.op === VMOp.Word) {
+        for (const chk of r.checks ?? []) checkPatSelfModes(m.name, chk.node);
         checkTrans(lang.name, modeIdx, r.kindTrans?.trans);
         if (r.wordTrans?.length) {
           if (r.table === undefined || r.table < 0 || r.table >= lang.tables.length) {
@@ -268,16 +304,21 @@ function prepareLang(
       ...(extraEntryModes ?? []),
     ]);
     const queue = [...reachable];
+    const visitMode = (name: string | undefined) => {
+      if (name && !reachable.has(name)) {
+        reachable.add(name);
+        queue.push(name);
+      }
+    };
     const visit = (t: { readonly mode?: string; readonly retMode?: string } | undefined) => {
       if (!t) return;
-      if (t.mode && !reachable.has(t.mode)) {
-        reachable.add(t.mode);
-        queue.push(t.mode);
-      }
-      if (t.retMode && !reachable.has(t.retMode)) {
-        reachable.add(t.retMode);
-        queue.push(t.retMode);
-      }
+      visitMode(t.mode);
+      visitMode(t.retMode);
+    };
+    const visitPat = (node: PatNode) => {
+      const selfModes: string[] = [];
+      collectPatBindings(node, [], selfModes);
+      for (const target of selfModes) visitMode(target);
     };
     while (queue.length > 0) {
       const m = lang.modes[modeIdx.get(queue.shift()!)!]!;
@@ -285,11 +326,16 @@ function prepareLang(
       visit(m.defaultTrans as { readonly mode?: string; readonly retMode?: string } | undefined);
       for (const r of m.rules) {
         visit(r.trans as { readonly mode?: string; readonly retMode?: string } | undefined);
-        if (r.op === VMOp.Word) {
+        if (r.op === VMOp.Pat) {
+          visitPat(r.node);
+        } else if (r.op === VMOp.Number && r.suffix) {
+          visitPat(r.suffix.node);
+        } else if (r.op === VMOp.Word) {
           visit(r.kindTrans?.trans as { readonly mode?: string; readonly retMode?: string } | undefined);
           for (const wt of r.wordTrans ?? []) {
             visit(wt.trans as { readonly mode?: string; readonly retMode?: string } | undefined);
           }
+          for (const chk of r.checks ?? []) visitPat(chk.node);
         }
       }
     }
@@ -611,9 +657,16 @@ function prepareLang(
     return idx;
   };
 
+  const resolveModeIdx = (name: string): number => {
+    const idx = modeIdx.get(name);
+    if (idx === undefined) {
+      throw new Error(`${lang.name}: unknown selfMode ${JSON.stringify(name)}`);
+    }
+    return idx;
+  };
   const strIdx = pool.strIdx;
   const maskIdx = pool.maskIdx;
-  const patOff = (node: PatNode): number => pool.patOff(node, embedIdx);
+  const patOff = (node: PatNode): number => pool.patOff(node, embedIdx, resolveModeIdx);
 
   const rules: EncodedRuleEntry[] = [];
   for (const r of rulePool) {
@@ -741,6 +794,7 @@ function prepareLang(
     spec: lang,
     poolId: pool.id,
     embeds,
+    modeIdx,
     rules,
     compiledModes,
     oldToNew,
@@ -792,11 +846,19 @@ function finalizePool(
     }
 
     const patOff = (node: PatNode): number =>
-      pool.patOff(node, (name) => {
-        const idx = pl.embeds.indexOf(name);
-        if (idx < 0) throw new Error(`${pl.spec.name}: missing embed ${name}`);
-        return idx;
-      });
+      pool.patOff(
+        node,
+        (name) => {
+          const idx = pl.embeds.indexOf(name);
+          if (idx < 0) throw new Error(`${pl.spec.name}: missing embed ${name}`);
+          return idx;
+        },
+        (name) => {
+          const idx = pl.modeIdx.get(name);
+          if (idx === undefined) throw new Error(`${pl.spec.name}: missing selfMode ${name}`);
+          return idx;
+        },
+      );
 
     const guardEntriesKeys: string[] = [];
     const litGuardsKeys: string[] = [];
