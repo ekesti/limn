@@ -215,7 +215,7 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
           const chain = m.chains[m.guardChain[b]!]!;
           let matched = false;
           for (let ci = 0; ci < chain.length; ci++) {
-            if (execRule(src, i, lineStart, cm.rules[chain[ci]!]!, cm, e)) {
+            if (execRule(src, i, lineStart, chain[ci]!, cm, e)) {
               i = execRes.end;
               lineStart = execRes.end > 0 && src.charCodeAt(execRes.end - 1) === 10;
               if (execRes.tr.op !== TR_STAY) {
@@ -327,7 +327,7 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
           const chain = m.chains[lg.chainIdx]!;
           let matched = false;
           for (let ci = 0; ci < chain.length; ci++) {
-            if (execRule(src, i, lineStart, cm.rules[chain[ci]!]!, cm, e)) {
+            if (execRule(src, i, lineStart, chain[ci]!, cm, e)) {
               if (execRes.end > i) {
                 i = execRes.end;
                 lineStart = src.charCodeAt(execRes.end - 1) === 10;
@@ -386,7 +386,7 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
 
     let matched = false;
     if (act < ACT_CHAIN_BASE) {
-      if (execRule(src, i, lineStart, cm.rules[act - ACT_DIRECT_BASE]!, cm, e)) {
+      if (execRule(src, i, lineStart, act - ACT_DIRECT_BASE, cm, e)) {
         if (execRes.end > i) {
           i = execRes.end;
           lineStart = src.charCodeAt(execRes.end - 1) === 10;
@@ -402,7 +402,7 @@ export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
     } else {
       const chain = m.chains[act - ACT_CHAIN_BASE]!;
       for (let ci = 0; ci < chain.length; ci++) {
-        if (execRule(src, i, lineStart, cm.rules[chain[ci]!]!, cm, e)) {
+        if (execRule(src, i, lineStart, chain[ci]!, cm, e)) {
           if (execRes.end > i) {
             i = execRes.end;
             lineStart = src.charCodeAt(execRes.end - 1) === 10;

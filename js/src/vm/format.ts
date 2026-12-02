@@ -193,7 +193,6 @@ export interface VMWordCheck {
 }
 
 export interface LitRule {
-  readonly op: typeof OP_LIT;
   readonly hdr: number;
   readonly prevMask: Uint8Array;
   readonly trans: VMTrans;
@@ -205,7 +204,6 @@ export interface LitRule {
 }
 
 export interface WordRule {
-  readonly op: typeof OP_WORD;
   readonly hdr: number;
   readonly prevMask: Uint8Array;
   readonly trans: VMTrans;
@@ -222,7 +220,6 @@ export interface WordRule {
 }
 
 export interface NumRule {
-  readonly op: typeof OP_NUMBER;
   readonly hdr: number;
   readonly prevMask: Uint8Array;
   readonly trans: VMTrans;
@@ -232,7 +229,6 @@ export interface NumRule {
 }
 
 export interface QuotedRule {
-  readonly op: typeof OP_QUOTED;
   readonly hdr: number;
   readonly prevMask: Uint8Array;
   readonly trans: VMTrans;
@@ -244,7 +240,6 @@ export interface QuotedRule {
 }
 
 export interface CommentRule {
-  readonly op: typeof OP_COMMENT;
   readonly hdr: number;
   readonly prevMask: Uint8Array;
   readonly trans: VMTrans;
@@ -255,14 +250,11 @@ export interface CommentRule {
 }
 
 export interface PatRule {
-  readonly op: typeof OP_PAT;
   readonly hdr: number;
   readonly prevMask: Uint8Array;
   readonly trans: VMTrans;
   readonly patOff: number;
 }
-
-export type VMRule = LitRule | WordRule | NumRule | QuotedRule | CommentRule | PatRule;
 
 export interface FastSingleLit {
   readonly emit: TokenKind;
@@ -301,7 +293,14 @@ export interface CompiledVM {
   readonly stringsLower: readonly string[];
   readonly masks: readonly Uint8Array[];
   readonly patCode: Uint8Array;
-  readonly rules: readonly VMRule[];
+  readonly ruleOps: Uint8Array;
+  readonly ruleSubs: Uint8Array;
+  readonly lits: readonly LitRule[];
+  readonly words: readonly WordRule[];
+  readonly nums: readonly NumRule[];
+  readonly quoted: readonly QuotedRule[];
+  readonly comments: readonly CommentRule[];
+  readonly pats: readonly PatRule[];
   readonly modes: readonly CompiledMode[];
   readonly embeds: ReadonlyArray<() => Grammar>;
   readonly startMode: number;

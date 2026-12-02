@@ -31,7 +31,6 @@ import {
   OP_WORD,
   skipHSpace,
   TR_STAY,
-  type VMRule,
   type VMWordCheck,
   WC_BEFORE_TABLE,
   WC_ON_FALLBACK,
@@ -168,24 +167,36 @@ export function execWord(
   return true;
 }
 
+function checkRuleHdr(
+  src: string,
+  pos: number,
+  lineStart: boolean,
+  hdr: number,
+  prevMask: Uint8Array,
+): boolean {
+  if (hdr & HDR_AT_LINE_START && !lineStart) return false;
+  if (hdr & HDR_PREV_MASK && pos > 0) {
+    const hit = hasMask(prevMask, src.charCodeAt(pos - 1));
+    if (((hdr & HDR_PREV_INVERT) !== 0) === hit) return false;
+  }
+  return true;
+}
+
 export function execRule(
   src: string,
   pos: number,
   lineStart: boolean,
-  r: VMRule,
+  rIdx: number,
   cm: CompiledVM,
   e: Emitter,
 ): boolean {
   const n = src.length;
-  const hdr = r.hdr;
-  if (hdr & HDR_AT_LINE_START && !lineStart) return false;
-  if (hdr & HDR_PREV_MASK && pos > 0) {
-    const hit = hasMask(r.prevMask, src.charCodeAt(pos - 1));
-    if (((hdr & HDR_PREV_INVERT) !== 0) === hit) return false;
-  }
+  const sub = cm.ruleSubs[rIdx]!;
 
-  switch (r.op) {
+  switch (cm.ruleOps[rIdx]!) {
     case OP_LIT: {
+      const r = cm.lits[sub]!;
+      if (!checkRuleHdr(src, pos, lineStart, r.hdr, r.prevMask)) return false;
       const fold = (r.flags & LF_CASE_INSENSITIVE) !== 0;
       const reqSpace = (r.flags & LF_REQUIRE_SPACE_AFTER) !== 0;
       const hasNext = (r.flags & LF_HAS_NEXT_MASK) !== 0;
@@ -206,10 +217,15 @@ export function execRule(
       return false;
     }
 
-    case OP_WORD:
+    case OP_WORD: {
+      const r = cm.words[sub]!;
+      if (!checkRuleHdr(src, pos, lineStart, r.hdr, r.prevMask)) return false;
       return execWord(src, pos, r, cm, e);
+    }
 
     case OP_NUMBER: {
+      const r = cm.nums[sub]!;
+      if (!checkRuleHdr(src, pos, lineStart, r.hdr, r.prevMask)) return false;
       if (r.flags & NF_DOT_LEADING && (pos + 1 >= n || !isDigit(src.charCodeAt(pos + 1)))) {
         return false;
       }
@@ -224,10 +240,15 @@ export function execRule(
       return true;
     }
 
-    case OP_QUOTED:
+    case OP_QUOTED: {
+      const r = cm.quoted[sub]!;
+      if (!checkRuleHdr(src, pos, lineStart, r.hdr, r.prevMask)) return false;
       return execQuoted(src, pos, r, e);
+    }
 
     case OP_COMMENT: {
+      const r = cm.comments[sub]!;
+      if (!checkRuleHdr(src, pos, lineStart, r.hdr, r.prevMask)) return false;
       if (r.flags & CF_BLOCK) {
         if (!src.startsWith(r.open, pos)) return false;
         let end: number;
@@ -256,6 +277,8 @@ export function execRule(
     }
 
     case OP_PAT: {
+      const r = cm.pats[sub]!;
+      if (!checkRuleHdr(src, pos, lineStart, r.hdr, r.prevMask)) return false;
       const end = runPat(src, pos, n, r.patOff, cm, e);
       if (end < 0) return false;
       execRes.end = end;

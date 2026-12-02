@@ -4,6 +4,7 @@ import { TokenKind } from "../token.js";
 import { WordTable } from "../wordtable.js";
 import {
   CF_BLOCK,
+  type CommentRule,
   type CompiledMode,
   type CompiledPool,
   type CompiledVM,
@@ -13,6 +14,7 @@ import {
   HDR_PREV_MASK,
   HDR_TRANS,
   LF_HAS_NEXT_MASK,
+  type LitRule,
   makeMask,
   MF_HAS_DEFAULT_KIND,
   MF_HAS_DEFAULT_TRANS,
@@ -23,6 +25,7 @@ import {
   MF_HAS_LIT_GUARD,
   MF_HAS_NEWLINE_TRANS,
   NF_HAS_SUFFIX,
+  type NumRule,
   OP_COMMENT,
   OP_LIT,
   OP_NUMBER,
@@ -31,6 +34,7 @@ import {
   OP_SHARED_REF,
   OP_SHARED_REF_TRANS,
   OP_WORD,
+  type PatRule,
   QF_HAS_PREFIX,
   QF_MULTILINE,
   QF_PREFIX_FOLD,
@@ -41,7 +45,6 @@ import {
   TR_PUSH_RET,
   TR_STAY,
   type VMPoolSpec,
-  type VMRule,
   type VMSpec,
   type VMTrans,
   type VMWordCheck,
@@ -124,7 +127,14 @@ function compileVM(spec: VMSpec): CompiledVM {
   const numRules = rd.code[rd.p++]!;
   const numModes = rd.code[rd.p++]!;
 
-  const rules: VMRule[] = [];
+  const ruleOps = new Uint8Array(numRules);
+  const ruleSubs = new Uint8Array(numRules);
+  const litRules: LitRule[] = [];
+  const wordRules: WordRule[] = [];
+  const numRulesArr: NumRule[] = [];
+  const quotedRules: QuotedRule[] = [];
+  const commentRules: CommentRule[] = [];
+  const patRules: PatRule[] = [];
   for (let i = 0; i < numRules; i++) {
     let op = rd.code[rd.p++]!;
     let srcRd = rd;
@@ -141,6 +151,7 @@ function compileVM(spec: VMSpec): CompiledVM {
     const prevMask = hdr & HDR_PREV_MASK ? masks[srcRd.code[srcRd.p++]!]! : EMPTY_MASK;
     if (!hasTransOverride && hdr & HDR_TRANS) trans = readTrans(srcRd);
 
+    ruleOps[i] = op;
     switch (op) {
       case OP_LIT: {
         const emit = srcRd.code[srcRd.p++]! as TokenKind;
@@ -154,7 +165,8 @@ function compileVM(spec: VMSpec): CompiledVM {
           litsLower[j] = stringsLower[sIdx]!;
         }
         const nextMask = flags & LF_HAS_NEXT_MASK ? masks[srcRd.code[srcRd.p++]!]! : EMPTY_MASK;
-        rules.push({ op: OP_LIT, hdr, prevMask, trans, emit, flags, lits, litsLower, nextMask });
+        ruleSubs[i] = litRules.length;
+        litRules.push({ hdr, prevMask, trans, emit, flags, lits, litsLower, nextMask });
         break;
       }
       case OP_WORD: {
@@ -211,8 +223,8 @@ function compileVM(spec: VMSpec): CompiledVM {
             };
           }
         }
-        rules.push({
-          op: OP_WORD,
+        ruleSubs[i] = wordRules.length;
+        wordRules.push({
           hdr,
           prevMask,
           trans,
@@ -237,7 +249,8 @@ function compileVM(spec: VMSpec): CompiledVM {
           suffixMask = masks[srcRd.code[srcRd.p++]!]!;
           suffixPat = srcRd.code[srcRd.p++]! | (srcRd.code[srcRd.p++]! << 8);
         }
-        rules.push({ op: OP_NUMBER, hdr, prevMask, trans, flags, suffixMask, suffixPat });
+        ruleSubs[i] = numRulesArr.length;
+        numRulesArr.push({ hdr, prevMask, trans, flags, suffixMask, suffixPat });
         break;
       }
       case OP_QUOTED: {
@@ -250,7 +263,8 @@ function compileVM(spec: VMSpec): CompiledVM {
           prefix = (flags & QF_PREFIX_FOLD ? stringsLower[sIdx] : strings[sIdx])!;
         }
         const stopMask = quoteStopMask(quoteByte, (flags & QF_MULTILINE) !== 0);
-        rules.push({ op: OP_QUOTED, hdr, prevMask, trans, quoteByte, emit, flags, stopMask, prefix });
+        ruleSubs[i] = quotedRules.length;
+        quotedRules.push({ hdr, prevMask, trans, quoteByte, emit, flags, stopMask, prefix });
         break;
       }
       case OP_COMMENT: {
@@ -266,12 +280,14 @@ function compileVM(spec: VMSpec): CompiledVM {
           lits = new Array<string>(cnt);
           for (let j = 0; j < cnt; j++) lits[j] = strings[srcRd.code[srcRd.p++]!]!;
         }
-        rules.push({ op: OP_COMMENT, hdr, prevMask, trans, flags, open, closeStr, lits });
+        ruleSubs[i] = commentRules.length;
+        commentRules.push({ hdr, prevMask, trans, flags, open, closeStr, lits });
         break;
       }
       case OP_PAT: {
         const patOff = srcRd.code[srcRd.p++]! | (srcRd.code[srcRd.p++]! << 8);
-        rules.push({ op: OP_PAT, hdr, prevMask, trans, patOff });
+        ruleSubs[i] = patRules.length;
+        patRules.push({ hdr, prevMask, trans, patOff });
         break;
       }
     }
@@ -289,7 +305,7 @@ function compileVM(spec: VMSpec): CompiledVM {
 
     let fastIdent: WordRule | undefined;
     if (mflags & MF_HAS_FAST_IDENT) {
-      fastIdent = rules[rd.code[rd.p++]!]! as WordRule;
+      fastIdent = wordRules[ruleSubs[rd.code[rd.p++]!]!]!;
     }
 
     let identGuardMask: Uint8Array = EMPTY_MASK;
@@ -336,7 +352,7 @@ function compileVM(spec: VMSpec): CompiledVM {
     if (mflags & MF_HAS_FAST_QUOTED) {
       const cnt = rd.code[rd.p++]!;
       for (let j = 0; j < cnt; j++) {
-        const qr = rules[rd.code[rd.p++]!]! as QuotedRule;
+        const qr = quotedRules[ruleSubs[rd.code[rd.p++]!]!]!;
         if (j === 0) fastQuoted0 = qr;
         else fastQuoted1 = qr;
       }
@@ -429,7 +445,14 @@ function compileVM(spec: VMSpec): CompiledVM {
     stringsLower,
     masks,
     patCode,
-    rules,
+    ruleOps,
+    ruleSubs,
+    lits: litRules,
+    words: wordRules,
+    nums: numRulesArr,
+    quoted: quotedRules,
+    comments: commentRules,
+    pats: patRules,
     modes,
     embeds: spec.embeds ?? [],
     startMode: spec.startMode ?? 0,
