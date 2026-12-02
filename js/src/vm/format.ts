@@ -2,31 +2,6 @@ import type { Grammar } from "../engine.js";
 import { TokenKind } from "../token.js";
 import type { WordTable } from "../wordtable.js";
 
-/** Lazily initializes and caches a Grammar singleton. */
-export function onceGrammar(build: () => Grammar): () => Grammar {
-  let cached: Grammar | undefined;
-  return () => {
-    if (cached === undefined) {
-      cached = build();
-    }
-    return cached;
-  };
-}
-
-/** Word table specification embedded in a compiled VM language spec. */
-export interface VMWordTableSpec {
-  readonly foldCase?: boolean;
-  readonly groups: ReadonlyArray<{ readonly kind: number; readonly words: string }>;
-}
-
-/** Group-shared precompiled pool specification. */
-export interface VMPoolSpec {
-  readonly strings?: readonly string[];
-  readonly masks?: readonly string[];
-  readonly patCode?: string;
-  readonly ruleCode?: string;
-}
-
 /** Decoded group-shared pool cached once per language group. */
 export interface CompiledPool {
   readonly strings: readonly string[];
@@ -34,17 +9,6 @@ export interface CompiledPool {
   readonly masks: readonly Uint8Array[];
   readonly patCode: Uint8Array;
   readonly ruleCode: Uint8Array;
-}
-
-/** Precompiled bytecode and pool specification for a VM-driven language grammar. */
-export interface VMSpec {
-  readonly name: string;
-  readonly aliases?: readonly string[];
-  readonly startMode?: number;
-  readonly pool: () => CompiledPool;
-  readonly tables?: readonly VMWordTableSpec[];
-  readonly embeds?: ReadonlyArray<() => Grammar>;
-  readonly code: string;
 }
 
 export const OP_LIT = 0;

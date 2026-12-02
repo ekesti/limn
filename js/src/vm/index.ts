@@ -1,2 +1,1 @@
-export { buildVMGrammar, oncePool } from "./compile.js";
-export { onceGrammar, type VMPoolSpec, type VMSpec, type VMWordTableSpec } from "./format.js";
+export { defineVMGrammar, oncePool } from "./compile.js";

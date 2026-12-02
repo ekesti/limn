@@ -1,4 +1,4 @@
-import { TOKEN_KIND_ID } from "../ir.ts";
+import { TOKEN_KIND_ID, type WordTableDef } from "../ir.ts";
 import {
   DETECT_BIAS,
   DETECT_ENTRIES,
@@ -76,6 +76,13 @@ function renderTSThemes(): string {
   return lines.join("\n") + "\n";
 }
 
+function encodeWordTable(tbl: WordTableDef): string {
+  const body = tbl.groups
+    .map(([k, w]) => `${TOKEN_KIND_ID[k]} ${w}`)
+    .join("\n");
+  return tbl.foldCase ? `!${body}` : body;
+}
+
 function renderTSGrammars(bundle: EncodedBundle): string {
   const { pools, langs: encodedLangs } = bundle;
   const referencedBases = new Set(
@@ -85,9 +92,7 @@ function renderTSGrammars(bundle: EncodedBundle): string {
     HEADER,
     "",
     'import type { Grammar } from "../engine.js";',
-    referencedBases.size > 0
-      ? 'import { buildVMGrammar, onceGrammar, oncePool, type VMSpec } from "../vm/index.js";'
-      : 'import { buildVMGrammar, onceGrammar, oncePool } from "../vm/index.js";',
+    'import { defineVMGrammar as G, oncePool as P } from "../vm/index.js";',
   ];
 
   // Share repeated masks and strings across group pools as pure module constants (tree-shakeable).
@@ -122,85 +127,106 @@ function renderTSGrammars(bundle: EncodedBundle): string {
 
   for (const pool of pools) {
     const id = `pool${pascalCase(pool.id)}`;
-    lines.push(
-      "",
-      `const ${id} = /*@__PURE__*/ oncePool({`,
-      `  strings: [${pool.strings.map((s) => strIds.get(s) ?? JSON.stringify(s)).join(", ")}],`,
-      `  masks: [${pool.masks.map((m) => maskIds.get(m) ?? escapeByteStr(m)).join(", ")}],`,
-      ...(pool.patCode.length
-        ? [`  patCode: ${JSON.stringify(Buffer.from(pool.patCode).toString("base64"))},`]
-        : []),
-      ...(pool.ruleCode.length
-        ? [`  ruleCode: ${JSON.stringify(Buffer.from(pool.ruleCode).toString("base64"))},`]
-        : []),
-      "});",
-    );
+    const args = [
+      `[${pool.strings.map((s) => strIds.get(s) ?? JSON.stringify(s)).join(",")}]`,
+      `[${pool.masks.map((m) => maskIds.get(m) ?? escapeByteStr(m)).join(",")}]`,
+    ];
+    const patB64 = pool.patCode.length
+      ? JSON.stringify(Buffer.from(pool.patCode).toString("base64"))
+      : undefined;
+    const ruleB64 = pool.ruleCode.length
+      ? JSON.stringify(Buffer.from(pool.ruleCode).toString("base64"))
+      : undefined;
+    if (ruleB64 !== undefined) {
+      args.push(patB64 ?? '""', ruleB64);
+    } else if (patB64 !== undefined) {
+      args.push(patB64);
+    }
+    lines.push("", `const ${id} = /*@__PURE__*/ P(${args.join(",")});`);
   }
+
+  const baseInfo = new Map<
+    string,
+    {
+      readonly poolVar: string;
+      readonly codeVar: string;
+      readonly tablesVar?: string;
+      readonly embedsVar?: string;
+    }
+  >();
 
   for (const enc of encodedLangs) {
     const { spec, poolId, baseLang, startMode, embeds, code } = enc;
     const fnName = camelCase(spec.name);
     const vis = spec.internal ? "const" : "export const";
     if (baseLang) {
-      const baseFn = `${camelCase(baseLang)}Spec`;
+      const info = baseInfo.get(baseLang)!;
+      const args: string[] = [
+        JSON.stringify(spec.name),
+        info.poolVar,
+        info.codeVar,
+        info.tablesVar ?? "undefined",
+        "undefined",
+        info.embedsVar ?? "undefined",
+        String(startMode),
+      ];
       lines.push(
-        "",
         ...(spec.internal ? [] : [`/** Returns the ${spec.name} grammar. */`]),
-        `${vis} ${fnName}: () => Grammar = /*@__PURE__*/ onceGrammar(() => buildVMGrammar({ ...${baseFn}(), name: ${JSON.stringify(spec.name)}, startMode: ${startMode} }));`,
+        `${vis} ${fnName}: () => Grammar = /*@__PURE__*/ G(${args.join(",")});`,
       );
       continue;
     }
-    const isBase = referencedBases.has(spec.name);
-    const specLines: string[] = [
-      `  name: ${JSON.stringify(spec.name)},`,
-    ];
-    if (spec.aliases?.length) {
-      specLines.push(
-        `  aliases: [${spec.aliases.map((a) => JSON.stringify(a)).join(", ")}],`,
-      );
-    }
-    specLines.push(`  pool: pool${pascalCase(poolId)},`);
-    if (spec.tables.length) {
-      const tbls = spec.tables
-        .map((tbl) => {
-          const g = tbl.groups
-            .map(
-              ([k, w]) =>
-                `{ kind: ${TOKEN_KIND_ID[k]}, words: ${JSON.stringify(w)} }`,
-            )
-            .join(", ");
-          return `{ foldCase: ${!!tbl.foldCase}, groups: [${g}] }`;
-        })
-        .join(", ");
-      specLines.push(`  tables: [${tbls}],`);
-    }
-    if (embeds.length) {
-      specLines.push(`  embeds: [${embeds.map((n) => camelCase(n)).join(", ")}],`);
-    }
-    specLines.push(
-      `  code: ${JSON.stringify(Buffer.from(code).toString("base64"))},`,
-    );
 
-    if (isBase) {
+    const poolVar = `pool${pascalCase(poolId)}`;
+    const codeLit = JSON.stringify(Buffer.from(code).toString("base64"));
+    const tablesLit =
+      spec.tables.length === 0
+        ? undefined
+        : spec.tables.length === 1
+          ? JSON.stringify(encodeWordTable(spec.tables[0]!))
+          : `[${spec.tables.map((t) => JSON.stringify(encodeWordTable(t))).join(",")}]`;
+    const aliasesLit = spec.aliases?.length
+      ? JSON.stringify(spec.aliases.join(" "))
+      : undefined;
+    const embedsLit = embeds.length
+      ? `() => [${embeds.map((n) => camelCase(n)).join(",")}]`
+      : undefined;
+
+    if (referencedBases.has(spec.name)) {
+      const codeVar = `${fnName}Code`;
+      const tablesVar = tablesLit !== undefined ? `${fnName}Tables` : undefined;
+      const embedsVar = embedsLit !== undefined ? `${fnName}Embeds` : undefined;
+      baseInfo.set(spec.name, { poolVar, codeVar, tablesVar, embedsVar });
+      lines.push("", `const ${codeVar} = ${codeLit};`);
+      if (tablesVar) lines.push(`const ${tablesVar} = ${tablesLit};`);
+      if (embedsVar) lines.push(`const ${embedsVar} = ${embedsLit};`);
+      const callArgs = [JSON.stringify(spec.name), poolVar, codeVar];
+      if (embedsVar) {
+        callArgs.push(tablesVar ?? "undefined", aliasesLit ?? "undefined", embedsVar);
+      } else if (aliasesLit !== undefined) {
+        callArgs.push(tablesVar ?? "undefined", aliasesLit);
+      } else if (tablesVar) {
+        callArgs.push(tablesVar);
+      }
       lines.push(
-        "",
-        `function ${fnName}Spec(): VMSpec {`,
-        "  return {",
-        ...specLines.map((l) => `  ${l}`),
-        "  };",
-        "}",
         ...(spec.internal ? [] : [`/** Returns the ${spec.name} grammar. */`]),
-        `${vis} ${fnName}: () => Grammar = /*@__PURE__*/ onceGrammar(() => buildVMGrammar(${fnName}Spec()));`,
+        `${vis} ${fnName}: () => Grammar = /*@__PURE__*/ G(${callArgs.join(",")});`,
       );
-    } else {
-      lines.push(
-        "",
-        ...(spec.internal ? [] : [`/** Returns the ${spec.name} grammar. */`]),
-        `${vis} ${fnName}: () => Grammar = /*@__PURE__*/ onceGrammar(() => buildVMGrammar({`,
-        ...specLines,
-        "}));",
-      );
+      continue;
     }
+
+    const args: string[] = [JSON.stringify(spec.name), poolVar, codeLit];
+    if (embedsLit !== undefined) {
+      args.push(tablesLit ?? "undefined", aliasesLit ?? "undefined", embedsLit);
+    } else if (aliasesLit !== undefined) {
+      args.push(tablesLit ?? "undefined", aliasesLit);
+    } else if (tablesLit !== undefined) {
+      args.push(tablesLit);
+    }
+    lines.push(
+      ...(spec.internal ? [] : [`/** Returns the ${spec.name} grammar. */`]),
+      `${vis} ${fnName}: () => Grammar = /*@__PURE__*/ G(${args.join(",")});`,
+    );
   }
 
   return lines.join("\n") + "\n";

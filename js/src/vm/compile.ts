@@ -44,8 +44,6 @@ import {
   TR_PUSH,
   TR_PUSH_RET,
   TR_STAY,
-  type VMPoolSpec,
-  type VMSpec,
   type VMTrans,
   type VMWordCheck,
   type VMWordTrans,
@@ -89,38 +87,65 @@ function readWordTrans(rd: Reader, strs: readonly string[]): VMWordTrans[] {
 }
 
 /** Lazily decodes and caches a group-shared pool singleton. */
-export function oncePool(spec: VMPoolSpec): () => CompiledPool {
+export function oncePool(
+  strings: readonly string[],
+  masks: readonly string[],
+  patCode?: string,
+  ruleCode?: string,
+): () => CompiledPool {
   let cached: CompiledPool | undefined;
   return () => {
     if (cached === undefined) {
-      const strings = spec.strings ?? [];
       cached = {
         strings,
         stringsLower: strings.map((s) => s.toLowerCase()),
-        masks: (spec.masks ?? []).map(makeMask),
-        patCode: spec.patCode ? decodeBase64(spec.patCode) : EMPTY_MASK,
-        ruleCode: spec.ruleCode ? decodeBase64(spec.ruleCode) : EMPTY_MASK,
+        masks: masks.map(makeMask),
+        patCode: patCode ? decodeBase64(patCode) : EMPTY_MASK,
+        ruleCode: ruleCode ? decodeBase64(ruleCode) : EMPTY_MASK,
       };
     }
     return cached;
   };
 }
 
-function compileVM(spec: VMSpec): CompiledVM {
-  const tables: WordTable[] = (spec.tables ?? []).map(
-    (ts) =>
-      new WordTable(
-        !!ts.foldCase,
-        ...ts.groups.map((g) => ({ kind: g.kind as TokenKind, words: g.words })),
-      ),
-  );
-  const pool = spec.pool();
+function parseWordTable(raw: string): { readonly table: WordTable; readonly foldCase: boolean } {
+  const foldCase = raw.charCodeAt(0) === 33;
+  const body = foldCase ? raw.slice(1) : raw;
+  const parts = body.split("\n");
+  const groups: Array<{ kind: TokenKind; words: string }> = [];
+  for (let i = 0; i < parts.length; i++) {
+    const line = parts[i]!;
+    const sp = line.indexOf(" ");
+    if (sp > 0) {
+      groups.push({ kind: Number(line.slice(0, sp)) as TokenKind, words: line.slice(sp + 1) });
+    }
+  }
+  return { table: new WordTable(foldCase, ...groups), foldCase };
+}
+
+function compileVM(
+  poolFn: () => CompiledPool,
+  codeStr: string,
+  rawTables?: string | readonly string[],
+  embedsFn?: () => ReadonlyArray<() => Grammar>,
+  startMode = 0,
+): CompiledVM {
+  const tableList =
+    rawTables === undefined ? [] : typeof rawTables === "string" ? [rawTables] : rawTables;
+  const tables: WordTable[] = new Array(tableList.length);
+  const tableFolds: boolean[] = new Array(tableList.length);
+  for (let i = 0; i < tableList.length; i++) {
+    const parsed = parseWordTable(tableList[i]!);
+    tables[i] = parsed.table;
+    tableFolds[i] = parsed.foldCase;
+  }
+  const pool = poolFn();
   const strings = pool.strings;
   const stringsLower = pool.stringsLower;
   const masks = pool.masks;
   const patCode = pool.patCode;
   const rd: Reader = {
-    code: decodeBase64(spec.code),
+    code: decodeBase64(codeStr),
     p: 0,
   };
 
@@ -174,7 +199,7 @@ function compileVM(spec: VMSpec): CompiledVM {
         const contMask = masks[srcRd.code[srcRd.p++]!]!;
         const tIdx = srcRd.code[srcRd.p++]!;
         const tableIdx = tIdx === 0xff ? -1 : tIdx;
-        const wordTransFold = tableIdx >= 0 && !!spec.tables?.[tableIdx]?.foldCase;
+        const wordTransFold = tableIdx >= 0 && !!tableFolds[tableIdx];
         const fallbackKind: TokenKind =
           flags & WF_HAS_FALLBACK ? (srcRd.code[srcRd.p++]! as TokenKind) : TokenKind.Plain;
         let wtFirstMask: Uint8Array = EMPTY_MASK;
@@ -454,17 +479,28 @@ function compileVM(spec: VMSpec): CompiledVM {
     comments: commentRules,
     pats: patRules,
     modes,
-    embeds: spec.embeds ?? [],
-    startMode: spec.startMode ?? 0,
+    embeds: embedsFn ? embedsFn() : [],
+    startMode,
   };
 }
 
-/** Decodes a precompiled VMSpec into a reusable Grammar. */
-export function buildVMGrammar(spec: VMSpec): Grammar {
-  const cm = compileVM(spec);
-  return new Grammar(
-    spec.name,
-    (src, e) => scanVM(src, cm, e),
-    ...(spec.aliases ?? []),
-  );
+/** Declares a lazily decoded VM-backed Grammar singleton with compact positional arguments. */
+export function defineVMGrammar(
+  name: string,
+  pool: () => CompiledPool,
+  code: string,
+  tables?: string | readonly string[],
+  aliases?: string,
+  embeds?: () => ReadonlyArray<() => Grammar>,
+  startMode?: number,
+): () => Grammar {
+  let cached: Grammar | undefined;
+  return () => {
+    if (cached === undefined) {
+      const cm = compileVM(pool, code, tables, embeds, startMode);
+      const aliasList = aliases ? aliases.split(" ") : [];
+      cached = new Grammar(name, (src, e) => scanVM(src, cm, e), ...aliasList);
+    }
+    return cached;
+  };
 }
