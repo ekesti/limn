@@ -2,19 +2,19 @@
   {
     "name": "go-tabs",
     "src": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"hi\")\n\tfor i := 0; i < 3; i++ {\n\t\t_ = i\n\t}\n}\n",
-    "hits": 32,
+    "hits": 31,
     "top": [
       {
         "lang": "go",
-        "score": 424
+        "score": 463
       },
       {
         "lang": "scala",
-        "score": 21
+        "score": 121
       },
       {
         "lang": "swift",
-        "score": -73
+        "score": -17
       }
     ]
   },
@@ -25,15 +25,15 @@
     "top": [
       {
         "lang": "json",
-        "score": 125
+        "score": 142
       },
       {
         "lang": "julia",
-        "score": 53
+        "score": 69
       },
       {
-        "lang": "asm",
-        "score": 31
+        "lang": "js",
+        "score": 32
       }
     ]
   },
@@ -44,34 +44,34 @@
     "top": [
       {
         "lang": "json",
-        "score": 139
+        "score": 157
       },
       {
         "lang": "js",
-        "score": 41
+        "score": 54
       },
       {
         "lang": "ts",
-        "score": 40
+        "score": 41
       }
     ]
   },
   {
     "name": "md-frontmatter-utf8",
     "src": "---\ntitle: Hello World\nauthor: Ray\n---\n# Heading\n\nSome prose with, punctuation. And 中文字符测试内容!\n",
-    "hits": 22,
+    "hits": 21,
     "top": [
       {
         "lang": "md",
-        "score": 240
+        "score": 293
+      },
+      {
+        "lang": "yaml",
+        "score": 105
       },
       {
         "lang": "http",
-        "score": 94
-      },
-      {
-        "lang": "mermaid",
-        "score": 42
+        "score": 101
       }
     ]
   },
@@ -82,15 +82,15 @@
     "top": [
       {
         "lang": "diff",
-        "score": 635
-      },
-      {
-        "lang": "plain",
-        "score": 139
+        "score": 679
       },
       {
         "lang": "fortran",
-        "score": 138
+        "score": 180
+      },
+      {
+        "lang": "matlab",
+        "score": 177
       }
     ]
   },
@@ -101,34 +101,34 @@
     "top": [
       {
         "lang": "toml",
-        "score": 243
+        "score": 270
       },
       {
         "lang": "ini",
-        "score": 129
+        "score": 159
       },
       {
         "lang": "rb",
-        "score": 57
+        "score": 62
       }
     ]
   },
   {
     "name": "log-ts-quad",
     "src": "2026-12-01 10:00:01 INFO 10.0.0.1 GET /ok\n2026-12-01 10:00:02 WARN 10.0.0.2 POST /x\n2026-12-01 10:00:03 ERROR 10.0.0.3 timeout\n",
-    "hits": 18,
+    "hits": 17,
     "top": [
       {
         "lang": "log",
-        "score": 370
-      },
-      {
-        "lang": "perl",
-        "score": 50
+        "score": 440
       },
       {
         "lang": "fortran",
-        "score": 43
+        "score": 64
+      },
+      {
+        "lang": "perl",
+        "score": 65
       }
     ]
   },
@@ -139,15 +139,15 @@
     "top": [
       {
         "lang": "tsx",
-        "score": 342
+        "score": 369
       },
       {
         "lang": "jsx",
-        "score": 277
+        "score": 341
       },
       {
         "lang": "ts",
-        "score": 241
+        "score": 305
       }
     ]
   },
@@ -158,15 +158,15 @@
     "top": [
       {
         "lang": "plain",
-        "score": 148
+        "score": 157
       },
       {
         "lang": "md",
-        "score": 88
+        "score": 101
       },
       {
-        "lang": "haskell",
-        "score": 51
+        "lang": "py",
+        "score": 60
       }
     ]
   },
@@ -177,15 +177,15 @@
     "top": [
       {
         "lang": "c",
-        "score": 197
+        "score": 216
       },
       {
         "lang": "cpp",
-        "score": 168
+        "score": 194
       },
       {
         "lang": "glsl",
-        "score": 108
+        "score": 130
       }
     ]
   },
@@ -196,34 +196,34 @@
     "top": [
       {
         "lang": "sql",
-        "score": 276
+        "score": 292
+      },
+      {
+        "lang": "sparql",
+        "score": 88
       },
       {
         "lang": "c",
-        "score": 56
-      },
-      {
-        "lang": "perl",
-        "score": 52
+        "score": 60
       }
     ]
   },
   {
     "name": "rust-sigils",
     "src": "#[derive(Debug)]\npub fn run_all() -> Result<(), String> {\n    let items = vec![1, 2, 3];\n    println!(\"{:?}\", items);\n    Ok(())\n}\n",
-    "hits": 44,
+    "hits": 42,
     "top": [
       {
         "lang": "rs",
-        "score": 725
-      },
-      {
-        "lang": "diff",
-        "score": 202
+        "score": 792
       },
       {
         "lang": "gleam",
-        "score": 122
+        "score": 265
+      },
+      {
+        "lang": "diff",
+        "score": 223
       }
     ]
   }

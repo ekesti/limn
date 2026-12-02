@@ -582,7 +582,7 @@ def train_tiers(
         f"mF1={m_full['macro_f1']*100:.2f}% equiv={m_full['equiv']*100:.2f}%"
     )
 
-    selected = tiers or ["62kb"]
+    selected = tiers or ["41kb"]
     lang_scale = (num_langs / 59.0) if (auto_scale_budget and num_langs > 59) else 1.0
     written: dict[str, Path] = {}
 
