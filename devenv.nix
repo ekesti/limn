@@ -40,5 +40,6 @@
     vscode-langservers-extracted
     yaml-language-server
     zig
+    zls
   ];
 }
