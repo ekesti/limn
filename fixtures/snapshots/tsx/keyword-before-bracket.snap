@@ -1,0 +1,17 @@
+| function Toggle() {
+  ^^^^^^^^ kwd
+           ^^^^^^ func
+                 ^^ punct
+                    ^ punct
+|   const [open, setOpen] = useState(false);
+    ^^^^^ kwd
+          ^ punct
+               ^ punct
+                        ^ punct
+                          ^ oper
+                            ^^^^^^^^ func
+                                    ^ punct
+                                     ^^^^^ const
+                                          ^^ punct
+| }
+  ^ punct

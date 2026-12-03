@@ -41,7 +41,7 @@ const TS_TYPES =
   "any bigint boolean never number object string symbol unknown void";
 const JS_CONSTS = "true false null undefined NaN Infinity";
 const JS_OBJ_HARD = words({
-  kwd: "if for while switch catch with return throw typeof await yield new super import case break continue debugger this",
+  kwd: "if for while switch catch with return throw typeof await yield new super import case break continue debugger this const let var",
   const: JS_CONSTS,
 });
 const CONST_ENUM_TABLE = words({ kwd: "enum" });
