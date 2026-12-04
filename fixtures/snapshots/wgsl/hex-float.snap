@@ -1,5 +1,6 @@
 | const x: f32 = 0x1.8p+1f;
   ^^^^^ kwd
+        ^ var
          ^ punct
            ^^^ type
                ^ oper

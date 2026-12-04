@@ -1,6 +1,8 @@
 | let x = t.0.1 + 0.5;
   ^^^ kwd
+      ^ var
         ^ oper
+          ^ var
            ^ punct
             ^ num
              ^ punct

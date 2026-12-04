@@ -6,6 +6,8 @@
   ^^^^^^^^^^^^^^^^^^^ cmnt
 | namespace go demo
   ^^^^^^^^^ kwd
+            ^^ var
+               ^^^^ var
 |
 | include "shared.thrift"
   ^^^^^^^ kwd
@@ -14,6 +16,7 @@
 | typedef i64 Timestamp
   ^^^^^^^ kwd
           ^^^ type
+              ^^^^^^^^^ var
 |
 | exception NotFound {
   ^^^^^^^^^ kwd
@@ -24,6 +27,7 @@
      ^ punct
        ^^^^^^^^ kwd
                 ^^^^^^ type
+                       ^^^^^^^ var
                                ^ oper
                                  ^^^^^^^^^ str
 | }
@@ -38,6 +42,7 @@
      ^ punct
        ^^^^^^^^ kwd
                 ^^^^ type
+                     ^^ var
                        ^ punct
 |   2: optional map<string, list<binary>> tags,
     ^ num
@@ -51,6 +56,7 @@
                                 ^ oper
                                  ^^^^^^ type
                                        ^^ oper
+                                          ^^^^ var
                                               ^ punct
 | }
   ^ punct
@@ -65,15 +71,20 @@
                 ^^^^ func
                     ^^ punct
 |   Record fetch(1: Timestamp ts) throws (1: NotFound err)
+    ^^^^^^ var
            ^^^^^ func
                 ^ punct
                  ^ num
                   ^ punct
+                    ^^^^^^^^^ var
+                              ^^ var
                                 ^ punct
                                   ^^^^^^ kwd
                                          ^ punct
                                           ^ num
                                            ^ punct
+                                             ^^^^^^^^ var
+                                                      ^^^ var
                                                          ^ punct
 | }
   ^ punct

@@ -1,23 +1,30 @@
 | const from = 1; const of = 2; const get = 4;
   ^^^^^ kwd
+        ^^^^ var
              ^ oper
                ^ num
                 ^ punct
                   ^^^^^ kwd
+                        ^^ var
                            ^ oper
                              ^ num
                               ^ punct
                                 ^^^^^ kwd
+                                      ^^^ var
                                           ^ oper
                                             ^ num
                                              ^ punct
 | const { from, get, set } = obj;
   ^^^^^ kwd
         ^ punct
+          ^^^^ prop
               ^ punct
+                ^^^ prop
                    ^ punct
+                     ^^^ prop
                          ^ punct
                            ^ oper
+                             ^^^ var
                                 ^ punct
 | class A { get() {} get x() { return 1; } }
   ^^^^^ kwd
@@ -39,6 +46,8 @@
   ^^^ kwd
       ^ punct
        ^^^^^ kwd
+             ^ var
                ^^ kwd
+                  ^^^ var
                      ^ punct
                        ^^ punct

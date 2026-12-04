@@ -1,4 +1,5 @@
 | s = "hi $name $(1 + 2)"; r = r"\d+"; b = b"ok"
+  ^ var
     ^ oper
       ^^^^ str
           ^^^^^ var
@@ -10,8 +11,10 @@
                        ^ kwd
                         ^ str
                          ^ punct
+                           ^ var
                              ^ oper
                                ^^^^^^ str
                                      ^ punct
+                                       ^ var
                                          ^ oper
                                            ^^^^^ str

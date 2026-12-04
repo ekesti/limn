@@ -2,6 +2,7 @@
   ^^^^^^^ kwd
 | using System;
   ^^^^^ kwd
+        ^^^^^^ var
               ^ punct
 | class App { static void Main() => Console.WriteLine("ok"); }
   ^^^^^ kwd
@@ -12,6 +13,7 @@
                           ^^^^ func
                               ^^ punct
                                  ^^ oper
+                                    ^^^^^^^ var
                                            ^ punct
                                             ^^^^^^^^^ func
                                                      ^ punct

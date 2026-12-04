@@ -2,6 +2,7 @@
   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
 | library ieee;
   ^^^^^^^ kwd
+          ^^^^ var
               ^ punct
 | entity alu is
   ^^^^^^ kwd
@@ -10,6 +11,7 @@
 |   generic (WIDTH : integer := 16#10#);
     ^^^^^^^ kwd
             ^ punct
+             ^^^^^ var
                    ^ punct
                      ^^^^^^^ type
                              ^^ oper
@@ -25,9 +27,11 @@
   ^^^^^^^^^^^^ kwd
                ^^^ type
                    ^^ kwd
+                      ^^^ var
                           ^^ kwd
 |   constant MASK : integer := 16#FF_00#;
     ^^^^^^^^ kwd
+             ^^^^ var
                   ^ punct
                     ^^^^^^^ type
                             ^^ oper
@@ -35,6 +39,7 @@
                                         ^ punct
 |   constant BITS : integer := 2#1010_0101#;
     ^^^^^^^^ kwd
+             ^^^^ var
                   ^ punct
                     ^^^^^^^ type
                             ^^ oper
@@ -42,6 +47,7 @@
                                            ^ punct
 |   constant APOS : character := ''';
     ^^^^^^^^ kwd
+             ^^^^ var
                   ^ punct
                     ^^^^^^^^^ type
                               ^^ oper
@@ -49,6 +55,7 @@
                                     ^ punct
 |   signal q : std_logic := std_logic'('0');
     ^^^^^^ kwd
+           ^ var
              ^ punct
                ^^^^^^^^^ type
                          ^^ oper
@@ -63,18 +70,22 @@
 |   process (clk) is
     ^^^^^^^ kwd
             ^ punct
+             ^^^ var
                 ^ punct
                   ^^ kwd
 |   begin
     ^^^^^ kwd
 |     if clk'event and clk = '1' then
       ^^ kwd
+         ^^^ var
             ^^^^^^ prop
                    ^^^ kwd
+                       ^^^ var
                            ^ oper
                              ^^^ str
                                  ^^^^ kwd
 |       q <= std_logic'('Z');
+        ^ var
           ^^ oper
              ^^^^^^^^^ type
                       ^^ punct

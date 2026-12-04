@@ -8,6 +8,7 @@
           ^^^^^^^^ kwd
                    ^^^^ func
                        ^ punct
+                        ^ var
                          ^^ punct
                            ^^^^^^ type
                                  ^ punct
@@ -15,8 +16,10 @@
                                          ^^ punct
 |   return A' * A, 'x', :ok, 3.14
     ^^^^^^ kwd
+           ^ var
             ^ oper
               ^ oper
+                ^ var
                  ^ punct
                    ^^^ str
                       ^ punct

@@ -1,9 +1,11 @@
 | # Triple-backtick command literals, raw strings, and transpose vs char
   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
 | cmd1 = `echo hello`
+  ^^^^ var
        ^ oper
          ^^^^^^^^^^^^ str
 | cmd3 = ```
+  ^^^^ var
        ^ oper
          ^^^~ str
 | echo "quoted" `inner`
@@ -11,15 +13,20 @@
 | ```
   ^^^ str
 | r = raw"no \n escape"
+  ^ var
     ^ oper
       ^^^^^^^^^^^^^^^^^ str
 | ch = 'a'
+  ^^ var
      ^ oper
        ^^^ str
 | y = A' * B' + 0x1.8p-1
+  ^ var
     ^ oper
+      ^ var
        ^ oper
          ^ oper
+           ^ var
             ^ oper
               ^ oper
                 ^^^^^^^^ num

@@ -2,6 +2,7 @@
   ^^ punct
     ^^^^^^ var
           ^ punct
+           ^^^^^ var
                 ^^ punct
 | fn f<'a>(s: &'a str) -> usize { /* /* nest */ */ let r = r#"raw"#; println!("{}", r); 0..10; 1 }
   ^^ kwd
@@ -10,6 +11,7 @@
        ^^ type
          ^ oper
           ^ punct
+           ^ var
             ^ punct
               ^ oper
                ^^ type
@@ -20,6 +22,7 @@
                                 ^ punct
                                   ^^^^^^^^^^^^^^^^ cmnt
                                                    ^^^ kwd
+                                                       ^ var
                                                          ^ oper
                                                            ^^^^^^^^ str
                                                                    ^ punct
@@ -27,6 +30,7 @@
                                                                              ^ punct
                                                                               ^^^^ str
                                                                                   ^ punct
+                                                                                    ^ var
                                                                                      ^^ punct
                                                                                         ^ num
                                                                                          ^^ punct

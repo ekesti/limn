@@ -1,10 +1,12 @@
 | C : Character := '中';
+  ^ var
     ^ punct
       ^^^^^^^^^ type
                 ^^ oper
                    ^^^^ str
                        ^ punct
 | E : Character := '😀';
+  ^ var
     ^ punct
       ^^^^^^^^^ type
                 ^^ oper

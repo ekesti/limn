@@ -1,5 +1,6 @@
 | const re = /abc\d+/gi; const x = a / b / c; const s = `hi ${1 + 2}`;
   ^^^^^ kwd
+        ^^ var
            ^ oper
              ^ punct
               ^^^ str
@@ -9,11 +10,16 @@
                      ^^ kwd
                        ^ punct
                          ^^^^^ kwd
+                               ^ var
                                  ^ oper
+                                   ^ var
                                      ^ oper
+                                       ^ var
                                          ^ oper
+                                           ^ var
                                             ^ punct
                                               ^^^^^ kwd
+                                                    ^ var
                                                       ^ oper
                                                         ^^^^ str
                                                             ^^ kwd

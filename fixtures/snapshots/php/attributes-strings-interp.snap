@@ -6,6 +6,7 @@
          ^ punct
           ^^^^^^ str
                 ^ punct
+                  ^^^^^^^ var
                          ^ punct
                            ^ punct
                             ^^^^^ str
@@ -23,6 +24,7 @@
                       ^ kwd
                        ^^^^^ var
                             ^^ oper
+                              ^^^^ prop
                                   ^ kwd
                                    ^ str
                                     ^ punct

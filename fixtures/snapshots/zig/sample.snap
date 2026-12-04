@@ -1,5 +1,6 @@
 | const std = @import("std");
   ^^^^^ kwd
+        ^^^ var
             ^ oper
               ^^^^^^^ func
                      ^ punct
@@ -13,10 +14,13 @@
                 ^^^^ type
                      ^ punct
                        ^^^^^ kwd
+                             ^ var
                                ^ oper
                                  ^^^^^^^^^^^ str
 | ; _ = s; }
   ^ punct
+    ^ var
       ^ oper
+        ^ var
          ^ punct
            ^ punct

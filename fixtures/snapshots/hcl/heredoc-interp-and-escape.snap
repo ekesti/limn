@@ -2,15 +2,19 @@
   ^^^^^^ kwd
          ^ punct
 |   s = "literal $${x} and ${var.y}"
+    ^ var
       ^ oper
         ^^^^^^^^^ str
                  ^^^ esc
                     ^^^^^^^ str
                            ^^ kwd
+                             ^^^ var
                                 ^ punct
+                                 ^ prop
                                   ^ kwd
                                    ^ str
 |   h = <<-EOF
+    ^ var
       ^ oper
         ^^^ oper
            ^^^ kwd
@@ -19,7 +23,9 @@
            ^^^ esc
               ^^^^^ str
                    ^^ kwd
+                     ^^^ var
                         ^ punct
+                         ^^^^ prop
                              ^ kwd
                               ~ str
 |   EOF

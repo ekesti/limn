@@ -17,6 +17,7 @@
                       ^ kwd
                        ^^ var
                          ^^ oper
+                           ^^ prop
                              ^ kwd
                               ^^ esc
                                 ~ str

@@ -4,7 +4,9 @@
   ^^^^^ kwd
         ^^^^ type
              ^ punct
+               ^^ var
                   ^^^ type
                       ^^^ var
+                          ^^^^ var
                                ^^^^^^ type
                                       ^ punct

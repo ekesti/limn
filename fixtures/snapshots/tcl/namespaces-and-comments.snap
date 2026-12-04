@@ -4,17 +4,22 @@
   ^^^^^^^^^ kwd
             ^^^^ kwd
                  ^^ punct
+                   ^^^^ var
                         ^ punct
 |     variable color #ff0000
       ^^^^^^^^ kwd
+               ^^^^^ var
+                      ^^^^^^ var
 |     proc greet {name} {
       ^^^^ kwd
            ^^^^^ func
                  ^ punct
+                  ^^^^ var
                       ^ punct
                         ^ punct
 |         set prefix $::demo::color ;# inline comment
           ^^^ kwd
+              ^^^^^^ var
                      ^^^^^^^^^^^^^^ var
                                     ^ punct
                                      ^^^^^^^^^^^^^^^^ cmnt

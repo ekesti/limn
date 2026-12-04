@@ -5,6 +5,7 @@
             ^^^^ func
                  ^^ kwd
 |   S : String := "hi ""Ada""";
+    ^ var
       ^ punct
         ^^^^^^ type
                ^^ oper
@@ -15,15 +16,18 @@
                              ^ str
                               ^ punct
 |   C : Character := 'A';
+    ^ var
       ^ punct
         ^^^^^^^^^ type
                   ^^ oper
                      ^^^ str
                         ^ punct
 |   N : Natural := S'Length;
+    ^ var
       ^ punct
         ^^^^^^^ type
                 ^^ oper
+                   ^ var
                     ^^^^^^^ prop
                            ^ punct
 | begin
@@ -33,4 +37,5 @@
         ^ punct
 | end Main;
   ^^^ kwd
+      ^^^^ var
           ^ punct

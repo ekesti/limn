@@ -1,10 +1,12 @@
 | int final = 1;
   ^^^ type
+      ^^^^^ var
             ^ oper
               ^ num
                ^ punct
 | bool override = false;
   ^^^^ type
+       ^^^^^^^^ var
                 ^ oper
                   ^^^^^ const
                        ^ punct

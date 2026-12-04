@@ -3,14 +3,18 @@
             ^^^^ type
                  ^ punct
                    ^^^^^^^^ kwd
+                            ^^ prop
                               ^ punct
                                 ^^^^^^ type
                                        ^ punct
 | const u: User = { id: `u-${1}` };
   ^^^^^ kwd
+        ^ var
          ^ punct
+           ^^^^ var
                 ^ oper
                   ^ punct
+                    ^^ prop
                       ^ punct
                         ^^^ str
                            ^^ kwd

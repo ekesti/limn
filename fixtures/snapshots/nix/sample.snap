@@ -1,23 +1,31 @@
 | { pkgs ? import <nixpkgs> {} }:
   ^ punct
+    ^^^^ var
          ^ oper
            ^^^^^^ kwd
                   ^^^^^^^^^ str
                             ^^ punct
                                ^^ punct
 | pkgs.mkDerivation { pname = "limn"; src = ./.; body = ''${pkgs.hello}''; }
+  ^^^^ var
       ^ punct
+       ^^^^^^^^^^^^ prop
                     ^ punct
+                      ^^^^^ var
                             ^ oper
                               ^^^^^^ str
                                     ^ punct
+                                      ^^^ var
                                           ^ oper
                                             ^^^ str
                                                ^ punct
+                                                 ^^^^ var
                                                       ^ oper
                                                         ^^ str
                                                           ^^ kwd
+                                                            ^^^^ var
                                                                 ^ punct
+                                                                 ^^^^^ prop
                                                                       ^ kwd
                                                                        ^^ str
                                                                          ^ punct

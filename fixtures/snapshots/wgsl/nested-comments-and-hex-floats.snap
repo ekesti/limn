@@ -5,10 +5,12 @@
          ^^^^^^^^ type
                   ^ punct
 |     mvp: mat4x4f,
+      ^^^ var
          ^ punct
            ^^^^^^^ type
                   ^ punct
 |     scale: f16,
+      ^^^^^ var
            ^ punct
              ^^^ type
                 ^ punct
@@ -26,8 +28,11 @@
                       ^ punct
                         ^^^ kwd
                            ^ oper
+                            ^^^^^^^ var
                                    ^ oper
+                                     ^ var
                                       ^ punct
+                                        ^^^^^^^^ var
                                                 ^ punct
 |
 | @fragment
@@ -40,6 +45,7 @@
                       ^ punct
                        ^ num
                         ^ punct
+                          ^^ var
                             ^ punct
                               ^^^^^ type
                                    ^ punct
@@ -52,11 +58,13 @@
                                                            ^ punct
 |     let half_val = 0x1.8p-1h;
       ^^^ kwd
+          ^^^^^^^^ var
                    ^ oper
                      ^^^^^^^^^ num
                               ^ punct
 |     let factor = 2.0f;
       ^^^ kwd
+          ^^^^^^ var
                  ^ oper
                    ^^^^ num
                        ^ punct
@@ -64,8 +72,11 @@
       ^^^^^^ kwd
              ^^^^^ type
                   ^ punct
+                   ^^ var
                       ^ oper
+                        ^^^^^^ var
                               ^ punct
+                                ^^^^^^^^ var
                                         ^ punct
                                           ^^^^ num
                                               ^^ punct

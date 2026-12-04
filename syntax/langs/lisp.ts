@@ -32,12 +32,12 @@ export default lispLang({
         .emit("num"),
     ),
     // Lambda-list keywords (&optional, &rest, &key, &body, ...)
-    sigilIdent("&", { cont: LISP_CONT, table: lambdaListKwds, emit: "plain" }),
+    sigilIdent("&", { cont: LISP_CONT, table: lambdaListKwds, emit: "var" }),
     // Pipe-escaped symbol (|my symbol|)
     rule(
       p
         .seq("|", p.repeat(p.choice(p.seq("\\", p.char(cs.any)), p.span(cs.not("|\\"), { min: 1 }))), p.opt("|"))
-        .emit("plain"),
+        .emit("var"),
     ),
     sigilIdent(":", { cont: LISP_CONT, prevNot: LISP_CONT, emit: "const" }),
   ],

@@ -13,22 +13,27 @@
 | const
   ^^^^^ kwd
 |   DecCh = #1_23;
+    ^^^^^ var
           ^ oper
             ^^^^^ str
                  ^ punct
 |   HexCh = #$7_B;
+    ^^^^^ var
           ^ oper
             ^^^^^ str
                  ^ punct
 |   OctCh = #&123;
+    ^^^^^ var
           ^ oper
             ^^^^^ str
                  ^ punct
 |   BinCh = #%1_111011;
+    ^^^^^ var
           ^ oper
             ^^^^^^^^^^ str
                       ^ punct
 |   Mask = $FF_00;
+    ^^^^ var
          ^ oper
            ^^^^^^ num
                  ^ punct
@@ -52,12 +57,14 @@
 | var
   ^^^ kwd
 |   S: String;
+    ^ var
      ^ punct
        ^^^^^^ type
              ^ punct
 | begin
   ^^^^^ kwd
 |   S := 'it''s ' + #13#$0A;
+    ^ var
       ^^ oper
          ^^^ str
             ^^ esc

@@ -4,12 +4,18 @@
              ^^^^ type
                   ^ oper
                     ^ punct
+                      ^^^^ var
                            ^ punct
                              ^^^^^^ type
                                     ^ punct
 | f m = case m of
+  ^ var
+    ^ var
       ^ oper
         ^^^^ kwd
+             ^ var
                ^^ kwd
 |   Inc -> x'
+    ^^^ var
         ^^ oper
+           ^^ var

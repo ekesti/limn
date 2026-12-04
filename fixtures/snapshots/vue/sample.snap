@@ -10,6 +10,7 @@
                                  ^ oper
                                   ^^^^ str
                                       ^^^ punct
+                                          ^^^ var
                                               ^^^^ punct
                                                   ^^^ kwd
                                                      ^^^ punct
@@ -24,6 +25,7 @@
                      ^^^^ str
                          ^ punct
                           ^^^^^ kwd
+                                ^^^ var
                                    ^ punct
                                      ^^^^^^ type
                                             ^ oper

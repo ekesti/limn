@@ -2,9 +2,12 @@
   ^ punct
    ^^^ kwd
       ^^^ punct
+          ^^^^^ var
                ^ punct
                 ^^^^^^ func
                       ^ punct
+                       ^ var
                          ^^ kwd
+                            ^ var
                               ^ oper
                                 ^ num

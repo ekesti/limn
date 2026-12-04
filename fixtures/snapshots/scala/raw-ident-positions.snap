@@ -9,6 +9,7 @@
         ^^^^^^ type
                ^^ punct
 | x.`match`()
+  ^ var
    ^ punct
     ^^^^^^^ func
            ^^ punct

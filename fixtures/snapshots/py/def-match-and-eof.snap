@@ -2,14 +2,19 @@
   ^^^ kwd
       ^^^^^ func
            ^ punct
+            ^ var
              ^ punct
+               ^ var
                 ^^ punct
 |     return case
       ^^^^^^ kwd
+             ^^^^ var
 | match [a, b]:
   ^^^^^ kwd
         ^ punct
+         ^ var
           ^ punct
+            ^ var
              ^^ punct
 |     case (1, -2): pass
       ^^^^ kwd
@@ -21,4 +26,6 @@
                  ^^ punct
                     ^^^^ kwd
 | x = match
+  ^ var
     ^ oper
+      ^^^^^ var

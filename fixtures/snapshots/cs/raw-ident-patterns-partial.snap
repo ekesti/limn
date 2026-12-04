@@ -1,15 +1,20 @@
 | var @class = 1; var @event = @string.Length;
   ^^^ kwd
+      ^^^^^^ var
              ^ oper
                ^ num
                 ^ punct
                   ^^^ kwd
+                      ^^^^^^ var
                              ^ oper
+                               ^^^^^^^ var
                                       ^ punct
+                                       ^^^^^^ prop
                                              ^ punct
 | if (x is not null and > 0 or < -10) {}
   ^^ kwd
      ^ punct
+      ^ var
         ^^ kwd
            ^^^ kwd
                ^^^^ const
@@ -29,9 +34,12 @@
                        ^^^ type
                            ^ punct
                              ^^^ type
+                                 ^ var
                                    ^ oper
+                                     ^^^^^^ var
                                             ^ oper
                                               ^ num
                                                ^ punct
                                                  ^^^^^^ kwd
+                                                        ^^^ var
                                                             ^ punct

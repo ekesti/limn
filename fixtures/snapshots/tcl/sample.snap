@@ -4,10 +4,12 @@
   ^^^^ kwd
        ^^^^^ func
              ^ punct
+              ^^^^ var
                   ^ punct
                     ^ punct
 |   set msg "hi ${name}"
     ^^^ kwd
+        ^^^ var
             ^^^^ str
                 ^^^^^^^ var
                        ^ str

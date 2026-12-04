@@ -1,3 +1,4 @@
+import type { TokenKey } from "../../../tools/compiler/ir.ts";
 import { defineLang, type GrammarBuilder, type ModeBuilder } from "../builder.ts";
 import { type CharSet, cs } from "../charset.ts";
 import { type CodeContext, softDemoteCheck } from "../constructs.ts";
@@ -326,11 +327,11 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       const rawCallLook = genericPat
         ? p.choice(p.seq(p.span(cs.ws), "("), genericPat)
         : p.seq(p.span(cs.ws), "(");
-      const rawValueRules = (tr?: Trans): readonly SyntaxRule[] =>
+      const rawValueRules = (emit: TokenKey, tr?: Trans): readonly SyntaxRule[] =>
         rawIdent
           ? [
               rule(p.seq(rawIdent.emit("func"), p.look(rawCallLook)), tr ? { trans: tr } : undefined),
-              rule(rawIdent, tr ? { trans: tr } : undefined),
+              rule(rawIdent.emit(emit), tr ? { trans: tr } : undefined),
             ]
           : [];
 
@@ -338,7 +339,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       const root = g.mode("root");
       const afterDotMode = spec.afterDot ?? "member";
       const afterDotPrefixRules: SyntaxRule[] = [
-        ...rawValueRules(g.pop()),
+        ...rawValueRules("prop", g.pop()),
         ...(spec.afterDotKeywords
           ? [
               ident({
@@ -381,10 +382,10 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
           ? g.expectIdent("varExpect", {
               start: startSet,
               cont: contSet,
-              fallback: "plain",
+              fallback: "var",
               prefixRules: [
                 ...expectComments,
-                ...(rawIdent ? [rule(rawIdent, { trans: g.pop() })] : []),
+                ...(rawIdent ? [rule(rawIdent.emit("var"), { trans: g.pop() })] : []),
               ],
             })
           : undefined;
@@ -589,7 +590,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       }
 
       if (rawIdent) {
-        headRules.push(...rawValueRules());
+        headRules.push(...rawValueRules("var"));
       }
 
       if (spec.sigils?.prefixes) {
@@ -691,7 +692,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         table: mainTable,
         callParen: true,
         checks: rootChecks,
-        fallback: "plain",
+        fallback: "var",
       });
       if (typeExpect) rootIdent = rootIdent.onWords(typeAfterWords, g.push(typeExpect));
       if (funcExpect) rootIdent = rootIdent.onWords(funcAfterWords, g.push(funcExpect));

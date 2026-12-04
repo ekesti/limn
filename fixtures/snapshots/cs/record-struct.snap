@@ -5,4 +5,5 @@
                        ^^^ type
                           ^ punct
                            ^^^ type
+                               ^ var
                                 ^^ punct

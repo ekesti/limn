@@ -1,13 +1,18 @@
 | SELECT
   ^^^^^^ kwd
 |   type,
+    ^^^^ var
         ^ punct
 |   window,
+    ^^^^^^ var
           ^ punct
 |   schema
+    ^^^^^^ var
 | FROM t
   ^^^^ kwd
+       ^ var
 | WHERE type = 'a'
   ^^^^^ kwd
+        ^^^^ var
              ^ oper
                ^^^ str

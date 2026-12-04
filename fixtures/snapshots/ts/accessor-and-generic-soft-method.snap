@@ -4,20 +4,27 @@
               ^ punct
                 ^^^ func
                    ^ oper
+                    ^ var
                      ^ oper
                       ^ punct
+                       ^ var
                         ^ punct
                           ^^^^^^ type
                                 ^^ punct
+                                   ^ var
                                     ^ punct
                                       ^^^ func
                                          ^ oper
+                                          ^ var
                                            ^ oper
                                             ^ punct
+                                             ^ var
                                               ^ punct
                                                 ^^^^^^ type
                                                       ^ punct
+                                                        ^ var
                                                          ^ punct
+                                                           ^ var
                                                             ^^ punct
                                                                ^^^^ type
                                                                    ^ punct
@@ -27,6 +34,7 @@
         ^ type
           ^ punct
             ^^^^^^^^ kwd
+                     ^ prop
                        ^ oper
                          ^ num
                           ^ punct

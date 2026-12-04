@@ -8,6 +8,7 @@
   ^^^^^^^ kwd
           ^^^^ func
               ^ punct
+               ^^^^ var
                    ^ punct
                      ^ num
                       ^ punct
@@ -16,6 +17,7 @@
 | still don't break
 | int x = 'a';
   ^^^ type
+      ^ var
         ^ oper
           ^^^ str
              ^ punct

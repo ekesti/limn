@@ -1,6 +1,9 @@
 | obj.type = req.delete()
+  ^^^ var
      ^ punct
+      ^^^^ prop
            ^ oper
+             ^^^ var
                 ^ punct
                  ^^^^^^ func
                        ^^ punct

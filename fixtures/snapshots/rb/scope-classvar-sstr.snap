@@ -1,5 +1,7 @@
 | Foo::Bar.new(:ok)
+  ^^^ var
      ^^ punct
+       ^^^ var
           ^ punct
            ^^^ func
               ^ punct
@@ -10,6 +12,7 @@
           ^ oper
             ^ num
 | s = 'it\'s \n' + "hi"
+  ^ var
     ^ oper
       ^^^ str
          ^^ esc

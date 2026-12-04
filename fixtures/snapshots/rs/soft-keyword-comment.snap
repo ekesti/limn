@@ -4,6 +4,7 @@
                   ^^^^ type
                        ^ punct
 |     x: i32,
+      ^ var
        ^ punct
          ^^^ type
             ^ punct
@@ -11,12 +12,15 @@
   ^ punct
 | let union = 1;
   ^^^ kwd
+      ^^^^^ var
             ^ oper
               ^ num
                ^ punct
 | let y = union /* doc */ + 2;
   ^^^ kwd
+      ^ var
         ^ oper
+          ^^^^^ var
                 ^^^^^^^^^ cmnt
                           ^ oper
                             ^ num

@@ -242,7 +242,7 @@ func TestCodeEdgeCases(t *testing.T) {
 		t.Errorf("Rust range 0..10 unexpected: 0=%v ..=%v 10=%v", rsKinds["0"], rsKinds[".."], rsKinds["10"])
 	}
 
-	// 3. Dot member access avoids keyword mis-highlighting and emits Plain (Option B).
+	// 3. Dot member access avoids keyword mis-highlighting and emits Property.
 	dotSrc := `obj.type = req.delete()`
 	dotKinds := map[string]limn.TokenKind{}
 	for _, tok := range reg.Tokenize(dotSrc, "js") {
@@ -250,8 +250,8 @@ func TestCodeEdgeCases(t *testing.T) {
 			dotKinds[tok.Text(dotSrc)] = tok.Kind
 		}
 	}
-	if kind, ok := dotKinds["type"]; ok {
-		t.Errorf("obj.type -> %v, want Plain", kind)
+	if dotKinds["type"] != limn.Property {
+		t.Errorf("obj.type -> %v, want Property", dotKinds["type"])
 	}
 	if dotKinds["delete"] != limn.Func {
 		t.Errorf("req.delete() -> %v, want Func", dotKinds["delete"])
@@ -300,18 +300,18 @@ func TestCodeEdgeCases(t *testing.T) {
 	arrowSrc := `const format = (x) => obj.return + obj.default;`
 	assertSpan("js", arrowSrc, "format", limn.Func)
 	assertSpan("js", arrowSrc, "=>", limn.Keyword)
-	assertSpan("js", arrowSrc, "return", limn.Plain)
-	assertSpan("js", arrowSrc, "default", limn.Plain)
+	assertSpan("js", arrowSrc, "return", limn.Property)
+	assertSpan("js", arrowSrc, "default", limn.Property)
 
 	objSrc := `const cfg = { a: 1, default: 2, method() {}, default() {} };`
 	aOff := strings.Index(objSrc, "a: 1")
-	if got := kindAtOffset("js", objSrc, aOff, aOff+1); got != limn.Plain {
-		t.Errorf("JS object key 'a' = %v, want Plain", got)
+	if got := kindAtOffset("js", objSrc, aOff, aOff+1); got != limn.Property {
+		t.Errorf("JS object key 'a' = %v, want Property", got)
 	}
 	firstDef := strings.Index(objSrc, "default: 2")
 	secondDef := strings.Index(objSrc, "default() {}")
-	if got := kindAtOffset("js", objSrc, firstDef, firstDef+len("default")); got != limn.Plain {
-		t.Errorf("JS object key 'default' = %v, want Plain", got)
+	if got := kindAtOffset("js", objSrc, firstDef, firstDef+len("default")); got != limn.Property {
+		t.Errorf("JS object key 'default' = %v, want Property", got)
 	}
 	assertSpan("js", objSrc, "method", limn.Func)
 	if got := kindAtOffset("js", objSrc, secondDef, secondDef+len("default")); got != limn.Func {
@@ -322,13 +322,16 @@ func TestCodeEdgeCases(t *testing.T) {
 	assertSpan("js", fnForms, "f1", limn.Func)
 	assertSpan("js", fnForms, "f2", limn.Func)
 	assertSpan("js", fnForms, "f3", limn.Func)
-	assertSpan("js", fnForms, " n ", limn.Plain)
+	nOff := strings.Index(fnForms, "const n ") + len("const ")
+	if got := kindAtOffset("js", fnForms, nOff, nOff+1); got != limn.Variable {
+		t.Errorf("JS variable 'n' = %v, want Variable", got)
+	}
 	assertSpan("js", fnForms, "fn", limn.Func)
 
 	tsSrc := `const id = <T>(x: T): T => x; interface C { default?: boolean; }`
 	assertSpan("ts", tsSrc, "id", limn.Func)
 	assertSpan("ts", tsSrc, "C", limn.Type)
-	assertSpan("ts", tsSrc, "default", limn.Plain)
+	assertSpan("ts", tsSrc, "default", limn.Property)
 	assertSpan("ts", tsSrc, "boolean", limn.Type)
 
 	wrapSrc := `const wrap = async <T>(x: T): Promise<T> => x;`
@@ -355,26 +358,26 @@ func TestCodeEdgeCases(t *testing.T) {
 
 	ternarySrc := `function f(a: number, b: string) { return cond ? a : b; }`
 	tA := strings.Index(ternarySrc, " ? a :") + 3
-	if got := kindAtOffset("ts", ternarySrc, tA, tA+1); got != limn.Plain {
-		t.Errorf("ts ternary 'a' = %v, want Plain", got)
+	if got := kindAtOffset("ts", ternarySrc, tA, tA+1); got != limn.Variable {
+		t.Errorf("ts ternary 'a' = %v, want Variable", got)
 	}
 	tB := strings.Index(ternarySrc, " : b;") + 3
-	if got := kindAtOffset("ts", ternarySrc, tB, tB+1); got != limn.Plain {
-		t.Errorf("ts ternary 'b' = %v, want Plain", got)
+	if got := kindAtOffset("ts", ternarySrc, tB, tB+1); got != limn.Variable {
+		t.Errorf("ts ternary 'b' = %v, want Variable", got)
 	}
 
 	tsTernary := `const r = ok ? foo : bar;`
-	assertSpan("ts", tsTernary, "foo", limn.Plain)
-	assertSpan("ts", tsTernary, "bar", limn.Plain)
+	assertSpan("ts", tsTernary, "foo", limn.Variable)
+	assertSpan("ts", tsTernary, "bar", limn.Variable)
 
-	// No ClassifyUpper guessing on capitalized identifiers or ALL_CAPS.
+	// No ClassifyUpper guessing on capitalized identifiers or ALL_CAPS (they stay Variable, not Type/Constant).
 	noUpper := `const MAX_LEN = 1; const X = 2; const Foo = bar;`
 	for _, langName := range []string{"js", "ts"} {
-		assertSpan(langName, noUpper, "MAX_LEN", limn.Plain)
-		assertSpan(langName, noUpper, "X", limn.Plain)
-		assertSpan(langName, noUpper, "Foo", limn.Plain)
+		assertSpan(langName, noUpper, "MAX_LEN", limn.Variable)
+		assertSpan(langName, noUpper, "X", limn.Variable)
+		assertSpan(langName, noUpper, "Foo", limn.Variable)
 	}
-	assertSpan("go", "const MAX_LEN = 1; var Foo = bar", "MAX_LEN", limn.Plain)
+	assertSpan("go", "const MAX_LEN = 1; var Foo = bar", "MAX_LEN", limn.Variable)
 	assertSpan("go", "type myStruct struct { x int }", "myStruct", limn.Type)
 
 	rsGen := `struct Node; fn sum(xs: &'a [u8]) -> Option<u8> { let _ = vec![1]; }`
@@ -422,15 +425,21 @@ func TestCodeEdgeCases(t *testing.T) {
 	}
 
 	guardSrc := `const s = (a = "=>"); const u = (a /* => */);`
-	assertSpan("js", guardSrc, " s ", limn.Plain)
-	assertSpan("js", guardSrc, " u ", limn.Plain)
+	sOff := strings.Index(guardSrc, "const s ") + len("const ")
+	uOff := strings.Index(guardSrc, "const u ") + len("const ")
+	if got := kindAtOffset("js", guardSrc, sOff, sOff+1); got != limn.Variable {
+		t.Errorf("guard s = %v, want Variable", got)
+	}
+	if got := kindAtOffset("js", guardSrc, uOff, uOff+1); got != limn.Variable {
+		t.Errorf("guard u = %v, want Variable", got)
+	}
 
-	// Object literal inside switch case keeps object keys as Plain while switch default stays Keyword.
+	// Object literal inside switch case keeps object keys as Property while switch default stays Keyword.
 	swSrc := `switch (x) { case 1: return { a: 1, default: 2 }; default: break; }`
 	swObjDef := strings.Index(swSrc, "default: 2")
 	swCaseDef := strings.Index(swSrc, "default: break")
-	if got := kindAtOffset("js", swSrc, swObjDef, swObjDef+len("default")); got != limn.Plain {
-		t.Errorf("switch object default = %v, want Plain", got)
+	if got := kindAtOffset("js", swSrc, swObjDef, swObjDef+len("default")); got != limn.Property {
+		t.Errorf("switch object default = %v, want Property", got)
 	}
 	if got := kindAtOffset("js", swSrc, swCaseDef, swCaseDef+len("default")); got != limn.Keyword {
 		t.Errorf("switch clause default = %v, want Keyword", got)

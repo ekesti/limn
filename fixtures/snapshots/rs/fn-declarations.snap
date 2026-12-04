@@ -11,6 +11,7 @@
                         ^^ type
                           ^^ oper
                             ^ punct
+                             ^ var
                               ^ punct
                                 ^ oper
                                  ^^ type
@@ -24,6 +25,7 @@
            ^^ type
              ^ oper
               ^ punct
+               ^ var
                 ^ punct
                   ^ oper
                    ^^ type

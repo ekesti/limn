@@ -15,5 +15,6 @@
      ^^ type
 | package main
   ^^^^^^^ kwd
+          ^^^^ var
 | ```
   ^^^ kwd

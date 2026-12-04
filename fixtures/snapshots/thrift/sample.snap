@@ -2,6 +2,8 @@
   ^^^^^^^^^^^^^^^^ cmnt
 | namespace go demo
   ^^^^^^^^^ kwd
+            ^^ var
+               ^^^^ var
 | struct User {
   ^^^^^^ kwd
          ^^^^ type
@@ -11,12 +13,14 @@
      ^ punct
        ^^^^^^^^ kwd
                 ^^^ type
+                    ^^ var
                       ^ punct
 |   2: optional string name = "anon",
     ^ num
      ^ punct
        ^^^^^^^^ kwd
                 ^^^^^^ type
+                       ^^^^ var
                             ^ oper
                               ^^^^^^ str
                                     ^ punct

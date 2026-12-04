@@ -1,5 +1,6 @@
 | let a = await !check()
   ^^^ kwd
+      ^ var
         ^ oper
           ^^^^^ kwd
                 ^ oper
@@ -7,6 +8,7 @@
                       ^^ punct
 | let b = await -compute()
   ^^^ kwd
+      ^ var
         ^ oper
           ^^^^^ kwd
                 ^ oper
@@ -14,7 +16,9 @@
                         ^^ punct
 | let c = open! + 1
   ^^^ kwd
+      ^ var
         ^ oper
+          ^^^^ var
               ^ oper
                 ^ oper
                   ^ num

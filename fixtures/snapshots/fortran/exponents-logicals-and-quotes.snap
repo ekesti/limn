@@ -2,6 +2,7 @@
   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
 | program demo
   ^^^^^^^ kwd
+          ^^^^ var
 |   implicit none
     ^^^^^^^^ kwd
              ^^^^ kwd
@@ -9,14 +10,17 @@
     ^^^^^^ type
            ^^^^^^^^^ type
                      ^^ punct
+                        ^ var
                           ^ oper
                             ^^^^^^^ num
                                    ^ punct
+                                     ^ var
                                        ^ oper
                                          ^^^^^^ num
 |   logical :: ok = .true. .and. .not. .false.
     ^^^^^^^ type
             ^^ punct
+               ^^ var
                   ^ oper
                     ^^^^^^ const
                            ^^^^^ oper
@@ -25,10 +29,12 @@
 |   character(len=20) :: msg = 'don''t stop'
     ^^^^^^^^^ type
              ^ punct
+              ^^^ var
                  ^ oper
                   ^^ num
                     ^ punct
                       ^^ punct
+                         ^^^ var
                              ^ oper
                                ^^^^ str
                                    ^^ esc
@@ -36,8 +42,11 @@
 |   if (ok .and. x .lt. y) then
     ^^ kwd
        ^ punct
+        ^^ var
            ^^^^^ oper
+                 ^ var
                    ^^^^ oper
+                        ^ var
                          ^ punct
                            ^^^^ kwd
 |     print *, "value = ""ok""", x
@@ -50,9 +59,11 @@
                             ^^ esc
                               ^ str
                                ^ punct
+                                 ^ var
 |   end if
     ^^^ kwd
         ^^ kwd
 | end program demo
   ^^^ kwd
       ^^^^^^^ kwd
+              ^^^^ var

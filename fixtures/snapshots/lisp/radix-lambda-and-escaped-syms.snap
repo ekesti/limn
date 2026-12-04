@@ -17,6 +17,7 @@
 | (defun |sum-values| (xs &optional (acc #x0) &rest more &key (scale #b10))
   ^ punct
    ^^^^^ kwd
+         ^^^^^^^^^^^^ var
                       ^ punct
                        ^^ func
                           ^^^^^^^^^ kwd
@@ -25,6 +26,7 @@
                                          ^^^ num
                                             ^ punct
                                               ^^^^^ kwd
+                                                    ^^^^ var
                                                          ^^^^ kwd
                                                               ^ punct
                                                                ^^^^^ func
@@ -47,9 +49,14 @@
        ^^ kwd
           ^ punct
            ^^^^ func
+                ^^ var
                   ^ punct
+                    ^^^ var
                         ^ punct
                          ^ func
+                           ^^^^^ var
                                  ^ punct
                                   ^ func
+                                    ^^^ var
+                                        ^^^^ var
                                             ^^^^^ punct

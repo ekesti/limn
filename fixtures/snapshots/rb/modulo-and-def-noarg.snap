@@ -1,13 +1,18 @@
 | x = a%(b+c)
+  ^ var
     ^ oper
+      ^ var
        ^ oper
         ^ punct
+         ^ var
           ^ oper
+           ^ var
             ^ punct
 | def greet
   ^^^ kwd
       ^^^^^ func
 |   puts "hi"
+    ^^^^ var
          ^^^^ str
 | end
   ^^^ kwd

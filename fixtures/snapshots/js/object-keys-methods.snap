@@ -1,10 +1,13 @@
 | const cfg = { a: 1, default: 2, method() {}, default() {} };
   ^^^^^ kwd
+        ^^^ var
             ^ oper
               ^ punct
+                ^ prop
                  ^ punct
                    ^ num
                     ^ punct
+                      ^^^^^^^ prop
                              ^ punct
                                ^ num
                                 ^ punct

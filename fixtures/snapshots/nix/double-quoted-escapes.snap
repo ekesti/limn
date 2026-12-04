@@ -1,20 +1,25 @@
 | a = "\u{"; b = { x = 1; };
+  ^ var
     ^ oper
       ^ str
        ^^ esc
          ^^ str
            ^ punct
+             ^ var
                ^ oper
                  ^ punct
+                   ^ var
                      ^ oper
                        ^ num
                         ^ punct
                           ^^ punct
 | next = 2;
+  ^^^^ var
        ^ oper
          ^ num
           ^ punct
 | s = "\x41 \u{1F600} \123 \" \\ \${a} ${a} \n \r \t";
+  ^ var
     ^ oper
       ^ str
        ^^ esc
@@ -30,6 +35,7 @@
                                  ^^ esc
                                    ^^^^ str
                                        ^^ kwd
+                                         ^ var
                                           ^ kwd
                                            ^ str
                                             ^^ esc

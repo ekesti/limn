@@ -3,25 +3,33 @@
 | (ns demo.core)
   ^ punct
    ^^ kwd
+      ^^^^^^^^^ var
                ^ punct
 | (defn greet [name]
   ^ punct
    ^^^^ kwd
+        ^^^^^ var
               ^ punct
+               ^^^^ var
                    ^ punct
 |   (let [msg (str "hi " name) tag :ok]
     ^ punct
      ^^^ kwd
          ^ punct
+          ^^^ var
               ^ punct
                ^^^ func
                    ^^^^^ str
+                         ^^^^ var
                              ^ punct
+                               ^^^ var
                                    ^^^ const
                                       ^ punct
 |     (println msg tag true 42)))
       ^ punct
        ^^^^^^^ func
+               ^^^ var
+                   ^^^ var
                        ^^^^ const
                             ^^ num
                               ^^^ punct

@@ -4,12 +4,15 @@
                 ^^^^ type
                     ^ punct
                      ^^^^^^ type
+                            ^^^^ var
                                 ^^ punct
 | var s = $"hi {name} {{ok}}";
   ^^^ kwd
+      ^ var
         ^ oper
           ^^^^^ str
                ^ kwd
+                ^^^^ var
                     ^ kwd
                      ^ str
                       ^^ esc
@@ -19,6 +22,7 @@
                              ^ punct
 | var p = @"C:\a\b";
   ^^^ kwd
+      ^ var
         ^ oper
           ^^^^^^^^^ str
                    ^ punct

@@ -1,11 +1,14 @@
 | SELECT data #>> '{a,b}', data #> '{c}', $tag$hi 'quoted'$tag$ FROM t;
   ^^^^^^ kwd
+         ^^^^ var
               ^^^ oper
                   ^^^^^^^ str
                          ^ punct
+                           ^^^^ var
                                 ^^ oper
                                    ^^^^^ str
                                         ^ punct
                                           ^^^^^^^^^^^^^^^^^^^^^ str
                                                                 ^^^^ kwd
+                                                                     ^ var
                                                                       ^ punct

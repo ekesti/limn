@@ -6,6 +6,7 @@
                  ^ punct
                    ^^^^^^^ type
                            ^^^^^^ kwd
+                                  ^^^^^ var
                                         ^ oper
                                           ^ num
                                             ^^^^^ const

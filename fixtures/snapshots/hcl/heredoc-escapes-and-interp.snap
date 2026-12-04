@@ -6,13 +6,17 @@
                            ^^^^^^ str
                                   ^ punct
 |   bucket = "logs-${var.env}"
+    ^^^^^^ var
            ^ oper
              ^^^^^^ str
                    ^^ kwd
+                     ^^^ var
                         ^ punct
+                         ^^^ prop
                             ^ kwd
                              ^ str
 |   policy = <<-EOF
+    ^^^^^^ var
            ^ oper
              ^^^ oper
                 ^^^ kwd
@@ -21,7 +25,9 @@
 |       "env": "${var.env}",
   ^^^^^^^^^^^^^^ str
                 ^^ kwd
+                  ^^^ var
                      ^ punct
+                      ^^^ prop
                          ^ kwd
                           ^^~ str
 |       "literal": "$${not_interp}",

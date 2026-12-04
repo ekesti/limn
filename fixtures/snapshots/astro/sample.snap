@@ -2,6 +2,7 @@
   ^^^ section
 | const name: string = 'limn'
   ^^^^^ kwd
+        ^^^^ var
             ^ punct
               ^^^^^^ type
                      ^ oper
@@ -13,6 +14,7 @@
    ^^^^^^ type
           ^^^^^^^^^^^ kwd
                      ^^ punct
+                       ^^^^ var
                            ^^^ punct
                               ^^^^^^ type
                                     ^ punct

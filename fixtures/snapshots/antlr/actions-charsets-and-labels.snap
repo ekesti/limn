@@ -12,24 +12,32 @@
   ^ punct
 |
 | expr[int prec]
+  ^^^^ var
       ^ punct
+       ^^^ var
+           ^^^^ var
                ^ punct
 |     : expr '*' expr # MulExpr
       ^ punct
+        ^^^^ var
              ^^^ str
+                 ^^^^ var
                       ^^^^^^^^^ section
 |     | INT           # IntExpr
       ^ oper
+        ^^^ var
                       ^^^^^^^^^ section
 |     ;
       ^ punct
 |
 | INT : [0-9]+ ;
+  ^^^ var
       ^ punct
         ^^^^^ str
              ^ oper
                ^ punct
 | WS  : [ \t\r\n]+ -> skip ;
+  ^^ var
       ^ punct
         ^^^^^^^^^ str
                  ^ oper
@@ -37,6 +45,7 @@
                       ^^^^ const
                            ^ punct
 | STR : '\'' (~['\\\r\n] | '\\' .)* '\'' ;
+  ^^^ var
       ^ punct
         ^ str
          ^^ esc

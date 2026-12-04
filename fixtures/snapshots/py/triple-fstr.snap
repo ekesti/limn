@@ -1,14 +1,17 @@
 | msg = """hello\nworld"""
+  ^^^ var
       ^ oper
         ^^^^^^^^ str
                 ^^ esc
                   ^^^^^^^^ str
 | label = f"count={len(items)}"
+  ^^^^^ var
         ^ oper
           ^^^^^^^^ str
                   ^ kwd
                    ^^^ func
                       ^ punct
+                       ^^^^^ var
                             ^ punct
                              ^ kwd
                               ^ str

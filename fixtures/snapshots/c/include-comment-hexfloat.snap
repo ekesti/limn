@@ -4,6 +4,7 @@
                      ^^^^^^ cmnt
 | double x = 0x1.8p-2f;
   ^^^^^^ type
+         ^ var
            ^ oper
              ^^^^^^^^^ num
                       ^ punct

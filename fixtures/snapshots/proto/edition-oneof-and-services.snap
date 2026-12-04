@@ -5,7 +5,9 @@
                   ^ punct
 | package demo.v1;
   ^^^^^^^ kwd
+          ^^^^ var
               ^ punct
+               ^^ prop
                  ^ punct
 |
 | import public "common.proto";
@@ -32,6 +34,7 @@
                            ^ punct
 |   uint64 id = 1;
     ^^^^^^ type
+           ^^ var
               ^ oper
                 ^ num
                  ^ punct
@@ -42,6 +45,7 @@
               ^ punct
                 ^^^^^ type
                      ^ oper
+                       ^^^^^^^ var
                                ^ oper
                                  ^ num
                                   ^ punct
@@ -51,11 +55,13 @@
                   ^ punct
 |     string text = 4;
       ^^^^^^ type
+             ^^^^ var
                   ^ oper
                     ^ num
                      ^ punct
 |     sint32 code = 5;
       ^^^^^^ type
+             ^^^^ var
                   ^ oper
                     ^ num
                      ^ punct
@@ -73,10 +79,12 @@
         ^^^^^ func
               ^ punct
                ^^^^^^ kwd
+                      ^^^^^ var
                            ^ punct
                              ^^^^^^^ kwd
                                      ^ punct
                                       ^^^^^^ kwd
+                                             ^^^^^ var
                                                   ^^ punct
 | }
   ^ punct

@@ -5,6 +5,7 @@
       ^^ kwd
          ^^ func
            ^ punct
+            ^^^^ var
                 ^ punct
                   ^^^^^^ type
                         ^ punct
@@ -15,10 +16,12 @@
                                           ^ punct
                                             ^ punct
                                               ^^^ kwd
+                                                  ^ var
                                                     ^ oper
                                                       ^^^^^^^^^^^ var
 |   Some(name) }
     ^^^^ const
         ^ punct
+         ^^^^ var
              ^ punct
                ^ punct

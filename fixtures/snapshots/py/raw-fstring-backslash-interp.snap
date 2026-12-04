@@ -1,12 +1,16 @@
 | p = rf"C:\logs\{name}\out.txt"
+  ^ var
     ^ oper
       ^^^^^^^^^^^ str
                  ^ kwd
+                  ^^^^ var
                       ^ kwd
                        ^^^^^^^^^ str
 | q = rf"say \"hi\" {x}"
+  ^ var
     ^ oper
       ^^^^^^^^^^^^^^ str
                     ^ kwd
+                     ^ var
                       ^ kwd
                        ^ str

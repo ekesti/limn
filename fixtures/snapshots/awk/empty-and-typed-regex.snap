@@ -2,13 +2,16 @@
   ^^^^^ kwd
         ^ punct
 |     n = gsub(//, "-", s)
+      ^ var
         ^ oper
           ^^^^ func
               ^^^^ punct
                    ^^^ str
                       ^ punct
+                        ^ var
                          ^ punct
 |     word = @/[a-z]+/
+      ^^^^ var
            ^ oper
              ^^ punct
                ^^^^^ type
@@ -25,6 +28,7 @@
            ^ punct
             ^^^^^ str
                  ^ punct
+                   ^^^^^ var
                         ^ punct
                           ^^ punct
                             ^ str

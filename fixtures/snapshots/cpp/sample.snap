@@ -5,6 +5,7 @@
   ^^^^^ kwd
         ^^^^ type
             ^ oper
+              ^ var
                 ^ oper
                   ^^^^^^^^^^^^^^^^ str
                                   ^ punct
@@ -15,6 +16,7 @@
              ^ oper
               ^^^ type
                  ^ oper
+                   ^ var
                     ^ punct
                      ^ num
                       ^ punct

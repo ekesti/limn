@@ -2,47 +2,60 @@
   ^^^^^^^^ kwd
            ^^^^ func
                ^ punct
+                ^^^^^^ var
                       ^ punct
                         ^ punct
 |   const [first] = values;
     ^^^^^ kwd
           ^ punct
+           ^^^^^ var
                 ^ punct
                   ^ oper
+                    ^^^^^^ var
                           ^ punct
 |   let [second] = values;
     ^^^ kwd
         ^ punct
+         ^^^^^^ var
                ^ punct
                  ^ oper
+                   ^^^^^^ var
                          ^ punct
 |   var [third] = values;
     ^^^ kwd
         ^ punct
+         ^^^^^ var
               ^ punct
                 ^ oper
+                  ^^^^^^ var
                         ^ punct
 |   const /* fourth */ [fourth] = values;
     ^^^^^ kwd
           ^^^^^^^^^^^^ cmnt
                        ^ punct
+                        ^^^^^^ var
                               ^ punct
                                 ^ oper
+                                  ^^^^^^ var
                                         ^ punct
 | }
   ^ punct
 |
 | const keys = { const: 1, let: [2], var: 3 };
   ^^^^^ kwd
+        ^^^^ var
              ^ oper
                ^ punct
+                 ^^^^^ prop
                       ^ punct
                         ^ num
                          ^ punct
+                           ^^^ prop
                               ^ punct
                                 ^ punct
                                  ^ num
                                   ^^ punct
+                                     ^^^ prop
                                         ^ punct
                                           ^ num
                                             ^^ punct

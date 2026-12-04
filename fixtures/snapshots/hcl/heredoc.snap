@@ -1,4 +1,5 @@
 | user_data = <<-EOF
+  ^^^^^^^^^ var
             ^ oper
               ^^^ oper
                  ^^^ kwd
@@ -7,5 +8,6 @@
 | EOF
   ^^^ kwd
 | port = 80
+  ^^^^ var
        ^ oper
          ^^ num

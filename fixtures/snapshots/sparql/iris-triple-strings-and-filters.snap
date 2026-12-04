@@ -5,6 +5,7 @@
        ^^^^^^^^^^^^^^^^^^^^^^^^^^ str
 | PREFIX foaf: <http://xmlns.com/foaf/0.1/>
   ^^^^^^ kwd
+         ^^^^ var
              ^ punct
                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
 |
@@ -16,13 +17,17 @@
                           ^ punct
 |   ?s foaf:name """Alice "A." Smith"""@en .
     ^^ var
+       ^^^^ var
            ^ punct
+            ^^^^ var
                  ^^^^^^^^^^^^^^^^^^^^^^ str
                                        ^^^ const
                                            ^ punct
 |   ?s foaf:age ?age .
     ^^ var
+       ^^^^ var
            ^ punct
+            ^^^ var
                 ^^^^ var
                      ^ punct
 |   FILTER (?age<40 && ?age>18)

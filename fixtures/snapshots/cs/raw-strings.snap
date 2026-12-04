@@ -1,16 +1,20 @@
 | var a = """hello "world" ok"""; var b = """"a """b""" c""""; var c = $"""hi {name}""";
   ^^^ kwd
+      ^ var
         ^ oper
           ^^^^^^^^^^^^^^^^^^^^^^ str
                                 ^ punct
                                   ^^^ kwd
+                                      ^ var
                                         ^ oper
                                           ^^^^^^^^^^^^^^^^^^^ str
                                                              ^ punct
                                                                ^^^ kwd
+                                                                   ^ var
                                                                      ^ oper
                                                                        ^^^^^^^ str
                                                                               ^ kwd
+                                                                               ^^^^ var
                                                                                    ^ kwd
                                                                                     ^^^ str
                                                                                        ^ punct

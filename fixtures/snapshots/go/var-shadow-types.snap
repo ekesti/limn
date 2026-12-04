@@ -1,9 +1,11 @@
 | var string = "a"
   ^^^ kwd
+      ^^^^^^ var
              ^ oper
                ^^^ str
 | var error = 1
   ^^^ kwd
+      ^^^^^ var
             ^ oper
               ^ num
 | func f() error { return nil }

@@ -2,6 +2,7 @@
   ^^^^^^^^ kwd
            ^^^^ func
                ^ punct
+                ^^^^^^ var
                       ^ punct
                         ^^^^^^ type
                               ^^^^ punct
@@ -10,17 +11,21 @@
 |   let [first]: number[] = values;
     ^^^ kwd
         ^ punct
+         ^^^^^ var
               ^^ punct
                  ^^^^^^ type
                        ^^ punct
                           ^ oper
+                            ^^^^^^ var
                                   ^ punct
 |   const
     ^^^^^ kwd
 |     [second] = values;
       ^ punct
+       ^^^^^^ var
              ^ punct
                ^ oper
+                 ^^^^^^ var
                        ^ punct
 | }
   ^ punct

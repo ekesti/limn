@@ -3,8 +3,10 @@
 | package body Demo is
   ^^^^^^^ kwd
           ^^^^ kwd
+               ^^^^ var
                     ^^ kwd
 |    Quote : constant Character := ''';
+     ^^^^^ var
            ^ punct
              ^^^^^^^^ kwd
                       ^^^^^^^^^ type
@@ -12,6 +14,7 @@
                                    ^^^ str
                                       ^ punct
 |    Letter : constant Character := 'A';
+     ^^^^^^ var
             ^ punct
               ^^^^^^^^ kwd
                        ^^^^^^^^^ type
@@ -19,6 +22,7 @@
                                     ^^^ str
                                        ^ punct
 |    Mask : constant Integer := 16#FF_00#;
+     ^^^^ var
           ^ punct
             ^^^^^^^^ kwd
                      ^^^^^^^ type
@@ -26,6 +30,7 @@
                                 ^^^^^^^^^ num
                                          ^ punct
 |    Scaled : constant Float := 16#F.F#E+2;
+     ^^^^^^ var
             ^ punct
               ^^^^^^^^ kwd
                        ^^^^^ type
@@ -37,6 +42,7 @@
      ^^^^^^^^ kwd
               ^^^^^ func
                     ^ punct
+                     ^^^ var
                          ^ punct
                            ^^^^^^ type
                                  ^ punct
@@ -44,6 +50,7 @@
                                           ^^^^^^^ type
                                                   ^^ kwd
 |       S : constant String := String'("say ""hi""");
+        ^ var
           ^ punct
             ^^^^^^^^ kwd
                      ^^^^^^ type
@@ -62,14 +69,18 @@
         ^^ kwd
            ^^^ func
               ^ punct
+               ^^^ var
                   ^^^^^^ prop
                         ^ punct
                           ^ oper
+                            ^^^^^ var
                                   ^^^^ kwd
 |          return Arr'Length + S'Range'First;
            ^^^^^^ kwd
+                  ^^^ var
                      ^^^^^^^ prop
                              ^ oper
+                               ^ var
                                 ^^^^^^^^^^^^ prop
                                             ^ punct
 |       end if;
@@ -82,7 +93,9 @@
                 ^ punct
 |    end Count;
      ^^^ kwd
+         ^^^^^ var
               ^ punct
 | end Demo;
   ^^^ kwd
+      ^^^^ var
           ^ punct

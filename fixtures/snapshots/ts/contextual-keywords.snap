@@ -1,9 +1,12 @@
 | const type = a;
   ^^^^^ kwd
+        ^^^^ var
              ^ oper
+               ^ var
                 ^ punct
 | const string = "a";
   ^^^^^ kwd
+        ^^^^^^ var
                ^ oper
                  ^^^ str
                     ^ punct
@@ -18,24 +21,32 @@
 | const { type, from, get } = obj;
   ^^^^^ kwd
         ^ punct
+          ^^^^ prop
               ^ punct
+                ^^^^ prop
                     ^ punct
+                      ^^^ prop
                           ^ punct
                             ^ oper
+                              ^^^ var
                                  ^ punct
 | function f(type: string, from: number) { return type + from; }
   ^^^^^^^^ kwd
            ^ func
             ^ punct
+             ^^^^ var
                  ^ punct
                    ^^^^^^ type
                          ^ punct
+                           ^^^^ var
                                ^ punct
                                  ^^^^^^ type
                                        ^ punct
                                          ^ punct
                                            ^^^^^^ kwd
+                                                  ^^^^ var
                                                        ^ oper
+                                                         ^^^^ var
                                                              ^ punct
                                                                ^ punct
 | type Foo = number;
@@ -56,10 +67,13 @@
         ^^^^ kwd
              ^^^^^ type
                    ^ punct
+                     ^^^ prop
                          ^ punct
 | const x = y as (string | number);
   ^^^^^ kwd
+        ^ var
           ^ oper
+            ^ var
               ^^ kwd
                  ^ punct
                   ^^^^^^ type

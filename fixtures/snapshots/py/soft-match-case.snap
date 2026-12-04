@@ -1,24 +1,32 @@
 | match = re.search(p, s)
+  ^^^^^ var
         ^ oper
+          ^^ var
             ^ punct
              ^^^^^^ func
                    ^ punct
+                    ^ var
                      ^ punct
+                       ^ var
                         ^ punct
 | case = 1
+  ^^^^ var
        ^ oper
          ^ num
 | def f(match: str, case: int): return match.group(1)
   ^^^ kwd
       ^ func
        ^ punct
+        ^^^^^ var
              ^ punct
                ^^^ type
                   ^ punct
+                    ^^^^ var
                         ^ punct
                           ^^^ type
                              ^^ punct
                                 ^^^^^^ kwd
+                                       ^^^^^ var
                                             ^ punct
                                              ^^^^^ func
                                                   ^ punct
@@ -27,7 +35,9 @@
 | match (a, b):
   ^^^^^ kwd
         ^ punct
+         ^ var
           ^ punct
+            ^ var
              ^^ punct
 |   case -1: pass
     ^^^^ kwd

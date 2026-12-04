@@ -2,14 +2,19 @@
   ^^^^^^^^^^^^^ cmnt
 | local s = [=[raw]=]
   ^^^^^ kwd
+        ^ var
           ^ oper
             ^^^^^^^^^ str
 | function add(a, b) return a + b end
   ^^^^^^^^ kwd
            ^^^ func
               ^ punct
+               ^ var
                 ^ punct
+                  ^ var
                    ^ punct
                      ^^^^^^ kwd
+                            ^ var
                               ^ oper
+                                ^ var
                                   ^^^ kwd

@@ -8,12 +8,14 @@
   ^^^^^^^^^^^^^^^^^ cmnt
 | var s: string;
   ^^^ kwd
+      ^ var
        ^ punct
          ^^^^^^ type
                ^ punct
 | begin
   ^^^^^ kwd
 |   s := 'it''s' + #10;
+    ^ var
       ^^ oper
          ^^^ str
             ^^ esc
@@ -27,6 +29,7 @@
             ^^^^ kwd
                  ^^^^^^^ func
                         ^ punct
+                         ^ var
                           ^ punct
                             ^^^ num
                                ^^ punct

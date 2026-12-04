@@ -2,21 +2,32 @@
   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
 | module Demo where
   ^^^^^^ kwd
+         ^^^^ var
               ^^^^^ kwd
 | data Box a = Box a deriving (Show)
   ^^^^ kwd
        ^^^ type
+           ^ var
              ^ oper
+               ^^^ var
+                   ^ var
                      ^^^^^^^^ kwd
                               ^ punct
                                ^^^^ type
                                    ^ punct
 | id' :: a -> a
+  ^^^ var
       ^^ punct
+         ^ var
            ^^ oper
+              ^ var
 | id' x = let c = 'a' in x
+  ^^^ var
+      ^ var
         ^ oper
           ^^^ kwd
+              ^ var
                 ^ oper
                   ^^^ str
                       ^^ kwd
+                         ^ var

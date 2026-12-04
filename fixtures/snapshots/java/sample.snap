@@ -6,6 +6,7 @@
                ^^^^ type
                     ^ punct
                       ^^^^^^ type
+                             ^ var
                                ^ oper
                                  ^^^~ str
 | hello
@@ -14,6 +15,7 @@
   ^^^ str
      ^ punct
        ^^^ type
+           ^ var
              ^ oper
                ^^ num
                  ^ punct

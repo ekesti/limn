@@ -4,6 +4,7 @@
                ^^^^^^^ type
 |   Dim x As CustomType
     ^^^ kwd
+        ^ var
           ^^ kwd
              ^^^^^^^^^^ type
 | End Class

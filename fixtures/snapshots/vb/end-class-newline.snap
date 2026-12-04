@@ -6,5 +6,6 @@
   ^^^ kwd
       ^^^^^ kwd
 | x = 1
+  ^ var
     ^ oper
       ^ num

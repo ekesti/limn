@@ -3,6 +3,7 @@
          ^^^ type
              ^^^^^ kwd
                    ^ punct
+                     ^^^ var
                          ^ punct
                            ^^^^ type
                                 ^ func
@@ -13,15 +14,20 @@
 | export module m;
   ^^^^^^ kwd
          ^^^^^^ kwd
+                ^ var
                  ^ punct
 | import <iostream>;
   ^^^^^^ kwd
          ^ oper
+          ^^^^^^^^ var
                   ^ oper
                    ^ punct
 | ptr->string; ptr->span(); auto f() -> std::string;
+  ^^^ var
      ^^ oper
+       ^^^^^^ prop
              ^ punct
+               ^^^ var
                   ^^ oper
                     ^^^^ func
                         ^^^ punct
@@ -35,15 +41,20 @@
                                                    ^ punct
 | int x = final * 2; int y = override[0]; final(x);
   ^^^ type
+      ^ var
         ^ oper
+          ^^^^^ var
                 ^ oper
                   ^ num
                    ^ punct
                      ^^^ type
+                         ^ var
                            ^ oper
+                             ^^^^^^^^ var
                                      ^ punct
                                       ^ num
                                        ^^ punct
                                           ^^^^^ func
                                                ^ punct
+                                                ^ var
                                                  ^^ punct

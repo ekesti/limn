@@ -2,15 +2,20 @@
   ^^^^^^^^ kwd
            ^ func
             ^ punct
+             ^ var
               ^ punct
                 ^^^^^^ type
                       ^ punct
+                        ^ var
                          ^ punct
                            ^^^^^^ type
                                  ^ punct
                                    ^ punct
                                      ^^^^^^ kwd
+                                            ^^^^ var
                                                  ^ oper
+                                                   ^ var
                                                      ^ punct
+                                                       ^ var
                                                         ^ punct
                                                           ^ punct

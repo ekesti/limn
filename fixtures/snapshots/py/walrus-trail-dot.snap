@@ -1,15 +1,19 @@
 | x = 1.
+  ^ var
     ^ oper
       ^ num
        ^ punct
 | if (n := len(y)) > 0: return n
   ^^ kwd
      ^ punct
+      ^ var
         ^^ oper
            ^^^ func
               ^ punct
+               ^ var
                 ^^ punct
                    ^ oper
                      ^ num
                       ^ punct
                         ^^^^^^ kwd
+                               ^ var

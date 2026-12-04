@@ -1,16 +1,19 @@
 | var record = 1;
   ^^^ kwd
+      ^^^^^^ var
              ^ oper
                ^ num
                 ^ punct
 | var string = "a";
   ^^^ kwd
+      ^^^^^^ var
              ^ oper
                ^^^ str
                   ^ punct
 | public int X { get; set; }
   ^^^^^^ kwd
          ^^^ type
+             ^ var
                ^ punct
                  ^^^ kwd
                     ^ punct
@@ -24,4 +27,5 @@
                        ^^^ type
                           ^ punct
                            ^^^ type
+                               ^ var
                                 ^^ punct

@@ -1,21 +1,26 @@
 | switch (x) {
   ^^^^^^ kwd
          ^ punct
+          ^ var
            ^ punct
              ^ punct
 |   case int i when !ok: break;
     ^^^^ kwd
          ^^^ type
+             ^ var
                ^^^^ kwd
                     ^ oper
+                     ^^ var
                        ^ punct
                          ^^^^^ kwd
                               ^ punct
 |   case int i when -i > 0: break;
     ^^^^ kwd
          ^^^ type
+             ^ var
                ^^^^ kwd
                     ^ oper
+                     ^ var
                        ^ oper
                          ^ num
                           ^ punct
@@ -33,13 +38,18 @@
   ^ punct
 | var z = when - 1;
   ^^^ kwd
+      ^ var
         ^ oper
+          ^^^^ var
                ^ oper
                  ^ num
                   ^ punct
 | var n = record!.Name;
   ^^^ kwd
+      ^ var
         ^ oper
+          ^^^^^^ var
                 ^ oper
                  ^ punct
+                  ^^^^ prop
                       ^ punct

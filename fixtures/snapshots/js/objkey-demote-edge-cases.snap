@@ -1,30 +1,37 @@
 | const obj = {
   ^^^^^ kwd
+        ^^^ var
             ^ oper
               ^ punct
 |   async [k]() {},
     ^^^^^ kwd
           ^ punct
+           ^ var
             ^^^ punct
                 ^^^ punct
 |   get [k]() {},
     ^^^ kwd
         ^ punct
+         ^ var
           ^^^ punct
               ^^^ punct
 |   set [k](v) {},
     ^^^ kwd
         ^ punct
+         ^ var
           ^^ punct
+            ^ var
              ^ punct
                ^^^ punct
 |   void: 1,
+    ^^^^ prop
         ^ punct
           ^ num
            ^ punct
 |   delete(id) {},
     ^^^^^^ func
           ^ punct
+           ^^ var
              ^ punct
                ^^^ punct
 | };
@@ -36,22 +43,27 @@
 |   static [Symbol.iterator]() {}
     ^^^^^^ kwd
            ^ punct
+            ^^^^^^ var
                   ^ punct
+                   ^^^^^^^^ prop
                            ^^^ punct
                                ^^ punct
 |   get [k]() {}
     ^^^ kwd
         ^ punct
+         ^ var
           ^^^ punct
               ^^ punct
 |   delete(id) {}
     ^^^^^^ func
           ^ punct
+           ^^ var
              ^ punct
                ^^ punct
 |   static /* c */ x = 1;
     ^^^^^^ kwd
            ^^^^^^^ cmnt
+                   ^ prop
                      ^ oper
                        ^ num
                         ^ punct
@@ -77,11 +89,13 @@
   ^^^^^^^^ kwd
            ^ func
             ^ punct
+             ^^ var
                ^ punct
                  ^ punct
 |   if (ok) run();
     ^^ kwd
        ^ punct
+        ^^ var
           ^ punct
             ^^^ func
                ^^^ punct
@@ -102,6 +116,7 @@
 |     while (ok);
       ^^^^^ kwd
             ^ punct
+             ^^ var
                ^^ punct
 |   } finally
     ^ punct
@@ -119,13 +134,17 @@
   ^ punct
 | const r = from / 2;
   ^^^^^ kwd
+        ^ var
           ^ oper
+            ^^^^ var
                  ^ oper
                    ^ num
                     ^ punct
 | const d = async / 2;
   ^^^^^ kwd
+        ^ var
           ^ oper
+            ^^^^^ var
                   ^ oper
                     ^ num
                      ^ punct

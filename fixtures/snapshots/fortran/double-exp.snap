@@ -4,6 +4,7 @@
        ^ num
         ^ punct
           ^^ punct
+             ^ var
                ^ oper
                  ^^^^^^ num
                         ^ oper

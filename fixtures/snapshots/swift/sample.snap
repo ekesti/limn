@@ -4,6 +4,7 @@
                     ^^^^ type
                          ^ punct
                            ^^^ kwd
+                               ^ var
                                  ^ oper
                                    ^^^^ str
                                        ^^ kwd

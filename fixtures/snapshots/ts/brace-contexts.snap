@@ -5,6 +5,7 @@
             ^ type
               ^^^^^^^ kwd
                       ^ punct
+                        ^^^^^^^ prop
                                ^ oper
                                 ^ punct
                                   ^^^^^^^ type
@@ -28,12 +29,14 @@
            ^ punct
 |     const x = 1;
       ^^^^^ kwd
+            ^ var
               ^ oper
                 ^ num
                  ^ punct
 |     delete(x);
       ^^^^^^ kwd
             ^ punct
+             ^ var
               ^^ punct
 |   }
     ^ punct
@@ -41,6 +44,7 @@
     ^^^^^^^ kwd
             ^^^^^^ func
                   ^ punct
+                   ^^ var
                      ^ punct
                        ^^^^^^ type
                              ^ punct
@@ -48,10 +52,12 @@
 |     delete(id);
       ^^^^^^ kwd
             ^ punct
+             ^^ var
                ^^ punct
 |     return { default /* c */ : 2, ...this.meta };
       ^^^^^^ kwd
              ^ punct
+               ^^^^^^^ prop
                        ^^^^^^^ cmnt
                                ^ punct
                                  ^ num
@@ -59,12 +65,14 @@
                                     ^^^ punct
                                        ^^^^ kwd
                                            ^ punct
+                                            ^^^^ prop
                                                  ^^ punct
 |   }
     ^ punct
 |   public readonly default: number = 0;
     ^^^^^^ kwd
            ^^^^^^^^ kwd
+                    ^^^^^^^ prop
                            ^ punct
                              ^^^^^^ type
                                     ^ oper
@@ -77,13 +85,16 @@
   ^^^^^^^^ kwd
            ^ func
             ^ punct
+             ^ var
               ^ punct
                 ^^^^^^ type
                       ^^ punct
                          ^ punct
+                           ^ prop
                             ^ punct
                               ^^^^^^ type
                                     ^ punct
+                                      ^^^^ prop
                                           ^ oper
                                            ^ punct
                                              ^^^^^^^ type
@@ -92,6 +103,7 @@
 |   switch (x) {
     ^^^^^^ kwd
            ^ punct
+            ^ var
              ^ punct
                ^ punct
 |     case 1: {
@@ -101,12 +113,14 @@
               ^ punct
 |       const y = 2;
         ^^^^^ kwd
+              ^ var
                 ^ oper
                   ^ num
                    ^ punct
 |       delete(y);
         ^^^^^^ kwd
               ^ punct
+               ^ var
                 ^^ punct
 |       break;
         ^^^^^ kwd
@@ -119,17 +133,20 @@
 |       return { a: 1, delete(id: string) { delete(id); } };
         ^^^^^^ kwd
                ^ punct
+                 ^ prop
                   ^ punct
                     ^ num
                      ^ punct
                        ^^^^^^ func
                              ^ punct
+                              ^^ var
                                 ^ punct
                                   ^^^^^^ type
                                         ^ punct
                                           ^ punct
                                             ^^^^^^ kwd
                                                   ^ punct
+                                                   ^^ var
                                                      ^^ punct
                                                         ^ punct
                                                           ^^ punct
@@ -147,19 +164,24 @@
                       ^ punct
                         ^^^^^^ kwd
                               ^ punct
+                               ^ var
                                 ^^ punct
                                    ^^ punct
 |     const v = x as { default: number };
       ^^^^^ kwd
+            ^ var
               ^ oper
+                ^ var
                   ^^ kwd
                      ^ punct
+                       ^^^^^^^ prop
                               ^ punct
                                 ^^^^^^ type
                                        ^^ punct
 |     return { a: 0 };
       ^^^^^^ kwd
              ^ punct
+               ^ prop
                 ^ punct
                   ^ num
                     ^^ punct
@@ -170,10 +192,12 @@
 |     delete(x);
       ^^^^^^ kwd
             ^ punct
+             ^ var
               ^^ punct
 |     return { a: 0 };
       ^^^^^^ kwd
              ^ punct
+               ^ prop
                 ^ punct
                   ^ num
                     ^^ punct
@@ -184,20 +208,25 @@
 |
 | const r1 = from /* c */ / 2;
   ^^^^^ kwd
+        ^^ var
            ^ oper
+             ^^^^ var
                   ^^^^^^^ cmnt
                           ^ oper
                             ^ num
                              ^ punct
 | const r2 = type /* c */ = 1;
   ^^^^^ kwd
+        ^^ var
            ^ oper
+             ^^^^ var
                   ^^^^^^^ cmnt
                           ^ oper
                             ^ num
                              ^ punct
 | const r3 = async /* c */ () => { delete(r1); };
   ^^^^^ kwd
+        ^^ var
            ^ oper
              ^^^^^ kwd
                    ^^^^^^^ cmnt
@@ -206,5 +235,6 @@
                                  ^ punct
                                    ^^^^^^ kwd
                                          ^ punct
+                                          ^^ var
                                             ^^ punct
                                                ^^ punct

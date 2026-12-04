@@ -1,16 +1,22 @@
 | x = { if: 1, end: 2, type: :json }; y = cond ? true : false
+  ^ var
     ^ oper
       ^ punct
+        ^^ prop
           ^ punct
             ^ num
              ^ punct
+               ^^^ prop
                   ^ punct
                     ^ num
                      ^ punct
+                       ^^^^ prop
                            ^ punct
                              ^^^^^ const
                                    ^^ punct
+                                      ^ var
                                         ^ oper
+                                          ^^^^ var
                                                ^ oper
                                                  ^^^^ const
                                                       ^ punct

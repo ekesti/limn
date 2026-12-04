@@ -10,23 +10,28 @@
 |
 | let ``my special func`` (x: 'a) =
   ^^^ kwd
+      ^^^^^^^^^^^^^^^^^^^ var
                           ^ punct
+                           ^ var
                             ^ punct
                               ^^ type
                                 ^ punct
                                   ^ oper
 |     let emptyTriple = """"""
       ^^^ kwd
+          ^^^^^^^^^^^ var
                       ^ oper
                         ^^^^^^ str
 |     let esc = '\U0001F47D'
       ^^^ kwd
+          ^^^ var
               ^ oper
                 ^ str
                  ^^^^^^^^^^ esc
                            ^ str
 |     let verb = @"line ""quoted"" \path"
       ^^^ kwd
+          ^^^^ var
                ^ oper
                  ^^^^^^^ str
                         ^^ esc
@@ -35,9 +40,11 @@
                                   ^^^^^^^ str
 |     let interp = $"""value={x} and {{literal}}"""
       ^^^ kwd
+          ^^^^^^ var
                  ^ oper
                    ^^^^^^^^^^ str
                              ^ kwd
+                              ^ var
                                ^ kwd
                                 ^^^^^ str
                                      ^^ esc
@@ -46,7 +53,11 @@
                                                 ^^^ str
 |     (emptyTriple, esc, verb, interp)
       ^ punct
+       ^^^^^^^^^^^ var
                   ^ punct
+                    ^^^ var
                        ^ punct
+                         ^^^^ var
                              ^ punct
+                               ^^^^^^ var
                                      ^ punct

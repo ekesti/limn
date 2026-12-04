@@ -7,6 +7,7 @@
    ^^^^^^ kwd
           ^ punct
            ^^^^^^ func
+                  ^ var
                    ^ punct
 |   (let ([ok #t])
     ^ punct
@@ -18,8 +19,11 @@
 |     (if ok (* x x) #f)))
       ^ punct
        ^^ kwd
+          ^^ var
              ^ punct
               ^ func
+                ^ var
+                  ^ var
                    ^ punct
                      ^^ const
                        ^^^ punct

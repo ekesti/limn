@@ -1,4 +1,5 @@
 | x.await; foo().await?; x.await_all(); x.r#await;
+  ^ var
    ^ punct
     ^^^^^ kwd
          ^ punct
@@ -7,26 +8,37 @@
                  ^^^^^ kwd
                       ^ oper
                        ^ punct
+                         ^ var
                           ^ punct
                            ^^^^^^^^^ func
                                     ^^^ punct
+                                        ^ var
                                          ^ punct
+                                          ^^^^^^^ prop
                                                  ^ punct
 | union(a, b); let a = union * 2; let b = union[0];
   ^^^^^ func
        ^ punct
+        ^ var
          ^ punct
+           ^ var
             ^^ punct
                ^^^ kwd
+                   ^ var
                      ^ oper
+                       ^^^^^ var
                              ^ oper
                                ^ num
                                 ^ punct
                                   ^^^ kwd
+                                      ^ var
                                         ^ oper
+                                          ^^^^^ var
                                                ^ punct
                                                 ^ num
                                                  ^^ punct
 | let z = union
   ^^^ kwd
+      ^ var
         ^ oper
+          ^^^^^ var

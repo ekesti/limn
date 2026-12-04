@@ -3,9 +3,14 @@
         ^^^^^^ func
                ^ oper
                  ^ punct
+                  ^ var
                    ^ punct
                      ^^ kwd
+                        ^^^ var
                            ^ punct
+                            ^^^^^^ prop
                                    ^ oper
+                                     ^^^ var
                                         ^ punct
+                                         ^^^^^^^ prop
                                                 ^ punct

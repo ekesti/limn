@@ -1,12 +1,17 @@
 | final x = get * 2; final y = async[0]; return get
   ^^^^^ kwd
+        ^ var
           ^ oper
+            ^^^ var
                 ^ oper
                   ^ num
                    ^ punct
                      ^^^^^ kwd
+                           ^ var
                              ^ oper
+                               ^^^^^ var
                                     ^ punct
                                      ^ num
                                       ^^ punct
                                          ^^^^^^ kwd
+                                                ^^^ var

@@ -1,17 +1,23 @@
 | a = ?"
+  ^ var
     ^ oper
       ^^ num
 | b = ?'
+  ^ var
     ^ oper
       ^^ num
 | c = ?\n
+  ^ var
     ^ oper
       ^^^ num
 | d = empty?(x)
+  ^ var
     ^ oper
       ^^^^^^ func
             ^ punct
+             ^ var
               ^ punct
 | e = 1
+  ^ var
     ^ oper
       ^ num

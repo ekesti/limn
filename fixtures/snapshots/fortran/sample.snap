@@ -2,21 +2,25 @@
   ^^^^^^^^^^^^^^^^ cmnt
 | PROGRAM demo
   ^^^^^^^ kwd
+          ^^^^ var
 |   IMPLICIT NONE
     ^^^^^^^^ kwd
              ^^^^ kwd
 |   LOGICAL :: ok = .TRUE.
     ^^^^^^^ type
             ^^ punct
+               ^^ var
                   ^ oper
                     ^^^^^^ const
 |   CHARACTER(LEN=8) :: s = 'it''s ok'
     ^^^^^^^^^ type
              ^ punct
+              ^^^ var
                  ^ oper
                   ^ num
                    ^ punct
                      ^^ punct
+                        ^ var
                           ^ oper
                             ^^^ str
                                ^^ esc
@@ -24,6 +28,7 @@
 |   IF (ok .AND. 1 < 2) PRINT *, s
     ^^ kwd
        ^ punct
+        ^^ var
            ^^^^^ oper
                  ^ num
                    ^ oper
@@ -32,6 +37,8 @@
                         ^^^^^ kwd
                               ^ oper
                                ^ punct
+                                 ^ var
 | END PROGRAM demo
   ^^^ kwd
       ^^^^^^^ kwd
+              ^^^^ var

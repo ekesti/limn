@@ -1,15 +1,20 @@
 | Class<?> c = String.class; Object t = Outer.this; Outer.super.run();
+  ^^^^^ var
        ^^^ oper
+           ^ var
              ^ oper
                ^^^^^^ type
                      ^ punct
                       ^^^^^ kwd
                            ^ punct
                              ^^^^^^ type
+                                    ^ var
                                       ^ oper
+                                        ^^^^^ var
                                              ^ punct
                                               ^^^^ kwd
                                                   ^ punct
+                                                    ^^^^^ var
                                                          ^ punct
                                                           ^^^^^ kwd
                                                                ^ punct
@@ -17,13 +22,18 @@
                                                                    ^^^ punct
 | int y = yield * 2; var z = module[0]; return record
   ^^^ type
+      ^ var
         ^ oper
+          ^^^^^ var
                 ^ oper
                   ^ num
                    ^ punct
                      ^^^ kwd
+                         ^ var
                            ^ oper
+                             ^^^^^^ var
                                    ^ punct
                                     ^ num
                                      ^^ punct
                                         ^^^^^^ kwd
+                                               ^^^^^^ var

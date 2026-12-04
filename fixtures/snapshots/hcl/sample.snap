@@ -5,12 +5,16 @@
            ^^^^^^^^^^^^^^^ str
                            ^^^ str
                                ^ punct
+                                 ^^^^^^ var
                                         ^ oper
                                           ^^^^^^ str
                                                 ^^ kwd
+                                                  ^^^ var
                                                      ^ punct
+                                                      ^^^ prop
                                                          ^ kwd
                                                           ^ str
+                                                            ^^^^^ var
                                                                   ^ oper
                                                                     ^ num
                                                                       ^ punct

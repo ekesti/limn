@@ -31,7 +31,7 @@ export default regexCodeLang({
       {
         when: "beforeTable",
         match: p.seq(":", p.notLook(":")),
-        emit: "plain",
+        emit: "prop",
         noSpace: true,
       },
     ],

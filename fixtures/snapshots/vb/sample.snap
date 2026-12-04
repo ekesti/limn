@@ -8,9 +8,11 @@
          ^^^^^^^^ kwd
                   ^^^ func
                      ^ punct
+                      ^ var
                         ^^ kwd
                            ^^^^^^^ type
                                   ^ punct
+                                    ^ var
                                       ^^ kwd
                                          ^^^^^^^ type
                                                 ^ punct
@@ -18,6 +20,7 @@
                                                      ^^^^^^^ type
 |   Dim s As String = "hi ""vb"""
     ^^^ kwd
+        ^ var
           ^^ kwd
              ^^^^^^ type
                     ^ oper
@@ -28,7 +31,9 @@
                                 ^ str
 |   Return a + b + &H10
     ^^^^^^ kwd
+           ^ var
              ^ oper
+               ^ var
                  ^ oper
                    ^^^^ num
 | End Function

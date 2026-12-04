@@ -2,6 +2,7 @@
   ^^^^^^ kwd
          ^^^^^^ type
                 ^ punct
+                  ^^^^^^^ var
                          ^ punct
                            ^^^ type
                                ^ punct
@@ -12,6 +13,7 @@
                ^^ oper
                   ^^^^^^ type
                          ^ punct
+                           ^ var
                             ^ punct
                              ^^^^ func
                                  ^^ punct

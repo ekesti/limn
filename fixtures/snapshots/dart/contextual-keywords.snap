@@ -1,17 +1,21 @@
 | var part = 1;
   ^^^ kwd
+      ^^^^ var
            ^ oper
              ^ num
               ^ punct
 | var show = true;
   ^^^ kwd
+      ^^^^ var
            ^ oper
              ^^^^ const
                  ^ punct
 | if (show && part > 0) {}
   ^^ kwd
      ^ punct
+      ^^^^ var
            ^^ oper
+              ^^^^ var
                    ^ oper
                      ^ num
                       ^ punct

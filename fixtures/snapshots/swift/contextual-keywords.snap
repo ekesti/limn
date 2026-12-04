@@ -1,9 +1,11 @@
 | let actor = "bob"
   ^^^ kwd
+      ^^^^^ var
             ^ oper
               ^^^^^ str
 | var some = 1
   ^^^ kwd
+      ^^^^ var
            ^ oper
              ^ num
 | actor Counter {}

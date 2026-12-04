@@ -1,11 +1,15 @@
 | val x = open * 2; val y = using[0]; open(1); return open
   ^^^ kwd
+      ^ var
         ^ oper
+          ^^^^ var
                ^ oper
                  ^ num
                   ^ punct
                     ^^^ kwd
+                        ^ var
                           ^ oper
+                            ^^^^^ var
                                  ^ punct
                                   ^ num
                                    ^^ punct
@@ -14,3 +18,4 @@
                                            ^ num
                                             ^^ punct
                                                ^^^^^^ kwd
+                                                      ^^^^ var

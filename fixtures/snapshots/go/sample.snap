@@ -1,23 +1,30 @@
 | package main
   ^^^^^^^ kwd
+          ^^^^ var
 | // TODO: check
   ^^^^^^^^^^^^^^ cmnt
 | func add(a, b int) int { s := `raw\n`; return a + b + len(s) }
   ^^^^ kwd
        ^^^ func
           ^ punct
+           ^ var
             ^ punct
+              ^ var
                 ^^^ type
                    ^ punct
                      ^^^ type
                          ^ punct
+                           ^ var
                              ^^ oper
                                 ^^^^^^^ str
                                        ^ punct
                                          ^^^^^^ kwd
+                                                ^ var
                                                   ^ oper
+                                                    ^ var
                                                       ^ oper
                                                         ^^^ func
                                                            ^ punct
+                                                            ^ var
                                                              ^ punct
                                                                ^ punct

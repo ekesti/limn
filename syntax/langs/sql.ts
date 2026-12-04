@@ -7,7 +7,7 @@ export default codeLang({
   extensions: ["sql"],
   rules: [
     // MySQL / BigQuery backtick-quoted identifiers (`select`, `user`)
-    string("`", { escape: esc.doubled, emit: "plain" }),
+    string("`", { escape: esc.doubled, emit: "var" }),
     // PostgreSQL JSONB/array operators (#>, #>>, @>, <@); #> must not trigger MySQL # comments.
     lit(["#>>", "#>", "@>", "<@"], "oper"),
     // PostgreSQL dollar-quoted strings ($$...$$, $tag$...$tag$)

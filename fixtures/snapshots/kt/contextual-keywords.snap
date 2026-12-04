@@ -1,15 +1,19 @@
 | val data = 1
   ^^^ kwd
+      ^^^^ var
            ^ oper
              ^ num
 | var open = true
   ^^^ kwd
+      ^^^^ var
            ^ oper
              ^^^^ const
 | if (open && data > 0) {}
   ^^ kwd
      ^ punct
+      ^^^^ var
            ^^ oper
+              ^^^^ var
                    ^ oper
                      ^ num
                       ^ punct
@@ -20,6 +24,7 @@
              ^^^^ type
                  ^ punct
                   ^^^ kwd
+                      ^^^^ var
                           ^ punct
                             ^^^^^^ type
                                   ^ punct

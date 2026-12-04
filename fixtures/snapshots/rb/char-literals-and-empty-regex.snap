@@ -1,6 +1,7 @@
 | # Character literals vs ternary and empty regex
   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
 | chars = [?a, ?\n, ?\s, ?", ?']
+  ^^^^^ var
         ^ oper
           ^ punct
            ^^ str
@@ -16,14 +17,21 @@
                              ^^ str
                                ^ punct
 | val = ok ? 'yes' : 'no'
+  ^^^ var
       ^ oper
+        ^^ var
            ^ oper
              ^^^^^ str
                    ^ punct
                      ^^^^ str
 | empty = //
+  ^^^^^ var
         ^ oper
           ^^ punct
 | puts chars, val, empty
+  ^^^^ var
+       ^^^^^ var
             ^ punct
+              ^^^ var
                  ^ punct
+                   ^^^^^ var

@@ -1,9 +1,11 @@
 | # stats
   ^^^^^^^ cmnt
 | f <- function(x) { if (TRUE) return(c(1, 2)) }
+  ^ var
     ^^ oper
        ^^^^^^^^ kwd
                ^ punct
+                ^ var
                  ^ punct
                    ^ punct
                      ^^ kwd

@@ -3,6 +3,7 @@
 | BEGIN { total = 0 }
   ^^^^^ kwd
         ^ punct
+          ^^^^^ var
                 ^ oper
                   ^ num
                     ^ punct
@@ -16,12 +17,14 @@
                ^ oper
                  ^^ num
                     ^ punct
+                      ^^^^^ var
                             ^^ oper
                                ^^ var
                                  ^ punct
                                    ^^^^^ kwd
                                          ^^ var
                                            ^ punct
+                                             ^^^^^ var
                                                    ^ punct
 | END { printf "sum=%d\n", total }
   ^^^ kwd
@@ -31,4 +34,5 @@
                       ^^ esc
                         ^ str
                          ^ punct
+                           ^^^^^ var
                                  ^ punct

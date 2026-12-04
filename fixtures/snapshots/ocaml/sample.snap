@@ -3,8 +3,10 @@
 | type 'a box = { value : 'a }
   ^^^^ kwd
        ^^ type
+          ^^^ var
               ^ oper
                 ^ punct
+                  ^^^^^ var
                         ^ punct
                           ^^ type
                              ^ punct
@@ -12,22 +14,26 @@
   ^^^ kwd
       ^^ func
          ^ punct
+          ^ var
             ^ punct
               ^^^ type
                  ^ punct
                    ^ oper
                      ^^^^^ kwd
                            ^^^^ const
+                                ^ var
                                   ^^^^ kwd
 |   | Some n -> ('a', `Ok, n + 1)
     ^ oper
       ^^^^ const
+           ^ var
              ^^ oper
                 ^ punct
                  ^^^ str
                     ^ punct
                       ^^^ const
                          ^ punct
+                           ^ var
                              ^ oper
                                ^ num
                                 ^ punct

@@ -1,9 +1,11 @@
 | auto s = u8R"tag(a)"b)tag"; auto c = L'x';
   ^^^^ kwd
+       ^ var
          ^ oper
            ^^^^^^^^^^^^^^^^^ str
                             ^ punct
                               ^^^^ kwd
+                                   ^ var
                                      ^ oper
                                        ^^^^ str
                                            ^ punct

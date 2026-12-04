@@ -11,28 +11,46 @@
                       ^^ oper
                          ^^^ type
 | a --> b = a + b -- trailing comment
+  ^ var
     ^^^ oper
+        ^ var
           ^ oper
+            ^ var
               ^ oper
+                ^ var
                   ^^^^^^^^^^^^^^^^^^^ cmnt
 |
 | x !-- y = x - y
+  ^ var
     ^^^ oper
+        ^ var
           ^ oper
+            ^ var
               ^ oper
+                ^ var
 | z --! w = z * w
+  ^ var
     ^^^ oper
+        ^ var
           ^ oper
+            ^ var
               ^ oper
+                ^ var
 | p #---# q = p + q
+  ^ var
      ^^^ oper
+          ^ var
             ^ oper
+              ^ var
                 ^ oper
+                  ^ var
 | --- divider comment
   ^^^^^^^^^^^^^^^^^^^ cmnt
 | --test without space
   ^^^^^^^^^^^^^^^^^^^^ cmnt
 | y = x' + 1
+  ^ var
     ^ oper
+      ^^ var
          ^ oper
            ^ num

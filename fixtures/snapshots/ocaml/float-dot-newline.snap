@@ -1,10 +1,12 @@
 | let x = 1.
   ^^^ kwd
+      ^ var
         ^ oper
           ^ num
            ^ punct
 | let y = 2.
   ^^^ kwd
+      ^ var
         ^ oper
           ^ num
            ^ punct

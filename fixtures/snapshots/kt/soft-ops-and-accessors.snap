@@ -1,16 +1,21 @@
 | val x = data * 2; val y = open[0]
   ^^^ kwd
+      ^ var
         ^ oper
+          ^^^^ var
                ^ oper
                  ^ num
                   ^ punct
                     ^^^ kwd
+                        ^ var
                           ^ oper
+                            ^^^^ var
                                 ^ punct
                                  ^ num
                                   ^ punct
 | var n: Int = 0
   ^^^ kwd
+      ^ var
        ^ punct
          ^^^ type
              ^ oper
@@ -19,12 +24,17 @@
     ^^^ kwd
        ^^ punct
           ^ oper
+            ^^^^^ var
 |   set(v) { field = v }
     ^^^ kwd
        ^ punct
+        ^ var
          ^ punct
            ^ punct
+             ^^^^^ var
                    ^ oper
+                     ^ var
                        ^ punct
 | return data
   ^^^^^^ kwd
+         ^^^^ var

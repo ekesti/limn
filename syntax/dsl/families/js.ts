@@ -230,7 +230,7 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
         table: CONST_ENUM_TABLE,
         wordTrans: [{ word: "enum", trans: g.to(classHead) }],
         checks: [{ when: "onFallback", match: jsFuncRhsPat, emit: "func" }],
-        fallback: "plain",
+        fallback: "var",
         prefixRules: [
           ...comments,
           lit("{", "punct", { trans: g.to(modeOf("objKey")) }),
@@ -448,12 +448,14 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
 
         if (isObjKey) {
           modeIdent = modeIdent
+            .fallback("prop")
             .onWord("static", g.push(blockHead, { returnTo: modeOf("objKey") }))
-            .beforeTable(jsPropColonPat, "plain")
+            .beforeTable(jsPropColonPat, "prop")
             .checks(jsObjDemote)
             .onFallback(afterIdentPat, "func");
         } else {
           modeIdent = modeIdent
+            .fallback("var")
             .onWord("switch", g.push(switchHead))
             .onWord("function", g.push(funcExpect, { returnTo: valTarget }));
           if (importExportExpect) {

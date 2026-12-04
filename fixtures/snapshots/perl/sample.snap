@@ -6,6 +6,7 @@
   ^^^^ cmnt
 | use strict;
   ^^^ kwd
+      ^^^^^^ var
             ^ punct
 | my $line = "hello 42";
   ^^ kwd

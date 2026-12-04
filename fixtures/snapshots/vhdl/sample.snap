@@ -7,10 +7,12 @@
 |   port (clk : in std_logic; q : out std_logic);
     ^^^^ kwd
          ^ punct
+          ^^^ var
               ^ punct
                 ^^ kwd
                    ^^^^^^^^^ type
                             ^ punct
+                              ^ var
                                 ^ punct
                                   ^^^ kwd
                                       ^^^^^^^^^ type
@@ -24,16 +26,20 @@
   ^^^^^^^^^^^^ kwd
                ^^^ type
                    ^^ kwd
+                      ^^^ var
                           ^^ kwd
 | begin
   ^^^^^ kwd
 |   if clk'event and clk = '1' then q <= '0'; end if;
     ^^ kwd
+       ^^^ var
           ^^^^^^ prop
                  ^^^ kwd
+                     ^^^ var
                          ^ oper
                            ^^^ str
                                ^^^^ kwd
+                                    ^ var
                                       ^^ oper
                                          ^^^ str
                                             ^ punct

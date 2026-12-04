@@ -8,9 +8,11 @@
                                    ^^ kwd
                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
                                                                     ^^^^^^^^ kwd
+                                                                             ^^^ var
                                                                                 ^ punct
 | SELECT tags @> ARRAY['a'];
   ^^^^^^ kwd
+         ^^^^ var
               ^^ oper
                  ^^^^^ kwd
                       ^ punct

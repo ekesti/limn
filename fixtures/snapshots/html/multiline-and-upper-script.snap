@@ -13,6 +13,7 @@
                 ^^^^^^ kwd
                       ^ punct
                        ^^^^^ kwd
+                             ^ var
                                ^ oper
                                  ^ num
                                   ^^^ punct

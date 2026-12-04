@@ -5,11 +5,13 @@
       ^^ func
         ^ punct
          ^^^^^^ type
+                ^^^^ var
                     ^ punct
                       ^ punct
                         ^^^^^^ kwd
                                ^^^^ str
                                    ^^ kwd
+                                     ^^^^ var
                                          ^ kwd
                                           ^ str
                                             ^ punct

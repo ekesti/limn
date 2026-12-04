@@ -9,11 +9,15 @@
                  ^^ punct
 | let x = 0x1.8p+3
   ^^^ kwd
+      ^ var
         ^ oper
           ^^^^^^^^ num
 | xs.map { $0.name }
+  ^^ var
     ^ punct
+     ^^^ prop
          ^ punct
            ^^ var
              ^ punct
+              ^^^^ prop
                    ^ punct

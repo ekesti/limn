@@ -3,18 +3,22 @@
    ^^ func
       ^ punct
        ^^^^^^ func
+               ^^^^^^^^^^^^^^^^^^^^ var
                                    ^^ punct
 | (1- x)
   ^ punct
    ^^ func
+      ^ var
        ^ punct
 | (mapcar #'1+ '(1 2 1/2 3.14 2d-vec))
   ^ punct
    ^^^^^^ func
           ^^ punct
+            ^^ var
                ^^ punct
                  ^ num
                    ^ num
                      ^^^ num
                          ^^^^ num
+                              ^^^^^^ var
                                     ^^ punct

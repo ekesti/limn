@@ -10,10 +10,12 @@
           ^^^^ type
                ^ punct
                  ^^^^^^ type
+                        ^^^^ var
                              ^ oper
                                ^ num
                                 ^ punct
                                   ^^^^ type
+                                       ^^ var
                                           ^ oper
                                             ^ num
                                              ^ punct

@@ -5,6 +5,7 @@
          ^ type
           ^ oper
            ^ punct
+            ^ var
              ^ punct
                ^ type
                 ^ punct

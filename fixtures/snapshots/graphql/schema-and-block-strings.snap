@@ -21,16 +21,20 @@
                        ^^^^ type
                             ^^^^^^^^^^^^^ var
                                          ^ punct
+                                          ^^^^^^ var
                                                 ^ punct
                                                   ^^ num
                                                     ^ punct
                                                       ^ punct
 |   id: ID!
+    ^^ var
       ^ punct
         ^^ type
           ^ oper
 |   createdAt: DateTime!
+    ^^^^^^^^^ var
              ^ punct
+               ^^^^^^^^ var
                        ^ oper
 | }
   ^ punct
@@ -48,12 +52,14 @@
 |   user(id: $id) {
     ^^^^ func
         ^ punct
+         ^^ var
            ^ punct
              ^^^ var
                 ^ punct
                   ^ punct
 |     ...UserFields
       ^^^ punct
+         ^^^^^^^^^^ var
 |   }
     ^ punct
 | }
@@ -61,9 +67,13 @@
 |
 | fragment UserFields on User {
   ^^^^^^^^ kwd
+           ^^^^^^^^^^ var
                       ^^ kwd
+                         ^^^^ var
                               ^ punct
 |   id
+    ^^ var
 |   createdAt
+    ^^^^^^^^^ var
 | }
   ^ punct

@@ -7,21 +7,29 @@
 | @header { package expr; }
   ^^^^^^^ var
           ^ punct
+            ^^^^^^^ var
+                    ^^^^ var
                         ^ punct
                           ^ punct
 | expr : expr '+' term #AddExpr
+  ^^^^ var
        ^ punct
+         ^^^^ var
               ^^^ str
+                  ^^^^ var
                        ^^^^^^^^ section
 |      | ID ;
        ^ oper
+         ^^ var
             ^ punct
 | ID : [a-zA-Z_]+ ;
+  ^^ var
      ^ punct
        ^^^^^^^^^ str
                 ^ oper
                   ^ punct
 | WS : [ \t]+ -> skip ;
+  ^^ var
      ^ punct
        ^^^^^ str
             ^ oper

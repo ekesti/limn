@@ -1,20 +1,25 @@
 | let raw = #"Contains "quotes" inside"#
   ^^^ kwd
+      ^^^ var
           ^ oper
             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
 | let raw2 = ##"Contains "# inside"##
   ^^^ kwd
+      ^^^^ var
            ^ oper
              ^^^^^^^^^^^^^^^^^^^^^^^^ str
 | let re1 = #/\d+\/\d+/#
   ^^^ kwd
+      ^^^ var
           ^ oper
             ^^^^^^^^^^^^ str
 | let re2 = ##/contains /# inside/##
   ^^^ kwd
+      ^^^ var
           ^ oper
             ^^^^^^^^^^^^^^^^^^^^^^^^ str
 | let val = 0x1.8p-2
   ^^^ kwd
+      ^^^ var
           ^ oper
             ^^^^^^^^ num

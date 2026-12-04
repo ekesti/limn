@@ -21,6 +21,7 @@
     ^^ cmnt
       ^ punct
        ^^^^^^^^^ func
+                 ^^^^^ var
                       ^ punct
 |   (let ([hex #xFF]
     ^ punct
@@ -44,12 +45,16 @@
        ^^ kwd
           ^ punct
            ^^^ kwd
+               ^^ var
                   ^ punct
                    ^^^ kwd
                        ^^^^^^ const
                              ^^ punct
                                 ^ punct
                                  ^ func
+                                   ^^^ var
+                                       ^^^ var
+                                           ^^^ var
                                               ^ punct
                                                 ^ num
                                                  ^^^ punct

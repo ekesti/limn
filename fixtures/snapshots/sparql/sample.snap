@@ -2,6 +2,7 @@
   ^^^^^^^^^^^^^^^ cmnt
 | PREFIX ex: <http://example.org/>
   ^^^^^^ kwd
+         ^^ var
            ^ punct
              ^^^^^^^^^^^^^^^^^^^^^ str
 | SELECT DISTINCT ?name WHERE {
@@ -12,7 +13,9 @@
                               ^ punct
 |   ?s ex:name ?name .
     ^^ var
+       ^^ var
          ^ punct
+          ^^^^ var
                ^^^^^ var
                      ^ punct
 |   FILTER (LANG(?name) = "en")

@@ -1,5 +1,8 @@
 | expr[int x] : [a-z]+ ;
+  ^^^^ var
       ^ punct
+       ^^^ var
+           ^ var
             ^ punct
               ^ punct
                 ^^^^^ str

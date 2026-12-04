@@ -3,14 +3,17 @@
 | -module(demo).
   ^^^^^^^ kwd
          ^ punct
+          ^^^^ var
               ^^ punct
 |
 | main(_Args) ->
   ^^^^ func
       ^ punct
+       ^^^^^ var
             ^ punct
               ^^ oper
 |     Block = """
+      ^^^^^ var
             ^ oper
               ^^^~ str
 |         "quoted" text inside
@@ -21,22 +24,27 @@
   ^^^^^^^^^^^ str
              ^ punct
 |     Raw = ~B["raw" \path\],
+      ^^^ var
           ^ oper
             ^^^^^^^^^^^^^^^^ str
                             ^ punct
 |     Esc = ~s"escaped \"quote\"\n",
+      ^^^ var
           ^ oper
             ^^^^^^^^^^^^^^^^^^^^^^^ str
                                    ^ punct
 |     Angle = ~B<a < b>,
+      ^^^^^ var
             ^ oper
               ^^^^^^^^^ str
                        ^ punct
 |     Slash = ~/regex\/body/,
+      ^^^^^ var
             ^ oper
               ^^^^^^^^^^^^^^ str
                             ^ punct
 |     Triple = ~"""
+      ^^^^^^ var
              ^ oper
                ^^^^~ str
 |         sigil block
@@ -46,9 +54,15 @@
              ^ punct
 |     {Block, Raw, Esc, Angle, Slash, Triple}.
       ^ punct
+       ^^^^^ var
             ^ punct
+              ^^^ var
                  ^ punct
+                   ^^^ var
                       ^ punct
+                        ^^^^^ var
                              ^ punct
+                               ^^^^^ var
                                     ^ punct
+                                      ^^^^^^ var
                                             ^^ punct

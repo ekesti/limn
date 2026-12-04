@@ -1,18 +1,23 @@
 | SELECT type, key FROM users WHERE type = 'admin' AND key = 'x';
   ^^^^^^ kwd
+         ^^^^ var
              ^ punct
                ^^^ kwd
                    ^^^^ kwd
+                        ^^^^^ var
                               ^^^^^ kwd
+                                    ^^^^ var
                                          ^ oper
                                            ^^^^^^^ str
                                                    ^^^ kwd
+                                                       ^^^ var
                                                            ^ oper
                                                              ^^^ str
                                                                 ^ punct
 | CREATE TYPE status AS ENUM ('ok', 'err');
   ^^^^^^ kwd
          ^^^^ kwd
+              ^^^^^^ var
                      ^^ kwd
                         ^^^^ kwd
                              ^ punct

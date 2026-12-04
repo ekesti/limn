@@ -1,12 +1,16 @@
 | const MAX_LEN = 1; const X = 2; const Foo = bar;
   ^^^^^ kwd
+        ^^^^^^^ var
                 ^ oper
                   ^ num
                    ^ punct
                      ^^^^^ kwd
+                           ^ var
                              ^ oper
                                ^ num
                                 ^ punct
                                   ^^^^^ kwd
+                                        ^^^ var
                                             ^ oper
+                                              ^^^ var
                                                  ^ punct

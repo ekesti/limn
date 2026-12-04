@@ -5,6 +5,7 @@
 | %}
   ^^ cmnt
 | y = 2;
+  ^ var
     ^ oper
       ^ num
        ^ punct
@@ -24,6 +25,7 @@
 |   %}  
   ^^^^^^ cmnt
 | z = 3;
+  ^ var
     ^ oper
       ^ num
        ^ punct
@@ -31,15 +33,18 @@
 | %{ trailing text makes this a single-line comment
   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
 | a = 4;
+  ^ var
     ^ oper
       ^ num
        ^ punct
 | b = 5; %{ not at line start
+  ^ var
     ^ oper
       ^ num
        ^ punct
          ^^^^^^^^^^^^^^^^^^^^ cmnt
 | c = 6;
+  ^ var
     ^ oper
       ^ num
        ^ punct

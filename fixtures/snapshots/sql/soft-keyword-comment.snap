@@ -6,10 +6,12 @@
   ^^^^^ kwd
         ^ func
           ^ punct
+           ^^ var
               ^^^ type
                  ^^ punct
 | SELECT temp - 1;
   ^^^^^^ kwd
+         ^^^^ var
               ^ oper
                 ^ num
                  ^ punct

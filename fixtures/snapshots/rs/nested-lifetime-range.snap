@@ -6,6 +6,7 @@
                                      ^^ type
                                        ^ oper
                                         ^ punct
+                                         ^ var
                                           ^ punct
                                             ^ oper
                                              ^^ type
@@ -13,16 +14,19 @@
                                                    ^ punct
                                                      ^ punct
                                                        ^^^ kwd
+                                                           ^ var
                                                              ^^ kwd
                                                                 ^ num
                                                                  ^^ punct
                                                                    ^^ num
                                                                       ^ punct
                                                                         ^^^ kwd
+                                                                            ^ var
                                                                               ^ oper
                                                                                 ^^^ str
                                                                                    ^ punct
                                                                                      ^^^ kwd
+                                                                                         ^ var
                                                                                            ^ oper
                                                                                              ^^^^^^^ str
                                                                                                     ^ punct

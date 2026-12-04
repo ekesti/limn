@@ -3,6 +3,7 @@
        ^^^^^ kwd
              ^^^^^ type
                    ^ punct
+                     ^^^ var
                          ^^ punct
 | auto f() -> Widget { return ptr->field + ptr->method(); }
   ^^^^ kwd
@@ -12,8 +13,11 @@
               ^^^^^^ type
                      ^ punct
                        ^^^^^^ kwd
+                              ^^^ var
                                  ^^ oper
+                                   ^^^^^ prop
                                          ^ oper
+                                           ^^^ var
                                               ^^ oper
                                                 ^^^^^^ func
                                                       ^^^ punct

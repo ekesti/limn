@@ -102,7 +102,7 @@ export function regexCodeLang(spec: RegexCodeLangInput): SyntaxLang {
           table,
           callParen: true,
           checks: spec.words.checks,
-          fallback: "plain",
+          fallback: "var",
           trans: toVal,
         });
         if (spec.words.exprKeywords === "all" && toExpr) {

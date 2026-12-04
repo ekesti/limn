@@ -1,5 +1,6 @@
 | #If DEBUG Then
   ^^^ kwd
+      ^^^^^ var
             ^^^^ kwd
 | #Region "Helpers"
   ^^^^^^^ kwd

@@ -1,8 +1,10 @@
 | let s = {|hello "world"|}; let t = {tag|foo|tag}
   ^^^ kwd
+      ^ var
         ^ oper
           ^^^^^^^^^^^^^^^^^ str
                            ^ punct
                              ^^^ kwd
+                                 ^ var
                                    ^ oper
                                      ^^^^^^^^^^^^^ str

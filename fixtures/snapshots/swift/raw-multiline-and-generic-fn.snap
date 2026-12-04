@@ -1,5 +1,6 @@
 | let c = #"""hello "# world""""#;
   ^^^ kwd
+      ^ var
         ^ oper
           ^^^^^^^^^^^^^^^^^^^^^^^ str
                                  ^ punct
@@ -12,6 +13,7 @@
 | >(x: T) {}
   ^ oper
    ^ punct
+    ^ var
      ^ punct
        ^ type
         ^ punct

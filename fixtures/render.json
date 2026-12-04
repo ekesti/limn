@@ -6,7 +6,7 @@
     "theme": "tokyo-night",
     "lineNumbers": true,
     "src": "package main\n// <script>&\"\nfunc main() {}\n",
-    "want": "<pre class=\"limn limn-lang-go limn-numbered\" data-lang=\"go\" style=\"display:flex;white-space:pre;overflow:auto;color-scheme:dark;background:#1a1b26;color:#a9b1d6\"><span class=\"limn-numbers\" aria-hidden=\"true\" style=\"padding-right:1em;text-align:right;user-select:none;color:#51597d\">1\n2\n3\n4</span><code><span style=\"color:#bb9af7\">package</span> main\n<span style=\"color:#51597d;font-style:italic\">// &lt;script&gt;&amp;\"</span>\n<span style=\"color:#bb9af7\">func</span> <span style=\"color:#7aa2f7\">main</span><span style=\"color:#737aa2\">()</span> <span style=\"color:#737aa2\">{}</span>\n</code></pre>"
+    "want": "<pre class=\"limn limn-lang-go limn-numbered\" data-lang=\"go\" style=\"display:flex;white-space:pre;overflow:auto;color-scheme:dark;background:#1a1b26;color:#a9b1d6\"><span class=\"limn-numbers\" aria-hidden=\"true\" style=\"padding-right:1em;text-align:right;user-select:none;color:#51597d\">1\n2\n3\n4</span><code><span style=\"color:#bb9af7\">package</span> <span style=\"color:#c0caf5\">main</span>\n<span style=\"color:#51597d;font-style:italic\">// &lt;script&gt;&amp;\"</span>\n<span style=\"color:#bb9af7\">func</span> <span style=\"color:#7aa2f7\">main</span><span style=\"color:#737aa2\">()</span> <span style=\"color:#737aa2\">{}</span>\n</code></pre>"
   },
   {
     "name": "html-classes",
@@ -17,7 +17,7 @@
     "classes": true,
     "classPrefix": "sh",
     "lineNumbers": true,
-    "want": "<pre class=\"sh sh-lang-js sh-numbered\" data-lang=\"js\"><span class=\"sh-numbers\" aria-hidden=\"true\">1\n2</span><code><span class=\"sh-kwd\">const</span> x <span class=\"sh-oper\">=</span> <span class=\"sh-num\">1</span>\n<span class=\"sh-kwd\">let</span> y <span class=\"sh-oper\">=</span> <span class=\"sh-num\">2</span></code></pre>"
+    "want": "<pre class=\"sh sh-lang-js sh-numbered\" data-lang=\"js\"><span class=\"sh-numbers\" aria-hidden=\"true\">1\n2</span><code><span class=\"sh-kwd\">const</span> <span class=\"sh-var\">x</span> <span class=\"sh-oper\">=</span> <span class=\"sh-num\">1</span>\n<span class=\"sh-kwd\">let</span> <span class=\"sh-var\">y</span> <span class=\"sh-oper\">=</span> <span class=\"sh-num\">2</span></code></pre>"
   },
   {
     "name": "html-code-wrapper",
@@ -26,7 +26,7 @@
     "theme": "dark",
     "src": "x := 1",
     "wrapper": "code",
-    "want": "<code class=\"limn limn-lang-go\" data-lang=\"go\" style=\"color-scheme:dark;background:#1a1a1c;color:#f8f8f2\">x <span style=\"color:#80c6ff\">:=</span> <span style=\"color:#b581fd\">1</span></code>"
+    "want": "<code class=\"limn limn-lang-go\" data-lang=\"go\" style=\"color-scheme:dark;background:#1a1a1c;color:#f8f8f2\"><span style=\"color:#f8f8f2\">x</span> <span style=\"color:#80c6ff\">:=</span> <span style=\"color:#b581fd\">1</span></code>"
   },
   {
     "name": "html-none-wrapper",
@@ -36,7 +36,7 @@
     "src": "const x = 1",
     "classes": true,
     "wrapper": "none",
-    "want": "<span class=\"limn-kwd\">const</span> x <span class=\"limn-oper\">=</span> <span class=\"limn-num\">1</span>"
+    "want": "<span class=\"limn-kwd\">const</span> <span class=\"limn-var\">x</span> <span class=\"limn-oper\">=</span> <span class=\"limn-num\">1</span>"
   },
   {
     "name": "css-tokyo-night",
@@ -53,7 +53,7 @@
     "theme": "github-light",
     "src": "",
     "classPrefix": "sh",
-    "want": "--sh-bg: #ffffff;\n--sh-fg: #1f2328;\n--sh-numbers: #6e7781;\n--sh-kwd: #cf222e;\n--sh-type: #953800;\n--sh-const: #0550ae;\n--sh-num: #0550ae;\n--sh-str: #0a3069;\n--sh-esc: #cf222e;\n--sh-cmnt: #6e7781;\n--sh-func: #8250df;\n--sh-var: #0550ae;\n--sh-prop: #0550ae;\n--sh-oper: #cf222e;\n--sh-punct: #57606a;\n--sh-section: #0550ae;\n--sh-ins: #116329;\n--sh-del: #82071e;\n--sh-err: #82071e;\n"
+    "want": "--sh-bg: #ffffff;\n--sh-fg: #1f2328;\n--sh-numbers: #6e7781;\n--sh-kwd: #cf222e;\n--sh-type: #953800;\n--sh-const: #0550ae;\n--sh-num: #0550ae;\n--sh-str: #0a3069;\n--sh-esc: #cf222e;\n--sh-cmnt: #6e7781;\n--sh-func: #8250df;\n--sh-var: #1f2328;\n--sh-prop: #0550ae;\n--sh-oper: #cf222e;\n--sh-punct: #57606a;\n--sh-section: #0550ae;\n--sh-ins: #116329;\n--sh-del: #82071e;\n--sh-err: #82071e;\n"
   },
   {
     "name": "ansi-tokyo-night",
@@ -61,7 +61,7 @@
     "lang": "js",
     "theme": "tokyo-night",
     "src": "const format = (x) => obj.return + 42;",
-    "want": "\u001b[38;2;187;154;247mconst\u001b[0m \u001b[38;2;122;162;247mformat\u001b[0m \u001b[38;2;137;221;255m=\u001b[0m \u001b[38;2;115;122;162m(\u001b[0mx\u001b[38;2;115;122;162m)\u001b[0m \u001b[38;2;187;154;247m=>\u001b[0m obj\u001b[38;2;115;122;162m.\u001b[0mreturn \u001b[38;2;137;221;255m+\u001b[0m \u001b[38;2;255;158;100m42\u001b[0m\u001b[38;2;115;122;162m;\u001b[0m"
+    "want": "\u001b[38;2;187;154;247mconst\u001b[0m \u001b[38;2;122;162;247mformat\u001b[0m \u001b[38;2;137;221;255m=\u001b[0m \u001b[38;2;115;122;162m(\u001b[0m\u001b[38;2;192;202;245mx\u001b[0m\u001b[38;2;115;122;162m)\u001b[0m \u001b[38;2;187;154;247m=>\u001b[0m \u001b[38;2;192;202;245mobj\u001b[0m\u001b[38;2;115;122;162m.\u001b[0m\u001b[38;2;115;218;202mreturn\u001b[0m \u001b[38;2;137;221;255m+\u001b[0m \u001b[38;2;255;158;100m42\u001b[0m\u001b[38;2;115;122;162m;\u001b[0m"
   },
   {
     "name": "ansi-italic-comments",
@@ -69,6 +69,6 @@
     "lang": "js",
     "theme": "tokyo-night",
     "src": "// hi\nconst x = 1",
-    "want": "\u001b[3;38;2;81;89;125m// hi\u001b[0m\n\u001b[38;2;187;154;247mconst\u001b[0m x \u001b[38;2;137;221;255m=\u001b[0m \u001b[38;2;255;158;100m1\u001b[0m"
+    "want": "\u001b[3;38;2;81;89;125m// hi\u001b[0m\n\u001b[38;2;187;154;247mconst\u001b[0m \u001b[38;2;192;202;245mx\u001b[0m \u001b[38;2;137;221;255m=\u001b[0m \u001b[38;2;255;158;100m1\u001b[0m"
   }
 ]

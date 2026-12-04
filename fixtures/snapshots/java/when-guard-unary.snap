@@ -1,13 +1,16 @@
 | switch (o) {
   ^^^^^^ kwd
          ^ punct
+          ^ var
            ^ punct
              ^ punct
 |   case Integer i when !ok -> yield -1;
     ^^^^ kwd
          ^^^^^^^ type
+                 ^ var
                    ^^^^ kwd
                         ^ oper
+                         ^^ var
                             ^^ oper
                                ^^^^^ kwd
                                      ^ oper
@@ -16,8 +19,10 @@
 |   case Integer i when -i < 0 -> yield +2;
     ^^^^ kwd
          ^^^^^^^ type
+                 ^ var
                    ^^^^ kwd
                         ^ oper
+                         ^ var
                            ^ oper
                              ^ num
                                ^^ oper
@@ -28,18 +33,23 @@
 |   case Integer i when ~mask != 0 -> yield !flag;
     ^^^^ kwd
          ^^^^^^^ type
+                 ^ var
                    ^^^^ kwd
                         ^ oper
+                         ^^^^ var
                               ^^ oper
                                  ^ num
                                    ^^ oper
                                       ^^^^^ kwd
                                             ^ oper
+                                             ^^^^ var
                                                  ^ punct
 |   case Integer i when ok -> 3;
     ^^^^ kwd
          ^^^^^^^ type
+                 ^ var
                    ^^^^ kwd
+                        ^^ var
                            ^^ oper
                               ^ num
                                ^ punct
@@ -52,15 +62,19 @@
   ^ punct
 | int y = when - 1;
   ^^^ type
+      ^ var
         ^ oper
+          ^^^^ var
                ^ oper
                  ^ num
                   ^ punct
 | if (when != 0) when--;
   ^^ kwd
      ^ punct
+      ^^^^ var
            ^^ oper
               ^ num
                ^ punct
+                 ^^^^ var
                      ^^ oper
                        ^ punct

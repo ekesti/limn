@@ -2,7 +2,9 @@
   ^^^^^^^^^^^^^^^^^^^^^^^ cmnt
 | import gleam/list
   ^^^^^^ kwd
+         ^^^^^ var
               ^ oper
+               ^^^^ var
 |
 | pub opaque type Token {
   ^^^ kwd
@@ -13,9 +15,11 @@
 |   Token(raw: String, line: Int)
     ^^^^^ func
          ^ punct
+          ^^^ var
              ^ punct
                ^^^^^^ type
                      ^ punct
+                       ^^^^ var
                            ^ punct
                              ^^^ type
                                 ^ punct
@@ -25,6 +29,7 @@
 | @external(erlang, "io", "format")
   ^^^^^^^^^ var
            ^ punct
+            ^^^^^^ var
                   ^ punct
                     ^^^^ str
                         ^ punct
@@ -35,6 +40,7 @@
       ^^ kwd
          ^^^^^^^^^^ func
                    ^ punct
+                    ^^^ var
                        ^ punct
                          ^^^^^^ type
                                ^ punct
@@ -46,6 +52,7 @@
       ^^ kwd
          ^^^^^^^^^ func
                   ^ punct
+                   ^^^^^ var
                         ^ punct
                           ^^^^ type
                               ^ punct
@@ -64,14 +71,18 @@
         ^^^^^^ kwd
                ^^ const
                  ^ punct
+                  ^^^^^ var
                        ^ punct
                          ^ oper
+                           ^^^^ var
                                ^ punct
                                 ^^^^^ func
                                      ^ punct
+                                      ^^^^^ var
                                            ^ punct
 |   case first {
     ^^^^ kwd
+         ^^^^^ var
                ^ punct
 |     0x00 | 0b0000 -> Error("empty\ninput")
       ^^^^ num
@@ -85,9 +96,11 @@
                                      ^^^^^^ str
                                            ^ punct
 |     n -> Ok(n + 1_000)
+      ^ var
         ^^ oper
            ^^ const
              ^ punct
+              ^ var
                 ^ oper
                   ^^^^^ num
                        ^ punct

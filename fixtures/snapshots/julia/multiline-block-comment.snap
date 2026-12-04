@@ -11,5 +11,6 @@
 | =#
   ^^ cmnt
 | y = 2
+  ^ var
     ^ oper
       ^ num

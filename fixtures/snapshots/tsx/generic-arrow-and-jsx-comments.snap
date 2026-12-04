@@ -7,9 +7,13 @@
               ^ punct
                ^ oper
                 ^ punct
+                 ^ var
                   ^ punct
+                    ^ var
                      ^^ punct
+                        ^ var
                           ^^ kwd
+                             ^ var
                               ^ punct
 | const g = <T extends Foo>(x: T) => <List<string> /* hi */ title="C:\"/>;
   ^^^^^ kwd
@@ -21,7 +25,9 @@
                        ^^^ type
                           ^ oper
                            ^ punct
+                            ^ var
                              ^ punct
+                               ^ var
                                 ^ punct
                                   ^^ kwd
                                      ^ punct

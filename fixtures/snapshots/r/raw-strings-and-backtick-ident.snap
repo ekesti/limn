@@ -1,9 +1,11 @@
 | x <- r"(hello "q" \n)" |> f(`if` = 1)
+  ^ var
     ^^ oper
        ^^^^^^^^^^^^^^^^^ str
                          ^^ oper
                             ^ func
                              ^ punct
+                              ^^^^ var
                                    ^ oper
                                      ^ num
                                       ^ punct

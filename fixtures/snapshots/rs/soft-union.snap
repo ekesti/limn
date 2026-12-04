@@ -1,17 +1,23 @@
 | let union = a | b;
   ^^^ kwd
+      ^^^^^ var
             ^ oper
+              ^ var
                 ^ oper
+                  ^ var
                    ^ punct
 | union!(a, b);
   ^^^^^^ func
         ^ punct
+         ^ var
           ^ punct
+            ^ var
              ^^ punct
 | union MyUnion { x: u32 }
   ^^^^^ kwd
         ^^^^^^^ type
                 ^ punct
+                  ^ var
                    ^ punct
                      ^^^ type
                          ^ punct

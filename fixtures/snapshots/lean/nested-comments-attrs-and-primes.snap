@@ -8,17 +8,21 @@
   ^^^^^^^ kwd
           ^^^^^^^^^ func
                     ^ punct
+                     ^ var
                        ^ punct
                          ^^^ type
                             ^ punct
                               ^ punct
+                                ^ var
                                   ^ oper
                                     ^ num
                                       ^ oper
+                                        ^ var
                                           ^^ oper
                                              ^^ kwd
 |   let ch : Char := '\n'
     ^^^ kwd
+        ^^ var
            ^ punct
              ^^^^ type
                   ^^ oper
@@ -27,6 +31,8 @@
                         ^ str
 |   let x' := n
     ^^^ kwd
+        ^^ var
            ^^ oper
+              ^ var
 |   rfl
     ^^^ const

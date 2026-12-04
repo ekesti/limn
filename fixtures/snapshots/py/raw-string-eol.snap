@@ -1,12 +1,16 @@
 | s = r"foo\
+  ^ var
     ^ oper
       ^^^^^^ str
 | x = 1
+  ^ var
     ^ oper
       ^ num
 | ok = r"a\"b"
+  ^^ var
      ^ oper
        ^^^^^^^ str
 | end = 2
+  ^^^ var
       ^ oper
         ^ num

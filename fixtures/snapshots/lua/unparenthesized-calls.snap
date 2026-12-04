@@ -13,21 +13,26 @@
 | foobar { a = 1 }
   ^^^^^^ func
          ^ punct
+           ^ var
              ^ oper
                ^ num
                  ^ punct
 | obj.foobar"param"
+  ^^^ var
      ^ punct
       ^^^^^^ func
             ^^^^^^^ str
 | obj.foobar { a = 1 }
+  ^^^ var
      ^ punct
       ^^^^^^ func
              ^ punct
+               ^ var
                  ^ oper
                    ^ num
                      ^ punct
 | obj:method"param"
+  ^^^ var
      ^ punct
       ^^^^^^ func
             ^^^^^^^ str
@@ -35,11 +40,15 @@
   ^^^^^^ kwd
          ^^^^ str
 | t.x = "val"
+  ^ var
    ^ punct
+    ^ prop
       ^ oper
         ^^^^^ str
 | t.x[1] = 2
+  ^ var
    ^ punct
+    ^ prop
      ^ punct
       ^ num
        ^ punct

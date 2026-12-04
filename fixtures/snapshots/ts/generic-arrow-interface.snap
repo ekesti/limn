@@ -3,15 +3,21 @@
         ^^ func
            ^ oper
              ^ oper
+              ^ var
                ^ oper
                 ^ punct
+                 ^ var
                   ^ punct
+                    ^ var
                      ^^ punct
+                        ^ var
                           ^^ kwd
+                             ^ var
                               ^ punct
                                 ^^^^^^^^^ kwd
                                           ^ type
                                             ^ punct
+                                              ^^^^^^^ prop
                                                      ^ oper
                                                       ^ punct
                                                         ^^^^^^^ type

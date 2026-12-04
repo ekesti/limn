@@ -5,9 +5,15 @@
            ^ type
              ^^^ type
                 ^^ punct
+                  ^ var
+                    ^ var
                      ^ punct
+                       ^ var
                          ^ punct
+                           ^ var
                              ^^ oper
+                                ^ var
                                  ^ punct
                                    ^^^^^^ kwd
+                                          ^ var
                                             ^ punct

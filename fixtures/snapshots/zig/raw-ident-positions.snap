@@ -6,6 +6,7 @@
                     ^^^^ type
                          ^^ punct
 | x.@"type"()
+  ^ var
    ^ punct
     ^^^^^^^ func
            ^^ punct

@@ -1,12 +1,14 @@
 | if (x is not null) { var p = new Point(1, 2); }
   ^^ kwd
      ^ punct
+      ^ var
         ^^ kwd
            ^^^ kwd
                ^^^^ const
                    ^ punct
                      ^ punct
                        ^^^ kwd
+                           ^ var
                              ^ oper
                                ^^^ kwd
                                    ^^^^^ type

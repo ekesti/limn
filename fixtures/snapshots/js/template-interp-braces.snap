@@ -1,9 +1,11 @@
 | const s = `a ${ { k: 1 } }`;
   ^^^^^ kwd
+        ^ var
           ^ oper
             ^^^ str
                ^^ kwd
                   ^ punct
+                    ^ prop
                      ^ punct
                        ^ num
                          ^ punct

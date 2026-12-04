@@ -2,19 +2,26 @@
   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
 | module Main exposing (greet)
   ^^^^^^ kwd
+         ^^^^ var
               ^^^^^^^^ kwd
                        ^ punct
+                        ^^^^^ var
                              ^ punct
 | type Msg = Reset
   ^^^^ kwd
        ^^^ type
            ^ oper
+             ^^^^^ var
 | greet : String -> String
+  ^^^^^ var
         ^ punct
           ^^^^^^ type
                  ^^ oper
                     ^^^^^^ type
 | greet name = "hi " ++ name
+  ^^^^^ var
+        ^^^^ var
              ^ oper
                ^^^^^ str
                      ^^ oper
+                        ^^^^ var

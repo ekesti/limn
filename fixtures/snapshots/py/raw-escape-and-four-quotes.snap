@@ -1,9 +1,11 @@
 | s = r"a\"" + rf"b\"{x}" + 3.14j + """hi"""" + y
+  ^ var
     ^ oper
       ^^^^^^ str
              ^ oper
                ^^^^^^ str
                      ^ kwd
+                      ^ var
                        ^ kwd
                         ^ str
                           ^ oper
@@ -11,3 +13,4 @@
                                   ^ oper
                                     ^^^^^^^^^ str
                                               ^ oper
+                                                ^ var

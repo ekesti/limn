@@ -1,7 +1,11 @@
 | f = show . if True then a else b
+  ^ var
     ^ oper
+      ^^^^ var
            ^ punct
              ^^ kwd
                 ^^^^ const
                      ^^^^ kwd
+                          ^ var
                             ^^^^ kwd
+                                 ^ var

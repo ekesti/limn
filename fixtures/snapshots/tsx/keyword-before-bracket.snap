@@ -6,7 +6,9 @@
 |   const [open, setOpen] = useState(false);
     ^^^^^ kwd
           ^ punct
+           ^^^^ var
                ^ punct
+                 ^^^^^^^ var
                         ^ punct
                           ^ oper
                             ^^^^^^^^ func

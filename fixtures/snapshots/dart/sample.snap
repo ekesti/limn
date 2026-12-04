@@ -1,12 +1,16 @@
 | @override
   ^^^^^^^^^ var
 | Widget build(BuildContext ctx) { /* /* nested */ */ var s = 'a=$x ${1 + 2}'; return Text(s); }
+  ^^^^^^ var
          ^^^^^ func
               ^ punct
+               ^^^^^^^^^^^^ var
+                            ^^^ var
                                ^ punct
                                  ^ punct
                                    ^^^^^^^^^^^^^^^^^^ cmnt
                                                       ^^^ kwd
+                                                          ^ var
                                                             ^ oper
                                                               ^^^ str
                                                                  ^^ var
@@ -21,5 +25,6 @@
                                                                                ^^^^^^ kwd
                                                                                       ^^^^ func
                                                                                           ^ punct
+                                                                                           ^ var
                                                                                             ^^ punct
                                                                                                ^ punct

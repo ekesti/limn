@@ -82,7 +82,7 @@ export function lispLang(spec: LispLangInput): SyntaxLang {
       root.skipSpaces().rules(
         lit(openers, "punct", { trans: g.push(afterOpen) }),
         ...shared,
-        ident({ start: cs.identStart.union(cs.digit), cont, table, fallback: "plain" }),
+        ident({ start: cs.identStart.union(cs.digit), cont, table, fallback: "var" }),
       );
 
       afterOpen

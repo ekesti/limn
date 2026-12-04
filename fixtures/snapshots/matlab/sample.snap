@@ -2,20 +2,26 @@
   ^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
 | function y = norm2(A)
   ^^^^^^^^ kwd
+           ^ var
              ^ oper
                ^^^^^ func
                     ^ punct
+                     ^ var
                       ^ punct
 |   s = 'it''s ok';
+    ^ var
       ^ oper
         ^^^ str
            ^^ esc
              ^^^^^ str
                   ^ punct
 |   y = A' * A + 1;
+    ^ var
       ^ oper
+        ^ var
          ^ oper
            ^ oper
+             ^ var
                ^ oper
                  ^ num
                   ^ punct

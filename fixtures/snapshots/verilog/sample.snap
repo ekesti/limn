@@ -2,6 +2,7 @@
   ^^^^^^^^^^^^^^^^^ cmnt
 | `define WIDTH 8
   ^^^^^^^ var
+          ^^^^^ var
                 ^ num
 | module alu(input logic [7:0] a, output logic [7:0] y);
   ^^^^^^ kwd
@@ -14,6 +15,7 @@
                            ^ punct
                             ^ num
                              ^ punct
+                               ^ var
                                 ^ punct
                                   ^^^^^^ kwd
                                          ^^^^^ type
@@ -22,10 +24,13 @@
                                                  ^ punct
                                                   ^ num
                                                    ^ punct
+                                                     ^ var
                                                       ^^ punct
 |   always_comb y = a + 8'hFF;
     ^^^^^^^^^^^ kwd
+                ^ var
                   ^ oper
+                    ^ var
                       ^ oper
                         ^^^^^ num
                              ^ punct
@@ -35,6 +40,7 @@
                     ^ punct
                      ^^^^^^ str
                            ^ punct
+                             ^ var
                               ^^ punct
 | endmodule
   ^^^^^^^^^ kwd

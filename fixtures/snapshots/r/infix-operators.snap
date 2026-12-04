@@ -1,6 +1,9 @@
 | res <- x %in% y %>% head()
+  ^^^ var
       ^^ oper
+         ^ var
            ^^^^ oper
+                ^ var
                   ^^^ oper
                       ^^^^ func
                           ^^ punct

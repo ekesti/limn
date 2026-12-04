@@ -7,8 +7,11 @@
   ^^^^^^ kwd
          ^^^^^ type
               ^ punct
+               ^ var
                 ^^ oper
                   ^^^^ type
                       ^ punct
+                        ^ var
                          ^^ punct
+                           ^ var
                              ^^^ kwd

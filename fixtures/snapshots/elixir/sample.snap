@@ -11,13 +11,16 @@
     ^^^ kwd
         ^^ func
           ^ punct
+           ^^^^ var
                ^ punct
                  ^^^^ kwd
                       ^^^^^^^^^ func
                                ^ punct
+                                ^^^^ var
                                     ^ punct
                                       ^^ kwd
 |     re = ~r/hello/i
+      ^^ var
          ^ oper
            ^^^^^^^^^^ str
 |     {:ok, "hi #{name}", re}
@@ -26,9 +29,11 @@
           ^ punct
             ^^^^ str
                 ^^ kwd
+                  ^^^^ var
                       ^ kwd
                        ^ str
                         ^ punct
+                          ^^ var
                             ^ punct
 |   end
     ^^^ kwd

@@ -1,10 +1,13 @@
 | `timescale 1ns/1ps
   ^^^^^^^^^^ var
              ^ num
+              ^^ var
                 ^ oper
                  ^ num
+                  ^^ var
 | `define WIDTH 32
   ^^^^^^^ var
+          ^^^^^ var
                 ^^ num
 |
 | module counter #(parameter int N = `WIDTH) (
@@ -13,6 +16,7 @@
                   ^ punct
                    ^^^^^^^^^ kwd
                              ^^^ type
+                                 ^ var
                                    ^ oper
                                      ^^^^^^ var
                                            ^ punct
@@ -20,20 +24,24 @@
 |     input  logic         clk,
       ^^^^^ kwd
              ^^^^^ type
+                           ^^^ var
                               ^ punct
 |     input  logic         rst_n,
       ^^^^^ kwd
              ^^^^^ type
+                           ^^^^^ var
                                 ^ punct
 |     output logic [N-1:0] q
       ^^^^^^ kwd
              ^^^^^ type
                    ^ punct
+                    ^ var
                      ^ oper
                       ^ num
                        ^ punct
                         ^ num
                          ^ punct
+                           ^ var
 | );
   ^^ punct
 |     localparam logic [7:0] INIT = 8'hA5;
@@ -44,6 +52,7 @@
                          ^ punct
                           ^ num
                            ^ punct
+                             ^^^^ var
                                   ^ oper
                                     ^^^^^ num
                                          ^ punct
@@ -54,6 +63,7 @@
               ^ punct
                ^ num
                 ^ punct
+                  ^^^^ var
                        ^ oper
                          ^^^^^^^^ num
                                  ^ punct
@@ -65,6 +75,7 @@
                      ^ punct
                       ^ num
                        ^ punct
+                         ^^^ var
                              ^ oper
                                ^^^^^^ num
                                      ^ punct
@@ -73,21 +84,27 @@
       ^^^^^^^^^ kwd
                  ^ punct
                   ^^^^^^^ kwd
+                          ^^^ var
                               ^^ kwd
                                  ^^^^^^^ kwd
+                                         ^^^^^ var
                                               ^ punct
                                                 ^^^^^ kwd
 |         if (!rst_n) q <= '0;
           ^^ kwd
              ^ punct
               ^ oper
+               ^^^^^ var
                     ^ punct
+                      ^ var
                         ^^ oper
                            ^^ num
                              ^ punct
 |         else        q <= q + 1;
           ^^^^ kwd
+                      ^ var
                         ^^ oper
+                           ^ var
                              ^ oper
                                ^ num
                                 ^ punct
@@ -100,9 +117,11 @@
                       ^ punct
                        ^^^^^^^^^^^^^^^^^^^^ str
                                            ^ punct
+                                             ^ var
                                               ^ punct
                                                 ^^^^^^ func
                                                       ^ punct
+                                                       ^ var
                                                         ^^^ punct
 | endmodule
   ^^^^^^^^^ kwd

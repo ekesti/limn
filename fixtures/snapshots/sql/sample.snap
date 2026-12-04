@@ -2,12 +2,17 @@
   ^^^^^^^^ cmnt
 | SELECT id, name FROM users WHERE active = TRUE AND age >= 18;
   ^^^^^^ kwd
+         ^^ var
            ^ punct
+             ^^^^ var
                   ^^^^ kwd
+                       ^^^^^ var
                              ^^^^^ kwd
+                                   ^^^^^^ var
                                           ^ oper
                                             ^^^^ const
                                                  ^^^ kwd
+                                                     ^^^ var
                                                          ^^ oper
                                                             ^^ num
                                                               ^ punct

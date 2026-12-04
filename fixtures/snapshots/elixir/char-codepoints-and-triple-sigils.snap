@@ -13,9 +13,11 @@
     ^^^ kwd
         ^^^ func
            ^ punct
+            ^ var
              ^ punct
                ^^ kwd
 |     chars = [?a, ?\n, ?\u{1f600}, ?", ?']
+      ^^^^^ var
             ^ oper
               ^ punct
                ^^ num
@@ -29,9 +31,11 @@
                                         ^^ num
                                           ^ punct
 |     ok? = true
+      ^^^ var
           ^ oper
             ^^^^ const
 |     block = ~S"""
+      ^^^^^ var
             ^ oper
               ^^^^^~ str
 |       raw "quotes" and #{not_interp}
@@ -39,14 +43,20 @@
 |       """
   ^^^^^^^^^ str
 |     words = ~w(alpha beta)a
+      ^^^^^ var
             ^ oper
               ^^^^^^^^^^^^^^^ str
 |     {chars, ok?, block, words, x}
       ^ punct
+       ^^^^^ var
             ^ punct
+              ^^^ var
                  ^ punct
+                   ^^^^^ var
                         ^ punct
+                          ^^^^^ var
                                ^ punct
+                                 ^ var
                                   ^ punct
 |   end
     ^^^ kwd

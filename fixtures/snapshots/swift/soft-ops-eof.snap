@@ -1,12 +1,17 @@
 | let x = async * 2; let y = open[0]; return open
   ^^^ kwd
+      ^ var
         ^ oper
+          ^^^^^ var
                 ^ oper
                   ^ num
                    ^ punct
                      ^^^ kwd
+                         ^ var
                            ^ oper
+                             ^^^^ var
                                  ^ punct
                                   ^ num
                                    ^^ punct
                                       ^^^^^^ kwd
+                                             ^^^^ var

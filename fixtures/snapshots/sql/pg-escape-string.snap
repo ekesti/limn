@@ -10,4 +10,5 @@
                           ^^ esc
                             ^^ str
                                ^^^^ kwd
+                                    ^ var
                                      ^ punct

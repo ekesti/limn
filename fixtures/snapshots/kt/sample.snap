@@ -5,6 +5,7 @@
              ^^^ kwd
                  ^^ func
                    ^ punct
+                    ^ var
                      ^ punct
                        ^^^ type
                           ^^ punct
@@ -12,6 +13,7 @@
                                     ^ oper
                                       ^^^^^ str
                                            ^^ kwd
+                                             ^ var
                                                ^ oper
                                                  ^ num
                                                   ^ kwd

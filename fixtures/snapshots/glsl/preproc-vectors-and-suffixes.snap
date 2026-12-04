@@ -1,26 +1,32 @@
 | #version 450 core
   ^^^^^^^^ kwd
            ^^^ num
+               ^^^^ var
 | #define SCALE 2.0f
   ^^^^^^^ kwd
+          ^^^^^ var
                 ^^^^ num
 |
 | layout(location = 0) in vec3 aPos;
   ^^^^^^ kwd
         ^ punct
+         ^^^^^^^^ var
                   ^ oper
                     ^ num
                      ^ punct
                        ^^ kwd
                           ^^^^ type
+                               ^^^^ var
                                    ^ punct
 | uniform mat4 uMvp;
   ^^^^^^^ kwd
           ^^^^ type
+               ^^^^ var
                    ^ punct
 | uniform sampler2D uTex;
   ^^^^^^^ kwd
           ^^^^^^^^^ type
+                    ^^^^ var
                         ^ punct
 |
 | struct Light {
@@ -29,9 +35,11 @@
                ^ punct
 |     vec3 color;
       ^^^^ type
+           ^^^^^ var
                 ^ punct
 |     double intensity;
       ^^^^^^ type
+             ^^^^^^^^^ var
                       ^ punct
 | };
   ^^ punct
@@ -45,20 +53,26 @@
       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
 |     double energy = 1.5lf;
       ^^^^^^ type
+             ^^^^^^ var
                     ^ oper
                       ^^^^^ num
                            ^ punct
 |     uint mask = 0xFFu;
       ^^^^ type
+           ^^^^ var
                 ^ oper
                   ^^^^^ num
                        ^ punct
 |     gl_Position = uMvp * vec4(aPos * SCALE, 1.0f);
+      ^^^^^^^^^^^ var
                   ^ oper
+                    ^^^^ var
                          ^ oper
                            ^^^^ type
                                ^ punct
+                                ^^^^ var
                                      ^ oper
+                                       ^^^^^ var
                                             ^ punct
                                               ^^^^ num
                                                   ^^ punct

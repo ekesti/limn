@@ -4,12 +4,17 @@
                ^ punct
 |   <T>(value: T): T;
     ^ oper
+     ^ var
       ^ oper
        ^ punct
+        ^^^^^ var
              ^ punct
+               ^ var
                 ^^ punct
+                   ^ var
                     ^ punct
 |   name: string;
+    ^^^^ prop
         ^ punct
           ^^^^^^ type
                 ^ punct
@@ -22,20 +27,28 @@
                   ^ punct
 |   <T>(x: T): T;
     ^ oper
+     ^ var
       ^ oper
        ^ punct
+        ^ var
          ^ punct
+           ^ var
             ^^ punct
+               ^ var
                 ^ punct
 |   fn: <T>(x: T) => T;
+    ^^ prop
       ^ punct
         ^ punct
          ^ type
           ^ oper
            ^ punct
+            ^ var
              ^ punct
+               ^ var
                 ^ punct
                   ^^ kwd
+                     ^ var
                       ^ punct
 | };
   ^^ punct
@@ -47,23 +60,30 @@
                  ^ type
                   ^ oper
                    ^ punct
+                    ^^^^^ var
                          ^ punct
+                           ^ var
                             ^ punct
                               ^^ kwd
+                                 ^ var
                                   ^ punct
 | const x = 1;
   ^^^^^ kwd
+        ^ var
           ^ oper
             ^ num
              ^ punct
 | const el = { a: <Foo />, b: <><Bar /></> };
   ^^^^^ kwd
+        ^^ var
            ^ oper
              ^ punct
+               ^ prop
                 ^ punct
                   ^ punct
                    ^^^ type
                        ^^^ punct
+                           ^ prop
                             ^ punct
                               ^^^ punct
                                  ^^^ type

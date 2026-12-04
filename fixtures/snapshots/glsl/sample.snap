@@ -6,15 +6,18 @@
 | uniform vec3 uColor;
   ^^^^^^^ kwd
           ^^^^ type
+               ^^^^^^ var
                      ^ punct
 | void main() { gl_FragColor = vec4(uColor, 1.0); }
   ^^^^ type
        ^^^^ func
            ^^ punct
               ^ punct
+                ^^^^^^^^^^^^ var
                              ^ oper
                                ^^^^ type
                                    ^ punct
+                                    ^^^^^^ var
                                           ^ punct
                                             ^^^ num
                                                ^^ punct

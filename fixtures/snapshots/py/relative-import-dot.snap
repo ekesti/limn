@@ -2,13 +2,19 @@
   ^^^^ kwd
        ^ punct
          ^^^^^^ kwd
+                ^^ var
 | from .sub import mod
   ^^^^ kwd
        ^ punct
+        ^^^ prop
             ^^^^^^ kwd
+                   ^^^ var
 | re.match(p, s)
+  ^^ var
     ^ punct
      ^^^^^ func
           ^ punct
+           ^ var
             ^ punct
+              ^ var
                ^ punct

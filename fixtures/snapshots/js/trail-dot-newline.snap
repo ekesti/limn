@@ -1,8 +1,10 @@
 | const x = 1.
   ^^^^^ kwd
+        ^ var
           ^ oper
             ^ num
              ^ punct
 | return x;
   ^^^^^^ kwd
+         ^ var
           ^ punct

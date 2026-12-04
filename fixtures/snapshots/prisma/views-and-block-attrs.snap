@@ -5,9 +5,11 @@
              ^^ type
                 ^ punct
 |   provider = "postgresql"
+    ^^^^^^^^ var
              ^ oper
                ^^^^^^^^^^^^ str
 |   url      = env("DATABASE_URL")
+    ^^^ var
              ^ oper
                ^^^ func
                   ^ punct
@@ -21,6 +23,7 @@
         ^^^^ type
              ^ punct
 |   id        Int      @id @default(autoincrement())
+    ^^ var
               ^^^ type
                        ^^^ var
                            ^^^^^^^^ var
@@ -28,8 +31,10 @@
                                     ^^^^^^^^^^^^^ func
                                                  ^^^ punct
 |   title     String
+    ^^^^^ var
               ^^^^^^ type
 |   published Boolean  @default(false)
+    ^^^^^^^^^ var
               ^^^^^^^ type
                        ^^^^^^^^ var
                                ^ punct
@@ -39,7 +44,9 @@
 |   @@index([published, title])
     ^^^^^^^ var
            ^^ punct
+             ^^^^^^^^^ var
                       ^ punct
+                        ^^^^^ var
                              ^^ punct
 |   @@map("posts")
     ^^^^^ var

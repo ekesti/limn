@@ -1,12 +1,16 @@
 | const s = (a = "=>"); const u = (a /* => */);
   ^^^^^ kwd
+        ^ var
           ^ oper
             ^ punct
+             ^ var
                ^ oper
                  ^^^^ str
                      ^^ punct
                         ^^^^^ kwd
+                              ^ var
                                 ^ oper
                                   ^ punct
+                                   ^ var
                                      ^^^^^^^^ cmnt
                                              ^^ punct

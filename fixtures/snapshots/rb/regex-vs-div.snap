@@ -1,8 +1,13 @@
 | x = a / b / c; s =~ /^(?<n>\d+)$/im; when /ok/
+  ^ var
     ^ oper
+      ^ var
         ^ oper
+          ^ var
             ^ oper
+              ^ var
                ^ punct
+                 ^ var
                    ^^ oper
                       ^ punct
                        ^ oper

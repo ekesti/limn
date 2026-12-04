@@ -1,6 +1,8 @@
 | s = raw"a\"b"
+  ^ var
     ^ oper
       ^^^^^^^^^ str
 | r = r"foo\"bar"
+  ^ var
     ^ oper
       ^^^^^^^^^^^ str

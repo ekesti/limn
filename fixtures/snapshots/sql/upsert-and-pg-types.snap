@@ -3,6 +3,7 @@
          ^^^^ kwd
               ^^^^^ func
                     ^ punct
+                     ^^ var
                        ^ punct
                          ^^^^^^ kwd
                                 ^ punct
@@ -11,10 +12,12 @@
                                     ^^ kwd
                                        ^^^^^^^^ kwd
                                                 ^ punct
+                                                 ^^ var
                                                    ^ punct
                                                      ^^ kwd
                                                         ^^^^^^ kwd
                                                                ^^^ kwd
+                                                                   ^^^^^^^ var
                                                                            ^ oper
                                                                              ^^^ func
                                                                                 ^^^^ punct

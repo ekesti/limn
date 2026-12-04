@@ -3,7 +3,10 @@
      ^ punct
       ^^^^^^^ var
              ^ punct
+               ^ var
+                 ^ var
                    ^ oper
+                     ^ var
                        ^ punct
                         ^^^^^^^^^^^^ var
                                     ^ punct

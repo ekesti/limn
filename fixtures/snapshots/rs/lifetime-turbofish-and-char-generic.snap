@@ -5,7 +5,9 @@
           ^^ type
             ^ oper
              ^ punct
+              ^ var
                ^^ punct
+                  ^ var
                    ^ punct
                     ^^^^^ func
                          ^^ punct
@@ -17,6 +19,7 @@
                                     ^^ type
                                       ^^ oper
                                         ^ punct
+                                         ^ var
                                           ^^ punct
                                              ^^^ func
                                                 ^^ punct
@@ -24,6 +27,7 @@
                                                    ^^^ str
                                                       ^ oper
                                                        ^ punct
+                                                        ^ var
                                                          ^^ punct
                                                             ^^^^ func
                                                                 ^^ punct
@@ -34,4 +38,5 @@
                                                                            ^^^ type
                                                                               ^ oper
                                                                                ^ punct
+                                                                                ^ var
                                                                                  ^^ punct

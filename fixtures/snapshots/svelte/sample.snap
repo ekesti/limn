@@ -6,6 +6,7 @@
                ^^^^ str
                    ^ punct
                     ^^^ kwd
+                        ^ var
                          ^ punct
                            ^^^^^^ type
                                   ^ oper
@@ -16,6 +17,7 @@
 | {#if n > 0}<button on:click={inc}>{n}</button>{/if}
   ^ punct
    ^^^ kwd
+       ^ var
          ^ oper
            ^ num
             ^^ punct
@@ -23,7 +25,9 @@
                      ^^^^^^^^ kwd
                              ^ oper
                               ^ punct
+                               ^^^ var
                                   ^^^ punct
+                                     ^ var
                                       ^^^ punct
                                          ^^^^^^ kwd
                                                ^^ punct

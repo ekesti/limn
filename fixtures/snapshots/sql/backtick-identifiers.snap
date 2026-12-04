@@ -1,5 +1,8 @@
 | SELECT `select`, `from` FROM `table`;
   ^^^^^^ kwd
+         ^^^^^^^^ var
                  ^ punct
+                   ^^^^^^ var
                           ^^^^ kwd
+                               ^^^^^^^ var
                                       ^ punct

@@ -1,8 +1,10 @@
 | let a = #"hello "world"\n"#; let b = ##"a "# b"##
   ^^^ kwd
+      ^ var
         ^ oper
           ^^^^^^^^^^^^^^^^^^^ str
                              ^ punct
                                ^^^ kwd
+                                   ^ var
                                      ^ oper
                                        ^^^^^^^^^^^^ str

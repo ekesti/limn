@@ -5,17 +5,21 @@
             ^^^^^ type
                   ^^^^^ kwd
 |   x : Nat
+    ^ var
       ^ punct
         ^^^ type
 | theorem id_eq (n : Nat) : n = n := by
   ^^^^^^^ kwd
           ^^^^^ func
                 ^ punct
+                 ^ var
                    ^ punct
                      ^^^ type
                         ^ punct
                           ^ punct
+                            ^ var
                               ^ oper
+                                ^ var
                                   ^^ oper
                                      ^^ kwd
 |   rfl

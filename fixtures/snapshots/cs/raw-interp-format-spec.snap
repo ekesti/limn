@@ -1,8 +1,10 @@
 | var s = $$"""{{x:{}}}""";
   ^^^ kwd
+      ^ var
         ^ oper
           ^^^^^ str
                ^^ kwd
+                 ^ var
                   ^ punct
                    ^ esc
                     ^^ kwd
@@ -10,10 +12,13 @@
                           ^ punct
 | var t = $"{global::Foo:F2}";
   ^^^ kwd
+      ^ var
         ^ oper
           ^^ str
             ^ kwd
+             ^^^^^^ var
                    ^^ punct
+                     ^^^ var
                         ^ punct
                          ^^ esc
                            ^ kwd
@@ -21,6 +26,7 @@
                              ^ punct
 | var y = 1;
   ^^^ kwd
+      ^ var
         ^ oper
           ^ num
            ^ punct

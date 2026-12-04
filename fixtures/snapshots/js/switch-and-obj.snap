@@ -1,6 +1,7 @@
 | switch (x) { case 1: return { a: 1, default: 2 }; default: break; }
   ^^^^^^ kwd
          ^ punct
+          ^ var
            ^ punct
              ^ punct
                ^^^^ kwd
@@ -8,9 +9,11 @@
                      ^ punct
                        ^^^^^^ kwd
                               ^ punct
+                                ^ prop
                                  ^ punct
                                    ^ num
                                     ^ punct
+                                      ^^^^^^^ prop
                                              ^ punct
                                                ^ num
                                                  ^^ punct

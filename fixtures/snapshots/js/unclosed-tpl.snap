@@ -1,3 +1,4 @@
 | `unclosed ${nested
   ^^^^^^^^^^ str
             ^^ kwd
+              ^^^^^^ var

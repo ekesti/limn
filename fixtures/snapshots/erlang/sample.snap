@@ -3,26 +3,31 @@
 | -module(demo).
   ^^^^^^^ kwd
          ^ punct
+          ^^^^ var
               ^^ punct
 | -export([hi/1]).
   ^^^^^^^ kwd
          ^^ punct
+           ^^ var
              ^ oper
               ^ num
                ^^^ punct
 | -define(TAG, 'ok-tag').
   ^^^^^^^ kwd
          ^ punct
+          ^^^ var
              ^ punct
                ^^^^^^^^ const
                        ^^ punct
 | hi(Name) when is_list(Name) ->
   ^^ func
     ^ punct
+     ^^^^ var
          ^ punct
            ^^^^ kwd
                 ^^^^^^^ func
                        ^ punct
+                        ^^^^ var
                             ^ punct
                               ^^ oper
 |   {?TAG, "hi", $A, #state{}}.

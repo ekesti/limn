@@ -1,21 +1,29 @@
 | const a = type * 2; const b = from[0]; const c = from < end;
   ^^^^^ kwd
+        ^ var
           ^ oper
+            ^^^^ var
                  ^ oper
                    ^ num
                     ^ punct
                       ^^^^^ kwd
+                            ^ var
                               ^ oper
+                                ^^^^ var
                                     ^ punct
                                      ^ num
                                       ^^ punct
                                          ^^^^^ kwd
+                                               ^ var
                                                  ^ oper
+                                                   ^^^^ var
                                                         ^ oper
+                                                          ^^^ var
                                                              ^ punct
 | get(x); function get() {} function* from<T>(x: T) {}
   ^^^ func
      ^ punct
+      ^ var
        ^^ punct
           ^^^^^^^^ kwd
                    ^^^ func
@@ -28,7 +36,9 @@
                                            ^ type
                                             ^ oper
                                              ^ punct
+                                              ^ var
                                                ^ punct
+                                                 ^ var
                                                   ^ punct
                                                     ^^ punct
 | class Foo { static get() {} static async *from() {} get name() {} }
@@ -52,23 +62,30 @@
                                                                     ^ punct
 | const async = true; console.log(async);
   ^^^^^ kwd
+        ^^^^^ var
               ^ oper
                 ^^^^ const
                     ^ punct
+                      ^^^^^^^ var
                              ^ punct
                               ^^^ func
                                  ^ punct
+                                  ^^^^^ var
                                        ^^ punct
 | if (x) /foo/.test(y);
   ^^ kwd
      ^ punct
+      ^ var
        ^ punct
          ^ punct
           ^^^ str
              ^^ punct
                ^^^^ func
                    ^ punct
+                    ^ var
                      ^^ punct
 | const z = type
   ^^^^^ kwd
+        ^ var
           ^ oper
+            ^^^^ var

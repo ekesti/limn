@@ -1,14 +1,17 @@
 | let s = $"{x:F2} {(y : int):#04x} {1 :: xs} {(* comment *) z:0.00}"
   ^^^ kwd
+      ^ var
         ^ oper
           ^^ str
             ^ kwd
+             ^ var
               ^ punct
                ^^ esc
                  ^ kwd
                   ^ str
                    ^ kwd
                     ^ punct
+                     ^ var
                        ^ punct
                          ^^^ type
                             ^^ punct
@@ -18,10 +21,12 @@
                                     ^ kwd
                                      ^ num
                                        ^^ punct
+                                          ^^ var
                                             ^ kwd
                                              ^ str
                                               ^ kwd
                                                ^^^^^^^^^^^^^ cmnt
+                                                             ^ var
                                                               ^ punct
                                                                ^^^^ esc
                                                                    ^ kwd

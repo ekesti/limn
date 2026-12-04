@@ -1,5 +1,6 @@
 | const el = <MyComp<string> a={1} />;
   ^^^^^ kwd
+        ^^ var
            ^ oper
              ^ punct
               ^^^^^^ type

@@ -7,10 +7,12 @@
              ^ type
               ^ oper
                ^ punct
+                ^^ var
                   ^ punct
                     ^ oper
                      ^^ type
                         ^ punct
+                         ^ var
                           ^^ punct
                              ^^ oper
                                 ^^^^^^ type
@@ -19,6 +21,7 @@
                                         ^ oper
                                           ^ punct
                                             ^^^ kwd
+                                                ^ var
                                                   ^ oper
                                                     ^^^^ func
                                                         ^ punct

@@ -7,6 +7,7 @@
                    ^ punct
 |   let query = "";
     ^^^ kwd
+        ^^^^^ var
               ^ oper
                 ^^ str
                   ^ punct
@@ -16,9 +17,11 @@
                  ^ oper
                    ^^ punct
                       ^^ kwd
+                         ^^^^^^^ var
                                 ^ punct
                                  ^^^ func
                                     ^ punct
+                                     ^^^^^ var
                                           ^^ punct
 | </script>
   ^^ punct
@@ -31,6 +34,7 @@
         ^^^^^^^^^^^^^^^^^^^^^^^^ kwd
                                 ^ oper
                                  ^ punct
+                                  ^^^^^^ var
                                         ^^ punct
 |   <input type="search" bind:value={query} class:active={query.length > 0} />
     ^ punct
@@ -41,11 +45,14 @@
                          ^^^^^^^^^^ kwd
                                    ^ oper
                                     ^ punct
+                                     ^^^^^ var
                                           ^ punct
                                             ^^^^^^^^^^^^ kwd
                                                         ^ oper
                                                          ^ punct
+                                                          ^^^^^ var
                                                                ^ punct
+                                                                ^^^^^^ prop
                                                                        ^ oper
                                                                          ^ num
                                                                           ^ punct
@@ -53,12 +60,14 @@
 |   {#if query}
     ^ punct
      ^^^ kwd
+         ^^^^^ var
               ^ punct
 |     <p>Searching: {query}</p>
       ^ punct
        ^ kwd
         ^ punct
                     ^ punct
+                     ^^^^^ var
                           ^^^ punct
                              ^ kwd
                               ^ punct

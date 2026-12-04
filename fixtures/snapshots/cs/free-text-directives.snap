@@ -6,9 +6,11 @@
   ^^^^^^ kwd
 | var hex = $"{n:X4}";
   ^^^ kwd
+      ^^^ var
           ^ oper
             ^^ str
               ^ kwd
+               ^ var
                 ^ punct
                  ^^ esc
                    ^ kwd
@@ -16,6 +18,7 @@
                      ^ punct
 | var c = 'x';
   ^^^ kwd
+      ^ var
         ^ oper
           ^^^ str
              ^ punct

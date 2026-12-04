@@ -1,5 +1,6 @@
 | def s = $/hello $name $$ $/ end/$
   ^^^ kwd
+      ^ var
         ^ oper
           ^^^^^^^^ str
                   ^^^^^ var

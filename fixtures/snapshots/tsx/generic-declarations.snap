@@ -7,8 +7,10 @@
                       ^ punct
 |   readonly key: keyof T;
     ^^^^^^^^ kwd
+             ^^^ prop
                 ^ punct
                   ^^^^^ kwd
+                        ^ var
                          ^ punct
 | }
   ^ punct
@@ -47,11 +49,15 @@
                 ^ oper
                   ^ oper
                     ^ punct
+                     ^ var
                       ^ punct
+                        ^ var
                          ^^ punct
 | const x = y as Array<string>;
   ^^^^^ kwd
+        ^ var
           ^ oper
+            ^ var
               ^^ kwd
                  ^^^^^ type
                       ^ oper
@@ -60,6 +66,7 @@
                               ^ punct
 | const el = <section><Header /><DataTable<Row> rows={rows} /></section>;
   ^^^^^ kwd
+        ^^ var
            ^ oper
              ^ punct
               ^^^^^^^ var
@@ -68,10 +75,12 @@
                               ^^^ punct
                                  ^^^^^^^^^ type
                                           ^ punct
+                                           ^^^ var
                                               ^ punct
                                                 ^^^^ prop
                                                     ^ oper
                                                      ^ punct
+                                                      ^^^^ var
                                                           ^ punct
                                                             ^^^^ punct
                                                                 ^^^^^^^ var

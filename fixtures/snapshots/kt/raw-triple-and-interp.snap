@@ -1,14 +1,17 @@
 | val a = """C:\"""
   ^^^ kwd
+      ^ var
         ^ oper
           ^^^^^^^^^ str
 | val b = "hi $name ${n + 1}"
   ^^^ kwd
+      ^ var
         ^ oper
           ^^^^ str
               ^^^^^ var
                    ^ str
                     ^^ kwd
+                      ^ var
                         ^ oper
                           ^ num
                            ^ kwd

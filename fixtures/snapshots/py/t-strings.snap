@@ -1,15 +1,19 @@
 | # Python 3.14 template strings (t-strings)
   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
 | basic = t"hello {name}"
+  ^^^^^ var
         ^ oper
           ^^^^^^^^ str
                   ^ kwd
+                   ^^^^ var
                        ^ kwd
                         ^ str
 | upper = T'value={count:04d} and {{literal}}'
+  ^^^^^ var
         ^ oper
           ^^^^^^^^ str
                   ^ kwd
+                   ^^^^^ var
                         ^ punct
                          ^^^ esc
                             ^ kwd
@@ -19,19 +23,25 @@
                                            ^^ esc
                                              ^ str
 | raw_t = rt"path\n{folder}"
+  ^^^^^ var
         ^ oper
           ^^^^^^^^^ str
                    ^ kwd
+                    ^^^^^^ var
                           ^ kwd
                            ^ str
 | multi = t"""
+  ^^^^^ var
         ^ oper
           ^^^^~ str
 | first {a + b!r}
   ^^^^^^ str
         ^ kwd
+         ^ var
            ^ oper
+             ^ var
               ^ oper
+               ^ var
                 ^ kwd
                  ~ str
 | second

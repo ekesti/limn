@@ -4,14 +4,19 @@
            ^ oper
              ^^^^^ kwd
                    ^ punct
+                    ^ var
                      ^ punct
+                       ^ var
                         ^ punct
                           ^^ kwd
+                             ^ var
                               ^ punct
                                 ^^^^^ kwd
                                       ^^ func
                                          ^ oper
+                                           ^ var
                                              ^^ kwd
+                                                ^ var
                                                  ^ punct
                                                    ^^^^^ kwd
                                                          ^^ func
@@ -20,9 +25,12 @@
                                                                       ^^ punct
                                                                          ^^^ punct
                                                                              ^^^^^ kwd
+                                                                                   ^ var
                                                                                      ^ oper
                                                                                        ^ punct
+                                                                                        ^ var
                                                                                           ^ oper
+                                                                                            ^ var
                                                                                              ^ punct
                                                                                                ^ oper
                                                                                                  ^ num

@@ -30,7 +30,7 @@ export default codeLang({
       ),
     ),
     // Backtick-quoted non-syntactic identifiers (`a b`, `if`)
-    string("`", { escape: esc.skip, emit: "plain" }),
+    string("`", { escape: esc.skip, emit: "var" }),
     // Infix operators (%in%, %>%, %*%, %%, %/%)
     rule(p.seq("%", p.span(cs.not(cs.allWs, "%")), "%").emit("oper")),
   ],

@@ -8,6 +8,7 @@
                            ^^ oper
                               ^^^ type
                                   ^ punct
+                                    ^ var
                                      ^ punct
                                       ^ num
                                        ^ punct

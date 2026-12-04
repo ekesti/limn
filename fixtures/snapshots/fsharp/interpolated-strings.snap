@@ -1,13 +1,16 @@
 | let s = $"hi {name}" + $@"C:\{path}" + $"""a {1 + 2}"""
   ^^^ kwd
+      ^ var
         ^ oper
           ^^^^^ str
                ^ kwd
+                ^^^^ var
                     ^ kwd
                      ^ str
                        ^ oper
                          ^^^^^^ str
                                ^ kwd
+                                ^^^^ var
                                     ^ kwd
                                      ^ str
                                        ^ oper

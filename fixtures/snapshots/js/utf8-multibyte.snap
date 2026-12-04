@@ -2,5 +2,6 @@
   ^^^^^^^ cmnt
 | const x = 1
   ^^^^^ kwd
+        ^ var
           ^ oper
             ^ num

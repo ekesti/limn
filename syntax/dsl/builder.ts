@@ -173,7 +173,7 @@ export class GrammarBuilder {
           cont: opts?.cont,
           callParen: true,
           checks: opts?.checks,
-          fallback: "plain",
+          fallback: "prop",
           trans: trans.pop(),
         }),
       );

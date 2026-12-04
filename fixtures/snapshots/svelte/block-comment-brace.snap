@@ -3,6 +3,7 @@
    ^^^^^^ kwd
          ^^ punct
            ^^^^^^^^^^^^^^^ cmnt
+                           ^^^^^ var
                                 ^^^ punct
                                    ^^^^^^ kwd
                                          ^ punct

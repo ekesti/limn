@@ -2,8 +2,11 @@
   ^^^^^^^^^^^^^ cmnt
 | set color #ff00aa
   ^^^ kwd
+      ^^^^^ var
+             ^^^^^^ var
 | set a 1; # comment after semicolon
   ^^^ kwd
+      ^ var
         ^ num
          ^ punct
            ^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt

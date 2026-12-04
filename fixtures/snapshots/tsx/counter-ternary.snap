@@ -2,9 +2,11 @@
   ^^^^^^^^^ kwd
             ^^^^^ type
                   ^ punct
+                    ^^^^^ prop
                          ^ punct
                            ^^^^^^ type
                                  ^ punct
+                                   ^^ prop
                                      ^ punct
                                        ^^^^^^^ type
                                                ^ punct
@@ -12,8 +14,11 @@
                                                        ^^^^^^^ func
                                                                ^ oper
                                                                  ^^ punct
+                                                                    ^^^^^ prop
                                                                          ^ punct
+                                                                           ^^ prop
                                                                               ^^ punct
+                                                                                 ^^^^^ var
                                                                                       ^ punct
                                                                                         ^^ kwd
                                                                                            ^^ punct
@@ -21,6 +26,7 @@
                                                                                                     ^^^^^^^^ prop
                                                                                                             ^ oper
                                                                                                              ^ punct
+                                                                                                              ^^^^^ var
                                                                                                                     ^ oper
                                                                                                                       ^ num
                                                                                                                        ^ punct
@@ -28,7 +34,9 @@
                                                                                                                               ^ oper
                                                                                                                                ^^^^^ str
                                                                                                                                     ^^ punct
+                                                                                                                                      ^^ var
                                                                                                                                          ^ oper
+                                                                                                                                           ^^^^^ var
                                                                                                                                                  ^ oper
                                                                                                                                                    ^ num
                                                                                                                                                      ^ punct

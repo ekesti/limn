@@ -1,9 +1,12 @@
 | a = FR"hi {x}"; b = RB'raw\n'
+  ^ var
     ^ oper
       ^^^^^^ str
             ^ kwd
+             ^ var
               ^ kwd
                ^ str
                 ^ punct
+                  ^ var
                     ^ oper
                       ^^^^^^^^^ str

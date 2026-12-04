@@ -5,9 +5,11 @@
              ^^^ punct
                  ^^^^ var
                      ^^^ oper
+                        ^^^^^^^ prop
                                ^ punct
                                  ^^^^ var
                                      ^^ oper
+                                       ^^^^^^ prop
                                              ^ punct
                                                ^^^^^^^^ kwd
                                                         ^^^^^ func

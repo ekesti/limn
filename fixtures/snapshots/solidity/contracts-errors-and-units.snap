@@ -2,6 +2,7 @@
   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
 | pragma solidity ^0.8.24;
   ^^^^^^ kwd
+         ^^^^^^^^ var
                   ^ oper
                    ^^^^^^ num
                          ^ punct
@@ -11,8 +12,10 @@
         ^^^^^^^^^^^^^^^^^ type
                          ^ punct
                           ^^^^^^^ type
+                                  ^^^^^^^^^ var
                                            ^ punct
                                              ^^^^^^^ type
+                                                     ^^^^^^^^ var
                                                              ^^ punct
 |
 | contract Vault {
@@ -27,11 +30,13 @@
                          ^^^^^^^ type
                                 ^ punct
                                   ^^^^^^ kwd
+                                         ^^^^^^^^ var
                                                  ^ punct
 |     uint256 public immutable minDeposit = 1 gwei;
       ^^^^^^^ type
               ^^^^^^ kwd
                      ^^^^^^^^^ kwd
+                               ^^^^^^^^^^ var
                                           ^ oper
                                             ^ num
                                               ^^^^ const
@@ -40,6 +45,7 @@
       ^^^^^^^ type
               ^^^^^^ kwd
                      ^^^^^^^^ kwd
+                              ^^^^^^^^^ var
                                         ^ oper
                                           ^ num
                                             ^^^^ const
@@ -51,8 +57,10 @@
                      ^ punct
                       ^^^^^^^ type
                               ^^^^^^^ kwd
+                                      ^^^^^^ var
                                             ^ punct
                                               ^^^^^^^ type
+                                                      ^^^^^^ var
                                                             ^^ punct
 |
 |     function withdraw(uint256 amount) external {
@@ -60,34 +68,48 @@
                ^^^^^^^^ func
                        ^ punct
                         ^^^^^^^ type
+                                ^^^^^^ var
                                       ^ punct
                                         ^^^^^^^^ kwd
                                                  ^ punct
 |         uint256 bal = balances[msg.sender];
           ^^^^^^^ type
+                  ^^^ var
                       ^ oper
+                        ^^^^^^^^ var
                                 ^ punct
+                                 ^^^ var
                                     ^ punct
+                                     ^^^^^^ prop
                                            ^^ punct
 |         if (bal < amount) revert InsufficientFunds(bal, amount);
           ^^ kwd
              ^ punct
+              ^^^ var
                   ^ oper
+                    ^^^^^^ var
                           ^ punct
                             ^^^^^^ kwd
                                    ^^^^^^^^^^^^^^^^^ func
                                                     ^ punct
+                                                     ^^^ var
                                                         ^ punct
+                                                          ^^^^^^ var
                                                                 ^^ punct
 |         unchecked {
           ^^^^^^^^^ kwd
                     ^ punct
 |             balances[msg.sender] = bal - amount;
+              ^^^^^^^^ var
                       ^ punct
+                       ^^^ var
                           ^ punct
+                           ^^^^^^ prop
                                  ^ punct
                                    ^ oper
+                                     ^^^ var
                                          ^ oper
+                                           ^^^^^^ var
                                                  ^ punct
 |         }
           ^ punct

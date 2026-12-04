@@ -1,5 +1,6 @@
 | const el = <div>{/* } comment */}<span>hi</span></div>;
   ^^^^^ kwd
+        ^^ var
            ^ oper
              ^ punct
               ^^^ var
@@ -15,6 +16,7 @@
                                                        ^^ punct
 | const b = <div>{
   ^^^^^ kwd
+        ^ var
           ^ oper
             ^ punct
              ^^^ var
@@ -22,6 +24,7 @@
 |   // }
     ^^^^ cmnt
 |   name
+    ^^^^ var
 | }</div>;
   ^^^ punct
      ^^^ var

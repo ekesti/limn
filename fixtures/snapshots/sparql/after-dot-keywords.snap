@@ -4,14 +4,18 @@
             ^^^^^ kwd
                   ^ punct
                     ^^ var
+                       ^^ var
                          ^ punct
+                          ^ var
                             ^^ var
                                ^ punct
 | OPTIONAL { ?s ex:q ?r . }
   ^^^^^^^^ kwd
            ^ punct
              ^^ var
+                ^^ var
                   ^ punct
+                   ^ var
                      ^^ var
                         ^ punct
                           ^ punct

@@ -6,6 +6,7 @@
              ^ punct
 | case X of 1 -> true end.
   ^^^^ kwd
+       ^ var
          ^^ kwd
             ^ num
               ^^ oper

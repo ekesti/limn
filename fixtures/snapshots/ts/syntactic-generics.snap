@@ -4,11 +4,17 @@
              ^ oper
                ^^^^^ kwd
                      ^ oper
+                      ^ var
                        ^ oper
                         ^ punct
+                         ^ var
                           ^ punct
+                            ^ var
                              ^^ punct
+                                ^^^^^^^ var
                                        ^ oper
+                                        ^ var
                                          ^ oper
                                            ^^ kwd
+                                              ^ var
                                                ^ punct

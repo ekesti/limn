@@ -1,10 +1,12 @@
 | s = <<~EOF
+  ^ var
     ^ oper
       ^^^ oper
          ^^^ kwd
 |   hello #{name + 1}
   ^^^^^^^^ str
           ^^ kwd
+            ^^^^ var
                  ^ oper
                    ^ num
                     ^ kwd
@@ -12,6 +14,7 @@
 | EOF
   ^^^ kwd
 | x = <<'RAW'
+  ^ var
     ^ oper
       ^^ oper
         ^^^^^ kwd

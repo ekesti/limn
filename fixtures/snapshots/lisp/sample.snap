@@ -3,8 +3,10 @@
 | (defun add (x y)
   ^ punct
    ^^^^^ kwd
+         ^^^ var
              ^ punct
               ^ func
+                ^ var
                  ^ punct
 |   ; sum two numbers
     ^^^^^^^^^^^^^^^^^ cmnt
@@ -18,8 +20,11 @@
 |     (list tag (+ x y) nil t)))
       ^ punct
        ^^^^ func
+            ^^^ var
                 ^ punct
                  ^ func
+                   ^ var
+                     ^ var
                       ^ punct
                         ^^^ const
                             ^ const

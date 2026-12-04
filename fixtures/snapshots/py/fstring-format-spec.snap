@@ -1,37 +1,47 @@
 | s = f"{n:#x} done"
+  ^ var
     ^ oper
       ^^ str
         ^ kwd
+         ^ var
           ^ punct
            ^^ esc
              ^ kwd
               ^^^^^^ str
 | t = 2
+  ^ var
     ^ oper
       ^ num
 | padded = f"{n:#0{w}x}"
+  ^^^^^^ var
          ^ oper
            ^^ str
              ^ kwd
+              ^ var
                ^ punct
                 ^^ esc
                   ^ kwd
+                   ^ var
                     ^ kwd
                      ^ esc
                       ^ kwd
                        ^ str
 | quoted = f"{s:'^10}"
+  ^^^^^^ var
          ^ oper
            ^^ str
              ^ kwd
+              ^ var
                ^ punct
                 ^^^^ esc
                     ^ kwd
                      ^ str
 | sliced = f"{arr[1:3]:#x}"
+  ^^^^^^ var
          ^ oper
            ^^ str
              ^ kwd
+              ^^^ var
                  ^ punct
                   ^ num
                    ^ punct
@@ -41,10 +51,12 @@
                          ^ kwd
                           ^ str
 | walrus = f"{(y := 1):04d}"
+  ^^^^^^ var
          ^ oper
            ^^ str
              ^ kwd
               ^ punct
+               ^ var
                  ^^ oper
                     ^ num
                      ^^ punct
@@ -52,11 +64,13 @@
                           ^ kwd
                            ^ str
 | nested = f"{f'{n:#x}'}"
+  ^^^^^^ var
          ^ oper
            ^^ str
              ^ kwd
               ^^ str
                 ^ kwd
+                 ^ var
                   ^ punct
                    ^^ esc
                      ^ kwd

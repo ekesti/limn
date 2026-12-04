@@ -36,7 +36,7 @@ export default codeLang({
           p.repeat(p.choice(p.span(cs.not("`\n"), { min: 1 }), p.seq("`", p.notLook("`")))),
           "``",
         )
-        .emit("plain"),
+        .emit("var"),
     ),
     charLiteral({ prevNot: cs.identCont, escape: esc.backslash("hex2", "u4", "u8") }),
     sigilIdent("'", { prevNot: cs.identCont, emit: "type" }),

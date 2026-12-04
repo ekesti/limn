@@ -1,9 +1,11 @@
 | def name = 'Groovy'
   ^^^ kwd
+      ^^^^ var
            ^ oper
              ^^^^^^^^ str
 | def dollarSlashy = $/
   ^^^ kwd
+      ^^^^^^^^^^^^ var
                    ^ oper
                      ^^~ str
 |   path: C:\dir\file
@@ -24,6 +26,7 @@
   ^^ str
 | def tripleSingle = '''raw 'quotes' and \n escape'''
   ^^^ kwd
+      ^^^^^^^^^^^^ var
                    ^ oper
                      ^^^^^^^^^^^^^^^^^^^^ str
                                          ^^ esc

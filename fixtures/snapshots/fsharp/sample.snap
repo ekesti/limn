@@ -11,6 +11,7 @@
              ^ oper
                ^ oper
                  ^ punct
+                   ^^^^^ var
                         ^ punct
                           ^^ type
                              ^ punct
@@ -18,13 +19,16 @@
   ^^^ kwd
       ^^^^^ func
             ^ punct
+             ^^^^ var
                  ^ punct
                    ^^^^^^ type
                          ^ punct
                            ^ oper
                              ^^^^^^^^^ str
                                        ^ oper
+                                         ^^^^ var
 | let ch = 'x'
   ^^^ kwd
+      ^^ var
          ^ oper
            ^^^ str

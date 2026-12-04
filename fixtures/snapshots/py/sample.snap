@@ -4,6 +4,7 @@
   ^^^ kwd
       ^^^^^ func
            ^ punct
+            ^^^^ var
                 ^ punct
                   ^^^ type
                      ^ punct
@@ -14,6 +15,7 @@
       ^^^^^^ kwd
              ^^^^^ str
                   ^ kwd
+                   ^^^^ var
                        ^ punct
                         ^^^^^ func
                              ^^ punct

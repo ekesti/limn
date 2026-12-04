@@ -1,12 +1,16 @@
 | a = %w[foo bar]; s = %q(don't); r = %r/a\/b/i; x = 1
+  ^ var
     ^ oper
       ^^^^^^^^^^^ str
                  ^ punct
+                   ^ var
                      ^ oper
                        ^^^^^^^^^ str
                                 ^ punct
+                                  ^ var
                                     ^ oper
                                       ^^^^^^^^^ str
                                                ^ punct
+                                                 ^ var
                                                    ^ oper
                                                      ^ num

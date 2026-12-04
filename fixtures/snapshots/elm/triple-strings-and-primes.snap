@@ -2,9 +2,12 @@
   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
 | module Demo exposing (Model, greet)
   ^^^^^^ kwd
+         ^^^^ var
               ^^^^^^^^ kwd
                        ^ punct
+                        ^^^^^ var
                              ^ punct
+                               ^^^^^ var
                                     ^ punct
 |
 | type alias Model =
@@ -14,33 +17,44 @@
                    ^ oper
 |     { name : String
       ^ punct
+        ^^^^ var
              ^ punct
                ^^^^^^ type
 |     , quote : Char
       ^ punct
+        ^^^^^ var
               ^ punct
                 ^^^^ type
 |     }
       ^ punct
 |
 | greet : Model -> String
+  ^^^^^ var
         ^ punct
+          ^^^^^ var
                 ^^ oper
                    ^^^^^^ type
 | greet model' =
+  ^^^^^ var
+        ^^^^^^ var
                ^ oper
 |     let
       ^^^ kwd
 |         ch = '\''
+          ^^ var
              ^ oper
                ^ str
                 ^^ esc
                   ^ str
 |         banner = """Hello "Elm"!"""
+          ^^^^^^ var
                  ^ oper
                    ^^^^^^^^^^^^^^^^^^ str
 |     in
       ^^ kwd
 |     banner ++ model'.name
+      ^^^^^^ var
              ^^ oper
+                ^^^^^^ var
                       ^ punct
+                       ^^^^ prop

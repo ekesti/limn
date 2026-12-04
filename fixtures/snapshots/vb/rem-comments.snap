@@ -7,19 +7,23 @@
 |
 | Dim somREM = "not a comment"
   ^^^ kwd
+      ^^^^^^ var
              ^ oper
                ^^^^^^^^^^^^^^^ str
 | Dim REM2 = "not a comment"
   ^^^ kwd
+      ^^^^ var
            ^ oper
              ^^^^^^^^^^^^^^^ str
 | Dim a = 1 REM inline comment
   ^^^ kwd
+      ^ var
         ^ oper
           ^ num
             ^^^^^^^^^^^^^^^^^^ cmnt
 | Dim b = &HFF + &O77
   ^^^ kwd
+      ^ var
         ^ oper
           ^^^^ num
                ^ oper

@@ -12,10 +12,13 @@
                           ^ punct
                             ^^^^ func
                                 ^ punct
+                                 ^^ var
                                    ^ punct
                                      ^^^ var
                                         ^ punct
                                           ^ punct
                                             ^^^ punct
+                                               ^^^^^^ var
+                                                      ^^^^ var
                                                            ^ punct
                                                              ^ punct
