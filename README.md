@@ -12,7 +12,7 @@ A fast, zero-dependency, synchronous lexical syntax highlighter. Try it in the [
 
 - **Unified.** One shared grammar spec compiled into native runtimes for Go, Rust, JS/TS, and Zig (plus a prebuilt C99 ABI library), producing identical tokens across targets.
 - **Compact.** Zero runtime dependencies, bytecode-driven grammars, selective imports, and 48-330 MB/s end-to-end HTML throughput.
-- **Self-contained.** Ships with [85 languages and 26 themes](https://github.com/ekesti/limn/blob/main/docs/languages.md), offline language detection, HTML and 24-bit ANSI renderers, zero-copy token streaming, and [framework integrations](https://github.com/ekesti/limn/blob/main/docs/integrations.md).
+- **Self-contained.** Ships with [85 languages and 26 themes](https://github.com/ekesti/limn/blob/main/docs/languages.md), offline language detection, HTML and 24-bit ANSI renderers, zero-copy token streaming, resumable incremental scanning, and [framework integrations](https://github.com/ekesti/limn/blob/main/docs/integrations.md).
 
 > [!NOTE]
 > `limn` is a lexical highlighter. It does not build an AST or resolve symbols across scopes; use Tree-sitter or Shiki when you need semantic highlighting or VS Code TextMate scope parity.

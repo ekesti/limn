@@ -196,11 +196,145 @@ Flags: `-lang`, `-theme` (default `tokyo-night`), `-html`, `-classes`, `-inline`
 | Detect | `limn.Detect` | `limn::detect` | `detect` (`limn-hl/detect`) | `limn.detect` | `limn_detect` |
 | Detect (scoped) | `limn.DetectIn` | `limn::detect_in` | `detectIn` (`limn-hl/detect`) | `limn.detectIn` | - |
 | Tokenize | `EachToken` / `Tokenize` | `each_token` / `tokenize` | `eachToken` / `tokenize` | `eachToken` / `tokenize` | `limn_each_token` / `limn_tokenize` |
+| Incremental scan | `ScanFrom` / `Checkpoint` | `scan_from` / `Checkpoint` | `scanFrom` / `Checkpoint` | `scanFrom` / `Checkpoint` | - |
 | Split lines | `SplitLines` | `split_lines` | `splitLines` | `splitLines` | - |
 | HTML | `render.NewHTML` (`HTMLRenderer`) | `render::HtmlRenderer` | `HtmlRenderer` (`limn-hl/render`) | `render.HtmlRenderer` | `limn_render_html` |
 | ANSI (24-bit) | `render.NewANSI` (`ANSIRenderer`) | `render::AnsiRenderer` | `AnsiRenderer` (`limn-hl/render`) | `render.AnsiRenderer` | `limn_render_ansi` |
 
 `HtmlRenderer` and `AnsiRenderer` precompute per-token tags and escape sequences once and are safe to reuse across requests (including concurrent use in Go and Rust). Both expose `.highlight(...)` (tokenize + render) and `.render(...)` (render precomputed tokens).
+
+## Incremental Scanning
+
+Editors and live previews can re-highlight after edits without rescanning from offset `0` using `Checkpoint` and `scan_from` / `ScanFrom` / `scanFrom`:
+
+- **Input**: pass `(tail, base_offset, checkpoint)` where `tail` is the document slice starting at `base_offset` (works with contiguous strings `&src[offset..]` as well as rope-backed slices).
+- **Absolute offsets**: emitted `Token` spans and checkpoint offsets are always absolute document byte offsets (`>= base_offset`).
+- **Line-boundary convergence**: `on_checkpoint(offset, cp)` is invoked at each safe line start after `'\n'`, with all tokens before `offset` already delivered. Return `false` once `cp` matches the previously cached checkpoint for that line to stop scanning immediately.
+- **Embedded languages**: checkpoints preserve both the VM mode stack and active nested embedded-language frames (HTML/Vue/Svelte/Astro `<script>` and `<style>`, Markdown/Typst fenced code blocks, and Bash/PHP/Ruby/HCL/Dockerfile heredocs), so edits inside large embedded blocks also resume in place.
+
+**Rust:**
+
+```rust
+use limn::{Checkpoint, Token, lang};
+
+let reg = lang::all();
+let init = Checkpoint::initial();
+
+// Initial pass: cache one checkpoint per line start (offset 0 uses Checkpoint::initial()).
+let mut line_offs = vec![0usize];
+let mut line_cps = vec![Checkpoint::initial()];
+let mut tokens: Vec<Token> = Vec::new();
+reg.scan_from(
+    src,
+    0,
+    &init,
+    "rs",
+    |tok| tokens.push(tok),
+    |off, cp| {
+        line_offs.push(off);
+        line_cps.push(cp.clone());
+        true
+    },
+);
+
+// After a single-line edit at `edited_line` (changing length by `delta` bytes),
+// resume from its cached checkpoint and stop once a subsequent line's state converges.
+let start_off = line_offs[edited_line];
+let delta = edited_src.len() as isize - src.len() as isize;
+let mut line = edited_line;
+let mut updated: Vec<Token> = Vec::new();
+reg.scan_from(
+    &edited_src[start_off..],
+    start_off,
+    &line_cps[edited_line],
+    "rs",
+    |tok| updated.push(tok),
+    |off, cp| {
+        line += 1;
+        let expected_off = line_offs.get(line).map(|&o| o.wrapping_add_signed(delta));
+        !(expected_off == Some(off) && cp == &line_cps[line])
+    },
+);
+```
+
+**Go:**
+
+```go
+reg := lang.All()
+var lineOffs = []int{0}
+var lineCPs = []limn.Checkpoint{{}} // zero value is the initial checkpoint
+
+reg.ScanFrom(src, 0, limn.Checkpoint{}, "go",
+	func(tok limn.Token) { /* store token */ },
+	func(off int, cp limn.Checkpoint) bool {
+		lineOffs = append(lineOffs, off)
+		lineCPs = append(lineCPs, cp)
+		return true
+	},
+)
+
+// Resume after a single-line edit at editedLine; Checkpoints compare directly with ==.
+startOff := lineOffs[editedLine]
+delta := len(editedSrc) - len(src)
+line := editedLine
+reg.ScanFrom(editedSrc[startOff:], startOff, lineCPs[editedLine], "go",
+	func(tok limn.Token) { /* update line tokens */ },
+	func(off int, cp limn.Checkpoint) bool {
+		line++
+		return !(line < len(lineCPs) && lineOffs[line]+delta == off && cp == lineCPs[line])
+	},
+)
+```
+
+**JavaScript / TypeScript:**
+
+```ts
+import { Checkpoint } from "limn-hl";
+import { all } from "limn-hl/lang";
+
+const reg = all();
+const lineOffs = [0];
+const lineCPs = [Checkpoint.INITIAL];
+
+reg.scanFrom(src, 0, Checkpoint.INITIAL, "ts", () => {}, (off, cp) => {
+  lineOffs.push(off);
+  lineCPs.push(cp);
+  return true;
+});
+
+const startOff = lineOffs[editedLine]!;
+const delta = editedSrc.length - src.length;
+let line = editedLine;
+reg.scanFrom(
+  editedSrc.slice(startOff),
+  startOff,
+  lineCPs[editedLine]!,
+  "ts",
+  (tok) => { /* update line tokens */ },
+  (off, cp) => {
+    line++;
+    return !(line < lineCPs.length && lineOffs[line]! + delta === off && cp.equals(lineCPs[line]!));
+  },
+);
+```
+
+**Zig:**
+
+```zig
+const reg = limn.lang.all();
+
+// Checkpoint is a zero-allocator value type (.initial, .isInitial(), .eql()).
+// Pass `null` for on_checkpoint when resuming without collecting new checkpoints.
+reg.scanFrom(
+    edited_src[start_off..],
+    start_off,
+    saved_cp,
+    "zig",
+    &ctx,
+    onToken,
+    onCheckpoint,
+);
+```
 
 ## HTML Styling and Dark Mode
 
