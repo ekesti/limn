@@ -474,11 +474,11 @@ export const SIMPLE_FLOAT: Pattern = p.seq(
 
 /** Skips a quoted literal (`"..."`, `'...'`, or `` `...` ``) inside `p.balanced`. */
 export function quotedSkip(quote: string, multiline: boolean, raw = false): Pattern {
-  if (raw && multiline) {
-    return p.seq(quote, p.span(cs.not(quote)), p.opt(quote));
+  if (raw) {
+    return p.seq(quote, p.span(cs.not(multiline ? quote : `${quote}\n`)), p.opt(quote));
   }
   const stop = multiline ? `${quote}\\` : `${quote}\\\n`;
-  const esc = multiline ? p.char(cs.any) : p.char(cs.not("\n"));
+  const esc = multiline ? p.anyUtf8() : p.seq(p.notLook("\n"), p.anyUtf8());
   return p.seq(
     quote,
     p.repeat(p.choice(p.seq("\\", esc), p.span(cs.not(stop), { min: 1 }))),

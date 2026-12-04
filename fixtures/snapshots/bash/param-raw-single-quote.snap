@@ -1,0 +1,6 @@
+| echo ${x:-'\'} next=1
+  ^^^^ func
+       ^^^^^^^^^ var
+                 ^^^^ var
+                     ^ oper
+                      ^ num

@@ -1,6 +1,5 @@
 import {
   esc,
-  BALANCED_QUOTES,
   balancedRule,
   cs,
   defineDerivedLang,
@@ -14,6 +13,7 @@ import {
   nextRune,
   number,
   p,
+  quotedSkip,
   rule,
   sigil,
   string,
@@ -77,7 +77,10 @@ function bashDollarRules(
   } else {
     const returnTo = tr && "mode" in tr ? tr.mode : undefined;
     rules.push(
-      balancedRule("${", "}", "var", { skip: BALANCED_QUOTES, trans: tr }),
+      balancedRule("${", "}", "var", {
+        skip: p.choice(quotedSkip('"', true), quotedSkip("'", true, true), quotedSkip("`", true)),
+        trans: tr,
+      }),
       lit("$((", "kwd", { trans: trans.push("arith", { returnTo }) }),
       delimEmbed({
         open: "$(",
