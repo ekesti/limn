@@ -2,7 +2,6 @@ import {
   esc,
   cs,
   lit,
-  nextRune,
   p,
   pairedDelimBody,
   regexCodeLang,
@@ -41,12 +40,13 @@ export default regexCodeLang({
   afterDot: true,
   dotLeadingNumber: true,
   rules: (g, { root, interpExpr }) => {
+    const rbEscapes = esc.backslash("hex2", "u4", "uBrace", "oct3");
     const interpStr = g.interpString("interpStr", {
       close: '"',
       multiline: true,
       exprOpener: "#{",
       exprMode: interpExpr,
-      escape: esc.backslash("hex2", "u4", "uBrace", "oct3"),
+      escape: rbEscapes,
     });
     const singleStr = g.interpString("singleStr", {
       close: "'",
@@ -59,7 +59,7 @@ export default regexCodeLang({
       .onNewline(g.stay())
       .rules(
         lit("#{", "kwd", { trans: g.push(interpExpr!) }),
-        nextRune("\\", "esc"),
+        rule(p.escape(rbEscapes).emit("esc")),
       );
 
     const delimWord = p.seq(p.char(cs.identStart), p.span(cs.identCont, { max: 31 }));
