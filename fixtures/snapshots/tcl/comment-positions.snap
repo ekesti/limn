@@ -1,0 +1,12 @@
+| # top comment
+  ^^^^^^^^^^^^^ cmnt
+| set color #ff00aa
+  ^^^ kwd
+| set a 1; # comment after semicolon
+  ^^^ kwd
+        ^ num
+         ^ punct
+           ^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| puts $color
+  ^^^^ kwd
+       ^^^^^^ var

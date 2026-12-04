@@ -1,0 +1,11 @@
+| f x = x --> 1
+      ^ oper
+          ^^^ oper
+              ^ num
+| g a b = a --| b
+        ^ oper
+            ^^^ oper
+| -- real comment
+  ^^^^^^^^^^^^^^^ cmnt
+| --- also comment
+  ^^^^^^^^^^^^^^^^ cmnt

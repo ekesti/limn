@@ -1,0 +1,25 @@
+| a = ?" ; b = ?' ; c = ?/ ; d = ?\n ; e = ?x
+    ^ oper
+      ^^ str
+         ^ punct
+             ^ oper
+               ^^ str
+                  ^ punct
+                      ^ oper
+                        ^^ str
+                           ^ punct
+                               ^ oper
+                                 ^ str
+                                  ^^ esc
+                                     ^ punct
+                                         ^ oper
+                                           ^^ str
+| f = cond ? "yes" : "no"
+    ^ oper
+           ^ oper
+             ^^^^^ str
+                   ^ punct
+                     ^^^^ str
+| g = 1
+    ^ oper
+      ^ num

@@ -1,0 +1,9 @@
+| a { content: "\中\😀"; }
+    ^ punct
+      ^^^^^^^ prop
+             ^ punct
+               ^ str
+                ^^^^^^ esc
+                      ^ str
+                       ^ punct
+                         ^ punct

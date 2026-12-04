@@ -1,0 +1,17 @@
+| a = ?"
+    ^ oper
+      ^^ num
+| b = ?'
+    ^ oper
+      ^^ num
+| c = ?\n
+    ^ oper
+      ^^^ num
+| d = empty?(x)
+    ^ oper
+      ^^^^^^ func
+            ^ punct
+              ^ punct
+| e = 1
+    ^ oper
+      ^ num

@@ -1,0 +1,22 @@
+| f(X) :- X = 0'", Y = 0'', Z = 0'\n, W = 1.
+  ^ func
+   ^ punct
+    ^ var
+     ^ punct
+       ^^ kwd
+          ^ var
+            ^ oper
+              ^^^ num
+                 ^ punct
+                   ^ var
+                     ^ oper
+                       ^^^ num
+                          ^ punct
+                            ^ var
+                              ^ oper
+                                ^^^^ num
+                                    ^ punct
+                                      ^ var
+                                        ^ oper
+                                          ^ num
+                                           ^ punct

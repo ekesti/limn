@@ -151,6 +151,8 @@ fn adversarial_inputs_all_languages() {
         "'''unclosed",
         "r#\"unclosed",
         "// 中文注释\nconst x = \"你好世界\" + 1\n",
+        "cat <<你好你好你好你好你好你好\nhello 😀\n你好你好你好你好你好你好\n",
+        "a { content: \"\\中\\😀\"; }\r\n",
         &long_nest,
     ];
 

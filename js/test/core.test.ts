@@ -239,6 +239,27 @@ describe("core runtime", () => {
         assertValidPartition(name, src, toks);
       }
     }
+
+    // CRLF invariance for line-oriented grammars (YAML, INI, RST)
+    for (const [lang, lf] of [
+      ["yaml", "steps:\n  - 1\n"],
+      ["ini", "port = 8080\n"],
+      ["rst", "Title\n=====\n"],
+    ] as const) {
+      const crlf = lf.replace(/\n/g, "\r\n");
+      const norm = (s: string) => {
+        const out: Array<[TokenKind, string]> = [];
+        for (const t of reg.tokenize(s, lang)) {
+          const text = s.slice(t.start, t.end).replace(/\r/g, "");
+          if (!text) continue;
+          const prev = out[out.length - 1];
+          if (prev && prev[0] === t.kind) prev[1] += text;
+          else out.push([t.kind, text]);
+        }
+        return out;
+      };
+      expect(norm(crlf)).toEqual(norm(lf));
+    }
   });
 
   test("detectIn restricts candidates to registry", () => {
