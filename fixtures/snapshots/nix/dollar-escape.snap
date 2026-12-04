@@ -1,0 +1,28 @@
+| a = "$${x}" + ''$${y}'';
+    ^ oper
+      ^^^^^^^ str
+              ^ oper
+                ^^^^^^^^^ str
+                         ^ punct
+| b = "$$${x}" + ''$$${y}'';
+    ^ oper
+      ^^^ str
+         ^^ kwd
+            ^ kwd
+             ^ str
+               ^ oper
+                 ^^^^ str
+                     ^^ kwd
+                        ^ kwd
+                         ^^ str
+                           ^ punct
+| c = "$$$${x}" + '' ''$${y} '';
+    ^ oper
+      ^^^^^^^^^ str
+                ^ oper
+                  ^^^ str
+                     ^^^ esc
+                        ^^ kwd
+                           ^ kwd
+                            ^^^ str
+                               ^ punct

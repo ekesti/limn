@@ -1,4 +1,4 @@
-import { esc, codeLang, cs, p, rule, sigilIdent } from "../dsl/index.ts";
+import { esc, codeLang, cs, lit, p, rule, sigilIdent } from "../dsl/index.ts";
 
 const NIX_PATH_CONT = cs.identCont.union("/.-+");
 
@@ -26,8 +26,17 @@ export default codeLang({
       multiline: true,
       interp: "${",
       escLits: ["'''", "''$"],
-      extraRules: [rule(p.seq("''\\", p.opt(p.anyUtf8())).emit("esc"))],
+      extraRules: [
+        lit("$$", "str"),
+        rule(p.seq("''\\", p.opt(p.anyUtf8())).emit("esc")),
+      ],
     },
-    { quote: '"', multiline: true, escape: esc.backslash(), interp: "${" },
+    {
+      quote: '"',
+      multiline: true,
+      escape: esc.backslash(),
+      interp: "${",
+      extraRules: [lit("$$", "str")],
+    },
   ],
 });
