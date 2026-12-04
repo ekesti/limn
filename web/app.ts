@@ -227,7 +227,7 @@ function render(): void {
   const tokenizeMs = performance.now() - t1;
   lastTokens = tokens;
 
-  const lines = editor.renderHighlight(src, bareHtml.render(src, tokens));
+  const lines = editor.renderHighlight(src, tokens);
   popovers.updateLangTrigger(isAuto, resolvedLang);
 
   statusTiming.innerHTML = isAuto
@@ -378,5 +378,5 @@ if (savedCode && savedCode.length > 0) {
 }
 editor.markReady();
 document.fonts?.ready.then(() => {
-  editor.positionActiveLine();
+  editor.refreshMetrics();
 });

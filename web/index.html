@@ -235,16 +235,17 @@
 
         <div class="workbench-body">
           <div class="editor-pane">
-            <div class="gutter" id="gutter" aria-hidden="true"></div>
+            <div class="gutter" id="gutter" aria-hidden="true">
+              <div class="gutter-sizer" id="gutter-sizer">99</div>
+              <div class="gutter-content" id="gutter-content"></div>
+            </div>
             <div class="editor-stage" id="editor-stage">
               <div class="active-line" id="active-line" aria-hidden="true"></div>
               <div class="token-spot-layer" id="token-spot-layer" aria-hidden="true"></div>
               <div class="token-tooltip" id="token-tooltip" role="tooltip" hidden></div>
-              <pre
-                class="highlight-layer"
-                id="highlight-layer"
-                aria-hidden="true"
-              ></pre>
+              <div class="highlight-layer" id="highlight-layer" aria-hidden="true">
+                <div class="highlight-content" id="highlight-content"></div>
+              </div>
               <textarea
                 id="code-input"
                 class="code-input"

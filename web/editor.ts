@@ -1,6 +1,50 @@
-import { kindName, type Token, TokenKind } from "../js/src/index.ts";
+import { KIND_COUNT, kindName, type Token, TokenKind } from "../js/src/index.ts";
 import type { Theme } from "../js/src/theme.ts";
-import { getEl } from "./dom.ts";
+import { escapeHtml, getEl } from "./dom.ts";
+
+const OVERSCAN = 30;
+const REUSE_MARGIN = 10;
+
+const OPEN_TAGS: readonly string[] = Array.from({ length: KIND_COUNT }, (_, k) =>
+  k === TokenKind.Plain ? "" : `<span class="limn-${kindName(k as TokenKind)}">`,
+);
+
+function renderTokenSlice(
+  src: string,
+  tokens: readonly Token[],
+  sliceStart: number,
+  sliceEnd: number,
+  trailingSpace: boolean,
+): string {
+  if (sliceEnd <= sliceStart) return trailingSpace ? " " : "";
+
+  let lo = 0;
+  let hi = tokens.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (tokens[mid]!.end <= sliceStart) lo = mid + 1;
+    else hi = mid;
+  }
+
+  let out = "";
+  let cursor = sliceStart;
+  for (let i = lo; i < tokens.length; i++) {
+    const tok = tokens[i]!;
+    if (tok.start >= sliceEnd) break;
+    const s = tok.start < sliceStart ? sliceStart : tok.start;
+    const e = tok.end > sliceEnd ? sliceEnd : tok.end;
+    if (s > cursor) out += escapeHtml(src.slice(cursor, s));
+    if (e > s) {
+      const open = OPEN_TAGS[tok.kind]!;
+      const text = escapeHtml(src.slice(s, e));
+      out += open === "" ? text : open + text + "</span>";
+      cursor = e;
+    }
+  }
+  if (cursor < sliceEnd) out += escapeHtml(src.slice(cursor, sliceEnd));
+  if (trailingSpace) out += " ";
+  return out;
+}
 
 export interface EditorCallbacks {
   readonly getTokens: () => readonly Token[];
@@ -17,9 +61,9 @@ export interface EditorController {
   readonly getValue: () => string;
   readonly getSelectionStart: () => number;
   readonly setValue: (code: string) => void;
-  readonly renderHighlight: (src: string, renderedHtml: string) => number;
+  readonly renderHighlight: (src: string, tokens: readonly Token[]) => number;
   readonly updateCursor: (scrollInspector?: boolean) => void;
-  readonly positionActiveLine: () => void;
+  readonly refreshMetrics: () => void;
   readonly clearSpot: () => void;
   readonly paintSpot: (start: number, end: number, color: string, fromEditor?: boolean) => void;
   readonly revealSpan: (start: number, end: number) => void;
@@ -29,47 +73,145 @@ export interface EditorController {
 }
 
 export function createEditor(cb: EditorCallbacks): EditorController {
-  const gutter = getEl<HTMLDivElement>("gutter");
+  const gutterSizer = getEl<HTMLDivElement>("gutter-sizer");
+  const gutterContent = getEl<HTMLDivElement>("gutter-content");
   const editorStage = getEl<HTMLDivElement>("editor-stage");
   const activeLineEl = getEl<HTMLDivElement>("active-line");
   const tokenSpotLayer = getEl<HTMLDivElement>("token-spot-layer");
   const tokenTooltip = getEl<HTMLDivElement>("token-tooltip");
-  const highlightLayer = getEl<HTMLPreElement>("highlight-layer");
+  const highlightContent = getEl<HTMLDivElement>("highlight-content");
   const codeInput = getEl<HTMLTextAreaElement>("code-input");
   const statusCursor = getEl<HTMLSpanElement>("status-cursor");
 
-  let lastLineCount = 0;
+  let currentSrc = "";
+  let currentTokens: readonly Token[] = [];
+  let lineStarts: number[] = [0];
+  let lastGutterDigits = 2;
+
+  let lineH = 26;
+  let padTop = 20;
+  let stageHeight = 600;
+
+  let renderedStartLine = 0;
+  let renderedEndLine = 0;
+  let renderedSliceStart = 0;
+  let renderedSliceEnd = 0;
+
   let activeLineIndex = 0;
+  let lastCursorPos = -1;
+  let lastCursorText = "";
+  let lastScrollTop = -1;
+  let lastScrollLeft = -1;
+
   let hoveredToken: { start: number; end: number; color: string } | null = null;
   let hoveredEditorTokIdx = -1;
-  let lineStarts: number[] = [0];
 
-  function updateGutter(src: string): number {
+  function lineIndexAt(pos: number): number {
+    let lo = 0;
+    let hi = lineStarts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >>> 1;
+      if (lineStarts[mid]! <= pos) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
+  }
+
+  function getGutterLineEl(lineIdx: number): Element | undefined {
+    const rel = lineIdx - renderedStartLine;
+    return rel >= 0 && rel < gutterContent.children.length
+      ? gutterContent.children[rel]
+      : undefined;
+  }
+
+  function computeLineStarts(src: string): number {
     const starts: number[] = [0];
     for (let i = 0; i < src.length; i++) {
       if (src.charCodeAt(i) === 10) starts.push(i + 1);
     }
     lineStarts = starts;
-    const lines = starts.length;
-    if (lines !== lastLineCount) {
-      lastLineCount = lines;
-      let html = "";
-      for (let i = 1; i <= lines; i++) {
-        const cls = i - 1 === activeLineIndex ? "gutter-line is-active" : "gutter-line";
-        html += `<div class="${cls}">${i}</div>`;
-      }
-      gutter.innerHTML = html;
+    const digits = Math.max(2, String(starts.length).length);
+    if (digits !== lastGutterDigits) {
+      lastGutterDigits = digits;
+      gutterSizer.textContent = "9".repeat(digits);
     }
-    return lines;
+    return starts.length;
   }
 
-  function positionActiveLine(): void {
-    const lineH = parseFloat(getComputedStyle(codeInput).lineHeight) || 25.8;
-    const y = activeLineIndex * lineH - codeInput.scrollTop;
-    activeLineEl.style.transform = `translateY(${y}px)`;
+  function applyTransforms(scrollTop: number, scrollLeft: number): void {
+    const contentY = renderedStartLine * lineH - scrollTop;
+    highlightContent.style.transform = `translate3d(${-scrollLeft}px, ${contentY}px, 0)`;
+    gutterContent.style.transform = `translate3d(0, ${contentY}px, 0)`;
+    activeLineEl.style.transform = `translate3d(0, ${activeLineIndex * lineH - scrollTop}px, 0)`;
+    lastScrollTop = scrollTop;
+    lastScrollLeft = scrollLeft;
+  }
+
+  function syncViewport(forceContent: boolean): void {
+    const scrollTop = codeInput.scrollTop;
+    const scrollLeft = codeInput.scrollLeft;
+    const totalLines = lineStarts.length;
+
+    const visFirst = Math.max(0, Math.floor((scrollTop - padTop) / lineH));
+    const visLast = Math.min(
+      totalLines,
+      Math.ceil((scrollTop - padTop + stageHeight) / lineH) + 1,
+    );
+
+    const needReslice =
+      forceContent ||
+      renderedEndLine === 0 ||
+      (visFirst < renderedStartLine + REUSE_MARGIN && renderedStartLine > 0) ||
+      (visLast > renderedEndLine - REUSE_MARGIN && renderedEndLine < totalLines);
+
+    if (needReslice) {
+      const nextStart = Math.max(0, visFirst - OVERSCAN);
+      const nextEnd = Math.min(totalLines, visLast + OVERSCAN);
+      const sliceStart = lineStarts[nextStart] ?? 0;
+      const sliceEnd = nextEnd < totalLines ? lineStarts[nextEnd]! - 1 : currentSrc.length;
+      const trailingSpace = nextEnd === totalLines && currentSrc.endsWith("\n");
+
+      highlightContent.innerHTML = renderTokenSlice(
+        currentSrc,
+        currentTokens,
+        sliceStart,
+        sliceEnd,
+        trailingSpace,
+      );
+
+      let gHtml = "";
+      for (let i = nextStart; i < nextEnd; i++) {
+        const cls = i === activeLineIndex ? "gutter-line is-active" : "gutter-line";
+        gHtml += `<div class="${cls}">${i + 1}</div>`;
+      }
+      gutterContent.innerHTML = gHtml;
+
+      renderedStartLine = nextStart;
+      renderedEndLine = nextEnd;
+      renderedSliceStart = sliceStart;
+      renderedSliceEnd = sliceEnd;
+    }
+
+    applyTransforms(scrollTop, scrollLeft);
+  }
+
+  function refreshMetrics(): void {
+    const cs = getComputedStyle(codeInput);
+    const nextLineH = parseFloat(cs.lineHeight) || 26;
+    const nextPadTop = parseFloat(cs.paddingTop) || 20;
+    const nextStageH = editorStage.clientHeight || 600;
+    const changed =
+      nextLineH !== lineH || nextPadTop !== padTop || nextStageH !== stageHeight;
+    lineH = nextLineH;
+    padTop = nextPadTop;
+    stageHeight = nextStageH;
+    if (changed || renderedEndLine > 0) {
+      syncViewport(false);
+    }
   }
 
   function clearSpot(): void {
+    if (!hoveredToken && hoveredEditorTokIdx === -1 && tokenTooltip.hidden) return;
     hoveredToken = null;
     hoveredEditorTokIdx = -1;
     tokenSpotLayer.innerHTML = "";
@@ -78,9 +220,13 @@ export function createEditor(cb: EditorCallbacks): EditorController {
   }
 
   function getTokenClientRects(start: number, end: number): DOMRectList | null {
-    if (end <= start) return null;
+    if (end <= start || end <= renderedSliceStart || start >= renderedSliceEnd) return null;
 
-    const walker = document.createTreeWalker(highlightLayer, NodeFilter.SHOW_TEXT);
+    const relStart = Math.max(0, start - renderedSliceStart);
+    const relEnd = Math.min(renderedSliceEnd - renderedSliceStart, end - renderedSliceStart);
+    if (relEnd <= relStart) return null;
+
+    const walker = document.createTreeWalker(highlightContent, NodeFilter.SHOW_TEXT);
     let pos = 0;
     let startNode: Text | null = null;
     let startOff = 0;
@@ -91,13 +237,13 @@ export function createEditor(cb: EditorCallbacks): EditorController {
     while (node) {
       const len = node.data.length;
       const nextPos = pos + len;
-      if (startNode === null && nextPos > start) {
+      if (startNode === null && nextPos > relStart) {
         startNode = node;
-        startOff = start - pos;
+        startOff = relStart - pos;
       }
-      if (nextPos >= end) {
+      if (nextPos >= relEnd) {
         endNode = node;
-        endOff = end - pos;
+        endOff = relEnd - pos;
         break;
       }
       pos = nextPos;
@@ -170,19 +316,14 @@ export function createEditor(cb: EditorCallbacks): EditorController {
     const tokens = cb.getTokens();
     if (tokens.length === 0) return null;
     const stageRect = editorStage.getBoundingClientRect();
-    const cs = getComputedStyle(codeInput);
-    const padY = parseFloat(cs.paddingTop) || 20;
-    const lineH = parseFloat(cs.lineHeight) || 25.8;
 
-    const relY = clientY - stageRect.top + codeInput.scrollTop - padY;
+    const relY = clientY - stageRect.top + codeInput.scrollTop - padTop;
     const lineIdx = Math.floor(relY / lineH);
-    if (lineIdx < 0 || lineIdx >= lineStarts.length) return null;
+    if (lineIdx < renderedStartLine || lineIdx >= renderedEndLine) return null;
 
     const lineStart = lineStarts[lineIdx]!;
     const lineEnd =
-      lineIdx + 1 < lineStarts.length
-        ? lineStarts[lineIdx + 1]! - 1
-        : codeInput.value.length;
+      lineIdx + 1 < lineStarts.length ? lineStarts[lineIdx + 1]! - 1 : currentSrc.length;
     if (lineEnd <= lineStart) return null;
 
     let lo = 0;
@@ -216,11 +357,8 @@ export function createEditor(cb: EditorCallbacks): EditorController {
   }
 
   function syncScroll(): void {
-    highlightLayer.scrollTop = codeInput.scrollTop;
-    highlightLayer.scrollLeft = codeInput.scrollLeft;
-    gutter.scrollTop = codeInput.scrollTop;
-    positionActiveLine();
-    tokenTooltip.hidden = true;
+    syncViewport(false);
+    if (!tokenTooltip.hidden) tokenTooltip.hidden = true;
     if (hoveredToken) {
       paintTokenRects(hoveredToken.start, hoveredToken.end, hoveredToken.color);
     }
@@ -228,61 +366,70 @@ export function createEditor(cb: EditorCallbacks): EditorController {
 
   function updateCursor(scrollInspector = true): void {
     const pos = codeInput.selectionStart ?? 0;
-    const before = codeInput.value.slice(0, pos);
-    const lastNl = before.lastIndexOf("\n");
-    let line = 1;
-    for (let i = 0; i < before.length; i++) {
-      if (before.charCodeAt(i) === 10) line++;
-    }
-    const col = lastNl < 0 ? pos + 1 : pos - lastNl;
-    statusCursor.textContent = `Ln ${line}, Col ${col}`;
+    const scrollTop = codeInput.scrollTop;
+    const scrollLeft = codeInput.scrollLeft;
 
-    const nextIdx = line - 1;
-    if (nextIdx !== activeLineIndex) {
-      const prevEl = gutter.children[activeLineIndex];
-      if (prevEl) prevEl.classList.remove("is-active");
-      activeLineIndex = nextIdx;
-      const nextEl = gutter.children[activeLineIndex];
-      if (nextEl) nextEl.classList.add("is-active");
+    if (pos === lastCursorPos && scrollTop === lastScrollTop && scrollLeft === lastScrollLeft) {
+      return;
     }
-    positionActiveLine();
+    lastCursorPos = pos;
+
+    const nextIdx = lineIndexAt(pos);
+    const col = pos - lineStarts[nextIdx]! + 1;
+    const cursorText = `Ln ${nextIdx + 1}, Col ${col}`;
+    if (cursorText !== lastCursorText) {
+      lastCursorText = cursorText;
+      statusCursor.textContent = cursorText;
+    }
+
+    if (nextIdx !== activeLineIndex) {
+      getGutterLineEl(activeLineIndex)?.classList.remove("is-active");
+      activeLineIndex = nextIdx;
+      getGutterLineEl(activeLineIndex)?.classList.add("is-active");
+    }
+
+    if (scrollTop !== lastScrollTop || scrollLeft !== lastScrollLeft) {
+      syncViewport(false);
+    } else {
+      activeLineEl.style.transform = `translate3d(0, ${activeLineIndex * lineH - scrollTop}px, 0)`;
+    }
+
     cb.onCursorMove(pos, scrollInspector);
   }
 
   function revealSpan(start: number, end: number): void {
-    const rects = getTokenClientRects(start, end);
-    const stageRect = editorStage.getBoundingClientRect();
+    const targetLine = lineIndexAt(start);
+    const lineTop = padTop + targetLine * lineH;
     const padY = 28;
     const padX = 32;
 
     let nextTop = codeInput.scrollTop;
-    let nextLeft = codeInput.scrollLeft;
+    if (lineTop < nextTop + padY || lineTop + lineH > nextTop + stageHeight - padY) {
+      nextTop = Math.max(0, lineTop - stageHeight * 0.32);
+      codeInput.scrollTop = nextTop;
+    }
 
+    syncViewport(false);
+
+    const rects = getTokenClientRects(start, end);
     if (rects && rects.length > 0) {
+      const stageRect = editorStage.getBoundingClientRect();
       const r = rects[0]!;
-      if (r.top < stageRect.top + padY || r.bottom > stageRect.bottom - padY) {
-        const targetY = stageRect.top + stageRect.height * 0.32;
-        nextTop = Math.max(0, codeInput.scrollTop + (r.top - targetY));
-      }
+      let nextLeft = codeInput.scrollLeft;
       if (r.left < stageRect.left + padX) {
-        nextLeft = Math.max(0, codeInput.scrollLeft - (stageRect.left + padX + 24 - r.left));
+        nextLeft = Math.max(0, nextLeft - (stageRect.left + padX + 24 - r.left));
       } else if (r.right > stageRect.right - padX) {
-        nextLeft = codeInput.scrollLeft + (r.right - (stageRect.right - padX - 24));
+        nextLeft = nextLeft + (r.right - (stageRect.right - padX - 24));
+      }
+      if (nextLeft !== codeInput.scrollLeft) {
+        codeInput.scrollLeft = nextLeft;
+        syncViewport(false);
       }
     }
 
     codeInput.focus({ preventScroll: true });
     codeInput.setSelectionRange(start, end);
-
-    if (nextTop !== codeInput.scrollTop || nextLeft !== codeInput.scrollLeft) {
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      codeInput.scrollTo({
-        top: nextTop,
-        left: nextLeft,
-        behavior: reduced ? "auto" : "smooth",
-      });
-    }
-    syncScroll();
+    lastCursorPos = -1;
     updateCursor(false);
   }
 
@@ -302,14 +449,22 @@ export function createEditor(cb: EditorCallbacks): EditorController {
       codeInput.dispatchEvent(new Event("input"));
     }
     codeInput.setSelectionRange(selStart, selEnd);
+    lastCursorPos = -1;
     updateCursor();
   }
 
+  const resizeObserver = new ResizeObserver(() => refreshMetrics());
+  resizeObserver.observe(editorStage);
+
   codeInput.addEventListener("input", () => cb.onInput());
-  codeInput.addEventListener("scroll", syncScroll);
+  codeInput.addEventListener("scroll", syncScroll, { passive: true });
+  codeInput.addEventListener("mousedown", () => queueMicrotask(() => updateCursor(true)));
   codeInput.addEventListener("keyup", () => updateCursor(true));
   codeInput.addEventListener("click", () => updateCursor(true));
   codeInput.addEventListener("select", () => updateCursor(true));
+  document.addEventListener("selectionchange", () => {
+    if (document.activeElement === codeInput) updateCursor(true);
+  });
 
   codeInput.addEventListener("mousemove", (e) => {
     if (!cb.isInspecting() || e.buttons !== 0) {
@@ -385,6 +540,8 @@ export function createEditor(cb: EditorCallbacks): EditorController {
     }
   });
 
+  refreshMetrics();
+
   return {
     getValue: () => codeInput.value,
     getSelectionStart: () => codeInput.selectionStart ?? 0,
@@ -393,15 +550,20 @@ export function createEditor(cb: EditorCallbacks): EditorController {
       codeInput.setSelectionRange(0, 0);
       codeInput.scrollTop = 0;
       codeInput.scrollLeft = 0;
+      activeLineIndex = 0;
+      lastCursorPos = -1;
     },
-    renderHighlight(src: string, renderedHtml: string): number {
-      highlightLayer.innerHTML = src.endsWith("\n") ? `${renderedHtml} ` : renderedHtml;
-      const lines = updateGutter(src);
-      syncScroll();
+    renderHighlight(src: string, tokens: readonly Token[]): number {
+      currentSrc = src;
+      currentTokens = tokens;
+      const lines = computeLineStarts(src);
+      if (activeLineIndex >= lines) activeLineIndex = lines - 1;
+      lastCursorPos = -1;
+      syncViewport(true);
       return lines;
     },
     updateCursor,
-    positionActiveLine,
+    refreshMetrics,
     clearSpot,
     paintSpot(start: number, end: number, color: string, fromEditor = false) {
       if (!fromEditor) {

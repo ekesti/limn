@@ -31,7 +31,7 @@
     "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
 
   --code-size: 15px;
-  --code-lh: 1.72;
+  --code-lh: 26px;
   --code-pad-y: 20px;
   --code-pad-x: 24px;
   --radius-frame: 10px;
@@ -669,9 +669,9 @@ input:focus-visible {
 }
 
 .gutter {
+  position: relative;
   flex: 0 0 auto;
   min-width: 54px;
-  padding: var(--code-pad-y) 14px calc(var(--code-pad-y) + 24px) 10px;
   font-family: var(--font-mono);
   font-size: var(--code-size);
   line-height: var(--code-lh);
@@ -681,11 +681,29 @@ input:focus-visible {
   border-right: 1px solid color-mix(in srgb, var(--editor-fg) 6%, transparent);
   user-select: none;
   overflow: hidden;
+  contain: layout style paint;
   font-variant-numeric: tabular-nums;
 }
 
+.gutter-sizer {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  padding: 0 14px 0 10px;
+}
+
+.gutter-content {
+  position: absolute;
+  top: var(--code-pad-y);
+  left: 0;
+  right: 0;
+  padding: 0 14px 0 10px;
+  will-change: transform;
+}
+
 .gutter-line {
-  height: calc(var(--code-size) * var(--code-lh));
+  height: var(--code-lh);
 }
 
 .gutter-line.is-active {
@@ -706,7 +724,7 @@ input:focus-visible {
   left: 0;
   right: 0;
   top: var(--code-pad-y);
-  height: calc(var(--code-size) * var(--code-lh));
+  height: var(--code-lh);
   background: var(--surface-active-line);
   pointer-events: none;
   will-change: transform;
@@ -771,7 +789,6 @@ input:focus-visible {
   position: absolute;
   inset: 0;
   margin: 0;
-  padding: var(--code-pad-y) var(--code-pad-x);
   width: 100%;
   height: 100%;
   border: 0;
@@ -786,12 +803,32 @@ input:focus-visible {
 }
 
 .highlight-layer {
-  padding-right: calc(var(--code-pad-x) + 24px);
-  padding-bottom: calc(var(--code-pad-y) + 24px);
+  padding: 0;
   pointer-events: none;
   overflow: hidden;
+  contain: strict;
   color: var(--editor-fg);
   background: transparent;
+}
+
+.highlight-content {
+  position: absolute;
+  top: var(--code-pad-y);
+  left: var(--code-pad-x);
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  tab-size: inherit;
+  white-space: pre;
+  font-variant-ligatures: inherit;
+  font-kerning: inherit;
+  will-change: transform;
+}
+
+.code-input {
+  padding: var(--code-pad-y) var(--code-pad-x);
 }
 
 .highlight-layer code,
@@ -1072,19 +1109,17 @@ input:focus-visible {
     border-top: 1px solid var(--border);
   }
 
+  :root {
+    --code-pad-x: 14px;
+  }
+
   .gutter {
     min-width: 40px;
-    padding: var(--code-pad-y) 8px calc(var(--code-pad-y) + 24px) 6px;
   }
 
-  .highlight-layer,
-  .code-input {
-    padding: var(--code-pad-y) 14px;
-  }
-
-  .highlight-layer {
-    padding-right: 38px;
-    padding-bottom: calc(var(--code-pad-y) + 24px);
+  .gutter-sizer,
+  .gutter-content {
+    padding: 0 8px 0 6px;
   }
 
   .palette-legend {
@@ -1094,8 +1129,8 @@ input:focus-visible {
 
 @media (max-width: 640px) {
   :root {
-    --code-size: 13.5px;
-    --code-lh: 1.65;
+    --code-size: 14px;
+    --code-lh: 22px;
     --code-pad-y: 14px;
     --code-pad-x: 12px;
   }
@@ -1244,17 +1279,11 @@ input:focus-visible {
 
   .gutter {
     min-width: 34px;
-    padding: var(--code-pad-y) 8px calc(var(--code-pad-y) + 24px) 4px;
   }
 
-  .highlight-layer,
-  .code-input {
-    padding: var(--code-pad-y) var(--code-pad-x);
-  }
-
-  .highlight-layer {
-    padding-right: calc(var(--code-pad-x) + 24px);
-    padding-bottom: calc(var(--code-pad-y) + 24px);
+  .gutter-sizer,
+  .gutter-content {
+    padding: 0 8px 0 4px;
   }
 
   .inspector {
