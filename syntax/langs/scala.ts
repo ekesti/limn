@@ -1,6 +1,4 @@
-import { esc, BACKTICK_IDENT, codeLang, cs, p } from "../dsl/index.ts";
-
-const scalaInterp = { open: "${", bareDollar: true } as const;
+import { BACKTICK_IDENT, codeLang, cs, esc, interp, p } from "../dsl/index.ts";
 
 export default codeLang({
   name: "scala",
@@ -27,7 +25,7 @@ export default codeLang({
       triple: true,
       prefix: ["s", "f"],
       escape: esc.backslash("u4", "oct3"),
-      interp: scalaInterp,
+      interp: interp.dollar(),
       escLits: ["$$"],
     },
     {
@@ -35,21 +33,21 @@ export default codeLang({
       triple: true,
       prefix: "raw",
       escape: esc.none,
-      interp: scalaInterp,
+      interp: interp.dollar(),
       escLits: ["$$"],
     },
     {
       quote: '"',
       prefix: ["s", "f"],
       escape: esc.backslash("u4", "oct3"),
-      interp: scalaInterp,
+      interp: interp.dollar(),
       escLits: ["$$"],
     },
     {
       quote: '"',
       prefix: "raw",
       escape: esc.none,
-      interp: scalaInterp,
+      interp: interp.dollar(),
       escLits: ["$$"],
     },
     { quote: '"', triple: true, escape: esc.none },

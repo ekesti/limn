@@ -1,7 +1,8 @@
 import { defineLang, type GrammarBuilder, type ModeBuilder } from "../builder.ts";
 import { type CharSet, cs } from "../charset.ts";
-import { type CodeContext, interpExprPair, softDemotePattern } from "../constructs.ts";
+import { type CodeContext, softDemotePattern } from "../constructs.ts";
 import { esc, type EscapeSpec } from "../escape.ts";
+import { interpExprKey, interpExprPair, type InterpSpec } from "../interp.ts";
 import { sigilIdent } from "../helpers.ts";
 import {
   blockCommentSkip,
@@ -31,17 +32,6 @@ import {
 } from "../rules.ts";
 import { words } from "../words.ts";
 
-export type InterpOpen = "${" | "$(" | "#{" | "\\(" | "{";
-
-export interface CodeStringInterp {
-  readonly open: InterpOpen;
-  readonly bareDollar?: boolean;
-  /** Support `:format_spec` at top level of `{...}` interpolation (`"nested"` also allows nested `{...}` inside the format spec). */
-  readonly formatSpec?: boolean | "nested";
-  /** Disallow line comments inside interpolation expressions. */
-  readonly noLineComments?: boolean;
-}
-
 export interface CodeStringSpec {
   readonly quote: string;
   readonly prefix?:
@@ -52,7 +42,7 @@ export interface CodeStringSpec {
   readonly escLits?: readonly string[];
   readonly multiline?: boolean;
   readonly triple?: boolean;
-  readonly interp?: InterpOpen | CodeStringInterp;
+  readonly interp?: InterpSpec;
   readonly extraRules?:
     | readonly SyntaxRule[]
     | ((g: GrammarBuilder, ctx: { readonly interpExpr?: ModeRef }) => readonly SyntaxRule[]);
@@ -173,23 +163,6 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
   const startSet = spec.words.start ?? cs.identStart;
   const contSet = spec.words.cont ?? cs.identCont;
 
-  let interpOpen: InterpOpen | undefined;
-  let interpFormatSpec: boolean | "nested" = false;
-  let interpNoLineComments = false;
-  for (const s of spec.strings ?? []) {
-    if (!s.interp) continue;
-    const open = typeof s.interp === "string" ? s.interp : s.interp.open;
-    if (interpOpen && interpOpen !== open) {
-      throw new Error(`${spec.name}: conflicting interpolation openers ${interpOpen} vs ${open}`);
-    }
-    interpOpen = open;
-    if (typeof s.interp === "object") {
-      if (s.interp.formatSpec === "nested") interpFormatSpec = "nested";
-      else if (s.interp.formatSpec && !interpFormatSpec) interpFormatSpec = true;
-      if (s.interp.noLineComments) interpNoLineComments = true;
-    }
-  }
-
   return defineLang(
     {
       name: spec.name,
@@ -208,7 +181,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         ? [{ when: "onFallback", match: genericPat, emit: "func" }]
         : undefined;
       const softChecks: readonly SyntaxWordCheck[] | undefined = hardTable
-        ? (() => {
+        ? ((): readonly SyntaxWordCheck[] => {
             const keep = new Set((spec.words.softKeywordKeepBefore ?? "").split(""));
             const keepEol = keep.has("\n");
             const chars = [...CODE_SOFT_DEMOTE_CHARS]
@@ -219,14 +192,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
               blockComment: spec.comments?.block,
               lineComment: spec.comments?.line,
             });
-            return [
-              {
-                when: "onTableHit" as const,
-                skipTable: hardTable,
-                match,
-                emit: "plain" as const,
-              },
-            ];
+            return [{ when: "onTableHit", skipTable: hardTable, match, emit: "plain" }];
           })()
         : undefined;
       const afterDotChecks =
@@ -316,15 +282,22 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
             })
           : undefined;
 
-      const parenInterp = interpOpen === "\\(" || interpOpen === "$(";
-      const interpPair = interpOpen
-        ? interpExprPair(g, {
-            open: parenInterp ? "(" : "{",
-            close: parenInterp ? ")" : "}",
-            formatSpec: interpOpen === "{" && interpFormatSpec,
-          })
-        : undefined;
-      const interpExprMode = interpPair?.outer;
+      const interpPairs = new Map<string, ReturnType<typeof interpExprPair>>();
+      for (const s of spec.strings ?? []) {
+        if (!s.interp) continue;
+        const key = interpExprKey(s.interp);
+        if (interpPairs.has(key)) continue;
+        const suffix = interpPairs.size === 0 ? "" : String(interpPairs.size + 1);
+        interpPairs.set(
+          key,
+          interpExprPair(g, s.interp, {
+            outer: `interpExpr${suffix}`,
+            nested: `interpNested${suffix}`,
+            fmt: `interpExpr${suffix}Fmt`,
+          }),
+        );
+      }
+      const primaryInterpExpr = interpPairs.values().next().value?.outer;
 
       const deferred: Array<{
         mode: ModeBuilder;
@@ -334,7 +307,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       const ctx: CodeContext = {
         root,
         afterDot,
-        interpExpr: interpExprMode,
+        interpExpr: primaryInterpExpr,
         start: startSet,
         cont: contSet,
         inheritRoot(mode, opts) {
@@ -375,9 +348,9 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         );
       }
 
-      const lineCommentRules: readonly SyntaxRule[] = spec.comments?.line
-        ? [lineComment(spec.comments.line)]
-        : [];
+      if (spec.comments?.line) {
+        headRules.push(lineComment(spec.comments.line));
+      }
 
       const tailRules: SyntaxRule[] = [];
       let interpIdx = 0;
@@ -386,25 +359,18 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         const pfx = normalizePrefix(s.prefix);
         const delim = s.triple ? s.quote + s.quote + s.quote : s.quote;
         if (s.interp || s.escLits?.length || s.extraRules) {
-          const open =
-            s.interp === undefined
-              ? undefined
-              : typeof s.interp === "string"
-                ? s.interp
-                : s.interp.open;
-          const bareDollar =
-            typeof s.interp === "object" ? s.interp.bareDollar : undefined;
+          const exprMode = s.interp ? interpPairs.get(interpExprKey(s.interp))?.outer : undefined;
           const extraRules =
             typeof s.extraRules === "function"
-              ? s.extraRules(g, { interpExpr: interpExprMode })
+              ? s.extraRules(g, { interpExpr: exprMode ?? primaryInterpExpr })
               : s.extraRules;
           const modeName = `interpStr_${interpIdx++}`;
           const strMode = g.interpString(modeName, {
             close: delim,
             multiline: s.triple || s.multiline,
-            exprOpener: open,
-            exprMode: open ? interpExprMode : undefined,
-            bareDollarIdent: bareDollar,
+            exprOpener: s.interp?.open,
+            exprMode,
+            bareDollarIdent: s.interp?.bareDollar,
             escape: strEsc,
             escLits: s.escLits,
             extraRules,
@@ -485,28 +451,12 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         lit(CODE_PUNCT, "punct"),
         lit(CODE_OPER, "oper"),
       ];
-      const rootRules: readonly SyntaxRule[] = [
-        ...headRules,
-        ...lineCommentRules,
-        ...tailRules,
-        ...punctOperRules,
-      ];
-      root.skipSpaces().rules(...rootRules);
-      if (interpPair) {
-        const exprBody: readonly SyntaxRule[] = [
-          ...headRules,
-          ...(interpNoLineComments ? [] : lineCommentRules),
-          ...tailRules,
-        ];
-        interpPair.outer.rules(...exprBody, ...interpPair.outerPrefix, ...punctOperRules);
-        interpPair.nested.rules(...exprBody, ...interpPair.nestedPrefix, ...punctOperRules);
+      const rootBody: readonly SyntaxRule[] = [...headRules, ...tailRules];
+      root.skipSpaces().rules(...rootBody, ...punctOperRules);
+      for (const pair of interpPairs.values()) {
+        pair.outer.rules(...rootBody, ...pair.outerPrefix, ...punctOperRules);
+        pair.nested.rules(...rootBody, ...pair.nestedPrefix, ...punctOperRules);
       }
-
-      const rootBody: readonly SyntaxRule[] = [
-        ...headRules,
-        ...lineCommentRules,
-        ...tailRules,
-      ];
       for (const { mode, prefix, beforePunct } of deferred) {
         mode.rules(
           ...(prefix ?? []),

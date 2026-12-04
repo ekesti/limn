@@ -1,6 +1,4 @@
-import { esc, codeLang, cs } from "../dsl/index.ts";
-
-const dartInterp = { open: "${", bareDollar: true } as const;
+import { codeLang, cs, esc, interp } from "../dsl/index.ts";
 
 export default codeLang({
   name: "dart",
@@ -28,10 +26,10 @@ export default codeLang({
     { quote: "'", prefix: "r", triple: true, escape: esc.none },
     { quote: '"', prefix: "r", escape: esc.none },
     { quote: "'", prefix: "r", escape: esc.none },
-    { quote: '"', triple: true, escape: esc.backslash("hex2", "u4", "uBrace"), interp: dartInterp },
-    { quote: '"', escape: esc.backslash("hex2", "u4", "uBrace"), interp: dartInterp },
-    { quote: "'", triple: true, escape: esc.backslash("hex2", "u4", "uBrace"), interp: dartInterp },
-    { quote: "'", escape: esc.backslash("hex2", "u4", "uBrace"), interp: dartInterp },
+    { quote: '"', triple: true, escape: esc.backslash("hex2", "u4", "uBrace"), interp: interp.dollar() },
+    { quote: '"', escape: esc.backslash("hex2", "u4", "uBrace"), interp: interp.dollar() },
+    { quote: "'", triple: true, escape: esc.backslash("hex2", "u4", "uBrace"), interp: interp.dollar() },
+    { quote: "'", escape: esc.backslash("hex2", "u4", "uBrace"), interp: interp.dollar() },
   ],
   sigils: { prefixes: "@" },
 });

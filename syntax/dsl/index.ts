@@ -2,6 +2,7 @@ export * from "./builder.ts";
 export * from "./charset.ts";
 export * from "./constructs.ts";
 export * from "./escape.ts";
+export { type DollarInterpOpen, type ExprInterpOpen, interp, type InterpSpec } from "./interp.ts";
 export * from "./families/code.ts";
 export * from "./families/css.ts";
 export * from "./families/html.ts";

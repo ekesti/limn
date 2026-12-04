@@ -160,54 +160,6 @@ export function lineBlockComment(
   });
 }
 
-export interface InterpExprPairOpts {
-  readonly name?: string;
-  readonly nestedName?: string;
-  readonly fmtName?: string;
-  readonly open: string;
-  readonly close: string;
-  readonly outerClose?: string;
-  /** Support `:format_spec` at top level of brace interpolation (`"nested"` also allows nested `{...}` inside the format spec, as in Python f-strings). */
-  readonly formatSpec?: boolean | "nested";
-}
-
-/** Creates an interpolation expression delimiter pair with optional `:format_spec` mode. */
-export function interpExprPair(g: GrammarBuilder, opts: InterpExprPairOpts) {
-  const outerClose = opts.outerClose ?? opts.close;
-  const fmt = opts.formatSpec
-    ? g.mode(opts.fmtName ?? `${opts.name ?? "interpExpr"}Fmt`).defaultKind("esc").onNewline(g.pop())
-    : undefined;
-  const pair = g.delimPair({
-    name: opts.name ?? "interpExpr",
-    nestedName: opts.nestedName ?? "interpNested",
-    open: opts.open,
-    close: opts.close,
-    outerClose,
-    outerCloseKind: "kwd",
-    innerPairs: fmt
-      ? [
-          ["(", ")"],
-          ["[", "]"],
-        ]
-      : undefined,
-    outerExtra: fmt
-      ? [
-          lit("::", "punct"),
-          rule(p.seq(":", p.notLook("=")).emit("punct"), {
-            trans: g.to(fmt),
-          }),
-        ]
-      : undefined,
-  });
-  fmt?.rules(
-    lit(outerClose, "kwd", { trans: g.pop() }),
-    ...(opts.formatSpec === "nested"
-      ? [lit(opts.open, "kwd", { trans: g.push(pair.outer) })]
-      : []),
-  );
-  return pair;
-}
-
 /** Skips whitespace and optional comments (for trivia-aware lookahead checks). */
 export function skipTrivia(opts?: {
   readonly block?: readonly [string, string];

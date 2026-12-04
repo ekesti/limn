@@ -1,6 +1,4 @@
-import { esc, BACKTICK_IDENT, codeLang, p } from "../dsl/index.ts";
-
-const ktInterp = { open: "${", bareDollar: true } as const;
+import { BACKTICK_IDENT, codeLang, esc, interp, p } from "../dsl/index.ts";
 
 export default codeLang({
   name: "kt",
@@ -24,8 +22,8 @@ export default codeLang({
   },
   comments: { line: "//", block: ["/*", "*/"], nested: true },
   strings: [
-    { quote: '"', triple: true, escape: esc.none, interp: ktInterp },
-    { quote: '"', escape: esc.backslash("u4"), interp: ktInterp },
+    { quote: '"', triple: true, escape: esc.none, interp: interp.dollar() },
+    { quote: '"', escape: esc.backslash("u4"), interp: interp.dollar() },
     { quote: "'", escape: esc.backslash("u4") },
   ],
   numberSuffix: p.choice("uL", "UL", "u", "U", "L", "f", "F"),

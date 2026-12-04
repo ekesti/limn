@@ -1,4 +1,4 @@
-import { esc, charLiteral, codeLang, cs, lit, p, rule, sigilIdent } from "../dsl/index.ts";
+import { charLiteral, codeLang, cs, esc, interp, lit, p, rule, sigilIdent } from "../dsl/index.ts";
 
 export default codeLang({
   name: "fsharp",
@@ -20,7 +20,7 @@ export default codeLang({
       quote: '"',
       triple: true,
       prefix: "$",
-      interp: { open: "{", formatSpec: true },
+      interp: interp.format(),
       escLits: ["{{", "}}"],
     },
     {
@@ -28,7 +28,7 @@ export default codeLang({
       prefix: ["$@", "@$"],
       multiline: true,
       escape: esc.doubled,
-      interp: { open: "{", formatSpec: true },
+      interp: interp.format(),
       escLits: ["{{", "}}"],
     },
     {
@@ -36,7 +36,7 @@ export default codeLang({
       prefix: "$",
       multiline: true,
       escape: esc.backslash("hex2", "u4", "u8"),
-      interp: { open: "{", formatSpec: true },
+      interp: interp.format(),
       escLits: ["{{", "}}"],
     },
     { quote: '"', prefix: "@", multiline: true, escape: esc.doubled },

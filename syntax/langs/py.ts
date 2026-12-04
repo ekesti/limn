@@ -1,14 +1,14 @@
-import { esc, codeLang, type CodeStringSpec, cs, lit, p, sigilIdent } from "../dsl/index.ts";
+import { codeLang, type CodeStringSpec, cs, esc, interp, lit, p, sigilIdent } from "../dsl/index.ts";
 
 function pyStrings(
   prefix: CodeStringSpec["prefix"],
   escape: CodeStringSpec["escape"],
-  interp?: boolean,
+  isInterp?: boolean,
 ): CodeStringSpec[] {
-  const base = interp
+  const base: Omit<CodeStringSpec, "quote" | "triple" | "prefix"> = isInterp
     ? {
         escape,
-        interp: { open: "{" as const, formatSpec: "nested" as const, noLineComments: true },
+        interp: interp.format({ nestedSpec: true }),
         escLits: ["{{", "}}"],
       }
     : { escape };

@@ -1,8 +1,9 @@
 import {
-  esc,
   bracketAttr,
   codeLang,
   cs,
+  esc,
+  interp,
   lit,
   p,
   rule,
@@ -80,7 +81,7 @@ export default codeLang({
       quote: '"',
       multiline: true,
       escape: esc.backslash("hex2", "uBrace", "oct3"),
-      interp: { open: "${", bareDollar: true },
+      interp: interp.dollar(),
       extraRules: (g, { interpExpr }) => [
         lit("{", "kwd", { nextIn: cs.of("$"), trans: g.push(interpExpr!) }),
       ],

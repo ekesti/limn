@@ -1,6 +1,4 @@
-import { esc, charLiteral, codeLang, cs, hexFloat, lit, sigilIdent } from "../dsl/index.ts";
-
-const jlInterp = { open: "$(", bareDollar: true } as const;
+import { charLiteral, codeLang, cs, esc, hexFloat, interp, lit, sigilIdent } from "../dsl/index.ts";
 
 export default codeLang({
   name: "julia",
@@ -30,8 +28,8 @@ export default codeLang({
   strings: [
     { quote: '"', prefix: ["raw", "r", "b", "v"], triple: true, multiline: true, escape: esc.skip },
     { quote: '"', prefix: ["raw", "r", "b", "v"], multiline: true, escape: esc.skip },
-    { quote: '"', triple: true, multiline: true, escape: esc.backslash("hex2", "u4", "u8", "oct3"), interp: jlInterp },
-    { quote: '"', multiline: true, escape: esc.backslash("hex2", "u4", "u8", "oct3"), interp: jlInterp },
+    { quote: '"', triple: true, multiline: true, escape: esc.backslash("hex2", "u4", "u8", "oct3"), interp: interp.dollar("$(") },
+    { quote: '"', multiline: true, escape: esc.backslash("hex2", "u4", "u8", "oct3"), interp: interp.dollar("$(") },
     { quote: "`", multiline: true, escape: esc.backslash("hex2", "u4", "u8", "oct3") },
   ],
   sigils: { prefixes: "@" },
