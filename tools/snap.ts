@@ -19,23 +19,33 @@ function stripExt(filename: string): string {
   return dot > 0 ? filename.slice(0, dot) : filename;
 }
 
-function countCodepoints(src: string, start: number, end: number): number {
-  let n = 0;
-  for (let i = start; i < end; ) {
-    const cp = src.codePointAt(i)!;
-    n++;
-    i += cp > 0xffff ? 2 : 1;
+const WIDTH_OPTS = { countAnsiEscapeCodes: true } as const;
+
+function displayWidth(src: string, start: number, end: number): number {
+  let width = 0;
+  let seg = start;
+  for (let i = start; i < end; i++) {
+    if (src.charCodeAt(i) === 9) {
+      if (i > seg) width += Bun.stringWidth(src.slice(seg, i), WIDTH_OPTS);
+      width += 1;
+      seg = i + 1;
+    }
   }
-  return n;
+  if (end > seg) width += Bun.stringWidth(src.slice(seg, end), WIDTH_OPTS);
+  return width;
 }
 
 function makeIndent(src: string, start: number, end: number): string {
   let out = "";
-  for (let i = start; i < end; ) {
-    const cp = src.codePointAt(i)!;
-    out += cp === 9 ? "\t" : " ";
-    i += cp > 0xffff ? 2 : 1;
+  let seg = start;
+  for (let i = start; i < end; i++) {
+    if (src.charCodeAt(i) === 9) {
+      if (i > seg) out += " ".repeat(Bun.stringWidth(src.slice(seg, i), WIDTH_OPTS));
+      out += "\t";
+      seg = i + 1;
+    }
   }
+  if (end > seg) out += " ".repeat(Bun.stringWidth(src.slice(seg, end), WIDTH_OPTS));
   return out;
 }
 
@@ -99,8 +109,8 @@ export function formatSnapshot(src: string, tokens: readonly Token[]): string {
       const segStart = tok.start > pos ? tok.start : pos;
       const segEnd = tok.end < lineEnd ? tok.end : lineEnd;
       const coversNL = hasNL && tok.end > lineEnd;
-      const nCarets = countCodepoints(src, segStart, segEnd);
-      if (nCarets === 0 && !coversNL) continue;
+      if (segEnd === segStart && !coversNL) continue;
+      const nCarets = segEnd > segStart ? Math.max(1, displayWidth(src, segStart, segEnd)) : 0;
 
       const indent = makeIndent(src, pos, segStart);
       const carets = "^".repeat(nCarets) + (coversNL ? "~" : "");

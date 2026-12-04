@@ -1,5 +1,5 @@
 | // 你好
-  ^^^^^ cmnt
+  ^^^^^^^ cmnt
 | const x = 1
   ^^^^^ kwd
           ^ oper
