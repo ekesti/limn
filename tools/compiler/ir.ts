@@ -187,6 +187,15 @@ export enum VMQuotedFlag {
   Triple = 1 << 3,
   HasPrefix = 1 << 4,
   PrefixFold = 1 << 5,
+  HasEscFlags = 1 << 6,
+}
+
+export enum VMEscFlag {
+  Hex2 = 1 << 0,
+  U4 = 1 << 1,
+  U8 = 1 << 2,
+  UBrace = 1 << 3,
+  Oct3 = 1 << 4,
 }
 
 export enum VMCommentFlag {
@@ -308,6 +317,7 @@ export type RuleDef = RuleCommon &
         readonly quoteByte: number;
         readonly emit?: TokenKey;
         readonly escape: VMQuotedEsc;
+        readonly escFlags?: number;
         readonly prefix?: string;
         readonly prefixFold?: boolean;
         readonly multiline?: boolean;
@@ -492,4 +502,4 @@ export type PatNode =
     }
   | { readonly p: "setLimit"; readonly maxBytes: number }
   | { readonly p: "stdNum" }
-  | { readonly p: "scanEscape" };
+  | { readonly p: "scanEscape"; readonly flags?: number };

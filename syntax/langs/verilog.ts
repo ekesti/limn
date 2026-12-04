@@ -1,4 +1,4 @@
-import { codeLang, cs, p, rule, sigilIdent } from "../dsl/index.ts";
+import { esc, codeLang, cs, p, rule, sigilIdent } from "../dsl/index.ts";
 
 export default codeLang({
   name: "verilog",
@@ -14,7 +14,7 @@ export default codeLang({
     typeAfter: "module interface package class struct typedef enum",
   },
   comments: { line: "//", block: ["/*", "*/"] },
-  strings: [{ quote: '"', escape: "backslash" }],
+  strings: [{ quote: '"', escape: esc.backslash("hex2", "oct3") }],
   rules: [
     // Sized/based Verilog numeric literals (8'hFF, 32'b1010_0001, '0, '1, 'x, 'z)
     rule(

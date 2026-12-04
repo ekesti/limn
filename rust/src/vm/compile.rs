@@ -6,9 +6,10 @@ use super::{
     MF_HAS_DEFAULT_TRANS, MF_HAS_FAST_IDENT, MF_HAS_FAST_NUM, MF_HAS_FAST_QUOTED,
     MF_HAS_IDENT_GUARD, MF_HAS_LIT_GUARD, MF_HAS_NEWLINE_TRANS, NF_HAS_SUFFIX, NO_MASK, NO_OFF,
     NO_RULE, NO_TABLE, NumRule, OP_COMMENT, OP_LIT, OP_NUMBER, OP_PAT, OP_QUOTED, OP_SHARED_REF,
-    OP_SHARED_REF_TRANS, OP_WORD, PatRule, QF_HAS_PREFIX, QF_MULTILINE, QuotedRule, RuleRef,
-    TR_POP_RECONSUME, TR_PUSH, TR_PUSH_RET, TR_STAY, VMSpec, VMTrans, VMWordCheck, VMWordTrans,
-    WF_HAS_FALLBACK, WF_HAS_KIND_TRANS, WF_HAS_WORD_TRANS, WordRule, wt_tag,
+    OP_SHARED_REF_TRANS, OP_WORD, PatRule, QF_HAS_ESC_FLAGS, QF_HAS_PREFIX, QF_MULTILINE,
+    QuotedRule, RuleRef, TR_POP_RECONSUME, TR_PUSH, TR_PUSH_RET, TR_STAY, VMSpec, VMTrans,
+    VMWordCheck, VMWordTrans, WF_HAS_FALLBACK, WF_HAS_KIND_TRANS, WF_HAS_WORD_TRANS, WordRule,
+    wt_tag,
 };
 use crate::wordtable::{WordGroup, WordTable};
 use crate::{Grammar, TokenKind};
@@ -241,6 +242,13 @@ pub(crate) fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
                 } else {
                     b""
                 };
+                let esc_flags = if flags & QF_HAS_ESC_FLAGS != 0 {
+                    let f = src_code[sp];
+                    sp += 1;
+                    f
+                } else {
+                    0
+                };
                 rule_refs.push(RuleRef::Quoted(quoted.len() as u8));
                 quoted.push(QuotedRule {
                     hdr,
@@ -248,6 +256,7 @@ pub(crate) fn build_vm_grammar(spec: &'static VMSpec) -> Grammar {
                     quote_byte,
                     emit,
                     flags,
+                    esc_flags,
                     stop_mask: quote_stop_mask(quote_byte, flags & QF_MULTILINE != 0),
                     trans,
                     prefix,

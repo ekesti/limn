@@ -1,4 +1,5 @@
 import type { LangMeta, TokenKey } from "../../tools/compiler/ir.ts";
+import { esc, type EscapeSpec } from "./escape.ts";
 import { type CharSet, cs } from "./charset.ts";
 import { p, type PatInput, type Pattern, toPattern } from "./pattern.ts";
 import type { WordTable } from "./words.ts";
@@ -63,7 +64,19 @@ export interface SyntaxWordCheck {
   readonly noSpace?: boolean;
 }
 
-export type EscapeMode = "none" | "backslash-skip" | "backslash" | "doubled";
+/** Lowers an `EscapeSpec` into the corresponding rule inside a string mode (if any). */
+export function escapeRule(spec: EscapeSpec, close: string): SyntaxRule | undefined {
+  switch (spec.k) {
+    case "none":
+      return undefined;
+    case "doubled":
+      return lit(close + close, "esc");
+    case "skip":
+      return lit(["\\\\", `\\${close[0]!}`], "str");
+    case "backslash":
+      return rule(p.escape(spec).emit("esc"));
+  }
+}
 
 export type SyntaxRule = SyntaxRuleCommon &
   (
@@ -96,7 +109,7 @@ export type SyntaxRule = SyntaxRuleCommon &
         readonly r: "string";
         readonly quote: string;
         readonly emit: TokenKey;
-        readonly escape: EscapeMode;
+        readonly escape: EscapeSpec;
         readonly prefix?: string;
         readonly prefixFold?: boolean;
         readonly multiline?: boolean;
@@ -253,7 +266,7 @@ export function number(
 }
 
 export interface StringRuleOpts extends SyntaxRuleCommon {
-  readonly escape?: EscapeMode;
+  readonly escape?: EscapeSpec;
   readonly emit?: TokenKey;
   readonly multiline?: boolean;
   readonly triple?: boolean;
@@ -269,7 +282,7 @@ export function string(quote: string, opts?: StringRuleOpts): SyntaxRule {
     r: "string",
     quote,
     emit: opts?.emit ?? "str",
-    escape: opts?.escape ?? "none",
+    escape: opts?.escape ?? esc.none,
     prefix,
     prefixFold,
     multiline: opts?.multiline,

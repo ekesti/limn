@@ -194,6 +194,10 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 				r.prefix = pool.Strings[srcCode[sp]]
 				sp++
 			}
+			if r.flags&qfHasEscFlags != 0 {
+				r.escFlags = srcCode[sp]
+				sp++
+			}
 			ruleRefs[i] = ruleRef{op: opQuoted, sub: uint8(len(quoted))}
 			quoted = append(quoted, r)
 

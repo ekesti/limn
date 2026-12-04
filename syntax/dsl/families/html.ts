@@ -1,3 +1,4 @@
+import { esc } from "../escape.ts";
 import { defineLang, type GrammarBuilder } from "../builder.ts";
 import { cs } from "../charset.ts";
 import { barewordRule, sigil } from "../helpers.ts";
@@ -215,8 +216,8 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
         .rules(lit("=", "oper", { trans: g.to(attrVal) }));
 
       attrVal.skipSpaces().onDefault(g.popReconsume()).rules(
-        string('"', { escape: "none", multiline: true, trans: g.pop() }),
-        string("'", { escape: "none", multiline: true, trans: g.pop() }),
+        string('"', { escape: esc.none, multiline: true, trans: g.pop() }),
+        string("'", { escape: esc.none, multiline: true, trans: g.pop() }),
         ...(ext?.attrVal ?? []),
         barewordRule(cs.of(" \t\n>"), { fallback: "str", trans: g.pop() }),
       );
@@ -281,8 +282,8 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
             .onDefault(g.toReconsume(base))
             .rules(
               ...variantRules,
-              string('"', { escape: "none", trans: g.to(base) }),
-              string("'", { escape: "none", trans: g.to(base) }),
+              string('"', { escape: esc.none, trans: g.to(base) }),
+              string("'", { escape: esc.none, trans: g.to(base) }),
             );
         };
 

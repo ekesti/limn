@@ -1,4 +1,4 @@
-import { codeLang, cs, lit, p, rule } from "../dsl/index.ts";
+import { esc, codeLang, cs, lit, p, rule } from "../dsl/index.ts";
 
 export default codeLang({
   name: "hcl",
@@ -44,5 +44,5 @@ export default codeLang({
     cont: cs.hyphenIdent,
   },
   comments: { line: ["#", "//"], block: ["/*", "*/"] },
-  strings: [{ quote: '"', escape: "backslash", interp: "${", escLits: ["$${", "%%{"] }],
+  strings: [{ quote: '"', escape: esc.backslash("u4", "u8"), interp: "${", escLits: ["$${", "%%{"] }],
 });

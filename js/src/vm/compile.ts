@@ -35,6 +35,7 @@ import {
   OP_SHARED_REF_TRANS,
   OP_WORD,
   type PatRule,
+  QF_HAS_ESC_FLAGS,
   QF_HAS_PREFIX,
   QF_MULTILINE,
   QF_PREFIX_FOLD,
@@ -287,9 +288,10 @@ function compileVM(
           const sIdx = srcRd.code[srcRd.p++]!;
           prefix = (flags & QF_PREFIX_FOLD ? stringsLower[sIdx] : strings[sIdx])!;
         }
+        const escFlags = flags & QF_HAS_ESC_FLAGS ? srcRd.code[srcRd.p++]! : 0;
         const stopMask = quoteStopMask(quoteByte, (flags & QF_MULTILINE) !== 0);
         ruleSubs[i] = quotedRules.length;
-        quotedRules.push({ hdr, prevMask, trans, quoteByte, emit, flags, stopMask, prefix });
+        quotedRules.push({ hdr, prevMask, trans, quoteByte, emit, flags, escFlags, stopMask, prefix });
         break;
       }
       case OP_COMMENT: {

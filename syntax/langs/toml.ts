@@ -1,4 +1,5 @@
 import {
+  esc,
   cs,
   defineLang,
   hyphenIdent,
@@ -40,20 +41,20 @@ export default defineLang(
 
     const valCommon = [
       lineComment("#"),
-      string('"', { triple: true, escape: "backslash" }),
-      string("'", { triple: true, escape: "none" }),
-      string('"', { escape: "backslash" }),
-      string("'", { escape: "none" }),
+      string('"', { triple: true, escape: esc.backslash("hex2", "u4", "u8") }),
+      string("'", { triple: true, escape: esc.none }),
+      string('"', { escape: esc.backslash("hex2", "u4", "u8") }),
+      string("'", { escape: esc.none }),
       lit(".", "punct"),
       tomlNumberRule,
       hyphenIdent({ table: tomlVals }),
     ] as const;
 
     const keyStrings = [
-      string('"', { triple: true, escape: "backslash", emit: "prop" }),
-      string("'", { triple: true, escape: "none", emit: "prop" }),
-      string('"', { escape: "backslash", emit: "prop" }),
-      string("'", { escape: "none", emit: "prop" }),
+      string('"', { triple: true, escape: esc.backslash("hex2", "u4", "u8"), emit: "prop" }),
+      string("'", { triple: true, escape: esc.none, emit: "prop" }),
+      string('"', { escape: esc.backslash("hex2", "u4", "u8"), emit: "prop" }),
+      string("'", { escape: esc.none, emit: "prop" }),
     ] as const;
 
     key.skipSpaces().rules(
@@ -72,8 +73,8 @@ export default defineLang(
       .onNewline(g.to(key))
       .rules(
         lit(["]]", "]"], "punct", { trans: g.to(key) }),
-        string('"', { escape: "backslash", emit: "section" }),
-        string("'", { escape: "none", emit: "section" }),
+        string('"', { escape: esc.backslash("hex2", "u4", "u8"), emit: "section" }),
+        string("'", { escape: esc.none, emit: "section" }),
         lit(".", "punct"),
         ident({ start: TOML_KEY_START, cont: cs.hyphenIdent, fallback: "section" }),
       );

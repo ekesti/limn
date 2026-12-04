@@ -1,4 +1,5 @@
 import {
+  esc,
   balancedRule,
   blockComment,
   cs,
@@ -89,7 +90,7 @@ export default defineLang(
         lineComment("#"),
         ...hereOpen(dblRet),
         lit('"', "str", { trans: g.push(dblStr, { returnTo: dblRet }) }),
-        string("'", { multiline: true, escape: "doubled", trans: stayTrans }),
+        string("'", { multiline: true, escape: esc.doubled, trans: stayTrans }),
         balancedRule("${", "}", "var", { trans: stayTrans }),
         sigil("$", {
           start: PS_VAR,

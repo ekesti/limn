@@ -1,4 +1,4 @@
-import { bracketAttr, charLiteral, codeLang, cs, lit } from "../dsl/index.ts";
+import { esc, bracketAttr, charLiteral, codeLang, cs, lit } from "../dsl/index.ts";
 
 export default codeLang({
   name: "lean",
@@ -16,11 +16,11 @@ export default codeLang({
     typeAfterArrow: true,
   },
   comments: { line: "--", block: ["/-", "-/"], nested: true },
-  strings: [{ quote: '"', multiline: true, escape: "backslash" }],
+  strings: [{ quote: '"', multiline: true, escape: esc.backslash("hex2", "u4", "u8") }],
   rules: (g, ctx) => [
     lit(":=", "oper"),
     bracketAttr(g, ctx, ["@["]),
-    charLiteral({ prevNot: cs.identCont }),
+    charLiteral({ prevNot: cs.identCont, escape: esc.backslash("hex2", "u4", "u8") }),
     lit("'", "punct"),
   ],
 });

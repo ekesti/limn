@@ -255,6 +255,11 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                         prefix_idx = src_code[sp];
                         sp += 1;
                     }
+                    var esc_flags: u8 = 0;
+                    if ((flags & fmt.qf_has_esc_flags) != 0) {
+                        esc_flags = src_code[sp];
+                        sp += 1;
+                    }
                     rule_refs[i] = .{ .op = fmt.op_quoted, .sub = @intCast(n_quoted) };
                     quoted_buf[n_quoted] = .{
                         .hdr = hdr,
@@ -262,6 +267,7 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                         .quote_byte = q_byte,
                         .emit = emit,
                         .flags = flags,
+                        .esc_flags = esc_flags,
                         .stop_mask = quoted.quoteStopMask(q_byte, (flags & fmt.qf_multiline) != 0),
                         .trans = trans,
                         .prefix_idx = prefix_idx,

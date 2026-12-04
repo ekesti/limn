@@ -1,4 +1,4 @@
-import { codeLang, cs, hexFloat, p } from "../dsl/index.ts";
+import { esc, codeLang, cs, hexFloat, p } from "../dsl/index.ts";
 
 export default codeLang({
   name: "wgsl",
@@ -15,7 +15,7 @@ export default codeLang({
     typeAfterArrow: true,
   },
   comments: { line: "//", block: ["/*", "*/"], nested: true },
-  strings: [{ quote: '"', escape: "backslash-skip" }],
+  strings: [{ quote: '"', escape: esc.skip }],
   numberSuffix: p.char(cs.of("iufh")),
   sigils: { prefixes: "@" },
 });

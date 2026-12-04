@@ -1,4 +1,5 @@
 import {
+  esc,
   type CharSet,
   cs,
   defineLang,
@@ -42,13 +43,13 @@ const yamlQuoted = [
       p.repeat(
         p.choice(
           p.span(cs.not('"\\\n'), { min: 1 }).emit("prop"),
-          p.seq(p.look("\\"), p.escape()).emit("esc"),
+          p.seq(p.look("\\"), p.escape(esc.backslash("hex2", "u4", "u8"))).emit("esc"),
         ),
       ),
       p.lit('"').emit("prop"),
     ),
   ),
-  string('"', { multiline: true, escape: "backslash" }),
+  string('"', { multiline: true, escape: esc.backslash("hex2", "u4", "u8") }),
   rule(
     p
       .seq(
@@ -59,7 +60,7 @@ const yamlQuoted = [
       )
       .emit("prop"),
   ),
-  string("'", { multiline: true, escape: "doubled" }),
+  string("'", { multiline: true, escape: esc.doubled }),
 ] as const;
 
 const yamlKeyRule = (notFirst: CharSet, stopExtra: string, tr?: Trans) =>

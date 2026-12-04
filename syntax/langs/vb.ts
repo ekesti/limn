@@ -1,4 +1,4 @@
-import { codeLang, cs, p, rule } from "../dsl/index.ts";
+import { esc, codeLang, cs, p, rule } from "../dsl/index.ts";
 
 export default codeLang({
   name: "vb",
@@ -15,7 +15,7 @@ export default codeLang({
     typeAfter: "class module interface structure enum namespace as",
   },
   comments: { line: "'" },
-  strings: [{ quote: '"', escape: "doubled" }],
+  strings: [{ quote: '"', escape: esc.doubled }],
   rules: [
     // Preprocessor directive (#If, #Else, #End If, #Region, #End Region)
     rule(

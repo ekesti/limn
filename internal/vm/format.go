@@ -143,8 +143,15 @@ const (
 	qfEscMask    uint8 = 3
 	qfMultiline  uint8 = 1 << 2
 	qfTriple     uint8 = 1 << 3
-	qfHasPrefix  uint8 = 1 << 4
-	qfPrefixFold uint8 = 1 << 5
+	qfHasPrefix   uint8 = 1 << 4
+	qfPrefixFold  uint8 = 1 << 5
+	qfHasEscFlags uint8 = 1 << 6
+
+	escHex2   uint8 = 1 << 0
+	escU4     uint8 = 1 << 1
+	escU8     uint8 = 1 << 2
+	escUBrace uint8 = 1 << 3
+	escOct3   uint8 = 1 << 4
 )
 
 const (
@@ -283,6 +290,7 @@ type quotedRule struct {
 	quoteByte byte
 	emit      limn.TokenKind
 	flags     uint8
+	escFlags  uint8
 	stopMask  uint8
 	trans     vmTrans
 	prefix    string

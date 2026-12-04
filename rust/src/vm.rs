@@ -123,6 +123,7 @@ const QF_MULTILINE: u8 = 1 << 2;
 const QF_TRIPLE: u8 = 1 << 3;
 const QF_HAS_PREFIX: u8 = 1 << 4;
 const QF_PREFIX_FOLD: u8 = 1 << 5;
+const QF_HAS_ESC_FLAGS: u8 = 1 << 6;
 
 const CF_BLOCK: u8 = 1 << 0;
 const CF_NESTED: u8 = 1 << 1;
@@ -290,6 +291,7 @@ struct QuotedRule {
     quote_byte: u8,
     emit: TokenKind,
     flags: u8,
+    esc_flags: u8,
     stop_mask: u8,
     trans: VMTrans,
     prefix: &'static [u8],

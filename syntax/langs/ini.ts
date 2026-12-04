@@ -1,4 +1,5 @@
 import {
+  esc,
   cs,
   defineLang,
   lineComment,
@@ -50,8 +51,8 @@ export default defineLang(
       .rules(
         lit(["=", ":"], "oper"),
         lineComment(["#", ";"], { prevIn: cs.ws }),
-        string('"', { escape: "backslash" }),
-        string("'", { escape: "none" }),
+        string('"', { escape: esc.backslash() }),
+        string("'", { escape: esc.none }),
         rule(
           p.seq(
             p.notLook(p.char(cs.ws)),

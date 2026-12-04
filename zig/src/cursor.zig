@@ -66,56 +66,66 @@ pub fn scanNumber(src: []const u8, pos: usize) usize {
     return i;
 }
 
-pub fn scanEscape(src: []const u8, pos: usize) usize {
+pub const esc_hex2: u8 = 1 << 0;
+pub const esc_u4: u8 = 1 << 1;
+pub const esc_u8: u8 = 1 << 2;
+pub const esc_u_brace: u8 = 1 << 3;
+pub const esc_oct3: u8 = 1 << 4;
+
+pub fn scanEscape(src: []const u8, pos: usize, flags: u8) usize {
     const n = src.len;
     if (pos + 1 >= n) return n;
     const next = src[pos + 1];
-    switch (next) {
-        'x' => {
-            var end = pos + 2;
-            while (end < n and end < pos + 4 and isHexDigit(src[end])) end += 1;
-            return end;
-        },
-        'u' => {
-            var end = pos + 2;
-            if (end < n and src[end] == '{') {
-                var j = end + 1;
-                var has_hex = false;
-                while (j < n) {
-                    const c = src[j];
-                    if (isHexDigit(c)) {
-                        has_hex = true;
-                        j += 1;
-                    } else if (c == '_' or c == ' ') {
-                        j += 1;
-                    } else {
-                        break;
-                    }
-                }
-                if (has_hex and j < n and src[j] == '}') return j + 1;
+    if (flags != 0) {
+        switch (next) {
+            'x' => if ((flags & esc_hex2) != 0) {
+                var end = pos + 2;
+                while (end < n and end < pos + 4 and isHexDigit(src[end])) end += 1;
                 return end;
-            }
-            while (end < n and end < pos + 6 and isHexDigit(src[end])) end += 1;
-            return end;
-        },
-        'U' => {
-            var end = pos + 2;
-            while (end < n and end < pos + 10 and isHexDigit(src[end])) end += 1;
-            return end;
-        },
-        '0'...'7' => {
-            var end = pos + 2;
-            while (end < n and end < pos + 4 and src[end] >= '0' and src[end] <= '7') end += 1;
-            return end;
-        },
-        else => {
-            if (next >= 0x80) {
-                const seq_len = std.unicode.utf8ByteSequenceLength(next) catch 1;
-                return @min(n, pos + 1 + seq_len);
-            }
-            return pos + 2;
-        },
+            },
+            'u' => {
+                const end0 = pos + 2;
+                if ((flags & esc_u_brace) != 0 and end0 < n and src[end0] == '{') {
+                    var j = end0 + 1;
+                    var has_hex = false;
+                    while (j < n) {
+                        const c = src[j];
+                        if (isHexDigit(c)) {
+                            has_hex = true;
+                            j += 1;
+                        } else if (c == '_' or c == ' ') {
+                            j += 1;
+                        } else {
+                            break;
+                        }
+                    }
+                    if (has_hex and j < n and src[j] == '}') return j + 1;
+                    return end0;
+                }
+                if ((flags & esc_u4) != 0) {
+                    var end = end0;
+                    while (end < n and end < pos + 6 and isHexDigit(src[end])) end += 1;
+                    return end;
+                }
+            },
+            'U' => if ((flags & esc_u8) != 0) {
+                var end = pos + 2;
+                while (end < n and end < pos + 10 and isHexDigit(src[end])) end += 1;
+                return end;
+            },
+            '0'...'7' => if ((flags & esc_oct3) != 0) {
+                var end = pos + 2;
+                while (end < n and end < pos + 4 and src[end] >= '0' and src[end] <= '7') end += 1;
+                return end;
+            },
+            else => {},
+        }
     }
+    if (next >= 0x80) {
+        const seq_len = std.unicode.utf8ByteSequenceLength(next) catch 1;
+        return @min(n, pos + 1 + seq_len);
+    }
+    return pos + 2;
 }
 
 pub inline fn hasCallParen(src: []const u8, pos_in: usize) bool {

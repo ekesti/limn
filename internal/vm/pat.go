@@ -489,10 +489,12 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			continue
 
 		case patOpScanEscape:
+			escFlags := code[pc]
+			pc++
 			if cur >= limit {
 				goto doFail
 			}
-			end := scanEscape(src, cur)
+			end := scanEscape(src, cur, escFlags)
 			if end > limit {
 				end = limit
 			}

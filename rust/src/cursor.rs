@@ -163,72 +163,86 @@ mod vm_scan {
         i
     }
 
+    pub(crate) const ESC_HEX2: u8 = 1 << 0;
+    pub(crate) const ESC_U4: u8 = 1 << 1;
+    pub(crate) const ESC_U8: u8 = 1 << 2;
+    pub(crate) const ESC_U_BRACE: u8 = 1 << 3;
+    pub(crate) const ESC_OCT3: u8 = 1 << 4;
+
     /// Scans a backslash escape sequence starting at `'\\'` in `src[pos..]`.
     #[must_use]
-    pub(crate) fn scan_escape(src: &str, pos: usize) -> usize {
+    pub(crate) fn scan_escape(src: &str, pos: usize, flags: u8) -> usize {
         let bytes = src.as_bytes();
         let n = bytes.len();
         if pos + 1 >= n {
             return n;
         }
-        match bytes[pos + 1] {
-            b'x' => {
-                let mut end = pos + 2;
-                while end < n && end < pos + 4 && is_hex_digit(bytes[end]) {
-                    end += 1;
-                }
-                end
-            }
-            b'u' => {
-                let mut end = pos + 2;
-                if end < n && bytes[end] == b'{' {
-                    let mut j = end + 1;
-                    let mut has_hex = false;
-                    while j < n {
-                        let c = bytes[j];
-                        if is_hex_digit(c) {
-                            has_hex = true;
-                            j += 1;
-                        } else if matches!(c, b'_' | b' ') {
-                            j += 1;
-                        } else {
-                            break;
-                        }
+        let b = bytes[pos + 1];
+        if flags != 0 {
+            match b {
+                b'x' if flags & ESC_HEX2 != 0 => {
+                    let mut end = pos + 2;
+                    while end < n && end < pos + 4 && is_hex_digit(bytes[end]) {
+                        end += 1;
                     }
-                    return if has_hex && j < n && bytes[j] == b'}' {
-                        j + 1
-                    } else {
-                        end
-                    };
+                    return end;
                 }
-                while end < n && end < pos + 6 && is_hex_digit(bytes[end]) {
-                    end += 1;
+                b'u' => {
+                    let end0 = pos + 2;
+                    if flags & ESC_U_BRACE != 0 && end0 < n && bytes[end0] == b'{' {
+                        let mut j = end0 + 1;
+                        let mut has_hex = false;
+                        while j < n {
+                            let c = bytes[j];
+                            if is_hex_digit(c) {
+                                has_hex = true;
+                                j += 1;
+                            } else if matches!(c, b'_' | b' ') {
+                                j += 1;
+                            } else {
+                                break;
+                            }
+                        }
+                        return if has_hex && j < n && bytes[j] == b'}' {
+                            j + 1
+                        } else {
+                            end0
+                        };
+                    }
+                    if flags & ESC_U4 != 0 {
+                        let mut end = end0;
+                        while end < n && end < pos + 6 && is_hex_digit(bytes[end]) {
+                            end += 1;
+                        }
+                        return end;
+                    }
                 }
-                end
-            }
-            b'U' => {
-                let mut end = pos + 2;
-                while end < n && end < pos + 10 && is_hex_digit(bytes[end]) {
-                    end += 1;
+                b'U' if flags & ESC_U8 != 0 => {
+                    let mut end = pos + 2;
+                    while end < n && end < pos + 10 && is_hex_digit(bytes[end]) {
+                        end += 1;
+                    }
+                    return end;
                 }
-                end
-            }
-            b'0'..=b'7' => {
-                let mut end = pos + 2;
-                while end < n && end < pos + 4 && (b'0'..=b'7').contains(&bytes[end]) {
-                    end += 1;
+                b'0'..=b'7' if flags & ESC_OCT3 != 0 => {
+                    let mut end = pos + 2;
+                    while end < n && end < pos + 4 && (b'0'..=b'7').contains(&bytes[end]) {
+                        end += 1;
+                    }
+                    return end;
                 }
-                end
+                _ => {}
             }
-            b if b >= 0x80 => {
-                pos + 1
-                    + src[pos + 1..]
-                        .chars()
-                        .next()
-                        .map(char::len_utf8)
-                        .unwrap_or(1)
-            }
-            _ => pos + 2,
+        }
+        if b >= 0x80 {
+            pos + 1
+                + src[pos + 1..]
+                    .chars()
+                    .next()
+                    .map(char::len_utf8)
+                    .unwrap_or(1)
+        } else {
+            pos + 2
         }
     }
 

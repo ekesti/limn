@@ -1,5 +1,6 @@
 import { defineLang } from "../builder.ts";
 import { cs } from "../charset.ts";
+import { esc } from "../escape.ts";
 import { regexLiteral, sigilIdent } from "../helpers.ts";
 import { p } from "../pattern.ts";
 import {
@@ -231,7 +232,7 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
         multiline: true,
         exprOpener: "${",
         exprMode: modeOf("tplExpr"),
-        backslashEscapes: true,
+        escape: esc.backslash("hex2", "u4", "uBrace", "oct3"),
       });
 
       const jsxModes = jsx ? addJsxModes(g, modeOf("expr"), typed, typeName) : undefined;
@@ -288,8 +289,8 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
             "oper",
             { trans: toExpr },
           ),
-          string('"', { escape: "backslash", trans: toVal }),
-          string("'", { escape: "backslash", trans: toVal }),
+          string('"', { escape: esc.backslash("hex2", "u4", "uBrace", "oct3"), trans: toVal }),
+          string("'", { escape: esc.backslash("hex2", "u4", "uBrace", "oct3"), trans: toVal }),
           lit("`", "str", { trans: g.push(template, { returnTo: valTarget }) }),
           number({ suffix: "n", trans: toVal }),
           number({ dotLeading: true, trans: toVal }),

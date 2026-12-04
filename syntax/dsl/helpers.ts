@@ -1,6 +1,7 @@
 import type { TokenKey } from "../../tools/compiler/ir.ts";
 import { type CharSet, cs } from "./charset.ts";
 import { BALANCED_QUOTES, p, type Pattern, STRICT_NUM } from "./pattern.ts";
+import type { BackslashEscapeSpec } from "./escape.ts";
 import {
   ident,
   type ModeTarget,
@@ -37,12 +38,20 @@ export function balancedRule(
 
 /** Matches a single-character literal (`'x'`, `'\n'`, `b'x'`) without consuming lifetimes or primes. */
 export function charLiteral(
-  opts?: SyntaxRuleCommon & { readonly prefix?: string },
+  opts?: SyntaxRuleCommon & {
+    readonly prefix?: string;
+    readonly escape?: BackslashEscapeSpec;
+  },
 ): SyntaxRule {
   const open = `${opts?.prefix ?? ""}'`;
   return rule(
     p.choice(
-      p.seq(p.lit(open).emit("str"), p.look("\\"), p.escape().emit("esc"), p.lit("'").emit("str")),
+      p.seq(
+        p.lit(open).emit("str"),
+        p.look("\\"),
+        p.escape(opts?.escape).emit("esc"),
+        p.lit("'").emit("str"),
+      ),
       p.seq(open, p.notLook(p.char(cs.of("'\n\\"))), p.anyUtf8(), "'").emit("str"),
     ),
     opts,

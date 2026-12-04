@@ -589,14 +589,16 @@ export function runPat(
         break;
       }
 
-      case PAT_OP_SCAN_ESCAPE:
+      case PAT_OP_SCAN_ESCAPE: {
+        const escFlags = code[pc++]!;
         if (cur >= limit) {
           failed = true;
         } else {
-          const end = scanEscape(src, cur);
+          const end = scanEscape(src, cur, escFlags);
           cur = end > limit ? limit : end;
         }
         break;
+      }
 
       default:
         return -1;

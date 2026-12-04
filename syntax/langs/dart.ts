@@ -1,4 +1,4 @@
-import { codeLang, cs } from "../dsl/index.ts";
+import { esc, codeLang, cs } from "../dsl/index.ts";
 
 const dartInterp = { open: "${", bareDollar: true } as const;
 
@@ -24,14 +24,14 @@ export default codeLang({
   },
   comments: { line: "//", block: ["/*", "*/"], nested: true },
   strings: [
-    { quote: '"', prefix: "r", triple: true, escape: "none" },
-    { quote: "'", prefix: "r", triple: true, escape: "none" },
-    { quote: '"', prefix: "r", escape: "none" },
-    { quote: "'", prefix: "r", escape: "none" },
-    { quote: '"', triple: true, escape: "backslash", interp: dartInterp },
-    { quote: '"', escape: "backslash", interp: dartInterp },
-    { quote: "'", triple: true, escape: "backslash", interp: dartInterp },
-    { quote: "'", escape: "backslash", interp: dartInterp },
+    { quote: '"', prefix: "r", triple: true, escape: esc.none },
+    { quote: "'", prefix: "r", triple: true, escape: esc.none },
+    { quote: '"', prefix: "r", escape: esc.none },
+    { quote: "'", prefix: "r", escape: esc.none },
+    { quote: '"', triple: true, escape: esc.backslash("hex2", "u4", "uBrace"), interp: dartInterp },
+    { quote: '"', escape: esc.backslash("hex2", "u4", "uBrace"), interp: dartInterp },
+    { quote: "'", triple: true, escape: esc.backslash("hex2", "u4", "uBrace"), interp: dartInterp },
+    { quote: "'", escape: esc.backslash("hex2", "u4", "uBrace"), interp: dartInterp },
   ],
   sigils: { prefixes: "@" },
 });

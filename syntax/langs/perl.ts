@@ -1,4 +1,5 @@
 import {
+  esc,
   balancedRule,
   cs,
   lit,
@@ -28,7 +29,7 @@ export default regexCodeLang({
     const dblStr = g.interpString("dblStr", {
       close: '"',
       multiline: true,
-      backslashEscapes: true,
+      escape: esc.backslash("hex2", "oct3"),
       extraRules: [
         balancedRule("${", "}", "var"),
         balancedRule("@{", "}", "var"),
@@ -90,7 +91,7 @@ export default regexCodeLang({
       ),
       lit('"', "str", { trans: g.push(dblStr, { returnTo: valRetMode }) }),
       lit("'", "str", { trans: g.push(singleStr, { returnTo: valRetMode }) }),
-      string("`", { multiline: true, escape: "backslash", trans: toVal }),
+      string("`", { multiline: true, escape: esc.backslash("hex2", "oct3"), trans: toVal }),
       // Special punctuation variables ($_, $1, $@, $!, $?, $$, $/)
       rule(
         p

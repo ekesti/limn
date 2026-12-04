@@ -1,4 +1,4 @@
-import { BALANCED_QUOTES, codeLang, cs, p, rule } from "../dsl/index.ts";
+import { esc, BALANCED_QUOTES, codeLang, cs, p, rule } from "../dsl/index.ts";
 
 const groovyInterp = { open: "${", bareDollar: true } as const;
 
@@ -39,10 +39,10 @@ export default codeLang({
   },
   comments: { line: "//", block: ["/*", "*/"] },
   strings: [
-    { quote: '"', triple: true, escape: "backslash", interp: groovyInterp },
-    { quote: '"', escape: "backslash", interp: groovyInterp },
-    { quote: "'", triple: true, escape: "backslash" },
-    { quote: "'", escape: "backslash" },
+    { quote: '"', triple: true, escape: esc.backslash("u4", "oct3"), interp: groovyInterp },
+    { quote: '"', escape: esc.backslash("u4", "oct3"), interp: groovyInterp },
+    { quote: "'", triple: true, escape: esc.backslash("u4", "oct3") },
+    { quote: "'", escape: esc.backslash("u4", "oct3") },
   ],
   numberSuffix: p.char(cs.of("iIlLgGfFdD")),
   sigils: { prefixes: "@" },

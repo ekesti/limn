@@ -107,6 +107,7 @@ pub const qf_multiline: u8 = 1 << 2;
 pub const qf_triple: u8 = 1 << 3;
 pub const qf_has_prefix: u8 = 1 << 4;
 pub const qf_prefix_fold: u8 = 1 << 5;
+pub const qf_has_esc_flags: u8 = 1 << 6;
 
 pub const cf_block: u8 = 1 << 0;
 pub const cf_nested: u8 = 1 << 1;
@@ -244,6 +245,7 @@ pub const QuotedRule = struct {
     quote_byte: u8 = 0,
     emit: TokenKind = .plain,
     flags: u8 = 0,
+    esc_flags: u8 = 0,
     stop_mask: u8 = 0,
     trans: VMTrans = .{},
     prefix_idx: u8 = no_mask,

@@ -1,4 +1,4 @@
-import { blockComment, codeLang, cs, lit, p, rule } from "../dsl/index.ts";
+import { esc, blockComment, codeLang, cs, lit, p, rule } from "../dsl/index.ts";
 
 export default codeLang({
   name: "pascal",
@@ -15,7 +15,7 @@ export default codeLang({
     typeAfter: "program unit class record interface object",
   },
   comments: { line: "//", block: ["(*", "*)"] },
-  strings: [{ quote: "'", escape: "doubled" }],
+  strings: [{ quote: "'", escape: esc.doubled }],
   rules: [
     lit(":=", "oper"),
     // Compiler directive ({$IFDEF DEBUG}, {$MODE OBJFPC})

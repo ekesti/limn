@@ -1,0 +1,21 @@
+| {
+  ^ punct
+|   "u4": "\u0041 \x41",
+    ^^^^ prop
+        ^ punct
+          ^ str
+           ^^^^^^ esc
+                 ^ str
+                  ^^^^ esc
+                      ^ str
+                       ^ punct
+|   "non_json": "\u{1F600} \123"
+    ^^^^^^^^^^ prop
+              ^ punct
+                ^ str
+                 ^^ esc
+                   ^^^^^^^^ str
+                           ^^ esc
+                             ^^^ str
+| }
+  ^ punct

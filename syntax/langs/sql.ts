@@ -1,4 +1,4 @@
-import { codeLang, cs, lit, p, rule, string } from "../dsl/index.ts";
+import { esc, codeLang, cs, lit, p, rule, string } from "../dsl/index.ts";
 
 export default codeLang({
   name: "sql",
@@ -7,7 +7,7 @@ export default codeLang({
   extensions: ["sql"],
   rules: [
     // MySQL / BigQuery backtick-quoted identifiers (`select`, `user`)
-    string("`", { escape: "doubled", emit: "plain" }),
+    string("`", { escape: esc.doubled, emit: "plain" }),
     // PostgreSQL JSONB/array operators (#>, #>>, @>, <@); #> must not trigger MySQL # comments.
     lit(["#>>", "#>", "@>", "<@"], "oper"),
     // PostgreSQL dollar-quoted strings ($$...$$, $tag$...$tag$)
@@ -37,8 +37,8 @@ export default codeLang({
   comments: { line: ["--", "#"], block: ["/*", "*/"] },
   strings: [
     // PostgreSQL C-style escape string (E'it\'s ok\n')
-    { quote: "'", prefix: { text: "e", fold: true }, multiline: true, escape: "backslash" },
-    { quote: "'", multiline: true, escape: "doubled" },
-    { quote: '"', multiline: true, escape: "doubled" },
+    { quote: "'", prefix: { text: "e", fold: true }, multiline: true, escape: esc.backslash("hex2", "u4", "u8", "oct3") },
+    { quote: "'", multiline: true, escape: esc.doubled },
+    { quote: '"', multiline: true, escape: esc.doubled },
   ],
 });

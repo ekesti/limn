@@ -1,4 +1,4 @@
-import { cs, p, regexCodeLang, rule, sigilIdent, string } from "../dsl/index.ts";
+import { esc, cs, p, regexCodeLang, rule, sigilIdent, string } from "../dsl/index.ts";
 
 export default regexCodeLang({
   name: "awk",
@@ -16,7 +16,7 @@ export default regexCodeLang({
   exprPunct: ["(", "[", "{", "}", ",", ";", ":"],
   valPunct: [")", "]"],
   rules: () => ({ toVal }) => [
-    string('"', { escape: "backslash", trans: toVal }),
+    string('"', { escape: esc.backslash("hex2", "oct3"), trans: toVal }),
     // Positional field ($0, $1, $2) and named field ($NF)
     rule(p.seq("$", p.span(cs.digit, { min: 1 })).emit("var"), { trans: toVal }),
     sigilIdent("$", { emit: "var", trans: toVal }),

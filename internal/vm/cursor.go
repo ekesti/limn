@@ -90,62 +90,73 @@ func scanNumber(src string, pos int) int {
 	return i
 }
 
-func scanEscape(src string, pos int) int {
+func scanEscape(src string, pos int, flags uint8) int {
 	n := len(src)
 	if pos+1 >= n {
 		return n
 	}
-	switch src[pos+1] {
-	case 'x':
-		end := pos + 2
-		for end < n && end < pos+4 && isHexDigit(src[end]) {
-			end++
-		}
-		return end
-	case 'u':
-		end := pos + 2
-		if end < n && src[end] == '{' {
-			j := end + 1
-			hasHex := false
-			for j < n {
-				c := src[j]
-				if isHexDigit(c) {
-					hasHex = true
-					j++
-				} else if c == '_' || c == ' ' {
-					j++
-				} else {
-					break
+	b := src[pos+1]
+	if flags != 0 {
+		switch b {
+		case 'x':
+			if flags&escHex2 != 0 {
+				end := pos + 2
+				for end < n && end < pos+4 && isHexDigit(src[end]) {
+					end++
 				}
+				return end
 			}
-			if hasHex && j < n && src[j] == '}' {
-				return j + 1
+		case 'u':
+			end0 := pos + 2
+			if flags&escUBrace != 0 && end0 < n && src[end0] == '{' {
+				j := end0 + 1
+				hasHex := false
+				for j < n {
+					c := src[j]
+					if isHexDigit(c) {
+						hasHex = true
+						j++
+					} else if c == '_' || c == ' ' {
+						j++
+					} else {
+						break
+					}
+				}
+				if hasHex && j < n && src[j] == '}' {
+					return j + 1
+				}
+				return end0
 			}
-			return end
+			if flags&escU4 != 0 {
+				end := end0
+				for end < n && end < pos+6 && isHexDigit(src[end]) {
+					end++
+				}
+				return end
+			}
+		case 'U':
+			if flags&escU8 != 0 {
+				end := pos + 2
+				for end < n && end < pos+10 && isHexDigit(src[end]) {
+					end++
+				}
+				return end
+			}
+		case '0', '1', '2', '3', '4', '5', '6', '7':
+			if flags&escOct3 != 0 {
+				end := pos + 2
+				for end < n && end < pos+4 && src[end] >= '0' && src[end] <= '7' {
+					end++
+				}
+				return end
+			}
 		}
-		for end < n && end < pos+6 && isHexDigit(src[end]) {
-			end++
-		}
-		return end
-	case 'U':
-		end := pos + 2
-		for end < n && end < pos+10 && isHexDigit(src[end]) {
-			end++
-		}
-		return end
-	case '0', '1', '2', '3', '4', '5', '6', '7':
-		end := pos + 2
-		for end < n && end < pos+4 && src[end] >= '0' && src[end] <= '7' {
-			end++
-		}
-		return end
-	default:
-		if src[pos+1] < 0x80 {
-			return pos + 2
-		}
-		_, size := utf8.DecodeRuneInString(src[pos+1:])
-		return pos + 1 + size
 	}
+	if b < 0x80 {
+		return pos + 2
+	}
+	_, size := utf8.DecodeRuneInString(src[pos+1:])
+	return pos + 1 + size
 }
 
 func hasCallParen(src string, pos int) bool {

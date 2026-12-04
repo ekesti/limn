@@ -118,61 +118,72 @@ export function scanNumber(src: string, pos: number): number {
   return i;
 }
 
+export const ESC_HEX2 = 1 << 0;
+export const ESC_U4 = 1 << 1;
+export const ESC_U8 = 1 << 2;
+export const ESC_U_BRACE = 1 << 3;
+export const ESC_OCT3 = 1 << 4;
+
 /** Scans a backslash escape sequence starting at '\\' in src at pos. */
-export function scanEscape(src: string, pos: number): number {
+export function scanEscape(src: string, pos: number, flags = 0): number {
   const n = src.length;
   if (pos + 1 >= n) {
     return n;
   }
   const ch = src.charCodeAt(pos + 1);
-  if (ch === 120) {
-    let end = pos + 2;
-    while (end < n && end < pos + 4 && isHexDigit(src.charCodeAt(end))) {
-      end++;
-    }
-    return end;
-  }
-  if (ch === 117) {
-    let end = pos + 2;
-    if (end < n && src.charCodeAt(end) === 123) {
-      let j = end + 1;
-      let hasHex = false;
-      while (j < n) {
-        const c = src.charCodeAt(j);
-        if (isHexDigit(c)) {
-          hasHex = true;
-          j++;
-        } else if (c === 95 || c === 32) {
-          j++;
-        } else {
-          break;
-        }
+  if (flags !== 0) {
+    if (ch === 120 && (flags & ESC_HEX2) !== 0) {
+      let end = pos + 2;
+      while (end < n && end < pos + 4 && isHexDigit(src.charCodeAt(end))) {
+        end++;
       }
-      return hasHex && j < n && src.charCodeAt(j) === 125 ? j + 1 : end;
+      return end;
     }
-    while (end < n && end < pos + 6 && isHexDigit(src.charCodeAt(end))) {
-      end++;
+    if (ch === 117) {
+      const end0 = pos + 2;
+      if ((flags & ESC_U_BRACE) !== 0 && end0 < n && src.charCodeAt(end0) === 123) {
+        let j = end0 + 1;
+        let hasHex = false;
+        while (j < n) {
+          const c = src.charCodeAt(j);
+          if (isHexDigit(c)) {
+            hasHex = true;
+            j++;
+          } else if (c === 95 || c === 32) {
+            j++;
+          } else {
+            break;
+          }
+        }
+        return hasHex && j < n && src.charCodeAt(j) === 125 ? j + 1 : end0;
+      }
+      if ((flags & ESC_U4) !== 0) {
+        let end = end0;
+        while (end < n && end < pos + 6 && isHexDigit(src.charCodeAt(end))) {
+          end++;
+        }
+        return end;
+      }
     }
-    return end;
-  }
-  if (ch === 85) {
-    let end = pos + 2;
-    while (end < n && end < pos + 10 && isHexDigit(src.charCodeAt(end))) {
-      end++;
+    if (ch === 85 && (flags & ESC_U8) !== 0) {
+      let end = pos + 2;
+      while (end < n && end < pos + 10 && isHexDigit(src.charCodeAt(end))) {
+        end++;
+      }
+      return end;
     }
-    return end;
-  }
-  if (ch >= 48 && ch <= 55) {
-    let end = pos + 2;
-    while (
-      end < n &&
-      end < pos + 4 &&
-      src.charCodeAt(end) >= 48 &&
-      src.charCodeAt(end) <= 55
-    ) {
-      end++;
+    if (ch >= 48 && ch <= 55 && (flags & ESC_OCT3) !== 0) {
+      let end = pos + 2;
+      while (
+        end < n &&
+        end < pos + 4 &&
+        src.charCodeAt(end) >= 48 &&
+        src.charCodeAt(end) <= 55
+      ) {
+        end++;
+      }
+      return end;
     }
-    return end;
   }
   if (ch >= 0xd800 && ch <= 0xdbff && pos + 2 < n) {
     const lo = src.charCodeAt(pos + 2);

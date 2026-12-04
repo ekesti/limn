@@ -1,5 +1,5 @@
+import type { EscapeSpec } from "../../../syntax/dsl/escape.ts";
 import {
-  type EscapeMode,
   type ModeTarget,
   type SyntaxLang,
   type SyntaxModeDef,
@@ -155,7 +155,7 @@ function lowerPatternNode(
     case "stdNum":
       return { p: "stdNum" };
     case "escape":
-      return { p: "scanEscape" };
+      return { p: "scanEscape", flags: ast.flags };
     case "seq":
       return {
         p: "seq",
@@ -549,12 +549,18 @@ export function lowerPattern(ctx: LowerCtx, pat: Pattern): PatNode {
   return lowerPatternNode(ctx, { nextSlot: 0, tags: new Map() }, pat);
 }
 
-const ESCAPE_MODE_MAP: Readonly<Record<EscapeMode, VMQuotedEsc>> = {
-  none: VMQuotedEsc.None,
-  "backslash-skip": VMQuotedEsc.BackslashSkip,
-  backslash: VMQuotedEsc.Backslash,
-  doubled: VMQuotedEsc.Doubled,
-};
+function lowerEscapeSpec(spec: EscapeSpec): { readonly escape: VMQuotedEsc; readonly escFlags?: number } {
+  switch (spec.k) {
+    case "none":
+      return { escape: VMQuotedEsc.None };
+    case "doubled":
+      return { escape: VMQuotedEsc.Doubled };
+    case "skip":
+      return { escape: VMQuotedEsc.BackslashSkip };
+    case "backslash":
+      return { escape: VMQuotedEsc.Backslash, escFlags: spec.flags };
+  }
+}
 
 const WORD_CHECK_WHEN_MAP = {
   beforeTable: VMWordCheckWhen.BeforeTable,
@@ -651,18 +657,21 @@ function lowerRule(ctx: LowerCtx, modeName: string, rule: SyntaxRule): RuleDef {
       };
     }
 
-    case "string":
+    case "string": {
+      const { escape, escFlags } = lowerEscapeSpec(rule.escape);
       return {
         ...common,
         op: VMOp.Quoted,
         quoteByte: rule.quote.charCodeAt(0) & 0xff,
         emit: rule.emit,
-        escape: ESCAPE_MODE_MAP[rule.escape],
+        escape,
+        escFlags,
         prefix: rule.prefix,
         prefixFold: rule.prefixFold,
         multiline: rule.multiline,
         triple: rule.triple,
       };
+    }
 
     case "comment":
       return {

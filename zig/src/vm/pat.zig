@@ -511,10 +511,12 @@ pub fn runPat(
             },
 
             fmt.pat_op_scan_escape => {
+                const esc_flags = code[pc];
+                pc += 1;
                 if (cur >= limit) {
                     failed = true;
                 } else {
-                    cur = @min(cursor.scanEscape(src, cur), limit);
+                    cur = @min(cursor.scanEscape(src, cur, esc_flags), limit);
                 }
             },
 

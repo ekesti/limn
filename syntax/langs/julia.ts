@@ -1,4 +1,4 @@
-import { charLiteral, codeLang, cs, hexFloat, lit, sigilIdent } from "../dsl/index.ts";
+import { esc, charLiteral, codeLang, cs, hexFloat, lit, sigilIdent } from "../dsl/index.ts";
 
 const jlInterp = { open: "$(", bareDollar: true } as const;
 
@@ -11,7 +11,7 @@ export default codeLang({
   rules: [
     hexFloat({ sep: "_" }),
     // Character literal ('a', '\n') without swallowing matrix transpose A'
-    charLiteral({ prevNot: cs.identCont.union(")]}") }),
+    charLiteral({ prevNot: cs.identCont.union(")]}"), escape: esc.backslash("hex2", "u4", "u8", "oct3") }),
     lit(["<:", ">:"], "oper"),
     // Symbol (:foo)
     sigilIdent(":", { prevNot: cs.identCont.union(":"), emit: "const" }),
@@ -28,11 +28,11 @@ export default codeLang({
   },
   comments: { line: "#", block: ["#=", "=#"], nested: true },
   strings: [
-    { quote: '"', prefix: ["raw", "r", "b", "v"], triple: true, multiline: true, escape: "backslash-skip" },
-    { quote: '"', prefix: ["raw", "r", "b", "v"], multiline: true, escape: "backslash-skip" },
-    { quote: '"', triple: true, multiline: true, escape: "backslash", interp: jlInterp },
-    { quote: '"', multiline: true, escape: "backslash", interp: jlInterp },
-    { quote: "`", multiline: true, escape: "backslash" },
+    { quote: '"', prefix: ["raw", "r", "b", "v"], triple: true, multiline: true, escape: esc.skip },
+    { quote: '"', prefix: ["raw", "r", "b", "v"], multiline: true, escape: esc.skip },
+    { quote: '"', triple: true, multiline: true, escape: esc.backslash("hex2", "u4", "u8", "oct3"), interp: jlInterp },
+    { quote: '"', multiline: true, escape: esc.backslash("hex2", "u4", "u8", "oct3"), interp: jlInterp },
+    { quote: "`", multiline: true, escape: esc.backslash("hex2", "u4", "u8", "oct3") },
   ],
   sigils: { prefixes: "@" },
 });

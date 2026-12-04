@@ -1,3 +1,4 @@
+import { esc } from "../escape.ts";
 import { defineLang } from "../builder.ts";
 import { type CharSet, cs } from "../charset.ts";
 import { p } from "../pattern.ts";
@@ -69,7 +70,7 @@ export function lispLang(spec: LispLangInput): SyntaxLang {
         lineComment(";"),
         ...(spec.blockComment ? [blockComment("#|", "|#", { nested: true })] : []),
         ...(spec.rules ?? []),
-        string('"', { multiline: true, escape: "backslash" }),
+        string('"', { multiline: true, escape: esc.backslash() }),
         rule(
           p
             .seq(charPrefix, p.choice(p.span(cs.identCont, { min: 1 }), p.anyUtf8()))

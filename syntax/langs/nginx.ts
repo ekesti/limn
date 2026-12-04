@@ -1,4 +1,5 @@
 import {
+  esc,
   balancedRule,
   barewordRule,
   cs,
@@ -31,8 +32,8 @@ export default defineLang(
       lineComment("#"),
       lit([";", "{", "}"], "punct", { trans: g.to(dir) }),
       lit(["(", ")"], "punct", { trans: g.to(arg) }),
-      string('"', { escape: "backslash", trans: g.to(arg) }),
-      string("'", { escape: "backslash", trans: g.to(arg) }),
+      string('"', { escape: esc.backslash(), trans: g.to(arg) }),
+      string("'", { escape: esc.backslash(), trans: g.to(arg) }),
       balancedRule("${", "}", "var", { trans: g.to(arg) }),
       sigil("$", { start: cs.identCont, cont: cs.identCont, emit: "var", trans: g.to(arg) }),
       lit(["~*", "^~", "~", "="], "oper", { trans: g.to(arg) }),

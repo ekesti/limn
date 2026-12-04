@@ -1,5 +1,6 @@
 import { defineLang, type GrammarBuilder, type ModeBuilder } from "../builder.ts";
 import { type CharSet, cs } from "../charset.ts";
+import { esc, type EscapeSpec } from "../escape.ts";
 import { sigilIdent } from "../helpers.ts";
 import {
   blockCommentSkip,
@@ -13,7 +14,6 @@ import {
   blockComment,
   CODE_OPER,
   CODE_PUNCT,
-  type EscapeMode,
   ident,
   lineComment,
   lit,
@@ -47,7 +47,7 @@ export interface CodeStringSpec {
     | string
     | readonly string[]
     | { readonly text: string | readonly string[]; readonly fold?: boolean };
-  readonly escape?: EscapeMode | "backslash-single";
+  readonly escape?: EscapeSpec;
   readonly escLits?: readonly string[];
   readonly multiline?: boolean;
   readonly triple?: boolean;
@@ -218,7 +218,7 @@ export function bracketAttr(
 }
 
 const charLitSkip = p.choice(
-  p.seq("'", p.look("\\"), p.escape(), "'"),
+  p.seq("'", p.look("\\"), p.escape(esc.backslash("hex2", "u4", "u8", "uBrace", "oct3")), "'"),
   p.seq("'", p.notLook(p.char(cs.of("'\n\\"))), p.anyUtf8(), "'"),
 );
 
@@ -544,10 +544,10 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
 
       let interpIdx = 0;
       for (const s of spec.strings ?? []) {
-        const esc = s.escape ?? "none";
+        const strEsc = s.escape ?? esc.none;
         const pfx = normalizePrefix(s.prefix);
         const delim = s.triple ? s.quote + s.quote + s.quote : s.quote;
-        if (s.interp || s.escLits?.length || s.extraRules || esc === "backslash-single") {
+        if (s.interp || s.escLits?.length || s.extraRules) {
           const open =
             s.interp === undefined
               ? undefined
@@ -556,10 +556,6 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
                 : s.interp.open;
           const bareDollar =
             typeof s.interp === "object" ? s.interp.bareDollar : undefined;
-          const escLits = [
-            ...(esc === "doubled" ? [delim + delim] : []),
-            ...(s.escLits ?? []),
-          ];
           const extraRules =
             typeof s.extraRules === "function"
               ? s.extraRules(g, { interpExpr: interpExprMode })
@@ -571,9 +567,8 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
             exprOpener: open,
             exprMode: open ? interpExprMode : undefined,
             bareDollarIdent: bareDollar,
-            backslashEscapes: esc === "backslash-single" ? "single" : esc === "backslash",
-            backslashSkip: esc === "backslash-skip",
-            escLits: escLits.length > 0 ? escLits : undefined,
+            escape: strEsc,
+            escLits: s.escLits,
             extraRules,
           });
           if (pfx) {
@@ -592,7 +587,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
             rules.push(
               string(s.quote, {
                 prefix: pfx.fold ? { text, fold: true } : text,
-                escape: esc,
+                escape: strEsc,
                 triple: s.triple,
                 multiline: s.triple || s.multiline,
               }),
@@ -601,7 +596,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         } else {
           rules.push(
             string(s.quote, {
-              escape: esc,
+              escape: strEsc,
               triple: s.triple,
               multiline: s.triple || s.multiline,
             }),

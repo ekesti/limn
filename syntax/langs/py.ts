@@ -1,8 +1,8 @@
-import { codeLang, type CodeStringSpec, cs, lit, p, sigilIdent } from "../dsl/index.ts";
+import { esc, codeLang, type CodeStringSpec, cs, lit, p, sigilIdent } from "../dsl/index.ts";
 
 function pyStrings(
   prefix: CodeStringSpec["prefix"],
-  escape: "backslash" | "backslash-skip",
+  escape: CodeStringSpec["escape"],
   interp?: boolean,
 ): CodeStringSpec[] {
   const base = interp
@@ -41,11 +41,11 @@ export default codeLang({
   },
   comments: { line: "#" },
   strings: [
-    ...pyStrings({ text: "f", fold: true }, "backslash", true),
-    ...pyStrings({ text: ["fr", "rf"], fold: true }, "backslash-skip", true),
-    ...pyStrings({ text: ["r", "rb", "br"], fold: true }, "backslash-skip"),
-    ...pyStrings({ text: ["b", "u"], fold: true }, "backslash"),
-    ...pyStrings(undefined, "backslash"),
+    ...pyStrings({ text: "f", fold: true }, esc.backslash("hex2", "u4", "u8", "oct3"), true),
+    ...pyStrings({ text: ["fr", "rf"], fold: true }, esc.skip, true),
+    ...pyStrings({ text: ["r", "rb", "br"], fold: true }, esc.skip),
+    ...pyStrings({ text: ["b", "u"], fold: true }, esc.backslash("hex2", "u4", "u8", "oct3")),
+    ...pyStrings(undefined, esc.backslash("hex2", "u4", "u8", "oct3")),
   ],
   numberSuffix: p.char(cs.of("jJ")),
 });

@@ -580,10 +580,12 @@ pub(super) fn run_pat(
             }
 
             PAT_OP_SCAN_ESCAPE => {
+                let esc_flags = code[pc];
+                pc += 1;
                 if cur >= limit {
                     failed = true;
                 } else {
-                    cur = scan_escape(src_str, cur).min(limit);
+                    cur = scan_escape(src_str, cur, esc_flags).min(limit);
                 }
             }
 

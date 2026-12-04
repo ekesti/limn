@@ -1,5 +1,6 @@
 export * from "./builder.ts";
 export * from "./charset.ts";
+export * from "./escape.ts";
 export * from "./families/code.ts";
 export * from "./families/css.ts";
 export * from "./families/html.ts";

@@ -453,7 +453,7 @@ function emitNode(
       buf.push(PatOp.StdNum);
       break;
     case "scanEscape":
-      buf.push(PatOp.ScanEscape);
+      buf.push(PatOp.ScanEscape, node.flags ?? 0);
       break;
   }
 }

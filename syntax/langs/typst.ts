@@ -1,4 +1,5 @@
 import {
+  esc,
   blockComment,
   cs,
   defineLang,
@@ -87,8 +88,8 @@ export default defineLang(
             fenceKind: "kwd",
           }),
         ),
-        string("`", { triple: true, multiline: true, escape: "none" }),
-        string("`", { multiline: true, escape: "none" }),
+        string("`", { triple: true, multiline: true, escape: esc.none }),
+        string("`", { multiline: true, escape: esc.none }),
         lit("$", "kwd", { trans: g.push(math) }),
         sigilHyphen("@", { emit: "var" }),
         ...(topLevel
@@ -108,7 +109,7 @@ export default defineLang(
 
     const codeShared = [
       ...shared(false),
-      string('"', { multiline: true, escape: "backslash" }),
+      string('"', { multiline: true, escape: esc.backslash("uBrace") }),
       lit(["(", "{"], "punct", { trans: g.push(code) }),
       lit("[", "punct", { trans: g.push(markupArg) }),
       lit([")", "}", "]"], "punct", { trans: g.pop(markup) }),
@@ -193,7 +194,7 @@ export default defineLang(
     math.rules(
       lit("$", "kwd", { trans: g.pop(markup) }),
       lineComment("//"),
-      string('"', { multiline: true, escape: "backslash" }),
+      string('"', { multiline: true, escape: esc.backslash("uBrace") }),
       number(),
       ident({ start: cs.alpha, cont: cs.alnum, callParen: true, fallback: "var" }),
       lit(["^", "_", "+", "-", "=", "<", ">", "*", "/", "&", "|", "!"], "oper"),

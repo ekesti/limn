@@ -1,3 +1,4 @@
+import { esc } from "../escape.ts";
 import type { GrammarBuilder } from "../builder.ts";
 import { cs } from "../charset.ts";
 import { delimEmbed } from "../helpers.ts";
@@ -130,8 +131,8 @@ export function addJsxModes(
     .skipSpaces()
     .onDefault(g.toReconsume(jsxAttrs))
     .rules(
-      string('"', { escape: "none", multiline: true, trans: g.to(jsxAttrs) }),
-      string("'", { escape: "none", multiline: true, trans: g.to(jsxAttrs) }),
+      string('"', { escape: esc.none, multiline: true, trans: g.to(jsxAttrs) }),
+      string("'", { escape: esc.none, multiline: true, trans: g.to(jsxAttrs) }),
       jsxBraceEmbed(exprMode, g.to(jsxAttrs)),
     );
 

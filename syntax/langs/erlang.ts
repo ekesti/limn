@@ -1,4 +1,4 @@
-import { codeLang, cs, p, rule, sigilIdent, string } from "../dsl/index.ts";
+import { esc, codeLang, cs, p, rule, sigilIdent, string } from "../dsl/index.ts";
 
 export default codeLang({
   name: "erlang",
@@ -12,7 +12,7 @@ export default codeLang({
     constants: "true false ok error undefined",
   },
   comments: { line: "%" },
-  strings: [{ quote: '"', multiline: true, escape: "backslash" }],
+  strings: [{ quote: '"', multiline: true, escape: esc.backslash("hex2", "oct3") }],
   rules: [
     // Module attributes (-module, -export, -define, -record, -spec, -type)
     sigilIdent("-", { atLineStart: true, emit: "kwd" }),
@@ -34,6 +34,6 @@ export default codeLang({
     // Record name (#state, #user)
     sigilIdent("#", { prevNot: cs.digit, emit: "type" }),
     // Quoted atom ('foo-bar')
-    string("'", { escape: "backslash", emit: "const" }),
+    string("'", { escape: esc.backslash("hex2", "oct3"), emit: "const" }),
   ],
 });

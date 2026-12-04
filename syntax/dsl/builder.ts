@@ -1,8 +1,10 @@
 import type { TokenKey } from "../../tools/compiler/ir.ts";
 import type { CharSet } from "./charset.ts";
-import { nextRune, sigilIdent } from "./helpers.ts";
+import { sigilIdent } from "./helpers.ts";
 import { p } from "./pattern.ts";
+import type { EscapeSpec } from "./escape.ts";
 import {
+  escapeRule,
   ident,
   type IdentOpts,
   lit,
@@ -110,13 +112,14 @@ export class GrammarBuilder {
       readonly exprMode?: ModeTarget;
       readonly escLits?: readonly string[];
       readonly bareDollarIdent?: boolean;
-      readonly backslashEscapes?: boolean | "single";
-      readonly backslashSkip?: boolean;
+      readonly escape?: EscapeSpec;
       readonly popFallback?: ModeTarget;
       readonly extraRules?: readonly SyntaxRule[];
     },
   ): ModeBuilder {
     const items: SyntaxRule[] = [];
+    const escRule = opts.escape ? escapeRule(opts.escape, opts.close) : undefined;
+    if (opts.escape?.k === "doubled" && escRule) items.push(escRule);
     if (opts.escLits?.length) items.push(lit(opts.escLits, "esc"));
     if (opts.extraRules?.length) items.push(...opts.extraRules);
     if (
@@ -141,9 +144,7 @@ export class GrammarBuilder {
       );
     }
     if (opts.bareDollarIdent) items.push(sigilIdent("$", { emit: "var" }));
-    if (opts.backslashEscapes === "single") items.push(nextRune("\\", "esc"));
-    else if (opts.backslashEscapes) items.push(rule(p.escape().emit("esc")));
-    if (opts.backslashSkip) items.push(lit(["\\\\", `\\${opts.close[0]!}`], "str"));
+    if (opts.escape && opts.escape.k !== "doubled" && escRule) items.push(escRule);
     return this.mode(name)
       .defaultKind("str")
       .onNewline(opts.multiline ? trans.stay() : trans.pop(opts.popFallback))

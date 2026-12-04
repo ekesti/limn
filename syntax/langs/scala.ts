@@ -1,4 +1,4 @@
-import { BACKTICK_IDENT, codeLang, cs, p } from "../dsl/index.ts";
+import { esc, BACKTICK_IDENT, codeLang, cs, p } from "../dsl/index.ts";
 
 const scalaInterp = { open: "${", bareDollar: true } as const;
 
@@ -26,7 +26,7 @@ export default codeLang({
       quote: '"',
       triple: true,
       prefix: ["s", "f"],
-      escape: "backslash",
+      escape: esc.backslash("u4", "oct3"),
       interp: scalaInterp,
       escLits: ["$$"],
     },
@@ -34,27 +34,27 @@ export default codeLang({
       quote: '"',
       triple: true,
       prefix: "raw",
-      escape: "none",
+      escape: esc.none,
       interp: scalaInterp,
       escLits: ["$$"],
     },
     {
       quote: '"',
       prefix: ["s", "f"],
-      escape: "backslash",
+      escape: esc.backslash("u4", "oct3"),
       interp: scalaInterp,
       escLits: ["$$"],
     },
     {
       quote: '"',
       prefix: "raw",
-      escape: "none",
+      escape: esc.none,
       interp: scalaInterp,
       escLits: ["$$"],
     },
-    { quote: '"', triple: true, escape: "none" },
-    { quote: '"', escape: "backslash" },
-    { quote: "'", escape: "backslash" },
+    { quote: '"', triple: true, escape: esc.none },
+    { quote: '"', escape: esc.backslash("u4", "oct3") },
+    { quote: "'", escape: esc.backslash("u4", "oct3") },
   ],
   numberSuffix: p.char(cs.of("lLfFdD")),
   sigils: { prefixes: "@" },

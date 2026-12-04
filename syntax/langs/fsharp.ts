@@ -1,4 +1,4 @@
-import { charLiteral, codeLang, cs, lit, p, rule, sigilIdent } from "../dsl/index.ts";
+import { esc, charLiteral, codeLang, cs, lit, p, rule, sigilIdent } from "../dsl/index.ts";
 
 export default codeLang({
   name: "fsharp",
@@ -21,7 +21,7 @@ export default codeLang({
       quote: '"',
       prefix: ["$@", "@$"],
       multiline: true,
-      escape: "doubled",
+      escape: esc.doubled,
       interp: "{",
       escLits: ["{{", "}}"],
     },
@@ -29,13 +29,13 @@ export default codeLang({
       quote: '"',
       prefix: "$",
       multiline: true,
-      escape: "backslash",
+      escape: esc.backslash("hex2", "u4", "u8"),
       interp: "{",
       escLits: ["{{", "}}"],
     },
-    { quote: '"', prefix: "@", multiline: true, escape: "doubled" },
-    { quote: '"', triple: true, multiline: true, escape: "none" },
-    { quote: '"', multiline: true, escape: "backslash" },
+    { quote: '"', prefix: "@", multiline: true, escape: esc.doubled },
+    { quote: '"', triple: true, multiline: true, escape: esc.none },
+    { quote: '"', multiline: true, escape: esc.backslash("hex2", "u4", "u8") },
   ],
   numberSuffix: p.choice("uy", "us", "ul", "UL", "lf", p.char(cs.of("uyslLIfFmM"))),
   rules: [
@@ -49,7 +49,7 @@ export default codeLang({
         )
         .emit("plain"),
     ),
-    charLiteral({ prevNot: cs.identCont }),
+    charLiteral({ prevNot: cs.identCont, escape: esc.backslash("hex2", "u4", "u8") }),
     sigilIdent("'", { prevNot: cs.identCont, emit: "type" }),
     lit("'", "punct"),
   ],

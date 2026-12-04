@@ -1,4 +1,4 @@
-import { codeLang, cs, hexFloat, p } from "../dsl/index.ts";
+import { esc, codeLang, cs, hexFloat, p } from "../dsl/index.ts";
 
 export default codeLang({
   name: "java",
@@ -22,9 +22,9 @@ export default codeLang({
   },
   comments: { line: "//", block: ["/*", "*/"] },
   strings: [
-    { quote: '"', triple: true, escape: "backslash" },
-    { quote: '"', escape: "backslash" },
-    { quote: "'", escape: "backslash" },
+    { quote: '"', triple: true, escape: esc.backslash("u4", "oct3") },
+    { quote: '"', escape: esc.backslash("u4", "oct3") },
+    { quote: "'", escape: esc.backslash("u4", "oct3") },
   ],
   numberSuffix: p.char(cs.of("lLfFdD")),
   sigils: { prefixes: "@" },

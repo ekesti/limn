@@ -1,4 +1,4 @@
-import { codeLang, cs, p, rule, sigilIdent } from "../dsl/index.ts";
+import { esc, codeLang, cs, p, rule, sigilIdent } from "../dsl/index.ts";
 
 const tclVarRules = [
   // Braced variable (${foo}, ${::ns::bar})
@@ -20,5 +20,5 @@ export default codeLang({
     funcAfter: "proc",
   },
   comments: { line: "#" },
-  strings: [{ quote: '"', multiline: true, escape: "backslash", extraRules: tclVarRules }],
+  strings: [{ quote: '"', multiline: true, escape: esc.backslash("hex2", "u4", "u8", "oct3"), extraRules: tclVarRules }],
 });

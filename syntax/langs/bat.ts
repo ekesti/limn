@@ -1,4 +1,5 @@
 import {
+  esc,
   cs,
   defineLang,
   ident,
@@ -62,7 +63,7 @@ export default defineLang(
           p.seq(p.litFold("rem"), p.spaceOrEof(), p.span(cs.not("\n"))).emit("cmnt"),
           { atLineStart: true, trans: g.to(arg) },
         ),
-        string('"', { escape: "none", trans: clearEchoCmd }),
+        string('"', { escape: esc.none, trans: clearEchoCmd }),
         rule(
           p
             .seq(

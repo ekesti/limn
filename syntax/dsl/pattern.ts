@@ -1,4 +1,5 @@
 import type { PatAssertKind, TokenKey } from "../../tools/compiler/ir.ts";
+import type { BackslashEscapeSpec } from "./escape.ts";
 import { type CharSet, cs } from "./charset.ts";
 import type { ModeTarget } from "./rules.ts";
 import type { WordTable } from "./words.ts";
@@ -97,7 +98,7 @@ export type PatternAST =
   | { readonly k: "anyUtf8" }
   | { readonly k: "assert"; readonly kind: PatAssertKind }
   | { readonly k: "stdNum" }
-  | { readonly k: "escape" }
+  | { readonly k: "escape"; readonly flags: number }
   | { readonly k: "seq"; readonly items: readonly Pattern[] }
   | { readonly k: "choice"; readonly alts: readonly Pattern[] }
   | { readonly k: "opt"; readonly item: Pattern }
@@ -279,7 +280,7 @@ export const p = {
   atStart: (): Pattern => new Pattern({ k: "assert", kind: 2 }),
   spaceOrEof: (): Pattern => new Pattern({ k: "assert", kind: 3 }),
   stdNum: (): Pattern => new Pattern({ k: "stdNum" }),
-  escape: (): Pattern => new Pattern({ k: "escape" }),
+  escape: (spec?: BackslashEscapeSpec): Pattern => new Pattern({ k: "escape", flags: spec?.flags ?? 0 }),
 
   seq: (...items: readonly PatInput[]): Pattern => {
     const flat: Pattern[] = [];

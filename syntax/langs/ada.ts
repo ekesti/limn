@@ -1,4 +1,4 @@
-import { codeLang, cs, lit, p, rule, sigilIdent } from "../dsl/index.ts";
+import { esc, codeLang, cs, lit, p, rule, sigilIdent } from "../dsl/index.ts";
 
 export default codeLang({
   name: "ada",
@@ -16,7 +16,7 @@ export default codeLang({
     funcAfter: "procedure function",
   },
   comments: { line: "--" },
-  strings: [{ quote: '"', escape: "doubled" }],
+  strings: [{ quote: '"', escape: esc.doubled }],
   rules: [
     lit(":=", "oper"),
     // Ada based numeric literals (16#FF_00#, 2#1010#, 16#F.F#E+2)

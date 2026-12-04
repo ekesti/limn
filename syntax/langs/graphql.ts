@@ -1,4 +1,4 @@
-import { codeLang } from "../dsl/index.ts";
+import { esc, codeLang } from "../dsl/index.ts";
 
 export default codeLang({
   name: "graphql",
@@ -15,8 +15,8 @@ export default codeLang({
   },
   comments: { line: "#" },
   strings: [
-    { quote: '"', triple: true, escape: "backslash" },
-    { quote: '"', escape: "backslash" },
+    { quote: '"', triple: true, escape: esc.backslash("u4", "uBrace") },
+    { quote: '"', escape: esc.backslash("u4", "uBrace") },
   ],
   sigils: { prefixes: "$@" },
 });

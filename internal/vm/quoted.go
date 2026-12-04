@@ -55,7 +55,7 @@ func execQuoted(src string, pos int, r *quotedRule, e *limn.Emitter) (int, vmTra
 			return 0, vmTrans{}, false
 		}
 		closeSeq := src[bodyPos-1 : bodyPos+2]
-		end := scanTripleQuoted(src, pos, bodyPos+2, closeSeq, escMode, r.emit, e)
+		end := scanTripleQuoted(src, pos, bodyPos+2, closeSeq, escMode, r.escFlags, r.emit, e)
 		return end, r.trans, true
 	}
 
@@ -70,7 +70,7 @@ func execQuoted(src string, pos int, r *quotedRule, e *limn.Emitter) (int, vmTra
 		return end, r.trans, true
 	}
 
-	end := scanFastBackslashQuoted(src, pos, bodyPos, q, multiline, escMode == qEscBackslash, r.stopMask, r.emit, e)
+	end := scanFastBackslashQuoted(src, pos, bodyPos, q, multiline, escMode == qEscBackslash, r.escFlags, r.stopMask, r.emit, e)
 	return end, r.trans, true
 }
 
@@ -82,10 +82,10 @@ func scanFastQuoted(src string, start int, fq *quotedRule, e *limn.Emitter) int 
 		e.Emit(start, end, fq.emit)
 		return end
 	}
-	return scanFastBackslashQuoted(src, start, start+1, fq.quoteByte, multiline, escMode == qEscBackslash, fq.stopMask, fq.emit, e)
+	return scanFastBackslashQuoted(src, start, start+1, fq.quoteByte, multiline, escMode == qEscBackslash, fq.escFlags, fq.stopMask, fq.emit, e)
 }
 
-func scanFastBackslashQuoted(src string, start, bodyPos int, q byte, multiline, emitEsc bool, stopMask uint8, kind limn.TokenKind, e *limn.Emitter) int {
+func scanFastBackslashQuoted(src string, start, bodyPos int, q byte, multiline, emitEsc bool, escFlags, stopMask uint8, kind limn.TokenKind, e *limn.Emitter) int {
 	n := len(src)
 	j := bodyPos
 	if stopMask != 0 {
@@ -93,7 +93,7 @@ func scanFastBackslashQuoted(src string, start, bodyPos int, q byte, multiline, 
 			j++
 		}
 		if j < n && src[j] == '\\' {
-			return scanQuotedBackslash(src, start, j, q, multiline, emitEsc, kind, e)
+			return scanQuotedBackslash(src, start, j, q, multiline, emitEsc, escFlags, kind, e)
 		}
 		end := j
 		if j < n && src[j] == q {
@@ -102,7 +102,7 @@ func scanFastBackslashQuoted(src string, start, bodyPos int, q byte, multiline, 
 		e.Emit(start, end, kind)
 		return end
 	}
-	return scanQuotedBackslash(src, start, bodyPos, q, multiline, emitEsc, kind, e)
+	return scanQuotedBackslash(src, start, bodyPos, q, multiline, emitEsc, escFlags, kind, e)
 }
 
 func scanDoubledQuoted(src string, start, bodyPos int, q byte, multiline bool, kind limn.TokenKind, e *limn.Emitter) int {
@@ -157,7 +157,7 @@ func scanRawQuoted(src string, bodyPos int, q byte, multiline bool) int {
 	return n
 }
 
-func scanQuotedBackslash(src string, start, scanStart int, q byte, multiline, emitEsc bool, kind limn.TokenKind, e *limn.Emitter) int {
+func scanQuotedBackslash(src string, start, scanStart int, q byte, multiline, emitEsc bool, escFlags uint8, kind limn.TokenKind, e *limn.Emitter) int {
 	n := len(src)
 	segStart := start
 	j := scanStart
@@ -178,7 +178,7 @@ func scanQuotedBackslash(src string, start, scanStart int, q byte, multiline, em
 				if j > segStart {
 					e.Emit(segStart, j, kind)
 				}
-				escEnd := scanEscape(src, j)
+				escEnd := scanEscape(src, j, escFlags)
 				e.Emit(j, escEnd, limn.Escape)
 				j = escEnd
 				segStart = j
@@ -195,7 +195,7 @@ func scanQuotedBackslash(src string, start, scanStart int, q byte, multiline, em
 	return n
 }
 
-func scanTripleQuoted(src string, start, bodyPos int, closeDelim string, escMode uint8, kind limn.TokenKind, e *limn.Emitter) int {
+func scanTripleQuoted(src string, start, bodyPos int, closeDelim string, escMode, escFlags uint8, kind limn.TokenKind, e *limn.Emitter) int {
 	n := len(src)
 	c0 := closeDelim[0]
 	clen := len(closeDelim)
@@ -229,7 +229,7 @@ func scanTripleQuoted(src string, start, bodyPos int, closeDelim string, escMode
 				if i > segStart {
 					e.Emit(segStart, i, kind)
 				}
-				escEnd := scanEscape(src, i)
+				escEnd := scanEscape(src, i, escFlags)
 				e.Emit(i, escEnd, limn.Escape)
 				i = escEnd
 				segStart = i

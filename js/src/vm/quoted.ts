@@ -55,7 +55,7 @@ export function execQuoted(src: string, pos: number, r: QuotedRule, e: Emitter):
       return false;
     }
     const closeSeq = src.slice(bodyPos - 1, bodyPos + 2);
-    execRes.end = scanTripleQuoted(src, pos, bodyPos + 2, closeSeq, escMode, r.emit, e);
+    execRes.end = scanTripleQuoted(src, pos, bodyPos + 2, closeSeq, escMode, r.escFlags, r.emit, e);
     execRes.tr = r.trans;
     return true;
   }
@@ -82,6 +82,7 @@ export function execQuoted(src: string, pos: number, r: QuotedRule, e: Emitter):
     multiline,
     r.stopMask,
     escMode === QESC_BACKSLASH,
+    r.escFlags,
     r.emit,
     e,
   );
@@ -105,6 +106,7 @@ export function scanFastQuoted(src: string, pos: number, r: QuotedRule, e: Emitt
     multiline,
     r.stopMask,
     escMode === QESC_BACKSLASH,
+    r.escFlags,
     r.emit,
     e,
   );
@@ -118,6 +120,7 @@ function scanFastBackslashQuoted(
   multiline: boolean,
   stopMask: number,
   emitEsc: boolean,
+  escFlags: number,
   kind: TokenKind,
   e: Emitter,
 ): number {
@@ -130,13 +133,13 @@ function scanFastBackslashQuoted(
       j++;
     }
     if (j < n && src.charCodeAt(j) === 92) {
-      return scanQuotedBackslash(src, start, j, q, multiline, emitEsc, kind, e);
+      return scanQuotedBackslash(src, start, j, q, multiline, emitEsc, escFlags, kind, e);
     }
     const end = j < n && src.charCodeAt(j) === q ? j + 1 : j;
     e.emit(start, end, kind);
     return end;
   }
-  return scanQuotedBackslash(src, start, bodyPos, q, multiline, emitEsc, kind, e);
+  return scanQuotedBackslash(src, start, bodyPos, q, multiline, emitEsc, escFlags, kind, e);
 }
 
 function scanDoubledQuoted(
@@ -196,6 +199,7 @@ function scanQuotedBackslash(
   q: number,
   multiline: boolean,
   emitEsc: boolean,
+  escFlags: number,
   kind: TokenKind,
   e: Emitter,
 ): number {
@@ -215,7 +219,7 @@ function scanQuotedBackslash(
     if (c === 92 && j + 1 < n) {
       if (emitEsc) {
         if (j > segStart) e.emit(segStart, j, kind);
-        const escEnd = scanEscape(src, j);
+        const escEnd = scanEscape(src, j, escFlags);
         e.emit(j, escEnd, TokenKind.Escape);
         j = escEnd;
         segStart = j;
@@ -236,6 +240,7 @@ function scanTripleQuoted(
   bodyPos: number,
   closeDelim: string,
   escMode: number,
+  escFlags: number,
   kind: TokenKind,
   e: Emitter,
 ): number {
@@ -268,7 +273,7 @@ function scanTripleQuoted(
     if (c === 92 && i + 1 < n) {
       if (emitEsc) {
         if (i > segStart) e.emit(segStart, i, kind);
-        const escEnd = scanEscape(src, i);
+        const escEnd = scanEscape(src, i, escFlags);
         e.emit(i, escEnd, TokenKind.Escape);
         i = escEnd;
         segStart = i;

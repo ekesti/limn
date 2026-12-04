@@ -1,4 +1,4 @@
-import { codeLang, cs, lit, p, rule, sigilIdent } from "../dsl/index.ts";
+import { esc, codeLang, cs, lit, p, rule, sigilIdent } from "../dsl/index.ts";
 
 export default codeLang({
   name: "vhdl",
@@ -15,7 +15,7 @@ export default codeLang({
     typeAfter: "entity architecture package component type subtype",
   },
   comments: { line: "--", block: ["/*", "*/"] },
-  strings: [{ quote: '"', escape: "doubled" }],
+  strings: [{ quote: '"', escape: esc.doubled }],
   rules: [
     lit(":=", "oper"),
     // Single-character std_logic / character literal ('0', '1', 'Z', 'U')

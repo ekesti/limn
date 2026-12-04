@@ -1,4 +1,5 @@
 import {
+  esc,
   blockComment,
   cs,
   defineLang,
@@ -42,8 +43,8 @@ export default defineLang(
     ] as const;
 
     const valStrings = [
-      string('"', { escape: "backslash" }),
-      string("'", { escape: "backslash" }),
+      string('"', { escape: esc.backslash("hex2", "u4") }),
+      string("'", { escape: esc.backslash("hex2", "u4") }),
     ] as const;
 
     const propCheck = [{ when: "onFallback" as const, match: ":", emit: "prop" as const }];
@@ -63,8 +64,8 @@ export default defineLang(
 
     objKey.skipSpaces().rules(
       ...cmnt,
-      string('"', { escape: "backslash", emit: "prop", trans: g.to(objVal) }),
-      string("'", { escape: "backslash", emit: "prop", trans: g.to(objVal) }),
+      string('"', { escape: esc.backslash("hex2", "u4"), emit: "prop", trans: g.to(objVal) }),
+      string("'", { escape: esc.backslash("hex2", "u4"), emit: "prop", trans: g.to(objVal) }),
       number({ trans: g.to(objVal) }),
       negNum({ trans: g.to(objVal) }),
       lit(":", "punct", { trans: g.to(objVal) }),

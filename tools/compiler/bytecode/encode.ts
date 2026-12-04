@@ -752,8 +752,14 @@ function prepareLang(
         if (r.triple) sub |= VMQuotedFlag.Triple;
         if (r.prefix) sub |= VMQuotedFlag.HasPrefix;
         if (r.prefixFold) sub |= VMQuotedFlag.PrefixFold;
+        const hasEscFlags =
+          r.escape === VMQuotedEsc.Backslash &&
+          r.escFlags !== undefined &&
+          r.escFlags !== 0;
+        if (hasEscFlags) sub |= VMQuotedFlag.HasEscFlags;
         bodyBytes.push(r.quoteByte, TOKEN_KIND_ID[r.emit ?? "plain"], sub);
         if (r.prefix) bodyBytes.push(strIdx(r.prefix));
+        if (hasEscFlags) bodyBytes.push(r.escFlags!);
         break;
       }
       case VMOp.Comment: {

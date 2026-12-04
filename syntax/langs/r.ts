@@ -1,4 +1,4 @@
-import { codeLang, cs, hexFloat, p, rule, string } from "../dsl/index.ts";
+import { esc, codeLang, cs, hexFloat, p, rule, string } from "../dsl/index.ts";
 
 export default codeLang({
   name: "r",
@@ -30,7 +30,7 @@ export default codeLang({
       ),
     ),
     // Backtick-quoted non-syntactic identifiers (`a b`, `if`)
-    string("`", { escape: "backslash-skip", emit: "plain" }),
+    string("`", { escape: esc.skip, emit: "plain" }),
     // Infix operators (%in%, %>%, %*%, %%, %/%)
     rule(p.seq("%", p.span(cs.not("% \t\r\n")), "%").emit("oper")),
   ],
@@ -44,8 +44,8 @@ export default codeLang({
   },
   comments: { line: "#" },
   strings: [
-    { quote: '"', multiline: true, escape: "backslash" },
-    { quote: "'", multiline: true, escape: "backslash" },
+    { quote: '"', multiline: true, escape: esc.backslash("hex2", "u4", "u8", "oct3") },
+    { quote: "'", multiline: true, escape: esc.backslash("hex2", "u4", "u8", "oct3") },
   ],
   numberSuffix: p.char(cs.of("Li")),
 });

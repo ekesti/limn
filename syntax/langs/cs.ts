@@ -1,4 +1,4 @@
-import { codeLang, cPreproc, cs, lit, p, rule } from "../dsl/index.ts";
+import { codeLang, cPreproc, cs, esc, lit, p, rule } from "../dsl/index.ts";
 
 export default codeLang({
   name: "cs",
@@ -68,14 +68,14 @@ export default codeLang({
       quote: '"',
       prefix: ["$@", "@$"],
       multiline: true,
-      escape: "doubled",
+      escape: esc.doubled,
       interp: { open: "{", formatSpec: true },
       escLits: ["{{", "}}"],
     },
-    { quote: '"', prefix: "$", escape: "backslash", interp: { open: "{", formatSpec: true }, escLits: ["{{", "}}"] },
-    { quote: '"', prefix: "@", multiline: true, escape: "doubled" },
-    { quote: '"', escape: "backslash" },
-    { quote: "'", escape: "backslash" },
+    { quote: '"', prefix: "$", escape: esc.backslash("hex2", "u4", "u8", "oct3"), interp: { open: "{", formatSpec: true }, escLits: ["{{", "}}"] },
+    { quote: '"', prefix: "@", multiline: true, escape: esc.doubled },
+    { quote: '"', escape: esc.backslash("hex2", "u4", "u8", "oct3") },
+    { quote: "'", escape: esc.backslash("hex2", "u4", "u8", "oct3") },
   ],
   numberSuffix: p.choice(
     p.litFold("ul"),

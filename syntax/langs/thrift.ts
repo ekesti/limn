@@ -1,4 +1,4 @@
-import { codeLang } from "../dsl/index.ts";
+import { esc, codeLang } from "../dsl/index.ts";
 
 export default codeLang({
   name: "thrift",
@@ -13,7 +13,7 @@ export default codeLang({
   },
   comments: { line: ["//", "#"], block: ["/*", "*/"] },
   strings: [
-    { quote: '"', escape: "backslash" },
-    { quote: "'", escape: "backslash" },
+    { quote: '"', escape: esc.backslash("hex2", "u4", "u8", "oct3") },
+    { quote: "'", escape: esc.backslash("hex2", "u4", "u8", "oct3") },
   ],
 });

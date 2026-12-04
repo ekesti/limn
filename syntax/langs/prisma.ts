@@ -1,4 +1,4 @@
-import { codeLang, sigilIdent } from "../dsl/index.ts";
+import { esc, codeLang, sigilIdent } from "../dsl/index.ts";
 
 export default codeLang({
   name: "prisma",
@@ -14,6 +14,6 @@ export default codeLang({
     typeAfter: "model enum type view datasource generator",
   },
   comments: { line: "//", block: ["/*", "*/"] },
-  strings: [{ quote: '"', escape: "backslash" }],
+  strings: [{ quote: '"', escape: esc.backslash("u4") }],
   sigils: { prefixes: "@" },
 });

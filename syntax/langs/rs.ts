@@ -1,4 +1,5 @@
 import {
+  esc,
   bracketAttr,
   charLiteral,
   codeLang,
@@ -30,8 +31,8 @@ export default codeLang({
         .emit("str"),
     ),
     // Rust raw identifier (r#type, r#match) handled via words.rawIdent across root/fn/type/afterDot.
-    charLiteral({ prefix: "b" }),
-    charLiteral(),
+    charLiteral({ prefix: "b", escape: esc.backslash("hex2") }),
+    charLiteral({ escape: esc.backslash("hex2", "uBrace") }),
     sigilIdent("'", { table: words({ kwd: "static" }), emit: "type" }),
     lit("'", "punct"),
     lit("@", "oper"),
@@ -59,8 +60,8 @@ export default codeLang({
   },
   comments: { line: "//", block: ["/*", "*/"], nested: true },
   strings: [
-    { quote: '"', prefix: ["b", "c"], multiline: true, escape: "backslash" },
-    { quote: '"', multiline: true, escape: "backslash" },
+    { quote: '"', prefix: ["b", "c"], multiline: true, escape: esc.backslash("hex2", "uBrace") },
+    { quote: '"', multiline: true, escape: esc.backslash("hex2", "uBrace") },
   ],
   numberSuffix: p.choice(
     "usize",

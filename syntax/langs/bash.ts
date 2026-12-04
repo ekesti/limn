@@ -1,4 +1,5 @@
 import {
+  esc,
   BALANCED_QUOTES,
   balancedRule,
   cs,
@@ -167,12 +168,12 @@ function buildBashSpec(opts: {
             trans: isAssign ? g.to(cmd) : undefined,
           }),
           lineComment("#", { prevIn: cs.of(" \t\n;") }),
-          string("'", { multiline: true, escape: "none", trans: toArg }),
+          string("'", { multiline: true, escape: esc.none, trans: toArg }),
           lit('"', "str", { trans: g.push(dstr, { returnTo: isCmd ? arg : m }) }),
           string("'", {
             prefix: "$",
             multiline: true,
-            escape: "backslash",
+            escape: esc.backslash("hex2", "u4", "u8", "oct3"),
             trans: toArg,
           }),
           rule(

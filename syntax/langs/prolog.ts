@@ -1,4 +1,5 @@
 import {
+  esc,
   blockComment,
   CODE_OPER,
   cs,
@@ -28,8 +29,8 @@ export default defineLang(
     root.skipSpaces().rules(
       lineComment("%"),
       blockComment("/*", "*/"),
-      string('"', { escape: "backslash" }),
-      string("'", { escape: "backslash", emit: "const" }),
+      string('"', { escape: esc.backslash("hex2", "oct3") }),
+      string("'", { escape: esc.backslash("hex2", "oct3"), emit: "const" }),
       lit([":-", "?-", "-->", "->", "\\+", "\\==", "\\=", "=@=", "=..", "=:=", "=\\="], "kwd"),
       // Prolog variables start with uppercase letter or underscore.
       ident({ start: cs.upper.union("_"), fallback: "var" }),

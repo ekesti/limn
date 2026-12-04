@@ -1,12 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { defineLang } from "../../../syntax/dsl/builder.ts";
 import { cs } from "../../../syntax/dsl/charset.ts";
+import { esc } from "../../../syntax/dsl/escape.ts";
 import { barewordRule, sigil } from "../../../syntax/dsl/helpers.ts";
 import { BALANCED_QUOTES, p, STRICT_NUM } from "../../../syntax/dsl/pattern.ts";
 import { blockComment, ident, lineComment, lit, number, rule, string } from "../../../syntax/dsl/rules.ts";
 import { words } from "../../../syntax/dsl/words.ts";
 import { encodeLang } from "../bytecode/encode.ts";
-import { bytesFromRangeMask, VMOp, VMQuotedEsc, VMWordCheckWhen } from "../ir.ts";
+import { bytesFromRangeMask, VMEscFlag, VMOp, VMQuotedEsc, VMWordCheckWhen } from "../ir.ts";
 import { inferFirstMask, lintLangs, lowerLang } from "./index.ts";
 
 function maskStr(mask: string): string {
@@ -251,8 +252,8 @@ describe("lowerLang + encodeLang integration", () => {
           // Sigil with table lookup (classifySpan) + table deduplication
           sigil("#", { start: cs.identStart, cont: cs.identCont, table: kwds, emit: "func" }),
           // String with all escape modes
-          string('"', { escape: "backslash" }),
-          string("'", { escape: "doubled" }),
+          string('"', { escape: esc.backslash() }),
+          string("'", { escape: esc.doubled }),
           lit(".", "punct", { trans: g.push(afterDot) }),
           ident({ table: kwds, callParen: true }),
           barewordRule(cs.of(" \t\n;"), { table: kwds, strictNum: true }),
@@ -364,14 +365,14 @@ describe("static grammar lints", () => {
         g.mode("root").rules(
           lineComment("#"),
           blockComment("#=", "=#"),
-          string('"', { escape: "backslash" }),
-          string('"', { triple: true, escape: "backslash" }),
+          string('"', { escape: esc.backslash() }),
+          string('"', { triple: true, escape: esc.backslash() }),
           lit(["=", "=="], "oper"),
           rule(p.choice(":", ":=").emit("oper")),
           lit(".", "punct"),
           number({ dotLeading: true }),
           ident(),
-          string('"', { prefix: "f", escape: "backslash" }),
+          string('"', { prefix: "f", escape: esc.backslash() }),
         );
         g.mode("orphan").rules(lit("x", "kwd"));
       }),
@@ -393,9 +394,9 @@ describe("static grammar lints", () => {
         g.mode("root").rules(
           blockComment("#=", "=#"),
           lineComment("#"),
-          string('"', { triple: true, escape: "backslash" }),
-          string('"', { prefix: "f", escape: "backslash" }),
-          string('"', { escape: "backslash" }),
+          string('"', { triple: true, escape: esc.backslash() }),
+          string('"', { prefix: "f", escape: esc.backslash() }),
+          string('"', { escape: esc.backslash() }),
           number({ dotLeading: true }),
           lit(["==", "="], "oper"),
           lit([".", "#", ";"], "punct"),
@@ -405,5 +406,34 @@ describe("static grammar lints", () => {
     );
 
     expect(lintLangs([ok])).toEqual([]);
+  });
+});
+
+describe("orthogonal escape flags", () => {
+  test("lowers plain backslash and feature subsets onto Quoted and ScanEscape", () => {
+    const ir = lowerLang(
+      defineLang({ name: "esc-test", group: "data" }, (g) => {
+        g.mode("root").rules(
+          string('"', { escape: esc.backslash() }),
+          string("'", { escape: esc.backslash("hex2", "uBrace") }),
+          rule(p.escape(esc.backslash("u4")).emit("esc")),
+        );
+      }),
+    );
+    const [r0, r1, r2] = ir.modes[0]!.rules;
+    if (!r0 || r0.op !== VMOp.Quoted || !r1 || r1.op !== VMOp.Quoted || !r2 || r2.op !== VMOp.Pat) {
+      throw new Error("unexpected rule ops");
+    }
+    expect(r0.escape).toBe(VMQuotedEsc.Backslash);
+    expect(r0.escFlags).toBe(0);
+    expect(r1.escape).toBe(VMQuotedEsc.Backslash);
+    expect(r1.escFlags).toBe(VMEscFlag.Hex2 | VMEscFlag.UBrace);
+    expect(r2.node).toEqual({
+      p: "token",
+      kind: "esc",
+      trimRight: undefined,
+      body: { p: "scanEscape", flags: VMEscFlag.U4 },
+    });
+    expect(encodeLang(ir).code.length).toBeGreaterThan(0);
   });
 });

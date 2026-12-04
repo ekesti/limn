@@ -1,4 +1,5 @@
 import {
+  esc,
   cs,
   defineLang,
   hyphenIdent,
@@ -52,7 +53,7 @@ export default defineLang(
         ],
         "oper",
       ),
-      string('"', { escape: "backslash" }),
+      string('"', { escape: esc.backslash() }),
       rule(
         p
           .seq(

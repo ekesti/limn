@@ -1,4 +1,4 @@
-import { codeLang, cs, p, rule, sigilIdent } from "../dsl/index.ts";
+import { esc, codeLang, cs, p, rule, sigilIdent } from "../dsl/index.ts";
 
 export default codeLang({
   name: "sparql",
@@ -14,10 +14,10 @@ export default codeLang({
   },
   comments: { line: "#" },
   strings: [
-    { quote: '"', triple: true, multiline: true, escape: "backslash" },
-    { quote: "'", triple: true, multiline: true, escape: "backslash" },
-    { quote: '"', escape: "backslash" },
-    { quote: "'", escape: "backslash" },
+    { quote: '"', triple: true, multiline: true, escape: esc.backslash("u4", "u8") },
+    { quote: "'", triple: true, multiline: true, escape: esc.backslash("u4", "u8") },
+    { quote: '"', escape: esc.backslash("u4", "u8") },
+    { quote: "'", escape: esc.backslash("u4", "u8") },
   ],
   sigils: { prefixes: "?$" },
   rules: [

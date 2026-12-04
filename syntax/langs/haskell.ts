@@ -1,4 +1,4 @@
-import { charLiteral, codeLang, cs, lit } from "../dsl/index.ts";
+import { esc, charLiteral, codeLang, cs, lit } from "../dsl/index.ts";
 
 export default codeLang({
   name: "haskell",
@@ -16,10 +16,10 @@ export default codeLang({
     typeAfter: "data newtype type class instance",
   },
   comments: { line: "--", block: ["{-", "-}"], nested: true },
-  strings: [{ quote: '"', escape: "backslash" }],
+  strings: [{ quote: '"', escape: esc.backslash("hex2", "oct3") }],
   rules: [
     // Character literal ('a', '\n', '\x1b') without swallowing identifier primes like x'
-    charLiteral({ prevNot: cs.identCont }),
+    charLiteral({ prevNot: cs.identCont, escape: esc.backslash("hex2", "oct3") }),
     lit("'", "punct"),
   ],
 });

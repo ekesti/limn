@@ -1,4 +1,4 @@
-import { codeLang } from "../dsl/index.ts";
+import { esc, codeLang } from "../dsl/index.ts";
 
 export default codeLang({
   name: "gleam",
@@ -12,6 +12,6 @@ export default codeLang({
     typeAfter: "type",
   },
   comments: { line: "//" },
-  strings: [{ quote: '"', multiline: true, escape: "backslash" }],
+  strings: [{ quote: '"', multiline: true, escape: esc.backslash("uBrace") }],
   sigils: { prefixes: "@" },
 });

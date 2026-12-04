@@ -1,4 +1,4 @@
-import { codeLang, cs, p, rule, sigilIdent } from "../dsl/index.ts";
+import { esc, codeLang, cs, p, rule, sigilIdent } from "../dsl/index.ts";
 
 export default codeLang({
   name: "antlr",
@@ -13,7 +13,7 @@ export default codeLang({
     typeAfter: "grammar mode",
   },
   comments: { line: "//", block: ["/*", "*/"] },
-  strings: [{ quote: "'", escape: "backslash" }],
+  strings: [{ quote: "'", escape: esc.backslash("u4", "uBrace") }],
   rules: [
     // Named action (@header, @members, @lexer::members)
     rule(

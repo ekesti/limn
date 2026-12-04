@@ -1,4 +1,5 @@
 import {
+  esc,
   balancedRule,
   barewordRule,
   cs,
@@ -39,7 +40,7 @@ export default defineLang(
     const dblStr = g.interpString("dblStr", {
       close: '"',
       multiline: true,
-      backslashEscapes: "single",
+      escape: esc.backslash(),
       extraRules: varRules,
     });
 

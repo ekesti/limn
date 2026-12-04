@@ -1,4 +1,5 @@
 import {
+  esc,
   cs,
   defineLang,
   ident,
@@ -87,8 +88,8 @@ export default defineLang(
     g.mode("root").rules(
       sigil("http://", { stop: LOG_URL_STOP, emit: "str" }),
       sigil("https://", { stop: LOG_URL_STOP, emit: "str" }),
-      string('"', { escape: "backslash" }),
-      string("'", { escape: "backslash" }),
+      string('"', { escape: esc.backslash() }),
+      string("'", { escape: esc.backslash() }),
       rule(logTimestampPat, { prevNot: cs.digit }),
       rule(logNumberPat, { prevNot: cs.identCont.union("-") }),
       rule(p.seq(p.char(cs.identStart), p.span(logWordCont), p.look("=")).emit("prop")),

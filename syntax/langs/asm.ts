@@ -1,4 +1,5 @@
 import {
+  esc,
   blockComment,
   cs,
   defineLang,
@@ -65,9 +66,9 @@ export default defineLang(
       blockComment("/*", "*/"),
       lineComment("#", { prevIn: cs.of(" \t\n") }),
       lit("#", "oper"),
-      string('"', { escape: "backslash", trans: g.to(operand) }),
-      string("'", { escape: "backslash", trans: g.to(operand) }),
-      string("`", { escape: "backslash", trans: g.to(operand) }),
+      string('"', { escape: esc.backslash("hex2", "oct3"), trans: g.to(operand) }),
+      string("'", { escape: esc.backslash("hex2", "oct3"), trans: g.to(operand) }),
+      string("`", { escape: esc.backslash("hex2", "oct3"), trans: g.to(operand) }),
       sigil("%", {
         start: cs.alnum,
         cont: cs.alnum,

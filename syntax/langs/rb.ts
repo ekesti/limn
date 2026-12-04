@@ -1,4 +1,5 @@
 import {
+  esc,
   cs,
   lit,
   nextRune,
@@ -45,7 +46,7 @@ export default regexCodeLang({
       multiline: true,
       exprOpener: "#{",
       exprMode: interpExpr,
-      backslashEscapes: true,
+      escape: esc.backslash("hex2", "u4", "uBrace", "oct3"),
     });
     const singleStr = g.interpString("singleStr", {
       close: "'",

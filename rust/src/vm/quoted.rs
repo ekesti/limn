@@ -56,7 +56,7 @@ pub(super) fn exec_quoted(
             return None;
         }
         let close_seq = &src[body_pos - 1..body_pos + 2];
-        let end = scan_triple_quoted(src_str, pos, body_pos + 2, close_seq, esc_mode, r.emit, e);
+        let end = scan_triple_quoted(src_str, pos, body_pos + 2, close_seq, r, e);
         return Some((end, r.trans));
     }
 
@@ -71,17 +71,7 @@ pub(super) fn exec_quoted(
         return Some((end, r.trans));
     }
 
-    let end = scan_fast_backslash_quoted(
-        src_str,
-        pos,
-        body_pos,
-        q,
-        multiline,
-        esc_mode == Q_ESC_BACKSLASH,
-        r.stop_mask,
-        r.emit,
-        e,
-    );
+    let end = scan_fast_backslash_quoted(src_str, pos, body_pos, r, e);
     Some((end, r.trans))
 }
 
@@ -99,47 +89,36 @@ pub(super) fn scan_fast_quoted(
         e.emit(start, end, fq.emit);
         return end;
     }
-    scan_fast_backslash_quoted(
-        src_str,
-        start,
-        start + 1,
-        fq.quote_byte,
-        multiline,
-        esc_mode == Q_ESC_BACKSLASH,
-        fq.stop_mask,
-        fq.emit,
-        e,
-    )
+    scan_fast_backslash_quoted(src_str, start, start + 1, fq, e)
 }
 
-#[allow(clippy::too_many_arguments)]
 #[inline]
 fn scan_fast_backslash_quoted(
     src_str: &str,
     start: usize,
     body_pos: usize,
-    q: u8,
-    multiline: bool,
-    emit_esc: bool,
-    stop_mask: u8,
-    kind: TokenKind,
+    r: &QuotedRule,
     e: &mut Emitter<'_>,
 ) -> usize {
     let src = src_str.as_bytes();
     let n = src.len();
-    if stop_mask != 0 {
+    if r.stop_mask != 0 {
         let mut j = body_pos;
-        while j < n && QUOTE_CLASS[src[j] as usize] & stop_mask == 0 {
+        while j < n && QUOTE_CLASS[src[j] as usize] & r.stop_mask == 0 {
             j += 1;
         }
         if j < n && src[j] == b'\\' {
-            return scan_quoted_backslash(src_str, start, j, q, multiline, emit_esc, kind, e);
+            return scan_quoted_backslash(src_str, start, j, r, e);
         }
-        let end = if j < n && src[j] == q { j + 1 } else { j };
-        e.emit(start, end, kind);
+        let end = if j < n && src[j] == r.quote_byte {
+            j + 1
+        } else {
+            j
+        };
+        e.emit(start, end, r.emit);
         return end;
     }
-    scan_quoted_backslash(src_str, start, body_pos, q, multiline, emit_esc, kind, e)
+    scan_quoted_backslash(src_str, start, body_pos, r, e)
 }
 
 fn scan_doubled_quoted(
@@ -201,19 +180,19 @@ fn scan_raw_quoted(src: &[u8], body_pos: usize, q: u8, multiline: bool) -> usize
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn scan_quoted_backslash(
     src_str: &str,
     start: usize,
     scan_start: usize,
-    q: u8,
-    multiline: bool,
-    emit_esc: bool,
-    kind: TokenKind,
+    r: &QuotedRule,
     e: &mut Emitter<'_>,
 ) -> usize {
     let src = src_str.as_bytes();
     let n = src.len();
+    let q = r.quote_byte;
+    let multiline = r.flags & QF_MULTILINE != 0;
+    let emit_esc = (r.flags & QF_ESC_MASK) == Q_ESC_BACKSLASH;
+    let kind = r.emit;
     let mut seg_start = start;
     let mut j = scan_start;
     while j < n {
@@ -233,7 +212,7 @@ fn scan_quoted_backslash(
                 if j > seg_start {
                     e.emit(seg_start, j, kind);
                 }
-                let esc_end = scan_escape(src_str, j);
+                let esc_end = scan_escape(src_str, j, r.esc_flags);
                 e.emit(j, esc_end, TokenKind::Escape);
                 j = esc_end;
                 seg_start = j;
@@ -255,14 +234,15 @@ fn scan_triple_quoted(
     start: usize,
     body_pos: usize,
     close_delim: &[u8],
-    esc_mode: u8,
-    kind: TokenKind,
+    r: &QuotedRule,
     e: &mut Emitter<'_>,
 ) -> usize {
     let src = src_str.as_bytes();
     let n = src.len();
     let c0 = close_delim[0];
     let clen = close_delim.len();
+    let esc_mode = r.flags & QF_ESC_MASK;
+    let kind = r.emit;
     if esc_mode == Q_ESC_NONE {
         let mut end = find_bytes(&src[body_pos..], close_delim)
             .map(|idx| body_pos + idx + clen)
@@ -296,7 +276,7 @@ fn scan_triple_quoted(
                 if i > seg_start {
                     e.emit(seg_start, i, kind);
                 }
-                let esc_end = scan_escape(src_str, i);
+                let esc_end = scan_escape(src_str, i, r.esc_flags);
                 e.emit(i, esc_end, TokenKind::Escape);
                 i = esc_end;
                 seg_start = i;

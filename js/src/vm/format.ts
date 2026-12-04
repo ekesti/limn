@@ -77,6 +77,7 @@ export const QF_MULTILINE = 1 << 2;
 export const QF_TRIPLE = 1 << 3;
 export const QF_HAS_PREFIX = 1 << 4;
 export const QF_PREFIX_FOLD = 1 << 5;
+export const QF_HAS_ESC_FLAGS = 1 << 6;
 
 export const CF_BLOCK = 1 << 0;
 export const CF_NESTED = 1 << 1;
@@ -199,6 +200,7 @@ export interface QuotedRule {
   readonly quoteByte: number;
   readonly emit: TokenKind;
   readonly flags: number;
+  readonly escFlags: number;
   readonly stopMask: number;
   readonly prefix: string;
 }
