@@ -1,0 +1,55 @@
+| #!/usr/bin/env racket
+  ^^^^^^^^^^^^^^^^^^^^^ cmnt
+| #lang racket
+  ^^^^^^^^^^^^ section
+| #! R6RS shebang-style comment
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|
+| #| Nested #| block |# comment |#
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| (define (check #:flag [ok #TRUE])
+  ^ punct
+   ^^^^^^ kwd
+          ^ punct
+           ^^^^^ func
+                 ^^^^^^ const
+                        ^ punct
+                         ^^ func
+                            ^^^^^ const
+                                 ^^ punct
+|   #;(discarded datum)
+    ^^ cmnt
+      ^ punct
+       ^^^^^^^^^ func
+                      ^ punct
+|   (let ([hex #xFF]
+    ^ punct
+     ^^^ kwd
+         ^^ punct
+           ^^^ func
+               ^^^^ num
+                   ^ punct
+|         [bin #b1010]
+          ^ punct
+           ^^^ func
+               ^^^^^^ num
+                     ^ punct
+|         [oct #o77])
+          ^ punct
+           ^^^ func
+               ^^^^ num
+                   ^^ punct
+|     (if (and ok (not #FALSE)) (+ hex bin oct) 0)))
+      ^ punct
+       ^^ kwd
+          ^ punct
+           ^^^ kwd
+                  ^ punct
+                   ^^^ kwd
+                       ^^^^^^ const
+                             ^^ punct
+                                ^ punct
+                                 ^ func
+                                              ^ punct
+                                                ^ num
+                                                 ^^^ punct

@@ -1,0 +1,40 @@
+| # Indented heredoc with interpolation and escaped directives
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| resource "aws_s3_bucket" "logs" {
+  ^^^^^^^^ kwd
+           ^^^^^^^^^^^^^^^ str
+                           ^^^^^^ str
+                                  ^ punct
+|   bucket = "logs-${var.env}"
+           ^ oper
+             ^^^^^^ str
+                   ^^ kwd
+                        ^ punct
+                            ^ kwd
+                             ^ str
+|   policy = <<-EOF
+           ^ oper
+             ^^^ oper
+                ^^^ kwd
+|     {
+  ^^^^^~ str
+|       "env": "${var.env}",
+  ^^^^^^^^^^^^^^ str
+                ^^ kwd
+                     ^ punct
+                         ^ kwd
+                          ^^~ str
+|       "literal": "$${not_interp}",
+  ^^^^^^^^^^^^^^^^^^ str
+                    ^^^ esc
+                       ^^^^^^^^^^^^^~ str
+|       "template": "%%{if true}"
+  ^^^^^^^^^^^^^^^^^^^ str
+                     ^^^ esc
+                        ^^^^^^^^^~ str
+|     }
+  ^^^^^~ str
+|   EOF
+  ^^^^^ kwd
+| }
+  ^ punct

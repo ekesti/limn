@@ -11,7 +11,7 @@ export default codeLang({
     hexFloat({ sep: "_" }),
     // Shorthand closure arguments ($0, $1) and projected properties ($foo)
     sigil("$", { start: cs.identCont, cont: cs.identCont, emit: "var" }),
-    // Swift extended raw string delimiters (#"""..."""#, #"..."#)
+    // Swift extended raw string delimiters (#"""..."""#, #"..."#) and extended regex literals (#/.../#)
     rule(
       p
         .delimited({
@@ -27,6 +27,15 @@ export default codeLang({
           capture: p.span(cs.of("#"), { min: 1 }),
           openAfter: '"',
           closePre: '"',
+        })
+        .emit("str"),
+    ),
+    rule(
+      p
+        .delimited({
+          capture: p.span(cs.of("#"), { min: 1 }),
+          openAfter: "/",
+          closePre: "/",
         })
         .emit("str"),
     ),

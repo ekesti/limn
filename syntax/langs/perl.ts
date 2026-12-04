@@ -46,19 +46,28 @@ export default regexCodeLang({
     const perlEsc = p.seq("\\", p.anyUtf8());
     const perlFlat = (d: string) => p.repeat(p.choice(perlEsc, p.char(cs.not(d + "\n"))));
     const perlQuoteBody = pairedDelimBody({ singleLineFlat: true });
+    const perlFlatDelims = ["/", "|", "!", "#", "@"] as const;
+    const perlPairs: readonly [string, string][] = [
+      ["{", "}"],
+      ["(", ")"],
+      ["[", "]"],
+      ["<", ">"],
+    ];
     const perlSubstBody = p.choice(
-      ...["/", "|", "!", "#"].map((d) => p.seq(d, perlFlat(d), d, perlFlat(d), d)),
-      p.seq(
-        "{",
-        p.balanced("{", "}", { skip: perlEsc }),
-        p.span(cs.ws),
-        "{",
-        p.balanced("{", "}", { skip: perlEsc }),
+      ...perlFlatDelims.map((d) => p.seq(d, perlFlat(d), d, perlFlat(d), d)),
+      ...perlPairs.map(([o, c]) =>
+        p.seq(
+          o,
+          p.balanced(o, c, { skip: perlEsc }),
+          p.span(cs.ws),
+          o,
+          p.balanced(o, c, { skip: perlEsc }),
+        ),
       ),
     );
     const perlMatchBody = p.choice(
-      ...["/", "|", "!", "#"].map((d) => p.seq(d, perlFlat(d), d)),
-      p.seq("{", p.balanced("{", "}", { skip: perlEsc })),
+      ...perlFlatDelims.map((d) => p.seq(d, perlFlat(d), d)),
+      ...perlPairs.map(([o, c]) => p.seq(o, p.balanced(o, c, { skip: perlEsc }))),
     );
 
     return ({ toExpr, toVal, valRetMode }) => [

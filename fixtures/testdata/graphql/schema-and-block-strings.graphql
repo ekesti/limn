@@ -1,0 +1,22 @@
+# Schema definitions, scalars, directives, and block strings
+scalar DateTime
+
+"""
+Multi-line description with escaped \""" triple quotes
+and regular "quotes".
+"""
+type User implements Node @cacheControl(maxAge: 60) {
+  id: ID!
+  createdAt: DateTime!
+}
+
+query GetUser($id: ID!) {
+  user(id: $id) {
+    ...UserFields
+  }
+}
+
+fragment UserFields on User {
+  id
+  createdAt
+}

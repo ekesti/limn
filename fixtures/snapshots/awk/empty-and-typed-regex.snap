@@ -1,0 +1,48 @@
+| BEGIN {
+  ^^^^^ kwd
+        ^ punct
+|     n = gsub(//, "-", s)
+        ^ oper
+          ^^^^ func
+              ^^^^ punct
+                   ^^^ str
+                      ^ punct
+                         ^ punct
+|     word = @/[a-z]+/
+           ^ oper
+             ^^ punct
+               ^^^^^ type
+                    ^ oper
+                     ^ punct
+|     FS = @/:/
+      ^^ const
+         ^ oper
+           ^^ punct
+             ^ str
+              ^ punct
+|     split("a:b", parts, @/:/)
+      ^^^^^ func
+           ^ punct
+            ^^^^^ str
+                 ^ punct
+                        ^ punct
+                          ^^ punct
+                            ^ str
+                             ^^ punct
+|     print $1, $NF / 2
+      ^^^^^ kwd
+            ^^ var
+              ^ punct
+                ^^^ var
+                    ^ oper
+                      ^ num
+| }
+  ^ punct
+| /^#/ { next }
+  ^ punct
+   ^ oper
+    ^ str
+     ^ punct
+       ^ punct
+         ^^^^ kwd
+              ^ punct

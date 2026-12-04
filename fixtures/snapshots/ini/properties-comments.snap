@@ -1,0 +1,18 @@
+| ! Properties bang comment
+  ^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| # Hash comment
+  ^^^^^^^^^^^^^^ cmnt
+| ; Semicolon comment
+  ^^^^^^^^^^^^^^^^^^^ cmnt
+| host = localhost
+  ^^^^ prop
+       ^ oper
+         ^^^^^^^^^ str
+| enabled = true
+  ^^^^^^^ prop
+          ^ oper
+            ^^^^ const
+| port = 8080
+  ^^^^ prop
+       ^ oper
+         ^^^^ num

@@ -1,4 +1,4 @@
-import { esc, cs, lispLang, lit, sigilIdent, string } from "../dsl/index.ts";
+import { esc, cs, lispLang, lit, sigil, string } from "../dsl/index.ts";
 
 const CLJ_CONT = cs.identCont.union("-?!*+/<>=.");
 
@@ -16,11 +16,11 @@ export default lispLang({
   charPrefix: "\\",
   rules: [
     string('"', { prefix: "#", multiline: true, escape: esc.backslash("u4", "oct3") }),
-    // Keywords (:foo, ::bar/baz)
-    sigilIdent("::", { cont: CLJ_CONT, emit: "const" }),
-    sigilIdent(":", { cont: CLJ_CONT, prevNot: CLJ_CONT, emit: "const" }),
+    // Keywords (:foo, ::bar/baz, :+)
+    sigil("::", { start: CLJ_CONT, cont: CLJ_CONT, emit: "const" }),
+    sigil(":", { start: CLJ_CONT, cont: CLJ_CONT, prevNot: CLJ_CONT, emit: "const" }),
     // Metadata (^String, ^:private)
-    sigilIdent("^", { cont: CLJ_CONT, emit: "var" }),
+    sigil("^", { start: cs.identStart.union(":"), cont: CLJ_CONT.union(":"), emit: "var" }),
     lit(["#_", "#{", "#(", "#?@", "#?"], "kwd"),
   ],
   punct: ["[", "]", "{", "}", ")", "'", "`", "~@", "~", "@"],

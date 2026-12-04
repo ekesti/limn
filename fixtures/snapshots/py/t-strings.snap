@@ -1,0 +1,40 @@
+| # Python 3.14 template strings (t-strings)
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| basic = t"hello {name}"
+        ^ oper
+          ^^^^^^^^ str
+                  ^ kwd
+                       ^ kwd
+                        ^ str
+| upper = T'value={count:04d} and {{literal}}'
+        ^ oper
+          ^^^^^^^^ str
+                  ^ kwd
+                        ^ punct
+                         ^^^ esc
+                            ^ kwd
+                             ^^^^^ str
+                                  ^^ esc
+                                    ^^^^^^^ str
+                                           ^^ esc
+                                             ^ str
+| raw_t = rt"path\n{folder}"
+        ^ oper
+          ^^^^^^^^^ str
+                   ^ kwd
+                          ^ kwd
+                           ^ str
+| multi = t"""
+        ^ oper
+          ^^^^~ str
+| first {a + b!r}
+  ^^^^^^ str
+        ^ kwd
+           ^ oper
+              ^ oper
+                ^ kwd
+                 ~ str
+| second
+  ^^^^^^~ str
+| """
+  ^^^ str

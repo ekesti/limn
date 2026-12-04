@@ -1,0 +1,38 @@
+| <?xml version="1.0" encoding="UTF-8"?>
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ section
+| <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ section
+| <!-- Vector graphic with CDATA and entities -->
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| <svg:root xmlns:svg="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  ^ punct
+   ^^^^^^^^ kwd
+            ^^^^^^^^^ prop
+                     ^ oper
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                                   ^^^^^^^ prop
+                                                          ^ oper
+                                                           ^^^^^^^^^^^^^ str
+                                                                        ^ punct
+|   <svg:title>A &amp; B &#x2605;</svg:title>
+    ^ punct
+     ^^^^^^^^^ kwd
+              ^ punct
+                 ^^^^^ esc
+                         ^^^^^^^^ esc
+                                 ^^ punct
+                                   ^^^^^^^^^ kwd
+                                            ^ punct
+|   <svg:script><![CDATA[if (a < b && c > 0) { return "ok"; }]]></svg:script>
+    ^ punct
+     ^^^^^^^^^^ kwd
+               ^ punct
+                ^^^^^^^^^ kwd
+                                                             ^^^ kwd
+                                                                ^^ punct
+                                                                  ^^^^^^^^^^ kwd
+                                                                            ^ punct
+| </svg:root>
+  ^^ punct
+    ^^^^^^^^ kwd
+            ^ punct

@@ -1,6 +1,10 @@
-import { cs, lispLang, sigilIdent } from "../dsl/index.ts";
+import { cs, lispLang, p, rule, sigilIdent, words } from "../dsl/index.ts";
 
 const LISP_CONT = cs.identCont.union("-?!*+/<>=");
+const lambdaListKwds = words({
+  foldCase: true,
+  kwd: "optional rest key body allow-other-keys aux whole environment",
+});
 
 export default lispLang({
   name: "lisp",
@@ -15,6 +19,27 @@ export default lispLang({
     cont: LISP_CONT,
   },
   blockComment: true,
-  rules: [sigilIdent(":", { cont: LISP_CONT, prevNot: LISP_CONT, emit: "const" })],
+  rules: [
+    // Radix numbers (#xFF, #b1010, #o77)
+    rule(
+      p
+        .seq(
+          "#",
+          p.char(cs.of("bBoOxX")),
+          p.span(cs.hex.union("+-"), { min: 1 }),
+          p.notLook(p.char(LISP_CONT)),
+        )
+        .emit("num"),
+    ),
+    // Lambda-list keywords (&optional, &rest, &key, &body, ...)
+    sigilIdent("&", { cont: LISP_CONT, table: lambdaListKwds, emit: "plain" }),
+    // Pipe-escaped symbol (|my symbol|)
+    rule(
+      p
+        .seq("|", p.repeat(p.choice(p.seq("\\", p.char(cs.any)), p.span(cs.not("|\\"), { min: 1 }))), p.opt("|"))
+        .emit("plain"),
+    ),
+    sigilIdent(":", { cont: LISP_CONT, prevNot: LISP_CONT, emit: "const" }),
+  ],
   punct: ["#'", "#(", "`", ",@", ",", "'", ")"],
 });

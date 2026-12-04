@@ -1,0 +1,38 @@
+| -- Real comments vs Haskell symbol operators containing dashes
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| (-->) :: Int -> Int -> Int
+  ^ punct
+   ^^^ oper
+      ^ punct
+        ^^ punct
+           ^^^ type
+               ^^ oper
+                  ^^^ type
+                      ^^ oper
+                         ^^^ type
+| a --> b = a + b -- trailing comment
+    ^^^ oper
+          ^ oper
+              ^ oper
+                  ^^^^^^^^^^^^^^^^^^^ cmnt
+|
+| x !-- y = x - y
+    ^^^ oper
+          ^ oper
+              ^ oper
+| z --! w = z * w
+    ^^^ oper
+          ^ oper
+              ^ oper
+| p #---# q = p + q
+     ^^^ oper
+            ^ oper
+                ^ oper
+| --- divider comment
+  ^^^^^^^^^^^^^^^^^^^ cmnt
+| --test without space
+  ^^^^^^^^^^^^^^^^^^^^ cmnt
+| y = x' + 1
+    ^ oper
+         ^ oper
+           ^ num

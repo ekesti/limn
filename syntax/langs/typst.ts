@@ -71,7 +71,7 @@ export default defineLang(
             .emit("section"),
           { atLineStart: true },
         ),
-        lineComment("//"),
+        lineComment("//", { prevNot: cs.of(":") }),
         blockComment("/*", "*/", { nested: true }),
         rule(
           p.fenced({

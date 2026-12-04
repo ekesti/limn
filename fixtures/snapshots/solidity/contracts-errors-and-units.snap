@@ -1,0 +1,97 @@
+| // SPDX-License-Identifier: MIT
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| pragma solidity ^0.8.24;
+  ^^^^^^ kwd
+                  ^ oper
+                   ^^^^^^ num
+                         ^ punct
+|
+| error InsufficientFunds(uint256 available, uint256 required);
+  ^^^^^ kwd
+        ^^^^^^^^^^^^^^^^^ type
+                         ^ punct
+                          ^^^^^^^ type
+                                           ^ punct
+                                             ^^^^^^^ type
+                                                             ^^ punct
+|
+| contract Vault {
+  ^^^^^^^^ kwd
+           ^^^^^ type
+                 ^ punct
+|     mapping(address => uint256) public balances;
+      ^^^^^^^ kwd
+             ^ punct
+              ^^^^^^^ type
+                      ^^ oper
+                         ^^^^^^^ type
+                                ^ punct
+                                  ^^^^^^ kwd
+                                                 ^ punct
+|     uint256 public immutable minDeposit = 1 gwei;
+      ^^^^^^^ type
+              ^^^^^^ kwd
+                     ^^^^^^^^^ kwd
+                                          ^ oper
+                                            ^ num
+                                              ^^^^ const
+                                                  ^ punct
+|     uint256 public constant LOCK_TIME = 7 days;
+      ^^^^^^^ type
+              ^^^^^^ kwd
+                     ^^^^^^^^ kwd
+                                        ^ oper
+                                          ^ num
+                                            ^^^^ const
+                                                ^ punct
+|
+|     event Deposited(address indexed sender, uint256 amount);
+      ^^^^^ kwd
+            ^^^^^^^^^ type
+                     ^ punct
+                      ^^^^^^^ type
+                              ^^^^^^^ kwd
+                                            ^ punct
+                                              ^^^^^^^ type
+                                                            ^^ punct
+|
+|     function withdraw(uint256 amount) external {
+      ^^^^^^^^ kwd
+               ^^^^^^^^ func
+                       ^ punct
+                        ^^^^^^^ type
+                                      ^ punct
+                                        ^^^^^^^^ kwd
+                                                 ^ punct
+|         uint256 bal = balances[msg.sender];
+          ^^^^^^^ type
+                      ^ oper
+                                ^ punct
+                                    ^ punct
+                                           ^^ punct
+|         if (bal < amount) revert InsufficientFunds(bal, amount);
+          ^^ kwd
+             ^ punct
+                  ^ oper
+                          ^ punct
+                            ^^^^^^ kwd
+                                   ^^^^^^^^^^^^^^^^^ func
+                                                    ^ punct
+                                                        ^ punct
+                                                                ^^ punct
+|         unchecked {
+          ^^^^^^^^^ kwd
+                    ^ punct
+|             balances[msg.sender] = bal - amount;
+                      ^ punct
+                          ^ punct
+                                 ^ punct
+                                   ^ oper
+                                         ^ oper
+                                                 ^ punct
+|         }
+          ^ punct
+|     }
+      ^ punct
+| }
+  ^ punct

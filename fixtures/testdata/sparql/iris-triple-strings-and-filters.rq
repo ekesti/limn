@@ -1,0 +1,10 @@
+# IRIs, triple-quoted strings, language tags, and comparisons
+BASE <http://example.org/base/>
+PREFIX foaf: <http://xmlns.com/foaf/0.1/>
+
+SELECT ?name ?age WHERE {
+  ?s foaf:name """Alice "A." Smith"""@en .
+  ?s foaf:age ?age .
+  FILTER (?age<40 && ?age>18)
+}
+ORDER BY DESC(?age)

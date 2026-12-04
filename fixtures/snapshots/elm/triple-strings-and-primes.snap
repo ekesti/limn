@@ -1,0 +1,46 @@
+| {- Nested {- Elm -} block comment -}
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| module Demo exposing (Model, greet)
+  ^^^^^^ kwd
+              ^^^^^^^^ kwd
+                       ^ punct
+                             ^ punct
+                                    ^ punct
+|
+| type alias Model =
+  ^^^^ kwd
+       ^^^^^ kwd
+             ^^^^^ type
+                   ^ oper
+|     { name : String
+      ^ punct
+             ^ punct
+               ^^^^^^ type
+|     , quote : Char
+      ^ punct
+              ^ punct
+                ^^^^ type
+|     }
+      ^ punct
+|
+| greet : Model -> String
+        ^ punct
+                ^^ oper
+                   ^^^^^^ type
+| greet model' =
+               ^ oper
+|     let
+      ^^^ kwd
+|         ch = '\''
+             ^ oper
+               ^ str
+                ^^ esc
+                  ^ str
+|         banner = """Hello "Elm"!"""
+                 ^ oper
+                   ^^^^^^^^^^^^^^^^^^ str
+|     in
+      ^^ kwd
+|     banner ++ model'.name
+             ^^ oper
+                      ^ punct

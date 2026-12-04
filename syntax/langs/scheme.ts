@@ -18,6 +18,10 @@ export default lispLang({
   blockComment: true,
   rules: [
     rule(p.seq("#lang", p.span(cs.not("\n"))).emit("section"), { atLineStart: true }),
+    // Shebang / R6RS `#! ...` comment (e.g. `#!/usr/bin/env racket`, `#! comment`)
+    rule(p.seq("#!", p.char(cs.of(" /")), p.span(cs.not("\n"))).emit("cmnt"), {
+      atLineStart: true,
+    }),
     // Datum comment (#;) must not trigger `;` line comment
     lit("#;", "cmnt"),
     // Radix numbers (#xFF, #b1010, #o77, #d123)
@@ -31,9 +35,15 @@ export default lispLang({
         )
         .emit("num"),
     ),
-    // Booleans (#t, #f, #true, #false)
+    // Booleans (#t, #f, #true, #false, case-insensitive)
     rule(
-      p.seq("#", p.choice("true", "false", "t", "f"), p.notLook(p.char(SCM_CONT))).emit("const"),
+      p
+        .seq(
+          "#",
+          p.choice(p.litFold("true"), p.litFold("false"), p.litFold("t"), p.litFold("f")),
+          p.notLook(p.char(SCM_CONT)),
+        )
+        .emit("const"),
     ),
     // Racket keyword (#:key)
     sigilIdent("#:", { cont: SCM_CONT, emit: "const" }),

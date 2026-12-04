@@ -1,0 +1,56 @@
+| grammar Calc;
+  ^^^^^^^ kwd
+          ^^^^ type
+              ^ punct
+|
+| @lexer::members {
+  ^^^^^^^^^^^^^^^ var
+                  ^ punct
+|     // action comment
+      ^^^^^^^^^^^^^^^^^ cmnt
+| }
+  ^ punct
+|
+| expr[int prec]
+      ^ punct
+               ^ punct
+|     : expr '*' expr # MulExpr
+      ^ punct
+             ^^^ str
+                      ^^^^^^^^^ section
+|     | INT           # IntExpr
+      ^ oper
+                      ^^^^^^^^^ section
+|     ;
+      ^ punct
+|
+| INT : [0-9]+ ;
+      ^ punct
+        ^^^^^ str
+             ^ oper
+               ^ punct
+| WS  : [ \t\r\n]+ -> skip ;
+      ^ punct
+        ^^^^^^^^^ str
+                 ^ oper
+                   ^^ oper
+                      ^^^^ const
+                           ^ punct
+| STR : '\'' (~['\\\r\n] | '\\' .)* '\'' ;
+      ^ punct
+        ^ str
+         ^^ esc
+           ^ str
+             ^ punct
+              ^ oper
+               ^^^^^^^^^ str
+                         ^ oper
+                           ^ str
+                            ^^ esc
+                              ^ str
+                                ^^ punct
+                                  ^ oper
+                                    ^ str
+                                     ^^ esc
+                                       ^ str
+                                         ^ punct

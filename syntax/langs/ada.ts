@@ -31,8 +31,8 @@ export default codeLang({
         )
         .emit("num"),
     ),
-    // Character literal ('A') vs Ada attribute (Arr'Range, T'First)
-    rule(p.seq("'", p.char(cs.not("'\n")), "'").emit("str"), {
+    // Character literal ('A', ''') vs Ada attribute (Arr'Range, T'First)
+    rule(p.seq("'", p.char(cs.not("\n")), "'").emit("str"), {
       prevNot: cs.identCont.union(")"),
     }),
     sigilIdent("'", { emit: "prop" }),

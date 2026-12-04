@@ -30,7 +30,7 @@ export default codeLang({
   strings: [
     strSpec('"').withTriple().multiline().prefix(["raw", "r", "b", "v"]).escape(esc.skip),
     strSpec('"').withTriple().multiline().escape(jlEsc).interp(interp.dollar("$(")),
-    strSpec("`").multiline().escape(jlEsc),
+    strSpec("`").withTriple().multiline().escape(jlEsc),
   ],
   sigils: { prefixes: "@" },
 });

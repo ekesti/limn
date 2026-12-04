@@ -1,0 +1,73 @@
+| /* Outer /* nested */ block comment */
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| struct Uniforms {
+  ^^^^^^ kwd
+         ^^^^^^^^ type
+                  ^ punct
+|     mvp: mat4x4f,
+         ^ punct
+           ^^^^^^^ type
+                  ^ punct
+|     scale: f16,
+           ^ punct
+             ^^^ type
+                ^ punct
+| };
+  ^^ punct
+|
+| @group(0) @binding(0) var<uniform> u: Uniforms;
+  ^^^^^^ var
+        ^ punct
+         ^ num
+          ^ punct
+            ^^^^^^^^ var
+                    ^ punct
+                     ^ num
+                      ^ punct
+                        ^^^ kwd
+                           ^ oper
+                                   ^ oper
+                                      ^ punct
+                                                ^ punct
+|
+| @fragment
+  ^^^^^^^^^ var
+| fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
+  ^^ kwd
+     ^^^^^^^ func
+            ^ punct
+             ^^^^^^^^^ var
+                      ^ punct
+                       ^ num
+                        ^ punct
+                            ^ punct
+                              ^^^^^ type
+                                   ^ punct
+                                     ^^ oper
+                                        ^^^^^^^^^ var
+                                                 ^ punct
+                                                  ^ num
+                                                   ^ punct
+                                                     ^^^^^ type
+                                                           ^ punct
+|     let half_val = 0x1.8p-1h;
+      ^^^ kwd
+                   ^ oper
+                     ^^^^^^^^^ num
+                              ^ punct
+|     let factor = 2.0f;
+      ^^^ kwd
+                 ^ oper
+                   ^^^^ num
+                       ^ punct
+|     return vec4f(uv * factor, half_val, 1.0f);
+      ^^^^^^ kwd
+             ^^^^^ type
+                  ^ punct
+                      ^ oper
+                              ^ punct
+                                        ^ punct
+                                          ^^^^ num
+                                              ^^ punct
+| }
+  ^ punct

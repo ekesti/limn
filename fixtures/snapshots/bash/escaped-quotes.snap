@@ -1,0 +1,21 @@
+| # Escaped quotes outside strings must not open strings
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| echo \'not-a-string\' \"also-not-a-string\" \$HOME
+  ^^^^ func
+       ^^ esc
+                     ^^ esc
+                        ^^ esc
+                                           ^^ esc
+                                              ^^ esc
+| echo \\'real-string' \\"real-double"
+  ^^^^ func
+       ^^ esc
+         ^^^^^^^^^^^^^ str
+                       ^^ esc
+                         ^^^^^^^^^^^^^ str
+| echo 'still-normal' "$HOME"
+  ^^^^ func
+       ^^^^^^^^^^^^^^ str
+                      ^ str
+                       ^^^^^ var
+                            ^ str

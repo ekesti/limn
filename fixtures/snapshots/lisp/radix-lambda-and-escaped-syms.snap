@@ -1,0 +1,55 @@
+| #| Nested block comment #| inner |# end |#
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| (defpackage :demo (:use :cl))
+  ^ punct
+   ^^^^^^^^^^ kwd
+              ^^^^^ const
+                    ^ punct
+                     ^^^^ const
+                          ^^^ const
+                             ^^ punct
+| (in-package :demo)
+  ^ punct
+   ^^^^^^^^^^ kwd
+              ^^^^^ const
+                   ^ punct
+|
+| (defun |sum-values| (xs &optional (acc #x0) &rest more &key (scale #b10))
+  ^ punct
+   ^^^^^ kwd
+                      ^ punct
+                       ^^ func
+                          ^^^^^^^^^ kwd
+                                    ^ punct
+                                     ^^^ func
+                                         ^^^ num
+                                            ^ punct
+                                              ^^^^^ kwd
+                                                         ^^^^ kwd
+                                                              ^ punct
+                                                               ^^^^^ func
+                                                                     ^^^^ num
+                                                                         ^^ punct
+|   (let ((mask #o77)
+    ^ punct
+     ^^^ kwd
+         ^^ punct
+           ^^^^ func
+                ^^^^ num
+                    ^ punct
+|         (ch #\Newline))
+          ^ punct
+           ^^ func
+              ^^^^^^^^^ str
+                       ^^ punct
+|     (if (null xs) acc (* scale (+ acc mask)))))
+      ^ punct
+       ^^ kwd
+          ^ punct
+           ^^^^ func
+                  ^ punct
+                        ^ punct
+                         ^ func
+                                 ^ punct
+                                  ^ func
+                                            ^^^^^ punct

@@ -1,0 +1,27 @@
+| HTTP/2 200
+  ^^^^^^ kwd
+         ^^^ str
+| content-type: application/json; charset=utf-8
+  ^^^^^^^^^^^^ prop
+              ^ oper
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+| cache-control: max-age=60
+  ^^^^^^^^^^^^^ prop
+               ^ oper
+                 ^^^^^^^^^^ str
+|
+| {"ok": true, "items": [1, 2, 3]}
+  ^ punct
+   ^^^^ prop
+       ^ punct
+         ^^^^ const
+             ^ punct
+               ^^^^^^^ prop
+                      ^ punct
+                        ^ punct
+                         ^ num
+                          ^ punct
+                            ^ num
+                             ^ punct
+                               ^ num
+                                ^^ punct

@@ -1,0 +1,58 @@
+| ! Double-precision exponents, logical operators, and doubled quotes
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| program demo
+  ^^^^^^^ kwd
+|   implicit none
+    ^^^^^^^^ kwd
+             ^^^^ kwd
+|   double precision :: x = 1.25d-3, y = 2.5D+4
+    ^^^^^^ type
+           ^^^^^^^^^ type
+                     ^^ punct
+                          ^ oper
+                            ^^^^^^^ num
+                                   ^ punct
+                                       ^ oper
+                                         ^^^^^^ num
+|   logical :: ok = .true. .and. .not. .false.
+    ^^^^^^^ type
+            ^^ punct
+                  ^ oper
+                    ^^^^^^ const
+                           ^^^^^ oper
+                                 ^^^^^ oper
+                                       ^^^^^^^ const
+|   character(len=20) :: msg = 'don''t stop'
+    ^^^^^^^^^ type
+             ^ punct
+                 ^ oper
+                  ^^ num
+                    ^ punct
+                      ^^ punct
+                             ^ oper
+                               ^^^^ str
+                                   ^^ esc
+                                     ^^^^^^^ str
+|   if (ok .and. x .lt. y) then
+    ^^ kwd
+       ^ punct
+           ^^^^^ oper
+                   ^^^^ oper
+                         ^ punct
+                           ^^^^ kwd
+|     print *, "value = ""ok""", x
+      ^^^^^ kwd
+            ^ oper
+             ^ punct
+               ^^^^^^^^^ str
+                        ^^ esc
+                          ^^ str
+                            ^^ esc
+                              ^ str
+                               ^ punct
+|   end if
+    ^^^ kwd
+        ^^ kwd
+| end program demo
+  ^^^ kwd
+      ^^^^^^^ kwd

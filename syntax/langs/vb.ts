@@ -17,6 +17,11 @@ export default codeLang({
   comments: { line: "'" },
   strings: [{ quote: '"', escape: esc.doubled }],
   rules: [
+    // REM line comment (must be a standalone word, not somREM / REM2)
+    rule(
+      p.seq(p.litFold("rem"), p.spaceOrEof(), p.span(cs.not("\n"))).emit("cmnt"),
+      { prevNot: cs.identCont },
+    ),
     // Preprocessor directive (#If, #Else, #End If, #Region, #End Region)
     rule(
       p.seq(

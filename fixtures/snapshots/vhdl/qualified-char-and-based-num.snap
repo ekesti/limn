@@ -1,0 +1,95 @@
+| -- Qualified expressions, char literals, attributes, and based numbers
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| library ieee;
+  ^^^^^^^ kwd
+              ^ punct
+| entity alu is
+  ^^^^^^ kwd
+         ^^^ type
+             ^^ kwd
+|   generic (WIDTH : integer := 16#10#);
+    ^^^^^^^ kwd
+            ^ punct
+                   ^ punct
+                     ^^^^^^^ type
+                             ^^ oper
+                                ^^^^^^ num
+                                      ^^ punct
+| end entity alu;
+  ^^^ kwd
+      ^^^^^^ kwd
+             ^^^ type
+                ^ punct
+|
+| architecture rtl of alu is
+  ^^^^^^^^^^^^ kwd
+               ^^^ type
+                   ^^ kwd
+                          ^^ kwd
+|   constant MASK : integer := 16#FF_00#;
+    ^^^^^^^^ kwd
+                  ^ punct
+                    ^^^^^^^ type
+                            ^^ oper
+                               ^^^^^^^^^ num
+                                        ^ punct
+|   constant BITS : integer := 2#1010_0101#;
+    ^^^^^^^^ kwd
+                  ^ punct
+                    ^^^^^^^ type
+                            ^^ oper
+                               ^^^^^^^^^^^^ num
+                                           ^ punct
+|   constant APOS : character := ''';
+    ^^^^^^^^ kwd
+                  ^ punct
+                    ^^^^^^^^^ type
+                              ^^ oper
+                                 ^^^ str
+                                    ^ punct
+|   signal q : std_logic := std_logic'('0');
+    ^^^^^^ kwd
+             ^ punct
+               ^^^^^^^^^ type
+                         ^^ oper
+                            ^^^^^^^^^ type
+                                     ^^ punct
+                                       ^^^ str
+                                          ^^ punct
+| begin
+  ^^^^^ kwd
+|   /* VHDL-2008 block comment */
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|   process (clk) is
+    ^^^^^^^ kwd
+            ^ punct
+                ^ punct
+                  ^^ kwd
+|   begin
+    ^^^^^ kwd
+|     if clk'event and clk = '1' then
+      ^^ kwd
+            ^^^^^^ prop
+                   ^^^ kwd
+                           ^ oper
+                             ^^^ str
+                                 ^^^^ kwd
+|       q <= std_logic'('Z');
+          ^^ oper
+             ^^^^^^^^^ type
+                      ^^ punct
+                        ^^^ str
+                           ^^ punct
+|     end if;
+      ^^^ kwd
+          ^^ kwd
+            ^ punct
+|   end process;
+    ^^^ kwd
+        ^^^^^^^ kwd
+               ^ punct
+| end architecture rtl;
+  ^^^ kwd
+      ^^^^^^^^^^^^ kwd
+                   ^^^ type
+                      ^ punct

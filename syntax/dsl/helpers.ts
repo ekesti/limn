@@ -75,7 +75,7 @@ export function lineSpan(
 /** Matches an inline `/regex/flags` literal embedding the `regex` grammar. */
 export function regexLiteral(
   flags: string,
-  opts?: SyntaxRuleCommon & { readonly allowDoubleSlash?: boolean },
+  opts?: SyntaxRuleCommon & { readonly allowDoubleSlash?: boolean; readonly prefix?: string },
 ): SyntaxRule {
   const body = p.repeat(
     p.choice(
@@ -95,7 +95,7 @@ export function regexLiteral(
   );
   return rule(
     p.seq(
-      p.lit("/").emit("punct"),
+      p.lit(`${opts?.prefix ?? ""}/`).emit("punct"),
       opts?.allowDoubleSlash ? p.notLook("*") : p.notLook(p.char(cs.of("/*"))),
       body.embed("regex", "str"),
       p.lit("/").emit("punct"),

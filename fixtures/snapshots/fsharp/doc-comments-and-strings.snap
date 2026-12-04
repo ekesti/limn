@@ -1,0 +1,52 @@
+| (**
+  ^^^~ cmnt
+|   Doc comment with (* nested comment *) inside.
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+| **)
+  ^^^ cmnt
+| module StringEdgeCases
+  ^^^^^^ kwd
+         ^^^^^^^^^^^^^^^ type
+|
+| let ``my special func`` (x: 'a) =
+  ^^^ kwd
+                          ^ punct
+                            ^ punct
+                              ^^ type
+                                ^ punct
+                                  ^ oper
+|     let emptyTriple = """"""
+      ^^^ kwd
+                      ^ oper
+                        ^^^^^^ str
+|     let esc = '\U0001F47D'
+      ^^^ kwd
+              ^ oper
+                ^ str
+                 ^^^^^^^^^^ esc
+                           ^ str
+|     let verb = @"line ""quoted"" \path"
+      ^^^ kwd
+               ^ oper
+                 ^^^^^^^ str
+                        ^^ esc
+                          ^^^^^^ str
+                                ^^ esc
+                                  ^^^^^^^ str
+|     let interp = $"""value={x} and {{literal}}"""
+      ^^^ kwd
+                 ^ oper
+                   ^^^^^^^^^^ str
+                             ^ kwd
+                               ^ kwd
+                                ^^^^^ str
+                                     ^^ esc
+                                       ^^^^^^^ str
+                                              ^^ esc
+                                                ^^^ str
+|     (emptyTriple, esc, verb, interp)
+      ^ punct
+                  ^ punct
+                       ^ punct
+                             ^ punct
+                                     ^ punct

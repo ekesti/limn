@@ -1,0 +1,83 @@
+| <script lang="ts">
+  ^ punct
+   ^^^^^^ kwd
+          ^^^^ prop
+              ^ oper
+               ^^^^ str
+                   ^ punct
+|   let query = "";
+    ^^^ kwd
+              ^ oper
+                ^^ str
+                  ^ punct
+|   const submit = () => console.log(query);
+    ^^^^^ kwd
+          ^^^^^^ func
+                 ^ oper
+                   ^^ punct
+                      ^^ kwd
+                                ^ punct
+                                 ^^^ func
+                                    ^ punct
+                                          ^^ punct
+| </script>
+  ^^ punct
+    ^^^^^^ kwd
+          ^ punct
+|
+| <form on:submit|preventDefault={submit}>
+  ^ punct
+   ^^^^ kwd
+        ^^^^^^^^^^^^^^^^^^^^^^^^ kwd
+                                ^ oper
+                                 ^ punct
+                                        ^^ punct
+|   <input type="search" bind:value={query} class:active={query.length > 0} />
+    ^ punct
+     ^^^^^ kwd
+           ^^^^ prop
+               ^ oper
+                ^^^^^^^^ str
+                         ^^^^^^^^^^ kwd
+                                   ^ oper
+                                    ^ punct
+                                          ^ punct
+                                            ^^^^^^^^^^^^ kwd
+                                                        ^ oper
+                                                         ^ punct
+                                                               ^ punct
+                                                                       ^ oper
+                                                                         ^ num
+                                                                          ^ punct
+                                                                            ^^ punct
+|   {#if query}
+    ^ punct
+     ^^^ kwd
+              ^ punct
+|     <p>Searching: {query}</p>
+      ^ punct
+       ^ kwd
+        ^ punct
+                    ^ punct
+                          ^^^ punct
+                             ^ kwd
+                              ^ punct
+|   {:else}
+    ^ punct
+     ^^^^^ kwd
+          ^ punct
+|     <p>Idle</p>
+      ^ punct
+       ^ kwd
+        ^ punct
+             ^^ punct
+               ^ kwd
+                ^ punct
+|   {/if}
+    ^ punct
+     ^^^ kwd
+        ^ punct
+| </form>
+  ^^ punct
+    ^^^^ kwd
+        ^ punct

@@ -1,0 +1,88 @@
+| -- Character literals, attributes, qualified expressions, and based numbers
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| package body Demo is
+  ^^^^^^^ kwd
+          ^^^^ kwd
+                    ^^ kwd
+|    Quote : constant Character := ''';
+           ^ punct
+             ^^^^^^^^ kwd
+                      ^^^^^^^^^ type
+                                ^^ oper
+                                   ^^^ str
+                                      ^ punct
+|    Letter : constant Character := 'A';
+            ^ punct
+              ^^^^^^^^ kwd
+                       ^^^^^^^^^ type
+                                 ^^ oper
+                                    ^^^ str
+                                       ^ punct
+|    Mask : constant Integer := 16#FF_00#;
+          ^ punct
+            ^^^^^^^^ kwd
+                     ^^^^^^^ type
+                             ^^ oper
+                                ^^^^^^^^^ num
+                                         ^ punct
+|    Scaled : constant Float := 16#F.F#E+2;
+            ^ punct
+              ^^^^^^^^ kwd
+                       ^^^^^ type
+                             ^^ oper
+                                ^^^^^^^^^^ num
+                                          ^ punct
+|
+|    function Count (Arr : String) return Natural is
+     ^^^^^^^^ kwd
+              ^^^^^ func
+                    ^ punct
+                         ^ punct
+                           ^^^^^^ type
+                                 ^ punct
+                                   ^^^^^^ kwd
+                                          ^^^^^^^ type
+                                                  ^^ kwd
+|       S : constant String := String'("say ""hi""");
+          ^ punct
+            ^^^^^^^^ kwd
+                     ^^^^^^ type
+                            ^^ oper
+                               ^^^^^^ type
+                                     ^^ punct
+                                       ^^^^^ str
+                                            ^^ esc
+                                              ^^ str
+                                                ^^ esc
+                                                  ^ str
+                                                   ^^ punct
+|    begin
+     ^^^^^ kwd
+|       if Arr(Arr'First) = Quote then
+        ^^ kwd
+           ^^^ func
+              ^ punct
+                  ^^^^^^ prop
+                        ^ punct
+                          ^ oper
+                                  ^^^^ kwd
+|          return Arr'Length + S'Range'First;
+           ^^^^^^ kwd
+                     ^^^^^^^ prop
+                             ^ oper
+                                ^^^^^^^^^^^^ prop
+                                            ^ punct
+|       end if;
+        ^^^ kwd
+            ^^ kwd
+              ^ punct
+|       return 0;
+        ^^^^^^ kwd
+               ^ num
+                ^ punct
+|    end Count;
+     ^^^ kwd
+              ^ punct
+| end Demo;
+  ^^^ kwd
+          ^ punct

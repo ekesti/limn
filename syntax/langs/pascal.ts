@@ -13,17 +13,33 @@ export default codeLang({
       "boolean byte shortint smallint integer longint int64 word cardinal uint64 single double extended currency char ansichar widechar string shortstring ansistring widestring pointer variant",
     constants: "true false nil self result",
     typeAfter: "program unit class record interface object",
+    funcAfter: "procedure function constructor destructor",
   },
-  comments: { line: "//", block: ["(*", "*)"] },
+  comments: { line: "//" },
   strings: [{ quote: "'", escape: esc.doubled }],
   rules: [
     lit(":=", "oper"),
-    // Compiler directive ({$IFDEF DEBUG}, {$MODE OBJFPC})
+    // Compiler directives ({$IFDEF DEBUG}, (*$MODE OBJFPC*))
     rule(p.seq("{$", p.until("}", { consumeClose: true })).emit("var")),
-    // Brace block comment ({ ... })
+    rule(p.seq("(*$", p.until("*)", { consumeClose: true })).emit("var")),
+    // Block comments ({ ... } and (* ... *))
     blockComment("{", "}"),
-    // Hex ($FF) and char code (#13)
-    rule(p.seq("$", p.span(cs.hex, { min: 1 })).emit("num")),
-    rule(p.seq("#", p.span(cs.digit, { min: 1 })).emit("str")),
+    blockComment("(*", "*)"),
+    // Hex ($FF_00) numeric literals
+    rule(p.seq("$", p.span(cs.hex.union("_"), { min: 1 })).emit("num")),
+    // Character codes (#13, #$0D, #&123, #%1010)
+    rule(
+      p
+        .seq(
+          "#",
+          p.choice(
+            p.seq("$", p.span(cs.hex.union("_"), { min: 1 })),
+            p.seq("&", p.span(cs.of("01234567_"), { min: 1 })),
+            p.seq("%", p.span(cs.of("01_"), { min: 1 })),
+            p.span(cs.digit.union("_"), { min: 1 }),
+          ),
+        )
+        .emit("str"),
+    ),
   ],
 });

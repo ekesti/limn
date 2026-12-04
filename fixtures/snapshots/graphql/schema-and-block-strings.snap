@@ -1,0 +1,69 @@
+| # Schema definitions, scalars, directives, and block strings
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| scalar DateTime
+  ^^^^^^ kwd
+         ^^^^^^^^ type
+|
+| """
+  ^^^~ str
+| Multi-line description with escaped \""" triple quotes
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                      ^^ esc
+                                        ^^^^^^^^^^^^^^^^~ str
+| and regular "quotes".
+  ^^^^^^^^^^^^^^^^^^^^^~ str
+| """
+  ^^^ str
+| type User implements Node @cacheControl(maxAge: 60) {
+  ^^^^ kwd
+       ^^^^ type
+            ^^^^^^^^^^ kwd
+                       ^^^^ type
+                            ^^^^^^^^^^^^^ var
+                                         ^ punct
+                                                ^ punct
+                                                  ^^ num
+                                                    ^ punct
+                                                      ^ punct
+|   id: ID!
+      ^ punct
+        ^^ type
+          ^ oper
+|   createdAt: DateTime!
+             ^ punct
+                       ^ oper
+| }
+  ^ punct
+|
+| query GetUser($id: ID!) {
+  ^^^^^ kwd
+        ^^^^^^^ func
+               ^ punct
+                ^^^ var
+                   ^ punct
+                     ^^ type
+                       ^ oper
+                        ^ punct
+                          ^ punct
+|   user(id: $id) {
+    ^^^^ func
+        ^ punct
+           ^ punct
+             ^^^ var
+                ^ punct
+                  ^ punct
+|     ...UserFields
+      ^^^ punct
+|   }
+    ^ punct
+| }
+  ^ punct
+|
+| fragment UserFields on User {
+  ^^^^^^^^ kwd
+                      ^^ kwd
+                              ^ punct
+|   id
+|   createdAt
+| }
+  ^ punct

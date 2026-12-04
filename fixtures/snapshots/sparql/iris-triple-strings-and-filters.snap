@@ -1,0 +1,47 @@
+| # IRIs, triple-quoted strings, language tags, and comparisons
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| BASE <http://example.org/base/>
+  ^^^^ kwd
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+| PREFIX foaf: <http://xmlns.com/foaf/0.1/>
+  ^^^^^^ kwd
+             ^ punct
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+|
+| SELECT ?name ?age WHERE {
+  ^^^^^^ kwd
+         ^^^^^ var
+               ^^^^ var
+                    ^^^^^ kwd
+                          ^ punct
+|   ?s foaf:name """Alice "A." Smith"""@en .
+    ^^ var
+           ^ punct
+                 ^^^^^^^^^^^^^^^^^^^^^^ str
+                                       ^^^ const
+                                           ^ punct
+|   ?s foaf:age ?age .
+    ^^ var
+           ^ punct
+                ^^^^ var
+                     ^ punct
+|   FILTER (?age<40 && ?age>18)
+    ^^^^^^ kwd
+           ^ punct
+            ^^^^ var
+                ^ oper
+                 ^^ num
+                    ^^ oper
+                       ^^^^ var
+                           ^ oper
+                            ^^ num
+                              ^ punct
+| }
+  ^ punct
+| ORDER BY DESC(?age)
+  ^^^^^ kwd
+        ^^ kwd
+           ^^^^ kwd
+               ^ punct
+                ^^^^ var
+                    ^ punct

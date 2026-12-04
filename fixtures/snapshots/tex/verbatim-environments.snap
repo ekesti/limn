@@ -1,0 +1,31 @@
+| \section{Verbatim}
+  ^^^^^^^^ section
+          ^ punct
+                   ^ punct
+| Inline \verb!% not a comment $ not math! and \verb*|a b| text.
+         ^^^^^ func
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                               ^^^^^^ func
+                                                     ^^^^^ str
+| \begin{verbatim}
+  ^^^^^^ kwd
+        ^ punct
+                 ^ punct
+                  ~ str
+| % literal percent and $literal dollar$
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ str
+| \unknown_macro
+  ^^^^^^^^^^^^^^~ str
+| \end{verbatim}
+  ^^^^ kwd
+      ^ punct
+               ^ punct
+| Normal math $\alpha + \beta = 1$ % trailing comment
+              ^ kwd
+               ^^^^^^ func
+                      ^ oper
+                        ^^^^^ func
+                              ^ oper
+                                ^ num
+                                 ^ kwd
+                                   ^^^^^^^^^^^^^^^^^^ cmnt

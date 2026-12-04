@@ -1,0 +1,17 @@
+| // Real top-level comment
+  ^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| Visit https://example.com/docs and http://example.org for details.
+| #link("https://example.com")[Example] // trailing comment
+  ^^^^^ func
+       ^ punct
+        ^^^^^^^^^^^^^^^^^^^^^ str
+                             ^ punct
+                                        ^^^^^^^^^^^^^^^^^^^ cmnt
+| $ x / 2 // math comment
+  ^ kwd
+    ^ var
+      ^ oper
+        ^ num
+          ^^^^^^^^^^^^^^^ cmnt
+| $
+  ^ kwd

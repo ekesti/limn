@@ -1,0 +1,54 @@
+| defmodule SigilDemo do
+  ^^^^^^^^^ kwd
+            ^^^^^^^^^ type
+                      ^^ kwd
+|   @doc """
+    ^^^^ var
+         ^^^~ str
+|   Triple-quoted sigils and character codepoints.
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ str
+|   """
+  ^^^^^ str
+|   def run(x) do
+    ^^^ kwd
+        ^^^ func
+           ^ punct
+             ^ punct
+               ^^ kwd
+|     chars = [?a, ?\n, ?\u{1f600}, ?", ?']
+            ^ oper
+              ^ punct
+               ^^ num
+                 ^ punct
+                   ^^^ num
+                      ^ punct
+                        ^^^^^^^^^^ num
+                                  ^ punct
+                                    ^^ num
+                                      ^ punct
+                                        ^^ num
+                                          ^ punct
+|     ok? = true
+          ^ oper
+            ^^^^ const
+|     block = ~S"""
+            ^ oper
+              ^^^^^~ str
+|       raw "quotes" and #{not_interp}
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ str
+|       """
+  ^^^^^^^^^ str
+|     words = ~w(alpha beta)a
+            ^ oper
+              ^^^^^^^^^^^^^^^ str
+|     {chars, ok?, block, words, x}
+      ^ punct
+            ^ punct
+                 ^ punct
+                        ^ punct
+                               ^ punct
+                                  ^ punct
+|   end
+    ^^^ kwd
+| end
+  ^^^ kwd

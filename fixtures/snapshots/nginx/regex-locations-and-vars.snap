@@ -1,0 +1,47 @@
+| http {
+  ^^^^ kwd
+       ^ punct
+|     upstream api_pool {
+      ^^^^^^^^ kwd
+                        ^ punct
+|         server 127.0.0.1:8080;
+          ^^^^^^ kwd
+                               ^ punct
+|     }
+      ^ punct
+|
+|     server {
+      ^^^^^^ kwd
+             ^ punct
+|         listen 443 ssl;
+          ^^^^^^ kwd
+                 ^^^ num
+                        ^ punct
+|         location ~* \.(png|jpg|webp)$ {
+          ^^^^^^^^ kwd
+                   ^^ oper
+                        ^ punct
+                                     ^ punct
+                                        ^ punct
+|             root /var/www/static;
+              ^^^^ kwd
+                                  ^ punct
+|             add_header X-Upstream "${upstream_addr}";
+              ^^^^^^^^^^ kwd
+                                    ^^^^^^^^^^^^^^^^^^ str
+                                                      ^ punct
+|         }
+          ^ punct
+|         location ^~ /api/ {
+          ^^^^^^^^ kwd
+                   ^^ oper
+                            ^ punct
+|             proxy_pass http://api_pool;
+              ^^^^^^^^^^ kwd
+                                        ^ punct
+|         }
+          ^ punct
+|     }
+      ^ punct
+| }
+  ^ punct

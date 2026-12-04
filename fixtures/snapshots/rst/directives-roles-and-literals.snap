@@ -1,0 +1,25 @@
+| Title
+| =====
+  ^^^^^ section
+|
+| .. note:: Important details
+  ^^^ punct
+     ^^^^ kwd
+         ^^ punct
+            ^^^^^^^^^^^^^^^^^ type
+|
+| .. code-block:: rust
+  ^^^ punct
+     ^^^^^^^^^^ kwd
+               ^^ punct
+                  ^^^^ type
+|
+|    :param x: An ``inline literal`` with :py:class:`Foo` and `a link <https://example.com>`_.
+     ^^^^^^^^^ prop
+                  ^^^^^^^^^^^^^^^^^^ str
+                                          ^^^^^^^^^^ func
+                                                    ^^^^^ str
+                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ func
+|
+| .. Comment line with **bold** and *italic* and |version|.
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt

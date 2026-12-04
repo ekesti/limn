@@ -1,0 +1,45 @@
+| def name = 'Groovy'
+  ^^^ kwd
+           ^ oper
+             ^^^^^^^^ str
+| def dollarSlashy = $/
+  ^^^ kwd
+                   ^ oper
+                     ^^~ str
+|   path: C:\dir\file
+  ^^^^^^^^^^^^^^^^^^^~ str
+|   escaped: $$ and $/
+  ^^^^^^^^^^^ str
+             ^^ esc
+               ^^^^^ str
+                    ^^ esc
+                      ~ str
+|   expr: ${name.toUpperCase()} $name
+  ^^^^^^^^ str
+          ^^^^^^^^^^^^^^^^^^^^^ var
+                               ^ str
+                                ^^^^^ var
+                                     ~ str
+| /$
+  ^^ str
+| def tripleSingle = '''raw 'quotes' and \n escape'''
+  ^^^ kwd
+                   ^ oper
+                     ^^^^^^^^^^^^^^^^^^^^ str
+                                         ^^ esc
+                                           ^^^^^^^^^^ str
+| trait Greeter {
+  ^^^^^ kwd
+        ^^^^^^^ type
+                ^ punct
+|     String greet() { "hi $name" }
+      ^^^^^^ type
+             ^^^^^ func
+                  ^^ punct
+                     ^ punct
+                       ^^^^ str
+                           ^^^^^ var
+                                ^ str
+                                  ^ punct
+| }
+  ^ punct

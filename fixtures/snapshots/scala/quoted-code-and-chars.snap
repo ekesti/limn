@@ -1,0 +1,41 @@
+| #!/usr/bin/scala
+  ^^^^^^^^^^^^^^^^ cmnt
+| import scala.quoted.*
+  ^^^^^^ kwd
+              ^ punct
+                     ^ punct
+                      ^ oper
+|
+| def quoteDemo(using Quotes): Expr[Int] = '{
+  ^^^ kwd
+      ^^^^^^^^^ func
+               ^ punct
+                ^^^^^ kwd
+                            ^^ punct
+                                   ^ punct
+                                    ^^^ type
+                                       ^ punct
+                                         ^ oper
+                                           ^^ punct
+|   val ch = 'a'
+    ^^^ kwd
+           ^ oper
+             ^^^ str
+|   val esc = '\n'
+    ^^^ kwd
+            ^ oper
+              ^ str
+               ^^ esc
+                 ^ str
+|   val x = 1
+    ^^^ kwd
+          ^ oper
+            ^ num
+|   ${ helper('x) }
+     ^ punct
+       ^^^^^^ func
+             ^^ punct
+                ^ punct
+                  ^ punct
+| }
+  ^ punct

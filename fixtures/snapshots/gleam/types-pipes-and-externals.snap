@@ -1,0 +1,97 @@
+| //// Module doc comment
+  ^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| import gleam/list
+  ^^^^^^ kwd
+              ^ oper
+|
+| pub opaque type Token {
+  ^^^ kwd
+      ^^^^^^ kwd
+             ^^^^ kwd
+                  ^^^^^ type
+                        ^ punct
+|   Token(raw: String, line: Int)
+    ^^^^^ func
+         ^ punct
+             ^ punct
+               ^^^^^^ type
+                     ^ punct
+                           ^ punct
+                             ^^^ type
+                                ^ punct
+| }
+  ^ punct
+|
+| @external(erlang, "io", "format")
+  ^^^^^^^^^ var
+           ^ punct
+                  ^ punct
+                    ^^^^ str
+                        ^ punct
+                          ^^^^^^^^ str
+                                  ^ punct
+| pub fn format_raw(msg: String) -> Nil
+  ^^^ kwd
+      ^^ kwd
+         ^^^^^^^^^^ func
+                   ^ punct
+                       ^ punct
+                         ^^^^^^ type
+                               ^ punct
+                                 ^^ oper
+                                    ^^^ const
+|
+| pub fn summarize(items: List(Int)) -> Result(Int, String) {
+  ^^^ kwd
+      ^^ kwd
+         ^^^^^^^^^ func
+                  ^ punct
+                        ^ punct
+                          ^^^^ type
+                              ^ punct
+                               ^^^ type
+                                  ^^ punct
+                                     ^^ oper
+                                        ^^^^^^ type
+                                              ^ punct
+                                               ^^^ type
+                                                  ^ punct
+                                                    ^^^^^^ type
+                                                          ^ punct
+                                                            ^ punct
+|   let assert Ok(first) = list.first(items)
+    ^^^ kwd
+        ^^^^^^ kwd
+               ^^ const
+                 ^ punct
+                       ^ punct
+                         ^ oper
+                               ^ punct
+                                ^^^^^ func
+                                     ^ punct
+                                           ^ punct
+|   case first {
+    ^^^^ kwd
+               ^ punct
+|     0x00 | 0b0000 -> Error("empty\ninput")
+      ^^^^ num
+           ^ oper
+             ^^^^^^ num
+                    ^^ oper
+                       ^^^^^ const
+                            ^ punct
+                             ^^^^^^ str
+                                   ^^ esc
+                                     ^^^^^^ str
+                                           ^ punct
+|     n -> Ok(n + 1_000)
+        ^^ oper
+           ^^ const
+             ^ punct
+                ^ oper
+                  ^^^^^ num
+                       ^ punct
+|   }
+    ^ punct
+| }
+  ^ punct

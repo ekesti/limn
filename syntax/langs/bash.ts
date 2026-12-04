@@ -196,6 +196,7 @@ function buildBashSpec(opts: {
           lit(["\\\r\n", "\\\n"], "plain", {
             trans: isAssign ? g.to(cmd) : undefined,
           }),
+          ...(makeMode ? [] : [nextRune("\\", "esc", { trans: toArg })]),
           lineComment("#", { prevIn: cs.allWs.union(";") }),
           string("'", { multiline: true, escape: esc.none, trans: toArg }),
           lit('"', "str", { trans: g.push(dstr, { returnTo: isCmd ? arg : m }) }),

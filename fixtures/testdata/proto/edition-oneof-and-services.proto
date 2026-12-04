@@ -1,0 +1,19 @@
+edition = "2023";
+package demo.v1;
+
+import public "common.proto";
+
+/* RPC message with oneof and reserved ranges */
+message Event {
+  reserved 2, 15, 9 to 11;
+  uint64 id = 1;
+  map<string, bytes> headers = 3;
+  oneof payload {
+    string text = 4;
+    sint32 code = 5;
+  }
+}
+
+service Streamer {
+  rpc Watch (stream Event) returns (stream Event);
+}

@@ -37,12 +37,26 @@ export default codeLang({
         .emit("num"),
       { prevNot: cs.identCont },
     ),
+    // Triple-quoted Elixir sigils (~s"""...""", ~S"""...""", ~r'''...''')
+    rule(
+      p
+        .seq(
+          "~",
+          p.span(cs.alpha, { min: 1 }),
+          p.choice(
+            p.seq('"""', p.until('"""', { consumeClose: true })),
+            p.seq("'''", p.until("'''", { consumeClose: true })),
+          ),
+          p.span(cs.alpha),
+        )
+        .emit("str"),
+    ),
     // Elixir sigils (~r/.../, ~s"...", ~w(...)a, ~r<...>i, ~s|...|)
     rule(
       p
         .seq(
           "~",
-          p.char(cs.alpha),
+          p.span(cs.alpha, { min: 1 }),
           pairedDelimBody({ flat: ["/", '"', "'", "|"], singleLineFlat: true }),
           p.span(cs.alpha),
         )

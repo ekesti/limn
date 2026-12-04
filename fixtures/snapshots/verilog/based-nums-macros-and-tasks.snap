@@ -1,0 +1,108 @@
+| `timescale 1ns/1ps
+  ^^^^^^^^^^ var
+             ^ num
+                ^ oper
+                 ^ num
+| `define WIDTH 32
+  ^^^^^^^ var
+                ^^ num
+|
+| module counter #(parameter int N = `WIDTH) (
+  ^^^^^^ kwd
+         ^^^^^^^ type
+                  ^ punct
+                   ^^^^^^^^^ kwd
+                             ^^^ type
+                                   ^ oper
+                                     ^^^^^^ var
+                                           ^ punct
+                                             ^ punct
+|     input  logic         clk,
+      ^^^^^ kwd
+             ^^^^^ type
+                              ^ punct
+|     input  logic         rst_n,
+      ^^^^^ kwd
+             ^^^^^ type
+                                ^ punct
+|     output logic [N-1:0] q
+      ^^^^^^ kwd
+             ^^^^^ type
+                   ^ punct
+                     ^ oper
+                      ^ num
+                       ^ punct
+                        ^ num
+                         ^ punct
+| );
+  ^^ punct
+|     localparam logic [7:0] INIT = 8'hA5;
+      ^^^^^^^^^^ kwd
+                 ^^^^^ type
+                       ^ punct
+                        ^ num
+                         ^ punct
+                          ^ num
+                           ^ punct
+                                  ^ oper
+                                    ^^^^^ num
+                                         ^ punct
+|     logic [3:0] mask = 4'b10_xz;
+      ^^^^^ type
+            ^ punct
+             ^ num
+              ^ punct
+               ^ num
+                ^ punct
+                       ^ oper
+                         ^^^^^^^^ num
+                                 ^ punct
+|     logic signed [7:0] neg = 8'sd12;
+      ^^^^^ type
+            ^^^^^^ kwd
+                   ^ punct
+                    ^ num
+                     ^ punct
+                      ^ num
+                       ^ punct
+                             ^ oper
+                               ^^^^^^ num
+                                     ^ punct
+|
+|     always_ff @(posedge clk or negedge rst_n) begin
+      ^^^^^^^^^ kwd
+                 ^ punct
+                  ^^^^^^^ kwd
+                              ^^ kwd
+                                 ^^^^^^^ kwd
+                                              ^ punct
+                                                ^^^^^ kwd
+|         if (!rst_n) q <= '0;
+          ^^ kwd
+             ^ punct
+              ^ oper
+                    ^ punct
+                        ^^ oper
+                           ^^ num
+                             ^ punct
+|         else        q <= q + 1;
+          ^^^^ kwd
+                        ^^ oper
+                             ^ oper
+                               ^ num
+                                ^ punct
+|     end
+      ^^^ kwd
+|
+|     initial $display("width=%0d bits=%0d", N, $clog2(N));
+      ^^^^^^^ kwd
+              ^^^^^^^^ func
+                      ^ punct
+                       ^^^^^^^^^^^^^^^^^^^^ str
+                                           ^ punct
+                                              ^ punct
+                                                ^^^^^^ func
+                                                      ^ punct
+                                                        ^^^ punct
+| endmodule
+  ^^^^^^^^^ kwd

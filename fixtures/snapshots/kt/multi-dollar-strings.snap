@@ -1,0 +1,29 @@
+| val price = 9.99
+  ^^^ kwd
+            ^ oper
+              ^^^^ num
+| val json = $$"""
+  ^^^ kwd
+           ^ oper
+             ^^^^^~ str
+| {"name": "$$name", "total": "$9.99", "calc": "$${price + 1}"}
+  ^^^^^^^^^^ str
+            ^^^^^^ var
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                                ^^^ kwd
+                                                         ^ oper
+                                                           ^ num
+                                                            ^ kwd
+                                                             ^^~ str
+| """
+  ^^^ str
+| val line = $$"literal $x and interpolated $$price"
+  ^^^ kwd
+           ^ oper
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                            ^^^^^^^ var
+                                                   ^ str
+| val triple = $$$"""$$not_interp"""
+  ^^^ kwd
+             ^ oper
+               ^^^^^^^^^^^^^^^^^^^^^ str

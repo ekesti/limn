@@ -1,0 +1,29 @@
+| # Character literals vs ternary and empty regex
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| chars = [?a, ?\n, ?\s, ?", ?']
+        ^ oper
+          ^ punct
+           ^^ str
+             ^ punct
+               ^ str
+                ^^ esc
+                  ^ punct
+                    ^ str
+                     ^^ esc
+                       ^ punct
+                         ^^ str
+                           ^ punct
+                             ^^ str
+                               ^ punct
+| val = ok ? 'yes' : 'no'
+      ^ oper
+           ^ oper
+             ^^^^^ str
+                   ^ punct
+                     ^^^^ str
+| empty = //
+        ^ oper
+          ^^ punct
+| puts chars, val, empty
+            ^ punct
+                 ^ punct

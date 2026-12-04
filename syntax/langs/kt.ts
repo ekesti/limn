@@ -1,10 +1,35 @@
-import { BACKTICK_IDENT, codeLang, esc, interp, p, strSpec } from "../dsl/index.ts";
+import { BACKTICK_IDENT, codeLang, cs, esc, interp, lit, p, rule, sigilIdent, strSpec } from "../dsl/index.ts";
+
+const ktEsc = esc.backslash("u4");
 
 export default codeLang({
   name: "kt",
   aliases: ["kotlin", "kts"],
   group: "app",
   extensions: ["kt", "kts"],
+  rules: (g, ctx) => {
+    const ktInterp2Rules = [sigilIdent("$$", { emit: "var" })] as const;
+    const ktRaw2 = g.interpString("ktRaw2", {
+      close: '"""',
+      multiline: true,
+      exprOpener: "$${",
+      exprMode: ctx.interpExpr!,
+      extraRules: ktInterp2Rules,
+    });
+    const ktDbl2 = g.interpString("ktDbl2", {
+      close: '"',
+      escape: ktEsc,
+      exprOpener: "$${",
+      exprMode: ctx.interpExpr!,
+      extraRules: ktInterp2Rules,
+    });
+    return [
+      // Kotlin 2.1 multi-dollar string interpolation ($$"""...""", $$"...", $$$"""...""")
+      rule(p.seq(p.span(cs.of("$"), { min: 3 }), '"""', p.until('"""', { consumeClose: true })).emit("str")),
+      lit('$$"""', "str", { trans: g.push(ktRaw2) }),
+      lit('$$"', "str", { trans: g.push(ktDbl2) }),
+    ];
+  },
   words: {
     keywords:
       "abstract as break catch class continue do else finally for fun if in interface is object package return super this throw try typealias val var when while",

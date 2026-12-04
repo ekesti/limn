@@ -1,0 +1,74 @@
+| % Character codes, quoted atoms, and DCG rules
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| is_quote(0'") :- !.
+  ^^^^^^^^ func
+          ^ punct
+           ^^^ num
+              ^ punct
+                ^^ kwd
+                   ^^ punct
+| is_apos(0'') :- !.
+  ^^^^^^^ func
+         ^ punct
+          ^^^ num
+             ^ punct
+               ^^ kwd
+                  ^^ punct
+| is_newline(0'\n) :- !.
+  ^^^^^^^^^^ func
+            ^ punct
+             ^^^^ num
+                 ^ punct
+                   ^^ kwd
+                      ^^ punct
+| is_digit(C) :- C >= 0'0, C =< 0'9.
+  ^^^^^^^^ func
+          ^ punct
+           ^ var
+            ^ punct
+              ^^ kwd
+                 ^ var
+                   ^^ oper
+                      ^^^ num
+                         ^ punct
+                           ^ var
+                             ^^ oper
+                                ^^^ num
+                                   ^ punct
+|
+| /* Multi-line
+  ^^^^^^^^^^^^^~ cmnt
+|    block comment */
+  ^^^^^^^^^^^^^^^^^^^ cmnt
+| atom_test('hello\'world', "double \"quoted\"").
+  ^^^^^^^^^ func
+           ^ punct
+            ^^^^^^ const
+                  ^^ esc
+                    ^^^^^^ const
+                          ^ punct
+                            ^^^^^^^^ str
+                                    ^^ esc
+                                      ^^^^^^ str
+                                            ^^ esc
+                                              ^ str
+                                               ^^ punct
+| sentence --> noun_phrase, verb_phrase.
+           ^^^ kwd
+                          ^ punct
+                                       ^ punct
+| check(X, _Unused) :- X \= 0, \+ fail.
+  ^^^^^ func
+       ^ punct
+        ^ var
+         ^ punct
+           ^^^^^^^ var
+                  ^ punct
+                    ^^ kwd
+                       ^ var
+                         ^^ kwd
+                            ^ num
+                             ^ punct
+                               ^^ kwd
+                                  ^^^^ const
+                                      ^ punct

@@ -1,0 +1,66 @@
+| #version 450 core
+  ^^^^^^^^ kwd
+           ^^^ num
+| #define SCALE 2.0f
+  ^^^^^^^ kwd
+                ^^^^ num
+|
+| layout(location = 0) in vec3 aPos;
+  ^^^^^^ kwd
+        ^ punct
+                  ^ oper
+                    ^ num
+                     ^ punct
+                       ^^ kwd
+                          ^^^^ type
+                                   ^ punct
+| uniform mat4 uMvp;
+  ^^^^^^^ kwd
+          ^^^^ type
+                   ^ punct
+| uniform sampler2D uTex;
+  ^^^^^^^ kwd
+          ^^^^^^^^^ type
+                        ^ punct
+|
+| struct Light {
+  ^^^^^^ kwd
+         ^^^^^ type
+               ^ punct
+|     vec3 color;
+      ^^^^ type
+                ^ punct
+|     double intensity;
+      ^^^^^^ type
+                      ^ punct
+| };
+  ^^ punct
+|
+| void main() {
+  ^^^^ type
+       ^^^^ func
+           ^^ punct
+              ^ punct
+|     /* compute clip-space position */
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|     double energy = 1.5lf;
+      ^^^^^^ type
+                    ^ oper
+                      ^^^^^ num
+                           ^ punct
+|     uint mask = 0xFFu;
+      ^^^^ type
+                ^ oper
+                  ^^^^^ num
+                       ^ punct
+|     gl_Position = uMvp * vec4(aPos * SCALE, 1.0f);
+                  ^ oper
+                         ^ oper
+                           ^^^^ type
+                               ^ punct
+                                     ^ oper
+                                            ^ punct
+                                              ^^^^ num
+                                                  ^^ punct
+| }
+  ^ punct

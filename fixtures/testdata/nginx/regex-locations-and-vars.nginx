@@ -1,0 +1,16 @@
+http {
+    upstream api_pool {
+        server 127.0.0.1:8080;
+    }
+
+    server {
+        listen 443 ssl;
+        location ~* \.(png|jpg|webp)$ {
+            root /var/www/static;
+            add_header X-Upstream "${upstream_addr}";
+        }
+        location ^~ /api/ {
+            proxy_pass http://api_pool;
+        }
+    }
+}

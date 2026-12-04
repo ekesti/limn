@@ -1,4 +1,4 @@
-import { esc, codeLang, cs, p, rule, sigilIdent } from "../dsl/index.ts";
+import { esc, codeLang, cs, p, rule } from "../dsl/index.ts";
 
 export default codeLang({
   name: "antlr",
@@ -26,8 +26,8 @@ export default codeLang({
         )
         .emit("var"),
     ),
-    // Rule label (#AddExpr)
-    sigilIdent("#", { emit: "section" }),
+    // Rule alternative label (#AddExpr, # MulExpr)
+    rule(p.seq("#", p.span(cs.ws), p.char(cs.identStart), p.span(cs.identCont)).emit("section")),
     // Lexer character set ([a-zA-Z0-9_]+) without swallowing parser rule params like expr[int x]
     rule(
       p

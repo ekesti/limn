@@ -25,8 +25,8 @@ export default codeLang({
   },
   comments: { line: "#" },
   strings: [
-    pyFstr.prefix("f", { fold: true }).escape(pyEsc),
-    pyFstr.prefix(["fr", "rf"], { fold: true }).escape(esc.skip),
+    pyFstr.prefix(["f", "t"], { fold: true }).escape(pyEsc),
+    pyFstr.prefix(["fr", "rf", "tr", "rt"], { fold: true }).escape(esc.skip),
     pyStr.prefix(["r", "rb", "br"], { fold: true }).escape(esc.skip),
     pyStr.prefix(["b", "u"], { fold: true }).escape(pyEsc),
     pyStr.escape(pyEsc),

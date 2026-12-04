@@ -1,0 +1,32 @@
+| /-- Doc comment with /- nested comment -/ inside -/
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| @[simp]
+  ^^ punct
+    ^^^^ var
+        ^ punct
+| theorem add_zero' (n : Nat) : n + 0 = n := by
+  ^^^^^^^ kwd
+          ^^^^^^^^^ func
+                    ^ punct
+                       ^ punct
+                         ^^^ type
+                            ^ punct
+                              ^ punct
+                                  ^ oper
+                                    ^ num
+                                      ^ oper
+                                          ^^ oper
+                                             ^^ kwd
+|   let ch : Char := '\n'
+    ^^^ kwd
+           ^ punct
+             ^^^^ type
+                  ^^ oper
+                     ^ str
+                      ^^ esc
+                        ^ str
+|   let x' := n
+    ^^^ kwd
+           ^^ oper
+|   rfl
+    ^^^ const

@@ -1,4 +1,4 @@
-import { BACKTICK_IDENT, codeLang, cs, esc, interp, p, strSpec } from "../dsl/index.ts";
+import { BACKTICK_IDENT, charLiteral, codeLang, cs, esc, interp, lit, p, rule, strSpec } from "../dsl/index.ts";
 
 const scalaEsc = esc.backslash("u4", "oct3");
 const scalaInterp = strSpec('"').withTriple().interp(interp.dollar()).escLits("$$");
@@ -26,7 +26,13 @@ export default codeLang({
     scalaInterp.prefix(["s", "f"]).escape(scalaEsc),
     scalaInterp.prefix("raw"),
     strSpec('"').triple(),
-    strSpec('"', "'").escape(scalaEsc),
+    strSpec('"').escape(scalaEsc),
+  ],
+  rules: [
+    rule(p.seq(p.atStart(), "#!", p.span(cs.not("\n"))).emit("cmnt")),
+    // Single-character literal ('a', '\n') without swallowing Scala 3 quoted blocks '{ ... }
+    charLiteral({ escape: scalaEsc }),
+    lit("'", "punct"),
   ],
   numberSuffix: p.char(cs.of("lLfFdD")),
   sigils: { prefixes: "@" },

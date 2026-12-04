@@ -1,0 +1,33 @@
+| # Line comment at start
+  ^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| namespace eval ::demo {
+  ^^^^^^^^^ kwd
+            ^^^^ kwd
+                 ^^ punct
+                        ^ punct
+|     variable color #ff0000
+      ^^^^^^^^ kwd
+|     proc greet {name} {
+      ^^^^ kwd
+           ^^^^^ func
+                 ^ punct
+                      ^ punct
+                        ^ punct
+|         set prefix $::demo::color ;# inline comment
+          ^^^ kwd
+                     ^^^^^^^^^^^^^^ var
+                                    ^ punct
+                                     ^^^^^^^^^^^^^^^^ cmnt
+|         puts "${::demo::color}: $prefix -> $name"
+          ^^^^ kwd
+               ^ str
+                ^^^^^^^^^^^^^^^^ var
+                                ^^ str
+                                  ^^^^^^^ var
+                                         ^^^^ str
+                                             ^^^^^ var
+                                                  ^ str
+|     }
+      ^ punct
+| }
+  ^ punct

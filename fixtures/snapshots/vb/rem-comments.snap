@@ -1,0 +1,26 @@
+| ' Apostrophe comment
+  ^^^^^^^^^^^^^^^^^^^^ cmnt
+| REM Full-line REM comment
+  ^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| rem lowercase rem comment
+  ^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|
+| Dim somREM = "not a comment"
+  ^^^ kwd
+             ^ oper
+               ^^^^^^^^^^^^^^^ str
+| Dim REM2 = "not a comment"
+  ^^^ kwd
+           ^ oper
+             ^^^^^^^^^^^^^^^ str
+| Dim a = 1 REM inline comment
+  ^^^ kwd
+        ^ oper
+          ^ num
+            ^^^^^^^^^^^^^^^^^^ cmnt
+| Dim b = &HFF + &O77
+  ^^^ kwd
+        ^ oper
+          ^^^^ num
+               ^ oper
+                 ^^^^ num

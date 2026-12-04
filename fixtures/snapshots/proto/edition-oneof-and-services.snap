@@ -1,0 +1,82 @@
+| edition = "2023";
+  ^^^^^^^ kwd
+          ^ oper
+            ^^^^^^ str
+                  ^ punct
+| package demo.v1;
+  ^^^^^^^ kwd
+              ^ punct
+                 ^ punct
+|
+| import public "common.proto";
+  ^^^^^^ kwd
+         ^^^^^^ kwd
+                ^^^^^^^^^^^^^^ str
+                              ^ punct
+|
+| /* RPC message with oneof and reserved ranges */
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| message Event {
+  ^^^^^^^ kwd
+          ^^^^^ type
+                ^ punct
+|   reserved 2, 15, 9 to 11;
+    ^^^^^^^^ kwd
+             ^ num
+              ^ punct
+                ^^ num
+                  ^ punct
+                    ^ num
+                      ^^ kwd
+                         ^^ num
+                           ^ punct
+|   uint64 id = 1;
+    ^^^^^^ type
+              ^ oper
+                ^ num
+                 ^ punct
+|   map<string, bytes> headers = 3;
+    ^^^ kwd
+       ^ oper
+        ^^^^^^ type
+              ^ punct
+                ^^^^^ type
+                     ^ oper
+                               ^ oper
+                                 ^ num
+                                  ^ punct
+|   oneof payload {
+    ^^^^^ kwd
+          ^^^^^^^ type
+                  ^ punct
+|     string text = 4;
+      ^^^^^^ type
+                  ^ oper
+                    ^ num
+                     ^ punct
+|     sint32 code = 5;
+      ^^^^^^ type
+                  ^ oper
+                    ^ num
+                     ^ punct
+|   }
+    ^ punct
+| }
+  ^ punct
+|
+| service Streamer {
+  ^^^^^^^ kwd
+          ^^^^^^^^ type
+                   ^ punct
+|   rpc Watch (stream Event) returns (stream Event);
+    ^^^ kwd
+        ^^^^^ func
+              ^ punct
+               ^^^^^^ kwd
+                           ^ punct
+                             ^^^^^^^ kwd
+                                     ^ punct
+                                      ^^^^^^ kwd
+                                                  ^^ punct
+| }
+  ^ punct

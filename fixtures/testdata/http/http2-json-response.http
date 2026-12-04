@@ -1,0 +1,5 @@
+HTTP/2 200
+content-type: application/json; charset=utf-8
+cache-control: max-age=60
+
+{"ok": true, "items": [1, 2, 3]}

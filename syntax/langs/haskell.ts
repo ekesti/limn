@@ -1,5 +1,8 @@
 import { esc, charLiteral, codeLang, cs, lit, p, rule } from "../dsl/index.ts";
 
+// Haskell 2010 §2.3 ASCII symbol chars; `--` adjacent to these is an operator, not a comment.
+const HS_SYM = cs.of("!#$%&*+./<=>?@\\^|-~:");
+
 export default codeLang({
   name: "haskell",
   aliases: ["hs"],
@@ -18,16 +21,17 @@ export default codeLang({
   comments: { block: ["{-", "-}"], nested: true },
   strings: [{ quote: '"', escape: esc.backslash("hex2", "oct3") }],
   rules: [
-    // Haskell 2010 §2.3: `--` (or `---`, ...) starts a comment only when not followed by a symbol char (so `-->`, `--|` stay operators).
+    // Haskell 2010 §2.3: `--` (or `---`, ...) starts a comment only when not adjacent to a symbol char (so `-->`, `!--`, `#---#` stay operators).
     rule(
       p
         .seq(
           "--",
           p.span(cs.of("-")),
-          p.notLook(p.char(cs.of("!#$%&*+./<=>?@\\^|~:"))),
+          p.notLook(p.char(HS_SYM)),
           p.span(cs.not("\n")),
         )
         .emit("cmnt"),
+      { prevNot: HS_SYM },
     ),
     // Character literal ('a', '\n', '\x1b') without swallowing identifier primes like x'
     charLiteral({ prevNot: cs.identCont, escape: esc.backslash("hex2", "oct3") }),

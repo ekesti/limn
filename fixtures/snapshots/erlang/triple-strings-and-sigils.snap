@@ -1,0 +1,54 @@
+| #!/usr/bin/env escript
+  ^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| -module(demo).
+  ^^^^^^^ kwd
+         ^ punct
+              ^^ punct
+|
+| main(_Args) ->
+  ^^^^ func
+      ^ punct
+            ^ punct
+              ^^ oper
+|     Block = """
+            ^ oper
+              ^^^~ str
+|         "quoted" text inside
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ str
+|         triple-quoted string
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ str
+|         """,
+  ^^^^^^^^^^^ str
+             ^ punct
+|     Raw = ~B["raw" \path\],
+          ^ oper
+            ^^^^^^^^^^^^^^^^ str
+                            ^ punct
+|     Esc = ~s"escaped \"quote\"\n",
+          ^ oper
+            ^^^^^^^^^^^^^^^^^^^^^^^ str
+                                   ^ punct
+|     Angle = ~B<a < b>,
+            ^ oper
+              ^^^^^^^^^ str
+                       ^ punct
+|     Slash = ~/regex\/body/,
+            ^ oper
+              ^^^^^^^^^^^^^^ str
+                            ^ punct
+|     Triple = ~"""
+             ^ oper
+               ^^^^~ str
+|         sigil block
+  ^^^^^^^^^^^^^^^^^^^~ str
+|         """,
+  ^^^^^^^^^^^ str
+             ^ punct
+|     {Block, Raw, Esc, Angle, Slash, Triple}.
+      ^ punct
+            ^ punct
+                 ^ punct
+                      ^ punct
+                             ^ punct
+                                    ^ punct
+                                            ^^ punct

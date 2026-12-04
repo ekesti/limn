@@ -1,0 +1,76 @@
+| {$MODE OBJFPC}
+  ^^^^^^^^^^^^^^ var
+| (*$IFDEF DEBUG*)
+  ^^^^^^^^^^^^^^^^ var
+| unit CharDemo;
+  ^^^^ kwd
+       ^^^^^^^^ type
+               ^ punct
+|
+| interface
+  ^^^^^^^^^ kwd
+|
+| const
+  ^^^^^ kwd
+|   DecCh = #1_23;
+          ^ oper
+            ^^^^^ str
+                 ^ punct
+|   HexCh = #$7_B;
+          ^ oper
+            ^^^^^ str
+                 ^ punct
+|   OctCh = #&123;
+          ^ oper
+            ^^^^^ str
+                 ^ punct
+|   BinCh = #%1_111011;
+          ^ oper
+            ^^^^^^^^^^ str
+                      ^ punct
+|   Mask = $FF_00;
+         ^ oper
+           ^^^^^^ num
+                 ^ punct
+|
+| procedure Run;
+  ^^^^^^^^^ kwd
+            ^^^ func
+               ^ punct
+|
+| implementation
+  ^^^^^^^^^^^^^^ kwd
+|
+| { Brace comment }
+  ^^^^^^^^^^^^^^^^^ cmnt
+| (* Paren-star comment *)
+  ^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| procedure Run;
+  ^^^^^^^^^ kwd
+            ^^^ func
+               ^ punct
+| var
+  ^^^ kwd
+|   S: String;
+     ^ punct
+       ^^^^^^ type
+             ^ punct
+| begin
+  ^^^^^ kwd
+|   S := 'it''s ' + #13#$0A;
+      ^^ oper
+         ^^^ str
+            ^^ esc
+              ^^^ str
+                  ^ oper
+                    ^^^^^^^ str
+                           ^ punct
+| end;
+  ^^^ kwd
+     ^ punct
+|
+| end.
+  ^^^ kwd
+     ^ punct
+| (*$ENDIF*)
+  ^^^^^^^^^^ var

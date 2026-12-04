@@ -48,6 +48,24 @@ export default defineLang(
       lineComment("%"),
       rule(
         p.seq(
+          p.lit("\\begin").emit("kwd"),
+          p.lit("{").emit("punct"),
+          p.lit("verbatim").emit("plain"),
+          p.lit("}").emit("punct"),
+          p.until("\\end{verbatim}", { consumeClose: false }).emit("str"),
+        ),
+      ),
+      rule(
+        p.seq(
+          p.lit("\\begin").emit("kwd"),
+          p.lit("{").emit("punct"),
+          p.lit("verbatim*").emit("plain"),
+          p.lit("}").emit("punct"),
+          p.until("\\end{verbatim*}", { consumeClose: false }).emit("str"),
+        ),
+      ),
+      rule(
+        p.seq(
           p.seq("\\verb", p.opt("*")).emit("func"),
           p.inlineDelim({ delim: p.char(cs.not(cs.allWs, "*")), emit: "str" }),
         ),

@@ -1,0 +1,79 @@
+| # Hash comment
+  ^^^^^^^^^^^^^^ cmnt
+| // Slash comment
+  ^^^^^^^^^^^^^^^^ cmnt
+| /* Block comment */
+  ^^^^^^^^^^^^^^^^^^^ cmnt
+| namespace go demo
+  ^^^^^^^^^ kwd
+|
+| include "shared.thrift"
+  ^^^^^^^ kwd
+          ^^^^^^^^^^^^^^^ str
+|
+| typedef i64 Timestamp
+  ^^^^^^^ kwd
+          ^^^ type
+|
+| exception NotFound {
+  ^^^^^^^^^ kwd
+            ^^^^^^^^ type
+                     ^ punct
+|   1: required string message = 'missing'
+    ^ num
+     ^ punct
+       ^^^^^^^^ kwd
+                ^^^^^^ type
+                               ^ oper
+                                 ^^^^^^^^^ str
+| }
+  ^ punct
+|
+| struct Record {
+  ^^^^^^ kwd
+         ^^^^^^ type
+                ^ punct
+|   1: required uuid id,
+    ^ num
+     ^ punct
+       ^^^^^^^^ kwd
+                ^^^^ type
+                       ^ punct
+|   2: optional map<string, list<binary>> tags,
+    ^ num
+     ^ punct
+       ^^^^^^^^ kwd
+                ^^^ type
+                   ^ oper
+                    ^^^^^^ type
+                          ^ punct
+                            ^^^^ type
+                                ^ oper
+                                 ^^^^^^ type
+                                       ^^ oper
+                                              ^ punct
+| }
+  ^ punct
+|
+| service Store {
+  ^^^^^^^ kwd
+          ^^^^^ type
+                ^ punct
+|   oneway void ping()
+    ^^^^^^ kwd
+           ^^^^ kwd
+                ^^^^ func
+                    ^^ punct
+|   Record fetch(1: Timestamp ts) throws (1: NotFound err)
+           ^^^^^ func
+                ^ punct
+                 ^ num
+                  ^ punct
+                                ^ punct
+                                  ^^^^^^ kwd
+                                         ^ punct
+                                          ^ num
+                                           ^ punct
+                                                         ^ punct
+| }
+  ^ punct

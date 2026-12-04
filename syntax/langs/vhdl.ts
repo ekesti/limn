@@ -18,8 +18,22 @@ export default codeLang({
   strings: [{ quote: '"', escape: esc.doubled }],
   rules: [
     lit(":=", "oper"),
-    // Single-character std_logic / character literal ('0', '1', 'Z', 'U')
-    rule(p.seq("'", p.char(cs.not("'\n")), "'").emit("str")),
+    // VHDL based numeric literals (16#FF_00#, 2#1010#, 16#F.F#E+2)
+    rule(
+      p
+        .seq(
+          p.span(cs.digit, { min: 1 }),
+          "#",
+          p.span(cs.hex.union("_."), { min: 1 }),
+          "#",
+          p.opt(p.seq(p.char(cs.of("eE")), p.opt(p.char(cs.of("+-"))), p.span(cs.digit, { min: 1 }))),
+        )
+        .emit("num"),
+    ),
+    // Single-character std_logic / character literal ('0', '1', 'Z', ''') vs qualified expr / attribute
+    rule(p.seq("'", p.char(cs.not("\n")), "'").emit("str"), {
+      prevNot: cs.identCont.union(")"),
+    }),
     // VHDL attribute (clk'event, sig'range)
     sigilIdent("'", { emit: "prop" }),
     lit("'", "punct"),

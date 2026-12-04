@@ -1,0 +1,54 @@
+| my $s = "hello";
+  ^^ kwd
+     ^^ var
+        ^ oper
+          ^^^^^^^ str
+                 ^ punct
+| $s =~ s(e)(a)gr;
+  ^^ var
+     ^^ oper
+        ^^^^^^^^^ str
+                 ^ punct
+| $s =~ s[l][L]g;
+  ^^ var
+     ^^ oper
+        ^^^^^^^^ str
+                ^ punct
+| $s =~ s<o><0>g;
+  ^^ var
+     ^^ oper
+        ^^^^^^^^ str
+                ^ punct
+| $s =~ s@a@A@g;
+  ^^ var
+     ^^ oper
+        ^^^^^^^ str
+               ^ punct
+| my $ok = $s =~ m(A+)i && $s =~ m[L+] && $s =~ m@0@;
+  ^^ kwd
+     ^^^ var
+         ^ oper
+           ^^ var
+              ^^ oper
+                 ^^^^^^ str
+                        ^^ oper
+                           ^^ var
+                              ^^ oper
+                                 ^^^^^ str
+                                       ^^ oper
+                                          ^^ var
+                                             ^^ oper
+                                                ^^^^ str
+                                                    ^ punct
+| my $v = $obj->m(1, 2);
+  ^^ kwd
+     ^^ var
+        ^ oper
+          ^^^^ var
+              ^^ oper
+                ^ func
+                 ^ punct
+                  ^ num
+                   ^ punct
+                     ^ num
+                      ^^ punct

@@ -25,7 +25,7 @@ export default defineLang(
     const val = g.mode("val");
 
     key.skipSpaces().rules(
-      lineComment(["#", ";"], { atLineStart: true }),
+      lineComment(["#", ";", "!"], { atLineStart: true }),
       lineComment(["#", ";"], { prevIn: cs.ws }),
       rule(
         p.seq(

@@ -1,0 +1,50 @@
+| // Prisma schema with block attributes and views
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| datasource db {
+  ^^^^^^^^^^ kwd
+             ^^ type
+                ^ punct
+|   provider = "postgresql"
+             ^ oper
+               ^^^^^^^^^^^^ str
+|   url      = env("DATABASE_URL")
+             ^ oper
+               ^^^ func
+                  ^ punct
+                   ^^^^^^^^^^^^^^ str
+                                 ^ punct
+| }
+  ^ punct
+|
+| model Post {
+  ^^^^^ kwd
+        ^^^^ type
+             ^ punct
+|   id        Int      @id @default(autoincrement())
+              ^^^ type
+                       ^^^ var
+                           ^^^^^^^^ var
+                                   ^ punct
+                                    ^^^^^^^^^^^^^ func
+                                                 ^^^ punct
+|   title     String
+              ^^^^^^ type
+|   published Boolean  @default(false)
+              ^^^^^^^ type
+                       ^^^^^^^^ var
+                               ^ punct
+                                ^^^^^ const
+                                     ^ punct
+|
+|   @@index([published, title])
+    ^^^^^^^ var
+           ^^ punct
+                      ^ punct
+                             ^^ punct
+|   @@map("posts")
+    ^^^^^ var
+         ^ punct
+          ^^^^^^^ str
+                 ^ punct
+| }
+  ^ punct

@@ -1,10 +1,10 @@
-import { esc, codeLang, cs, lineComment, p, rule, sigilIdent } from "../dsl/index.ts";
+import { esc, codeLang, cs, lineComment, p, rule, sigil } from "../dsl/index.ts";
 
 const tclVarRules = [
   // Braced variable (${foo}, ${::ns::bar})
   rule(p.seq("${", p.span(cs.not("}\n")), "}").emit("var")),
   // Variable ($foo, $::ns::bar)
-  sigilIdent("$", { cont: cs.identCont.union(":"), emit: "var" }),
+  sigil("$", { start: cs.identStart.union(":"), cont: cs.identCont.union(":"), emit: "var" }),
 ] as const;
 
 export default codeLang({

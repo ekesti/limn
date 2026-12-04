@@ -1,0 +1,64 @@
+| (ns demo.core
+  ^ punct
+   ^^ kwd
+|   (:require [clojure.string :as str]))
+    ^ punct
+     ^^^^^^^^ const
+              ^ punct
+                              ^^^ const
+                                     ^^^ punct
+|
+| (def ^:private ^String pattern #"\d+\s+\"ok\"")
+  ^ punct
+   ^^^ kwd
+       ^^^^^^^^^ var
+                 ^^^^^^^ var
+                                 ^^ str
+                                   ^^ esc
+                                     ^ str
+                                      ^^ esc
+                                        ^ str
+                                         ^^ esc
+                                           ^^ str
+                                             ^^ esc
+                                               ^ str
+                                                ^ punct
+| (def chars [\" \newline \u00DF \o303])
+  ^ punct
+   ^^^ kwd
+             ^ punct
+              ^^ str
+                 ^^^^^^^^ str
+                          ^^^^^^ str
+                                 ^^^^^ str
+                                      ^^ punct
+|
+| #_(commented-out form)
+  ^^ kwd
+    ^ punct
+     ^^^^^^^^^^^^^ func
+                       ^ punct
+| (defn parse-pair [x]
+  ^ punct
+   ^^^^ kwd
+                   ^ punct
+                     ^ punct
+|   (let [k ::local/item
+    ^ punct
+     ^^^ kwd
+         ^ punct
+            ^^^^^^^^^^^^ const
+|         op :+]
+             ^^ const
+               ^ punct
+|     #?(:clj #{k op}
+      ^^ kwd
+        ^ punct
+         ^^^^ const
+              ^^ kwd
+                    ^ punct
+|        :cljs (list k x))))
+         ^^^^^ const
+               ^ punct
+                ^^^^ func
+                        ^^^^ punct
