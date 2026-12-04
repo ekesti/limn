@@ -140,9 +140,9 @@ const (
 	qEscBackslash     uint8 = 2
 	qEscDoubled       uint8 = 3
 
-	qfEscMask    uint8 = 3
-	qfMultiline  uint8 = 1 << 2
-	qfTriple     uint8 = 1 << 3
+	qfEscMask     uint8 = 3
+	qfMultiline   uint8 = 1 << 2
+	qfTriple      uint8 = 1 << 3
 	qfHasPrefix   uint8 = 1 << 4
 	qfPrefixFold  uint8 = 1 << 5
 	qfHasEscFlags uint8 = 1 << 6
