@@ -15,6 +15,7 @@ import {
   string,
   type SyntaxLang,
   type SyntaxRule,
+  type SyntaxWordCheck,
   type SyntaxWordTrans,
   type Trans,
   trans,
@@ -481,26 +482,26 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
               ...NO_REGEX_KWDS.map((word) => ({ word, trans: g.to(valTarget) })),
             ];
 
-        const checks = isObjKey
+        const checks: readonly SyntaxWordCheck[] = isObjKey
           ? [
-              { when: "beforeTable" as const, match: jsPropColonPat, emit: "plain" as const },
-              { when: "onTableHit" as const, match: jsObjDemotePat, emit: "plain" as const },
-              { when: "onFallback" as const, match: afterIdentPat, emit: "func" as const },
+              { when: "beforeTable", match: jsPropColonPat, emit: "plain" },
+              { when: "onTableHit", match: jsObjDemotePat, emit: "plain" },
+              { when: "onFallback", match: afterIdentPat, emit: "func" },
             ]
           : [
               {
-                when: "onTableHit" as const,
+                when: "onTableHit",
                 match: jsSoftIdentDemotePat,
-                emit: "plain" as const,
+                emit: "plain",
                 skipTable: hardAndPrefixTable,
               },
               {
-                when: "onTableHit" as const,
+                when: "onTableHit",
                 match: jsSoftPrefixDemotePat,
-                emit: "plain" as const,
+                emit: "plain",
                 skipTable: hardTable,
               },
-              { when: "onFallback" as const, match: afterIdentPat, emit: "func" as const },
+              { when: "onFallback", match: afterIdentPat, emit: "func" },
             ];
 
         rules.push(

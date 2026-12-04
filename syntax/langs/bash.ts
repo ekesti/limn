@@ -6,6 +6,7 @@ import {
   defineLang,
   delimEmbed,
   HASH_BALANCED_SKIP,
+  type HeredocStrip,
   ident,
   lineComment,
   lit,
@@ -192,7 +193,7 @@ function buildBashSpec(opts: {
             ? []
             : ([true, false] as const).flatMap((stripTabs) => {
                 const open = stripTabs ? "<<-" : "<<";
-                const strip = stripTabs ? ("tab" as const) : undefined;
+                const strip: HeredocStrip | undefined = stripTabs ? "tab" : undefined;
                 const restOfLine = p.span(cs.not("\n")).embedMode(arg);
                 const delimWord = p.span(cs.not(" \t\n\r'\"\\;|&<>()"), {
                   min: 1,

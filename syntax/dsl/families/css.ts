@@ -10,6 +10,7 @@ import {
   type SyntaxLang,
   type SyntaxLangMeta,
   type SyntaxRule,
+  type WordCheckInput,
 } from "../rules.ts";
 import { words } from "../words.ts";
 
@@ -107,10 +108,10 @@ export function stylesheetLang(opts: StylesheetLangOpts): SyntaxLang {
       { prevNot: cs.hyphenIdent },
     );
 
-    const cssFuncCheck = {
-      when: "onFallback" as const,
+    const cssFuncCheck: WordCheckInput = {
+      when: "onFallback",
       match: "(",
-      emit: "func" as const,
+      emit: "func",
       noSpace: true,
     };
 

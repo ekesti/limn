@@ -11,6 +11,7 @@ import {
   rule,
   string,
   type SyntaxRuleCommon,
+  type WordCheckInput,
   words,
 } from "../dsl/index.ts";
 
@@ -47,7 +48,7 @@ export default defineLang(
       string("'", { escape: esc.backslash("hex2", "u4") }),
     ] as const;
 
-    const propCheck = [{ when: "onFallback" as const, match: ":", emit: "prop" as const }];
+    const propCheck: readonly WordCheckInput[] = [{ when: "onFallback", match: ":", emit: "prop" }];
 
     val.skipSpaces().rules(
       ...cmnt,

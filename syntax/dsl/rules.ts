@@ -202,14 +202,16 @@ export interface IdentOpts extends SyntaxRuleCommon {
   readonly fallback?: TokenKey;
   readonly kindTrans?: SyntaxKindTrans;
   readonly wordTrans?: readonly SyntaxWordTrans[];
-  readonly checks?: ReadonlyArray<{
-    readonly when: "beforeTable" | "onTableHit" | "onFallback";
-    readonly match: PatInput;
-    readonly emit?: TokenKey;
-    readonly skipTable?: WordTable;
-    readonly consume?: boolean;
-    readonly noSpace?: boolean;
-  }>;
+  readonly checks?: readonly WordCheckInput[];
+}
+
+export interface WordCheckInput {
+  readonly when: "beforeTable" | "onTableHit" | "onFallback";
+  readonly match: PatInput;
+  readonly emit?: TokenKey;
+  readonly skipTable?: WordTable;
+  readonly consume?: boolean;
+  readonly noSpace?: boolean;
 }
 
 export function ident(opts?: IdentOpts): SyntaxRule {
