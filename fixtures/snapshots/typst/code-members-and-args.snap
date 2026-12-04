@@ -1,0 +1,43 @@
+| #let cfg = (font: "Mono", line-height: 1.5em)
+  ^^^^ kwd
+       ^^^ var
+           ^ oper
+             ^ punct
+              ^^^^ prop
+                  ^ punct
+                    ^^^^^^ str
+                          ^ punct
+                            ^^^^^^^^^^^ prop
+                                       ^ punct
+                                         ^^^^^ num
+                                              ^ punct
+| #{
+  ^ kwd
+   ^ punct
+|   show: template
+    ^^^^ kwd
+        ^ punct
+          ^^^^^^^^ var
+|   let val = cfg.line-height + obj.in + items.at(0, ..rest)
+    ^^^ kwd
+        ^^^ var
+            ^ oper
+              ^^^ var
+                 ^ punct
+                  ^^^^^^^^^^^ prop
+                              ^ oper
+                                ^^^ var
+                                   ^ punct
+                                    ^^ prop
+                                       ^ oper
+                                         ^^^^^ var
+                                              ^ punct
+                                               ^^ func
+                                                 ^ punct
+                                                  ^ num
+                                                   ^ punct
+                                                     ^^ punct
+                                                       ^^^^ var
+                                                           ^ punct
+| }
+  ^ punct

@@ -2,12 +2,14 @@
   ^^^^^^^^^ section
 | #let x = 10pt
   ^^^^ kwd
+       ^ var
          ^ oper
            ^^^^ num
 | #set text(size: 12pt)
   ^^^^ kwd
        ^^^^ func
            ^ punct
+            ^^^^ prop
                 ^ punct
                   ^^^^ num
                       ^ punct

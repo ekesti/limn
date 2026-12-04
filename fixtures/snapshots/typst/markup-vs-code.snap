@@ -1,22 +1,28 @@
 | This is a set of rules for true or false and not none in context.
 | #let x = true
   ^^^^ kwd
+       ^ var
          ^ oper
            ^^^^ const
 | #if x [not a keyword]
   ^^^ kwd
+      ^ var
         ^ punct
                       ^ punct
 | #text(fill: red)[for in true]
   ^^^^^ func
        ^ punct
+        ^^^^ prop
             ^ punct
+              ^^^ var
                  ^ punct
 | #{ let a = 1; a }
   ^ kwd
    ^ punct
      ^^^ kwd
+         ^ var
            ^ oper
              ^ num
               ^ punct
+                ^ var
                   ^ punct

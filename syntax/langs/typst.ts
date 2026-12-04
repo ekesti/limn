@@ -62,6 +62,7 @@ export default defineLang(
     const code = g.mode("code");
     const stmtCode = g.mode("stmtCode");
     const math = g.mode("math");
+    const afterDot = g.afterDot({ cont: cs.hyphenIdent });
 
     const shared = (topLevel: boolean) =>
       [
@@ -117,12 +118,16 @@ export default defineLang(
         prevNot: cs.hyphenIdent,
         table: typstTable,
         callParen: true,
+        checks: [{ when: "onFallback", match: ":", emit: "prop", noSpace: true }],
+        fallback: "var",
       }),
       number({
         prevNot: cs.hyphenIdent,
         suffix: p.choice("pt", "mm", "cm", "in", "em", "fr", "deg", "rad", "%"),
       }),
-      lit([".", ",", ":"], "punct"),
+      lit("..", "punct"),
+      lit(".", "punct", { trans: g.push(afterDot) }),
+      lit([",", ":"], "punct"),
       lit(["+", "-", "*", "/", "=", "<", ">", "!", "&", "|"], "oper"),
     ] as const;
 

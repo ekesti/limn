@@ -7,6 +7,7 @@
                                           ^ kwd
 | #let s = "real \"str\""
   ^^^^ kwd
+       ^ var
          ^ oper
            ^^^^^^ str
                  ^^ esc
