@@ -81,43 +81,73 @@ export function rangeMaskFromPredicate(pred: (b: number) => boolean): RangeMask 
   return out;
 }
 
-export function rangeMaskFromSet(bytes: Iterable<number>): RangeMask {
-  const arr = new Uint8Array(256);
-  for (const b of bytes) arr[b & 0xff] = 1;
-  return rangeMaskFromPredicate((b) => arr[b] !== 0);
+/** Flat 256-byte membership table (0 or 1 per byte value). */
+export type ByteMask = Uint8Array;
+
+export function unionByteMask(dst: ByteMask, src: ByteMask): void {
+  for (let i = 0; i < 256; i++) {
+    if (src[i]) dst[i] = 1;
+  }
+}
+
+export function rangeMaskFromMask(bits: ByteMask): RangeMask {
+  return rangeMaskFromPredicate((b) => bits[b] !== 0);
 }
 
 export function rangeMaskFromBytes(s: string): RangeMask {
   const arr = new Uint8Array(256);
   for (let i = 0; i < s.length; i++) arr[s.charCodeAt(i) & 0xff] = 1;
-  return rangeMaskFromPredicate((b) => arr[b] !== 0);
+  return rangeMaskFromMask(arr);
 }
 
-export function bytesFromRangeMask(mask: RangeMask): Set<number> {
-  const out = new Set<number>();
+export function byteMaskFromRangeMask(mask: RangeMask): ByteMask {
+  const out = new Uint8Array(256);
   for (let i = 0; i + 1 < mask.length; i += 2) {
     const lo = mask.charCodeAt(i) & 0xff;
     const hi = mask.charCodeAt(i + 1) & 0xff;
-    for (let b = lo; b <= hi; b++) out.add(b);
+    out.fill(1, lo, hi + 1);
   }
   return out;
 }
 
+export function rangeMaskHas(mask: RangeMask, byte: number): boolean {
+  const b = byte & 0xff;
+  for (let i = 0; i + 1 < mask.length; i += 2) {
+    const lo = mask.charCodeAt(i) & 0xff;
+    const hi = mask.charCodeAt(i + 1) & 0xff;
+    if (b < lo) return false;
+    if (b <= hi) return true;
+  }
+  return false;
+}
+
+export function forEachRangeMaskByte(mask: RangeMask, fn: (byte: number) => void): void {
+  for (let i = 0; i + 1 < mask.length; i += 2) {
+    const lo = mask.charCodeAt(i) & 0xff;
+    const hi = mask.charCodeAt(i + 1) & 0xff;
+    for (let b = lo; b <= hi; b++) fn(b);
+  }
+}
+
 export function invertRangeMask(mask: RangeMask): RangeMask {
-  const s = bytesFromRangeMask(mask);
-  return rangeMaskFromPredicate((b) => !s.has(b));
+  const bits = byteMaskFromRangeMask(mask);
+  return rangeMaskFromPredicate((b) => bits[b] === 0);
 }
 
 export function unionRangeMask(a: RangeMask, b: RangeMask): RangeMask {
-  const sa = bytesFromRangeMask(a);
-  for (const x of bytesFromRangeMask(b)) sa.add(x);
-  return rangeMaskFromSet(sa);
+  const bits = byteMaskFromRangeMask(a);
+  for (let i = 0; i + 1 < b.length; i += 2) {
+    bits.fill(1, b.charCodeAt(i) & 0xff, (b.charCodeAt(i + 1) & 0xff) + 1);
+  }
+  return rangeMaskFromMask(bits);
 }
 
 export function subtractRangeMask(a: RangeMask, b: RangeMask): RangeMask {
-  const sa = bytesFromRangeMask(a);
-  for (const x of bytesFromRangeMask(b)) sa.delete(x);
-  return rangeMaskFromSet(sa);
+  const bits = byteMaskFromRangeMask(a);
+  for (let i = 0; i + 1 < b.length; i += 2) {
+    bits.fill(0, b.charCodeAt(i) & 0xff, (b.charCodeAt(i + 1) & 0xff) + 1);
+  }
+  return rangeMaskFromMask(bits);
 }
 
 export type TransSpec =

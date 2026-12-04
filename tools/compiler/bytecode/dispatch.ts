@@ -1,12 +1,15 @@
 import {
-  bytesFromRangeMask,
+  type ByteMask,
+  byteMaskFromRangeMask,
+  forEachRangeMaskByte,
   type NumSuffixDef,
   type PatNode,
   type RangeMask,
-  rangeMaskFromSet,
+  rangeMaskFromMask,
   type RuleDef,
   TOKEN_KIND_ID,
   type TransSpec,
+  unionByteMask,
   VMOp,
   VMTransOp,
 } from "../ir.ts";
@@ -125,9 +128,7 @@ export function registerRuleCands(
       }
       break;
     case VMOp.Word:
-      for (const b of bytesFromRangeMask(r.startMask)) {
-        addCand(cands, rules, b, rIdx);
-      }
+      forEachRangeMaskByte(r.startMask, (b) => addCand(cands, rules, b, rIdx));
       break;
     case VMOp.Number:
       if (r.dotLeading) {
@@ -161,9 +162,7 @@ export function registerRuleCands(
       }
       break;
     case VMOp.Pat:
-      for (const b of bytesFromRangeMask(r.firstMask)) {
-        addCand(cands, rules, b, rIdx);
-      }
+      forEachRangeMaskByte(r.firstMask, (b) => addCand(cands, rules, b, rIdx));
       break;
   }
 }
@@ -194,7 +193,20 @@ function flattenSeq(node: PatNode, out: PatNode[]): void {
   }
 }
 
-function patSecondBytes(node: PatNode, b: number): Set<number> | null {
+function singleByteMask(b: number): ByteMask {
+  const m = new Uint8Array(256);
+  m[b & 0xff] = 1;
+  return m;
+}
+
+function hasAnyByte(m: ByteMask): boolean {
+  for (let i = 0; i < 256; i++) {
+    if (m[i]) return true;
+  }
+  return false;
+}
+
+function patSecondBytes(node: PatNode, b: number): ByteMask | null {
   if (node.p === "token" || node.p === "embedBody") {
     return patSecondBytes(node.body, b);
   }
@@ -204,55 +216,55 @@ function patSecondBytes(node: PatNode, b: number): Set<number> | null {
     if (items.length === 0) return null;
     const first = items[0]!;
     if (first.p === "lit" && !first.fold && first.s.length > 0) {
-      if ((first.s.charCodeAt(0) & 0xff) !== b) return new Set();
-      if (first.s.length >= 2) return new Set([first.s.charCodeAt(1) & 0xff]);
+      if ((first.s.charCodeAt(0) & 0xff) !== b) return new Uint8Array(256);
+      if (first.s.length >= 2) return singleByteMask(first.s.charCodeAt(1));
       const second = items[1];
       if (!second) return null;
       if (second.p === "lit" && !second.fold && second.s.length > 0) {
-        return new Set([second.s.charCodeAt(0) & 0xff]);
+        return singleByteMask(second.s.charCodeAt(0));
       }
       if (second.p === "span" && (second.min ?? 0) >= 1) {
-        return bytesFromRangeMask(second.mask);
+        return byteMaskFromRangeMask(second.mask);
       }
       if (second.p === "cls") {
-        return bytesFromRangeMask(second.mask);
+        return byteMaskFromRangeMask(second.mask);
       }
       return null;
     }
     if (first.p === "choice") {
-      const out = new Set<number>();
+      const out = new Uint8Array(256);
       for (const alt of first.alts) {
         const sub = patSecondBytes(
           { p: "seq", items: [alt, ...items.slice(1)] },
           b,
         );
         if (sub === null) return null;
-        for (const x of sub) out.add(x);
+        unionByteMask(out, sub);
       }
       return out;
     }
     return null;
   }
   if (node.p === "choice") {
-    const out = new Set<number>();
+    const out = new Uint8Array(256);
     for (const alt of node.alts) {
       const sub = patSecondBytes(alt, b);
       if (sub === null) return null;
-      for (const x of sub) out.add(x);
+      unionByteMask(out, sub);
     }
     return out;
   }
   return null;
 }
 
-function ruleSecondBytes(r: RuleDef, b: number): Set<number> | null {
+function ruleSecondBytes(r: RuleDef, b: number): ByteMask | null {
   if (r.atLineStart || r.prevMask) return null;
-  const out = new Set<number>();
+  const out = new Uint8Array(256);
   const addSecondByte = (c: number, fold: boolean): void => {
-    out.add(c);
+    out[c & 0xff] = 1;
     if (fold) {
-      if (c >= 65 && c <= 90) out.add(c + 32);
-      else if (c >= 97 && c <= 122) out.add(c - 32);
+      if (c >= 65 && c <= 90) out[c + 32] = 1;
+      else if (c >= 97 && c <= 122) out[c - 32] = 1;
     }
   };
   const sameByte = (a: number, c: number, fold: boolean): boolean => {
@@ -268,16 +280,18 @@ function ruleSecondBytes(r: RuleDef, b: number): Set<number> | null {
       if (s.length >= 2) {
         addSecondByte(s.charCodeAt(1) & 0xff, fold);
       } else if (r.nextMask) {
-        for (const nb of bytesFromRangeMask(r.nextMask)) out.add(nb);
+        forEachRangeMaskByte(r.nextMask, (nb) => {
+          out[nb] = 1;
+        });
       } else {
         return null;
       }
     }
-    return out.size > 0 ? out : null;
+    return hasAnyByte(out) ? out : null;
   }
   if (r.op === VMOp.Number) {
     if (r.dotLeading && b === 46) {
-      for (let d = 48; d <= 57; d++) out.add(d);
+      out.fill(1, 48, 58);
       return out;
     }
     return null;
@@ -294,7 +308,7 @@ function ruleSecondBytes(r: RuleDef, b: number): Set<number> | null {
     if (r.prefix.length >= 2) {
       addSecondByte(r.prefix.charCodeAt(1) & 0xff, fold);
     } else {
-      out.add(r.quoteByte);
+      out[r.quoteByte & 0xff] = 1;
     }
     return out;
   }
@@ -303,19 +317,19 @@ function ruleSecondBytes(r: RuleDef, b: number): Set<number> | null {
       if (!r.open || r.open.length < 2 || (r.open.charCodeAt(0) & 0xff) !== b) {
         return null;
       }
-      out.add(r.open.charCodeAt(1) & 0xff);
+      out[r.open.charCodeAt(1) & 0xff] = 1;
       return out;
     }
     for (const s of r.lits ?? []) {
       if (s.length === 0 || (s.charCodeAt(0) & 0xff) !== b) continue;
       if (s.length < 2) return null;
-      out.add(s.charCodeAt(1) & 0xff);
+      out[s.charCodeAt(1) & 0xff] = 1;
     }
-    return out.size > 0 ? out : null;
+    return hasAnyByte(out) ? out : null;
   }
   if (r.op === VMOp.Pat) {
     const sub = patSecondBytes(r.node, b);
-    return sub && sub.size > 0 ? sub : null;
+    return sub && hasAnyByte(sub) ? sub : null;
   }
   return null;
 }
@@ -325,7 +339,7 @@ export function collectIdentGuard(
   cs: readonly number[],
   rules: readonly RuleDef[],
   fastIdentIdx: number,
-  guardBytes: Set<number>,
+  guardBytes: ByteMask,
 ): boolean {
   if (
     fastIdentIdx < 0 ||
@@ -334,13 +348,13 @@ export function collectIdentGuard(
   ) {
     return false;
   }
-  const local = new Set<number>();
+  const local = new Uint8Array(256);
   for (let i = 0; i < cs.length - 1; i++) {
     const sub = ruleSecondBytes(rules[cs[i]!]!, b);
     if (sub === null) return false;
-    for (const x of sub) local.add(x);
+    unionByteMask(local, sub);
   }
-  for (const x of local) guardBytes.add(x);
+  unionByteMask(guardBytes, local);
   return true;
 }
 
@@ -370,14 +384,14 @@ export function collectLitGuard(
   ) {
     return null;
   }
-  const local = new Set<number>();
+  const local = new Uint8Array(256);
   for (let i = 0; i < cs.length - 1; i++) {
     const sub = ruleSecondBytes(rules[cs[i]!]!, b);
     if (sub === null) return null;
-    for (const x of sub) local.add(x);
+    unionByteMask(local, sub);
   }
   return {
-    mask: rangeMaskFromSet(local),
+    mask: rangeMaskFromMask(local),
     emit: TOKEN_KIND_ID[last.emit ?? "plain"],
     transSpec: last.trans,
   };

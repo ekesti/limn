@@ -6,7 +6,7 @@ import {
   type NumSuffixDef,
   type PatNode,
   type RangeMask,
-  rangeMaskFromSet,
+  rangeMaskFromMask,
   type RuleDef,
   TOKEN_KIND_ID,
   VMAct,
@@ -445,7 +445,7 @@ function prepareLang(
       return idx;
     };
 
-    const guardBytes = new Set<number>();
+    const guardBytes = new Uint8Array(256);
     const guardEntries: Array<readonly [number, number]> = [];
     const litGuards: LitGuardSlot[] = [];
     const directRules = new Map<number, number>();
@@ -573,7 +573,7 @@ function prepareLang(
 
     let identGuardMask: RangeMask | undefined;
     if (guardEntries.length > 0) {
-      identGuardMask = rangeMaskFromSet(guardBytes);
+      identGuardMask = rangeMaskFromMask(guardBytes);
     }
 
     compiledModes.push({

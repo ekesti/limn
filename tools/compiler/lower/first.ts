@@ -1,65 +1,42 @@
 import {
-  bytesFromRangeMask,
+  type ByteMask,
+  byteMaskFromRangeMask,
   type PatNode,
   type RangeMask,
-  rangeMaskFromPredicate,
+  rangeMaskFromMask,
+  unionByteMask,
 } from "../ir.ts";
 
-/** Mutable 256-byte membership table used during FIRST-byte static analysis. */
-type ByteSet = Uint8Array;
-
-function emptySet(): ByteSet {
-  return new Uint8Array(256);
+function fullByteMask(): ByteMask {
+  return new Uint8Array(256).fill(1);
 }
 
-function fullSet(): ByteSet {
-  const s = new Uint8Array(256);
-  s.fill(1);
-  return s;
-}
-
-function setFromMask(mask: RangeMask): ByteSet {
-  const s = new Uint8Array(256);
-  for (const b of bytesFromRangeMask(mask)) s[b] = 1;
-  return s;
-}
-
-function maskFromSet(s: ByteSet): RangeMask {
-  return rangeMaskFromPredicate((b) => s[b] !== 0);
-}
-
-function unionInto(dst: ByteSet, src: ByteSet): void {
-  for (let b = 0; b < 256; b++) {
-    if (src[b]) dst[b] = 1;
-  }
-}
-
-function unionIntersectInto(dst: ByteSet, src: ByteSet, allowed: ByteSet): void {
+function unionIntersectInto(dst: ByteMask, src: ByteMask, allowed: ByteMask): void {
   for (let b = 0; b < 256; b++) {
     if (src[b] && allowed[b]) dst[b] = 1;
   }
 }
 
-function intersectInto(dst: ByteSet, mask: ByteSet): void {
+function intersectInto(dst: ByteMask, mask: ByteMask): void {
   for (let b = 0; b < 256; b++) {
     if (!mask[b]) dst[b] = 0;
   }
 }
 
-function subtractInto(dst: ByteSet, excluded: ByteSet): void {
+function subtractInto(dst: ByteMask, excluded: ByteMask): void {
   for (let b = 0; b < 256; b++) {
     if (excluded[b]) dst[b] = 0;
   }
 }
 
-function addFoldByte(dst: ByteSet, b: number): void {
+function addFoldByte(dst: ByteMask, b: number): void {
   dst[b & 0xff] = 1;
   if (b >= 65 && b <= 90) dst[b + 32] = 1;
   else if (b >= 97 && b <= 122) dst[b - 32] = 1;
 }
 
 export interface FirstInfo {
-  readonly bytes: ByteSet;
+  readonly bytes: ByteMask;
   readonly nullable: boolean;
 }
 
@@ -75,27 +52,27 @@ const ZERO_WIDTH_KINDS = new Set<PatNode["p"]>([
  * Returns the set of bytes for which `node` is GUARANTEED to succeed after inspecting
  * only the single current byte (used to soundly narrow `notLook(node)`).
  */
-function guaranteedSingleByteMatches(node: PatNode): ByteSet | undefined {
+function guaranteedSingleByteMatches(node: PatNode): ByteMask | undefined {
   switch (node.p) {
     case "cls":
-      return setFromMask(node.mask);
+      return byteMaskFromRangeMask(node.mask);
     case "lit": {
       if (node.s.length !== 1) return undefined;
-      const s = emptySet();
+      const s = new Uint8Array(256);
       const b = node.s.charCodeAt(0) & 0xff;
       if (node.fold) addFoldByte(s, b);
       else s[b] = 1;
       return s;
     }
     case "span":
-      return (node.min ?? 0) === 1 ? setFromMask(node.mask) : undefined;
+      return (node.min ?? 0) === 1 ? byteMaskFromRangeMask(node.mask) : undefined;
     case "choice": {
       let any = false;
-      const out = emptySet();
+      const out = new Uint8Array(256);
       for (const alt of node.alts) {
         const sub = guaranteedSingleByteMatches(alt);
         if (sub) {
-          unionInto(out, sub);
+          unionByteMask(out, sub);
           any = true;
         }
       }
@@ -122,30 +99,30 @@ function guaranteedSingleByteMatches(node: PatNode): ByteSet | undefined {
 export function analyzeFirst(node: PatNode): FirstInfo {
   switch (node.p) {
     case "lit": {
-      if (node.s.length === 0) return { bytes: emptySet(), nullable: true };
-      const bytes = emptySet();
+      if (node.s.length === 0) return { bytes: new Uint8Array(256), nullable: true };
+      const bytes = new Uint8Array(256);
       const b = node.s.charCodeAt(0) & 0xff;
       if (node.fold) addFoldByte(bytes, b);
       else bytes[b] = 1;
       return { bytes, nullable: false };
     }
     case "cls":
-      return { bytes: setFromMask(node.mask), nullable: false };
+      return { bytes: byteMaskFromRangeMask(node.mask), nullable: false };
     case "span":
       return {
-        bytes: setFromMask(node.mask),
+        bytes: byteMaskFromRangeMask(node.mask),
         nullable: (node.min ?? 0) === 0,
       };
     case "anyUtf8":
-      return { bytes: fullSet(), nullable: false };
+      return { bytes: fullByteMask(), nullable: false };
     case "stdNum": {
-      const bytes = emptySet();
+      const bytes = new Uint8Array(256);
       for (let b = 48; b <= 57; b++) bytes[b] = 1;
       bytes[46] = 1; // '.'
       return { bytes, nullable: false };
     }
     case "scanEscape": {
-      const bytes = emptySet();
+      const bytes = new Uint8Array(256);
       bytes[92] = 1; // '\\'
       return { bytes, nullable: false };
     }
@@ -155,7 +132,7 @@ export function analyzeFirst(node: PatNode): FirstInfo {
     case "scanDelimClose":
     case "scanLineClose":
     case "scanIndentBlock":
-      return { bytes: fullSet(), nullable: true };
+      return { bytes: fullByteMask(), nullable: true };
     case "assert":
     case "mark":
     case "emit":
@@ -163,7 +140,7 @@ export function analyzeFirst(node: PatNode): FirstInfo {
     case "embed":
     case "setLimit":
     case "look":
-      return { bytes: emptySet(), nullable: true };
+      return { bytes: new Uint8Array(256), nullable: true };
     case "token":
     case "embedBody":
       return analyzeFirst(node.body);
@@ -179,18 +156,18 @@ export function analyzeFirst(node: PatNode): FirstInfo {
       };
     }
     case "choice": {
-      const bytes = emptySet();
+      const bytes = new Uint8Array(256);
       let nullable = false;
       for (const alt of node.alts) {
         const f = analyzeFirst(alt);
-        unionInto(bytes, f.bytes);
+        unionByteMask(bytes, f.bytes);
         if (f.nullable) nullable = true;
       }
       return { bytes, nullable };
     }
     case "seq": {
-      const allowed = fullSet();
-      const out = emptySet();
+      const allowed = fullByteMask();
+      const out = new Uint8Array(256);
       let nullable = true;
       for (const item of node.items) {
         if (!nullable) break;
@@ -216,5 +193,5 @@ export function analyzeFirst(node: PatNode): FirstInfo {
 /** Infers the canonical `RangeMask` of trigger bytes that can start a match of `node`. */
 export function inferFirstMask(node: PatNode): RangeMask {
   const f = analyzeFirst(node);
-  return maskFromSet(f.bytes);
+  return rangeMaskFromMask(f.bytes);
 }

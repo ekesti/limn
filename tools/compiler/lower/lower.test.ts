@@ -11,14 +11,15 @@ import { blockComment, ident, identRule, lineComment, lit, number, rule, string,
 import { skip } from "../../../syntax/dsl/skip.ts";
 import { words } from "../../../syntax/dsl/words.ts";
 import { encodeLang } from "../bytecode/encode.ts";
-import { bytesFromRangeMask, VMEscFlag, VMOp, VMQuotedEsc, VMWordCheckWhen } from "../ir.ts";
+import { forEachRangeMaskByte, rangeMaskHas, VMEscFlag, VMOp, VMQuotedEsc, VMWordCheckWhen } from "../ir.ts";
 import { inferFirstMask, lintLangs, lowerLang } from "./index.ts";
 
 function maskStr(mask: string): string {
-  return [...bytesFromRangeMask(mask)]
-    .sort((a, b) => a - b)
-    .map((b) => String.fromCharCode(b))
-    .join("");
+  let out = "";
+  forEachRangeMaskByte(mask, (b) => {
+    out += String.fromCharCode(b);
+  });
+  return out;
 }
 
 describe("CharSet algebra", () => {
@@ -30,12 +31,13 @@ describe("CharSet algebra", () => {
     expect(maskStr(signed.mask)).toBe("+-123456789");
 
     const notNl = cs.not("\n\r");
-    const s = bytesFromRangeMask(notNl.mask);
-    expect(s.size).toBe(254);
-    expect(s.has(10)).toBe(false);
-    expect(s.has(13)).toBe(false);
-    expect(s.has(65)).toBe(true);
-    expect(s.has(0xff)).toBe(true);
+    let count = 0;
+    forEachRangeMaskByte(notNl.mask, () => count++);
+    expect(count).toBe(254);
+    expect(rangeMaskHas(notNl.mask, 10)).toBe(false);
+    expect(rangeMaskHas(notNl.mask, 13)).toBe(false);
+    expect(rangeMaskHas(notNl.mask, 65)).toBe(true);
+    expect(rangeMaskHas(notNl.mask, 0xff)).toBe(true);
     expect(notNl.invert().mask).toBe(cs.of("\n\r").mask);
   });
 });
@@ -111,11 +113,10 @@ describe("FIRST-byte static analysis", () => {
       throw new Error("expected pat rules");
     }
 
-    const s0 = bytesFromRangeMask(r0.firstMask);
-    expect(s0.has(" ".charCodeAt(0))).toBe(false);
-    expect(s0.has('"'.charCodeAt(0))).toBe(false);
-    expect(s0.has("[".charCodeAt(0))).toBe(false);
-    expect(s0.has("a".charCodeAt(0))).toBe(true);
+    expect(rangeMaskHas(r0.firstMask, " ".charCodeAt(0))).toBe(false);
+    expect(rangeMaskHas(r0.firstMask, '"'.charCodeAt(0))).toBe(false);
+    expect(rangeMaskHas(r0.firstMask, "[".charCodeAt(0))).toBe(false);
+    expect(rangeMaskHas(r0.firstMask, "a".charCodeAt(0))).toBe(true);
 
     expect(maskStr(r1.firstMask)).toBe("+-/");
     expect(maskStr(r2.firstMask)).toBe("0123456789");

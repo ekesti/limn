@@ -1,7 +1,8 @@
 import {
-  bytesFromRangeMask,
   type LangSpec,
   type PatNode,
+  type RangeMask,
+  rangeMaskHas,
   type RuleDef,
   type TransSpec,
   VMOp,
@@ -249,7 +250,7 @@ export function lintLangs(specs: readonly LangSpec[]): GrammarLintIssue[] {
     for (const mode of spec.modes) {
       const seenPrefixes: PrefixMatcher[] = [];
       let seenUncondDot = -1;
-      const seenUncondIdents: Array<{ readonly ruleIdx: number; readonly start: Set<number> }> = [];
+      const seenUncondIdents: Array<{ readonly ruleIdx: number; readonly startMask: RangeMask }> = [];
 
       for (let i = 0; i < mode.rules.length; i++) {
         const rule = mode.rules[i]!;
@@ -338,7 +339,7 @@ export function lintLangs(specs: readonly LangSpec[]): GrammarLintIssue[] {
 
         if (rule.op === VMOp.Quoted && rule.prefix && rule.prefix.length > 0) {
           const b0 = rule.prefix.charCodeAt(0) & 0xff;
-          const hit = seenUncondIdents.find((id) => id.start.has(b0));
+          const hit = seenUncondIdents.find((id) => rangeMaskHas(id.startMask, b0));
           if (hit) {
             issues.push({
               lang: spec.name,
@@ -383,7 +384,7 @@ export function lintLangs(specs: readonly LangSpec[]): GrammarLintIssue[] {
           if (rule.op === VMOp.Lit && !rule.requireSpaceAfter && !rule.nextMask && rule.lits.includes(".")) {
             if (seenUncondDot < 0) seenUncondDot = i;
           } else if (rule.op === VMOp.Word && !rule.requireTableHit) {
-            seenUncondIdents.push({ ruleIdx: i, start: bytesFromRangeMask(rule.startMask) });
+            seenUncondIdents.push({ ruleIdx: i, startMask: rule.startMask });
           }
         }
       }
