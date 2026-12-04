@@ -1,5 +1,6 @@
 import { defineLang } from "../builder.ts";
 import { cs } from "../charset.ts";
+import { softDemotePattern } from "../constructs.ts";
 import { esc } from "../escape.ts";
 import { regexLiteral, sigilIdent } from "../helpers.ts";
 import { p } from "../pattern.ts";
@@ -41,44 +42,25 @@ const TS_SOFT_IDENT_KEYWORDS =
 const TS_TYPES =
   "any bigint boolean never number object string symbol unknown void";
 const JS_CONSTS = "true false null undefined NaN Infinity";
-const JS_OBJ_HARD = words({
-  kwd: "if for while switch catch with return throw typeof await yield new super import case break continue debugger this const let var try else do finally export function class void",
-  const: JS_CONSTS,
-});
 const CONST_ENUM_TABLE = words({ kwd: "enum" });
 const IMPORT_TYPE_TABLE = words({ kwd: "type" });
-const jsDivOpPat = p.seq("/", p.notLook(p.char(cs.of("/*"))));
-const jsSoftPrefixDemotePat = p.choice(
-  p.char(cs.of("=:,;)]}.?+-^%&|!>\r\n")),
-  jsDivOpPat,
-  p.atEol(),
-);
-const jsSoftIdentDemotePat = p.choice(
-  p.char(cs.of("=:,;)]}.?+-*^%&|!<>([\r\n")),
-  jsDivOpPat,
-  p.atEol(),
-);
-const jsObjSoftDemotePat = p.choice(
-  p.char(cs.of("=:,;)]}.?+-^%&|!<>(\r\n")),
-  jsDivOpPat,
-  p.atEol(),
-);
 
-const JS_TYPE_INTRO = [
-  "class",
-  "enum",
-  "extends",
-  "new",
-  "instanceof",
-];
-const TS_TYPE_INTRO = [
-  ...JS_TYPE_INTRO,
-  "implements",
-  "interface",
-  "type",
-  "as",
-  "satisfies",
-];
+const JS_COMMENTS_SPEC = {
+  blockComment: ["/*", "*/"] as const,
+  lineComment: "//",
+};
+const jsSoftPrefixDemotePat = softDemotePattern("=:,;)]}.?+-/^%&|!>\r\n", JS_COMMENTS_SPEC);
+const jsSoftIdentDemotePat = softDemotePattern("=:,;)]}.?+-*/^%&|!<>([\r\n", JS_COMMENTS_SPEC);
+const jsObjDemotePat = softDemotePattern("=:,;)]}.?+-/^%&|!<>(\r\n", JS_COMMENTS_SPEC);
+
+const JS_ESCAPES = esc.backslash("hex2", "u4", "uBrace", "oct3");
+
+const JS_CLASS_INTRO = ["class", "enum"];
+const TS_CLASS_INTRO = [...JS_CLASS_INTRO, "interface"];
+const JS_TYPE_INTRO = ["extends", "new", "instanceof"];
+const TS_TYPE_INTRO = [...JS_TYPE_INTRO, "implements", "type", "as", "satisfies"];
+const JS_COND_KWDS = ["if", "while", "for", "with", "catch"];
+const JS_BLOCK_KWDS = ["try", "else", "finally", "do"];
 const NO_REGEX_KWDS = ["this", "super", "debugger"];
 
 const JS_START = cs.identStart.union("$");
@@ -178,16 +160,93 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
         cont: JS_CONT,
         table: mainTable,
         fallback: "type",
+        prefixRules: [
+          ...comments,
+          lit("{", "punct", { trans: g.to(modeOf("objKey")) }),
+        ],
       });
+
+      // Class / interface / enum header: highlights the declared & extended type names and
+      // routes the body `{` directly to `objKey` (member body) rather than statement `expr`.
+      const classHead = g.mode("classHead");
+      const classTail = g.mode("classTail");
+      const typeAngle = g.mode("typeAngle");
+
+      classHead
+        .skipSpaces()
+        .onDefault(g.toReconsume(classTail))
+        .rules(
+          ...comments,
+          lit("{", "punct", { trans: g.to(modeOf("objKey")) }),
+          ident({
+            start: JS_START,
+            cont: JS_CONT,
+            table: mainTable,
+            fallback: "type",
+            wordTrans: [
+              { word: "extends", trans: g.stay() },
+              ...(typed ? [{ word: "implements", trans: g.stay() }] : []),
+            ],
+            trans: g.to(classTail),
+          }),
+        );
+
+      typeAngle
+        .skipSpaces()
+        .onDefault(g.popReconsume())
+        .rules(
+          ...comments,
+          lit(">", "oper", { trans: g.pop() }),
+          lit("<", "oper", { trans: g.push(typeAngle) }),
+          lit("{", "punct", { trans: g.push(modeOf("objKey")) }),
+          lit(["(", "["], "punct", { trans: g.push(modeOf("expr")) }),
+          lit([",", ".", ":", ";"], "punct"),
+          lit(["=", "&", "|", "?", "+", "-"], "oper"),
+          string('"', { escape: JS_ESCAPES }),
+          string("'", { escape: JS_ESCAPES }),
+          number({ suffix: "n" }),
+          ident({
+            start: JS_START,
+            cont: JS_CONT,
+            table: mainTable,
+            fallback: "plain",
+          }),
+        );
+
+      classTail
+        .skipSpaces()
+        .onDefault(g.popReconsume())
+        .rules(
+          ...comments,
+          lit("{", "punct", { trans: g.to(modeOf("objKey")) }),
+          lit(";", "punct", { trans: g.pop() }),
+          lit("<", "oper", { trans: g.push(typeAngle) }),
+          lit(["(", "["], "punct", { trans: g.push(modeOf("expr")) }),
+          lit(",", "punct", { trans: g.to(classHead) }),
+          lit(".", "punct"),
+          ident({
+            start: JS_START,
+            cont: JS_CONT,
+            table: mainTable,
+            wordTrans: [
+              { word: "extends", trans: g.to(classHead) },
+              ...(typed ? [{ word: "implements", trans: g.to(classHead) }] : []),
+            ],
+            fallback: "plain",
+          }),
+        );
 
       const varExpect = g.expectIdent("varExpect", {
         start: JS_START,
         cont: JS_CONT,
         table: CONST_ENUM_TABLE,
-        wordTrans: [{ word: "enum", trans: g.to(typeName) }],
+        wordTrans: [{ word: "enum", trans: g.to(classHead) }],
         checks: [{ when: "onFallback", match: jsFuncRhsPat, emit: "func" }],
         fallback: "plain",
-        prefixRules: comments,
+        prefixRules: [
+          ...comments,
+          lit("{", "punct", { trans: g.to(modeOf("objKey")) }),
+        ],
       });
 
       const funcExpect = g.expectIdent("funcExpect", {
@@ -208,13 +267,25 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
           })
         : undefined;
 
+      // Statement-block opener: after `try`, `else`, `finally`, `do`, `=>`, `if (...)`, `static`, etc.,
+      // `{` opens a statement block (`expr`), while any other token falls back cleanly.
+      const blockHead = g.mode("blockHead");
+      blockHead
+        .skipSpaces()
+        .onDefault(g.popReconsume())
+        .rules(
+          ...comments,
+          lit("{", "punct", { trans: g.to(modeOf("expr")) }),
+        );
+
       const condHead = g.mode("condHead");
       condHead
         .skipSpaces()
         .onDefault(g.popReconsume())
         .rules(
           ...comments,
-          lit("(", "punct", { trans: g.to(modeOf("expr")) }),
+          lit("(", "punct", { trans: g.push(modeOf("expr"), { returnTo: blockHead }) }),
+          lit("{", "punct", { trans: g.to(modeOf("expr")) }),
         );
 
       const switchHead = g.mode("switchHead");
@@ -232,7 +303,7 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
         multiline: true,
         exprOpener: "${",
         exprMode: modeOf("tplExpr"),
-        escape: esc.backslash("hex2", "u4", "uBrace", "oct3"),
+        escape: JS_ESCAPES,
       });
 
       const jsxModes = jsx ? addJsxModes(g, modeOf("expr"), typed, typeName) : undefined;
@@ -243,6 +314,7 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
         const valTarget = modeOf(mi.valState);
         const toExpr = optSet(cur, exprTarget);
         const toVal = optSet(cur, valTarget);
+        const isObjKey = mi.name === "objKey";
 
         const rules: SyntaxRule[] = [
           ...(mi.name === "expr"
@@ -254,7 +326,7 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
           rules.push(regexLiteral("dgimsuvy", { trans: toVal }));
         }
         rules.push(
-          lit("=>", "kwd", { trans: toExpr }),
+          lit("=>", "kwd", { trans: g.push(blockHead, { returnTo: exprTarget }) }),
           lit(["++", "--"], "oper", { trans: toVal }),
         );
 
@@ -283,18 +355,33 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
           }
         }
 
+        if (isObjKey) {
+          // `*` in object/class member position starts a generator method (`*gen() {}`) — stay in `objKey`.
+          rules.push(
+            lit("*", "oper"),
+            lit(
+              ["/", "=", "+", "-", "%", "&", "|", "^", "~", "!", "<", ">", "?"],
+              "oper",
+              { trans: toExpr },
+            ),
+          );
+        } else {
+          rules.push(
+            lit(
+              ["/", "=", "+", "-", "*", "%", "&", "|", "^", "~", "!", "<", ">", "?"],
+              "oper",
+              { trans: toExpr },
+            ),
+          );
+        }
+
         rules.push(
-          lit(
-            ["/", "=", "+", "-", "*", "%", "&", "|", "^", "~", "!", "<", ">", "?"],
-            "oper",
-            { trans: toExpr },
-          ),
-          string('"', { escape: esc.backslash("hex2", "u4", "uBrace", "oct3"), trans: toVal }),
-          string("'", { escape: esc.backslash("hex2", "u4", "uBrace", "oct3"), trans: toVal }),
+          string('"', { escape: JS_ESCAPES, trans: toVal }),
+          string("'", { escape: JS_ESCAPES, trans: toVal }),
           lit("`", "str", { trans: g.push(template, { returnTo: valTarget }) }),
           number({ suffix: "n", trans: toVal }),
           number({ dotLeading: true, trans: toVal }),
-          lit("...", "punct"),
+          lit("...", "punct", { trans: toExpr }),
           lit(".", "punct", { trans: g.push(afterDot, { returnTo: valTarget }) }),
         );
 
@@ -304,13 +391,16 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
           lit(["(", "["], "punct", {
             trans: g.push(modeOf("expr"), { returnTo: valTarget }),
           }),
+          // `{` opens a statement block (`expr`) after values/methods and an object literal (`objKey`) in expressions.
           lit("{", "punct", {
-            trans: g.push(modeOf("objKey"), {
-              returnTo:
-                mi.name === "objKey" || mi.name === "objVal"
-                  ? modeOf("objKey")
-                  : valTarget,
-            }),
+            trans:
+              mi.name === "objVal"
+                ? g.push(modeOf("expr"), { returnTo: modeOf("objKey") })
+                : !mi.isExpr
+                  ? g.push(modeOf("expr"), { returnTo: exprTarget })
+                  : isObjKey
+                    ? g.push(modeOf("expr"), { returnTo: modeOf("objKey") })
+                    : g.push(modeOf("objKey"), { returnTo: valTarget }),
           }),
         );
 
@@ -342,7 +432,8 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
           case "switchVal":
             rules.push(
               lit("}", "punct", { trans: g.pop() }),
-              lit([")", "]", ",", ";", ":"], "punct", { trans: toExpr }),
+              lit(":", "punct", { trans: g.push(blockHead, { returnTo: modeOf("switchExpr") }) }),
+              lit([")", "]", ",", ";"], "punct", { trans: toExpr }),
             );
             break;
           case "tplExpr":
@@ -354,58 +445,63 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
             break;
         }
 
+        const classIntro = typed ? TS_CLASS_INTRO : JS_CLASS_INTRO;
         const typeIntro = typed ? TS_TYPE_INTRO : JS_TYPE_INTRO;
-        const wordTrans: SyntaxWordTrans[] = [
-          { word: "switch", trans: g.push(switchHead) },
-          { word: "function", trans: g.push(funcExpect, { returnTo: valTarget }) },
-          ...(importExportExpect
-            ? ["import", "export"].map((word) => ({
+        const wordTrans: SyntaxWordTrans[] = isObjKey
+          ? [{ word: "static", trans: g.push(blockHead, { returnTo: modeOf("objKey") }) }]
+          : [
+              { word: "switch", trans: g.push(switchHead) },
+              { word: "function", trans: g.push(funcExpect, { returnTo: valTarget }) },
+              ...(importExportExpect
+                ? ["import", "export"].map((word) => ({
+                    word,
+                    trans: g.push(importExportExpect, { returnTo: exprTarget }),
+                  }))
+                : []),
+              ...JS_COND_KWDS.map((word) => ({
                 word,
-                trans: g.push(importExportExpect, { returnTo: exprTarget }),
-              }))
-            : []),
-          ...["if", "while", "for", "with"].map((word) => ({
-            word,
-            trans: g.push(condHead, { returnTo: exprTarget }),
-          })),
-          ...["const", "let", "var"].map((word) => ({
-            word,
-            trans: g.push(varExpect, { returnTo: valTarget }),
-          })),
-          ...typeIntro.map((word) => ({
-            word,
-            trans: g.push(typeName, { returnTo: valTarget }),
-          })),
-          ...NO_REGEX_KWDS.map((word) => ({ word, trans: g.to(valTarget) })),
-        ];
+                trans: g.push(condHead, { returnTo: exprTarget }),
+              })),
+              ...JS_BLOCK_KWDS.map((word) => ({
+                word,
+                trans: g.push(blockHead, { returnTo: exprTarget }),
+              })),
+              ...["const", "let", "var"].map((word) => ({
+                word,
+                trans: g.push(varExpect, { returnTo: valTarget }),
+              })),
+              ...classIntro.map((word) => ({
+                word,
+                trans: g.push(classHead, { returnTo: valTarget }),
+              })),
+              ...typeIntro.map((word) => ({
+                word,
+                trans: g.push(typeName, { returnTo: valTarget }),
+              })),
+              ...NO_REGEX_KWDS.map((word) => ({ word, trans: g.to(valTarget) })),
+            ];
 
-        const checks =
-          mi.name === "objKey"
-            ? [
-                { when: "beforeTable" as const, match: jsPropColonPat, emit: "plain" as const },
-                {
-                  when: "onTableHit" as const,
-                  match: jsObjSoftDemotePat,
-                  emit: "plain" as const,
-                  skipTable: JS_OBJ_HARD,
-                },
-                { when: "onFallback" as const, match: afterIdentPat, emit: "func" as const },
-              ]
-            : [
-                {
-                  when: "onTableHit" as const,
-                  match: jsSoftIdentDemotePat,
-                  emit: "plain" as const,
-                  skipTable: hardAndPrefixTable,
-                },
-                {
-                  when: "onTableHit" as const,
-                  match: jsSoftPrefixDemotePat,
-                  emit: "plain" as const,
-                  skipTable: hardTable,
-                },
-                { when: "onFallback" as const, match: afterIdentPat, emit: "func" as const },
-              ];
+        const checks = isObjKey
+          ? [
+              { when: "beforeTable" as const, match: jsPropColonPat, emit: "plain" as const },
+              { when: "onTableHit" as const, match: jsObjDemotePat, emit: "plain" as const },
+              { when: "onFallback" as const, match: afterIdentPat, emit: "func" as const },
+            ]
+          : [
+              {
+                when: "onTableHit" as const,
+                match: jsSoftIdentDemotePat,
+                emit: "plain" as const,
+                skipTable: hardAndPrefixTable,
+              },
+              {
+                when: "onTableHit" as const,
+                match: jsSoftPrefixDemotePat,
+                emit: "plain" as const,
+                skipTable: hardTable,
+              },
+              { when: "onFallback" as const, match: afterIdentPat, emit: "func" as const },
+            ];
 
         rules.push(
           ident({
@@ -414,7 +510,7 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
             table: mainTable,
             callParen: true,
             checks,
-            kindTrans: { kind: "kwd", trans: g.to(exprTarget) },
+            kindTrans: { kind: "kwd", trans: g.to(isObjKey ? cur : exprTarget) },
             wordTrans,
             trans: toVal,
           }),

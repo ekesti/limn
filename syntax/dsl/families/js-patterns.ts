@@ -1,4 +1,5 @@
 import { cs } from "../charset.ts";
+import { skipTrivia } from "../constructs.ts";
 import {
   blockCommentSkip,
   lineCommentSkip,
@@ -31,10 +32,12 @@ const tsAngleSkip: Pattern = p.choice(
   ),
 );
 
+const jsBlockTrivia = skipTrivia({ block: ["/*", "*/"] });
+
 // Declarative lookahead patterns (FIRST guard masks are inferred automatically).
-export const jsPropColonPat: Pattern = p.choice(
-  p.seq(":", p.notLook(":")),
-  "?:",
+export const jsPropColonPat: Pattern = p.seq(
+  jsBlockTrivia,
+  p.choice(p.seq(":", p.notLook(":")), "?:"),
 );
 
 const jsOptCallPat: Pattern = p.seq("?.", p.span(cs.ws), "(");

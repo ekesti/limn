@@ -84,6 +84,7 @@
 | type /* c */ Alias = number;
   ^^^^ kwd
        ^^^^^^^ cmnt
+               ^^^^^ type
                      ^ oper
                        ^^^^^^ type
                              ^ punct

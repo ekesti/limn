@@ -1,0 +1,207 @@
+| class Box<T extends { default?: boolean }> extends Base<T> implements I1<T>, I2 {
+  ^^^^^ kwd
+        ^^^ type
+           ^ oper
+              ^^^^^^^ kwd
+                      ^ punct
+                               ^ oper
+                                ^ punct
+                                  ^^^^^^^ type
+                                          ^ punct
+                                           ^ oper
+                                             ^^^^^^^ kwd
+                                                     ^^^^ type
+                                                         ^ oper
+                                                           ^ oper
+                                                             ^^^^^^^^^^ kwd
+                                                                        ^^ type
+                                                                          ^ oper
+                                                                            ^ oper
+                                                                             ^ punct
+                                                                               ^^ type
+                                                                                  ^ punct
+|   static {
+    ^^^^^^ kwd
+           ^ punct
+|     const x = 1;
+      ^^^^^ kwd
+              ^ oper
+                ^ num
+                 ^ punct
+|     delete(x);
+      ^^^^^^ kwd
+            ^ punct
+              ^^ punct
+|   }
+    ^ punct
+|   private delete(id: string) {
+    ^^^^^^^ kwd
+            ^^^^^^ func
+                  ^ punct
+                     ^ punct
+                       ^^^^^^ type
+                             ^ punct
+                               ^ punct
+|     delete(id);
+      ^^^^^^ kwd
+            ^ punct
+               ^^ punct
+|     return { default /* c */ : 2, ...this.meta };
+      ^^^^^^ kwd
+             ^ punct
+                       ^^^^^^^ cmnt
+                               ^ punct
+                                 ^ num
+                                  ^ punct
+                                    ^^^ punct
+                                       ^^^^ kwd
+                                           ^ punct
+                                                 ^^ punct
+|   }
+    ^ punct
+|   public readonly default: number = 0;
+    ^^^^^^ kwd
+           ^^^^^^^^ kwd
+                           ^ punct
+                             ^^^^^^ type
+                                    ^ oper
+                                      ^ num
+                                       ^ punct
+| }
+  ^ punct
+|
+| function f(x: number): { a: number; void?: boolean } {
+  ^^^^^^^^ kwd
+           ^ func
+            ^ punct
+              ^ punct
+                ^^^^^^ type
+                      ^^ punct
+                         ^ punct
+                            ^ punct
+                              ^^^^^^ type
+                                    ^ punct
+                                          ^ oper
+                                           ^ punct
+                                             ^^^^^^^ type
+                                                     ^ punct
+                                                       ^ punct
+|   switch (x) {
+    ^^^^^^ kwd
+           ^ punct
+             ^ punct
+               ^ punct
+|     case 1: {
+      ^^^^ kwd
+           ^ num
+            ^ punct
+              ^ punct
+|       const y = 2;
+        ^^^^^ kwd
+                ^ oper
+                  ^ num
+                   ^ punct
+|       delete(y);
+        ^^^^^^ kwd
+              ^ punct
+                ^^ punct
+|       break;
+        ^^^^^ kwd
+             ^ punct
+|     }
+      ^ punct
+|     default:
+      ^^^^^^^ kwd
+             ^ punct
+|       return { a: 1, delete(id: string) { delete(id); } };
+        ^^^^^^ kwd
+               ^ punct
+                  ^ punct
+                    ^ num
+                     ^ punct
+                       ^^^^^^ func
+                             ^ punct
+                                ^ punct
+                                  ^^^^^^ type
+                                        ^ punct
+                                          ^ punct
+                                            ^^^^^^ kwd
+                                                  ^ punct
+                                                     ^^ punct
+                                                        ^ punct
+                                                          ^^ punct
+|   }
+    ^ punct
+|   try {
+    ^^^ kwd
+        ^ punct
+|     const g = () => { delete(x); };
+      ^^^^^ kwd
+            ^ func
+              ^ oper
+                ^^ punct
+                   ^^ kwd
+                      ^ punct
+                        ^^^^^^ kwd
+                              ^ punct
+                                ^^ punct
+                                   ^^ punct
+|     const v = x as { default: number };
+      ^^^^^ kwd
+              ^ oper
+                  ^^ kwd
+                     ^ punct
+                              ^ punct
+                                ^^^^^^ type
+                                       ^^ punct
+|     return { a: 0 };
+      ^^^^^^ kwd
+             ^ punct
+                ^ punct
+                  ^ num
+                    ^^ punct
+|   } catch {
+    ^ punct
+      ^^^^^ kwd
+            ^ punct
+|     delete(x);
+      ^^^^^^ kwd
+            ^ punct
+              ^^ punct
+|     return { a: 0 };
+      ^^^^^^ kwd
+             ^ punct
+                ^ punct
+                  ^ num
+                    ^^ punct
+|   }
+    ^ punct
+| }
+  ^ punct
+|
+| const r1 = from /* c */ / 2;
+  ^^^^^ kwd
+           ^ oper
+                  ^^^^^^^ cmnt
+                          ^ oper
+                            ^ num
+                             ^ punct
+| const r2 = type /* c */ = 1;
+  ^^^^^ kwd
+           ^ oper
+                  ^^^^^^^ cmnt
+                          ^ oper
+                            ^ num
+                             ^ punct
+| const r3 = async /* c */ () => { delete(r1); };
+  ^^^^^ kwd
+           ^ oper
+             ^^^^^ kwd
+                   ^^^^^^^ cmnt
+                           ^^ punct
+                              ^^ kwd
+                                 ^ punct
+                                   ^^^^^^ kwd
+                                         ^ punct
+                                            ^^ punct
+                                               ^^ punct
