@@ -169,7 +169,7 @@ export default defineLang(
       mdEmph("_", 1, "type", { prevNotWord: true, nextNotWord: true }),
       rule(
         p.seq(
-          p.seq(p.opt("!"), "[", p.span(cs.not("]\n")), "]").emit("func"),
+          p.seq(p.opt("!"), "[", p.span(cs.not("]\n"), { max: 255 }), "]").emit("func"),
           p.choice(
             p.seq(
               p.lit("(").emit("punct"),
@@ -183,7 +183,7 @@ export default defineLang(
                 p.span(cs.not(")\n")).emit("str"),
               ),
             ),
-            p.seq("[", p.span(cs.not("]\n")), "]").emit("type"),
+            p.seq("[", p.span(cs.not("]\n"), { max: 255 }), "]").emit("type"),
           ),
         ),
       ),
