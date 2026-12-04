@@ -3,11 +3,11 @@ import { defineLang } from "../../../syntax/dsl/builder.ts";
 import { cs } from "../../../syntax/dsl/charset.ts";
 import { barewordRule, sigil } from "../../../syntax/dsl/helpers.ts";
 import { BALANCED_QUOTES, p, STRICT_NUM } from "../../../syntax/dsl/pattern.ts";
-import { ident, lit, rule, string } from "../../../syntax/dsl/rules.ts";
+import { blockComment, ident, lineComment, lit, number, rule, string } from "../../../syntax/dsl/rules.ts";
 import { words } from "../../../syntax/dsl/words.ts";
 import { encodeLang } from "../bytecode/encode.ts";
 import { bytesFromRangeMask, VMOp, VMQuotedEsc, VMWordCheckWhen } from "../ir.ts";
-import { inferFirstMask, lowerLang } from "./index.ts";
+import { inferFirstMask, lintLangs, lowerLang } from "./index.ts";
 
 function maskStr(mask: string): string {
   return [...bytesFromRangeMask(mask)]
@@ -354,5 +354,56 @@ describe("lowerLang + encodeLang integration", () => {
     const encoded = encodeLang(ir);
     expect(encoded.embeds).toEqual([]);
     expect(encoded.code.length).toBeGreaterThan(0);
+  });
+});
+
+describe("static grammar lints", () => {
+  test("detects comment, quote, literal, choice, dot-number, and ident-prefix shadowing", () => {
+    const bad = lowerLang(
+      defineLang({ name: "lint-bad", group: "data" }, (g) => {
+        g.mode("root").rules(
+          lineComment("#"),
+          blockComment("#=", "=#"),
+          string('"', { escape: "backslash" }),
+          string('"', { triple: true, escape: "backslash" }),
+          lit(["=", "=="], "oper"),
+          rule(p.choice(":", ":=").emit("oper")),
+          lit(".", "punct"),
+          number({ dotLeading: true }),
+          ident(),
+          string('"', { prefix: "f", escape: "backslash" }),
+        );
+        g.mode("orphan").rules(lit("x", "kwd"));
+      }),
+    );
+
+    const msgs = lintLangs([bad]).map((it) => it.message);
+    expect(msgs.some((m) => m.includes('"#="'))).toBe(true);
+    expect(msgs.some((m) => m.includes(JSON.stringify('"""')))).toBe(true);
+    expect(msgs.some((m) => m.includes('"=="'))).toBe(true);
+    expect(msgs.some((m) => m.includes('":="'))).toBe(true);
+    expect(msgs.some((m) => m.includes("dot-leading number"))).toBe(true);
+    expect(msgs.some((m) => m.includes('prefixed string "f"'))).toBe(true);
+    expect(msgs.some((m) => m.includes('unreachable mode "orphan"'))).toBe(true);
+  });
+
+  test("allows longer-before-shorter ordering and shared fallback tables", () => {
+    const ok = lowerLang(
+      defineLang({ name: "lint-ok", group: "data" }, (g) => {
+        g.mode("root").rules(
+          blockComment("#=", "=#"),
+          lineComment("#"),
+          string('"', { triple: true, escape: "backslash" }),
+          string('"', { prefix: "f", escape: "backslash" }),
+          string('"', { escape: "backslash" }),
+          number({ dotLeading: true }),
+          lit(["==", "="], "oper"),
+          lit([".", "#", ";"], "punct"),
+          ident(),
+        );
+      }),
+    );
+
+    expect(lintLangs([ok])).toEqual([]);
   });
 });

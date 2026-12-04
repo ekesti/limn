@@ -3,6 +3,7 @@ import { DETECT_LANGS } from "./detect.ts";
 import { ALL_LANGS, VM_LANGS } from "./grammars.ts";
 import { THEMES, TOKEN_KEYS } from "../../themes/index.ts";
 import { encodeAllLangs, type EncodedLang } from "./bytecode/encode.ts";
+import { assertValidLangs } from "./lower/index.ts";
 import { assertHex, assertUnique, type GeneratedFile } from "./emit/common.ts";
 import { generateGo } from "./emit/go.ts";
 import { generateRust } from "./emit/rust.ts";
@@ -66,6 +67,7 @@ async function main(): Promise<void> {
   });
 
   checkSpecs();
+  assertValidLangs(VM_LANGS);
 
   const bundle = encodeAllLangs(VM_LANGS);
   checkRustFeatureDeps(bundle.langs);
