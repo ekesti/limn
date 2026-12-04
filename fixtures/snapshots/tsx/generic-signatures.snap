@@ -1,0 +1,71 @@
+| interface Fn {
+  ^^^^^^^^^ kwd
+            ^^ type
+               ^ punct
+|   <T>(value: T): T;
+    ^ oper
+      ^ oper
+       ^ punct
+             ^ punct
+                ^^ punct
+                    ^ punct
+|   name: string;
+        ^ punct
+          ^^^^^^ type
+                ^ punct
+| }
+  ^ punct
+| type Callable = {
+  ^^^^ kwd
+       ^^^^^^^^ type
+                ^ oper
+                  ^ punct
+|   <T>(x: T): T;
+    ^ oper
+      ^ oper
+       ^ punct
+         ^ punct
+            ^^ punct
+                ^ punct
+|   fn: <T>(x: T) => T;
+      ^ punct
+        ^ punct
+         ^ type
+          ^ oper
+           ^ punct
+             ^ punct
+                ^ punct
+                  ^^ kwd
+                      ^ punct
+| };
+  ^^ punct
+| type Mapper = <T>(value: T) => T;
+  ^^^^ kwd
+       ^^^^^^ type
+              ^ oper
+                ^ punct
+                 ^ type
+                  ^ oper
+                   ^ punct
+                         ^ punct
+                            ^ punct
+                              ^^ kwd
+                                  ^ punct
+| const x = 1;
+  ^^^^^ kwd
+          ^ oper
+            ^ num
+             ^ punct
+| const el = { a: <Foo />, b: <><Bar /></> };
+  ^^^^^ kwd
+           ^ oper
+             ^ punct
+                ^ punct
+                  ^ punct
+                   ^^^ type
+                       ^^^ punct
+                            ^ punct
+                              ^^^ punct
+                                 ^^^ type
+                                     ^^^^^ punct
+                                           ^^ punct

@@ -2,13 +2,15 @@ import { esc } from "../escape.ts";
 import type { GrammarBuilder } from "../builder.ts";
 import { cs } from "../charset.ts";
 import { delimEmbed } from "../helpers.ts";
-import { jsExprSkip } from "./js-patterns.ts";
+import { jsExprSkip, jsParenArrowPat } from "./js-patterns.ts";
+import { p } from "../pattern.ts";
 import {
   blockComment,
   ident,
   lineComment,
   lit,
   type ModeRef,
+  rule,
   string,
   type SyntaxRule,
   type Trans,
@@ -88,6 +90,18 @@ export function addJsxModes(
     lineComment("//"),
     blockComment("/*", "*/"),
     lit("/>", "punct", { trans: g.pop() }),
+    ...(typed
+      ? [
+          // Rescue TSX generic function types (`<T>(x: T) => T`) from entering jsxBody.
+          rule(
+            p.seq(
+              p.lit(">").emit("oper"),
+              p.look(p.limit(256, p.seq(p.span(cs.ws), jsParenArrowPat))),
+            ),
+            { trans: g.pop() },
+          ),
+        ]
+      : []),
     lit(">", "punct", { trans: g.to(jsxBody) }),
     ...(typed
       ? [

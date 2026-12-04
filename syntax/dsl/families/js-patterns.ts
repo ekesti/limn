@@ -63,7 +63,7 @@ const jsArrowTail: Pattern = p.choice(
   p.seq(":", p.repeat(jsRetTypeAtom), "=>"),
 );
 
-const jsParenArrowPat: Pattern = p.seq(
+export const jsParenArrowPat: Pattern = p.seq(
   "(",
   p.balanced("(", ")", {
     skip: jsBalancedSkip,

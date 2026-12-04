@@ -301,7 +301,7 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
         );
 
         if (jsxModes) {
-          if (mi.isExpr) {
+          if (mi.isExpr && !isObjKey) {
             rules.push(
               lit("<>", "punct", {
                 trans: g.push(jsxModes.jsxBody, { returnTo: valTarget }),
@@ -315,7 +315,7 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
               trans: g.push(jsxModes.jsxCloseTag, { returnTo: valTarget }),
             }),
           );
-          if (mi.isExpr) {
+          if (mi.isExpr && !isObjKey) {
             rules.push(
               lit("<", "punct", {
                 nextIn: JSX_TAG_START,
