@@ -16,13 +16,19 @@ export default codeLang({
   },
   comments: { line: "//", block: ["(*", "*)"], nested: true },
   strings: [
-    { quote: '"', triple: true, prefix: "$", interp: "{", escLits: ["{{", "}}"] },
+    {
+      quote: '"',
+      triple: true,
+      prefix: "$",
+      interp: { open: "{", formatSpec: true },
+      escLits: ["{{", "}}"],
+    },
     {
       quote: '"',
       prefix: ["$@", "@$"],
       multiline: true,
       escape: esc.doubled,
-      interp: "{",
+      interp: { open: "{", formatSpec: true },
       escLits: ["{{", "}}"],
     },
     {
@@ -30,7 +36,7 @@ export default codeLang({
       prefix: "$",
       multiline: true,
       escape: esc.backslash("hex2", "u4", "u8"),
-      interp: "{",
+      interp: { open: "{", formatSpec: true },
       escLits: ["{{", "}}"],
     },
     { quote: '"', prefix: "@", multiline: true, escape: esc.doubled },

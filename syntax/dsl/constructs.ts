@@ -186,7 +186,8 @@ export function interpExprPair(g: GrammarBuilder, opts: InterpExprPairOpts) {
       : undefined,
     outerExtra: fmt
       ? [
-          rule(p.seq(":", p.notLook(p.char(cs.of("=:")))).emit("punct"), {
+          lit("::", "punct"),
+          rule(p.seq(":", p.notLook("=")).emit("punct"), {
             trans: g.to(fmt),
           }),
         ]

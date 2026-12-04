@@ -474,13 +474,28 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
           fallback: "plain",
         }),
         number({ suffix: spec.numberSuffix }),
-        lit(CODE_PUNCT, "punct"),
-        lit(CODE_OPER, "oper"),
       );
 
-      const rootRules: readonly SyntaxRule[] = [...headRules, ...lineCommentRules, ...tailRules];
+      const punctOperRules: readonly SyntaxRule[] = [
+        lit(CODE_PUNCT, "punct"),
+        lit(CODE_OPER, "oper"),
+      ];
+      const rootRules: readonly SyntaxRule[] = [
+        ...headRules,
+        ...lineCommentRules,
+        ...tailRules,
+        ...punctOperRules,
+      ];
       root.skipSpaces().rules(...rootRules);
-      interpPair?.wire(interpNoLineComments ? [...headRules, ...tailRules] : rootRules);
+      if (interpPair) {
+        const exprBody: readonly SyntaxRule[] = [
+          ...headRules,
+          ...(interpNoLineComments ? [] : lineCommentRules),
+          ...tailRules,
+        ];
+        interpPair.outer.rules(...exprBody, ...interpPair.outerPrefix, ...punctOperRules);
+        interpPair.nested.rules(...exprBody, ...interpPair.nestedPrefix, ...punctOperRules);
+      }
 
       for (const { mode, prefix } of deferred) {
         mode.rules(...prefix, ...rootRules);
