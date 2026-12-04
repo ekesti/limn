@@ -1,5 +1,6 @@
 import { defineLang, type GrammarBuilder, type ModeBuilder } from "../builder.ts";
 import { type CharSet, cs } from "../charset.ts";
+import { type CodeContext, interpExprPair, softDemotePattern } from "../constructs.ts";
 import { esc, type EscapeSpec } from "../escape.ts";
 import { sigilIdent } from "../helpers.ts";
 import {
@@ -57,15 +58,6 @@ export interface CodeStringSpec {
     | ((g: GrammarBuilder, ctx: { readonly interpExpr?: ModeRef }) => readonly SyntaxRule[]);
 }
 
-export interface CodeContext {
-  readonly root: ModeRef;
-  readonly afterDot?: ModeRef;
-  readonly interpExpr?: ModeRef;
-  readonly start: CharSet;
-  readonly cont: CharSet;
-  readonly inheritRoot: (mode: ModeBuilder, prefix: readonly SyntaxRule[]) => void;
-}
-
 export interface CodeLangInput extends SyntaxLangMeta {
   readonly words: {
     readonly keywords?: string;
@@ -92,8 +84,6 @@ export interface CodeLangInput extends SyntaxLangMeta {
     readonly line?: string | readonly string[];
     readonly block?: readonly [string, string];
     readonly nested?: boolean;
-    /** Block delimiters only match when alone on their line (MATLAB `%{` / `%}`). */
-    readonly blockLineOnly?: boolean;
   };
   readonly strings?: readonly CodeStringSpec[];
   readonly numberSuffix?: PatInput;
@@ -104,117 +94,6 @@ export interface CodeLangInput extends SyntaxLangMeta {
   readonly rules?:
     | readonly SyntaxRule[]
     | ((g: GrammarBuilder, ctx: CodeContext) => readonly SyntaxRule[]);
-}
-
-export interface CPreprocOpts {
-  /** Directives whose remaining text on the line is free message text (default: `["error", "warning"]`). */
-  readonly textDirectives?: readonly string[];
-  /** `#pragma <name>` subdirectives whose remaining text on the line is free text (default: `["mark"]`). */
-  readonly textPragmas?: readonly string[];
-  /** Whether trailing `\` continues preprocessor directives onto the next line (default: `true`). */
-  readonly lineContinuation?: boolean;
-}
-
-export function cPreproc(
-  g: GrammarBuilder,
-  ctx: CodeContext,
-  opts?: CPreprocOpts,
-): readonly SyntaxRule[] {
-  const textDirectives = opts?.textDirectives ?? ["error", "warning"];
-  const textPragmas = opts?.textPragmas ?? ["mark"];
-  const lineContinuation = opts?.lineContinuation ?? true;
-
-  const ppLine = g.mode("ppLine").skipSpaces().onNewline(g.to(ctx.root));
-  const ppInclude = g
-    .mode("ppInclude")
-    .skipSpaces()
-    .onNewline(g.to(ctx.root))
-    .onDefault(g.popReconsume());
-  ppInclude.rules(
-    rule(p.seq("<", p.span(cs.not(">\n")), ">").emit("str"), {
-      trans: g.to(ppLine),
-    }),
-  );
-  ctx.inheritRoot(ppLine, lineContinuation ? [lit(["\\\r\n", "\\\n"], "plain")] : []);
-
-  const extraRules: SyntaxRule[] = [];
-  if (textDirectives.length > 0 || textPragmas.length > 0) {
-    const ppText = g.mode("ppText").defaultKind("plain").onNewline(g.to(ctx.root));
-    if (lineContinuation) {
-      ppText.rules(lit(["\\\r\n", "\\\n"], "plain"));
-    }
-    if (textPragmas.length > 0) {
-      extraRules.push(
-        rule(
-          p.seq(
-            p.seq("#", p.span(cs.ws), "pragma").emit("kwd"),
-            p.span(cs.ws, { min: 1 }),
-            p.choice(...textPragmas),
-            p.notLook(p.char(cs.identCont)),
-          ),
-          { atLineStart: true, trans: g.to(ppText) },
-        ),
-      );
-    }
-    if (textDirectives.length > 0) {
-      extraRules.push(
-        rule(
-          p
-            .seq("#", p.span(cs.ws), p.choice(...textDirectives), p.notLook(p.char(cs.identCont)))
-            .emit("kwd"),
-          { atLineStart: true, trans: g.to(ppText) },
-        ),
-      );
-    }
-  }
-
-  return [
-    rule(
-      p.seq("#", p.span(cs.ws), "include", p.notLook(p.char(cs.identCont))).emit("kwd"),
-      { atLineStart: true, trans: g.push(ppInclude, { returnTo: ppLine }) },
-    ),
-    ...extraRules,
-    rule(
-      p.seq("#", p.span(cs.ws), p.char(cs.identStart), p.span(cs.identCont)).emit("kwd"),
-      { atLineStart: true, trans: g.to(ppLine) },
-    ),
-    lit("#", "kwd", { atLineStart: true, trans: g.to(ppLine) }),
-  ];
-}
-
-export function bracketAttr(
-  g: GrammarBuilder,
-  ctx: CodeContext,
-  openers: readonly string[],
-): SyntaxRule {
-  const attrHead = g.mode("attrHead");
-  const attrPair = g.delimPair({
-    name: "attrBody",
-    nestedName: "attrNested",
-    open: "[",
-    close: "]",
-  });
-  attrHead
-    .skipSpaces()
-    .onDefault(g.toReconsume(attrPair.outer))
-    .rules(
-      lit("]", "punct", { trans: g.pop() }),
-      lit(["::", "\\"], "punct"),
-      rule(
-        p
-          .seq(p.char(ctx.start), p.span(ctx.cont), p.look(p.choice("::", "\\")))
-          .emit("var"),
-      ),
-      ident({
-        start: ctx.start,
-        cont: ctx.cont,
-        fallback: "var",
-        trans: g.to(attrPair.outer),
-      }),
-    );
-  ctx.inheritRoot(attrPair.outer, attrPair.outerPrefix);
-  ctx.inheritRoot(attrPair.nested, attrPair.nestedPrefix);
-  return lit(openers, "punct", { trans: g.push(attrHead) });
 }
 
 const charLitSkip = p.choice(
@@ -325,13 +204,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         ? genericCallPat(spec.words.genericCall, spec.comments)
         : undefined;
       const genericChecks: readonly SyntaxWordCheck[] | undefined = genericPat
-        ? [
-            {
-              when: "onFallback",
-              match: genericPat,
-              emit: "func",
-            },
-          ]
+        ? [{ when: "onFallback", match: genericPat, emit: "func" }]
         : undefined;
       const softChecks: readonly SyntaxWordCheck[] | undefined = hardTable
         ? (() => {
@@ -340,9 +213,11 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
             const chars = [...CODE_SOFT_DEMOTE_CHARS]
               .filter((c) => !keep.has(c) && (!keepEol || (c !== "\r" && c !== "\n")))
               .join("");
-            const match = keepEol
-              ? p.char(cs.of(chars))
-              : p.choice(p.char(cs.of(chars)), p.atEol());
+            const match = softDemotePattern(chars, {
+              keepEol,
+              blockComment: spec.comments?.block,
+              lineComment: spec.comments?.line,
+            });
             return [
               {
                 when: "onTableHit" as const,
@@ -441,37 +316,14 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
           : undefined;
 
       const parenInterp = interpOpen === "\\(" || interpOpen === "$(";
-      const interpFmt =
-        interpOpen === "{" && interpFormatSpec
-          ? g.mode("interpFmt").defaultKind("esc").onNewline(g.pop())
-          : undefined;
       const interpPair = interpOpen
-        ? g.delimPair({
-            name: "interpExpr",
-            nestedName: "interpNested",
+        ? interpExprPair(g, {
             open: parenInterp ? "(" : "{",
             close: parenInterp ? ")" : "}",
-            outerCloseKind: "kwd",
-            innerPairs: interpFmt
-              ? [
-                  ["(", ")"],
-                  ["[", "]"],
-                ]
-              : undefined,
-            outerExtra: interpFmt
-              ? [
-                  rule(p.seq(":", p.notLook(p.char(cs.of("=:")))).emit("punct"), {
-                    trans: g.to(interpFmt),
-                  }),
-                ]
-              : undefined,
+            formatSpec: interpOpen === "{" && interpFormatSpec,
           })
         : undefined;
       const interpExprMode = interpPair?.outer;
-      interpFmt?.rules(
-        lit("}", "kwd", { trans: g.pop() }),
-        lit("{", "kwd", { trans: g.push(interpExprMode!) }),
-      );
 
       const deferred: Array<{ mode: ModeBuilder; prefix: readonly SyntaxRule[] }> = [];
       const ctx: CodeContext = {
@@ -485,23 +337,23 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         },
       };
 
-      const rules: SyntaxRule[] =
+      const headRules: SyntaxRule[] =
         spec.dotLeadingNumber === false
           ? []
           : [number({ dotLeading: true, suffix: spec.numberSuffix })];
 
       if (spec.rules) {
         const extra = typeof spec.rules === "function" ? spec.rules(g, ctx) : spec.rules;
-        rules.push(...extra);
+        headRules.push(...extra);
       }
 
       if (rawIdent) {
-        rules.push(...rawValueRules());
+        headRules.push(...rawValueRules());
       }
 
       if (spec.sigils?.prefixes) {
         for (let i = 0; i < spec.sigils.prefixes.length; i++) {
-          rules.push(
+          headRules.push(
             sigilIdent(spec.sigils.prefixes[i]!, {
               cont: spec.sigils.cont ?? cs.identCont,
               emit: "var",
@@ -511,37 +363,18 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       }
 
       if (spec.comments?.block) {
-        const [open, close] = spec.comments.block;
-        if (spec.comments.blockLineOnly) {
-          const hws = cs.of(" \t\r");
-          const blockCmnt = g.mode("blockCmnt").defaultKind("cmnt");
-          blockCmnt.rules(
-            rule(p.seq("\n", p.span(hws), close, p.span(hws), p.atEol()).emit("cmnt"), {
-              trans: g.pop(),
-            }),
-            ...(spec.comments.nested
-              ? [
-                  rule(p.seq("\n", p.span(hws), open, p.span(hws), p.atEol()).emit("cmnt"), {
-                    trans: g.push(blockCmnt),
-                  }),
-                ]
-              : []),
-            lit("\n", "cmnt"),
-          );
-          rules.push(
-            rule(p.seq(open, p.span(hws), p.atEol()).emit("cmnt"), {
-              atLineStart: true,
-              trans: g.push(blockCmnt),
-            }),
-          );
-        } else {
-          rules.push(blockComment(open, close, { nested: spec.comments.nested }));
-        }
-      }
-      if (spec.comments?.line) {
-        rules.push(lineComment(spec.comments.line));
+        headRules.push(
+          blockComment(spec.comments.block[0], spec.comments.block[1], {
+            nested: spec.comments.nested,
+          }),
+        );
       }
 
+      const lineCommentRules: readonly SyntaxRule[] = spec.comments?.line
+        ? [lineComment(spec.comments.line)]
+        : [];
+
+      const tailRules: SyntaxRule[] = [];
       let interpIdx = 0;
       for (const s of spec.strings ?? []) {
         const strEsc = s.escape ?? esc.none;
@@ -572,7 +405,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
             extraRules,
           });
           if (pfx) {
-            rules.push(
+            tailRules.push(
               lit(
                 pfx.texts.map((t) => t + delim),
                 "str",
@@ -580,11 +413,11 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
               ),
             );
           } else {
-            rules.push(lit(delim, "str", { trans: g.push(strMode) }));
+            tailRules.push(lit(delim, "str", { trans: g.push(strMode) }));
           }
         } else if (pfx) {
           for (const text of pfx.texts) {
-            rules.push(
+            tailRules.push(
               string(s.quote, {
                 prefix: pfx.fold ? { text, fold: true } : text,
                 escape: strEsc,
@@ -594,7 +427,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
             );
           }
         } else {
-          rules.push(
+          tailRules.push(
             string(s.quote, {
               escape: strEsc,
               triple: s.triple,
@@ -605,7 +438,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       }
 
       if (spec.words.typeAfterArrow && typeExpect) {
-        rules.push(
+        tailRules.push(
           lit("->", "oper", {
             prevIn: spec.words.typeAfterArrow === "spaced" ? cs.ws : undefined,
             trans: g.push(typeExpect),
@@ -613,7 +446,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         );
       }
 
-      rules.push(
+      tailRules.push(
         lit(["...", ".."], "punct"),
         afterDot ? lit(".", "punct", { trans: g.push(afterDot) }) : lit(".", "punct"),
       );
@@ -630,7 +463,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
           : []),
       ];
 
-      rules.push(
+      tailRules.push(
         ident({
           start: startSet,
           cont: contSet,
@@ -645,14 +478,12 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         lit(CODE_OPER, "oper"),
       );
 
-      root.skipSpaces().rules(...rules);
-      const interpRules = interpNoLineComments
-        ? rules.filter((r) => !(r.r === "comment" && !r.block))
-        : rules;
-      interpPair?.wire(interpRules);
+      const rootRules: readonly SyntaxRule[] = [...headRules, ...lineCommentRules, ...tailRules];
+      root.skipSpaces().rules(...rootRules);
+      interpPair?.wire(interpNoLineComments ? [...headRules, ...tailRules] : rootRules);
 
       for (const { mode, prefix } of deferred) {
-        mode.rules(...prefix, ...rules);
+        mode.rules(...prefix, ...rootRules);
       }
     },
   );

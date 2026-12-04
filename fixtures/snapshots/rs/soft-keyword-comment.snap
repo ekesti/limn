@@ -1,0 +1,22 @@
+| union /* doc */ Data {
+  ^^^^^ kwd
+        ^^^^^^^^^ cmnt
+                       ^ punct
+|     x: i32,
+       ^ punct
+         ^^^ type
+            ^ punct
+| }
+  ^ punct
+| let union = 1;
+  ^^^ kwd
+            ^ oper
+              ^ num
+               ^ punct
+| let y = union /* doc */ + 2;
+  ^^^ kwd
+        ^ oper
+                ^^^^^^^^^ cmnt
+                          ^ oper
+                            ^ num
+                             ^ punct

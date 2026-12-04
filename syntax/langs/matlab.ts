@@ -1,4 +1,4 @@
-import { codeLang, cs, esc, lit, string } from "../dsl/index.ts";
+import { esc, codeLang, cs, lineBlockComment, lit, string } from "../dsl/index.ts";
 
 export default codeLang({
   name: "matlab",
@@ -14,9 +14,10 @@ export default codeLang({
     constants: "true false pi inf Inf nan NaN eps i j",
     typeAfter: "classdef",
   },
-  comments: { line: "%", block: ["%{", "%}"], nested: true, blockLineOnly: true },
+  comments: { line: "%" },
   strings: [{ quote: '"', escape: esc.doubled }],
-  rules: [
+  rules: (g) => [
+    lineBlockComment(g, "%{", "%}", { nested: true }),
     // Single-quoted char vector only when not following a value (where ' is matrix transpose).
     string("'", {
       escape: esc.doubled,

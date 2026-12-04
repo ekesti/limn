@@ -1,4 +1,4 @@
-import { codeLang, cPreproc, cs, esc, lit, p, rule } from "../dsl/index.ts";
+import { esc, codeLang, cPreproc, cs, interpExprPair, lit, p, rule } from "../dsl/index.ts";
 
 export default codeLang({
   name: "cs",
@@ -6,13 +6,13 @@ export default codeLang({
   group: "app",
   extensions: ["cs"],
   rules: (g, ctx) => {
-    const interp2 = g.delimPair({
+    const interp2 = interpExprPair(g, {
       name: "interpExpr2",
       nestedName: "interpNested2",
       open: "{",
       close: "}",
       outerClose: "}}",
-      outerCloseKind: "kwd",
+      formatSpec: true,
     });
     ctx.inheritRoot(interp2.outer, interp2.outerPrefix);
     ctx.inheritRoot(interp2.nested, interp2.nestedPrefix);
