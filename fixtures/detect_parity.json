@@ -2,19 +2,19 @@
   {
     "name": "go-tabs",
     "src": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"hi\")\n\tfor i := 0; i < 3; i++ {\n\t\t_ = i\n\t}\n}\n",
-    "hits": 32,
+    "hits": 31,
     "top": [
       {
         "lang": "go",
-        "score": 642
+        "score": 563
       },
       {
         "lang": "swift",
-        "score": 237
+        "score": 224
       },
       {
         "lang": "scala",
-        "score": 203
+        "score": 177
       }
     ]
   },
@@ -25,15 +25,15 @@
     "top": [
       {
         "lang": "json",
-        "score": 203
+        "score": 194
       },
       {
         "lang": "julia",
-        "score": 112
+        "score": 108
       },
       {
         "lang": "sql",
-        "score": 66
+        "score": 54
       }
     ]
   },
@@ -44,15 +44,15 @@
     "top": [
       {
         "lang": "json",
-        "score": 222
+        "score": 208
       },
       {
         "lang": "clojure",
-        "score": 95
+        "score": 87
       },
       {
         "lang": "js",
-        "score": 54
+        "score": 52
       }
     ]
   },
@@ -63,15 +63,15 @@
     "top": [
       {
         "lang": "md",
-        "score": 347
+        "score": 311
       },
       {
         "lang": "yaml",
-        "score": 123
+        "score": 109
       },
       {
         "lang": "http",
-        "score": 105
+        "score": 91
       }
     ]
   },
@@ -82,53 +82,53 @@
     "top": [
       {
         "lang": "diff",
-        "score": 717
+        "score": 681
       },
       {
         "lang": "fortran",
-        "score": 207
+        "score": 194
       },
       {
-        "lang": "plain",
-        "score": 83
+        "lang": "matlab",
+        "score": 155
       }
     ]
   },
   {
     "name": "toml-dot",
     "src": "[package]\nname = \"limn\"\nbuild.target = \"x86_64\"\nbuild.opt = 3\n",
-    "hits": 16,
+    "hits": 14,
     "top": [
       {
         "lang": "toml",
-        "score": 348
+        "score": 279
       },
       {
         "lang": "ini",
-        "score": 187
+        "score": 163
       },
       {
-        "lang": "groovy",
-        "score": 115
+        "lang": "rb",
+        "score": 82
       }
     ]
   },
   {
     "name": "log-ts-quad",
     "src": "2026-12-01 10:00:01 INFO 10.0.0.1 GET /ok\n2026-12-01 10:00:02 WARN 10.0.0.2 POST /x\n2026-12-01 10:00:03 ERROR 10.0.0.3 timeout\n",
-    "hits": 18,
+    "hits": 17,
     "top": [
       {
         "lang": "log",
-        "score": 600
+        "score": 456
       },
       {
         "lang": "perl",
-        "score": 72
+        "score": 63
       },
       {
         "lang": "fortran",
-        "score": 81
+        "score": 70
       }
     ]
   },
@@ -139,15 +139,15 @@
     "top": [
       {
         "lang": "tsx",
-        "score": 485
+        "score": 464
       },
       {
         "lang": "ts",
-        "score": 436
+        "score": 379
       },
       {
         "lang": "jsx",
-        "score": 382
+        "score": 356
       }
     ]
   },
@@ -158,15 +158,15 @@
     "top": [
       {
         "lang": "plain",
-        "score": 159
+        "score": 153
       },
       {
         "lang": "md",
-        "score": 99
+        "score": 83
       },
       {
-        "lang": "haskell",
-        "score": 53
+        "lang": "tex",
+        "score": 61
       }
     ]
   },
@@ -177,15 +177,15 @@
     "top": [
       {
         "lang": "c",
-        "score": 237
+        "score": 220
       },
       {
         "lang": "cpp",
-        "score": 210
+        "score": 184
       },
       {
         "lang": "glsl",
-        "score": 149
+        "score": 126
       }
     ]
   },
@@ -196,34 +196,34 @@
     "top": [
       {
         "lang": "sql",
-        "score": 307
+        "score": 281
       },
       {
         "lang": "c",
-        "score": 36
+        "score": 35
       },
       {
         "lang": "sparql",
-        "score": 76
+        "score": 70
       }
     ]
   },
   {
     "name": "rust-sigils",
     "src": "#[derive(Debug)]\npub fn run_all() -> Result<(), String> {\n    let items = vec![1, 2, 3];\n    println!(\"{:?}\", items);\n    Ok(())\n}\n",
-    "hits": 37,
+    "hits": 38,
     "top": [
       {
         "lang": "rs",
-        "score": 885
+        "score": 851
       },
       {
         "lang": "gleam",
-        "score": 405
+        "score": 380
       },
       {
         "lang": "diff",
-        "score": 258
+        "score": 227
       }
     ]
   },
@@ -234,15 +234,34 @@
     "top": [
       {
         "lang": "rs",
-        "score": 148
+        "score": 133
       },
       {
         "lang": "js",
-        "score": 134
+        "score": 124
       },
       {
         "lang": "thrift",
-        "score": 192
+        "score": 174
+      }
+    ]
+  },
+  {
+    "name": "c-union-partial",
+    "src": "union Data {\n    int a\n};\n",
+    "hits": 12,
+    "top": [
+      {
+        "lang": "c",
+        "score": 98
+      },
+      {
+        "lang": "graphql",
+        "score": 101
+      },
+      {
+        "lang": "cpp",
+        "score": 80
       }
     ]
   }

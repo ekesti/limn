@@ -40,6 +40,85 @@ SIZE_TIERS: dict[str, tuple[int, int]] = {
 }
 
 
+def _root_repo(repo: str) -> str:
+    """Collapse subpath repo IDs (e.g. gh:owner/repo/subpath) to their root repository."""
+    if not repo:
+        return ""
+    parts = repo.split("/")
+    return "/".join(parts[:2]) if len(parts) >= 2 else repo
+
+
+def _compute_root_repo_stats(
+    feat_sets: list[set[str]],
+    y: np.ndarray,
+    repos: list[str],
+    vmap: dict[str, int],
+    num_langs: int,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Compute per-language, global-feature, and per-(feature, class) distinct root-repo counts."""
+    n_f = len(vmap)
+    root_ids: dict[str, int] = {}
+    sample_rid = np.empty(len(repos), dtype=np.int32)
+    lang_roots: list[set[int]] = [set() for _ in range(num_langs)]
+    for si, rp in enumerate(repos):
+        rr = _root_repo(rp)
+        rid = root_ids.get(rr)
+        if rid is None:
+            rid = len(root_ids)
+            root_ids[rr] = rid
+        sample_rid[si] = rid
+        if rr:
+            lang_roots[int(y[si])].add(rid)
+
+    lang_root_cnt = np.array([len(s) for s in lang_roots], dtype=np.int32)
+    global_sets: list[set[int]] = [set() for _ in range(n_f)]
+    cls_sets: dict[tuple[int, int], set[int]] = {}
+    for si, fs in enumerate(feat_sets):
+        rid = int(sample_rid[si])
+        ci = int(y[si])
+        for k in fs:
+            fi = vmap.get(k)
+            if fi is None:
+                continue
+            gs = global_sets[fi]
+            if len(gs) < 6:
+                gs.add(rid)
+            key = (fi, ci)
+            cs = cls_sets.get(key)
+            if cs is None:
+                cls_sets[key] = {rid}
+            elif len(cs) < 6:
+                cs.add(rid)
+
+    global_rc = np.array([len(s) for s in global_sets], dtype=np.uint8)
+    cls_rc = np.zeros((n_f, num_langs), dtype=np.uint8)
+    for (fi, ci), s in cls_sets.items():
+        cls_rc[fi, ci] = len(s)
+    return lang_root_cnt, global_rc, cls_rc
+
+
+def _entry_repo_mults(
+    vocab: list[str],
+    global_rc: np.ndarray,
+    cls_rc: np.ndarray,
+    lang_root_cnt: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Build 2D positive/negative repo-diversity multipliers blocking single-repo positive ghosts."""
+    n_f, num_langs = cls_rc.shape
+    is_struct = np.array([k.startswith(("F:", "S:", "LP:")) for k in vocab], dtype=bool)
+    lrc = lang_root_cnt[None, :]
+    cap = np.minimum(5, np.maximum(1, lrc))
+
+    pos_mult = np.where(cls_rc >= cap, 1.0, 0.75 + 0.05 * cls_rc.astype(np.float32)).astype(np.float32)
+    pos_mult = np.where((lrc >= 2) & (lrc < 4) & (cls_rc <= 1), 0.50, pos_mult)
+    pos_mult = np.where((lrc >= 4) & (cls_rc <= 1), 0.0, pos_mult)
+    pos_mult[is_struct, :] = 1.0
+
+    neg_vec = np.where(is_struct | (global_rc >= 5), 1.0, 0.75 + 0.05 * global_rc.astype(np.float32)).astype(np.float32)
+    neg_mult = np.broadcast_to(neg_vec[:, None], (n_f, num_langs)).copy()
+    return pos_mult, neg_mult
+
+
 def build_vocab(
     feat_sets: list[set[str]],
     y: np.ndarray,
@@ -50,12 +129,12 @@ def build_vocab(
     min_df: int = 4,
     max_vocab: int = 35000,
 ) -> tuple[list[str], dict[str, int]]:
-    """Select candidate vocabulary by per-class specificity with repo-diversity filtering."""
+    """Select candidate vocabulary by per-class specificity with root-repo diversity filtering."""
     df: Counter[str] = Counter()
     feat_repos: dict[str, set[str]] = {}
     lang_repos: list[set[str]] = [set() for _ in range(num_langs)]
     for si, fs in enumerate(feat_sets):
-        repo = repos[si] if repos is not None else ""
+        repo = _root_repo(repos[si]) if repos is not None else ""
         if repo:
             lang_repos[int(y[si])].add(repo)
         for k in fs:
@@ -75,7 +154,7 @@ def build_vocab(
         if k.startswith(("F:", "S:", "LP:")):
             if c >= 3:
                 kept.append(k)
-        elif c >= min_df and (repos is None or repo_counts.get(k, 0) >= 2):
+        elif c >= min_df:
             kept.append(k)
 
     feat_idx = {k: i for i, k in enumerate(kept)}
@@ -117,7 +196,8 @@ def build_vocab(
         elif repos is None:
             scored.append((float(specificity[i]), k))
         else:
-            req = 3 if lang_repo_cnt[dom_cls[i]] >= 8 else 2
+            lrc = int(lang_repo_cnt[dom_cls[i]])
+            req = 3 if lrc >= 8 else min(2, max(1, lrc))
             if repo_counts.get(k, 0) >= req:
                 scored.append((float(specificity[i]), k))
 
@@ -224,9 +304,10 @@ def prune_weights(
     *,
     max_features: int,
     max_nnz: int,
-    repo_counts: dict[str, int] | None = None,
-) -> tuple[list[str], np.ndarray, np.ndarray, np.ndarray]:
-    """Prune using L2-normalized expected logit impact with train-only hard-class priority."""
+    pos_mult: np.ndarray | None = None,
+    neg_mult: np.ndarray | None = None,
+) -> tuple[list[str], np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Prune using L2-normalized expected logit impact with hard-class & per-class root-repo diversity."""
     n = X_l2.shape[0]
     Y_oh = sparse.csr_matrix(
         (np.ones(n, dtype=np.float32), (np.arange(n), y_tr)),
@@ -250,17 +331,8 @@ def prune_weights(
 
     impact = np.abs(W) * ((np.maximum(E_pos, num_langs * E_neg)) ** 0.35).astype(np.float32)
     impact *= diff_mult[None, :]
-    if repo_counts is not None:
-        repo_mult = np.array(
-            [
-                1.0
-                if (k.startswith(("F:", "S:", "LP:")) or repo_counts.get(k, 0) >= 5)
-                else (0.75 + 0.05 * repo_counts.get(k, 0))
-                for k in vocab
-            ],
-            dtype=np.float32,
-        )
-        impact *= repo_mult[:, None]
+    if pos_mult is not None and neg_mult is not None:
+        impact *= np.where(W > 0.0, pos_mult, neg_mult)
 
     feat_imp = np.max(impact, axis=1) + 0.15 * np.linalg.norm(impact, axis=1)
     keep = np.sort(np.argsort(-feat_imp)[:max_features])
@@ -272,10 +344,13 @@ def prune_weights(
     if int(mask.sum()) > max_nnz:
         flat = sub_imp.ravel()
         thresh = np.partition(flat, flat.size - max_nnz)[flat.size - max_nnz]
-        mask = (sub_imp >= thresh).astype(np.float32)
+        mask = ((sub_imp >= thresh) & (sub_imp > 0.0)).astype(np.float32)
     sub_W *= mask
+    if pos_mult is not None:
+        sub_W = np.where(pos_mult[keep] > 0.0, sub_W, np.minimum(sub_W, 0.0))
     nonzero_rows = np.where(mask.sum(axis=1) > 0)[0]
-    return [sub_vocab[i] for i in nonzero_rows], sub_W[nonzero_rows], mask[nonzero_rows], diff_mult
+    kept_orig = keep[nonzero_rows]
+    return [sub_vocab[i] for i in nonzero_rows], sub_W[nonzero_rows], mask[nonzero_rows], diff_mult, kept_orig
 
 
 def quantize_int8_l2(W: np.ndarray, b: np.ndarray, clip_pct: float = 99.4) -> tuple[np.ndarray, np.ndarray, float]:
@@ -327,7 +402,8 @@ def _qat_finetune(
     tab_feat_idx: int = -1,
     rigl_schedule: dict[int, float] | None = None,
     rigl_drop_mult: np.ndarray | None = None,
-    rigl_grow_mult: np.ndarray | None = None,
+    rigl_pos_mult: np.ndarray | None = None,
+    rigl_neg_mult: np.ndarray | None = None,
     seed: int = 42,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     rng = np.random.default_rng(seed)
@@ -372,6 +448,7 @@ def _qat_finetune(
     qat_scale = _calc_scale(W, mask_W)
     rigl_s = rigl_schedule or {}
     last_rigl = max(rigl_s.keys()) if rigl_s else 0
+    pos_allow = (rigl_pos_mult > 0.0) if rigl_pos_mult is not None else None
 
     for ep in range(1, epochs + 1):
         if ep % 5 == 1 and ep > 1:
@@ -429,6 +506,8 @@ def _qat_finetune(
             W -= cur_lr * (mW / (1.0 - beta1**step)) / (np.sqrt(vW / (1.0 - beta2**step)) + eps)
             b -= cur_lr * (mb / (1.0 - beta1**step)) / (np.sqrt(vb / (1.0 - beta2**step)) + eps)
             W *= mask_W
+            if pos_allow is not None:
+                W = np.where(pos_allow, W, np.minimum(W, 0.0))
             if tab_feat_idx >= 0:
                 W[tab_feat_idx] = np.clip(W[tab_feat_idx], -12.0 / qat_scale, 28.0 / qat_scale)
             ema_W = ema_decay * ema_W + (1.0 - ema_decay) * W
@@ -443,7 +522,11 @@ def _qat_finetune(
                 drop_flat = active_idx[np.argpartition(drop_scores.ravel()[active_idx], k)[:k]]
                 inactive_idx = np.flatnonzero(mask_W == 0)
                 if len(inactive_idx) >= k:
-                    grow_scores = (np.abs(gW_acc) * rigl_grow_mult) if rigl_grow_mult is not None else np.abs(gW_acc)
+                    if rigl_pos_mult is not None and rigl_neg_mult is not None:
+                        grow_mult = np.where(gW_acc < 0.0, rigl_pos_mult, rigl_neg_mult)
+                        grow_scores = np.abs(gW_acc) * grow_mult
+                    else:
+                        grow_scores = np.abs(gW_acc)
                     inact_grad = grow_scores.ravel()[inactive_idx]
                     grow_flat = inactive_idx[np.argpartition(inact_grad, len(inact_grad) - k)[len(inact_grad) - k :]]
                     for arr in (mask_W, W, ema_W, mW, vW):
@@ -612,8 +695,10 @@ def train_tiers(
     t0 = time.time()
     tr_dicts, va_dicts = _load_or_extract_features(train_rows, val_rows, workers)
     repos_tr = [r["repo"] for r in train_rows]
-    vocab, repo_counts = build_vocab(tr_dicts, y_tr, num_langs, langs=langs, repos=repos_tr, min_df=5, max_vocab=45000)
+    vocab, _ = build_vocab(tr_dicts, y_tr, num_langs, langs=langs, repos=repos_tr, min_df=5, max_vocab=45000)
     vmap = {k: i for i, k in enumerate(vocab)}
+    lang_root_cnt, global_rc, cls_rc = _compute_root_repo_stats(tr_dicts, y_tr, repos_tr, vmap, num_langs)
+    pos_mult_all, neg_mult_all = _entry_repo_mults(vocab, global_rc, cls_rc, lang_root_cnt)
     X_tr_bin = vectorize(tr_dicts, vmap)
     X_va_bin = vectorize(va_dicts, vmap)
     X_tr_l2 = row_normalize_l2(X_tr_bin)
@@ -655,9 +740,9 @@ def train_tiers(
         pnnz = int(round(base_nnz * lang_scale))
 
         ts = time.time()
-        sub_vocab, sub_W, mask_W, diff_mult = prune_weights(
+        sub_vocab, sub_W, mask_W, diff_mult, kept_orig = prune_weights(
             W_full, b_full, vocab, X_tr_l2, y_tr, num_langs,
-            max_features=pf, max_nnz=pnnz, repo_counts=repo_counts,
+            max_features=pf, max_nnz=pnnz, pos_mult=pos_mult_all, neg_mult=neg_mult_all,
         )
         sub_map = {k: i for i, k in enumerate(sub_vocab)}
         X_tr_sub_bin = vectorize(tr_dicts, sub_map)
@@ -665,17 +750,9 @@ def train_tiers(
         X_va_sub_l2 = row_normalize_l2(X_va_sub_bin)
 
         sub_pf = (np.asarray((X_tr_sub_bin != 0).sum(axis=0)).ravel().astype(np.float32) / max(1, len(y_tr)))
-        sub_repo = np.array(
-            [
-                1.0
-                if (k.startswith(("F:", "S:", "LP:")) or repo_counts.get(k, 0) >= 5)
-                else (0.75 + 0.05 * repo_counts.get(k, 0))
-                for k in sub_vocab
-            ],
-            dtype=np.float32,
-        )
         rigl_drop_mult = (sub_pf ** 0.15)[:, None].astype(np.float32)
-        rigl_grow_mult = (sub_repo[:, None] * diff_mult[None, :]).astype(np.float32)
+        rigl_pos_mult = (pos_mult_all[kept_orig] * diff_mult[None, :]).astype(np.float32)
+        rigl_neg_mult = (neg_mult_all[kept_orig] * diff_mult[None, :]).astype(np.float32)
 
         sub_W, sub_b, final_mask = _qat_finetune(
             X_tr_sub_bin, y_tr, equiv_tr, regimes_tr, X_va_sub_l2, y_va, equiv_va, regimes_va, fast_va, langs,
@@ -684,7 +761,8 @@ def train_tiers(
             tab_feat_idx=sub_map.get("F:tab_indent", -1),
             rigl_schedule={15: 0.06, 30: 0.04, 45: 0.02},
             rigl_drop_mult=rigl_drop_mult,
-            rigl_grow_mult=rigl_grow_mult,
+            rigl_pos_mult=rigl_pos_mult,
+            rigl_neg_mult=rigl_neg_mult,
         )
         Wq, bq16, scale = quantize_int8_l2(sub_W * final_mask, sub_b)
         Wq, bq16_prior, (c_bias, n_bias, s_bias, c_fl, n_fl, c_sl, n_sl) = _apply_popularity_prior(
