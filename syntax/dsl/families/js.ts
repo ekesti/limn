@@ -41,21 +41,25 @@ const TS_TYPES =
   "any bigint boolean never number object string symbol unknown void";
 const JS_CONSTS = "true false null undefined NaN Infinity";
 const JS_OBJ_HARD = words({
-  kwd: "if for while switch catch with return throw typeof await yield new super import case break continue debugger this const let var",
+  kwd: "if for while switch catch with return throw typeof await yield new super import case break continue debugger this const let var try else do finally export function class void",
   const: JS_CONSTS,
 });
 const CONST_ENUM_TABLE = words({ kwd: "enum" });
 const IMPORT_TYPE_TABLE = words({ kwd: "type" });
+const jsDivOpPat = p.seq("/", p.notLook(p.char(cs.of("/*"))));
 const jsSoftPrefixDemotePat = p.choice(
-  p.char(cs.of("=:,;)]}.?+-/^%&|!>\r\n")),
+  p.char(cs.of("=:,;)]}.?+-^%&|!>\r\n")),
+  jsDivOpPat,
   p.atEol(),
 );
 const jsSoftIdentDemotePat = p.choice(
-  p.char(cs.of("=:,;)]}.?+-*/^%&|!<>([\r\n")),
+  p.char(cs.of("=:,;)]}.?+-*^%&|!<>([\r\n")),
+  jsDivOpPat,
   p.atEol(),
 );
 const jsObjSoftDemotePat = p.choice(
-  p.char(cs.of("=:,;)]}.?+-/^%&|!<>([\r\n")),
+  p.char(cs.of("=:,;)]}.?+-^%&|!<>(\r\n")),
+  jsDivOpPat,
   p.atEol(),
 );
 
@@ -300,7 +304,12 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
             trans: g.push(modeOf("expr"), { returnTo: valTarget }),
           }),
           lit("{", "punct", {
-            trans: g.push(modeOf("objKey"), { returnTo: valTarget }),
+            trans: g.push(modeOf("objKey"), {
+              returnTo:
+                mi.name === "objKey" || mi.name === "objVal"
+                  ? modeOf("objKey")
+                  : valTarget,
+            }),
           }),
         );
 

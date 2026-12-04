@@ -1,0 +1,131 @@
+| const obj = {
+  ^^^^^ kwd
+            ^ oper
+              ^ punct
+|   async [k]() {},
+    ^^^^^ kwd
+          ^ punct
+            ^^^ punct
+                ^^^ punct
+|   get [k]() {},
+    ^^^ kwd
+        ^ punct
+          ^^^ punct
+              ^^^ punct
+|   set [k](v) {},
+    ^^^ kwd
+        ^ punct
+          ^^ punct
+             ^ punct
+               ^^^ punct
+|   void: 1,
+        ^ punct
+          ^ num
+           ^ punct
+|   delete(id) {},
+    ^^^^^^ func
+          ^ punct
+             ^ punct
+               ^^^ punct
+| };
+  ^^ punct
+| class C {
+  ^^^^^ kwd
+        ^ type
+          ^ punct
+|   static [Symbol.iterator]() {}
+    ^^^^^^ kwd
+           ^ punct
+                  ^ punct
+                           ^^^ punct
+                               ^^ punct
+|   get [k]() {}
+    ^^^ kwd
+        ^ punct
+          ^^^ punct
+              ^^ punct
+|   delete(id) {}
+    ^^^^^^ func
+          ^ punct
+             ^ punct
+               ^^ punct
+|   static /* c */ x = 1;
+    ^^^^^^ kwd
+           ^^^^^^^ cmnt
+                     ^ oper
+                       ^ num
+                        ^ punct
+|   async /* c */ run() {}
+    ^^^^^ kwd
+          ^^^^^^^ cmnt
+                  ^^^ func
+                     ^^ punct
+                        ^^ punct
+|   get /* c */ value() { return 1; }
+    ^^^ kwd
+        ^^^^^^^ cmnt
+                ^^^^^ func
+                     ^^ punct
+                        ^ punct
+                          ^^^^^^ kwd
+                                 ^ num
+                                  ^ punct
+                                    ^ punct
+| }
+  ^ punct
+| function f(ok) {
+  ^^^^^^^^ kwd
+           ^ func
+            ^ punct
+               ^ punct
+                 ^ punct
+|   if (ok) run();
+    ^^ kwd
+       ^ punct
+          ^ punct
+            ^^^ func
+               ^^^ punct
+|   else
+    ^^^^ kwd
+|     stop();
+      ^^^^ func
+          ^^^ punct
+|   try /* ok */ {
+    ^^^ kwd
+        ^^^^^^^^ cmnt
+                 ^ punct
+|     do
+      ^^ kwd
+|       step();
+        ^^^^ func
+            ^^^ punct
+|     while (ok);
+      ^^^^^ kwd
+            ^ punct
+               ^^ punct
+|   } finally
+    ^ punct
+      ^^^^^^^ kwd
+|   {
+    ^ punct
+|     void(0);
+      ^^^^ kwd
+          ^ punct
+           ^ num
+            ^^ punct
+|   }
+    ^ punct
+| }
+  ^ punct
+| const r = from / 2;
+  ^^^^^ kwd
+          ^ oper
+                 ^ oper
+                   ^ num
+                    ^ punct
+| const d = async / 2;
+  ^^^^^ kwd
+          ^ oper
+                  ^ oper
+                    ^ num
+                     ^ punct

@@ -1,0 +1,129 @@
+| class C {
+  ^^^^^ kwd
+        ^ type
+          ^ punct
+|   static [Symbol.iterator]() {}
+    ^^^^^^ kwd
+           ^ punct
+                  ^ punct
+                           ^^^ punct
+                               ^^ punct
+|   private [k] = 1;
+    ^^^^^^^ kwd
+            ^ punct
+              ^ punct
+                ^ oper
+                  ^ num
+                   ^ punct
+|   protected [k] = 2;
+    ^^^^^^^^^ kwd
+              ^ punct
+                ^ punct
+                  ^ oper
+                    ^ num
+                     ^ punct
+|   public [k] = 3;
+    ^^^^^^ kwd
+           ^ punct
+             ^ punct
+               ^ oper
+                 ^ num
+                  ^ punct
+|   readonly [k]: number;
+    ^^^^^^^^ kwd
+             ^ punct
+               ^^ punct
+                  ^^^^^^ type
+                        ^ punct
+|   override [k]() {}
+    ^^^^^^^^ kwd
+             ^ punct
+               ^^^ punct
+                   ^^ punct
+|   accessor [k] = 4;
+    ^^^^^^^^ kwd
+             ^ punct
+               ^ punct
+                 ^ oper
+                   ^ num
+                    ^ punct
+|   private /* c */ field = 1;
+    ^^^^^^^ kwd
+            ^^^^^^^ cmnt
+                          ^ oper
+                            ^ num
+                             ^ punct
+| }
+  ^ punct
+| namespace N {
+  ^^^^^^^^^ kwd
+              ^ punct
+|   export /* c */ const a = 1;
+    ^^^^^^ kwd
+           ^^^^^^^ cmnt
+                   ^^^^^ kwd
+                           ^ oper
+                             ^ num
+                              ^ punct
+|   export
+    ^^^^^^ kwd
+|   function run() {
+    ^^^^^^^^ kwd
+             ^^^ func
+                ^^ punct
+                   ^ punct
+|     void(0);
+      ^^^^ type
+          ^ punct
+           ^ num
+            ^^ punct
+|   }
+    ^ punct
+| }
+  ^ punct
+| type /* c */ Alias = number;
+  ^^^^ kwd
+       ^^^^^^^ cmnt
+                     ^ oper
+                       ^^^^^^ type
+                             ^ punct
+| const r = type / 2;
+  ^^^^^ kwd
+          ^ oper
+                 ^ oper
+                   ^ num
+                    ^ punct
+| const x = async /* c */ () => 1;
+  ^^^^^ kwd
+          ^ oper
+            ^^^^^ kwd
+                  ^^^^^^^ cmnt
+                          ^^ punct
+                             ^^ kwd
+                                ^ num
+                                 ^ punct
+| const d = async / 2;
+  ^^^^^ kwd
+          ^ oper
+                  ^ oper
+                    ^ num
+                     ^ punct
+| function cast() {
+  ^^^^^^^^ kwd
+           ^^^^ func
+               ^^ punct
+                  ^ punct
+|   return { a: 1 } as (string | number);
+    ^^^^^^ kwd
+           ^ punct
+              ^ punct
+                ^ num
+                  ^ punct
+                    ^^ kwd
+                       ^ punct
+                        ^^^^^^ type
+                               ^ oper
+                                 ^^^^^^ type
+                                       ^^ punct
+| }
+  ^ punct
