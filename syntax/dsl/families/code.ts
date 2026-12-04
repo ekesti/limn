@@ -4,19 +4,12 @@ import { type CodeContext, softDemotePattern } from "../constructs.ts";
 import { esc, type EscapeSpec } from "../escape.ts";
 import { interpExprKey, interpExprPair, type InterpSpec } from "../interp.ts";
 import { sigilIdent } from "../helpers.ts";
-import {
-  blockCommentSkip,
-  lineCommentSkip,
-  p,
-  type PatInput,
-  type Pattern,
-  quotedSkip,
-} from "../pattern.ts";
+import { p, type PatInput, type Pattern } from "../pattern.ts";
 import {
   blockComment,
   CODE_OPER,
-  CODE_PUNCT,
   ident,
+  identRule,
   lineComment,
   lit,
   type ModeRef,
@@ -27,10 +20,12 @@ import {
   type SyntaxLangMeta,
   type SyntaxRule,
   type SyntaxWordCheck,
-  type SyntaxWordTrans,
   type Trans,
 } from "../rules.ts";
+import { skip } from "../skip.ts";
 import { words } from "../words.ts";
+
+const CODE_PUNCT = ["{", "}", "(", ")", "[", "]", ",", ";", ":"] as const;
 
 export interface CodeStringSpec {
   readonly quote: string;
@@ -47,6 +42,130 @@ export interface CodeStringSpec {
     | readonly SyntaxRule[]
     | ((g: GrammarBuilder, ctx: { readonly interpExpr?: ModeRef }) => readonly SyntaxRule[]);
 }
+
+interface StringSpecData {
+  readonly quotes: readonly string[];
+  readonly prefix?: { readonly texts: readonly string[]; readonly fold?: boolean };
+  readonly escape?: EscapeSpec;
+  readonly escLits?: readonly string[];
+  readonly multiline?: boolean;
+  readonly tripleMode?: "single" | "triple" | "both";
+  readonly interp?: InterpSpec;
+  readonly extraRules?: CodeStringSpec["extraRules"];
+}
+
+/** Immutable builder for `codeLang` string specs with quote/triple expansion and derivation. */
+export class StringSpecBuilder {
+  private readonly _d: StringSpecData;
+
+  constructor(data: StringSpecData) {
+    this._d = data;
+  }
+
+  private with(patch: Partial<StringSpecData>): StringSpecBuilder {
+    return new StringSpecBuilder({ ...this._d, ...patch });
+  }
+
+  /** Replaces the quote character(s) (e.g. `.quotes('"', "'")`). */
+  quotes(...quotes: readonly string[]): StringSpecBuilder {
+    return this.with({ quotes });
+  }
+
+  /** Sets string prefix(es) with optional case-folding. */
+  prefix(
+    text: string | readonly string[],
+    opts?: { readonly fold?: boolean },
+  ): StringSpecBuilder {
+    return this.with({
+      prefix: {
+        texts: typeof text === "string" ? [text] : text,
+        fold: opts?.fold,
+      },
+    });
+  }
+
+  /** Sets the escape specification. */
+  escape(spec: EscapeSpec): StringSpecBuilder {
+    return this.with({ escape: spec });
+  }
+
+  /** Sets literal escape sequences inside an interpolated/mode string (e.g. `.escLits("{{", "}}")`). */
+  escLits(...lits: readonly string[]): StringSpecBuilder {
+    return this.with({ escLits: lits });
+  }
+
+  /** Allows unescaped newlines in single-quoted forms (triple-quoted forms are always multiline). */
+  multiline(enabled = true): StringSpecBuilder {
+    return this.with({ multiline: enabled });
+  }
+
+  /** Matches only triple-quoted forms (`"""..."""`). */
+  triple(): StringSpecBuilder {
+    return this.with({ tripleMode: "triple" });
+  }
+
+  /** Matches both triple-quoted (first, to avoid shadowing) and single-quoted forms. */
+  withTriple(): StringSpecBuilder {
+    return this.with({ tripleMode: "both" });
+  }
+
+  /** Sets string interpolation specification (from `interp.*`). */
+  interp(spec: InterpSpec): StringSpecBuilder {
+    return this.with({ interp: spec });
+  }
+
+  /** Attaches additional rules inside the generated string mode. */
+  extraRules(rules: CodeStringSpec["extraRules"]): StringSpecBuilder {
+    return this.with({ extraRules: rules });
+  }
+
+  /** Expands this builder into concrete `CodeStringSpec` entries (triples before singles). */
+  variants(opts?: {
+    readonly quotes?: readonly string[];
+    readonly triple?: boolean;
+  }): readonly CodeStringSpec[] {
+    const quotes = opts?.quotes ?? this._d.quotes;
+    if (quotes.length === 0) {
+      throw new Error("strSpec requires at least one quote character");
+    }
+    const mode = opts?.triple ? "both" : (this._d.tripleMode ?? "single");
+    const triples: readonly boolean[] =
+      mode === "both" ? [true, false] : mode === "triple" ? [true] : [false];
+
+    const prefix = this._d.prefix
+      ? this._d.prefix.fold
+        ? { text: this._d.prefix.texts, fold: true }
+        : this._d.prefix.texts
+      : undefined;
+
+    const out: CodeStringSpec[] = [];
+    for (const triple of triples) {
+      for (const quote of quotes) {
+        out.push({
+          quote,
+          prefix,
+          escape: this._d.escape,
+          escLits: this._d.escLits,
+          multiline: this._d.multiline,
+          triple: triple || undefined,
+          interp: this._d.interp,
+          extraRules: this._d.extraRules,
+        });
+      }
+    }
+    return out;
+  }
+}
+
+/** Creates an immutable `codeLang` string specification builder. */
+export function strSpec(...quotes: readonly string[]): StringSpecBuilder {
+  return new StringSpecBuilder({ quotes });
+}
+
+export type CodeStringEntry =
+  | CodeStringSpec
+  | StringSpecBuilder
+  | readonly CodeStringSpec[];
 
 export interface CodeLangInput extends SyntaxLangMeta {
   readonly words: {
@@ -75,7 +194,7 @@ export interface CodeLangInput extends SyntaxLangMeta {
     readonly block?: readonly [string, string];
     readonly nested?: boolean;
   };
-  readonly strings?: readonly CodeStringSpec[];
+  readonly strings?: readonly CodeStringEntry[];
   readonly numberSuffix?: PatInput;
   readonly sigils?: {
     readonly prefixes: string;
@@ -91,25 +210,9 @@ const charLitSkip = p.choice(
   p.seq("'", p.notLook(p.char(cs.of("'\n\\"))), p.anyUtf8(), "'"),
 );
 
-function commentSkips(comments: CodeLangInput["comments"]): Pattern[] {
-  const out: Pattern[] = [];
-  if (comments?.line) {
-    const prefixes = typeof comments.line === "string" ? [comments.line] : comments.line;
-    for (const prefix of prefixes) out.push(lineCommentSkip(prefix));
-  }
-  if (comments?.block) {
-    out.push(blockCommentSkip(comments.block[0], comments.block[1]));
-  }
-  return out;
-}
-
 function genericCallPat(kind: "<>" | "[]", comments: CodeLangInput["comments"]) {
-  const skip = p.choice(
-    quotedSkip('"', true),
-    charLitSkip,
-    ...commentSkips(comments),
-    ...(kind === "<>" ? ["->"] : []),
-  );
+  let callSkip = skip().quote('"', { multiline: true }).pat(charLitSkip).comments(comments);
+  if (kind === "<>") callSkip = callSkip.pat("->");
   const open = kind === "<>" ? "<" : "[";
   const close = kind === "<>" ? ">" : "]";
   const rejectNext = kind === "<>" ? " \t\r\n=" : " \t\r\n]";
@@ -120,7 +223,7 @@ function genericCallPat(kind: "<>" | "[]", comments: CodeLangInput["comments"]) 
       open,
       p.notLook(p.char(cs.of(rejectNext))),
       p.balanced(open, close, {
-        skip,
+        skip: callSkip,
         requireClose: true,
         stop: cs.of("\n;{}"),
       }),
@@ -144,24 +247,26 @@ function normalizePrefix(
 const CODE_SOFT_DEMOTE_CHARS = "=:,;)]}.?+-*/^%&|!<>([\r\n";
 
 export function codeLang(spec: CodeLangInput): SyntaxLang {
-  const allKwds = [spec.words.keywords, spec.words.softKeywords].filter(Boolean).join(" ") || undefined;
-  const mainTable = words({
+  const baseTable = words({
     foldCase: spec.words.foldCase,
-    kwd: allKwds,
+    kwd: spec.words.keywords,
     type: spec.words.types,
     const: spec.words.constants,
   });
-  const hardTable = spec.words.softKeywords
-    ? words({
-        foldCase: spec.words.foldCase,
-        kwd: spec.words.keywords,
-        type: spec.words.types,
-        const: spec.words.constants,
-      })
-    : undefined;
+  const hardTable = spec.words.softKeywords ? baseTable : undefined;
+  const mainTable = spec.words.softKeywords
+    ? baseTable.add({ kwd: spec.words.softKeywords })
+    : baseTable;
 
   const startSet = spec.words.start ?? cs.identStart;
   const contSet = spec.words.cont ?? cs.identCont;
+
+  const stringSpecs: CodeStringSpec[] = [];
+  for (const entry of spec.strings ?? []) {
+    if (entry instanceof StringSpecBuilder) stringSpecs.push(...entry.variants());
+    else if (Array.isArray(entry)) stringSpecs.push(...entry);
+    else stringSpecs.push(entry as CodeStringSpec);
+  }
 
   return defineLang(
     {
@@ -283,7 +388,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
           : undefined;
 
       const interpPairs = new Map<string, ReturnType<typeof interpExprPair>>();
-      for (const s of spec.strings ?? []) {
+      for (const s of stringSpecs) {
         if (!s.interp) continue;
         const key = interpExprKey(s.interp);
         if (interpPairs.has(key)) continue;
@@ -354,7 +459,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
 
       const tailRules: SyntaxRule[] = [];
       let interpIdx = 0;
-      for (const s of spec.strings ?? []) {
+      for (const s of stringSpecs) {
         const strEsc = s.escape ?? esc.none;
         const pfx = normalizePrefix(s.prefix);
         const delim = s.triple ? s.quote + s.quote + s.quote : s.quote;
@@ -422,30 +527,19 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         afterDot ? lit(".", "punct", { trans: g.push(afterDot) }) : lit(".", "punct"),
       );
 
-      const wordTrans: SyntaxWordTrans[] = [
-        ...(typeExpect
-          ? typeAfterWords.map((word) => ({ word, trans: g.push(typeExpect) }))
-          : []),
-        ...(funcExpect
-          ? funcAfterWords.map((word) => ({ word, trans: g.push(funcExpect) }))
-          : []),
-        ...(varExpect
-          ? varAfterWords.map((word) => ({ word, trans: g.push(varExpect) }))
-          : []),
-      ];
+      let rootIdent = identRule({
+        start: startSet,
+        cont: contSet,
+        table: mainTable,
+        callParen: true,
+        checks: rootChecks,
+        fallback: "plain",
+      });
+      if (typeExpect) rootIdent = rootIdent.onWords(typeAfterWords, g.push(typeExpect));
+      if (funcExpect) rootIdent = rootIdent.onWords(funcAfterWords, g.push(funcExpect));
+      if (varExpect) rootIdent = rootIdent.onWords(varAfterWords, g.push(varExpect));
 
-      tailRules.push(
-        ident({
-          start: startSet,
-          cont: contSet,
-          table: mainTable,
-          callParen: true,
-          checks: rootChecks,
-          wordTrans: wordTrans.length > 0 ? wordTrans : undefined,
-          fallback: "plain",
-        }),
-        number({ suffix: spec.numberSuffix }),
-      );
+      tailRules.push(rootIdent.toRule(), number({ suffix: spec.numberSuffix }));
 
       const punctOperRules: readonly SyntaxRule[] = [
         lit(CODE_PUNCT, "punct"),

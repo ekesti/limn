@@ -3,6 +3,7 @@ import {
   codeLang,
   cs,
   esc,
+  heredoc,
   interp,
   lit,
   p,
@@ -35,36 +36,21 @@ export default codeLang({
       cont: ctx.cont,
     });
 
+    const phpDoc = heredoc("<<<")
+      .restOfLine(p.span(cs.of(" \t\r")))
+      .strip("ws")
+      .allowTrail();
+
     return [
       bracketAttr(g, ctx, ["#["]),
       lit(["<?php", "<?=", "?>"], "kwd"),
       lit(["?->", "->"], "oper", { trans: g.push(afterArrow) }),
       // PHP 7.3+ flexible nowdoc (<<<'NOW' ... NOW) and interpolated heredoc (<<<EOT / <<<"EOT" ... EOT)
-      rule(
-        p.heredoc({
-          open: "<<<",
-          openKind: "oper",
-          delim: (cap) => p.seq("'", cap(phpHeredocDelim), "'"),
-          delimKind: "kwd",
-          restOfLine: p.span(cs.of(" \t\r")),
-          strip: "ws",
-          allowTrail: true,
-          bodyKind: "str",
-        }),
-      ),
-      rule(
-        p.heredoc({
-          open: "<<<",
-          openKind: "oper",
-          delim: (cap) => p.choice(p.seq('"', cap(phpHeredocDelim), '"'), cap(phpHeredocDelim)),
-          delimKind: "kwd",
-          restOfLine: p.span(cs.of(" \t\r")),
-          strip: "ws",
-          allowTrail: true,
-          bodyKind: "plain",
-          bodyMode: heredocStr,
-        }),
-      ),
+      phpDoc.delim((cap) => p.seq("'", cap(phpHeredocDelim), "'")).toRule(),
+      phpDoc
+        .delim((cap) => p.choice(p.seq('"', cap(phpHeredocDelim), '"'), cap(phpHeredocDelim)))
+        .bodyMode(heredocStr)
+        .toRule(),
     ];
   },
   words: {

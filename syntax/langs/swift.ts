@@ -1,4 +1,6 @@
-import { BACKTICK_IDENT, codeLang, cs, esc, hexFloat, interp, p, rule, sigil } from "../dsl/index.ts";
+import { BACKTICK_IDENT, codeLang, cs, esc, hexFloat, interp, p, rule, sigil, strSpec } from "../dsl/index.ts";
+
+const swiftInterp = strSpec().escape(esc.backslash("uBrace")).interp(interp.expr("\\("));
 
 export default codeLang({
   name: "swift",
@@ -47,9 +49,8 @@ export default codeLang({
   },
   comments: { line: "//", block: ["/*", "*/"], nested: true },
   strings: [
-    { quote: '"', triple: true, escape: esc.backslash("uBrace"), interp: interp.expr("\\(") },
-    { quote: '"', escape: esc.backslash("uBrace"), interp: interp.expr("\\(") },
-    { quote: "'", escape: esc.backslash("uBrace"), interp: interp.expr("\\(") },
+    swiftInterp.quotes('"').withTriple(),
+    swiftInterp.quotes("'"),
   ],
   sigils: { prefixes: "@" },
 });

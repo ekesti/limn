@@ -1,27 +1,28 @@
 import { cs } from "../charset.ts";
 import { skipTrivia } from "../constructs.ts";
-import {
-  blockCommentSkip,
-  lineCommentSkip,
-  p,
-  type Pattern,
-  quotedSkip,
-} from "../pattern.ts";
+import { p, type Pattern } from "../pattern.ts";
+import { skip } from "../skip.ts";
 
 const JS_IDENT_START = cs.identStart.union("$");
 const JS_IDENT_CONT = cs.identCont.union("$");
 
-const jsBalancedSkip: Pattern = p.choice(
-  quotedSkip('"', true),
-  quotedSkip("'", true),
-  quotedSkip("`", true),
-  lineCommentSkip("//"),
-  blockCommentSkip("/*", "*/"),
-  "=>",
-);
+/** Skips JS/TS quotes and comments inside balanced expressions (JSX, HTML/Svelte/Astro). */
+export const jsExprSkip = skip()
+  .quote('"')
+  .quote("'")
+  .quote("`", { multiline: true })
+  .lineComment("//")
+  .blockComment("/*", "*/");
 
-const tsAngleSkip: Pattern = p.choice(
-  jsBalancedSkip,
+const jsBalancedSkip = skip()
+  .quote('"', { multiline: true })
+  .quote("'", { multiline: true })
+  .quote("`", { multiline: true })
+  .lineComment("//")
+  .blockComment("/*", "*/")
+  .pat("=>");
+
+const tsAngleSkip = jsBalancedSkip.pat(
   p.seq(
     "{",
     p.balanced("{", "}", {

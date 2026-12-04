@@ -4,7 +4,11 @@ import { type CharSet, cs } from "./charset.ts";
 import type { ModeTarget } from "./rules.ts";
 import type { WordTable } from "./words.ts";
 
-export type PatInput = Pattern | string;
+export interface PatternLike {
+  toPattern(): Pattern;
+}
+
+export type PatInput = Pattern | string | PatternLike;
 
 export type BodyAction =
   | { readonly emit: TokenKey; readonly trimRight?: boolean }
@@ -253,13 +257,12 @@ export class Pattern {
   }
 }
 
-/** Converts a string literal or `Pattern` into a `Pattern`. */
+/** Converts a string literal, `Pattern`, or builder implementing `PatternLike` into a `Pattern`. */
 export function toPattern(input: PatInput): Pattern {
-  return typeof input === "string"
-    ? input.length === 0
-      ? EMPTY_PAT
-      : new Pattern({ k: "lit", s: input })
-    : input;
+  if (typeof input === "string") {
+    return input.length === 0 ? EMPTY_PAT : new Pattern({ k: "lit", s: input });
+  }
+  return input instanceof Pattern ? input : input.toPattern();
 }
 
 const EMPTY_PAT = new Pattern({ k: "empty" });
@@ -466,62 +469,8 @@ export const STRICT_NUM: Pattern = p.seq(
   ),
 );
 
-/** Unsigned integer or decimal float (`123`, `3.14`). */
-export const SIMPLE_FLOAT: Pattern = p.seq(
-  p.span(cs.digit, { min: 1 }),
-  p.opt(p.seq(".", p.span(cs.digit, { min: 1 }))),
-);
-
-/** Skips a quoted literal (`"..."`, `'...'`, or `` `...` ``) inside `p.balanced`. */
-export function quotedSkip(quote: string, multiline: boolean, raw = false): Pattern {
-  if (raw) {
-    return p.seq(quote, p.span(cs.not(multiline ? quote : `${quote}\n`)), p.opt(quote));
-  }
-  const stop = multiline ? `${quote}\\` : `${quote}\\\n`;
-  const esc = multiline ? p.anyUtf8() : p.seq(p.notLook("\n"), p.anyUtf8());
-  return p.seq(
-    quote,
-    p.repeat(p.choice(p.seq("\\", esc), p.span(cs.not(stop), { min: 1 }))),
-    p.opt(quote),
-  );
-}
-
-/** Skips a line comment (`prefix` through EOL) inside `p.balanced`. */
-export function lineCommentSkip(prefix: string): Pattern {
-  return p.seq(prefix, p.span(cs.not("\n")));
-}
-
-/** Skips a block comment (`open` through `close`) inside `p.balanced`. */
-export function blockCommentSkip(open: string, close: string): Pattern {
-  return p.seq(open, p.until(close, { consumeClose: true }));
-}
-
 /** Single-line backtick-quoted identifier (`` `default` ``, `` `my test` ``). */
 export const BACKTICK_IDENT: Pattern = p.seq("`", p.span(cs.not("`\n"), { min: 1 }), "`");
-
-/** Skips quoted strings (`"..."`, `'...'`, multiline `` `...` ``) inside `p.balanced`. */
-export const BALANCED_QUOTES: Pattern = p.choice(
-  quotedSkip('"', false),
-  quotedSkip("'", false),
-  quotedSkip("`", true, true),
-);
-
-/** Skips JS/TS quotes and comments (`//`, `/* ... *\/`) inside `p.balanced`. */
-export const JS_BALANCED_SKIP: Pattern = p.choice(
-  quotedSkip('"', false),
-  quotedSkip("'", false),
-  quotedSkip("`", true),
-  lineCommentSkip("//"),
-  blockCommentSkip("/*", "*/"),
-);
-
-/** Skips shell quotes and `#` comments inside `p.balanced`. */
-export const HASH_BALANCED_SKIP: Pattern = p.choice(
-  quotedSkip('"', true),
-  quotedSkip("'", true, true),
-  quotedSkip("`", true),
-  lineCommentSkip("#"),
-);
 
 /** Matches paired-delimiter (`()`, `[]`, `{}`, `<>`) or flat-delimiter bodies with `\` escapes (Ruby/Perl/Elixir). */
 export function pairedDelimBody(opts?: {

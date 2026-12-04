@@ -1,4 +1,4 @@
-import { esc, codeLang, hexFloat, lit } from "../dsl/index.ts";
+import { codeLang, esc, hexFloat, lit, strSpec } from "../dsl/index.ts";
 
 export default codeLang({
   name: "go",
@@ -19,9 +19,8 @@ export default codeLang({
   },
   comments: { line: "//", block: ["/*", "*/"] },
   strings: [
-    { quote: '"', escape: esc.backslash("hex2", "u4", "u8", "oct3") },
-    { quote: "'", escape: esc.backslash("hex2", "u4", "u8", "oct3") },
-    { quote: "`", multiline: true, escape: esc.none },
+    strSpec('"', "'").escape(esc.backslash("hex2", "u4", "u8", "oct3")),
+    strSpec("`").multiline(),
   ],
   numberSuffix: "i",
 });

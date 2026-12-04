@@ -4,7 +4,7 @@ import {
   blockComment,
   cs,
   defineLang,
-  hyphenIdent,
+  identRule,
   lineComment,
   lit,
   type ModeRef,
@@ -115,54 +115,34 @@ export default defineLang(
         lit(["+", "-", "*", "/", "%", "<", ">", "!"], "oper", { trans: stayTrans }),
       ] as const;
 
+    const psIdent = identRule({ cont: cs.hyphenIdent, prevNot: cs.hyphenIdent });
+
     cmd.skipSpaces().onNewline(g.to(cmd)).rules(
       ...common(arg, g.to(arg), g.to(cmd)),
-      hyphenIdent({
-        prevNot: cs.hyphenIdent,
-        table: psKwds,
-        fallback: "func",
-        trans: g.to(arg),
-        wordTrans: [
-          { word: "foreach", trans: g.to(forIn) },
-          ...[
-            "else",
-            "do",
-            "try",
-            "finally",
-            "begin",
-            "process",
-            "end",
-            "function",
-            "filter",
-          ].map((word) => ({
-            word,
-            trans: g.to(cmd),
-          })),
-        ],
-      }),
+      psIdent
+        .table(psKwds)
+        .fallback("func")
+        .onWord("foreach", g.to(forIn))
+        .onWords(
+          ["else", "do", "try", "finally", "begin", "process", "end", "function", "filter"],
+          g.to(cmd),
+        )
+        .trans(g.to(arg)),
     );
 
     arg
       .skipSpaces()
       .onNewline(g.to(cmd))
-      .rules(
-        ...common(arg, g.to(arg), g.to(cmd)),
-        hyphenIdent({ prevNot: cs.hyphenIdent, callParen: true }),
-      );
+      .rules(...common(arg, g.to(arg), g.to(cmd)), psIdent.callParen());
 
     forIn.skipSpaces().onNewline(g.to(cmd)).rules(
       ...common(forIn, g.stay(), g.to(cmd)),
-      hyphenIdent({
-        prevNot: cs.hyphenIdent,
-        table: psIn,
-        callParen: true,
-        wordTrans: [{ word: "in", trans: g.to(arg) }],
-      }),
+      psIdent.table(psIn).callParen().onWord("in", g.to(arg)),
     );
 
     subPair.wire((m) => [
       ...common(m),
-      hyphenIdent({ prevNot: cs.hyphenIdent, table: psKwds, callParen: true }),
+      psIdent.table(psKwds).callParen().toRule(),
     ]);
   },
 );

@@ -1,9 +1,9 @@
 import {
-  esc,
   blockComment,
   cs,
   defineLang,
-  hyphenIdent,
+  esc,
+  identRule,
   lineComment,
   lit,
   number,
@@ -11,7 +11,6 @@ import {
   rule,
   string,
   type SyntaxRuleCommon,
-  type WordCheckInput,
   words,
 } from "../dsl/index.ts";
 
@@ -48,7 +47,7 @@ export default defineLang(
       string("'", { escape: esc.backslash("hex2", "u4") }),
     ] as const;
 
-    const propCheck: readonly WordCheckInput[] = [{ when: "onFallback", match: ":", emit: "prop" }];
+    const jsonIdent = identRule({ cont: cs.hyphenIdent, table: jsonConsts }).onFallback(":", "prop");
 
     val.skipSpaces().rules(
       ...cmnt,
@@ -60,7 +59,7 @@ export default defineLang(
       lit("[", "punct", { trans: g.push(val) }),
       lit(["}", "]"], "punct", { trans: g.pop(val) }),
       lit([":", ","], "punct"),
-      hyphenIdent({ table: jsonConsts, checks: propCheck }),
+      jsonIdent,
     );
 
     objKey.skipSpaces().rules(
@@ -74,12 +73,7 @@ export default defineLang(
       lit("[", "punct", { trans: g.push(val, { returnTo: objVal }) }),
       lit(["}", "]"], "punct", { trans: g.pop(val) }),
       lit(",", "punct"),
-      hyphenIdent({
-        table: jsonConsts,
-        checks: propCheck,
-        fallback: "prop",
-        trans: g.to(objVal),
-      }),
+      jsonIdent.fallback("prop").trans(g.to(objVal)),
     );
 
     objVal.skipSpaces().rules(
@@ -93,7 +87,7 @@ export default defineLang(
       lit("[", "punct", { trans: g.push(val) }),
       lit(["}", "]"], "punct", { trans: g.pop(val) }),
       lit(":", "punct"),
-      hyphenIdent({ table: jsonConsts, checks: propCheck }),
+      jsonIdent,
     );
   },
 );

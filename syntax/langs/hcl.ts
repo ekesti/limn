@@ -1,4 +1,4 @@
-import { codeLang, cs, esc, interp, lit, p, rule } from "../dsl/index.ts";
+import { codeLang, cs, esc, heredoc, interp, lit, p } from "../dsl/index.ts";
 
 export default codeLang({
   name: "hcl",
@@ -15,26 +15,16 @@ export default codeLang({
         lit("${", "kwd", { trans: g.push(ctx.interpExpr!) }),
       );
 
-    return (
-      [
-        ["<<-", "ws"],
-        ["<<", undefined],
-      ] as const
-    ).map(([open, strip]) =>
-      rule(
-        p.heredoc({
-          open,
-          openKind: "oper",
-          space: p.empty(),
-          strip,
-          delim: (cap) => cap(p.seq(p.char(cs.identStart), p.span(cs.identCont, { max: 31 }))),
-          delimKind: "kwd",
-          restOfLine: p.span(cs.of(" \t\r")),
-          bodyKind: "plain",
-          bodyMode: heredocStr,
-        }),
-      ),
-    );
+    const hclDoc = heredoc()
+      .noSpace()
+      .delim((cap) => cap(p.seq(p.char(cs.identStart), p.span(cs.identCont, { max: 31 }))))
+      .restOfLine(p.span(cs.of(" \t\r")))
+      .bodyMode(heredocStr);
+
+    return [
+      hclDoc.open("<<-", { strip: "ws" }).toRule(),
+      hclDoc.open("<<").toRule(),
+    ];
   },
   words: {
     keywords:

@@ -11,10 +11,12 @@ import {
   type ModeRef,
   type ModeTarget,
   rule,
+  type RuleInput,
   type SyntaxLang,
   type SyntaxLangMeta,
   type SyntaxModeDef,
   type SyntaxRule,
+  toRule,
   type Trans,
   trans,
 } from "./rules.ts";
@@ -53,8 +55,8 @@ export class ModeBuilder implements ModeRef {
     return this;
   }
 
-  rules(...items: readonly SyntaxRule[]): this {
-    this._rules.push(...items);
+  rules(...items: readonly RuleInput[]): this {
+    for (const item of items) this._rules.push(toRule(item));
     return this;
   }
 
@@ -94,7 +96,7 @@ export class GrammarBuilder {
   }
 
   /** Declares a one-shot lookahead mode (`skipSpaces` + `popReconsume` on non-match). */
-  expect(name: string, ...items: readonly SyntaxRule[]): ModeBuilder {
+  expect(name: string, ...items: readonly RuleInput[]): ModeBuilder {
     return this.mode(name)
       .skipSpaces()
       .onNewline(trans.pop())

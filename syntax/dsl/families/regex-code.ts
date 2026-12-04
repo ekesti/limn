@@ -3,7 +3,7 @@ import { type CharSet, cs } from "../charset.ts";
 import { regexLiteral } from "../helpers.ts";
 import {
   CODE_OPER,
-  ident,
+  identRule,
   lineComment,
   lit,
   type ModeRef,
@@ -12,7 +12,6 @@ import {
   type SyntaxLangMeta,
   type SyntaxRule,
   type SyntaxWordCheck,
-  type SyntaxWordTrans,
   type Trans,
 } from "../rules.ts";
 import { words } from "../words.ts";
@@ -99,21 +98,26 @@ export function regexCodeLang(spec: RegexCodeLangInput): SyntaxLang {
         toVal: Trans | undefined,
         valRetMode: ModeRef,
       ): SyntaxRule[] => {
-        const wordTrans: SyntaxWordTrans[] = [
-          ...(typeExpect
-            ? typeAfterWords.map((word) => ({
-                word,
-                trans: g.push(typeExpect, { returnTo: valRetMode }),
-              }))
-            : []),
-          ...(funcExpect
-            ? funcAfterWords.map((word) => ({
-                word,
-                trans: g.push(funcExpect, { returnTo: valRetMode }),
-              }))
-            : []),
-          ...exprKwdList.map((word) => ({ word, trans: toExpr ?? g.stay() })),
-        ];
+        let modeIdent = identRule({
+          cont,
+          table,
+          callParen: true,
+          checks: spec.words.checks,
+          fallback: "plain",
+          trans: toVal,
+        });
+        if (spec.words.exprKeywords === "all" && toExpr) {
+          modeIdent = modeIdent.onKind("kwd", toExpr);
+        }
+        if (typeExpect) {
+          modeIdent = modeIdent.onWords(typeAfterWords, g.push(typeExpect, { returnTo: valRetMode }));
+        }
+        if (funcExpect) {
+          modeIdent = modeIdent.onWords(funcAfterWords, g.push(funcExpect, { returnTo: valRetMode }));
+        }
+        if (exprKwdList.length > 0) {
+          modeIdent = modeIdent.onWords(exprKwdList, toExpr ?? g.stay());
+        }
 
         const rules: SyntaxRule[] = [];
         if (spec.dotLeadingNumber) {
@@ -136,19 +140,7 @@ export function regexCodeLang(spec: RegexCodeLangInput): SyntaxLang {
           );
         }
         rules.push(
-          ident({
-            cont,
-            table,
-            callParen: true,
-            checks: spec.words.checks,
-            kindTrans:
-              spec.words.exprKeywords === "all" && toExpr
-                ? { kind: "kwd", trans: toExpr }
-                : undefined,
-            wordTrans: wordTrans.length > 0 ? wordTrans : undefined,
-            fallback: "plain",
-            trans: toVal,
-          }),
+          modeIdent.toRule(),
           number({ trans: toVal }),
           lit(exprPunct, "punct", { trans: toExpr }),
           lit(valPunct, "punct", { trans: toVal }),

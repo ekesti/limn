@@ -1,4 +1,4 @@
-import { esc, codeLang, cs, hexFloat, p, rule, string } from "../dsl/index.ts";
+import { codeLang, cs, esc, hexFloat, p, rule, string, strSpec } from "../dsl/index.ts";
 
 export default codeLang({
   name: "r",
@@ -43,9 +43,6 @@ export default codeLang({
       "TRUE FALSE NULL NA NaN Inf NA_integer_ NA_real_ NA_complex_ NA_character_",
   },
   comments: { line: "#" },
-  strings: [
-    { quote: '"', multiline: true, escape: esc.backslash("hex2", "u4", "u8", "oct3") },
-    { quote: "'", multiline: true, escape: esc.backslash("hex2", "u4", "u8", "oct3") },
-  ],
+  strings: [strSpec('"', "'").multiline().escape(esc.backslash("hex2", "u4", "u8", "oct3"))],
   numberSuffix: p.char(cs.of("Li")),
 });

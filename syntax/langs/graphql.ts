@@ -1,4 +1,4 @@
-import { esc, codeLang } from "../dsl/index.ts";
+import { codeLang, esc, strSpec } from "../dsl/index.ts";
 
 export default codeLang({
   name: "graphql",
@@ -14,9 +14,6 @@ export default codeLang({
     typeAfter: "type interface input enum union implements",
   },
   comments: { line: "#" },
-  strings: [
-    { quote: '"', triple: true, escape: esc.backslash("u4", "uBrace") },
-    { quote: '"', escape: esc.backslash("u4", "uBrace") },
-  ],
+  strings: [strSpec('"').withTriple().escape(esc.backslash("u4", "uBrace"))],
   sigils: { prefixes: "$@" },
 });

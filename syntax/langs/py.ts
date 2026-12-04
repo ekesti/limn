@@ -1,24 +1,8 @@
-import { codeLang, type CodeStringSpec, cs, esc, interp, lit, p, sigilIdent } from "../dsl/index.ts";
+import { codeLang, cs, esc, interp, lit, p, sigilIdent, strSpec } from "../dsl/index.ts";
 
-function pyStrings(
-  prefix: CodeStringSpec["prefix"],
-  escape: CodeStringSpec["escape"],
-  isInterp?: boolean,
-): CodeStringSpec[] {
-  const base: Omit<CodeStringSpec, "quote" | "triple" | "prefix"> = isInterp
-    ? {
-        escape,
-        interp: interp.format({ nestedSpec: true }),
-        escLits: ["{{", "}}"],
-      }
-    : { escape };
-  return [
-    { quote: '"', triple: true, prefix, ...base },
-    { quote: "'", triple: true, prefix, ...base },
-    { quote: '"', prefix, ...base },
-    { quote: "'", prefix, ...base },
-  ];
-}
+const pyEsc = esc.backslash("hex2", "u4", "u8", "oct3");
+const pyStr = strSpec('"', "'").withTriple();
+const pyFstr = pyStr.interp(interp.format({ nestedSpec: true })).escLits("{{", "}}");
 
 export default codeLang({
   name: "py",
@@ -41,11 +25,11 @@ export default codeLang({
   },
   comments: { line: "#" },
   strings: [
-    ...pyStrings({ text: "f", fold: true }, esc.backslash("hex2", "u4", "u8", "oct3"), true),
-    ...pyStrings({ text: ["fr", "rf"], fold: true }, esc.skip, true),
-    ...pyStrings({ text: ["r", "rb", "br"], fold: true }, esc.skip),
-    ...pyStrings({ text: ["b", "u"], fold: true }, esc.backslash("hex2", "u4", "u8", "oct3")),
-    ...pyStrings(undefined, esc.backslash("hex2", "u4", "u8", "oct3")),
+    pyFstr.prefix("f", { fold: true }).escape(pyEsc),
+    pyFstr.prefix(["fr", "rf"], { fold: true }).escape(esc.skip),
+    pyStr.prefix(["r", "rb", "br"], { fold: true }).escape(esc.skip),
+    pyStr.prefix(["b", "u"], { fold: true }).escape(pyEsc),
+    pyStr.escape(pyEsc),
   ],
   numberSuffix: p.char(cs.of("jJ")),
 });

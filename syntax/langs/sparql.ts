@@ -1,4 +1,4 @@
-import { esc, codeLang, cs, p, rule, sigilIdent } from "../dsl/index.ts";
+import { codeLang, cs, esc, p, rule, sigilIdent, strSpec } from "../dsl/index.ts";
 
 export default codeLang({
   name: "sparql",
@@ -13,12 +13,7 @@ export default codeLang({
     constants: "true false a",
   },
   comments: { line: "#" },
-  strings: [
-    { quote: '"', triple: true, multiline: true, escape: esc.backslash("u4", "u8") },
-    { quote: "'", triple: true, multiline: true, escape: esc.backslash("u4", "u8") },
-    { quote: '"', escape: esc.backslash("u4", "u8") },
-    { quote: "'", escape: esc.backslash("u4", "u8") },
-  ],
+  strings: [strSpec('"', "'").withTriple().escape(esc.backslash("u4", "u8"))],
   sigils: { prefixes: "?$" },
   rules: [
     // IRI reference (<http://example.org/ns#>) without swallowing comparisons like ?x<10&&?y>5

@@ -1,4 +1,6 @@
-import { esc, codeLang, cPreproc, cs, lit, p, sepNumber } from "../dsl/index.ts";
+import { codeLang, cPreproc, cs, esc, lit, p, sepNumber, strSpec } from "../dsl/index.ts";
+
+const cEsc = esc.backslash("hex2", "u4", "u8", "oct3");
 
 export default codeLang({
   name: "c",
@@ -20,10 +22,8 @@ export default codeLang({
   },
   comments: { line: "//", block: ["/*", "*/"] },
   strings: [
-    { quote: '"', prefix: ["u8", "u", "U", "L"], escape: esc.backslash("hex2", "u4", "u8", "oct3") },
-    { quote: "'", prefix: ["u8", "u", "U", "L"], escape: esc.backslash("hex2", "u4", "u8", "oct3") },
-    { quote: '"', escape: esc.backslash("hex2", "u4", "u8", "oct3") },
-    { quote: "'", escape: esc.backslash("hex2", "u4", "u8", "oct3") },
+    strSpec('"', "'").prefix(["u8", "u", "U", "L"]).escape(cEsc),
+    strSpec('"', "'").escape(cEsc),
   ],
   numberSuffix: p.span(cs.of("uUlLfF"), { min: 1 }),
 });

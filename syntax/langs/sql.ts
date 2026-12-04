@@ -1,4 +1,4 @@
-import { esc, codeLang, cs, lit, p, rule, string } from "../dsl/index.ts";
+import { codeLang, cs, esc, lit, p, rule, string, strSpec } from "../dsl/index.ts";
 
 export default codeLang({
   name: "sql",
@@ -37,8 +37,7 @@ export default codeLang({
   comments: { line: ["--", "#"], block: ["/*", "*/"] },
   strings: [
     // PostgreSQL C-style escape string (E'it\'s ok\n')
-    { quote: "'", prefix: { text: "e", fold: true }, multiline: true, escape: esc.backslash("hex2", "u4", "u8", "oct3") },
-    { quote: "'", multiline: true, escape: esc.doubled },
-    { quote: '"', multiline: true, escape: esc.doubled },
+    strSpec("'").prefix("e", { fold: true }).multiline().escape(esc.backslash("hex2", "u4", "u8", "oct3")),
+    strSpec("'", '"').multiline().escape(esc.doubled),
   ],
 });

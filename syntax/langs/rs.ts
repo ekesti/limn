@@ -8,6 +8,7 @@ import {
   p,
   rule,
   sigilIdent,
+  strSpec,
   words,
 } from "../dsl/index.ts";
 
@@ -60,8 +61,8 @@ export default codeLang({
   },
   comments: { line: "//", block: ["/*", "*/"], nested: true },
   strings: [
-    { quote: '"', prefix: ["b", "c"], multiline: true, escape: esc.backslash("hex2", "uBrace") },
-    { quote: '"', multiline: true, escape: esc.backslash("hex2", "uBrace") },
+    strSpec('"').multiline().prefix(["b", "c"]).escape(esc.backslash("hex2", "uBrace")),
+    strSpec('"').multiline().escape(esc.backslash("hex2", "uBrace")),
   ],
   numberSuffix: p.choice(
     "usize",

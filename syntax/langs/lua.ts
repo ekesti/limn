@@ -1,4 +1,4 @@
-import { esc, codeLang, cs, hexFloat, p, rule } from "../dsl/index.ts";
+import { codeLang, cs, esc, hexFloat, p, rule, strSpec } from "../dsl/index.ts";
 
 export default codeLang({
   name: "lua",
@@ -46,8 +46,5 @@ export default codeLang({
     ],
   },
   comments: { line: "--" },
-  strings: [
-    { quote: '"', escape: esc.backslash("hex2", "uBrace") },
-    { quote: "'", escape: esc.backslash("hex2", "uBrace") },
-  ],
+  strings: [strSpec('"', "'").escape(esc.backslash("hex2", "uBrace"))],
 });

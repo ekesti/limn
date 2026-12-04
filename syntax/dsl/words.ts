@@ -23,10 +23,44 @@ export interface WordTableSpec {
 }
 
 /** Named word-table handle collected and indexed automatically during lowering. */
-export interface WordTable {
-  readonly __brand: "WordTable";
+export class WordTable {
+  readonly __brand = "WordTable" as const;
   readonly foldCase: boolean;
   readonly groups: ReadonlyArray<readonly [kind: TokenKey, words: string]>;
+
+  constructor(
+    foldCase: boolean,
+    groups: ReadonlyArray<readonly [kind: TokenKey, words: string]>,
+  ) {
+    this.foldCase = foldCase;
+    this.groups = groups;
+  }
+
+  /** Returns a new `WordTable` extending this one with additional word groups. */
+  add(spec: Omit<WordTableSpec, "foldCase">): WordTable {
+    const merged = new Map<TokenKey, string[]>();
+    for (const [kind, text] of this.groups) {
+      merged.set(kind, [text]);
+    }
+    for (const key of GROUP_KEYS) {
+      const raw = spec[key as keyof Omit<WordTableSpec, "foldCase">];
+      if (raw === undefined) continue;
+      const text = normalizeWords(raw);
+      if (text.length === 0) continue;
+      let list = merged.get(key);
+      if (!list) {
+        list = [];
+        merged.set(key, list);
+      }
+      list.push(text);
+    }
+    const nextSpec: Record<string, unknown> = { foldCase: this.foldCase };
+    for (const key of GROUP_KEYS) {
+      const list = merged.get(key);
+      if (list?.length) nextSpec[key] = list.join(" ");
+    }
+    return words(nextSpec as WordTableSpec);
+  }
 }
 
 const GROUP_KEYS: readonly TokenKey[] = [
@@ -71,9 +105,5 @@ export function words(spec: WordTableSpec): WordTable {
     }
     groups.push([key, text]);
   }
-  return {
-    __brand: "WordTable",
-    foldCase: !!spec.foldCase,
-    groups,
-  };
+  return new WordTable(!!spec.foldCase, groups);
 }

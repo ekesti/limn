@@ -1,4 +1,4 @@
-import { esc, codeLang, cs, lit, p, rule } from "../dsl/index.ts";
+import { codeLang, cs, esc, lit, p, rule, strSpec } from "../dsl/index.ts";
 
 export default codeLang({
   name: "fortran",
@@ -13,10 +13,7 @@ export default codeLang({
     types: "integer real double precision complex logical character",
   },
   comments: { line: "!" },
-  strings: [
-    { quote: '"', escape: esc.doubled },
-    { quote: "'", escape: esc.doubled },
-  ],
+  strings: [strSpec('"', "'").escape(esc.doubled)],
   rules: [
     // Fortran double-precision exponents (1.0d-5, 2.5D+3, 1d6)
     rule(

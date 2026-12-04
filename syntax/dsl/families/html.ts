@@ -2,7 +2,8 @@ import { esc } from "../escape.ts";
 import { defineLang, type GrammarBuilder } from "../builder.ts";
 import { cs } from "../charset.ts";
 import { barewordRule, sigil } from "../helpers.ts";
-import { JS_BALANCED_SKIP, p } from "../pattern.ts";
+import { p } from "../pattern.ts";
+import { jsExprSkip } from "./js-patterns.ts";
 import {
   blockComment,
   ident,
@@ -43,7 +44,7 @@ function braceEmbedRule(lang: string, svelteBlocks: boolean, tr?: Trans): Syntax
         ? [p.opt(p.seq(p.char(cs.of("#:/@")), p.span(cs.identCont, { min: 1 })).emit("kwd"))]
         : []),
       p.balanced("{", "}", {
-        skip: JS_BALANCED_SKIP,
+        skip: jsExprSkip,
         body: { embedLookup: lang },
         closeKind: "punct",
       }),

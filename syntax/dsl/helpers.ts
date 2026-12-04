@@ -1,16 +1,21 @@
 import type { TokenKey } from "../../tools/compiler/ir.ts";
 import { type CharSet, cs } from "./charset.ts";
-import { BALANCED_QUOTES, p, type Pattern, STRICT_NUM } from "./pattern.ts";
+import { type BodyAction, p, type PatInput, type Pattern, STRICT_NUM } from "./pattern.ts";
 import type { BackslashEscapeSpec } from "./escape.ts";
 import {
   ident,
-  type ModeTarget,
   rule,
   type SyntaxRule,
   type SyntaxRuleCommon,
   type Trans,
 } from "./rules.ts";
+import { skip } from "./skip.ts";
 import type { WordTable } from "./words.ts";
+
+const DEFAULT_BALANCED_SKIP = skip()
+  .quote('"')
+  .quote("'")
+  .quote("`", { multiline: true, raw: true });
 
 /** Matches `prefix` followed by a single UTF-8 code point (e.g. `\.`, `\$`). */
 export function nextRune(
@@ -27,7 +32,7 @@ export function balancedRule(
   open: string,
   close: string,
   emit: TokenKey,
-  opts?: SyntaxRuleCommon & { readonly skip?: Pattern },
+  opts?: SyntaxRuleCommon & { readonly skip?: PatInput },
 ): SyntaxRule {
   const body = p.seq(
     open,
@@ -156,11 +161,8 @@ export function sigilHyphen(prefix: string, opts?: Omit<SigilOpts, "start">): Sy
 export function delimEmbed(opts: {
   readonly open: string;
   readonly close: string;
-  readonly direct?: string;
-  readonly selfMode?: ModeTarget;
-  readonly lookup?: string;
-  readonly fallback?: TokenKey;
-  readonly skip?: Pattern;
+  readonly body: BodyAction;
+  readonly skip?: PatInput;
   readonly stop?: CharSet;
   readonly trans?: Trans;
 }): SyntaxRule {
@@ -169,14 +171,9 @@ export function delimEmbed(opts: {
     p.seq(
       p.lit(opts.open).emit("punct"),
       p.balanced(openByte, opts.close, {
-        skip: opts.skip ?? BALANCED_QUOTES,
+        skip: opts.skip ?? DEFAULT_BALANCED_SKIP,
         stop: opts.stop,
-        body:
-          opts.selfMode !== undefined
-            ? { embedMode: opts.selfMode, fallback: opts.fallback }
-            : opts.direct !== undefined
-              ? { embed: opts.direct, fallback: opts.fallback }
-              : { embedLookup: opts.lookup! },
+        body: opts.body,
         closeKind: "punct",
       }),
     ),

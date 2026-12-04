@@ -1,26 +1,25 @@
 import {
-  esc,
   balancedRule,
+  type BodyAction,
   cs,
   defineDerivedLang,
   defineLang,
   delimEmbed,
-  HASH_BALANCED_SKIP,
-  type HeredocStrip,
+  esc,
+  heredoc,
   ident,
+  identRule,
   lineComment,
   lit,
-  type ModeRef,
   nextRune,
   number,
   p,
-  quotedSkip,
   rule,
   sigil,
+  skip,
   string,
   type SyntaxLang,
   type SyntaxRule,
-  type SyntaxWordTrans,
   type Trans,
   trans,
   words,
@@ -53,14 +52,16 @@ const bashCmdTable = words({
 const bashInTable = words({ kwd: "in" });
 const BASH_OPER_CONT = cs.of("|&><=");
 
-type SubshellTarget =
-  | { readonly selfMode: ModeRef }
-  | { readonly direct: string };
+const bashQuoteSkip = skip()
+  .quote('"', { multiline: true })
+  .quote("'", { multiline: true, raw: true })
+  .quote("`", { multiline: true });
+const bashSkip = bashQuoteSkip.lineComment("#");
 
 function bashDollarRules(
   makeMode: boolean,
   makeDollarMode: string,
-  subshell: SubshellTarget,
+  subshell: BodyAction,
   tr?: Trans,
 ): SyntaxRule[] {
   const rules: SyntaxRule[] = [];
@@ -79,15 +80,15 @@ function bashDollarRules(
     const returnTo = tr && "mode" in tr ? tr.mode : undefined;
     rules.push(
       balancedRule("${", "}", "var", {
-        skip: p.choice(quotedSkip('"', true), quotedSkip("'", true, true), quotedSkip("`", true)),
+        skip: bashQuoteSkip,
         trans: tr,
       }),
       lit("$((", "kwd", { trans: trans.push("arith", { returnTo }) }),
       delimEmbed({
         open: "$(",
         close: ")",
-        ...subshell,
-        skip: HASH_BALANCED_SKIP,
+        body: subshell,
+        skip: bashSkip,
         trans: tr,
       }),
     );
@@ -135,7 +136,7 @@ function buildBashSpec(opts: {
       });
       const heredocStr = makeMode ? undefined : g.mode("heredocStr");
       const makeDollar = makeMode ? g.mode("makeDollar") : undefined;
-      const subshell: SubshellTarget = makeMode ? { direct: "bash" } : { selfMode: cmd };
+      const subshell: BodyAction = makeMode ? { embed: "bash" } : { embedMode: cmd };
       const backtickBody = p.repeat(
         p.choice(
           p.span(cs.not("`\\"), { min: 1 }),
@@ -143,11 +144,35 @@ function buildBashSpec(opts: {
         ),
       );
 
-      const cmdWordTrans: SyntaxWordTrans[] = [
-        ...BASH_CMD_INTRO.map((w) => ({ word: w, trans: g.to(cmd) })),
-        ...BASH_EXPECT_IN.map((w) => ({ word: w, trans: g.to(argExpectIn) })),
-        ...BASH_FUNC_LIST.map((w) => ({ word: w, trans: g.to(cmd) })),
-      ];
+      const cmdIdent = identRule({ cont: cs.hyphenIdent, table: bashCmdTable })
+        .fallback("func")
+        .onWords(BASH_CMD_INTRO, g.to(cmd))
+        .onWords(BASH_EXPECT_IN, g.to(argExpectIn))
+        .onWords(BASH_FUNC_LIST, g.to(cmd))
+        .trans(g.to(arg))
+        .toRule();
+
+      const bashHeredocRules: SyntaxRule[] = [];
+      if (heredocStr) {
+        const bashDelimWord = p.span(cs.not(" \t\n\r'\"\\;|&<>()"), { min: 1, max: 32 });
+        const bashDoc = heredoc().restOfLine(p.span(cs.not("\n")).embedMode(arg));
+        const bashQuotedDoc = bashDoc.delim((cap) =>
+          p.choice(
+            p.seq("'", p.look(p.char(cs.identStart)), cap(bashDelimWord), "'"),
+            p.seq('"', p.look(p.char(cs.identStart)), cap(bashDelimWord), '"'),
+            p.seq("\\", p.look(p.char(cs.identStart)), cap(bashDelimWord)),
+          ),
+        );
+        const bashInterpDoc = bashDoc
+          .delim((cap) => p.seq(p.look(p.char(cs.identStart)), cap(bashDelimWord)))
+          .bodyMode(heredocStr, "str");
+        bashHeredocRules.push(
+          bashQuotedDoc.open("<<-", { strip: "tab" }).toRule({ trans: g.to(cmd) }),
+          bashInterpDoc.open("<<-", { strip: "tab" }).toRule({ trans: g.to(cmd) }),
+          bashQuotedDoc.open("<<").toRule({ trans: g.to(cmd) }),
+          bashInterpDoc.open("<<").toRule({ trans: g.to(cmd) }),
+        );
+      }
 
       const modeList = [
         [cmd, "cmd"],
@@ -189,49 +214,7 @@ function buildBashSpec(opts: {
             toArg ? { trans: toArg } : undefined,
           ),
           ...bashDollarRules(makeMode, "makeDollar", subshell, toArg),
-          ...(makeMode
-            ? []
-            : ([true, false] as const).flatMap((stripTabs) => {
-                const open = stripTabs ? "<<-" : "<<";
-                const strip: HeredocStrip | undefined = stripTabs ? "tab" : undefined;
-                const restOfLine = p.span(cs.not("\n")).embedMode(arg);
-                const delimWord = p.span(cs.not(" \t\n\r'\"\\;|&<>()"), {
-                  min: 1,
-                  max: 32,
-                });
-                return [
-                  rule(
-                    p.heredoc({
-                      open,
-                      openKind: "oper",
-                      strip,
-                      delim: (cap) =>
-                        p.choice(
-                          p.seq("'", p.look(p.char(cs.identStart)), cap(delimWord), "'"),
-                          p.seq('"', p.look(p.char(cs.identStart)), cap(delimWord), '"'),
-                          p.seq("\\", p.look(p.char(cs.identStart)), cap(delimWord)),
-                        ),
-                      delimKind: "kwd",
-                      restOfLine,
-                      bodyKind: "str",
-                    }),
-                    { trans: g.to(cmd) },
-                  ),
-                  rule(
-                    p.heredoc({
-                      open,
-                      openKind: "oper",
-                      strip,
-                      delim: (cap) => p.seq(p.look(p.char(cs.identStart)), cap(delimWord)),
-                      delimKind: "kwd",
-                      restOfLine,
-                      bodyKind: "str",
-                      bodyMode: heredocStr,
-                    }),
-                    { trans: g.to(cmd) },
-                  ),
-                ];
-              })),
+          ...bashHeredocRules,
           ...(makeMode && isCmd
             ? [rule(p.span(cs.of("@-+"), { min: 1 }).emit("oper"), { atLineStart: true })]
             : []),
@@ -249,15 +232,15 @@ function buildBashSpec(opts: {
                 delimEmbed({
                   open: "<(",
                   close: ")",
-                  selfMode: cmd,
-                  skip: HASH_BALANCED_SKIP,
+                  body: { embedMode: cmd },
+                  skip: bashSkip,
                   trans: toArg,
                 }),
                 delimEmbed({
                   open: ">(",
                   close: ")",
-                  selfMode: cmd,
-                  skip: HASH_BALANCED_SKIP,
+                  body: { embedMode: cmd },
+                  skip: bashSkip,
                   trans: toArg,
                 }),
               ]),
@@ -316,13 +299,7 @@ function buildBashSpec(opts: {
                 .emit("func"),
               { trans: g.to(arg) },
             ),
-            ident({
-              cont: cs.hyphenIdent,
-              table: bashCmdTable,
-              fallback: "func",
-              wordTrans: cmdWordTrans,
-              trans: g.to(arg),
-            }),
+            cmdIdent,
             lit(["@", "\\"], "plain"),
           );
         } else {

@@ -1,4 +1,7 @@
-import { charLiteral, codeLang, cs, esc, interp, lit, p, rule, sigilIdent } from "../dsl/index.ts";
+import { charLiteral, codeLang, cs, esc, interp, lit, p, rule, sigilIdent, strSpec } from "../dsl/index.ts";
+
+const fsEsc = esc.backslash("hex2", "u4", "u8");
+const fsInterp = strSpec('"').interp(interp.format()).escLits("{{", "}}");
 
 export default codeLang({
   name: "fsharp",
@@ -16,32 +19,12 @@ export default codeLang({
   },
   comments: { line: "//", block: ["(*", "*)"], nested: true },
   strings: [
-    {
-      quote: '"',
-      triple: true,
-      prefix: "$",
-      interp: interp.format(),
-      escLits: ["{{", "}}"],
-    },
-    {
-      quote: '"',
-      prefix: ["$@", "@$"],
-      multiline: true,
-      escape: esc.doubled,
-      interp: interp.format(),
-      escLits: ["{{", "}}"],
-    },
-    {
-      quote: '"',
-      prefix: "$",
-      multiline: true,
-      escape: esc.backslash("hex2", "u4", "u8"),
-      interp: interp.format(),
-      escLits: ["{{", "}}"],
-    },
-    { quote: '"', prefix: "@", multiline: true, escape: esc.doubled },
-    { quote: '"', triple: true, multiline: true, escape: esc.none },
-    { quote: '"', multiline: true, escape: esc.backslash("hex2", "u4", "u8") },
+    fsInterp.triple().prefix("$"),
+    fsInterp.prefix(["$@", "@$"]).multiline().escape(esc.doubled),
+    fsInterp.prefix("$").multiline().escape(fsEsc),
+    strSpec('"').prefix("@").multiline().escape(esc.doubled),
+    strSpec('"').triple().multiline(),
+    strSpec('"').multiline().escape(fsEsc),
   ],
   numberSuffix: p.choice("uy", "us", "ul", "UL", "lf", p.char(cs.of("uyslLIfFmM"))),
   rules: [

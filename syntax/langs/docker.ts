@@ -1,4 +1,4 @@
-import { cs, defineLang, ident, lineComment, lit, p, rule, words } from "../dsl/index.ts";
+import { cs, defineLang, heredoc, identRule, lineComment, lit, p, rule, words } from "../dsl/index.ts";
 
 const dockerCmds = words({
   foldCase: true,
@@ -32,27 +32,23 @@ export default defineLang(
     const fromStage = g.mode("fromStage");
     const fromAfterStage = g.mode("fromAfterStage");
 
-    const dockerHeredocs = (bodyEmbed?: string) =>
-      ([true, false] as const).map((stripTabs) =>
-        rule(
-          p.heredoc({
-            open: stripTabs ? "<<-" : "<<",
-            openKind: "oper",
-            strip: stripTabs ? "tab" : undefined,
-            delim: (cap) =>
-              p.choice(
-                p.seq("'", p.look(p.char(cs.identStart)), cap(dockerDelimWord), "'"),
-                p.seq('"', p.look(p.char(cs.identStart)), cap(dockerDelimWord), '"'),
-                p.seq(p.look(p.char(cs.identStart)), cap(dockerDelimWord)),
-              ),
-            delimKind: "kwd",
-            restOfLine: p.span(cs.not("\n")).embed("bash-args"),
-            bodyKind: bodyEmbed ? "plain" : "str",
-            bodyEmbed,
-          }),
-          { trans: g.to(root) },
+    const dockerDoc = heredoc()
+      .delim((cap) =>
+        p.choice(
+          p.seq("'", p.look(p.char(cs.identStart)), cap(dockerDelimWord), "'"),
+          p.seq('"', p.look(p.char(cs.identStart)), cap(dockerDelimWord), '"'),
+          p.seq(p.look(p.char(cs.identStart)), cap(dockerDelimWord)),
         ),
-      );
+      )
+      .restOfLine(p.span(cs.not("\n")).embed("bash-args"));
+
+    const dockerHeredocs = (bodyEmbed?: string) => {
+      const base = bodyEmbed ? dockerDoc.bodyEmbed(bodyEmbed) : dockerDoc;
+      return [
+        base.open("<<-", { strip: "tab" }).toRule({ trans: g.to(root) }),
+        base.open("<<").toRule({ trans: g.to(root) }),
+      ];
+    };
 
     const contRule = lit(["\\\r\n", "\\\n"], "plain");
     const bashRestRule = rule(restOfContLine.embed("bash"), { trans: g.to(root) });
@@ -65,20 +61,15 @@ export default defineLang(
       .rules(
         lineComment("#"),
         contRule,
-        ident({
-          table: dockerCmds,
-          kindTrans: { kind: "kwd", trans: g.to(argLine) },
-          wordTrans: [
-            { word: "from", trans: g.to(fromLine) },
-            { word: "healthcheck", trans: g.to(hcLine) },
-            { word: "onbuild", trans: g.stay() },
-            { word: "run", trans: g.to(runLine) },
-            { word: "copy", trans: g.to(copyLine) },
-            { word: "cmd", trans: g.to(bashLine) },
-            { word: "entrypoint", trans: g.to(bashLine) },
-          ],
-          trans: g.to(plainLine),
-        }),
+        identRule({ table: dockerCmds })
+          .onKind("kwd", g.to(argLine))
+          .onWord("from", g.to(fromLine))
+          .onWord("healthcheck", g.to(hcLine))
+          .onWord("onbuild", g.stay())
+          .onWord("run", g.to(runLine))
+          .onWord("copy", g.to(copyLine))
+          .onWords(["cmd", "entrypoint"], g.to(bashLine))
+          .trans(g.to(plainLine)),
       );
 
     plainLine.onNewline(g.to(root)).rules(contRule);

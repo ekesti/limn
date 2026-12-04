@@ -1,4 +1,4 @@
-import { esc, codeLang } from "../dsl/index.ts";
+import { codeLang, esc, strSpec } from "../dsl/index.ts";
 
 export default codeLang({
   name: "proto",
@@ -14,8 +14,5 @@ export default codeLang({
     typeAfter: "message enum service extend oneof",
   },
   comments: { line: "//", block: ["/*", "*/"] },
-  strings: [
-    { quote: '"', escape: esc.backslash("hex2", "u4", "u8", "oct3") },
-    { quote: "'", escape: esc.backslash("hex2", "u4", "u8", "oct3") },
-  ],
+  strings: [strSpec('"', "'").escape(esc.backslash("hex2", "u4", "u8", "oct3"))],
 });

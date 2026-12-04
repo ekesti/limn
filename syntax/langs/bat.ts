@@ -3,6 +3,7 @@ import {
   cs,
   defineLang,
   ident,
+  identRule,
   lineComment,
   lit,
   number,
@@ -90,21 +91,15 @@ export default defineLang(
         lit([".", ","], "punct", { trans: punctTrans }),
       ] as const;
 
+    const batCmdIdent = identRule()
+      .onWord("echo", g.to(echo))
+      .onWord("if", g.to(ifCond))
+      .onWord("for", g.to(forIn))
+      .onWords(["else", "call", "start"], g.to(cmd));
+
     cmd.skipSpaces().onNewline(g.to(cmd)).rules(
       ...common(g.to(arg), g.stay(), g.to(cmd), g.stay()),
-      ident({
-        table: batCmds,
-        fallback: "func",
-        trans: g.to(arg),
-        wordTrans: [
-          { word: "echo", trans: g.to(echo) },
-          { word: "if", trans: g.to(ifCond) },
-          { word: "for", trans: g.to(forIn) },
-          { word: "else", trans: g.to(cmd) },
-          { word: "call", trans: g.to(cmd) },
-          { word: "start", trans: g.to(cmd) },
-        ],
-      }),
+      batCmdIdent.table(batCmds).fallback("func").trans(g.to(arg)),
     );
 
     arg
@@ -134,23 +129,9 @@ export default defineLang(
       .onNewline(g.to(cmd))
       .rules(
         ...common(g.stay(), g.stay(), g.to(cmd), g.stay()),
-        ident({
-          table: batIfKwds,
-          wordTrans: [
-            { word: "echo", trans: g.to(echo) },
-            { word: "if", trans: g.to(ifCond) },
-            { word: "for", trans: g.to(forIn) },
-            { word: "else", trans: g.to(cmd) },
-            { word: "call", trans: g.to(cmd) },
-            { word: "start", trans: g.to(cmd) },
-            { word: "set", trans: g.to(arg) },
-            { word: "setlocal", trans: g.to(arg) },
-            { word: "endlocal", trans: g.to(arg) },
-            { word: "goto", trans: g.to(arg) },
-            { word: "exit", trans: g.to(arg) },
-            { word: "shift", trans: g.to(arg) },
-          ],
-        }),
+        batCmdIdent
+          .table(batIfKwds)
+          .onWords(["set", "setlocal", "endlocal", "goto", "exit", "shift"], g.to(arg)),
       );
 
     forIn
@@ -158,7 +139,7 @@ export default defineLang(
       .onNewline(g.to(cmd))
       .rules(
         ...common(g.stay(), g.stay(), g.to(cmd), g.stay()),
-        ident({ table: batIn, wordTrans: [{ word: "in", trans: g.to(forDo) }] }),
+        identRule({ table: batIn }).onWord("in", g.to(forDo)),
       );
 
     forDo
@@ -166,7 +147,7 @@ export default defineLang(
       .onNewline(g.to(cmd))
       .rules(
         ...common(g.stay(), g.stay(), g.stay(), g.stay()),
-        ident({ table: batDo, wordTrans: [{ word: "do", trans: g.to(cmd) }] }),
+        identRule({ table: batDo }).onWord("do", g.to(cmd)),
       );
   },
 );

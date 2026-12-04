@@ -1,4 +1,6 @@
-import { esc, codeLang, cs, hexFloat, p } from "../dsl/index.ts";
+import { codeLang, cs, esc, hexFloat, p, strSpec } from "../dsl/index.ts";
+
+const javaEsc = esc.backslash("u4", "oct3");
 
 export default codeLang({
   name: "java",
@@ -22,9 +24,8 @@ export default codeLang({
   },
   comments: { line: "//", block: ["/*", "*/"] },
   strings: [
-    { quote: '"', triple: true, escape: esc.backslash("u4", "oct3") },
-    { quote: '"', escape: esc.backslash("u4", "oct3") },
-    { quote: "'", escape: esc.backslash("u4", "oct3") },
+    strSpec('"').withTriple().escape(javaEsc),
+    strSpec("'").escape(javaEsc),
   ],
   numberSuffix: p.char(cs.of("lLfFdD")),
   sigils: { prefixes: "@" },

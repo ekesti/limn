@@ -1,4 +1,4 @@
-import { codeLang, cs, esc, interp, p, pairedDelimBody, rule, sigilIdent } from "../dsl/index.ts";
+import { codeLang, cs, esc, interp, p, pairedDelimBody, rule, sigilIdent, strSpec } from "../dsl/index.ts";
 
 export default codeLang({
   name: "elixir",
@@ -16,10 +16,11 @@ export default codeLang({
   },
   comments: { line: "#" },
   strings: [
-    { quote: '"', triple: true, multiline: true, escape: esc.backslash("hex2", "u4", "uBrace"), interp: interp.expr("#{") },
-    { quote: "'", triple: true, multiline: true, escape: esc.backslash("hex2", "u4", "uBrace"), interp: interp.expr("#{") },
-    { quote: '"', multiline: true, escape: esc.backslash("hex2", "u4", "uBrace"), interp: interp.expr("#{") },
-    { quote: "'", multiline: true, escape: esc.backslash("hex2", "u4", "uBrace"), interp: interp.expr("#{") },
+    strSpec('"', "'")
+      .withTriple()
+      .multiline()
+      .escape(esc.backslash("hex2", "u4", "uBrace"))
+      .interp(interp.expr("#{")),
   ],
   sigils: { prefixes: "@" },
   rules: [

@@ -7,9 +7,13 @@ import {
   p,
   rule,
   sigil,
-  SIMPLE_FLOAT,
   words,
 } from "../dsl/index.ts";
+
+const texNumber = p.seq(
+  p.span(cs.digit, { min: 1 }),
+  p.opt(p.seq(".", p.span(cs.digit, { min: 1 }))),
+);
 
 const texTable = words({
   section:
@@ -21,7 +25,7 @@ const texMathShared = [
   lineComment("%"),
   sigil("\\", { start: cs.alpha, cont: cs.alpha, emit: "func" }),
   nextRune("\\", "esc"),
-  rule(SIMPLE_FLOAT.emit("num")),
+  rule(texNumber.emit("num")),
   lit(["{", "}", "[", "]", "(", ")"], "punct"),
   lit(["^", "_", "+", "-", "=", "<", ">", "*", "/", "&", "|", "!"], "oper"),
 ] as const;
@@ -56,7 +60,7 @@ export default defineLang(
       lit("$", "kwd", { trans: g.push(mathInline) }),
       lit(["{", "}", "[", "]", "(", ")"], "punct"),
       lit("&", "oper"),
-      rule(SIMPLE_FLOAT.emit("num"), { prevNot: cs.identCont }),
+      rule(texNumber.emit("num"), { prevNot: cs.identCont }),
     );
 
     mathInline

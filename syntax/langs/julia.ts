@@ -1,4 +1,6 @@
-import { charLiteral, codeLang, cs, esc, hexFloat, interp, lit, sigilIdent } from "../dsl/index.ts";
+import { charLiteral, codeLang, cs, esc, hexFloat, interp, lit, sigilIdent, strSpec } from "../dsl/index.ts";
+
+const jlEsc = esc.backslash("hex2", "u4", "u8", "oct3");
 
 export default codeLang({
   name: "julia",
@@ -26,11 +28,9 @@ export default codeLang({
   },
   comments: { line: "#", block: ["#=", "=#"], nested: true },
   strings: [
-    { quote: '"', prefix: ["raw", "r", "b", "v"], triple: true, multiline: true, escape: esc.skip },
-    { quote: '"', prefix: ["raw", "r", "b", "v"], multiline: true, escape: esc.skip },
-    { quote: '"', triple: true, multiline: true, escape: esc.backslash("hex2", "u4", "u8", "oct3"), interp: interp.dollar("$(") },
-    { quote: '"', multiline: true, escape: esc.backslash("hex2", "u4", "u8", "oct3"), interp: interp.dollar("$(") },
-    { quote: "`", multiline: true, escape: esc.backslash("hex2", "u4", "u8", "oct3") },
+    strSpec('"').withTriple().multiline().prefix(["raw", "r", "b", "v"]).escape(esc.skip),
+    strSpec('"').withTriple().multiline().escape(jlEsc).interp(interp.dollar("$(")),
+    strSpec("`").multiline().escape(jlEsc),
   ],
   sigils: { prefixes: "@" },
 });

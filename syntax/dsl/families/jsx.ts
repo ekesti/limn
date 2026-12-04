@@ -2,7 +2,7 @@ import { esc } from "../escape.ts";
 import type { GrammarBuilder } from "../builder.ts";
 import { cs } from "../charset.ts";
 import { delimEmbed } from "../helpers.ts";
-import { JS_BALANCED_SKIP } from "../pattern.ts";
+import { jsExprSkip } from "./js-patterns.ts";
 import {
   blockComment,
   ident,
@@ -23,8 +23,8 @@ function jsxBraceEmbed(exprMode: ModeRef, tr?: Trans): SyntaxRule {
   return delimEmbed({
     open: "{",
     close: "}",
-    selfMode: exprMode,
-    skip: JS_BALANCED_SKIP,
+    body: { embedMode: exprMode },
+    skip: jsExprSkip,
     trans: tr,
   });
 }
@@ -100,7 +100,7 @@ export function addJsxModes(
           delimEmbed({
             open: "<",
             close: ">",
-            selfMode: exprMode,
+            body: { embedMode: exprMode },
             stop: cs.of("\n;"),
           }),
         ]

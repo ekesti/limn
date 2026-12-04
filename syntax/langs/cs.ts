@@ -1,4 +1,7 @@
-import { codeLang, cPreproc, cs, esc, interp, p, rule } from "../dsl/index.ts";
+import { codeLang, cPreproc, cs, esc, interp, p, rule, strSpec } from "../dsl/index.ts";
+
+const csEsc = esc.backslash("hex2", "u4", "u8", "oct3");
+const csInterp = strSpec('"').interp(interp.format()).escLits("{{", "}}");
 
 export default codeLang({
   name: "cs",
@@ -43,20 +46,12 @@ export default codeLang({
   },
   comments: { line: "//", block: ["/*", "*/"] },
   strings: [
-    { quote: '"', triple: true, prefix: "$$", interp: interp.format({ braces: 2 }), escLits: ["{{{", "}}}"] },
-    { quote: '"', triple: true, prefix: "$", interp: interp.format(), escLits: ["{{", "}}"] },
-    {
-      quote: '"',
-      prefix: ["$@", "@$"],
-      multiline: true,
-      escape: esc.doubled,
-      interp: interp.format(),
-      escLits: ["{{", "}}"],
-    },
-    { quote: '"', prefix: "$", escape: esc.backslash("hex2", "u4", "u8", "oct3"), interp: interp.format(), escLits: ["{{", "}}"] },
-    { quote: '"', prefix: "@", multiline: true, escape: esc.doubled },
-    { quote: '"', escape: esc.backslash("hex2", "u4", "u8", "oct3") },
-    { quote: "'", escape: esc.backslash("hex2", "u4", "u8", "oct3") },
+    strSpec('"').triple().prefix("$$").interp(interp.format({ braces: 2 })).escLits("{{{", "}}}"),
+    csInterp.triple().prefix("$"),
+    csInterp.prefix(["$@", "@$"]).multiline().escape(esc.doubled),
+    csInterp.prefix("$").escape(csEsc),
+    strSpec('"').prefix("@").multiline().escape(esc.doubled),
+    strSpec('"', "'").escape(csEsc),
   ],
   numberSuffix: p.choice(
     p.litFold("ul"),

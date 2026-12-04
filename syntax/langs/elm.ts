@@ -1,4 +1,4 @@
-import { esc, charLiteral, codeLang, cs, lit } from "../dsl/index.ts";
+import { charLiteral, codeLang, cs, esc, lit, strSpec } from "../dsl/index.ts";
 
 export default codeLang({
   name: "elm",
@@ -15,10 +15,7 @@ export default codeLang({
     typeAfter: "type alias",
   },
   comments: { line: "--", block: ["{-", "-}"], nested: true },
-  strings: [
-    { quote: '"', triple: true, multiline: true, escape: esc.backslash("uBrace") },
-    { quote: '"', escape: esc.backslash("uBrace") },
-  ],
+  strings: [strSpec('"').withTriple().escape(esc.backslash("uBrace"))],
   rules: [
     charLiteral({ prevNot: cs.identCont, escape: esc.backslash("uBrace") }),
     lit("'", "punct"),

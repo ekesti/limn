@@ -42,7 +42,7 @@ const typstConsts = ["true", "false", "none", "auto"] as const;
 
 const typstKwdTable = words({ kwd: typstKwds });
 const typstConstTable = words({ const: typstConsts });
-const typstTable = words({ kwd: typstKwds, const: typstConsts });
+const typstTable = typstKwdTable.add({ const: typstConsts });
 
 const hashWord = (key: (pat: PatInput) => Pattern) =>
   p.seq("#", key(p.seq(p.char(cs.identStart), p.span(cs.hyphenIdent))));

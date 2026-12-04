@@ -1,4 +1,4 @@
-import { codeLang, cs, esc, interp } from "../dsl/index.ts";
+import { codeLang, cs, esc, interp, strSpec } from "../dsl/index.ts";
 
 export default codeLang({
   name: "dart",
@@ -22,14 +22,8 @@ export default codeLang({
   },
   comments: { line: "//", block: ["/*", "*/"], nested: true },
   strings: [
-    { quote: '"', prefix: "r", triple: true, escape: esc.none },
-    { quote: "'", prefix: "r", triple: true, escape: esc.none },
-    { quote: '"', prefix: "r", escape: esc.none },
-    { quote: "'", prefix: "r", escape: esc.none },
-    { quote: '"', triple: true, escape: esc.backslash("hex2", "u4", "uBrace"), interp: interp.dollar() },
-    { quote: '"', escape: esc.backslash("hex2", "u4", "uBrace"), interp: interp.dollar() },
-    { quote: "'", triple: true, escape: esc.backslash("hex2", "u4", "uBrace"), interp: interp.dollar() },
-    { quote: "'", escape: esc.backslash("hex2", "u4", "uBrace"), interp: interp.dollar() },
+    strSpec('"', "'").withTriple().prefix("r"),
+    strSpec('"', "'").withTriple().escape(esc.backslash("hex2", "u4", "uBrace")).interp(interp.dollar()),
   ],
   sigils: { prefixes: "@" },
 });

@@ -1,4 +1,4 @@
-import { BACKTICK_IDENT, codeLang, esc, interp, p } from "../dsl/index.ts";
+import { BACKTICK_IDENT, codeLang, esc, interp, p, strSpec } from "../dsl/index.ts";
 
 export default codeLang({
   name: "kt",
@@ -22,9 +22,9 @@ export default codeLang({
   },
   comments: { line: "//", block: ["/*", "*/"], nested: true },
   strings: [
-    { quote: '"', triple: true, escape: esc.none, interp: interp.dollar() },
-    { quote: '"', escape: esc.backslash("u4"), interp: interp.dollar() },
-    { quote: "'", escape: esc.backslash("u4") },
+    strSpec('"').triple().interp(interp.dollar()),
+    strSpec('"').escape(esc.backslash("u4")).interp(interp.dollar()),
+    strSpec("'").escape(esc.backslash("u4")),
   ],
   numberSuffix: p.choice("uL", "UL", "u", "U", "L", "f", "F"),
   sigils: { prefixes: "@" },

@@ -1,4 +1,4 @@
-import { esc, codeLang } from "../dsl/index.ts";
+import { codeLang, esc, strSpec } from "../dsl/index.ts";
 
 export default codeLang({
   name: "solidity",
@@ -14,8 +14,5 @@ export default codeLang({
     typeAfter: "contract interface library struct enum error event is new",
   },
   comments: { line: "//", block: ["/*", "*/"] },
-  strings: [
-    { quote: '"', escape: esc.backslash("hex2", "u4") },
-    { quote: "'", escape: esc.backslash("hex2", "u4") },
-  ],
+  strings: [strSpec('"', "'").escape(esc.backslash("hex2", "u4"))],
 });

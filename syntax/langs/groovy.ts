@@ -1,4 +1,11 @@
-import { BALANCED_QUOTES, codeLang, cs, esc, interp, p, rule } from "../dsl/index.ts";
+import { codeLang, cs, esc, interp, p, rule, skip, strSpec } from "../dsl/index.ts";
+
+const groovyEsc = esc.backslash("u4", "oct3");
+
+const groovyBraceSkip = skip()
+  .quote('"')
+  .quote("'")
+  .quote("`", { multiline: true, raw: true });
 
 export default codeLang({
   name: "groovy",
@@ -15,7 +22,7 @@ export default codeLang({
             p.span(cs.not("$/"), { min: 1 }).emit("str"),
             p.lit("$$").emit("esc"),
             p.lit("$/").emit("esc"),
-            p.seq("${", p.balanced("{", "}", { skip: BALANCED_QUOTES })).emit("var"),
+            p.seq("${", p.balanced("{", "}", { skip: groovyBraceSkip })).emit("var"),
             p.seq("$", p.char(cs.identStart), p.span(cs.identCont)).emit("var"),
             p.seq(p.notLook("/$"), p.char(cs.of("$/"))).emit("str"),
           ),
@@ -37,10 +44,8 @@ export default codeLang({
   },
   comments: { line: "//", block: ["/*", "*/"] },
   strings: [
-    { quote: '"', triple: true, escape: esc.backslash("u4", "oct3"), interp: interp.dollar() },
-    { quote: '"', escape: esc.backslash("u4", "oct3"), interp: interp.dollar() },
-    { quote: "'", triple: true, escape: esc.backslash("u4", "oct3") },
-    { quote: "'", escape: esc.backslash("u4", "oct3") },
+    strSpec('"').withTriple().escape(groovyEsc).interp(interp.dollar()),
+    strSpec("'").withTriple().escape(groovyEsc),
   ],
   numberSuffix: p.char(cs.of("iIlLgGfFdD")),
   sigils: { prefixes: "@" },

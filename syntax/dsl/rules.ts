@@ -151,8 +151,6 @@ export interface SyntaxLang extends SyntaxLangMeta {
   readonly modes: readonly SyntaxModeDef[];
 }
 
-export const CODE_PUNCT = ["{", "}", "(", ")", "[", "]", ",", ";", ":"] as const;
-
 export const CODE_OPER = [
   "+",
   "-",
@@ -214,9 +212,181 @@ export interface WordCheckInput {
   readonly noSpace?: boolean;
 }
 
-export function ident(opts?: IdentOpts): SyntaxRule {
+export interface WordCheckOpts {
+  readonly consume?: boolean;
+  readonly noSpace?: boolean;
+}
+
+export interface RuleLike {
+  toRule(): SyntaxRule;
+}
+
+export type RuleInput = SyntaxRule | RuleLike;
+
+/** Converts a `SyntaxRule` or `RuleLike` builder into a `SyntaxRule`. */
+export function toRule(input: RuleInput): SyntaxRule {
+  return "toRule" in input ? input.toRule() : input;
+}
+
+function normalizeCheck(c: WordCheckInput): SyntaxWordCheck {
   return {
-    r: "ident",
+    when: c.when,
+    match: toPattern(c.match),
+    emit: c.emit ?? "plain",
+    skipTable: c.skipTable,
+    consume: c.consume,
+    noSpace: c.noSpace,
+  };
+}
+
+interface IdentData {
+  readonly start: CharSet;
+  readonly cont: CharSet;
+  readonly table?: WordTable;
+  readonly requireTableHit?: boolean;
+  readonly callParen?: boolean;
+  readonly fallback?: TokenKey;
+  readonly kindTrans?: SyntaxKindTrans;
+  readonly wordTrans: readonly SyntaxWordTrans[];
+  readonly checks: readonly SyntaxWordCheck[];
+  readonly atLineStart?: boolean;
+  readonly prevIn?: CharSet;
+  readonly prevNot?: CharSet;
+  readonly trans?: Trans;
+}
+
+/** Immutable fluent builder for `ident` rules, supporting shared base derivation and typed checks/transitions. */
+export class IdentBuilder implements RuleLike {
+  private readonly _d: IdentData;
+
+  constructor(data: IdentData) {
+    this._d = data;
+  }
+
+  private with(patch: Partial<IdentData>): IdentBuilder {
+    return new IdentBuilder({ ...this._d, ...patch });
+  }
+
+  /** Sets the identifier start character set. */
+  start(set: CharSet): IdentBuilder {
+    return this.with({ start: set });
+  }
+
+  /** Sets the identifier continuation character set. */
+  cont(set: CharSet): IdentBuilder {
+    return this.with({ cont: set });
+  }
+
+  /** Sets both start and continuation character sets (`cont` defaults to `start`). */
+  chars(start: CharSet, cont: CharSet = start): IdentBuilder {
+    return this.with({ start, cont });
+  }
+
+  /** Sets the keyword/type/constant lookup table. */
+  table(table: WordTable, opts?: { readonly requireHit?: boolean }): IdentBuilder {
+    return this.with({
+      table,
+      requireTableHit: opts?.requireHit ?? this._d.requireTableHit,
+    });
+  }
+
+  /** Highlights identifiers immediately followed by `(` as `"func"`. */
+  callParen(enabled = true): IdentBuilder {
+    return this.with({ callParen: enabled });
+  }
+
+  /** Sets the fallback token kind for unmatched identifiers. */
+  fallback(kind: TokenKey): IdentBuilder {
+    return this.with({ fallback: kind });
+  }
+
+  /** Transitions whenever the matched word classifies as `kind`. */
+  onKind(kind: TokenKey, tr: Trans): IdentBuilder {
+    return this.with({ kindTrans: { kind, trans: tr } });
+  }
+
+  /** Adds a per-word transition (appended to any existing word transitions). */
+  onWord(word: string, tr?: Trans): IdentBuilder {
+    return this.with({ wordTrans: [...this._d.wordTrans, { word, trans: tr }] });
+  }
+
+  /** Adds transitions for a list of words sharing the same target transition. */
+  onWords(words: readonly string[], tr?: Trans): IdentBuilder {
+    if (words.length === 0) return this;
+    return this.with({
+      wordTrans: [...this._d.wordTrans, ...words.map((word) => ({ word, trans: tr }))],
+    });
+  }
+
+  /** Appends a lookahead check run before table lookup. */
+  beforeTable(match: PatInput, emit: TokenKey = "plain", opts?: WordCheckOpts): IdentBuilder {
+    return this.checks({ when: "beforeTable", match, emit, ...opts });
+  }
+
+  /** Appends a lookahead check run after a table hit (optionally skipping a hard-keyword table). */
+  onTableHit(
+    match: PatInput,
+    emit: TokenKey = "plain",
+    opts?: WordCheckOpts & { readonly skipTable?: WordTable },
+  ): IdentBuilder {
+    return this.checks({ when: "onTableHit", match, emit, ...opts });
+  }
+
+  /** Appends a lookahead check run on fallback (table miss). */
+  onFallback(match: PatInput, emit: TokenKey = "plain", opts?: WordCheckOpts): IdentBuilder {
+    return this.checks({ when: "onFallback", match, emit, ...opts });
+  }
+
+  /** Appends one or more word checks. */
+  checks(...items: readonly WordCheckInput[]): IdentBuilder {
+    if (items.length === 0) return this;
+    return this.with({ checks: [...this._d.checks, ...items.map(normalizeCheck)] });
+  }
+
+  /** Restricts this rule to line start. */
+  atLineStart(enabled = true): IdentBuilder {
+    return this.with({ atLineStart: enabled });
+  }
+
+  /** Restricts the previous byte (when `pos > 0`) to `set`. */
+  prevIn(set: CharSet): IdentBuilder {
+    return this.with({ prevIn: set });
+  }
+
+  /** Forbids the previous byte (when `pos > 0`) from belonging to `set`. */
+  prevNot(set: CharSet): IdentBuilder {
+    return this.with({ prevNot: set });
+  }
+
+  /** Sets the default transition after matching an identifier. */
+  trans(tr: Trans | undefined): IdentBuilder {
+    return this.with({ trans: tr });
+  }
+
+  /** Compiles this builder into an `ident` `SyntaxRule`. */
+  toRule(): SyntaxRule {
+    return {
+      r: "ident",
+      start: this._d.start,
+      cont: this._d.cont,
+      table: this._d.table,
+      requireTableHit: this._d.requireTableHit,
+      callParen: this._d.callParen,
+      fallback: this._d.fallback,
+      kindTrans: this._d.kindTrans,
+      wordTrans: this._d.wordTrans.length > 0 ? this._d.wordTrans : undefined,
+      checks: this._d.checks.length > 0 ? this._d.checks : undefined,
+      atLineStart: this._d.atLineStart,
+      prevIn: this._d.prevIn,
+      prevNot: this._d.prevNot,
+      trans: this._d.trans,
+    };
+  }
+}
+
+/** Creates an immutable `IdentBuilder` (optionally seeded from `IdentOpts`). */
+export function identRule(opts?: IdentOpts): IdentBuilder {
+  return new IdentBuilder({
     start: opts?.start ?? cs.identStart,
     cont: opts?.cont ?? cs.identCont,
     table: opts?.table,
@@ -224,20 +394,17 @@ export function ident(opts?: IdentOpts): SyntaxRule {
     callParen: opts?.callParen,
     fallback: opts?.fallback,
     kindTrans: opts?.kindTrans,
-    wordTrans: opts?.wordTrans,
-    checks: opts?.checks?.map((c) => ({
-      when: c.when,
-      match: toPattern(c.match),
-      emit: c.emit ?? "plain",
-      skipTable: c.skipTable,
-      consume: c.consume,
-      noSpace: c.noSpace,
-    })),
+    wordTrans: opts?.wordTrans ? [...opts.wordTrans] : [],
+    checks: opts?.checks ? opts.checks.map(normalizeCheck) : [],
     atLineStart: opts?.atLineStart,
     prevIn: opts?.prevIn,
     prevNot: opts?.prevNot,
     trans: opts?.trans,
-  };
+  });
+}
+
+export function ident(opts?: IdentOpts): SyntaxRule {
+  return identRule(opts).toRule();
 }
 
 export function hyphenIdent(opts?: IdentOpts): SyntaxRule {

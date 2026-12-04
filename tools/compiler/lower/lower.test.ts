@@ -2,9 +2,13 @@ import { describe, expect, test } from "bun:test";
 import { defineLang } from "../../../syntax/dsl/builder.ts";
 import { cs } from "../../../syntax/dsl/charset.ts";
 import { esc } from "../../../syntax/dsl/escape.ts";
+import { strSpec } from "../../../syntax/dsl/families/code.ts";
+import { heredoc } from "../../../syntax/dsl/heredoc.ts";
 import { barewordRule, sigil } from "../../../syntax/dsl/helpers.ts";
-import { BALANCED_QUOTES, p, STRICT_NUM } from "../../../syntax/dsl/pattern.ts";
-import { blockComment, ident, lineComment, lit, number, rule, string } from "../../../syntax/dsl/rules.ts";
+import { interp } from "../../../syntax/dsl/interp.ts";
+import { p, STRICT_NUM } from "../../../syntax/dsl/pattern.ts";
+import { blockComment, ident, identRule, lineComment, lit, number, rule, string, trans } from "../../../syntax/dsl/rules.ts";
+import { skip } from "../../../syntax/dsl/skip.ts";
 import { words } from "../../../syntax/dsl/words.ts";
 import { encodeLang } from "../bytecode/encode.ts";
 import { bytesFromRangeMask, VMEscFlag, VMOp, VMQuotedEsc, VMWordCheckWhen } from "../ir.ts";
@@ -235,7 +239,7 @@ describe("lowerLang + encodeLang integration", () => {
             p.seq(
               p.lit("{").emit("punct"),
               p.balanced("{", "}", {
-                skip: BALANCED_QUOTES,
+                skip: skip().quote('"').quote("'").quote("`", { multiline: true, raw: true }),
                 body: { embedLookup: "js" },
                 closeKind: "punct",
               }),
@@ -435,5 +439,73 @@ describe("orthogonal escape flags", () => {
       body: { p: "scanEscape", flags: VMEscFlag.U4 },
     });
     expect(encodeLang(ir).code.length).toBeGreaterThan(0);
+  });
+});
+
+describe("immutable DSL builders", () => {
+  test("skip() derives without mutating base and rejects empty skip", () => {
+    expect(() => skip().toPattern()).toThrow();
+    const quotes = skip().quote('"', { multiline: true }).quote("'", { raw: true });
+    const withHash = quotes.lineComment("#");
+    const qAst = quotes.toPattern().ast;
+    const hAst = withHash.toPattern().ast;
+    if (qAst.k !== "choice" || hAst.k !== "choice") throw new Error("expected choice");
+    expect(qAst.alts.length).toBe(2);
+    expect(hAst.alts.length).toBe(3);
+  });
+
+  test("WordTable.add() extends immutably, preserves foldCase, and checks duplicates", () => {
+    const base = words({ foldCase: true, kwd: "if else", const: "true" });
+    const ext = base.add({ kwd: "while", type: "int" });
+    expect(base.groups).toEqual([
+      ["kwd", "if else"],
+      ["const", "true"],
+    ]);
+    expect(ext.foldCase).toBe(true);
+    expect(ext.groups).toEqual([
+      ["kwd", "if else while"],
+      ["type", "int"],
+      ["const", "true"],
+    ]);
+    expect(() => base.add({ type: "IF" })).toThrow(/duplicate word/);
+  });
+
+  test("strSpec() expands triples before singles and derives immutably", () => {
+    expect(() => strSpec().variants()).toThrow();
+    const base = strSpec('"', "'").withTriple().escape(esc.backslash("u4"));
+    const prefixed = base.prefix("f", { fold: true }).interp(interp.format());
+    const baseSpecs = base.variants();
+    const prefSpecs = prefixed.variants();
+    expect(baseSpecs.map((s) => `${s.triple ? "3" : "1"}${s.quote}`)).toEqual(['3"', "3'", '1"', "1'"]);
+    expect(baseSpecs[0]?.prefix).toBeUndefined();
+    expect(baseSpecs[0]?.interp).toBeUndefined();
+    expect(prefSpecs[0]?.prefix).toEqual({ text: ["f"], fold: true });
+    expect(prefSpecs[0]?.interp?.open).toBe("{");
+  });
+
+  test("identRule() derives word transitions and checks immutably", () => {
+    const tbl = words({ kwd: "if else" });
+    const base = identRule({ table: tbl }).onFallback(":", "prop");
+    const derived = base.onWords(["if", "else"], trans.stay()).fallback("func");
+    const baseRule = base.toRule();
+    const derivedRule = derived.toRule();
+    if (baseRule.r !== "ident" || derivedRule.r !== "ident") throw new Error("expected ident");
+    expect(baseRule.wordTrans).toBeUndefined();
+    expect(baseRule.fallback).toBeUndefined();
+    expect(derivedRule.wordTrans?.map((w) => w.word)).toEqual(["if", "else"]);
+    expect(derivedRule.fallback).toBe("func");
+    expect(derivedRule.checks?.length).toBe(1);
+  });
+
+  test("heredoc() derives variants immutably and validates required fields", () => {
+    expect(() => heredoc().toPattern()).toThrow();
+    const base = heredoc().noSpace().delim((cap) => cap("EOF"));
+    const sAst = base.open("<<-", { strip: "ws" }).toPattern().ast;
+    const pAst = base.open("<<").toPattern().ast;
+    if (sAst.k !== "heredoc" || pAst.k !== "heredoc") throw new Error("expected heredoc");
+    expect(sAst.open).toBe("<<-");
+    expect(sAst.strip).toBe("ws");
+    expect(pAst.open).toBe("<<");
+    expect(pAst.strip).toBeUndefined();
   });
 });

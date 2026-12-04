@@ -4,6 +4,7 @@ import {
   cs,
   defineLang,
   ident,
+  identRule,
   lineComment,
   lit,
   number,
@@ -139,11 +140,9 @@ export default defineLang(
       .onNewline(g.to(instr))
       .rules(
         ...shared,
-        ident({
-          table: asmInstrTable,
-          wordTrans: ASM_PREFIX_INSTRS.map((word) => ({ word, trans: g.to(instr) })),
-          trans: g.to(operand),
-        }),
+        identRule({ table: asmInstrTable })
+          .onWords(ASM_PREFIX_INSTRS, g.to(instr))
+          .trans(g.to(operand)),
       );
 
     operand

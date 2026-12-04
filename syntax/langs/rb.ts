@@ -1,6 +1,7 @@
 import {
-  esc,
   cs,
+  esc,
+  heredoc,
   lit,
   p,
   pairedDelimBody,
@@ -66,6 +67,20 @@ export default regexCodeLang({
     const restOfLine = p.span(cs.not("\n")).embedMode(root);
     const rbPercentBody = pairedDelimBody();
 
+    const rbDoc = heredoc().noSpace().restOfLine(restOfLine);
+    const rbQuotedDoc = rbDoc.delim((cap) => p.seq("'", cap(delimWord), "'"));
+    const rbInterpDoc = rbDoc
+      .delim((cap) => p.choice(p.seq('"', cap(delimWord), '"'), cap(delimWord)))
+      .bodyMode(heredocStr);
+    const rbHeredocs = [
+      rbQuotedDoc.open("<<~", { strip: "ws" }),
+      rbInterpDoc.open("<<~", { strip: "ws" }),
+      rbQuotedDoc.open("<<-", { strip: "ws" }),
+      rbInterpDoc.open("<<-", { strip: "ws" }),
+      rbQuotedDoc.open("<<"),
+      rbInterpDoc.open("<<"),
+    ];
+
     return ({ toExpr, toVal, valRetMode }) => [
       rule(
         p
@@ -108,41 +123,7 @@ export default regexCodeLang({
       sigilIdent("@", { cont: RB_CONT, emit: "var", trans: toVal }),
       lit('"', "str", { trans: g.push(interpStr, { returnTo: valRetMode }) }),
       lit("'", "str", { trans: g.push(singleStr, { returnTo: valRetMode }) }),
-      ...(
-        [
-          ["<<~", "ws"],
-          ["<<-", "ws"],
-          ["<<", undefined],
-        ] as const
-      ).flatMap(([open, strip]) => [
-        rule(
-          p.heredoc({
-            open,
-            openKind: "oper",
-            space: p.empty(),
-            strip,
-            delim: (cap) => p.seq("'", cap(delimWord), "'"),
-            delimKind: "kwd",
-            restOfLine,
-            bodyKind: "str",
-          }),
-          { trans: toVal },
-        ),
-        rule(
-          p.heredoc({
-            open,
-            openKind: "oper",
-            space: p.empty(),
-            strip,
-            delim: (cap) => p.choice(p.seq('"', cap(delimWord), '"'), cap(delimWord)),
-            delimKind: "kwd",
-            restOfLine,
-            bodyKind: "plain",
-            bodyMode: heredocStr,
-          }),
-          { trans: toVal },
-        ),
-      ]),
+      ...rbHeredocs.map((h) => h.toRule({ trans: toVal })),
     ];
   },
 });

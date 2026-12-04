@@ -4,13 +4,12 @@ import { sigil, type SigilOpts } from "../helpers.ts";
 import { p } from "../pattern.ts";
 import {
   blockComment,
-  ident,
+  identRule,
   lit,
   rule,
   type SyntaxLang,
   type SyntaxLangMeta,
   type SyntaxRule,
-  type WordCheckInput,
 } from "../rules.ts";
 import { words } from "../words.ts";
 
@@ -19,8 +18,11 @@ const CSS_CONT = cs.hyphenIdent;
 
 const CSS_CONSTS = words({ const: "inherit initial unset none auto" });
 
-const cssIdent = (opts?: Parameters<typeof ident>[0]): SyntaxRule =>
-  ident({ start: CSS_START, cont: CSS_CONT, ...opts });
+const cssIdent = identRule({ start: CSS_START, cont: CSS_CONT, table: CSS_CONSTS }).onFallback(
+  "(",
+  "func",
+  { noSpace: true },
+);
 
 export const cssPrefixed = (prefix: string, opts?: SigilOpts): SyntaxRule =>
   sigil(prefix, { start: CSS_START, cont: CSS_CONT, ...opts });
@@ -108,13 +110,6 @@ export function stylesheetLang(opts: StylesheetLangOpts): SyntaxLang {
       { prevNot: cs.hyphenIdent },
     );
 
-    const cssFuncCheck: WordCheckInput = {
-      when: "onFallback",
-      match: "(",
-      emit: "func",
-      noSpace: true,
-    };
-
     const cssClassIdent = rule(
       p.seq(
         p
@@ -166,7 +161,7 @@ export function stylesheetLang(opts: StylesheetLangOpts): SyntaxLang {
           cssHashRule(true),
           ...sharedTail,
           cssUnquotedUrl,
-          cssIdent({ table: CSS_CONSTS, checks: [cssFuncCheck] }),
+          cssIdent.toRule(),
         ])
       : (() => {
           const cssDblStr = g.interpString("cssDblStr", {
@@ -194,13 +189,7 @@ export function stylesheetLang(opts: StylesheetLangOpts): SyntaxLang {
       cssPrefixed(":", { emit: "kwd" }),
       ...sharedTail,
       cssUnquotedUrl,
-      cssIdent({
-        table: CSS_CONSTS,
-        checks: [
-          cssFuncCheck,
-          { when: "onFallback", match: p.seq(":", p.char(cs.ws)), emit: "prop" },
-        ],
-      }),
+      cssIdent.onFallback(p.seq(":", p.char(cs.ws)), "prop"),
     );
 
     const cssBlockSelectorLook = p.seq(p.span(cs.not(";{}\n")), "{");
@@ -220,21 +209,10 @@ export function stylesheetLang(opts: StylesheetLangOpts): SyntaxLang {
       ),
       ...sharedTail,
       cssUnquotedUrl,
-      cssIdent({
-        table: CSS_CONSTS,
-        checks: [
-          cssFuncCheck,
-          {
-            when: "onFallback",
-            match: p.seq(
-              ":",
-              p.notLook(":"),
-              p.choice(p.char(cs.ws), p.notLook(cssBlockSelectorLook)),
-            ),
-            emit: "prop",
-          },
-        ],
-      }),
+      cssIdent.onFallback(
+        p.seq(":", p.notLook(":"), p.choice(p.char(cs.ws), p.notLook(cssBlockSelectorLook))),
+        "prop",
+      ),
     );
   });
 }

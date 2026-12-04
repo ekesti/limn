@@ -1,4 +1,7 @@
-import { BACKTICK_IDENT, codeLang, cs, esc, interp, p } from "../dsl/index.ts";
+import { BACKTICK_IDENT, codeLang, cs, esc, interp, p, strSpec } from "../dsl/index.ts";
+
+const scalaEsc = esc.backslash("u4", "oct3");
+const scalaInterp = strSpec('"').withTriple().interp(interp.dollar()).escLits("$$");
 
 export default codeLang({
   name: "scala",
@@ -20,39 +23,10 @@ export default codeLang({
   },
   comments: { line: "//", block: ["/*", "*/"], nested: true },
   strings: [
-    {
-      quote: '"',
-      triple: true,
-      prefix: ["s", "f"],
-      escape: esc.backslash("u4", "oct3"),
-      interp: interp.dollar(),
-      escLits: ["$$"],
-    },
-    {
-      quote: '"',
-      triple: true,
-      prefix: "raw",
-      escape: esc.none,
-      interp: interp.dollar(),
-      escLits: ["$$"],
-    },
-    {
-      quote: '"',
-      prefix: ["s", "f"],
-      escape: esc.backslash("u4", "oct3"),
-      interp: interp.dollar(),
-      escLits: ["$$"],
-    },
-    {
-      quote: '"',
-      prefix: "raw",
-      escape: esc.none,
-      interp: interp.dollar(),
-      escLits: ["$$"],
-    },
-    { quote: '"', triple: true, escape: esc.none },
-    { quote: '"', escape: esc.backslash("u4", "oct3") },
-    { quote: "'", escape: esc.backslash("u4", "oct3") },
+    scalaInterp.prefix(["s", "f"]).escape(scalaEsc),
+    scalaInterp.prefix("raw"),
+    strSpec('"').triple(),
+    strSpec('"', "'").escape(scalaEsc),
   ],
   numberSuffix: p.char(cs.of("lLfFdD")),
   sigils: { prefixes: "@" },

@@ -6,7 +6,7 @@ import { regexLiteral, sigilIdent } from "../helpers.ts";
 import { p } from "../pattern.ts";
 import {
   blockComment,
-  ident,
+  identRule,
   lineComment,
   lit,
   type ModeRef,
@@ -15,8 +15,6 @@ import {
   string,
   type SyntaxLang,
   type SyntaxRule,
-  type SyntaxWordCheck,
-  type SyntaxWordTrans,
   type Trans,
   trans,
 } from "../rules.ts";
@@ -119,16 +117,8 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
     type: typed ? TS_TYPES : undefined,
     const: JS_CONSTS,
   });
-  const hardAndPrefixTable = words({
-    kwd: hardKwds + " " + softPrefixKwds,
-    type: typed ? TS_TYPES : undefined,
-    const: JS_CONSTS,
-  });
-  const mainTable = words({
-    kwd: hardKwds + " " + softPrefixKwds + " " + softIdentKwds,
-    type: typed ? TS_TYPES : undefined,
-    const: JS_CONSTS,
-  });
+  const hardAndPrefixTable = hardTable.add({ kwd: softPrefixKwds });
+  const mainTable = hardAndPrefixTable.add({ kwd: softIdentKwds });
 
   return defineLang(
     { name, aliases, group: "js", extensions },
@@ -167,6 +157,9 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
         ],
       });
 
+      const jsIdent = identRule({ start: JS_START, cont: JS_CONT, table: mainTable });
+      const extendsWords = typed ? ["extends", "implements"] : ["extends"];
+
       // Class / interface / enum header: highlights the declared & extended type names and
       // routes the body `{` directly to `objKey` (member body) rather than statement `expr`.
       const classHead = g.mode("classHead");
@@ -179,17 +172,7 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
         .rules(
           ...comments,
           lit("{", "punct", { trans: g.to(modeOf("objKey")) }),
-          ident({
-            start: JS_START,
-            cont: JS_CONT,
-            table: mainTable,
-            fallback: "type",
-            wordTrans: [
-              { word: "extends", trans: g.stay() },
-              ...(typed ? [{ word: "implements", trans: g.stay() }] : []),
-            ],
-            trans: g.to(classTail),
-          }),
+          jsIdent.fallback("type").onWords(extendsWords, g.stay()).trans(g.to(classTail)),
         );
 
       typeAngle
@@ -206,12 +189,7 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
           string('"', { escape: JS_ESCAPES }),
           string("'", { escape: JS_ESCAPES }),
           number({ suffix: "n" }),
-          ident({
-            start: JS_START,
-            cont: JS_CONT,
-            table: mainTable,
-            fallback: "plain",
-          }),
+          jsIdent.fallback("plain"),
         );
 
       classTail
@@ -225,16 +203,7 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
           lit(["(", "["], "punct", { trans: g.push(modeOf("expr")) }),
           lit(",", "punct", { trans: g.to(classHead) }),
           lit(".", "punct"),
-          ident({
-            start: JS_START,
-            cont: JS_CONT,
-            table: mainTable,
-            wordTrans: [
-              { word: "extends", trans: g.to(classHead) },
-              ...(typed ? [{ word: "implements", trans: g.to(classHead) }] : []),
-            ],
-            fallback: "plain",
-          }),
+          jsIdent.onWords(extendsWords, g.to(classHead)).fallback("plain"),
         );
 
       const varExpect = g.expectIdent("varExpect", {
@@ -448,76 +417,40 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
 
         const classIntro = typed ? TS_CLASS_INTRO : JS_CLASS_INTRO;
         const typeIntro = typed ? TS_TYPE_INTRO : JS_TYPE_INTRO;
-        const wordTrans: SyntaxWordTrans[] = isObjKey
-          ? [{ word: "static", trans: g.push(blockHead, { returnTo: modeOf("objKey") }) }]
-          : [
-              { word: "switch", trans: g.push(switchHead) },
-              { word: "function", trans: g.push(funcExpect, { returnTo: valTarget }) },
-              ...(importExportExpect
-                ? ["import", "export"].map((word) => ({
-                    word,
-                    trans: g.push(importExportExpect, { returnTo: exprTarget }),
-                  }))
-                : []),
-              ...JS_COND_KWDS.map((word) => ({
-                word,
-                trans: g.push(condHead, { returnTo: exprTarget }),
-              })),
-              ...JS_BLOCK_KWDS.map((word) => ({
-                word,
-                trans: g.push(blockHead, { returnTo: exprTarget }),
-              })),
-              ...["const", "let", "var"].map((word) => ({
-                word,
-                trans: g.push(varExpect, { returnTo: valTarget }),
-              })),
-              ...classIntro.map((word) => ({
-                word,
-                trans: g.push(classHead, { returnTo: valTarget }),
-              })),
-              ...typeIntro.map((word) => ({
-                word,
-                trans: g.push(typeName, { returnTo: valTarget }),
-              })),
-              ...NO_REGEX_KWDS.map((word) => ({ word, trans: g.to(valTarget) })),
-            ];
+        let modeIdent = jsIdent
+          .callParen()
+          .onKind("kwd", g.to(isObjKey ? cur : exprTarget))
+          .trans(toVal);
 
-        const checks: readonly SyntaxWordCheck[] = isObjKey
-          ? [
-              { when: "beforeTable", match: jsPropColonPat, emit: "plain" },
-              { when: "onTableHit", match: jsObjDemotePat, emit: "plain" },
-              { when: "onFallback", match: afterIdentPat, emit: "func" },
-            ]
-          : [
-              {
-                when: "onTableHit",
-                match: jsSoftIdentDemotePat,
-                emit: "plain",
-                skipTable: hardAndPrefixTable,
-              },
-              {
-                when: "onTableHit",
-                match: jsSoftPrefixDemotePat,
-                emit: "plain",
-                skipTable: hardTable,
-              },
-              { when: "onFallback", match: afterIdentPat, emit: "func" },
-            ];
+        if (isObjKey) {
+          modeIdent = modeIdent
+            .onWord("static", g.push(blockHead, { returnTo: modeOf("objKey") }))
+            .beforeTable(jsPropColonPat, "plain")
+            .onTableHit(jsObjDemotePat, "plain")
+            .onFallback(afterIdentPat, "func");
+        } else {
+          modeIdent = modeIdent
+            .onWord("switch", g.push(switchHead))
+            .onWord("function", g.push(funcExpect, { returnTo: valTarget }));
+          if (importExportExpect) {
+            modeIdent = modeIdent.onWords(
+              ["import", "export"],
+              g.push(importExportExpect, { returnTo: exprTarget }),
+            );
+          }
+          modeIdent = modeIdent
+            .onWords(JS_COND_KWDS, g.push(condHead, { returnTo: exprTarget }))
+            .onWords(JS_BLOCK_KWDS, g.push(blockHead, { returnTo: exprTarget }))
+            .onWords(["const", "let", "var"], g.push(varExpect, { returnTo: valTarget }))
+            .onWords(classIntro, g.push(classHead, { returnTo: valTarget }))
+            .onWords(typeIntro, g.push(typeName, { returnTo: valTarget }))
+            .onWords(NO_REGEX_KWDS, g.to(valTarget))
+            .onTableHit(jsSoftIdentDemotePat, "plain", { skipTable: hardAndPrefixTable })
+            .onTableHit(jsSoftPrefixDemotePat, "plain", { skipTable: hardTable })
+            .onFallback(afterIdentPat, "func");
+        }
 
-        rules.push(
-          ident({
-            start: JS_START,
-            cont: JS_CONT,
-            table: mainTable,
-            callParen: true,
-            checks,
-            kindTrans: { kind: "kwd", trans: g.to(isObjKey ? cur : exprTarget) },
-            wordTrans,
-            trans: toVal,
-          }),
-        );
-
-        cur.skipSpaces().rules(...rules);
+        cur.skipSpaces().rules(...rules, modeIdent);
       }
     },
   );

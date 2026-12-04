@@ -1,7 +1,8 @@
 import type { GrammarBuilder, ModeBuilder } from "./builder.ts";
 import { type CharSet, cs } from "./charset.ts";
-import { blockCommentSkip, lineCommentSkip, p, type Pattern } from "./pattern.ts";
+import { p, type Pattern } from "./pattern.ts";
 import { ident, lit, type ModeRef, rule, type SyntaxRule } from "./rules.ts";
+import { skip } from "./skip.ts";
 
 /** Context provided by language templates (such as `codeLang`) to composable constructs. */
 export interface CodeContext {
@@ -166,14 +167,11 @@ export function skipTrivia(opts?: {
   readonly line?: string | readonly string[];
   readonly newlines?: boolean;
 }): Pattern {
-  const ws = opts?.newlines ? cs.of(" \t\r\n") : cs.ws;
-  const parts: Pattern[] = [p.span(ws, { min: 1 })];
-  if (opts?.block) parts.push(blockCommentSkip(opts.block[0], opts.block[1]));
-  if (opts?.line) {
-    const lits = typeof opts.line === "string" ? [opts.line] : opts.line;
-    for (const l of lits) parts.push(lineCommentSkip(l));
-  }
-  return p.repeat(p.choice(...parts));
+  const ws = opts?.newlines ? cs.allWs : cs.ws;
+  let s = skip().pat(p.span(ws, { min: 1 }));
+  if (opts?.block) s = s.blockComment(opts.block[0], opts.block[1]);
+  if (opts?.line) s = s.lineComment(opts.line);
+  return p.repeat(s);
 }
 
 /** Builds a lookahead pattern that demotes a soft keyword when followed by punctuation/operators (comment-safe). */

@@ -1,4 +1,4 @@
-import { esc, codeLang, cs, hexFloat, lineSpan, p, sigilIdent } from "../dsl/index.ts";
+import { codeLang, cs, esc, hexFloat, lineSpan, p, sigilIdent, strSpec } from "../dsl/index.ts";
 
 export default codeLang({
   name: "zig",
@@ -24,8 +24,5 @@ export default codeLang({
     ),
   },
   comments: { line: "//" },
-  strings: [
-    { quote: '"', escape: esc.backslash("hex2", "uBrace") },
-    { quote: "'", escape: esc.backslash("hex2", "uBrace") },
-  ],
+  strings: [strSpec('"', "'").escape(esc.backslash("hex2", "uBrace"))],
 });
