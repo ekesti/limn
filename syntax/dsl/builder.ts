@@ -1,6 +1,6 @@
 import type { TokenKey } from "../../tools/compiler/ir.ts";
 import type { CharSet } from "./charset.ts";
-import { sigilIdent } from "./helpers.ts";
+import { nextRune, sigilIdent } from "./helpers.ts";
 import { p } from "./pattern.ts";
 import {
   ident,
@@ -110,7 +110,7 @@ export class GrammarBuilder {
       readonly exprMode?: ModeTarget;
       readonly escLits?: readonly string[];
       readonly bareDollarIdent?: boolean;
-      readonly backslashEscapes?: boolean;
+      readonly backslashEscapes?: boolean | "single";
       readonly backslashSkip?: boolean;
       readonly popFallback?: ModeTarget;
       readonly extraRules?: readonly SyntaxRule[];
@@ -141,7 +141,8 @@ export class GrammarBuilder {
       );
     }
     if (opts.bareDollarIdent) items.push(sigilIdent("$", { emit: "var" }));
-    if (opts.backslashEscapes) items.push(rule(p.escape().emit("esc")));
+    if (opts.backslashEscapes === "single") items.push(nextRune("\\", "esc"));
+    else if (opts.backslashEscapes) items.push(rule(p.escape().emit("esc")));
     if (opts.backslashSkip) items.push(lit(["\\\\", `\\${opts.close[0]!}`], "str"));
     return this.mode(name)
       .defaultKind("str")

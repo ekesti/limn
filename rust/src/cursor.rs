@@ -182,14 +182,24 @@ mod vm_scan {
             b'u' => {
                 let mut end = pos + 2;
                 if end < n && bytes[end] == b'{' {
-                    end += 1;
-                    while end < n && !matches!(bytes[end], b'}' | b'\n') {
-                        end += 1;
+                    let mut j = end + 1;
+                    let mut has_hex = false;
+                    while j < n {
+                        let c = bytes[j];
+                        if is_hex_digit(c) {
+                            has_hex = true;
+                            j += 1;
+                        } else if matches!(c, b'_' | b' ') {
+                            j += 1;
+                        } else {
+                            break;
+                        }
                     }
-                    if end < n && bytes[end] == b'}' {
-                        end += 1;
-                    }
-                    return end;
+                    return if has_hex && j < n && bytes[j] == b'}' {
+                        j + 1
+                    } else {
+                        end
+                    };
                 }
                 while end < n && end < pos + 6 && is_hex_digit(bytes[end]) {
                     end += 1;

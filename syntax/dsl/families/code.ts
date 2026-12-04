@@ -47,7 +47,7 @@ export interface CodeStringSpec {
     | string
     | readonly string[]
     | { readonly text: string | readonly string[]; readonly fold?: boolean };
-  readonly escape?: EscapeMode;
+  readonly escape?: EscapeMode | "backslash-single";
   readonly escLits?: readonly string[];
   readonly multiline?: boolean;
   readonly triple?: boolean;
@@ -547,7 +547,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         const esc = s.escape ?? "none";
         const pfx = normalizePrefix(s.prefix);
         const delim = s.triple ? s.quote + s.quote + s.quote : s.quote;
-        if (s.interp || s.escLits?.length || s.extraRules) {
+        if (s.interp || s.escLits?.length || s.extraRules || esc === "backslash-single") {
           const open =
             s.interp === undefined
               ? undefined
@@ -571,7 +571,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
             exprOpener: open,
             exprMode: open ? interpExprMode : undefined,
             bareDollarIdent: bareDollar,
-            backslashEscapes: esc === "backslash",
+            backslashEscapes: esc === "backslash-single" ? "single" : esc === "backslash",
             backslashSkip: esc === "backslash-skip",
             escLits: escLits.length > 0 ? escLits : undefined,
             extraRules,

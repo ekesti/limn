@@ -26,8 +26,8 @@ export default codeLang({
       multiline: true,
       interp: "${",
       escLits: ["'''", "''$"],
-      extraRules: [rule(p.seq("''\\", p.opt(p.char(cs.any))).emit("esc"))],
+      extraRules: [rule(p.seq("''\\", p.opt(p.anyUtf8())).emit("esc"))],
     },
-    { quote: '"', multiline: true, escape: "backslash", interp: "${" },
+    { quote: '"', multiline: true, escape: "backslash-single", interp: "${" },
   ],
 });

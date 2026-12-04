@@ -39,7 +39,7 @@ export default defineLang(
     const dblStr = g.interpString("dblStr", {
       close: '"',
       multiline: true,
-      backslashEscapes: true,
+      backslashEscapes: "single",
       extraRules: varRules,
     });
 

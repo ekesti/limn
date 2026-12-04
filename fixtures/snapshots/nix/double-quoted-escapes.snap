@@ -1,0 +1,41 @@
+| a = "\u{"; b = { x = 1; };
+    ^ oper
+      ^ str
+       ^^ esc
+         ^^ str
+           ^ punct
+               ^ oper
+                 ^ punct
+                     ^ oper
+                       ^ num
+                        ^ punct
+                          ^^ punct
+| next = 2;
+       ^ oper
+         ^ num
+          ^ punct
+| s = "\x41 \u{1F600} \123 \" \\ \${a} ${a} \n \r \t";
+    ^ oper
+      ^ str
+       ^^ esc
+         ^^^ str
+            ^^ esc
+              ^^^^^^^^ str
+                      ^^ esc
+                        ^^^ str
+                           ^^ esc
+                             ^ str
+                              ^^ esc
+                                ^ str
+                                 ^^ esc
+                                   ^^^^ str
+                                       ^^ kwd
+                                          ^ kwd
+                                           ^ str
+                                            ^^ esc
+                                              ^ str
+                                               ^^ esc
+                                                 ^ str
+                                                  ^^ esc
+                                                    ^ str
+                                                     ^ punct

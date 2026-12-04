@@ -79,9 +79,20 @@ pub fn scanEscape(src: []const u8, pos: usize) usize {
         'u' => {
             var end = pos + 2;
             if (end < n and src[end] == '{') {
-                end += 1;
-                while (end < n and src[end] != '}' and src[end] != '\n') end += 1;
-                if (end < n and src[end] == '}') end += 1;
+                var j = end + 1;
+                var has_hex = false;
+                while (j < n) {
+                    const c = src[j];
+                    if (isHexDigit(c)) {
+                        has_hex = true;
+                        j += 1;
+                    } else if (c == '_' or c == ' ') {
+                        j += 1;
+                    } else {
+                        break;
+                    }
+                }
+                if (has_hex and j < n and src[j] == '}') return j + 1;
                 return end;
             }
             while (end < n and end < pos + 6 and isHexDigit(src[end])) end += 1;

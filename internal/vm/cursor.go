@@ -105,12 +105,21 @@ func scanEscape(src string, pos int) int {
 	case 'u':
 		end := pos + 2
 		if end < n && src[end] == '{' {
-			end++
-			for end < n && src[end] != '}' && src[end] != '\n' {
-				end++
+			j := end + 1
+			hasHex := false
+			for j < n {
+				c := src[j]
+				if isHexDigit(c) {
+					hasHex = true
+					j++
+				} else if c == '_' || c == ' ' {
+					j++
+				} else {
+					break
+				}
 			}
-			if end < n && src[end] == '}' {
-				end++
+			if hasHex && j < n && src[j] == '}' {
+				return j + 1
 			}
 			return end
 		}

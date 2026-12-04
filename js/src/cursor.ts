@@ -135,18 +135,20 @@ export function scanEscape(src: string, pos: number): number {
   if (ch === 117) {
     let end = pos + 2;
     if (end < n && src.charCodeAt(end) === 123) {
-      end++;
-      while (
-        end < n &&
-        src.charCodeAt(end) !== 125 &&
-        src.charCodeAt(end) !== 10
-      ) {
-        end++;
+      let j = end + 1;
+      let hasHex = false;
+      while (j < n) {
+        const c = src.charCodeAt(j);
+        if (isHexDigit(c)) {
+          hasHex = true;
+          j++;
+        } else if (c === 95 || c === 32) {
+          j++;
+        } else {
+          break;
+        }
       }
-      if (end < n && src.charCodeAt(end) === 125) {
-        end++;
-      }
-      return end;
+      return hasHex && j < n && src.charCodeAt(j) === 125 ? j + 1 : end;
     }
     while (end < n && end < pos + 6 && isHexDigit(src.charCodeAt(end))) {
       end++;
