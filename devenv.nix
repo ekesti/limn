@@ -12,6 +12,7 @@
     javascript = {
       enable = true;
       bun.enable = true;
+      lsp.enable = false;
     };
 
     nix = {
@@ -23,8 +24,6 @@
       enable = true;
       toolchainFile = ./rust-toolchain.toml;
     };
-
-    typescript.enable = true;
   };
 
   packages = with pkgs; [
@@ -37,6 +36,7 @@
     just
     nixfmt-tree
     tombi
+    typescript
     vscode-langservers-extracted
     yaml-language-server
     zig
