@@ -1,23 +1,10 @@
-export const TOKEN_KEYS = [
-  "kwd",
-  "type",
-  "const",
-  "num",
-  "str",
-  "esc",
-  "cmnt",
-  "func",
-  "var",
-  "prop",
-  "oper",
-  "punct",
-  "section",
-  "ins",
-  "del",
-  "err",
-] as const;
+import {
+  STYLED_TOKEN_KEYS,
+  type StyledTokenKey,
+} from "../syntax/schema.ts";
 
-export type TokenKey = (typeof TOKEN_KEYS)[number];
+export const TOKEN_KEYS = STYLED_TOKEN_KEYS;
+export type TokenKey = StyledTokenKey;
 export type ColorScheme = "light" | "dark";
 
 export interface ThemeSpec {

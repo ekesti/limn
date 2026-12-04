@@ -10,8 +10,14 @@ import { p, STRICT_NUM } from "../../../syntax/dsl/pattern.ts";
 import { blockComment, ident, identRule, lineComment, lit, number, rule, string, trans } from "../../../syntax/dsl/rules.ts";
 import { skip } from "../../../syntax/dsl/skip.ts";
 import { words } from "../../../syntax/dsl/words.ts";
-import { encodeLang } from "../bytecode/encode.ts";
-import { forEachRangeMaskByte, rangeMaskHas, VMEscFlag, VMOp, VMQuotedEsc, VMWordCheckWhen } from "../ir.ts";
+import { forEachRangeMaskByte, rangeMaskHas } from "../../../syntax/mask.ts";
+import { encodeAllLangs, encodeLang } from "../bytecode/encode.ts";
+import { escapeByteStr, escapeRustStr, escapeUtf8ByteStr } from "../emit/common.ts";
+import { generateGo } from "../emit/go.ts";
+import { generateRust } from "../emit/rust.ts";
+import { generateTS } from "../emit/ts.ts";
+import { generateZig } from "../emit/zig.ts";
+import { VMEscFlag, VMOp, VMQuotedEsc, VMWordCheckWhen } from "../vm-format.ts";
 import { inferFirstMask, lintLangs, lowerLang } from "./index.ts";
 
 function maskStr(mask: string): string {
@@ -508,5 +514,108 @@ describe("immutable DSL builders", () => {
     expect(sAst.strip).toBe("ws");
     expect(pAst.open).toBe("<<");
     expect(pAst.strip).toBeUndefined();
+  });
+});
+
+describe("compiler structural validation and codegen invariants", () => {
+  test("lintLangs traverses embedBody and balanced.skip for reachability and choice shadowing", () => {
+    const ok = lowerLang(
+      defineLang({ name: "embed-body-reach", group: "data" }, (g) => {
+        const root = g.mode("root");
+        const inner = g.mode("inner");
+        root.rules(
+          rule(p.seq("@", p.span(cs.not("\n"), { min: 1 }).embedMode(inner))),
+        );
+        inner.rules(lit("x", "kwd"));
+      }),
+    );
+    expect(lintLangs([ok])).toEqual([]);
+
+    const bad = lowerLang(
+      defineLang({ name: "embed-body-shadow", group: "data" }, (g) => {
+        const root = g.mode("root");
+        const inner = g.mode("inner");
+        root.rules(
+          rule(
+            p.seq(
+              "@",
+              p.choice(":", ":=").embedMode(inner),
+            ),
+          ),
+        );
+        inner.rules(lit("x", "kwd"));
+      }),
+    );
+    const msgs = lintLangs([bad]).map((it) => it.message);
+    expect(msgs.some((m) => m.includes('":="'))).toBe(true);
+  });
+
+  test("encodeAllLangs derives transitive cross-group featureGroups automatically", () => {
+    const shared = lowerLang(
+      defineLang({ name: "shared-sub", group: "shell" }, (g) => {
+        g.mode("root").rules(lit("a", "kwd"));
+      }),
+    );
+    const hostJs = lowerLang(
+      defineLang({ name: "host-js", group: "js" }, (g) => {
+        g.mode("root").rules(
+          rule(p.seq("/", p.span(cs.not("/\n"), { min: 1 }).embed("shared-sub"), "/")),
+        );
+      }),
+    );
+    const bundle = encodeAllLangs([hostJs, shared]);
+    const encShared = bundle.langs.find((l) => l.spec.name === "shared-sub")!;
+    const poolShared = bundle.pools.find((p) => p.id === "shared-sub")!;
+    expect(encShared.featureGroups).toEqual(["js", "shell"]);
+    expect(poolShared.featureGroups).toEqual(["js", "shell"]);
+
+    const rustFiles = generateRust({
+      bundle,
+      publicLangs: [hostJs, shared],
+      themes: [],
+      detect: { maxBytes: 64, langs: [], bias: [], shebangs: [], prefixes: [], feats: [], entries: [] },
+    });
+    const grammarsRs = rustFiles.find(([path]) => path === "rust/src/generated/grammars.rs")![1];
+    expect(grammarsRs).toContain('#[cfg(any(feature = "lang-js", feature = "lang-shell"))]');
+  });
+
+  test("emitters normalize hyphenated public language names and map CLI extensions to canonical names", () => {
+    const lang = lowerLang(
+      defineLang(
+        { name: "my-lang", group: "data", extensions: ["mlg"] },
+        (g) => {
+          g.mode("root").rules(lit("x", "kwd"));
+        },
+      ),
+    );
+    const input = {
+      bundle: encodeAllLangs([lang]),
+      publicLangs: [lang],
+      themes: [],
+      detect: { maxBytes: 64, langs: [], bias: [], shebangs: [], prefixes: [], feats: [], entries: [] },
+    };
+
+    const tsLang = generateTS(input).find(([path]) => path === "js/src/generated/lang.ts")![1];
+    expect(tsLang).toContain("myLang,");
+    expect(tsLang).toContain("myLang(),");
+    expect(tsLang).not.toContain("my-lang");
+
+    const rustLang = generateRust(input).find(([path]) => path === "rust/src/generated/lang.rs")![1];
+    expect(rustLang).toContain("pub use super::grammars::{my_lang};");
+    expect(rustLang).toContain("grammars.push(my_lang().clone());");
+
+    const zigLang = generateZig(input).find(([path]) => path === "zig/src/generated/lang.zig")![1];
+    expect(zigLang).toContain("pub const my_lang = grammars.my_lang;");
+    expect(zigLang).toContain("my_lang().*,");
+
+    const goExt = generateGo(input).find(([path]) => path === "cmd/limn/ext_gen.go")![1];
+    expect(goExt).toContain('case "mlg":\n\t\treturn "my-lang"');
+  });
+
+  test("string literal escapers handle raw masks and non-ASCII UTF-8 safely per target", () => {
+    expect(escapeByteStr("\x00\x7f\xff")).toBe('"\\x00\\x7f\\xff"');
+    expect(escapeUtf8ByteStr("a→b")).toBe('"a\\xe2\\x86\\x92b"');
+    expect(escapeRustStr("a→b")).toBe('"a\\u{2192}b"');
+    expect(escapeRustStr('a\n\t"\\')).toBe('"a\\n\\t\\"\\\\"');
   });
 });

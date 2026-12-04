@@ -1,4 +1,4 @@
-import type { LangMeta, TokenKey } from "../../tools/compiler/ir.ts";
+import type { LangMeta, TokenKey } from "../schema.ts";
 import { esc, type EscapeSpec } from "./escape.ts";
 import { type CharSet, cs } from "./charset.ts";
 import { p, type PatInput, type Pattern, toPattern } from "./pattern.ts";
@@ -141,7 +141,6 @@ export interface SyntaxModeDef {
 export interface SyntaxLangMeta extends LangMeta {
   readonly aliases?: readonly string[];
   readonly internal?: boolean;
-  readonly rustCfg?: string;
 }
 
 /** High-level declarative language specification lowered to VM IR. */

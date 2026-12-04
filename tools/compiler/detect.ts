@@ -24,6 +24,16 @@ export interface DetectFeat {
   readonly cnt: number;
 }
 
+export interface DetectData {
+  readonly maxBytes: number;
+  readonly langs: readonly string[];
+  readonly bias: readonly number[];
+  readonly shebangs: readonly DetectShebangRule[];
+  readonly prefixes: readonly DetectPrefixRule[];
+  readonly feats: readonly DetectFeat[];
+  readonly entries: readonly DetectWeight[];
+}
+
 interface RawDetectModel {
   readonly languages: readonly string[];
   readonly bias: readonly number[];
@@ -60,6 +70,8 @@ export const DETECT_PREFIXES: readonly DetectPrefixRule[] = [
   { prefix: "HTTP/2", lang: "http" },
 ];
 
+const DEFAULT_MODEL_URL = new URL("../detect/model.json", import.meta.url);
+
 function fnv32ASCII(s: string): number {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) {
@@ -69,42 +81,46 @@ function fnv32ASCII(s: string): number {
   return h >>> 0;
 }
 
-const rawModel = JSON.parse(
-  readFileSync(new URL("../detect/model.json", import.meta.url), "utf8"),
-) as RawDetectModel;
-
-if (rawModel.languages.length !== rawModel.bias.length) {
-  throw new Error("tools/detect/model.json languages/bias length mismatch");
-}
-
-export const DETECT_LANGS: readonly string[] = rawModel.languages;
-export const DETECT_BIAS: readonly number[] = rawModel.bias;
-
-const hashedFeatures = rawModel.features.map(([key, pairs]) => ({
-  key,
-  hash: fnv32ASCII(key),
-  pairs,
-}));
-hashedFeatures.sort((a, b) => a.hash - b.hash);
-
-const compiledFeats: DetectFeat[] = [];
-const compiledEntries: DetectWeight[] = [];
-for (let i = 0; i < hashedFeatures.length; i++) {
-  const f = hashedFeatures[i]!;
-  if (i > 0 && hashedFeatures[i - 1]!.hash === f.hash) {
-    throw new Error(
-      `tools/detect/model.json FNV-1a u32 hash collision between ${JSON.stringify(hashedFeatures[i - 1]!.key)} and ${JSON.stringify(f.key)}`,
-    );
+/** Reads and compiles `tools/detect/model.json` into sorted FNV-1a feature tables. */
+export function loadDetectModel(modelUrl: URL = DEFAULT_MODEL_URL): DetectData {
+  const rawModel = JSON.parse(readFileSync(modelUrl, "utf8")) as RawDetectModel;
+  if (rawModel.languages.length !== rawModel.bias.length) {
+    throw new Error("tools/detect/model.json languages/bias length mismatch");
   }
-  const off = compiledEntries.length;
-  for (const [lang, weight] of f.pairs) {
-    compiledEntries.push({ lang, weight });
-  }
-  compiledFeats.push({ hash: f.hash, off, cnt: f.pairs.length });
-}
-if (compiledEntries.length > 0xffff) {
-  throw new Error(`tools/detect/model.json entry count overflow: ${compiledEntries.length}`);
-}
 
-export const DETECT_FEATS: readonly DetectFeat[] = compiledFeats;
-export const DETECT_ENTRIES: readonly DetectWeight[] = compiledEntries;
+  const hashedFeatures = rawModel.features.map(([key, pairs]) => ({
+    key,
+    hash: fnv32ASCII(key),
+    pairs,
+  }));
+  hashedFeatures.sort((a, b) => a.hash - b.hash);
+
+  const feats: DetectFeat[] = [];
+  const entries: DetectWeight[] = [];
+  for (let i = 0; i < hashedFeatures.length; i++) {
+    const f = hashedFeatures[i]!;
+    if (i > 0 && hashedFeatures[i - 1]!.hash === f.hash) {
+      throw new Error(
+        `tools/detect/model.json FNV-1a u32 hash collision between ${JSON.stringify(hashedFeatures[i - 1]!.key)} and ${JSON.stringify(f.key)}`,
+      );
+    }
+    const off = entries.length;
+    for (const [lang, weight] of f.pairs) {
+      entries.push({ lang, weight });
+    }
+    feats.push({ hash: f.hash, off, cnt: f.pairs.length });
+  }
+  if (entries.length > 0xffff) {
+    throw new Error(`tools/detect/model.json entry count overflow: ${entries.length}`);
+  }
+
+  return {
+    maxBytes: DETECT_MAX_BYTES,
+    langs: rawModel.languages,
+    bias: rawModel.bias,
+    shebangs: DETECT_SHEBANGS,
+    prefixes: DETECT_PREFIXES,
+    feats,
+    entries,
+  };
+}

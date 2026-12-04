@@ -1,3 +1,4 @@
+export type { LangGroup, LangMeta, TokenKey } from "../schema.ts";
 export * from "./builder.ts";
 export * from "./charset.ts";
 export * from "./constructs.ts";

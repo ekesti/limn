@@ -1,4 +1,4 @@
-import type { EscapeSpec } from "../../../syntax/dsl/escape.ts";
+import type { EscapeFeature, EscapeSpec } from "../../../syntax/dsl/escape.ts";
 import {
   type ModeTarget,
   type SyntaxLang,
@@ -8,20 +8,32 @@ import {
 } from "../../../syntax/dsl/rules.ts";
 import { type BodyAction, type Pattern } from "../../../syntax/dsl/pattern.ts";
 import type { WordTable } from "../../../syntax/dsl/words.ts";
-import {
-  type LangSpec,
-  type ModeDef,
-  type PatNode,
-  type RuleCommon,
-  type RuleDef,
-  type TransSpec,
-  VMOp,
-  VMQuotedEsc,
-  VMWordCheckWhen,
-  type WordCheckDef,
-  type WordTableDef,
+import type {
+  LangSpec,
+  ModeDef,
+  PatNode,
+  RuleCommon,
+  RuleDef,
+  TransSpec,
+  WordCheckDef,
+  WordTableDef,
 } from "../ir.ts";
+import { VMEscFlag, VMOp, VMQuotedEsc, VMWordCheckWhen } from "../vm-format.ts";
 import { inferFirstMask } from "./first.ts";
+
+const ESC_FEATURE_BIT: Readonly<Record<EscapeFeature, number>> = {
+  hex2: VMEscFlag.Hex2,
+  u4: VMEscFlag.U4,
+  u8: VMEscFlag.U8,
+  uBrace: VMEscFlag.UBrace,
+  oct3: VMEscFlag.Oct3,
+};
+
+function lowerEscapeFeatures(features: readonly EscapeFeature[]): number {
+  let flags = 0;
+  for (const f of features) flags |= ESC_FEATURE_BIT[f];
+  return flags;
+}
 
 interface LowerCtx {
   readonly langName: string;
@@ -155,7 +167,7 @@ function lowerPatternNode(
     case "stdNum":
       return { p: "stdNum" };
     case "escape":
-      return { p: "scanEscape", flags: ast.flags };
+      return { p: "scanEscape", flags: lowerEscapeFeatures(ast.features) };
     case "seq":
       return {
         p: "seq",
@@ -559,7 +571,7 @@ function lowerEscapeSpec(spec: EscapeSpec): { readonly escape: VMQuotedEsc; read
     case "skip":
       return { escape: VMQuotedEsc.BackslashSkip };
     case "backslash":
-      return { escape: VMQuotedEsc.Backslash, escFlags: spec.flags };
+      return { escape: VMQuotedEsc.Backslash, escFlags: lowerEscapeFeatures(spec.features) };
   }
 }
 
@@ -734,7 +746,6 @@ export function lowerLang(lang: SyntaxLang): LangSpec {
     extensions: lang.extensions,
     filenames: lang.filenames,
     internal: lang.internal,
-    rustCfg: lang.rustCfg,
     baseLang: lang.baseLang,
     entryMode: lang.entryMode,
     tables: ctx.tables,

@@ -1,4 +1,4 @@
-import type { TokenKey } from "../../tools/compiler/ir.ts";
+import type { TokenKey } from "../schema.ts";
 import { type HeredocStrip, p, type PatInput, type Pattern, type PatternLike } from "./pattern.ts";
 import { type ModeTarget, rule, type SyntaxRule, type SyntaxRuleCommon } from "./rules.ts";
 

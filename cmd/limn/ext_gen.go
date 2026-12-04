@@ -19,8 +19,168 @@ func langFromFilename(name string) string {
 	}
 	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(base)), ".")
 	switch ext {
-	case "adb", "ads", "ada", "g4", "asm", "s", "nasm", "astro", "awk", "gawk", "sh", "bash", "zsh", "fish", "bat", "cmd", "c", "h", "clj", "cljs", "cljc", "edn", "cmake", "cpp", "cc", "cxx", "hpp", "cs", "css", "dart", "diff", "patch", "ex", "exs", "elm", "erl", "hrl", "escript", "f90", "f95", "f03", "f08", "f", "for", "fs", "fsx", "fsi", "gleam", "glsl", "vert", "frag", "go", "graphql", "gql", "groovy", "gradle", "hs", "lhs", "hcl", "tf", "html", "htm", "http", "ini", "conf", "env", "java", "js", "mjs", "cjs", "json", "jsonc", "json5", "jsx", "jl", "kt", "kts", "lean", "lisp", "lsp", "cl", "el", "log", "lua", "m", "md", "markdown", "mermaid", "mmd", "nginx", "nix", "ml", "mli", "pas", "pp", "dpr", "inc", "pl", "pm", "t", "php", "ps1", "pwsh", "prisma", "plg", "pro", "prolog", "proto", "py", "r", "rb", "rs", "rst", "rest", "scala", "sc", "scm", "ss", "rkt", "scss", "sass", "less", "sol", "rq", "sparql", "sql", "svelte", "swift", "tcl", "tk", "tex", "latex", "thrift", "toml", "ts", "mts", "cts", "tsx", "typ", "typst", "vb", "vbs", "bas", "cls", "v", "sv", "vh", "svh", "vhd", "vhdl", "vue", "wgsl", "xml", "svg", "yaml", "yml", "zig":
-		return ext
+	case "adb", "ads", "ada":
+		return "ada"
+	case "g4":
+		return "antlr"
+	case "asm", "s", "nasm":
+		return "asm"
+	case "astro":
+		return "astro"
+	case "awk", "gawk":
+		return "awk"
+	case "sh", "bash", "zsh", "fish":
+		return "bash"
+	case "bat", "cmd":
+		return "bat"
+	case "c", "h":
+		return "c"
+	case "clj", "cljs", "cljc", "edn":
+		return "clojure"
+	case "cmake":
+		return "cmake"
+	case "cpp", "cc", "cxx", "hpp":
+		return "cpp"
+	case "cs":
+		return "cs"
+	case "css":
+		return "css"
+	case "dart":
+		return "dart"
+	case "diff", "patch":
+		return "diff"
+	case "ex", "exs":
+		return "elixir"
+	case "elm":
+		return "elm"
+	case "erl", "hrl", "escript":
+		return "erlang"
+	case "f90", "f95", "f03", "f08", "f", "for":
+		return "fortran"
+	case "fs", "fsx", "fsi":
+		return "fsharp"
+	case "gleam":
+		return "gleam"
+	case "glsl", "vert", "frag":
+		return "glsl"
+	case "go":
+		return "go"
+	case "graphql", "gql":
+		return "graphql"
+	case "groovy", "gradle":
+		return "groovy"
+	case "hs", "lhs":
+		return "haskell"
+	case "hcl", "tf":
+		return "hcl"
+	case "html", "htm":
+		return "html"
+	case "http":
+		return "http"
+	case "ini", "conf", "env":
+		return "ini"
+	case "java":
+		return "java"
+	case "js", "mjs", "cjs":
+		return "js"
+	case "json", "jsonc", "json5":
+		return "json"
+	case "jsx":
+		return "jsx"
+	case "jl":
+		return "julia"
+	case "kt", "kts":
+		return "kt"
+	case "lean":
+		return "lean"
+	case "lisp", "lsp", "cl", "el":
+		return "lisp"
+	case "log":
+		return "log"
+	case "lua":
+		return "lua"
+	case "m":
+		return "matlab"
+	case "md", "markdown":
+		return "md"
+	case "mermaid", "mmd":
+		return "mermaid"
+	case "nginx":
+		return "nginx"
+	case "nix":
+		return "nix"
+	case "ml", "mli":
+		return "ocaml"
+	case "pas", "pp", "dpr", "inc":
+		return "pascal"
+	case "pl", "pm", "t":
+		return "perl"
+	case "php":
+		return "php"
+	case "ps1", "pwsh":
+		return "powershell"
+	case "prisma":
+		return "prisma"
+	case "plg", "pro", "prolog":
+		return "prolog"
+	case "proto":
+		return "proto"
+	case "py":
+		return "py"
+	case "r":
+		return "r"
+	case "rb":
+		return "rb"
+	case "rs":
+		return "rs"
+	case "rst", "rest":
+		return "rst"
+	case "scala", "sc":
+		return "scala"
+	case "scm", "ss", "rkt":
+		return "scheme"
+	case "scss", "sass", "less":
+		return "scss"
+	case "sol":
+		return "solidity"
+	case "rq", "sparql":
+		return "sparql"
+	case "sql":
+		return "sql"
+	case "svelte":
+		return "svelte"
+	case "swift":
+		return "swift"
+	case "tcl", "tk":
+		return "tcl"
+	case "tex", "latex":
+		return "tex"
+	case "thrift":
+		return "thrift"
+	case "toml":
+		return "toml"
+	case "ts", "mts", "cts":
+		return "ts"
+	case "tsx":
+		return "tsx"
+	case "typ", "typst":
+		return "typst"
+	case "vb", "vbs", "bas", "cls":
+		return "vb"
+	case "v", "sv", "vh", "svh":
+		return "verilog"
+	case "vhd", "vhdl":
+		return "vhdl"
+	case "vue":
+		return "vue"
+	case "wgsl":
+		return "wgsl"
+	case "xml", "svg":
+		return "xml"
+	case "yaml", "yml":
+		return "yaml"
+	case "zig":
+		return "zig"
 	}
 	return ""
 }

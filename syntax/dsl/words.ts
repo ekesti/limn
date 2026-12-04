@@ -1,4 +1,4 @@
-import type { TokenKey } from "../../tools/compiler/ir.ts";
+import type { TokenKey } from "../schema.ts";
 
 export type WordList = string | readonly string[];
 

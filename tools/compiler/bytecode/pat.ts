@@ -1,4 +1,10 @@
-import { type PatNode, PatOp, type RangeMask, TOKEN_KIND_ID } from "../ir.ts";
+import {
+  type PatNode,
+  type RangeMask,
+  TOKEN_KIND_ID,
+  walkPat,
+} from "../ir.ts";
+import { MAX_MARK_SLOTS, PatOp } from "../vm-format.ts";
 
 export interface PatCompileCtx {
   readonly strIdx: (s: string) => number;
@@ -8,8 +14,6 @@ export interface PatCompileCtx {
   readonly subPatOff: (node: PatNode) => number;
   readonly buf: number[];
 }
-
-const MAX_MARK_SLOTS = 16;
 
 interface SlotAlloc {
   readonly named: ReadonlyMap<string, number>;
@@ -34,70 +38,59 @@ function buildSlotAlloc(root: PatNode): SlotAlloc {
     }
   };
 
-  const walk = (node: PatNode): void => {
-    switch (node.p) {
-      case "seq":
-        for (const it of node.items) walk(it);
-        break;
-      case "choice":
-        for (const alt of node.alts) walk(alt);
-        break;
-      case "opt":
-      case "repeat":
-      case "look":
-        walk(node.item);
-        break;
-      case "token":
-      case "embedBody":
-        walk(node.body);
-        break;
-      case "mark":
-        write(node.slot);
-        break;
-      case "balanced":
-        if (node.innerEndSlot !== undefined) write(node.innerEndSlot);
-        if (node.outerEndSlot !== undefined) write(node.outerEndSlot);
-        break;
-      case "until":
-        if (node.endSlot !== undefined) write(node.endSlot);
-        break;
-      case "scanFenceClose":
-      case "scanDelimClose":
-      case "scanLineClose":
-        reads.add(node.capA);
-        reads.add(node.capB);
-        if (node.bodyEndSlot !== undefined) write(node.bodyEndSlot);
-        if (node.closeEndSlot !== undefined) write(node.closeEndSlot);
-        break;
-      case "scanIndentBlock":
-        reads.add(node.blockStartSlot);
-        if (node.indentA !== undefined) reads.add(node.indentA);
-        if (node.indentB !== undefined) reads.add(node.indentB);
-        write(node.bodyStartSlot);
-        write(node.bodyEndSlot);
-        break;
-      case "emit":
-        reads.add(node.a);
-        reads.add(node.b);
-        break;
-      case "emitTable":
-        reads.add(node.a);
-        reads.add(node.b);
-        reads.add(node.lookupA);
-        reads.add(node.lookupB);
-        break;
-      case "embed":
-        reads.add(node.a);
-        reads.add(node.b);
-        if (node.captureSlots) {
-          reads.add(node.captureSlots[0]);
-          reads.add(node.captureSlots[1]);
-        }
-        break;
-    }
-  };
-
-  walk(root);
+  walkPat(
+    root,
+    (node) => {
+      switch (node.p) {
+        case "mark":
+          write(node.slot);
+          break;
+        case "balanced":
+          if (node.innerEndSlot !== undefined) write(node.innerEndSlot);
+          if (node.outerEndSlot !== undefined) write(node.outerEndSlot);
+          break;
+        case "until":
+          if (node.endSlot !== undefined) write(node.endSlot);
+          break;
+        case "scanFenceClose":
+        case "scanDelimClose":
+        case "scanLineClose":
+          reads.add(node.capA);
+          reads.add(node.capB);
+          if (node.bodyEndSlot !== undefined) write(node.bodyEndSlot);
+          if (node.closeEndSlot !== undefined) write(node.closeEndSlot);
+          break;
+        case "scanIndentBlock":
+          reads.add(node.blockStartSlot);
+          if (node.indentA !== undefined) reads.add(node.indentA);
+          if (node.indentB !== undefined) reads.add(node.indentB);
+          write(node.bodyStartSlot);
+          write(node.bodyEndSlot);
+          break;
+        case "emit":
+          reads.add(node.a);
+          reads.add(node.b);
+          break;
+        case "emitTable":
+          reads.add(node.a);
+          reads.add(node.b);
+          reads.add(node.lookupA);
+          reads.add(node.lookupB);
+          break;
+        case "embed":
+          reads.add(node.a);
+          reads.add(node.b);
+          if (node.captureSlots) {
+            reads.add(node.captureSlots[0]);
+            reads.add(node.captureSlots[1]);
+          }
+          break;
+        default:
+          break;
+      }
+    },
+    { descendBalancedSkip: false },
+  );
 
   for (const name of reads) {
     if (!named.has(name)) {
@@ -143,6 +136,54 @@ function patchU16(buf: number[], at: number, target: number): void {
   if (target > 0xffff) throw new Error(`pat bytecode offset ${target} > 65535`);
   buf[at] = target & 0xff;
   buf[at + 1] = (target >>> 8) & 0xff;
+}
+
+function emitEmbedOp(
+  buf: number[],
+  slotA: number,
+  slotB: number,
+  node: {
+    readonly direct?: string;
+    readonly lookup?: string;
+    readonly selfMode?: string;
+    readonly fallback?: keyof typeof TOKEN_KIND_ID;
+    readonly captureSlots?: readonly [string, string];
+  },
+  ctx: PatCompileCtx,
+  alloc: SlotAlloc,
+): void {
+  if (node.direct) {
+    buf.push(
+      PatOp.Embed,
+      slotA,
+      slotB,
+      0,
+      ctx.embedIdx(node.direct),
+      TOKEN_KIND_ID[node.fallback ?? "plain"],
+    );
+  } else if (node.lookup) {
+    buf.push(PatOp.Embed, slotA, slotB, 1, ctx.strIdx(node.lookup), 0);
+  } else if (node.captureSlots) {
+    buf.push(
+      PatOp.Embed,
+      slotA,
+      slotB,
+      2,
+      getSlot(alloc, node.captureSlots[0]),
+      getSlot(alloc, node.captureSlots[1]),
+    );
+  } else if (node.selfMode) {
+    buf.push(
+      PatOp.Embed,
+      slotA,
+      slotB,
+      3,
+      ctx.modeIdx(node.selfMode),
+      TOKEN_KIND_ID[node.fallback ?? "plain"],
+    );
+  } else {
+    throw new Error("pat.embed() requires direct, lookup, captureSlots, or selfMode target");
+  }
 }
 
 function emitNode(
@@ -271,43 +312,7 @@ function emitNode(
       break;
     }
     case "embed":
-      if (node.direct) {
-        buf.push(
-          PatOp.Embed,
-          getSlot(alloc, node.a),
-          getSlot(alloc, node.b),
-          0,
-          ctx.embedIdx(node.direct),
-          TOKEN_KIND_ID[node.fallback ?? "plain"],
-        );
-      } else if (node.lookup) {
-        buf.push(
-          PatOp.Embed,
-          getSlot(alloc, node.a),
-          getSlot(alloc, node.b),
-          1,
-          ctx.strIdx(node.lookup),
-          0,
-        );
-      } else if (node.captureSlots) {
-        buf.push(
-          PatOp.Embed,
-          getSlot(alloc, node.a),
-          getSlot(alloc, node.b),
-          2,
-          getSlot(alloc, node.captureSlots[0]),
-          getSlot(alloc, node.captureSlots[1]),
-        );
-      } else if (node.selfMode) {
-        buf.push(
-          PatOp.Embed,
-          getSlot(alloc, node.a),
-          getSlot(alloc, node.b),
-          3,
-          ctx.modeIdx(node.selfMode),
-          TOKEN_KIND_ID[node.fallback ?? "plain"],
-        );
-      }
+      emitEmbedOp(buf, getSlot(alloc, node.a), getSlot(alloc, node.b), node, ctx, alloc);
       break;
     case "embedBody": {
       const s0 = allocTemp(alloc);
@@ -315,29 +320,7 @@ function emitNode(
       buf.push(PatOp.Mark, s0);
       emitNode(node.body, ctx, alloc, skipOffsets);
       buf.push(PatOp.Mark, s1);
-      if (node.direct) {
-        buf.push(
-          PatOp.Embed,
-          s0,
-          s1,
-          0,
-          ctx.embedIdx(node.direct),
-          TOKEN_KIND_ID[node.fallback ?? "plain"],
-        );
-      } else if (node.lookup) {
-        buf.push(PatOp.Embed, s0, s1, 1, ctx.strIdx(node.lookup), 0);
-      } else if (node.selfMode) {
-        buf.push(
-          PatOp.Embed,
-          s0,
-          s1,
-          3,
-          ctx.modeIdx(node.selfMode),
-          TOKEN_KIND_ID[node.fallback ?? "plain"],
-        );
-      } else {
-        throw new Error("pat.embed() requires direct, lookup, or selfMode target");
-      }
+      emitEmbedOp(buf, s0, s1, node, ctx, alloc);
       alloc.tempDepth -= 2;
       break;
     }
@@ -463,31 +446,15 @@ function precompileSkipPats(
   ctx: PatCompileCtx,
   out: Map<PatNode, number>,
 ): void {
-  const walk = (node: PatNode): void => {
-    switch (node.p) {
-      case "seq":
-        for (const it of node.items) walk(it);
-        break;
-      case "choice":
-        for (const alt of node.alts) walk(alt);
-        break;
-      case "opt":
-      case "repeat":
-      case "look":
-        walk(node.item);
-        break;
-      case "token":
-      case "embedBody":
-        walk(node.body);
-        break;
-      case "balanced":
-        if (node.skip && !out.has(node.skip)) {
-          out.set(node.skip, ctx.subPatOff(node.skip));
-        }
-        break;
-    }
-  };
-  walk(root);
+  walkPat(
+    root,
+    (node) => {
+      if (node.p === "balanced" && node.skip && !out.has(node.skip)) {
+        out.set(node.skip, ctx.subPatOff(node.skip));
+      }
+    },
+    { descendBalancedSkip: false },
+  );
 }
 
 export function compilePat(node: PatNode, ctx: PatCompileCtx): number {

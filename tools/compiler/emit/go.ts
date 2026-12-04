@@ -1,19 +1,18 @@
-import { TOKEN_KIND_ID } from "../ir.ts";
 import {
-  DETECT_BIAS,
-  DETECT_ENTRIES,
-  DETECT_FEATS,
-  DETECT_LANGS,
-  DETECT_MAX_BYTES,
-  DETECT_PREFIXES,
-  DETECT_SHEBANGS,
-} from "../detect.ts";
-import { ALL_LANGS } from "../grammars.ts";
-import { THEMES, TOKEN_KEYS, type TokenKey } from "../../../themes/index.ts";
-import { type EncodedBundle, escapeByteStr } from "../bytecode/encode.ts";
+  TOKEN_KEYS,
+  type ThemeSpec,
+  type TokenKey as ThemeTokenKey,
+} from "../../../themes/index.ts";
+import type { EncodedBundle } from "../bytecode/encode.ts";
+import type { DetectData } from "../detect.ts";
+import { type LangMeta, TOKEN_KIND_ID } from "../ir.ts";
 import {
   camelCase,
+  chunkNums,
+  type CompileInput,
   encodeEntryChunks,
+  escapeByteStr,
+  escapeUtf8ByteStr,
   type GeneratedFile,
   HEADER,
   pascalCase,
@@ -54,7 +53,7 @@ function goFuncName(name: string): string {
   return GO_FN_OVERRIDES[name] ?? pascalCase(name);
 }
 
-const GO_TOKEN_NAMES: Readonly<Record<TokenKey, string>> = {
+const GO_TOKEN_NAMES: Readonly<Record<ThemeTokenKey, string>> = {
   kwd: "limn.Keyword",
   type: "limn.Type",
   const: "limn.Constant",
@@ -73,7 +72,7 @@ const GO_TOKEN_NAMES: Readonly<Record<TokenKey, string>> = {
   err: "limn.Error",
 };
 
-function renderGoThemes(): string {
+function renderGoThemes(themes: readonly ThemeSpec[]): string {
   const lines: string[] = [
     HEADER,
     "",
@@ -86,7 +85,7 @@ function renderGoThemes(): string {
     ")",
   ];
 
-  for (const th of THEMES) {
+  for (const th of themes) {
     const id = pascalCase(th.name);
     const schemeIdent = th.scheme === "dark" ? "SchemeDark" : "SchemeLight";
     lines.push(
@@ -115,7 +114,7 @@ function renderGoThemes(): string {
     "func ByName(name string) (Theme, bool) {",
     "	switch strings.ToLower(strings.TrimSpace(name)) {",
   );
-  for (const th of THEMES) {
+  for (const th of themes) {
     lines.push(
       `	case ${JSON.stringify(th.name)}:`,
       `		return ${pascalCase(th.name)}, true`,
@@ -123,7 +122,7 @@ function renderGoThemes(): string {
   }
   lines.push("	default:", "		return Theme{}, false", "	}", "}");
 
-  const sortedNames = THEMES.map((t) => t.name).sort();
+  const sortedNames = themes.map((t) => t.name).sort();
   lines.push(
     "",
     "// Names returns all built-in theme names in sorted order.",
@@ -180,7 +179,7 @@ function renderGoGrammars(bundle: EncodedBundle): string {
     if (pool.strings.length) {
       fields.push([
         "Strings",
-        `[]string{${pool.strings.map((s) => escapeByteStr(s)).join(", ")}},`,
+        `[]string{${pool.strings.map((s) => escapeUtf8ByteStr(s)).join(", ")}},`,
       ]);
     }
     if (pool.masks.length) {
@@ -287,7 +286,7 @@ function renderGoGrammars(bundle: EncodedBundle): string {
   return lines.join("\n") + "\n";
 }
 
-function renderGoRegistry(): string {
+function renderGoRegistry(publicLangs: readonly LangMeta[]): string {
   const lines: string[] = [
     HEADER,
     "",
@@ -314,7 +313,7 @@ function renderGoRegistry(): string {
     "	allOnce.Do(func() {",
     "		allReg = limn.NewRegistry(",
   ];
-  for (const lang of ALL_LANGS) {
+  for (const lang of publicLangs) {
     lines.push(`			${goFuncName(lang.name)}(),`);
   }
   lines.push(
@@ -331,7 +330,7 @@ function renderGoRegistry(): string {
   return lines.join("\n") + "\n";
 }
 
-function renderGoCLIExtensions(): string {
+function renderGoCLIExtensions(publicLangs: readonly LangMeta[]): string {
   const lines: string[] = [
     HEADER,
     "",
@@ -346,7 +345,7 @@ function renderGoCLIExtensions(): string {
     "	base := strings.ToLower(filepath.Base(name))",
     "	switch base {",
   ];
-  for (const lang of ALL_LANGS) {
+  for (const lang of publicLangs) {
     if (!lang.filenames?.length) continue;
     lines.push(
       `	case ${lang.filenames.map((f) => JSON.stringify(f)).join(", ")}:`,
@@ -358,22 +357,27 @@ function renderGoCLIExtensions(): string {
     '	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(base)), ".")',
     "	switch ext {",
   );
-  const allExts = ALL_LANGS.flatMap((l) => l.extensions ?? []);
-  lines.push(`	case ${allExts.map((e) => JSON.stringify(e)).join(", ")}:`);
-  lines.push("		return ext", "	}", '	return ""', "}");
+  for (const lang of publicLangs) {
+    if (!lang.extensions?.length) continue;
+    lines.push(
+      `	case ${lang.extensions.map((e) => JSON.stringify(e)).join(", ")}:`,
+    );
+    lines.push(`		return ${JSON.stringify(lang.name)}`);
+  }
+  lines.push("	}", '	return ""', "}");
   return lines.join("\n") + "\n";
 }
 
-function renderGoDetect(): string {
+function renderGoDetect(detect: DetectData): string {
   const lines: string[] = [
     HEADER,
     "",
     "package limn",
     "",
     "const (",
-    `	detectMaxBytes  = ${DETECT_MAX_BYTES}`,
-    `	detectLangCount = ${DETECT_LANGS.length}`,
-    `	detectFeatCount = ${DETECT_FEATS.length}`,
+    `	detectMaxBytes  = ${detect.maxBytes}`,
+    `	detectLangCount = ${detect.langs.length}`,
+    `	detectFeatCount = ${detect.feats.length}`,
     ")",
     "",
     "type detectShebangRule struct {",
@@ -387,56 +391,49 @@ function renderGoDetect(): string {
     "	fold   bool",
     "}",
     "",
-    `var detectLangNames = [${DETECT_LANGS.length}]string{${DETECT_LANGS.map((n) => JSON.stringify(n)).join(", ")}}`,
+    `var detectLangNames = [${detect.langs.length}]string{${detect.langs.map((n) => JSON.stringify(n)).join(", ")}}`,
     "",
-    `var detectLangBias = [${DETECT_BIAS.length}]int16{${DETECT_BIAS.join(", ")}}`,
+    `var detectLangBias = [${detect.bias.length}]int16{${detect.bias.join(", ")}}`,
     "",
     "var detectShebangs = [...]detectShebangRule{",
-    ...DETECT_SHEBANGS.map(
+    ...detect.shebangs.map(
       (r) => `	{needle: ${JSON.stringify(r.needle)}, lang: ${JSON.stringify(r.lang)}},`,
     ),
     "}",
     "",
     "var detectPrefixes = [...]detectPrefixRule{",
-    ...DETECT_PREFIXES.map(
+    ...detect.prefixes.map(
       (r) =>
         `	{prefix: ${JSON.stringify(r.prefix)}, lang: ${JSON.stringify(r.lang)}, fold: ${Boolean(r.fold)}},`,
     ),
     "}",
     "",
-    "const detectEntries = \"\" +",
+    'const detectEntries = "" +',
   ];
-  const entryChunks = encodeEntryChunks(DETECT_ENTRIES, 64);
+  const entryChunks = encodeEntryChunks(detect.entries, 64);
   for (let i = 0; i < entryChunks.length; i++) {
     const suffix = i + 1 < entryChunks.length ? " +" : "";
     lines.push(`	"${entryChunks[i]!}"${suffix}`);
   }
-  const pushNumArr = (decl: string, nums: readonly number[], perLine: number): void => {
-    lines.push("", `${decl}{`);
-    for (let i = 0; i < nums.length; i += perLine) {
-      lines.push(`	${nums.slice(i, i + perLine).join(", ")},`);
-    }
-    lines.push("}");
-  };
-  pushNumArr(
-    `var detectFeatHash = [${DETECT_FEATS.length}]uint32`,
-    DETECT_FEATS.map((f) => f.hash),
-    12,
-  );
-  pushNumArr(
-    `var detectFeatOff = [${DETECT_FEATS.length + 1}]uint16`,
-    [...DETECT_FEATS.map((f) => f.off), DETECT_ENTRIES.length],
-    24,
+  lines.push(
+    "",
+    `var detectFeatHash = [${detect.feats.length}]uint32{`,
+    ...chunkNums(detect.feats.map((f) => f.hash), 12, "\t"),
+    "}",
+    "",
+    `var detectFeatOff = [${detect.feats.length + 1}]uint16{`,
+    ...chunkNums([...detect.feats.map((f) => f.off), detect.entries.length], 24, "\t"),
+    "}",
   );
   return lines.join("\n") + "\n";
 }
 
-export function generateGo(bundle: EncodedBundle): GeneratedFile[] {
+export function generateGo(input: CompileInput): GeneratedFile[] {
   return [
-    ["theme/themes_gen.go", renderGoThemes()],
-    ["lang/grammars_gen.go", renderGoGrammars(bundle)],
-    ["lang/lang_gen.go", renderGoRegistry()],
-    ["cmd/limn/ext_gen.go", renderGoCLIExtensions()],
-    ["detect_gen.go", renderGoDetect()],
+    ["theme/themes_gen.go", renderGoThemes(input.themes)],
+    ["lang/grammars_gen.go", renderGoGrammars(input.bundle)],
+    ["lang/lang_gen.go", renderGoRegistry(input.publicLangs)],
+    ["cmd/limn/ext_gen.go", renderGoCLIExtensions(input.publicLangs)],
+    ["detect_gen.go", renderGoDetect(input.detect)],
   ];
 }

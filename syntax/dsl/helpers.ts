@@ -1,4 +1,4 @@
-import type { TokenKey } from "../../tools/compiler/ir.ts";
+import type { TokenKey } from "../schema.ts";
 import { type CharSet, cs } from "./charset.ts";
 import { type BodyAction, p, type PatInput, type Pattern, STRICT_NUM } from "./pattern.ts";
 import type { BackslashEscapeSpec } from "./escape.ts";

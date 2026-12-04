@@ -5,7 +5,7 @@ import {
   rangeMaskFromPredicate,
   subtractRangeMask,
   unionRangeMask,
-} from "../../tools/compiler/ir.ts";
+} from "../mask.ts";
 
 export type CharSetInput = CharSet | string;
 

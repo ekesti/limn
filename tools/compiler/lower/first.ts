@@ -1,39 +1,17 @@
 import {
+  addFoldByte,
   type ByteMask,
   byteMaskFromRangeMask,
-  type PatNode,
+  emptyByteMask,
+  fullByteMask,
+  intersectByteMask,
   type RangeMask,
   rangeMaskFromMask,
+  subtractByteMask,
   unionByteMask,
-} from "../ir.ts";
-
-function fullByteMask(): ByteMask {
-  return new Uint8Array(256).fill(1);
-}
-
-function unionIntersectInto(dst: ByteMask, src: ByteMask, allowed: ByteMask): void {
-  for (let b = 0; b < 256; b++) {
-    if (src[b] && allowed[b]) dst[b] = 1;
-  }
-}
-
-function intersectInto(dst: ByteMask, mask: ByteMask): void {
-  for (let b = 0; b < 256; b++) {
-    if (!mask[b]) dst[b] = 0;
-  }
-}
-
-function subtractInto(dst: ByteMask, excluded: ByteMask): void {
-  for (let b = 0; b < 256; b++) {
-    if (excluded[b]) dst[b] = 0;
-  }
-}
-
-function addFoldByte(dst: ByteMask, b: number): void {
-  dst[b & 0xff] = 1;
-  if (b >= 65 && b <= 90) dst[b + 32] = 1;
-  else if (b >= 97 && b <= 122) dst[b - 32] = 1;
-}
+  unionIntersectByteMask,
+} from "../../../syntax/mask.ts";
+import type { PatNode } from "../ir.ts";
 
 export interface FirstInfo {
   readonly bytes: ByteMask;
@@ -58,7 +36,7 @@ function guaranteedSingleByteMatches(node: PatNode): ByteMask | undefined {
       return byteMaskFromRangeMask(node.mask);
     case "lit": {
       if (node.s.length !== 1) return undefined;
-      const s = new Uint8Array(256);
+      const s = emptyByteMask();
       const b = node.s.charCodeAt(0) & 0xff;
       if (node.fold) addFoldByte(s, b);
       else s[b] = 1;
@@ -68,7 +46,7 @@ function guaranteedSingleByteMatches(node: PatNode): ByteMask | undefined {
       return (node.min ?? 0) === 1 ? byteMaskFromRangeMask(node.mask) : undefined;
     case "choice": {
       let any = false;
-      const out = new Uint8Array(256);
+      const out = emptyByteMask();
       for (const alt of node.alts) {
         const sub = guaranteedSingleByteMatches(alt);
         if (sub) {
@@ -99,8 +77,8 @@ function guaranteedSingleByteMatches(node: PatNode): ByteMask | undefined {
 export function analyzeFirst(node: PatNode): FirstInfo {
   switch (node.p) {
     case "lit": {
-      if (node.s.length === 0) return { bytes: new Uint8Array(256), nullable: true };
-      const bytes = new Uint8Array(256);
+      if (node.s.length === 0) return { bytes: emptyByteMask(), nullable: true };
+      const bytes = emptyByteMask();
       const b = node.s.charCodeAt(0) & 0xff;
       if (node.fold) addFoldByte(bytes, b);
       else bytes[b] = 1;
@@ -116,13 +94,13 @@ export function analyzeFirst(node: PatNode): FirstInfo {
     case "anyUtf8":
       return { bytes: fullByteMask(), nullable: false };
     case "stdNum": {
-      const bytes = new Uint8Array(256);
-      for (let b = 48; b <= 57; b++) bytes[b] = 1;
+      const bytes = emptyByteMask();
+      bytes.fill(1, 48, 58);
       bytes[46] = 1; // '.'
       return { bytes, nullable: false };
     }
     case "scanEscape": {
-      const bytes = new Uint8Array(256);
+      const bytes = emptyByteMask();
       bytes[92] = 1; // '\\'
       return { bytes, nullable: false };
     }
@@ -140,7 +118,7 @@ export function analyzeFirst(node: PatNode): FirstInfo {
     case "embed":
     case "setLimit":
     case "look":
-      return { bytes: new Uint8Array(256), nullable: true };
+      return { bytes: emptyByteMask(), nullable: true };
     case "token":
     case "embedBody":
       return analyzeFirst(node.body);
@@ -156,7 +134,7 @@ export function analyzeFirst(node: PatNode): FirstInfo {
       };
     }
     case "choice": {
-      const bytes = new Uint8Array(256);
+      const bytes = emptyByteMask();
       let nullable = false;
       for (const alt of node.alts) {
         const f = analyzeFirst(alt);
@@ -167,22 +145,22 @@ export function analyzeFirst(node: PatNode): FirstInfo {
     }
     case "seq": {
       const allowed = fullByteMask();
-      const out = new Uint8Array(256);
+      const out = emptyByteMask();
       let nullable = true;
       for (const item of node.items) {
         if (!nullable) break;
         if (item.p === "look") {
           if (!item.neg) {
             const lf = analyzeFirst(item.item);
-            if (!lf.nullable) intersectInto(allowed, lf.bytes);
+            if (!lf.nullable) intersectByteMask(allowed, lf.bytes);
           } else {
             const ex = guaranteedSingleByteMatches(item.item);
-            if (ex) subtractInto(allowed, ex);
+            if (ex) subtractByteMask(allowed, ex);
           }
           continue;
         }
         const f = analyzeFirst(item);
-        unionIntersectInto(out, f.bytes, allowed);
+        unionIntersectByteMask(out, f.bytes, allowed);
         if (!f.nullable) nullable = false;
       }
       return { bytes: out, nullable };

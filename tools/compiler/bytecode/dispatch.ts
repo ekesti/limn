@@ -1,32 +1,32 @@
 import {
   type ByteMask,
   byteMaskFromRangeMask,
+  emptyByteMask,
+  forEachFoldByte,
   forEachRangeMaskByte,
-  type NumSuffixDef,
-  type PatNode,
+  hasAnyByte,
   type RangeMask,
   rangeMaskFromMask,
+  sameByte,
+  singleByteMask,
+  unionByteMask,
+} from "../../../syntax/mask.ts";
+import {
+  type LangSpec,
+  type NumSuffixDef,
+  type PatNode,
   type RuleDef,
   TOKEN_KIND_ID,
   type TransSpec,
-  unionByteMask,
-  VMOp,
-  VMTransOp,
 } from "../ir.ts";
-
-export function checkTrans(
-  lang: string,
-  modes: ReadonlyMap<string, number>,
-  t: TransSpec | undefined,
-): void {
-  if (!t || !("mode" in t) || t.mode === undefined) return;
-  if (!modes.has(t.mode)) {
-    throw new Error(`${lang}: unknown mode ${t.mode}`);
-  }
-  if ("retMode" in t && t.retMode !== undefined && !modes.has(t.retMode)) {
-    throw new Error(`${lang}: unknown retMode ${t.retMode}`);
-  }
-}
+import {
+  MAX_DIRECT_RULES,
+  MAX_EMIT_TRANS_SLOTS,
+  VMAct,
+  VMOp,
+  VMQuotedEsc,
+  VMTransOp,
+} from "../vm-format.ts";
 
 export function encodeTrans(
   t: TransSpec | undefined,
@@ -56,10 +56,29 @@ export function encodeTrans(
   }
 }
 
-function sameByte(a: number, b: number, fold: boolean): boolean {
-  if (a === b) return true;
-  if (!fold) return false;
-  return (a | 32) === (b | 32) && (a | 32) >= 97 && (a | 32) <= 122;
+/**
+ * Splits a multi-literal `VMOp.Lit` rule containing multi-byte strings into
+ * per-first-byte buckets so unrelated literals don't share candidate chains.
+ */
+export function expandLitRule(r: RuleDef): RuleDef[] {
+  if (r.op !== VMOp.Lit || r.lits.length <= 1) return [r];
+  if (r.lits.every((s) => s.length === 1)) return [r];
+  const groups = new Map<number, string[]>();
+  const order: number[] = [];
+  for (const s of r.lits) {
+    if (s.length === 0) continue;
+    let key = s.charCodeAt(0);
+    if (r.caseInsensitive && key >= 65 && key <= 90) key += 32;
+    let arr = groups.get(key);
+    if (!arr) {
+      arr = [];
+      groups.set(key, arr);
+      order.push(key);
+    }
+    arr.push(s);
+  }
+  if (order.length <= 1) return [r];
+  return order.map((k) => ({ ...r, lits: groups.get(k)! }));
 }
 
 function isUnconditionalSingleByte(r: RuleDef, b: number): boolean {
@@ -100,14 +119,10 @@ function addLitCand(
   rIdx: number,
   fold: boolean,
 ): void {
-  addCand(cands, rules, first, rIdx);
-  if (fold) {
-    if (first >= 65 && first <= 90) addCand(cands, rules, first + 32, rIdx);
-    else if (first >= 97 && first <= 122) addCand(cands, rules, first - 32, rIdx);
-  }
+  forEachFoldByte(first, fold, (b) => addCand(cands, rules, b, rIdx));
 }
 
-export function registerRuleCands(
+function registerRuleCands(
   cands: number[][],
   rules: readonly RuleDef[],
   r: RuleDef,
@@ -117,13 +132,7 @@ export function registerRuleCands(
     case VMOp.Lit:
       for (const s of r.lits) {
         if (s.length > 0) {
-          addLitCand(
-            cands,
-            rules,
-            s.charCodeAt(0) & 0xff,
-            rIdx,
-            !!r.caseInsensitive,
-          );
+          addLitCand(cands, rules, s.charCodeAt(0), rIdx, !!r.caseInsensitive);
         }
       }
       break;
@@ -139,13 +148,7 @@ export function registerRuleCands(
       break;
     case VMOp.Quoted:
       if (r.prefix && r.prefix.length > 0) {
-        addLitCand(
-          cands,
-          rules,
-          r.prefix.charCodeAt(0) & 0xff,
-          rIdx,
-          !!r.prefixFold,
-        );
+        addLitCand(cands, rules, r.prefix.charCodeAt(0), rIdx, !!r.prefixFold);
       } else {
         addCand(cands, rules, r.quoteByte, rIdx);
       }
@@ -167,7 +170,7 @@ export function registerRuleCands(
   }
 }
 
-export function isFastIdentRule(r: RuleDef): boolean {
+function isFastIdentRule(r: RuleDef): boolean {
   return (
     r.op === VMOp.Word &&
     !r.atLineStart &&
@@ -176,7 +179,7 @@ export function isFastIdentRule(r: RuleDef): boolean {
   );
 }
 
-export function canEmitSingle(lits: readonly string[], b: number): boolean {
+function canEmitSingle(lits: readonly string[], b: number): boolean {
   for (const s of lits) {
     if (s.length > 1 && (s.charCodeAt(0) & 0xff) === b) return false;
   }
@@ -193,19 +196,6 @@ function flattenSeq(node: PatNode, out: PatNode[]): void {
   }
 }
 
-function singleByteMask(b: number): ByteMask {
-  const m = new Uint8Array(256);
-  m[b & 0xff] = 1;
-  return m;
-}
-
-function hasAnyByte(m: ByteMask): boolean {
-  for (let i = 0; i < 256; i++) {
-    if (m[i]) return true;
-  }
-  return false;
-}
-
 function patSecondBytes(node: PatNode, b: number): ByteMask | null {
   if (node.p === "token" || node.p === "embedBody") {
     return patSecondBytes(node.body, b);
@@ -216,7 +206,7 @@ function patSecondBytes(node: PatNode, b: number): ByteMask | null {
     if (items.length === 0) return null;
     const first = items[0]!;
     if (first.p === "lit" && !first.fold && first.s.length > 0) {
-      if ((first.s.charCodeAt(0) & 0xff) !== b) return new Uint8Array(256);
+      if ((first.s.charCodeAt(0) & 0xff) !== b) return emptyByteMask();
       if (first.s.length >= 2) return singleByteMask(first.s.charCodeAt(1));
       const second = items[1];
       if (!second) return null;
@@ -232,7 +222,7 @@ function patSecondBytes(node: PatNode, b: number): ByteMask | null {
       return null;
     }
     if (first.p === "choice") {
-      const out = new Uint8Array(256);
+      const out = emptyByteMask();
       for (const alt of first.alts) {
         const sub = patSecondBytes(
           { p: "seq", items: [alt, ...items.slice(1)] },
@@ -246,7 +236,7 @@ function patSecondBytes(node: PatNode, b: number): ByteMask | null {
     return null;
   }
   if (node.p === "choice") {
-    const out = new Uint8Array(256);
+    const out = emptyByteMask();
     for (const alt of node.alts) {
       const sub = patSecondBytes(alt, b);
       if (sub === null) return null;
@@ -259,26 +249,16 @@ function patSecondBytes(node: PatNode, b: number): ByteMask | null {
 
 function ruleSecondBytes(r: RuleDef, b: number): ByteMask | null {
   if (r.atLineStart || r.prevMask) return null;
-  const out = new Uint8Array(256);
-  const addSecondByte = (c: number, fold: boolean): void => {
-    out[c & 0xff] = 1;
-    if (fold) {
-      if (c >= 65 && c <= 90) out[c + 32] = 1;
-      else if (c >= 97 && c <= 122) out[c - 32] = 1;
-    }
-  };
-  const sameByte = (a: number, c: number, fold: boolean): boolean => {
-    if (a === c) return true;
-    if (!fold) return false;
-    return (a | 32) === (c | 32) && (a | 32) >= 97 && (a | 32) <= 122;
-  };
+  const out = emptyByteMask();
   if (r.op === VMOp.Lit) {
     if (r.requireSpaceAfter) return null;
     const fold = !!r.caseInsensitive;
     for (const s of r.lits) {
       if (s.length === 0 || !sameByte(s.charCodeAt(0) & 0xff, b, fold)) continue;
       if (s.length >= 2) {
-        addSecondByte(s.charCodeAt(1) & 0xff, fold);
+        forEachFoldByte(s.charCodeAt(1), fold, (c) => {
+          out[c] = 1;
+        });
       } else if (r.nextMask) {
         forEachRangeMaskByte(r.nextMask, (nb) => {
           out[nb] = 1;
@@ -306,7 +286,9 @@ function ruleSecondBytes(r: RuleDef, b: number): ByteMask | null {
       return null;
     }
     if (r.prefix.length >= 2) {
-      addSecondByte(r.prefix.charCodeAt(1) & 0xff, fold);
+      forEachFoldByte(r.prefix.charCodeAt(1), fold, (c) => {
+        out[c] = 1;
+      });
     } else {
       out[r.quoteByte & 0xff] = 1;
     }
@@ -334,7 +316,7 @@ function ruleSecondBytes(r: RuleDef, b: number): ByteMask | null {
   return null;
 }
 
-export function collectIdentGuard(
+function collectIdentGuard(
   b: number,
   cs: readonly number[],
   rules: readonly RuleDef[],
@@ -348,7 +330,7 @@ export function collectIdentGuard(
   ) {
     return false;
   }
-  const local = new Uint8Array(256);
+  const local = emptyByteMask();
   for (let i = 0; i < cs.length - 1; i++) {
     const sub = ruleSecondBytes(rules[cs[i]!]!, b);
     if (sub === null) return false;
@@ -366,7 +348,7 @@ export interface LitGuardSlot {
   readonly trans: number[];
 }
 
-export function collectLitGuard(
+function collectLitGuard(
   b: number,
   cs: readonly number[],
   rules: readonly RuleDef[],
@@ -384,7 +366,7 @@ export function collectLitGuard(
   ) {
     return null;
   }
-  const local = new Uint8Array(256);
+  const local = emptyByteMask();
   for (let i = 0; i < cs.length - 1; i++) {
     const sub = ruleSecondBytes(rules[cs[i]!]!, b);
     if (sub === null) return null;
@@ -419,7 +401,272 @@ export interface CompiledModeIR {
   readonly action: Uint8Array;
 }
 
-export function rleEncode256(action: Uint8Array): number[] {
+/**
+ * Compiles every mode's 256-entry dispatch table and specialized fast paths
+ * (`IdentSimple`, `IdentFast`, `IdentGuard`, `LitGuard`, `NumberFast`, `QuotedFast`,
+ * `EmitSingle`, `EmitTrans`, `Direct`, and candidate chains).
+ */
+export function compileModes(
+  lang: LangSpec,
+  modeIdx: ReadonlyMap<string, number>,
+  rawPool: readonly RuleDef[],
+  modeRuleIds: readonly (readonly number[])[],
+): {
+  readonly compiledModes: CompiledModeIR[];
+  readonly referencedRules: Set<number>;
+} {
+  const compiledModes: CompiledModeIR[] = [];
+  const referencedRules = new Set<number>();
+
+  for (let mi = 0; mi < lang.modes.length; mi++) {
+    const m = lang.modes[mi]!;
+    const rIds = modeRuleIds[mi]!;
+    const cands: number[][] = Array.from({ length: 256 }, () => []);
+    for (const rIdx of rIds) registerRuleCands(cands, rawPool, rawPool[rIdx]!, rIdx);
+
+    let fastIdentIdx = -1;
+    for (let b = 0; b < 256; b++) {
+      const cs = cands[b]!;
+      if (cs.length === 1 && isFastIdentRule(rawPool[cs[0]!]!)) {
+        fastIdentIdx = cs[0]!;
+        break;
+      }
+    }
+    const fastIdentRule = fastIdentIdx >= 0 ? rawPool[fastIdentIdx]! : undefined;
+    const fastIdentSimple =
+      fastIdentRule !== undefined &&
+      fastIdentRule.op === VMOp.Word &&
+      (!fastIdentRule.checks || fastIdentRule.checks.length === 0) &&
+      (!fastIdentRule.fallbackKind || fastIdentRule.fallbackKind === "plain") &&
+      (!fastIdentRule.trans || fastIdentRule.trans.op === "stay") &&
+      (!fastIdentRule.kindTrans || fastIdentRule.kindTrans.trans.op === "stay");
+
+    const skipSpaces = !!m.skipSpaces;
+    const defaultKind = TOKEN_KIND_ID[m.defaultKind ?? "plain"];
+    const newlineTrans = encodeTrans(m.newlineTrans, modeIdx);
+    const defaultTrans = encodeTrans(m.defaultTrans, modeIdx);
+    let numTrans = [VMTransOp.Stay];
+    let numSuffix: NumSuffixDef | undefined;
+    const mergeWSNL =
+      skipSpaces &&
+      cands[10]!.length === 0 &&
+      newlineTrans[0] === VMTransOp.Stay;
+
+    const fastQuoted: number[] = [];
+    const singleLits: SingleLitSlot[] = [];
+    const chains: number[][] = [];
+    const chainMap = new Map<string, number>();
+    const internChain = (cs: readonly number[]): number => {
+      const key = cs.join(",");
+      let idx = chainMap.get(key);
+      if (idx === undefined) {
+        idx = chains.length;
+        if (idx >= 256 - VMAct.ChainBase) {
+          throw new Error(
+            `${lang.name}.${m.name}: chain count > ${256 - VMAct.ChainBase}`,
+          );
+        }
+        chains.push([...cs]);
+        chainMap.set(key, idx);
+      }
+      return idx;
+    };
+
+    const guardBytes = emptyByteMask();
+    const guardEntries: Array<readonly [number, number]> = [];
+    const litGuards: LitGuardSlot[] = [];
+    const directRules = new Map<number, number>();
+    const action = new Uint8Array(256);
+
+    for (let b = 0; b < 256; b++) {
+      const cs = cands[b]!;
+      if (cs.length === 0) {
+        if (b === 10) {
+          if (mergeWSNL) action[b] = VMAct.SkipWSNL;
+          else if (
+            newlineTrans[0] === VMTransOp.Stay &&
+            defaultKind !== 0 &&
+            defaultTrans[0] === VMTransOp.Stay
+          ) {
+            action[b] = VMAct.DefaultRun;
+          } else {
+            action[b] = VMAct.Newline;
+          }
+        } else if (skipSpaces && (b === 32 || b === 9 || b === 13)) {
+          action[b] = mergeWSNL ? VMAct.SkipWSNL : VMAct.SkipWS;
+        } else if (
+          defaultTrans[0] === VMTransOp.PopReconsume ||
+          defaultTrans[0] === VMTransOp.SetReconsume
+        ) {
+          action[b] = VMAct.PopReconsume;
+        } else {
+          action[b] = VMAct.DefaultRun;
+        }
+      } else if (cs.length === 1) {
+        const rIdx = cs[0]!;
+        const r = rawPool[rIdx]!;
+        if (rIdx === fastIdentIdx) {
+          action[b] = fastIdentSimple ? VMAct.IdentSimple : VMAct.IdentFast;
+          referencedRules.add(rIdx);
+        } else if (
+          r.op === VMOp.Number &&
+          !r.dotLeading &&
+          !r.atLineStart &&
+          !r.prevMask
+        ) {
+          numTrans = encodeTrans(r.trans, modeIdx);
+          numSuffix = r.suffix;
+          action[b] = VMAct.NumberFast;
+        } else if (
+          r.op === VMOp.Quoted &&
+          !r.atLineStart &&
+          !r.prevMask &&
+          !r.triple &&
+          !r.prefix &&
+          r.escape !== VMQuotedEsc.Doubled &&
+          (fastQuoted.length < 2 || fastQuoted.includes(rIdx))
+        ) {
+          let slot = fastQuoted.indexOf(rIdx);
+          if (slot < 0) {
+            slot = fastQuoted.length;
+            fastQuoted.push(rIdx);
+          }
+          referencedRules.add(rIdx);
+          action[b] = VMAct.QuotedFast0 + slot;
+        } else if (
+          r.op === VMOp.Lit &&
+          !r.atLineStart &&
+          !r.prevMask &&
+          (!r.trans || r.trans.op === "stay") &&
+          !r.caseInsensitive &&
+          !r.requireSpaceAfter &&
+          !r.nextMask &&
+          r.emit &&
+          r.emit !== "plain" &&
+          canEmitSingle(r.lits, b)
+        ) {
+          action[b] = VMAct.EmitSingleBase + TOKEN_KIND_ID[r.emit];
+        } else if (
+          r.op === VMOp.Lit &&
+          !r.atLineStart &&
+          !r.prevMask &&
+          !r.caseInsensitive &&
+          !r.requireSpaceAfter &&
+          !r.nextMask &&
+          canEmitSingle(r.lits, b) &&
+          singleLits.length < MAX_EMIT_TRANS_SLOTS
+        ) {
+          const emit = TOKEN_KIND_ID[r.emit ?? "plain"];
+          const trBytes = encodeTrans(r.trans, modeIdx);
+          const key = `${emit}:${trBytes.join(",")}`;
+          let slot = singleLits.findIndex(
+            (s) => `${s.emit}:${s.trans.join(",")}` === key,
+          );
+          if (slot < 0) {
+            slot = singleLits.length;
+            singleLits.push({ emit, trans: trBytes });
+          }
+          action[b] = VMAct.EmitTransBase + slot;
+        } else {
+          referencedRules.add(rIdx);
+          directRules.set(b, rIdx);
+          action[b] = VMAct.DirectBase;
+        }
+      } else {
+        if (collectIdentGuard(b, cs, rawPool, fastIdentIdx, guardBytes)) {
+          for (const id of cs) referencedRules.add(id);
+          guardEntries.push([b, internChain(cs)]);
+          action[b] = VMAct.IdentGuard;
+        } else {
+          const lg = collectLitGuard(b, cs, rawPool);
+          if (lg !== null) {
+            const prefix = cs.slice(0, -1);
+            for (const id of prefix) referencedRules.add(id);
+            litGuards.push({
+              byte: b,
+              mask: lg.mask,
+              chainIdx: internChain(prefix),
+              emit: lg.emit,
+              trans: encodeTrans(lg.transSpec, modeIdx),
+            });
+            action[b] = VMAct.LitGuard;
+          } else {
+            for (const id of cs) referencedRules.add(id);
+            action[b] = VMAct.ChainBase + internChain(cs);
+          }
+        }
+      }
+    }
+
+    const identGuardMask =
+      guardEntries.length > 0 ? rangeMaskFromMask(guardBytes) : undefined;
+
+    compiledModes.push({
+      defaultKind,
+      newlineTrans,
+      defaultTrans,
+      numTrans,
+      numSuffix,
+      fastIdentIdx,
+      identGuardMask,
+      guardEntries,
+      litGuards,
+      fastQuoted,
+      singleLits,
+      chains,
+      directRules,
+      action,
+    });
+  }
+
+  return { compiledModes, referencedRules };
+}
+
+/**
+ * Remaps mode chain/quoted/direct rule indices after unreferenced rules are pruned,
+ * assigning `DirectBase` or spilling to a 1-element chain when index >= `MAX_DIRECT_RULES`.
+ */
+export function remapCompiledModes(
+  lang: LangSpec,
+  compiledModes: readonly CompiledModeIR[],
+  oldToNew: ReadonlyMap<number, number>,
+): void {
+  for (let mi = 0; mi < lang.modes.length; mi++) {
+    const cm = compiledModes[mi]!;
+    const mName = lang.modes[mi]!.name;
+
+    const chainMap = new Map<string, number>();
+    cm.chains.forEach((ch, idx) => {
+      for (let k = 0; k < ch.length; k++) ch[k] = oldToNew.get(ch[k]!)!;
+      chainMap.set(ch.join(","), idx);
+    });
+    for (let k = 0; k < cm.fastQuoted.length; k++) {
+      cm.fastQuoted[k] = oldToNew.get(cm.fastQuoted[k]!)!;
+    }
+    for (const [b, oldIdx] of cm.directRules) {
+      const newIdx = oldToNew.get(oldIdx)!;
+      if (newIdx < MAX_DIRECT_RULES) {
+        cm.action[b] = VMAct.DirectBase + newIdx;
+      } else {
+        const key = String(newIdx);
+        let cIdx = chainMap.get(key);
+        if (cIdx === undefined) {
+          cIdx = cm.chains.length;
+          if (cIdx >= 256 - VMAct.ChainBase) {
+            throw new Error(
+              `${lang.name}.${mName}: chain count > ${256 - VMAct.ChainBase}`,
+            );
+          }
+          cm.chains.push([newIdx]);
+          chainMap.set(key, cIdx);
+        }
+        cm.action[b] = VMAct.ChainBase + cIdx;
+      }
+    }
+  }
+}
+
+function rleEncode256(action: Uint8Array): number[] {
   const out: number[] = [];
   let i = 0;
   while (i < 256) {
@@ -430,4 +677,31 @@ export function rleEncode256(action: Uint8Array): number[] {
     i += cnt;
   }
   return out;
+}
+
+/** Encodes a mode's 256-byte action table using RLE or delta against an earlier mode. */
+export function encodeModeActionTable(
+  compiledModes: readonly CompiledModeIR[],
+  mi: number,
+): number[] {
+  const action = compiledModes[mi]!.action;
+  const rle = rleEncode256(action);
+  let bestDelta: number[] | null = null;
+  let bestLen = rle.length;
+  for (let bi = 0; bi < mi; bi++) {
+    const baseAct = compiledModes[bi]!.action;
+    let diffCount = 0;
+    for (let b = 0; b < 256; b++) {
+      if (action[b] !== baseAct[b]) diffCount++;
+    }
+    if (diffCount <= 255 && 3 + diffCount * 2 < bestLen) {
+      bestLen = 3 + diffCount * 2;
+      const delta: number[] = [0, bi, diffCount];
+      for (let b = 0; b < 256; b++) {
+        if (action[b] !== baseAct[b]) delta.push(b, action[b]!);
+      }
+      bestDelta = delta;
+    }
+  }
+  return bestDelta ?? rle;
 }

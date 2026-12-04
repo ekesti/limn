@@ -1,20 +1,16 @@
-import { TOKEN_KIND_ID } from "../ir.ts";
+import { TOKEN_KEYS, type ThemeSpec } from "../../../themes/index.ts";
+import type { EncodedBundle } from "../bytecode/encode.ts";
+import type { DetectData } from "../detect.ts";
+import { type LangMeta, TOKEN_KIND_ID } from "../ir.ts";
 import {
-  DETECT_BIAS,
-  DETECT_ENTRIES,
-  DETECT_FEATS,
-  DETECT_LANGS,
-  DETECT_MAX_BYTES,
-  DETECT_PREFIXES,
-  DETECT_SHEBANGS,
-} from "../detect.ts";
-import { ALL_LANGS } from "../grammars.ts";
-import { THEMES, TOKEN_KEYS } from "../../../themes/index.ts";
-import { type EncodedBundle, escapeByteStr } from "../bytecode/encode.ts";
-import {
+  chunkNums,
+  type CompileInput,
   encodeEntryChunks,
+  escapeByteStr,
+  escapeUtf8ByteStr,
   type GeneratedFile,
   HEADER,
+  referencedBaseLangs,
   snakeCase,
 } from "./common.ts";
 
@@ -25,10 +21,11 @@ function zigThemeIdent(name: string): string {
 }
 
 function zigIdent(name: string): string {
-  return name === "asm" ? '@"asm"' : name;
+  const snaked = snakeCase(name);
+  return snaked === "asm" ? '@"asm"' : snaked;
 }
 
-function renderZigThemes(): string {
+function renderZigThemes(themes: readonly ThemeSpec[]): string {
   const lines: string[] = [
     ...ZIG_HEADER,
     "",
@@ -43,7 +40,7 @@ function renderZigThemes(): string {
     "pub const parseHexRgb = types.parseHexRgb;",
   ];
 
-  for (const th of THEMES) {
+  for (const th of themes) {
     const id = zigThemeIdent(th.name);
     const scheme = th.scheme === "dark" ? ".dark" : ".light";
     lines.push(
@@ -64,7 +61,7 @@ function renderZigThemes(): string {
     lines.push("    },", "};");
   }
 
-  const sortedNames = THEMES.map((t) => t.name).sort();
+  const sortedNames = themes.map((t) => t.name).sort();
   lines.push(
     "",
     "/// Sorted list of all built-in theme names.",
@@ -76,7 +73,7 @@ function renderZigThemes(): string {
   lines.push("};", "");
 
   lines.push("const all_themes: []const *const Theme = &.{");
-  for (const th of THEMES) {
+  for (const th of themes) {
     lines.push(`    &${zigThemeIdent(th.name)},`);
   }
   lines.push(
@@ -110,7 +107,7 @@ function renderZigGrammars(bundle: EncodedBundle): string {
       "",
       `const ${id}: vm.CompiledPool = vm.compilePoolComptime(.{`,
       ...(pool.strings.length
-        ? [`    .strings = &.{ ${pool.strings.map((s) => escapeByteStr(s)).join(", ")} },`]
+        ? [`    .strings = &.{ ${pool.strings.map((s) => escapeUtf8ByteStr(s)).join(", ")} },`]
         : []),
       ...(pool.masks.length
         ? [`    .masks = &.{ ${pool.masks.map((m) => escapeByteStr(m)).join(", ")} },`]
@@ -125,14 +122,12 @@ function renderZigGrammars(bundle: EncodedBundle): string {
     );
   }
 
-  const referencedBases = new Set(
-    encodedLangs.map((e) => e.baseLang).filter((x): x is string => !!x),
-  );
+  const referencedBases = referencedBaseLangs(encodedLangs);
 
   for (const enc of encodedLangs) {
     const { spec, poolId, baseLang, startMode, embeds, code } = enc;
     const zVar = snakeCase(spec.name);
-    const zId = zigIdent(zVar);
+    const zId = zigIdent(spec.name);
     if (baseLang) {
       const baseVar = snakeCase(baseLang);
       lines.push(
@@ -178,7 +173,7 @@ function renderZigGrammars(bundle: EncodedBundle): string {
       }
       if (embeds.length) {
         lines.push(
-          `    .embeds = &.{ ${embeds.map((n) => zigIdent(snakeCase(n))).join(", ")} },`,
+          `    .embeds = &.{ ${embeds.map((n) => zigIdent(n)).join(", ")} },`,
         );
       }
       lines.push(
@@ -205,7 +200,7 @@ function renderZigGrammars(bundle: EncodedBundle): string {
   return lines.join("\n") + "\n";
 }
 
-function renderZigRegistry(): string {
+function renderZigRegistry(publicLangs: readonly LangMeta[]): string {
   const lines: string[] = [
     ...ZIG_HEADER,
     "",
@@ -215,16 +210,16 @@ function renderZigRegistry(): string {
     "",
   ];
 
-  for (const lang of ALL_LANGS) {
+  for (const lang of publicLangs) {
     const id = zigIdent(lang.name);
     lines.push(`pub const ${id} = grammars.${id};`);
   }
 
   lines.push(
     "",
-    `const all_grammars = [${ALL_LANGS.length}]engine.Grammar{`,
+    `const all_grammars = [${publicLangs.length}]engine.Grammar{`,
   );
-  for (const lang of ALL_LANGS) {
+  for (const lang of publicLangs) {
     lines.push(`    ${zigIdent(lang.name)}().*,`);
   }
   lines.push(
@@ -240,7 +235,7 @@ function renderZigRegistry(): string {
     "/// Sorted canonical names of all built-in languages.",
     "pub const names: []const [:0]const u8 = &.{",
   );
-  for (const lang of ALL_LANGS) {
+  for (const lang of publicLangs) {
     lines.push(`    ${JSON.stringify(lang.name)},`);
   }
   lines.push("};");
@@ -248,29 +243,29 @@ function renderZigRegistry(): string {
   return lines.join("\n") + "\n";
 }
 
-function renderZigDetect(): string {
+function renderZigDetect(detect: DetectData): string {
   const lines: string[] = [
     ...ZIG_HEADER,
     "",
-    `pub const max_bytes: usize = ${DETECT_MAX_BYTES};`,
-    `pub const lang_count: usize = ${DETECT_LANGS.length};`,
-    `pub const feat_count: usize = ${DETECT_FEATS.length};`,
+    `pub const max_bytes: usize = ${detect.maxBytes};`,
+    `pub const lang_count: usize = ${detect.langs.length};`,
+    `pub const feat_count: usize = ${detect.feats.length};`,
     "",
-    `pub const lang_names = [${DETECT_LANGS.length}][:0]const u8{ ${DETECT_LANGS.map((n) => JSON.stringify(n)).join(", ")} };`,
-    `pub const lang_bias = [${DETECT_BIAS.length}]i16{ ${DETECT_BIAS.join(", ")} };`,
+    `pub const lang_names = [${detect.langs.length}][:0]const u8{ ${detect.langs.map((n) => JSON.stringify(n)).join(", ")} };`,
+    `pub const lang_bias = [${detect.bias.length}]i16{ ${detect.bias.join(", ")} };`,
     "",
     "pub const ShebangRule = struct { needle: []const u8, lang: [:0]const u8 };",
     "pub const PrefixRule = struct { prefix: []const u8, lang: [:0]const u8, fold: bool };",
     "",
     "pub const shebangs: []const ShebangRule = &.{",
-    ...DETECT_SHEBANGS.map(
+    ...detect.shebangs.map(
       (r) =>
         `    .{ .needle = ${JSON.stringify(r.needle)}, .lang = ${JSON.stringify(r.lang)} },`,
     ),
     "};",
     "",
     "pub const prefixes: []const PrefixRule = &.{",
-    ...DETECT_PREFIXES.map(
+    ...detect.prefixes.map(
       (r) =>
         `    .{ .prefix = ${JSON.stringify(r.prefix)}, .lang = ${JSON.stringify(r.lang)}, .fold = ${Boolean(r.fold)} },`,
     ),
@@ -278,36 +273,29 @@ function renderZigDetect(): string {
     "",
     'pub const entries: []const u8 = ""',
   ];
-  const entryChunks = encodeEntryChunks(DETECT_ENTRIES, 64);
+  const entryChunks = encodeEntryChunks(detect.entries, 64);
   for (let i = 0; i < entryChunks.length; i++) {
     const semi = i + 1 === entryChunks.length ? ";" : "";
     lines.push(`    ++ "${entryChunks[i]!}"${semi}`);
   }
-  const pushNumArr = (decl: string, nums: readonly number[], perLine: number): void => {
-    lines.push("", `${decl}{`);
-    for (let i = 0; i < nums.length; i += perLine) {
-      lines.push(`    ${nums.slice(i, i + perLine).join(", ")},`);
-    }
-    lines.push("};");
-  };
-  pushNumArr(
-    `pub const feat_hash = [${DETECT_FEATS.length}]u32`,
-    DETECT_FEATS.map((f) => f.hash),
-    12,
-  );
-  pushNumArr(
-    `pub const feat_off = [${DETECT_FEATS.length + 1}]u16`,
-    [...DETECT_FEATS.map((f) => f.off), DETECT_ENTRIES.length],
-    24,
+  lines.push(
+    "",
+    `pub const feat_hash = [${detect.feats.length}]u32{`,
+    ...chunkNums(detect.feats.map((f) => f.hash), 12, "    "),
+    "};",
+    "",
+    `pub const feat_off = [${detect.feats.length + 1}]u16{`,
+    ...chunkNums([...detect.feats.map((f) => f.off), detect.entries.length], 24, "    "),
+    "};",
   );
   return lines.join("\n") + "\n";
 }
 
-export function generateZig(bundle: EncodedBundle): GeneratedFile[] {
+export function generateZig(input: CompileInput): GeneratedFile[] {
   return [
-    ["zig/src/generated/themes.zig", renderZigThemes()],
-    ["zig/src/generated/grammars.zig", renderZigGrammars(bundle)],
-    ["zig/src/generated/lang.zig", renderZigRegistry()],
-    ["zig/src/generated/detect.zig", renderZigDetect()],
+    ["zig/src/generated/themes.zig", renderZigThemes(input.themes)],
+    ["zig/src/generated/grammars.zig", renderZigGrammars(input.bundle)],
+    ["zig/src/generated/lang.zig", renderZigRegistry(input.publicLangs)],
+    ["zig/src/generated/detect.zig", renderZigDetect(input.detect)],
   ];
 }

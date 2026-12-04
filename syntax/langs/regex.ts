@@ -62,8 +62,6 @@ export default defineLang(
     name: "regex",
     aliases: ["regexp"],
     group: "shell",
-    rustCfg:
-      'any(feature = "lang-js", feature = "lang-scripting", feature = "lang-shell")',
   },
   (g) => {
     g.mode("root").rules(

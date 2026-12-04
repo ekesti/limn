@@ -277,7 +277,6 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       extensions: spec.extensions,
       filenames: spec.filenames,
       internal: spec.internal,
-      rustCfg: spec.rustCfg,
     },
     (g) => {
       const genericPat = spec.words.genericCall

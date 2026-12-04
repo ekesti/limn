@@ -1,30 +1,29 @@
-import { TOKEN_KIND_ID, type WordTableDef } from "../ir.ts";
+import { TOKEN_KEYS, type ThemeSpec } from "../../../themes/index.ts";
+import type { EncodedBundle } from "../bytecode/encode.ts";
+import type { DetectData } from "../detect.ts";
+import { type LangMeta, TOKEN_KIND_ID, type WordTableDef } from "../ir.ts";
 import {
-  DETECT_BIAS,
-  DETECT_ENTRIES,
-  DETECT_FEATS,
-  DETECT_LANGS,
-  DETECT_MAX_BYTES,
-  DETECT_PREFIXES,
-  DETECT_SHEBANGS,
-} from "../detect.ts";
-import { ALL_LANGS } from "../grammars.ts";
-import { THEMES, TOKEN_KEYS } from "../../../themes/index.ts";
-import { type EncodedBundle, escapeByteStr } from "../bytecode/encode.ts";
-import { camelCase, type GeneratedFile, HEADER, pascalCase } from "./common.ts";
+  camelCase,
+  type CompileInput,
+  escapeByteStr,
+  type GeneratedFile,
+  HEADER,
+  pascalCase,
+  referencedBaseLangs,
+} from "./common.ts";
 
 function tsThemeIdent(name: string): string {
   return name === "default" ? "defaultTheme" : camelCase(name);
 }
 
-function renderTSThemes(): string {
+function renderTSThemes(themes: readonly ThemeSpec[]): string {
   const lines: string[] = [
     HEADER,
     "",
     'import type { Theme } from "../theme.js";',
   ];
 
-  for (const th of THEMES) {
+  for (const th of themes) {
     const id = tsThemeIdent(th.name);
     lines.push(
       "",
@@ -44,7 +43,7 @@ function renderTSThemes(): string {
     lines.push("  ],", "};");
   }
 
-  const sortedNames = THEMES.map((t) => t.name).sort();
+  const sortedNames = themes.map((t) => t.name).sort();
   lines.push(
     "",
     "/** Sorted list of all built-in theme names. */",
@@ -65,7 +64,7 @@ function renderTSThemes(): string {
     "export function byName(name: string): Theme | undefined {",
     "  switch (name.trim().toLowerCase()) {",
   );
-  for (const th of THEMES) {
+  for (const th of themes) {
     lines.push(
       `    case ${JSON.stringify(th.name)}:`,
       `      return ${tsThemeIdent(th.name)};`,
@@ -85,9 +84,7 @@ function encodeWordTable(tbl: WordTableDef): string {
 
 function renderTSGrammars(bundle: EncodedBundle): string {
   const { pools, langs: encodedLangs } = bundle;
-  const referencedBases = new Set(
-    encodedLangs.map((e) => e.baseLang).filter((x): x is string => !!x),
-  );
+  const referencedBases = referencedBaseLangs(encodedLangs);
   const lines: string[] = [
     HEADER,
     "",
@@ -232,18 +229,18 @@ function renderTSGrammars(bundle: EncodedBundle): string {
   return lines.join("\n") + "\n";
 }
 
-function renderTSRegistry(): string {
-  const names = ALL_LANGS.map((l) => l.name).sort();
+function renderTSRegistry(publicLangs: readonly LangMeta[]): string {
+  const fns = publicLangs.map((l) => camelCase(l.name)).sort();
   const lines: string[] = [
     HEADER,
     "",
     'import { Registry } from "../engine.js";',
     "import {",
-    ...names.map((n) => `  ${n},`),
+    ...fns.map((n) => `  ${n},`),
     '} from "./grammars.js";',
     "",
     "export {",
-    ...names.map((n) => `  ${n},`),
+    ...fns.map((n) => `  ${n},`),
     '} from "./grammars.js";',
   ];
 
@@ -256,8 +253,8 @@ function renderTSRegistry(): string {
     "  if (allReg === undefined) {",
     "    allReg = new Registry([",
   );
-  for (const lang of ALL_LANGS) {
-    lines.push(`      ${lang.name}(),`);
+  for (const lang of publicLangs) {
+    lines.push(`      ${camelCase(lang.name)}(),`);
   }
   lines.push(
     "    ]);",
@@ -284,8 +281,8 @@ function encodeAscii90(v: number): string {
   return out + String.fromCharCode(rem < 57 ? rem + 35 : rem + 36);
 }
 
-function renderTSDetect(): string {
-  const n = DETECT_FEATS.length;
+function renderTSDetect(detect: DetectData): string {
+  const n = detect.feats.length;
   const hashBytes: number[] = [];
   let prevHash = 0;
   let cntStr = "";
@@ -293,7 +290,7 @@ function renderTSDetect(): string {
   const weights: number[] = [];
 
   for (let i = 0; i < n; i++) {
-    const f = DETECT_FEATS[i]!;
+    const f = detect.feats[i]!;
     let dh = ((f.hash >>> 0) - prevHash) >>> 0;
     prevHash = f.hash >>> 0;
     while (dh >= 0x80) {
@@ -303,9 +300,9 @@ function renderTSDetect(): string {
     hashBytes.push(dh);
     cntStr += encodeAscii90(f.cnt);
 
-    const pairs = DETECT_ENTRIES.slice(f.off, f.off + f.cnt).sort(
-      (a, b) => a.lang - b.lang,
-    );
+    const pairs = detect.entries
+      .slice(f.off, f.off + f.cnt)
+      .sort((a, b) => a.lang - b.lang);
     let prevLang = -1;
     for (const p of pairs) {
       langStr += encodeAscii90(p.lang - prevLang - 1);
@@ -319,21 +316,21 @@ function renderTSDetect(): string {
   const lines: string[] = [
     HEADER,
     "",
-    `export const DETECT_MAX_BYTES = ${DETECT_MAX_BYTES};`,
-    `export const DETECT_LANG_COUNT = ${DETECT_LANGS.length};`,
+    `export const DETECT_MAX_BYTES = ${detect.maxBytes};`,
+    `export const DETECT_LANG_COUNT = ${detect.langs.length};`,
     `export const DETECT_FEAT_COUNT = ${n};`,
     "",
-    `export const DETECT_LANG_NAMES: readonly string[] = [${DETECT_LANGS.map((l) => JSON.stringify(l)).join(", ")}];`,
-    `export const DETECT_LANG_BIAS = new Int16Array([${DETECT_BIAS.join(", ")}]);`,
+    `export const DETECT_LANG_NAMES: readonly string[] = [${detect.langs.map((l) => JSON.stringify(l)).join(", ")}];`,
+    `export const DETECT_LANG_BIAS = new Int16Array([${detect.bias.join(", ")}]);`,
     "",
     "export const DETECT_SHEBANGS: ReadonlyArray<readonly [string, string]> = [",
-    ...DETECT_SHEBANGS.map(
+    ...detect.shebangs.map(
       (r) => `  [${JSON.stringify(r.needle)}, ${JSON.stringify(r.lang)}],`,
     ),
     "];",
     "",
     "export const DETECT_PREFIXES: ReadonlyArray<readonly [string, string, boolean]> = [",
-    ...DETECT_PREFIXES.map(
+    ...detect.prefixes.map(
       (r) =>
         `  [${JSON.stringify(r.prefix)}, ${JSON.stringify(r.lang)}, ${Boolean(r.fold)}],`,
     ),
@@ -347,11 +344,11 @@ function renderTSDetect(): string {
   return lines.join("\n") + "\n";
 }
 
-export function generateTS(bundle: EncodedBundle): GeneratedFile[] {
+export function generateTS(input: CompileInput): GeneratedFile[] {
   return [
-    ["js/src/generated/themes.ts", renderTSThemes()],
-    ["js/src/generated/grammars.ts", renderTSGrammars(bundle)],
-    ["js/src/generated/lang.ts", renderTSRegistry()],
-    ["js/src/generated/detect.ts", renderTSDetect()],
+    ["js/src/generated/themes.ts", renderTSThemes(input.themes)],
+    ["js/src/generated/grammars.ts", renderTSGrammars(input.bundle)],
+    ["js/src/generated/lang.ts", renderTSRegistry(input.publicLangs)],
+    ["js/src/generated/detect.ts", renderTSDetect(input.detect)],
   ];
 }

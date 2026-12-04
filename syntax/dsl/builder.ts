@@ -1,4 +1,4 @@
-import type { TokenKey } from "../../tools/compiler/ir.ts";
+import type { TokenKey } from "../schema.ts";
 import type { CharSet } from "./charset.ts";
 import { sigilIdent } from "./helpers.ts";
 import { p } from "./pattern.ts";

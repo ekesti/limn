@@ -8,8 +8,8 @@ import {
   p,
   rule,
   type SyntaxRule,
+  type TokenKey,
 } from "../dsl/index.ts";
-import type { TokenKey } from "../../tools/compiler/ir.ts";
 
 export default defineLang(
   {

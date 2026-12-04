@@ -49,7 +49,6 @@ export function lispLang(spec: LispLangInput): SyntaxLang {
       extensions: spec.extensions,
       filenames: spec.filenames,
       internal: spec.internal,
-      rustCfg: spec.rustCfg,
     },
     (g) => {
       const root = g.mode("root");
