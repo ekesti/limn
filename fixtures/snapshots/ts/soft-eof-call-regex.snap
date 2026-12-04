@@ -25,6 +25,7 @@
                                     ^ oper
                                       ^^^^ func
                                           ^ oper
+                                           ^ type
                                             ^ oper
                                              ^ punct
                                                ^ punct

@@ -12,6 +12,7 @@
                            ^ oper
                             ^^ type
                               ^ punct
+                                ^^^ type
                                    ^ oper
                                     ^^ type
                                       ^^ oper

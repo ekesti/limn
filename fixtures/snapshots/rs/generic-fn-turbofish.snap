@@ -2,9 +2,11 @@
   ^^ kwd
      ^^^ func
         ^ oper
+         ^ type
           ^ oper
            ^ punct
              ^ punct
+               ^ type
                 ^ punct
                   ^ punct
                     ^^^ func

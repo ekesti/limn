@@ -41,6 +41,7 @@ export default codeLang({
     constants: "true false null",
     typeAfter:
       "class interface trait enum record extends implements new instanceof",
+    typeParams: "<>",
   },
   comments: { line: "//", block: ["/*", "*/"] },
   strings: [

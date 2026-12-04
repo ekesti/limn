@@ -16,4 +16,5 @@
         ^^ punct
            ^^ oper
               ^^^^ kwd
+                   ^^^^ type
                         ^^ punct

@@ -4,6 +4,7 @@
         ^ oper
          ^^ type
            ^ punct
+             ^ type
               ^ oper
                ^ punct
                   ^ punct
@@ -14,6 +15,7 @@
                              ^^ oper
                                 ^^^^^^ type
                                       ^ oper
+                                       ^ type
                                         ^ oper
                                           ^ punct
                                             ^^^ kwd

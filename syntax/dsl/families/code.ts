@@ -180,8 +180,18 @@ export interface CodeLangInput extends SyntaxLangMeta {
     readonly cont?: CharSet;
     readonly rawIdent?: Pattern;
     readonly genericCall?: "<>" | "[]";
+    /** Generic type parameter/argument delimiters (defaults to `genericCall` when set). */
+    readonly typeParams?: "<>" | "[]";
+    /** Parameter-list type annotations after `funcAfter` (`"colon"` for `x: T`, `"colon-return"` also highlights `): Ret`). */
+    readonly paramTypes?: "colon" | "colon-return";
     readonly typeAfter?: string;
     readonly typeAfterArrow?: boolean | "spaced";
+    /** Keywords that act as type prefix modifiers inside `typeExpect` (e.g. `mut const dyn impl`). */
+    readonly typeModifiers?: string;
+    /** Extra prefix rules that stay inside `typeExpect` (e.g. `&`, `*`, lifetimes). */
+    readonly typePrefixRules?: readonly SyntaxRule[];
+    /** Extra rules allowed inside `typeParams` (e.g. char literals, lifetimes). */
+    readonly typeParamRules?: readonly SyntaxRule[];
     readonly funcAfter?: string;
     readonly varAfter?: string;
     readonly checks?: readonly SyntaxWordCheck[];
@@ -354,31 +364,17 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
               checks: afterDotChecks,
             })
           : undefined;
-      const typeAfterWords = (spec.words.typeAfter ?? "").split(/\s+/).filter(Boolean);
-      const typeExpect =
-        typeAfterWords.length > 0 || spec.words.typeAfterArrow
-          ? g.expectIdent("typeExpect", {
-              start: startSet,
-              cont: contSet,
-              table: mainTable,
-              fallback: "type",
-              prefixRules: rawIdent ? [rule(rawIdent.emit("type"), { trans: g.pop() })] : undefined,
-              wordTrans:
-                typeAfterWords.length > 0
-                  ? typeAfterWords.map((word) => ({ word, trans: g.stay() }))
-                  : undefined,
-            })
-          : undefined;
-      const funcAfterWords = (spec.words.funcAfter ?? "").split(/\s+/).filter(Boolean);
-      const funcExpect =
-        funcAfterWords.length > 0
-          ? g.expectIdent("funcExpect", {
-              start: startSet,
-              cont: contSet,
-              fallback: "func",
-              prefixRules: rawIdent ? [rule(rawIdent.emit("func"), { trans: g.pop() })] : undefined,
-            })
-          : undefined;
+      const expectComments: SyntaxRule[] = [
+        ...(spec.comments?.block
+          ? [
+              blockComment(spec.comments.block[0], spec.comments.block[1], {
+                nested: spec.comments.nested,
+              }),
+            ]
+          : []),
+        ...(spec.comments?.line ? [lineComment(spec.comments.line)] : []),
+      ];
+
       const varAfterWords = (spec.words.varAfter ?? "").split(/\s+/).filter(Boolean);
       const varExpect =
         varAfterWords.length > 0
@@ -386,8 +382,162 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
               start: startSet,
               cont: contSet,
               fallback: "plain",
-              prefixRules: rawIdent ? [rule(rawIdent, { trans: g.pop() })] : undefined,
+              prefixRules: [
+                ...expectComments,
+                ...(rawIdent ? [rule(rawIdent, { trans: g.pop() })] : []),
+              ],
             })
+          : undefined;
+
+      const typeParamDelims = spec.words.typeParams ?? spec.words.genericCall;
+      const tpOpen = typeParamDelims === "<>" ? "<" : typeParamDelims === "[]" ? "[" : undefined;
+      const tpClose = typeParamDelims === "<>" ? ">" : typeParamDelims === "[]" ? "]" : undefined;
+      const tpKind = typeParamDelims === "<>" ? "oper" : "punct";
+
+      const typeParams =
+        tpOpen && tpClose
+          ? g
+              .mode("typeParams")
+              .skipSpaces()
+              .onDefault(g.popReconsume())
+              .rules(
+                ...expectComments,
+                lit(tpClose, tpKind, { trans: g.pop() }),
+                lit(tpOpen, tpKind, { trans: g.push("typeParams") }),
+                ...(spec.words.typeParamRules ?? []),
+                ...(rawIdent ? [rule(rawIdent.emit("type"))] : []),
+                number({ suffix: spec.numberSuffix }),
+                identRule({
+                  start: startSet,
+                  cont: contSet,
+                  table: mainTable,
+                  fallback: "type",
+                })
+                  .onWords(varExpect ? varAfterWords : [], varExpect ? g.push(varExpect) : g.stay())
+                  .toRule(),
+                lit(CODE_PUNCT, "punct"),
+                lit(CODE_OPER, "oper"),
+              )
+          : undefined;
+
+      const typeAfterParams =
+        typeParams && tpOpen
+          ? g
+              .mode("typeAfterParams")
+              .skipSpaces()
+              .onNewline(g.pop())
+              .onDefault(g.popReconsume())
+              .rules(...expectComments, lit(tpOpen, tpKind, { trans: g.to(typeParams) }))
+          : undefined;
+
+      const typeAfterWords = (spec.words.typeAfter ?? "").split(/\s+/).filter(Boolean);
+      const typeModifierWords = (spec.words.typeModifiers ?? "").split(/\s+/).filter(Boolean);
+      const typeStayWords = [...new Set([...typeAfterWords, ...typeModifierWords])];
+      const needTypeExpect =
+        typeAfterWords.length > 0 ||
+        Boolean(spec.words.typeAfterArrow) ||
+        Boolean(spec.words.paramTypes);
+      const typeMatchTrans = typeAfterParams ? g.to(typeAfterParams) : g.pop();
+      const typeExpect = needTypeExpect
+        ? g
+            .mode("typeExpect")
+            .skipSpaces()
+            .onNewline(g.pop())
+            .onDefault(g.popReconsume())
+            .rules(
+              ...expectComments,
+              ...(typeParams && tpOpen
+                ? [lit(tpOpen, tpKind, { trans: g.push(typeParams) })]
+                : []),
+              ...(spec.words.typePrefixRules ?? []),
+              ...(rawIdent ? [rule(rawIdent.emit("type"), { trans: typeMatchTrans })] : []),
+              identRule({
+                start: startSet,
+                cont: contSet,
+                table: mainTable,
+                fallback: "type",
+              })
+                .onWords(typeStayWords, g.stay())
+                .trans(typeMatchTrans)
+                .toRule(),
+            )
+        : undefined;
+
+      const funcAfterWords = (spec.words.funcAfter ?? "").split(/\s+/).filter(Boolean);
+      const returnColon =
+        spec.words.paramTypes === "colon-return" && typeExpect
+          ? g
+              .mode("returnColon")
+              .skipSpaces()
+              .onNewline(g.pop())
+              .onDefault(g.popReconsume())
+              .rules(...expectComments, lit(":", "punct", { trans: g.to(typeExpect) }))
+          : undefined;
+
+      const fnParams =
+        spec.words.paramTypes && funcAfterWords.length > 0 && typeExpect
+          ? g.delimPair({
+              name: "fnParams",
+              nestedName: "fnParamsNested",
+              open: "(",
+              close: ")",
+              innerPairs: [
+                ["[", "]"],
+                ["{", "}"],
+              ],
+              outerExtra: [
+                lit(["::", ":="], "punct"),
+                lit(":", "punct", { trans: g.push(typeExpect) }),
+              ],
+            })
+          : undefined;
+
+      const funcAfterName =
+        funcAfterWords.length > 0 && (typeParams || fnParams)
+          ? g
+              .mode("funcAfterName")
+              .skipSpaces()
+              .onNewline(g.pop())
+              .onDefault(g.popReconsume())
+              .rules(
+                ...expectComments,
+                ...(typeParams && tpOpen
+                  ? [lit(tpOpen, tpKind, { trans: g.push(typeParams) })]
+                  : []),
+                ...(fnParams
+                  ? [
+                      lit("(", "punct", {
+                        trans: returnColon
+                          ? g.push(fnParams.outer, { returnTo: returnColon })
+                          : g.to(fnParams.outer),
+                      }),
+                    ]
+                  : []),
+              )
+          : undefined;
+
+      const funcMatchTrans = funcAfterName ? g.to(funcAfterName) : g.pop();
+      const funcExpect =
+        funcAfterWords.length > 0
+          ? g
+              .mode("funcExpect")
+              .skipSpaces()
+              .onNewline(g.pop())
+              .onDefault(g.popReconsume())
+              .rules(
+                ...expectComments,
+                ...(typeParams && tpOpen
+                  ? [lit(tpOpen, tpKind, { trans: g.push(typeParams) })]
+                  : []),
+                ...(rawIdent ? [rule(rawIdent.emit("func"), { trans: funcMatchTrans })] : []),
+                identRule({
+                  start: startSet,
+                  cont: contSet,
+                  fallback: "func",
+                })
+                  .trans(funcMatchTrans)
+                  .toRule(),
+              )
           : undefined;
 
       const interpPairs = new Map<string, ReturnType<typeof interpExprPair>>();
@@ -416,12 +566,17 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         root,
         afterDot,
         interpExpr: primaryInterpExpr,
+        typeParams,
         start: startSet,
         cont: contSet,
         inheritRoot(mode, opts) {
           deferred.push({ mode, prefix: opts?.prefix, beforePunct: opts?.beforePunct });
         },
       };
+      if (fnParams) {
+        ctx.inheritRoot(fnParams.outer, { beforePunct: fnParams.outerPrefix });
+        ctx.inheritRoot(fnParams.nested, { beforePunct: fnParams.nestedPrefix });
+      }
 
       const headRules: SyntaxRule[] =
         spec.dotLeadingNumber === false
@@ -541,6 +696,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       if (typeExpect) rootIdent = rootIdent.onWords(typeAfterWords, g.push(typeExpect));
       if (funcExpect) rootIdent = rootIdent.onWords(funcAfterWords, g.push(funcExpect));
       if (varExpect) rootIdent = rootIdent.onWords(varAfterWords, g.push(varExpect));
+
 
       tailRules.push(rootIdent.toRule(), number({ suffix: spec.numberSuffix }));
 

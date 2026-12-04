@@ -1,6 +1,7 @@
 | union /* doc */ Data {
   ^^^^^ kwd
         ^^^^^^^^^ cmnt
+                  ^^^^ type
                        ^ punct
 |     x: i32,
        ^ punct

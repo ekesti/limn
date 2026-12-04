@@ -2,6 +2,7 @@
   ^^^^ kwd
        ^^^ func
           ^ punct
+           ^ type
              ^^^ type
                 ^^ punct
                      ^ punct

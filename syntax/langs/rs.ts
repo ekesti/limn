@@ -1,9 +1,9 @@
 import {
-  esc,
   bracketAttr,
   charLiteral,
   codeLang,
   cs,
+  esc,
   lit,
   p,
   rule,
@@ -11,6 +11,12 @@ import {
   strSpec,
   words,
 } from "../dsl/index.ts";
+
+const rsCharLits = [
+  charLiteral({ prefix: "b", escape: esc.backslash("hex2") }),
+  charLiteral({ escape: esc.backslash("hex2", "uBrace") }),
+] as const;
+const rsLifetime = sigilIdent("'", { table: words({ kwd: "static" }), emit: "type" });
 
 export default codeLang({
   name: "rs",
@@ -31,12 +37,13 @@ export default codeLang({
         })
         .emit("str"),
     ),
-    // Rust raw identifier (r#type, r#match) handled via words.rawIdent across root/fn/type/afterDot.
-    charLiteral({ prefix: "b", escape: esc.backslash("hex2") }),
-    charLiteral({ escape: esc.backslash("hex2", "uBrace") }),
-    sigilIdent("'", { table: words({ kwd: "static" }), emit: "type" }),
+    ...rsCharLits,
+    rsLifetime,
     lit("'", "punct"),
     lit("@", "oper"),
+    rule(p.seq(p.lit("::").emit("punct"), p.lit("<").emit("oper")), {
+      trans: g.push(ctx.typeParams!),
+    }),
   ],
   words: {
     keywords:
@@ -45,9 +52,14 @@ export default codeLang({
     types:
       "bool char f32 f64 i8 i16 i32 i64 i128 isize str u8 u16 u32 u64 u128 usize Box Option Result String Vec Cow Arc Rc",
     constants: "true false None Some Ok Err",
-    typeAfter: "struct enum union trait type impl",
+    typeAfter: "struct enum union trait type impl dyn as",
     typeAfterArrow: true,
+    typeModifiers: "mut const dyn impl",
+    typePrefixRules: [lit(["&", "*"], "oper"), rsLifetime],
+    typeParamRules: [...rsCharLits, rsLifetime],
     funcAfter: "fn",
+    paramTypes: "colon",
+    varAfter: "const",
     rawIdent: p.seq("r#", p.char(cs.identStart), p.span(cs.identCont)),
     genericCall: "<>",
     checks: [

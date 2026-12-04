@@ -2,6 +2,7 @@
   ^^^^^^^^^ kwd
             ^^^^^^ type
                   ^ oper
+                   ^ type
                     ^ oper
                       ^ punct
 |   readonly key: keyof T;
@@ -15,10 +16,12 @@
   ^^^^^ kwd
         ^^^^^^^^^^ type
                   ^ oper
+                   ^ type
                     ^ oper
                       ^^^^^^^ kwd
                               ^^^^ type
                                   ^ oper
+                                   ^ type
                                     ^ oper
                                       ^ punct
 |   #entries = new Map<string, T>();
@@ -29,6 +32,7 @@
                       ^ oper
                        ^^^^^^ type
                              ^ punct
+                               ^ type
                                 ^ oper
                                  ^^^ punct
 | }
@@ -37,7 +41,9 @@
   ^^^^ kwd
        ^^^^ type
            ^ oper
+            ^ type
              ^ punct
+               ^ type
                 ^ oper
                   ^ oper
                     ^ punct

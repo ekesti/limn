@@ -1,38 +1,35 @@
-| fn multi<
+| fn multi<'a, T: Trait<'b>>(x: &'a T) {}
   ^^ kwd
      ^^^^^ func
           ^ oper
-|   'a,
-    ^^ type
-      ^ punct
-|   T: Trait<'b>,
-     ^ punct
-            ^ oper
-             ^^ type
-               ^ oper
+           ^^ type
+             ^ punct
+               ^ type
                 ^ punct
-| >(x: &'a T) {}
-  ^ oper
-   ^ punct
-     ^ punct
-       ^ oper
-        ^^ type
-            ^ punct
-              ^^ punct
-| fn /* c */ named<'a>(s: &'a str) {}
+                  ^^^^^ type
+                       ^ oper
+                        ^^ type
+                          ^^ oper
+                            ^ punct
+                              ^ punct
+                                ^ oper
+                                 ^^ type
+                                    ^ type
+                                     ^ punct
+                                       ^^ punct
+| fn named<'a>(s: &'a str) {}
   ^^ kwd
-     ^^^^^^^ cmnt
-             ^^^^^ func
+     ^^^^^ func
+          ^ oper
+           ^^ type
+             ^ oper
+              ^ punct
+                ^ punct
                   ^ oper
                    ^^ type
-                     ^ oper
-                      ^ punct
-                        ^ punct
-                          ^ oper
-                           ^^ type
-                              ^^^ type
-                                 ^ punct
-                                   ^^ punct
+                      ^^^ type
+                         ^ punct
+                           ^^ punct
 | type F = fn(i32) -> i32;
   ^^^^ kwd
        ^ type

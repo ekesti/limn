@@ -153,17 +153,6 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
         checks: [{ when: "onFallback", match: afterIdentPat, emit: "func" }],
       });
 
-      const typeName = g.expectIdent("typeName", {
-        start: JS_START,
-        cont: JS_CONT,
-        table: mainTable,
-        fallback: "type",
-        prefixRules: [
-          ...comments,
-          lit("{", "punct", { trans: g.to(modeOf("objKey")) }),
-        ],
-      });
-
       const jsIdent = identRule({ start: JS_START, cont: JS_CONT, table: mainTable });
       const extendsWords = typed ? ["extends", "implements"] : ["extends"];
 
@@ -172,6 +161,28 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
       const classHead = g.mode("classHead");
       const classTail = g.mode("classTail");
       const typeAngle = g.mode("typeAngle");
+      const typeAngleExpect = typed
+        ? g
+            .mode("typeAngleExpect")
+            .skipSpaces()
+            .onNewline(g.pop())
+            .onDefault(g.popReconsume())
+            .rules(...comments, lit("<", "oper", { trans: g.to(typeAngle) }))
+        : undefined;
+
+      const typeName = g.mode("typeName");
+      typeName
+        .skipSpaces()
+        .onNewline(g.pop())
+        .onDefault(g.popReconsume())
+        .rules(
+          ...comments,
+          lit("{", "punct", { trans: g.to(modeOf("objKey")) }),
+          jsIdent
+            .fallback("type")
+            .trans(typeAngleExpect ? g.to(typeAngleExpect) : g.pop())
+            .toRule(),
+        );
 
       classHead
         .skipSpaces()
@@ -196,7 +207,7 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
           string('"', { escape: JS_ESCAPES }),
           string("'", { escape: JS_ESCAPES }),
           number({ suffix: "n" }),
-          jsIdent.fallback("plain"),
+          jsIdent.fallback(typed ? "type" : "plain"),
         );
 
       classTail
@@ -226,12 +237,18 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
         ],
       });
 
-      const funcExpect = g.expectIdent("funcExpect", {
-        start: JS_START,
-        cont: JS_CONT,
-        fallback: "func",
-        prefixRules: [...comments, lit("*", "oper")],
-      });
+      const funcExpect = g.mode("funcExpect");
+      funcExpect
+        .skipSpaces()
+        .onNewline(g.pop())
+        .onDefault(g.popReconsume())
+        .rules(
+          ...comments,
+          lit("*", "oper"),
+          identRule({ start: JS_START, cont: JS_CONT, fallback: "func" })
+            .trans(typeAngleExpect ? g.to(typeAngleExpect) : g.pop())
+            .toRule(),
+        );
 
       const importExportExpect = typed
         ? g.expectIdent("importExportExpect", {

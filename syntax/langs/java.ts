@@ -18,6 +18,7 @@ export default codeLang({
       "boolean byte char double float int long short void Boolean Byte Character Double Float Integer Long Short String Object List Map Set Optional",
     constants: "true false null",
     typeAfter: "class interface enum record extends implements new instanceof",
+    typeParams: "<>",
     varAfter: "var",
     start: cs.identStart.union("$"),
     cont: cs.identCont.union("$"),

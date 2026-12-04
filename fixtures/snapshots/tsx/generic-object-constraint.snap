@@ -3,6 +3,7 @@
          ^^^^^^^^ kwd
                   ^^^^^^^^^ func
                            ^ oper
+                            ^^^ type
                                 ^^^^^^^ kwd
                                         ^ punct
                                             ^ punct

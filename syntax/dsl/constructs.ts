@@ -10,6 +10,7 @@ export interface CodeContext {
   readonly root: ModeRef;
   readonly afterDot?: ModeRef;
   readonly interpExpr?: ModeRef;
+  readonly typeParams?: ModeRef;
   readonly start: CharSet;
   readonly cont: CharSet;
   readonly inheritRoot: (

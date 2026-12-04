@@ -17,6 +17,7 @@ export default codeLang({
     constants: "true false null",
     typeAfter: "class trait object enum type extends with new",
     funcAfter: "def",
+    paramTypes: "colon-return",
     varAfter: "val var",
     rawIdent: BACKTICK_IDENT,
     genericCall: "[]",
