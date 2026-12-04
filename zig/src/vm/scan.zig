@@ -294,8 +294,9 @@ pub fn scanVMMode(src: []const u8, cm: *const CompiledVM, start_mode: u8, e: *Em
             continue;
         }
 
-        if (m.default_kind != .plain) e.emit(i, i + 1, m.default_kind);
-        i += 1;
+        const next = if (b >= 0x80) fmt.skipUTF8Char(src, i) else i + 1;
+        if (m.default_kind != .plain) e.emit(i, next, m.default_kind);
+        i = next;
         line_start = false;
         if (m.default_tr.op != fmt.tr_stay) {
             mode = applyTrans(mode, &stack, &sp, m.default_tr);

@@ -174,7 +174,11 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			if cur >= limit || !hasBit(&cm.masks[mIdx], src[cur]) {
 				goto doFail
 			}
-			cur++
+			if src[cur] >= 0x80 {
+				cur = min(skipUTF8Char(src, cur), limit)
+			} else {
+				cur++
+			}
 			continue
 
 		case patOpSpan:
@@ -182,19 +186,34 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			minLen := int(code[pc+1])
 			maxLen := int(code[pc+2])
 			pc += 3
-			start := cur
-			endLim := limit
-			if maxLen > 0 && cur+maxLen < endLim {
-				endLim = cur + maxLen
-			}
-			s := src[cur:endLim]
-			k := 0
-			for k < len(s) && hasBit(m, s[k]) {
-				k++
-			}
-			cur += k
-			if cur-start < minLen {
-				goto doFail
+			if maxLen == 0 && minLen <= 1 {
+				start := cur
+				s := src[cur:limit]
+				k := 0
+				for k < len(s) && hasBit(m, s[k]) {
+					k++
+				}
+				cur += k
+				if cur-start < minLen {
+					goto doFail
+				}
+			} else {
+				count := 0
+				for cur < limit && (maxLen == 0 || count < maxLen) {
+					b := src[cur]
+					if !hasBit(m, b) {
+						break
+					}
+					if b >= 0x80 {
+						cur = min(skipUTF8Char(src, cur), limit)
+					} else {
+						cur++
+					}
+					count++
+				}
+				if count < minLen {
+					goto doFail
+				}
 			}
 			continue
 
@@ -216,7 +235,7 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			case 0:
 				ok = cur >= limit
 			case 1:
-				ok = cur >= limit || src[cur] == '\n'
+				ok = cur >= limit || src[cur] == '\n' || (src[cur] == '\r' && cur+1 < limit && src[cur+1] == '\n')
 			case 2:
 				ok = cur == 0
 			case 3:
@@ -470,10 +489,18 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			continue
 
 		case patOpSetLimit:
-			maxBytes := int(uint16(code[pc]) | (uint16(code[pc+1]) << 8))
+			maxCp := int(uint16(code[pc]) | (uint16(code[pc+1]) << 8))
 			pc += 2
-			if cur+maxBytes < limit {
-				limit = cur + maxBytes
+			if limit-cur > maxCp {
+				p := cur
+				for rem := maxCp; p < limit && rem > 0; rem-- {
+					if src[p] >= 0x80 {
+						p = min(skipUTF8Char(src, p), limit)
+					} else {
+						p++
+					}
+				}
+				limit = p
 			}
 			continue
 

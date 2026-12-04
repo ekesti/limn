@@ -312,10 +312,14 @@ func scanVMMode(src string, cm *compiledVM, startMode uint8, e *limn.Emitter) {
 			continue
 		}
 
-		if m.defaultKind != limn.Plain {
-			e.Emit(i, i+1, m.defaultKind)
+		next := i + 1
+		if b >= 0x80 {
+			next = skipUTF8Char(src, i)
 		}
-		i++
+		if m.defaultKind != limn.Plain {
+			e.Emit(i, next, m.defaultKind)
+		}
+		i = next
 		lineStart = false
 		if m.defaultTr.op != trStay {
 			mode = applyTrans(mode, &stack, &sp, m.defaultTr)

@@ -194,7 +194,7 @@ pub fn runPat(
                 if (cur >= limit or !hasBit(m, src[cur])) {
                     failed = true;
                 } else {
-                    cur += 1;
+                    cur = if (src[cur] >= 0x80) @min(fmt.skipUTF8Char(src, cur), limit) else cur + 1;
                 }
             },
 
@@ -203,10 +203,20 @@ pub fn runPat(
                 const min_len: usize = code[pc + 1];
                 const max_len: usize = code[pc + 2];
                 pc += 3;
-                const start = cur;
-                const end_lim = if (max_len > 0) @min(limit, cur + max_len) else limit;
-                while (cur < end_lim and hasBit(m, src[cur])) cur += 1;
-                if (cur - start < min_len) failed = true;
+                if (max_len == 0 and min_len <= 1) {
+                    const start = cur;
+                    while (cur < limit and hasBit(m, src[cur])) cur += 1;
+                    if (cur - start < min_len) failed = true;
+                } else {
+                    var count: usize = 0;
+                    while (cur < limit and (max_len == 0 or count < max_len)) {
+                        const b = src[cur];
+                        if (!hasBit(m, b)) break;
+                        cur = if (b >= 0x80) @min(fmt.skipUTF8Char(src, cur), limit) else cur + 1;
+                        count += 1;
+                    }
+                    if (count < min_len) failed = true;
+                }
             },
 
             fmt.pat_op_any_utf8 => {
@@ -222,7 +232,7 @@ pub fn runPat(
                 pc += 1;
                 const ok = switch (kind) {
                     0 => cur >= limit,
-                    1 => cur >= limit or src[cur] == '\n',
+                    1 => cur >= limit or src[cur] == '\n' or (src[cur] == '\r' and cur + 1 < limit and src[cur + 1] == '\n'),
                     2 => cur == 0,
                     3 => cur >= limit or fmt.isWordSpace(src[cur]),
                     else => false,
@@ -497,9 +507,16 @@ pub fn runPat(
             },
 
             fmt.pat_op_set_limit => {
-                const max_bytes: usize = @as(u16, code[pc]) | (@as(u16, code[pc + 1]) << 8);
+                const max_cp: usize = @as(u16, code[pc]) | (@as(u16, code[pc + 1]) << 8);
                 pc += 2;
-                if (cur + max_bytes < limit) limit = cur + max_bytes;
+                if (limit - cur > max_cp) {
+                    var p = cur;
+                    var rem = max_cp;
+                    while (p < limit and rem > 0) : (rem -= 1) {
+                        p = if (src[p] >= 0x80) @min(fmt.skipUTF8Char(src, p), limit) else p + 1;
+                    }
+                    limit = p;
+                }
             },
 
             fmt.pat_op_std_num => {

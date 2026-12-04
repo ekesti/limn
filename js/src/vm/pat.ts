@@ -252,10 +252,15 @@ export function runPat(
 
       case PAT_OP_CLASS: {
         const m = cm.masks[code[pc++]!]!;
-        if (cur >= limit || !hasMask(m, src.charCodeAt(cur))) {
+        if (cur >= limit) {
           failed = true;
         } else {
-          cur++;
+          const c = src.charCodeAt(cur);
+          if (!hasMask(m, c)) {
+            failed = true;
+          } else {
+            cur = c >= 0x80 ? Math.min(skipCodePoint(src, cur), limit) : cur + 1;
+          }
         }
         break;
       }
@@ -264,10 +269,20 @@ export function runPat(
         const m = cm.masks[code[pc++]!]!;
         const minLen = code[pc++]!;
         const maxLen = code[pc++]!;
-        const start = cur;
-        const endLim = maxLen > 0 && cur + maxLen < limit ? cur + maxLen : limit;
-        while (cur < endLim && hasMask(m, src.charCodeAt(cur))) cur++;
-        if (cur - start < minLen) failed = true;
+        if (maxLen === 0 && minLen <= 1) {
+          const start = cur;
+          while (cur < limit && hasMask(m, src.charCodeAt(cur))) cur++;
+          if (cur - start < minLen) failed = true;
+        } else {
+          let count = 0;
+          while (cur < limit && (maxLen === 0 || count < maxLen)) {
+            const c = src.charCodeAt(cur);
+            if (!hasMask(m, c)) break;
+            cur = c >= 0x80 ? Math.min(skipCodePoint(src, cur), limit) : cur + 1;
+            count++;
+          }
+          if (count < minLen) failed = true;
+        }
         break;
       }
 
@@ -284,8 +299,12 @@ export function runPat(
         const kind = code[pc++]!;
         let ok = false;
         if (kind === 0) ok = cur >= limit;
-        else if (kind === 1) ok = cur >= limit || src.charCodeAt(cur) === 10;
-        else if (kind === 2) ok = cur === 0;
+        else if (kind === 1) {
+          ok =
+            cur >= limit ||
+            src.charCodeAt(cur) === 10 ||
+            (src.charCodeAt(cur) === 13 && cur + 1 < limit && src.charCodeAt(cur + 1) === 10);
+        } else if (kind === 2) ok = cur === 0;
         else if (kind === 3) ok = cur >= limit || isWordSpace(src.charCodeAt(cur));
         if (!ok) failed = true;
         break;
@@ -570,8 +589,17 @@ export function runPat(
       }
 
       case PAT_OP_SET_LIMIT: {
-        const maxBytes = code[pc++]! | (code[pc++]! << 8);
-        if (cur + maxBytes < limit) limit = cur + maxBytes;
+        const maxCp = code[pc++]! | (code[pc++]! << 8);
+        if (limit - cur > maxCp) {
+          let p = cur;
+          let rem = maxCp;
+          while (p < limit && rem > 0) {
+            const c = src.charCodeAt(p);
+            p = c >= 0x80 ? Math.min(skipCodePoint(src, p), limit) : p + 1;
+            rem--;
+          }
+          limit = p;
+        }
         break;
       }
 

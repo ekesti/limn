@@ -215,6 +215,8 @@ pub(super) fn run_pat(
                 pc += 1;
                 if cur >= limit || !has_bit(&cm.masks[m_idx], src[cur]) {
                     failed = true;
+                } else if src[cur] >= 0x80 {
+                    cur = skip_utf8_char(src, cur).min(limit);
                 } else {
                     cur += 1;
                 }
@@ -225,17 +227,31 @@ pub(super) fn run_pat(
                 let min_len = code[pc + 1] as usize;
                 let max_len = code[pc + 2] as usize;
                 pc += 3;
-                let start = cur;
-                let end_lim = if max_len > 0 {
-                    limit.min(cur + max_len)
+                if max_len == 0 && min_len <= 1 {
+                    let start = cur;
+                    while cur < limit && has_bit(m, src[cur]) {
+                        cur += 1;
+                    }
+                    if cur - start < min_len {
+                        failed = true;
+                    }
                 } else {
-                    limit
-                };
-                while cur < end_lim && has_bit(m, src[cur]) {
-                    cur += 1;
-                }
-                if cur - start < min_len {
-                    failed = true;
+                    let mut count = 0usize;
+                    while cur < limit && (max_len == 0 || count < max_len) {
+                        let b = src[cur];
+                        if !has_bit(m, b) {
+                            break;
+                        }
+                        cur = if b >= 0x80 {
+                            skip_utf8_char(src, cur).min(limit)
+                        } else {
+                            cur + 1
+                        };
+                        count += 1;
+                    }
+                    if count < min_len {
+                        failed = true;
+                    }
                 }
             }
 
@@ -252,7 +268,11 @@ pub(super) fn run_pat(
                 pc += 1;
                 let ok = match kind {
                     0 => cur >= limit,
-                    1 => cur >= limit || src[cur] == b'\n',
+                    1 => {
+                        cur >= limit
+                            || src[cur] == b'\n'
+                            || (src[cur] == b'\r' && cur + 1 < limit && src[cur + 1] == b'\n')
+                    }
                     2 => cur == 0,
                     3 => cur >= limit || is_word_space(src[cur]),
                     _ => false,
@@ -561,10 +581,20 @@ pub(super) fn run_pat(
             }
 
             PAT_OP_SET_LIMIT => {
-                let max_bytes = u16::from_le_bytes([code[pc], code[pc + 1]]) as usize;
+                let max_cp = u16::from_le_bytes([code[pc], code[pc + 1]]) as usize;
                 pc += 2;
-                if cur + max_bytes < limit {
-                    limit = cur + max_bytes;
+                if limit - cur > max_cp {
+                    let mut p = cur;
+                    let mut rem = max_cp;
+                    while p < limit && rem > 0 {
+                        p = if src[p] >= 0x80 {
+                            skip_utf8_char(src, p).min(limit)
+                        } else {
+                            p + 1
+                        };
+                        rem -= 1;
+                    }
+                    limit = p;
                 }
             }
 

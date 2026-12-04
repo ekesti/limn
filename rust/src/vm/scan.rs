@@ -6,7 +6,8 @@ use super::{
     ACT_IDENT_FAST, ACT_IDENT_GUARD, ACT_IDENT_SIMPLE, ACT_LIT_GUARD, ACT_NEWLINE, ACT_NUMBER_FAST,
     ACT_POP_RECONSUME, ACT_QUOTED_FAST0, ACT_QUOTED_FAST1, ACT_SKIP_WS, ACT_SKIP_WS_NL, CompiledVM,
     NO_MASK, NO_TABLE, TR_POP, TR_POP_RECONSUME, TR_PUSH, TR_RESET, TR_SET, TR_SET_RECONSUME,
-    TR_STAY, VMTrans, WF_CALL_PAREN, has_bit, lookup_word_trans, skip_hspace, wt_tag,
+    TR_STAY, VMTrans, WF_CALL_PAREN, has_bit, lookup_word_trans, skip_hspace, skip_utf8_char,
+    wt_tag,
 };
 use crate::cursor::scan_number;
 use crate::{Emitter, TokenKind};
@@ -384,10 +385,15 @@ pub(super) fn scan_vm_mode(src_str: &str, cm: &CompiledVM, start_mode: u8, e: &m
             continue;
         }
 
+        let next = if b >= 0x80 {
+            skip_utf8_char(src, i)
+        } else {
+            i + 1
+        };
         if m.default_kind != TokenKind::Plain {
-            e.emit(i, i + 1, m.default_kind);
+            e.emit(i, next, m.default_kind);
         }
-        i += 1;
+        i = next;
         line_start = false;
         if m.default_tr.op != TR_STAY {
             mode = apply_trans(mode, &mut stack, &mut sp, m.default_tr);

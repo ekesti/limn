@@ -24,6 +24,7 @@ import {
   execRes,
   hasMask,
   lookupWordTransSpan,
+  skipCodePoint,
   skipHSpace,
   TR_POP,
   TR_POP_RECONSUME,
@@ -391,8 +392,9 @@ export function scanVMMode(src: string, cm: CompiledVM, startMode: number, e: Em
       continue;
     }
 
-    if (m.defaultKind !== TokenKind.Plain) e.emit(i, i + 1, m.defaultKind);
-    i++;
+    const next = b >= 0x80 ? skipCodePoint(src, i) : i + 1;
+    if (m.defaultKind !== TokenKind.Plain) e.emit(i, next, m.defaultKind);
+    i = next;
     lineStart = false;
     if (m.defaultTr.op !== TR_STAY) {
       const p = applyTransPacked(mode, stack, stackBase, sp, m.defaultTr);
