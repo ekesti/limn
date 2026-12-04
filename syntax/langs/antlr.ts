@@ -31,10 +31,13 @@ export default codeLang({
     // Lexer character set ([a-zA-Z0-9_]+) without swallowing parser rule params like expr[int x]
     rule(
       p
-        .seq(
-          "[",
-          p.repeat(p.choice(p.seq("\\", p.anyUtf8()), p.char(cs.not("]\n")))),
-          "]",
+        .limit(
+          256,
+          p.seq(
+            "[",
+            p.repeat(p.choice(p.seq("\\", p.anyUtf8()), p.span(cs.not("]\\\n"), { min: 1 }))),
+            "]",
+          ),
         )
         .emit("str"),
       { prevNot: cs.identCont },
