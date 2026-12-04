@@ -104,7 +104,24 @@ export interface CodeLangInput extends SyntaxLangMeta {
     | ((g: GrammarBuilder, ctx: CodeContext) => readonly SyntaxRule[]);
 }
 
-export function cPreproc(g: GrammarBuilder, ctx: CodeContext): readonly SyntaxRule[] {
+export interface CPreprocOpts {
+  /** Directives whose remaining text on the line is free message text (default: `["error", "warning"]`). */
+  readonly textDirectives?: readonly string[];
+  /** `#pragma <name>` subdirectives whose remaining text on the line is free text (default: `["mark"]`). */
+  readonly textPragmas?: readonly string[];
+  /** Whether trailing `\` continues preprocessor directives onto the next line (default: `true`). */
+  readonly lineContinuation?: boolean;
+}
+
+export function cPreproc(
+  g: GrammarBuilder,
+  ctx: CodeContext,
+  opts?: CPreprocOpts,
+): readonly SyntaxRule[] {
+  const textDirectives = opts?.textDirectives ?? ["error", "warning"];
+  const textPragmas = opts?.textPragmas ?? ["mark"];
+  const lineContinuation = opts?.lineContinuation ?? true;
+
   const ppLine = g.mode("ppLine").skipSpaces().onNewline(g.to(ctx.root));
   const ppInclude = g
     .mode("ppInclude")
@@ -116,12 +133,45 @@ export function cPreproc(g: GrammarBuilder, ctx: CodeContext): readonly SyntaxRu
       trans: g.to(ppLine),
     }),
   );
-  ctx.inheritRoot(ppLine, [lit(["\\\r\n", "\\\n"], "plain")]);
+  ctx.inheritRoot(ppLine, lineContinuation ? [lit(["\\\r\n", "\\\n"], "plain")] : []);
+
+  const extraRules: SyntaxRule[] = [];
+  if (textDirectives.length > 0 || textPragmas.length > 0) {
+    const ppText = g.mode("ppText").defaultKind("plain").onNewline(g.to(ctx.root));
+    if (lineContinuation) {
+      ppText.rules(lit(["\\\r\n", "\\\n"], "plain"));
+    }
+    if (textPragmas.length > 0) {
+      extraRules.push(
+        rule(
+          p.seq(
+            p.seq("#", p.span(cs.ws), "pragma").emit("kwd"),
+            p.span(cs.ws, { min: 1 }),
+            p.choice(...textPragmas),
+            p.notLook(p.char(cs.identCont)),
+          ),
+          { atLineStart: true, trans: g.to(ppText) },
+        ),
+      );
+    }
+    if (textDirectives.length > 0) {
+      extraRules.push(
+        rule(
+          p
+            .seq("#", p.span(cs.ws), p.choice(...textDirectives), p.notLook(p.char(cs.identCont)))
+            .emit("kwd"),
+          { atLineStart: true, trans: g.to(ppText) },
+        ),
+      );
+    }
+  }
+
   return [
     rule(
       p.seq("#", p.span(cs.ws), "include", p.notLook(p.char(cs.identCont))).emit("kwd"),
       { atLineStart: true, trans: g.push(ppInclude, { returnTo: ppLine }) },
     ),
+    ...extraRules,
     rule(
       p.seq("#", p.span(cs.ws), p.char(cs.identStart), p.span(cs.identCont)).emit("kwd"),
       { atLineStart: true, trans: g.to(ppLine) },

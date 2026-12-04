@@ -24,7 +24,11 @@ export default codeLang({
       escLits: ["{{{", "}}}"],
     });
     return [
-      ...cPreproc(g, ctx),
+      ...cPreproc(g, ctx, {
+        textDirectives: ["error", "warning", "region", "endregion"],
+        textPragmas: [],
+        lineContinuation: false,
+      }),
       // Multi-dollar raw strings ($$$"""...""", $$"""...{{x}}...""")
       rule(
         p

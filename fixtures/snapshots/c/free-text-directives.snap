@@ -1,0 +1,21 @@
+| #pragma mark - Don't
+  ^^^^^^^ kwd
+| #error can't build
+  ^^^^^^ kwd
+| #warning don't use this
+  ^^^^^^^^ kwd
+| #pragma pack(push, 1)
+  ^^^^^^^ kwd
+          ^^^^ func
+              ^ punct
+                   ^ punct
+                     ^ num
+                      ^ punct
+| #error can't \
+  ^^^^^^ kwd
+| still don't break
+| int x = 'a';
+  ^^^ type
+        ^ oper
+          ^^^ str
+             ^ punct

@@ -1,0 +1,23 @@
+| #region Don't touch
+  ^^^^^^^ kwd
+| #warning don't do that
+  ^^^^^^^^ kwd
+| #error can't build
+  ^^^^^^ kwd
+| var hex = $"{n:X4}";
+  ^^^ kwd
+          ^ oper
+            ^^ str
+              ^ kwd
+                ^ punct
+                 ^^ esc
+                   ^ kwd
+                    ^ str
+                     ^ punct
+| var c = 'x';
+  ^^^ kwd
+        ^ oper
+          ^^^ str
+             ^ punct
+| #endregion Don't touch
+  ^^^^^^^^^^ kwd
