@@ -19,11 +19,11 @@ const yamlConsts = words({
 });
 
 const yamlColonAhead = p.look(
-  p.seq(":", p.choice(p.atLimit(), p.char(cs.of(" \t\n,}]")))),
+  p.seq(":", p.choice(p.atLimit(), p.char(cs.of(" \t\r\n,}]")))),
 );
 
 const yamlQuotedColonAhead = p.look(
-  p.seq(p.span(cs.ws), ":", p.choice(p.atLimit(), p.char(cs.of(" \t\n,}]")))),
+  p.seq(p.span(cs.ws), ":", p.choice(p.atLimit(), p.char(cs.of(" \t\r\n,}]")))),
 );
 
 const yamlQuoted = [

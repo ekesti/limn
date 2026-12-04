@@ -8,6 +8,8 @@ import {
   lineComment,
   lit,
   number,
+  p,
+  rule,
   string,
   words,
 } from "../dsl/index.ts";
@@ -29,6 +31,19 @@ export default defineLang(
     root.skipSpaces().rules(
       lineComment("%"),
       blockComment("/*", "*/"),
+      // ISO Prolog character-code literal (`0'a`, `0'"`, `0''`, `0'\n`)
+      rule(
+        p
+          .seq(
+            "0'",
+            p.choice(
+              p.seq(p.look("\\"), p.escape(esc.backslash("hex2", "oct3"))),
+              p.seq(p.notLook("\n"), p.anyUtf8()),
+            ),
+          )
+          .emit("num"),
+        { prevNot: cs.identCont },
+      ),
       string('"', { escape: esc.backslash("hex2", "oct3") }),
       string("'", { escape: esc.backslash("hex2", "oct3"), emit: "const" }),
       lit([":-", "?-", "-->", "->", "\\+", "\\==", "\\=", "=@=", "=..", "=:=", "=\\="], "kwd"),

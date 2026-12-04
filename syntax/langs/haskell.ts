@@ -1,4 +1,4 @@
-import { esc, charLiteral, codeLang, cs, lit } from "../dsl/index.ts";
+import { esc, charLiteral, codeLang, cs, lit, p, rule } from "../dsl/index.ts";
 
 export default codeLang({
   name: "haskell",
@@ -15,9 +15,20 @@ export default codeLang({
     cont: cs.identCont.union("'"),
     typeAfter: "data newtype type class instance",
   },
-  comments: { line: "--", block: ["{-", "-}"], nested: true },
+  comments: { block: ["{-", "-}"], nested: true },
   strings: [{ quote: '"', escape: esc.backslash("hex2", "oct3") }],
   rules: [
+    // Haskell 2010 §2.3: `--` (or `---`, ...) starts a comment only when not followed by a symbol char (so `-->`, `--|` stay operators).
+    rule(
+      p
+        .seq(
+          "--",
+          p.span(cs.of("-")),
+          p.notLook(p.char(cs.of("!#$%&*+./<=>?@\\^|~:"))),
+          p.span(cs.not("\n")),
+        )
+        .emit("cmnt"),
+    ),
     // Character literal ('a', '\n', '\x1b') without swallowing identifier primes like x'
     charLiteral({ prevNot: cs.identCont, escape: esc.backslash("hex2", "oct3") }),
     lit("'", "punct"),

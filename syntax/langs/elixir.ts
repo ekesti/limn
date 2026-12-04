@@ -23,6 +23,19 @@ export default codeLang({
   ],
   sigils: { prefixes: "@" },
   rules: [
+    // Elixir codepoint literal (`?a`, `?"`, `?'`, `?\n`, `?\x41`)
+    rule(
+      p
+        .seq(
+          "?",
+          p.choice(
+            p.seq(p.look("\\"), p.escape(esc.backslash("hex2", "u4", "uBrace"))),
+            p.seq(p.notLook(p.char(cs.of(" \t\r\n"))), p.anyUtf8()),
+          ),
+        )
+        .emit("num"),
+      { prevNot: cs.identCont },
+    ),
     // Elixir sigils (~r/.../, ~s"...", ~w(...)a, ~r<...>i, ~s|...|)
     rule(
       p
