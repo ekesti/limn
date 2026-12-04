@@ -89,7 +89,61 @@ func trimRightHSpace(src string, a, b int) int {
 	return b
 }
 
-func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e *limn.Emitter, ps *patScratch, btBase int) (int, bool) {
+type patOuter struct {
+	mode  uint8
+	stack []byte
+	trans vmTrans
+}
+
+type pendingClose struct {
+	tag          uint8
+	bodyEnd      int
+	closeEnd     int
+	strIdx       uint8
+	flags        uint8
+	afterMaskIdx uint8
+	ch           byte
+	minLen       uint8
+	maxLead      uint8
+	delimStart   int
+	delimEnd     int
+}
+
+func matchPendingClose(pc pendingClose, actIdx int, acts []patAction, b, cur int, src string) (closeCond, bool) {
+	switch pc.tag {
+	case closeKindUntil:
+		if pc.flags&4 == 0 && b == pc.bodyEnd && actIdx+1 == len(acts) && cur == pc.bodyEnd {
+			return closeCond{tag: closeKindUntil, strIdx: pc.strIdx, flags: pc.flags, afterMaskIdx: pc.afterMaskIdx}, true
+		}
+	case closeKindFence:
+		if b != pc.bodyEnd || actIdx+2 != len(acts) {
+			return closeCond{}, false
+		}
+		next := acts[actIdx+1]
+		if next.flags&actFlagEmbed != 0 || int(next.a) != pc.bodyEnd || int(next.b) != pc.closeEnd {
+			return closeCond{}, false
+		}
+		if cur == pc.closeEnd || (cur == pc.closeEnd+1 && pc.closeEnd < len(src) && src[pc.closeEnd] == '\n') {
+			return closeCond{tag: closeKindFence, ch: pc.ch, minLen: pc.minLen, maxLead: pc.maxLead, closeKind: next.kind}, true
+		}
+	case closeKindLineDelim:
+		if b != pc.bodyEnd || actIdx+2 != len(acts) || cur != pc.closeEnd {
+			return closeCond{}, false
+		}
+		next := acts[actIdx+1]
+		if next.flags&actFlagEmbed != 0 || int(next.a) != pc.bodyEnd || int(next.b) != pc.closeEnd {
+			return closeCond{}, false
+		}
+		dLen := pc.delimEnd - pc.delimStart
+		if dLen <= 0 || dLen > 64 {
+			return closeCond{}, false
+		}
+		return closeCond{tag: closeKindLineDelim, flags: pc.flags, closeKind: next.kind, delim: src[pc.delimStart:pc.delimEnd]}, true
+	}
+	return closeCond{}, false
+}
+
+func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e *limn.Emitter, outer *patOuter, ps *patScratch, btBase int) (int, bool) {
 	code := cm.patCode
 	pc := int(startOff)
 	cur := startPos
@@ -98,6 +152,8 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 	bt := &ps.bt
 	acts := &ps.acts
 	sp := btBase
+	hasCP := outer != nil
+	var pending pendingClose
 
 	for {
 		op := code[pc]
@@ -118,29 +174,59 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 					acts[j+1] = act
 				}
 				for i := 0; i < nActs; i++ {
+					if e.Stopped() {
+						break
+					}
 					act := &acts[i]
 					a, b := int(act.a), int(act.b)
 					if b <= a {
 						continue
 					}
 					if act.flags&actFlagEmbed != 0 {
+						var trackedCC closeCond
+						var tracked bool
+						var afterMode uint8
+						var afterStack []byte
+						if outer != nil {
+							if cc, ok := matchPendingClose(pending, i, acts[:nActs], b, cur, src); ok {
+								trackedCC = cc
+								tracked = true
+								afterMode, afterStack = applyTransSlice(outer.mode, outer.stack, outer.trans)
+							}
+						}
+						var fr string
 						switch act.mode {
 						case 0:
-							e.Embed(src, a, b, cm.embeds[act.arg1](), limn.TokenKind(act.arg2))
-						case 1:
-							e.Embed(src, a, b, e.Lookup(cm.strings[act.arg1]), limn.Plain)
-						case 2:
-							lang := src[marks[act.arg1]:marks[act.arg2]]
-							if lang != "" {
-								e.Embed(src, a, b, e.Lookup(lang), limn.Plain)
-							} else {
-								e.Emit(a, b, limn.Plain)
+							fb := limn.TokenKind(act.arg2)
+							if tracked {
+								fr = encodeEmbedFrame(embedFrame{outerMode: afterMode, outerStack: afterStack, close: trackedCC, target: embedTarget{tag: targetKindDirect, idx: act.arg1, fallback: fb}})
 							}
+							e.EmbedTracked(src, a, b, cm.embeds[act.arg1](), nil, fb, false, fr)
+						case 1, 2:
+							var lang string
+							if act.mode == 1 {
+								lang = cm.strings[act.arg1]
+							} else {
+								lang = src[marks[act.arg1]:marks[act.arg2]]
+							}
+							if lang == "" {
+								e.Emit(a, b, limn.Plain)
+								continue
+							}
+							g := e.Lookup(lang)
+							if tracked && g != nil && len(lang) <= 255 {
+								fr = encodeEmbedFrame(embedFrame{outerMode: afterMode, outerStack: afterStack, close: trackedCC, target: embedTarget{tag: targetKindLookup, fallback: limn.Plain, lang: lang}})
+							}
+							e.EmbedTracked(src, a, b, g, nil, limn.Plain, false, fr)
 						case 3:
 							targetMode := act.arg1
-							e.EmbedFunc(src, a, b, func(sub string, child *limn.Emitter) {
+							fb := limn.TokenKind(act.arg2)
+							if tracked {
+								fr = encodeEmbedFrame(embedFrame{outerMode: afterMode, outerStack: afterStack, close: trackedCC, target: embedTarget{tag: targetKindSelfMode, idx: targetMode, fallback: fb}})
+							}
+							e.EmbedTracked(src, a, b, nil, func(sub string, child *limn.Emitter) {
 								scanVMMode(sub, cm, targetMode, child)
-							}, limn.TokenKind(act.arg2))
+							}, fb, false, fr)
 						}
 					} else if act.kind != limn.Plain {
 						e.Emit(a, b, act.kind)
@@ -237,7 +323,7 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			case 1:
 				ok = cur >= limit || src[cur] == '\n' || (src[cur] == '\r' && cur+1 < limit && src[cur+1] == '\n')
 			case 2:
-				ok = cur == 0
+				ok = cur == 0 && (e == nil || !e.Resumed())
 			case 3:
 				ok = cur >= limit || isWordSpace(src[cur])
 			}
@@ -294,7 +380,7 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 				slen := len(s)
 				matched = limit-cur >= slen && ((slen == 1 && src[cur] == s[0]) || (slen > 1 && src[cur:cur+slen] == s))
 			} else {
-				_, matched = runPat(src, cur, limit, subOff, cm, nil, ps, sp)
+				_, matched = runPat(src, cur, limit, subOff, cm, nil, nil, ps, sp)
 			}
 			if matched == neg {
 				goto doFail
@@ -394,7 +480,7 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			for cur < limit && depth > 0 {
 				ch := src[cur]
 				if hasSkip && hasBit(&skipGuard, ch) {
-					if next, ok := runPat(src, cur, limit, skipOff, cm, nil, ps, sp); ok && next > cur {
+					if next, ok := runPat(src, cur, limit, skipOff, cm, nil, nil, ps, sp); ok && next > cur {
 						cur = next
 						continue
 					}
@@ -423,34 +509,61 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			continue
 
 		case patOpUntil:
-			closeStr := cm.strings[code[pc]]
+			strIdx := code[pc]
+			closeStr := cm.strings[strIdx]
 			flags := code[pc+1]
 			pc += 2
+			afterMaskIdx := noMask
 			var afterMask *bitMask
 			if flags&2 != 0 {
-				afterMask = &cm.masks[code[pc]]
+				afterMaskIdx = code[pc]
+				afterMask = &cm.masks[afterMaskIdx]
 				pc++
 			}
 			endSlot := code[pc]
 			pc++
 			idx := findUntil(src, cur, limit, closeStr, flags&1 != 0, afterMask)
+			endPos := limit
 			if idx >= 0 {
 				if flags&4 != 0 {
 					idx += len(closeStr)
 				}
-				marks[endSlot] = idx
-				cur = idx
-			} else {
-				marks[endSlot] = limit
-				cur = limit
+				endPos = idx
+			}
+			marks[endSlot] = endPos
+			cur = endPos
+			if hasCP && flags&4 == 0 {
+				pending = pendingClose{
+					tag:          closeKindUntil,
+					bodyEnd:      endPos,
+					strIdx:       strIdx,
+					flags:        flags,
+					afterMaskIdx: afterMaskIdx,
+				}
 			}
 			continue
 
 		case patOpScanFenceClose:
-			bodyEnd, closeEnd := scanFenceClose(src, cur, limit, marks[code[pc]], marks[code[pc+1]], int(code[pc+2]))
+			capStart, capEnd := marks[code[pc]], marks[code[pc+1]]
+			maxLead := code[pc+2]
+			bodyEnd, closeEnd := scanFenceClose(src, cur, limit, src[capStart], capEnd-capStart, int(maxLead))
 			marks[code[pc+3]] = bodyEnd
 			marks[code[pc+4]] = closeEnd
 			cur = closeEnd
+			if hasCP && capEnd > capStart {
+				minLen := capEnd - capStart
+				if minLen > 255 {
+					minLen = 255
+				}
+				pending = pendingClose{
+					tag:      closeKindFence,
+					bodyEnd:  bodyEnd,
+					closeEnd: closeEnd,
+					ch:       src[capStart],
+					minLen:   uint8(minLen),
+					maxLead:  maxLead,
+				}
+			}
 			pc += 5
 			continue
 
@@ -468,10 +581,22 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			continue
 
 		case patOpScanLineClose:
-			bodyEnd, closeEnd := scanLineClose(src, cur, limit, marks[code[pc]], marks[code[pc+1]], code[pc+2])
+			delimStart, delimEnd := marks[code[pc]], marks[code[pc+1]]
+			flags := code[pc+2]
+			bodyEnd, closeEnd := scanLineClose(src, cur, limit, src[delimStart:delimEnd], flags)
 			marks[code[pc+3]] = bodyEnd
 			marks[code[pc+4]] = closeEnd
 			cur = closeEnd
+			if hasCP {
+				pending = pendingClose{
+					tag:        closeKindLineDelim,
+					bodyEnd:    bodyEnd,
+					closeEnd:   closeEnd,
+					delimStart: delimStart,
+					delimEnd:   delimEnd,
+					flags:      flags,
+				}
+			}
 			pc += 5
 			continue
 
@@ -542,9 +667,7 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 	}
 }
 
-func scanFenceClose(src string, cur, limit, capStart, capEnd, maxLead int) (int, int) {
-	capLen := capEnd - capStart
-	capCh := src[capStart]
+func scanFenceClose(src string, cur, limit int, capCh byte, capLen, maxLead int) (int, int) {
 	for pos := cur; pos < limit; {
 		le := findNL(src, pos, limit)
 		j := pos
@@ -611,9 +734,8 @@ func scanDelimClose(src string, cur, limit, capStart, capEnd int, preIdx, postB,
 	return limit, limit
 }
 
-func scanLineClose(src string, cur, limit, capStart, capEnd int, flags uint8) (int, int) {
-	capStr := src[capStart:capEnd]
-	capLen := capEnd - capStart
+func scanLineClose(src string, cur, limit int, capStr string, flags uint8) (int, int) {
+	capLen := len(capStr)
 	stripSpace := (flags & 1) != 0
 	stripTab := (flags & 2) != 0
 	allowTrail := (flags & 4) != 0

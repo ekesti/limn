@@ -19,7 +19,8 @@ mod wordtable;
 #[cfg(feature = "detect")]
 pub use detect::{detect, detect_in};
 pub use engine::{
-    Emitter, Grammar, Registry, each_token, each_token_while, tokenize, tokenize_into,
+    Checkpoint, Emitter, Grammar, Registry, each_token, each_token_while, scan_from, tokenize,
+    tokenize_into,
 };
 #[cfg(feature = "__lang")]
 pub use generated::lang;

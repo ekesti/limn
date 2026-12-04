@@ -1,9 +1,10 @@
 import { isDigit, scanEscape, scanNumber } from "../cursor.js";
-import type { Emitter } from "../engine.js";
+import { buildEmbedFrame, type CloseCond, type Emitter } from "../engine.js";
 import { TokenKind } from "../token.js";
-import { scanVMMode } from "./scan.js";
+import { applyTransSlice, scanVMMode } from "./scan.js";
 import {
   type CompiledVM,
+  type VMTrans,
   hasMask,
   isWordSpace,
   matchPrefixFold,
@@ -34,7 +35,7 @@ import {
   skipCodePoint,
 } from "./format.js";
 
-function findUntil(
+export function findUntil(
   src: string,
   cur: number,
   limit: number,
@@ -118,6 +119,52 @@ export function execPatMatchEnd(src: string, pos: number, cm: CompiledVM, off: n
   return runPat(src, pos, src.length, off, cm, undefined);
 }
 
+type PendingClose =
+  | { readonly tag: 1; readonly bodyEnd: number; readonly strIdx: number; readonly flags: number; readonly afterMaskIdx: number }
+  | { readonly tag: 2; readonly bodyEnd: number; readonly closeEnd: number; readonly ch: number; readonly minLen: number; readonly maxLead: number }
+  | { readonly tag: 3; readonly bodyEnd: number; readonly closeEnd: number; readonly flags: number; readonly delimStart: number; readonly delimEnd: number };
+
+function matchPendingClose(
+  pc: PendingClose,
+  actIdx: number,
+  nActs: number,
+  base: number,
+  actA: Int32Array,
+  actB: Int32Array,
+  actKind: Uint8Array,
+  actFlags: Uint8Array,
+  b: number,
+  cur: number,
+  src: string,
+): CloseCond | undefined {
+  if (pc.tag === 1) {
+    if ((pc.flags & 4) === 0 && b === pc.bodyEnd && actIdx + 1 === nActs && cur === pc.bodyEnd) {
+      return { tag: 1, strIdx: pc.strIdx, flags: pc.flags, afterMaskIdx: pc.afterMaskIdx };
+    }
+    return undefined;
+  }
+  if (b !== pc.bodyEnd || actIdx + 2 !== nActs) return undefined;
+  const nIdx = base + actIdx + 1;
+  if ((actFlags[nIdx]! & 2) !== 0 || actA[nIdx] !== pc.bodyEnd || actB[nIdx] !== pc.closeEnd) {
+    return undefined;
+  }
+  if (pc.tag === 2) {
+    if (cur === pc.closeEnd || (cur === pc.closeEnd + 1 && src.charCodeAt(pc.closeEnd) === 10)) {
+      return { tag: 2, ch: pc.ch, minLen: pc.minLen, maxLead: pc.maxLead, closeKind: actKind[nIdx]! as TokenKind };
+    }
+    return undefined;
+  }
+  if (cur !== pc.closeEnd) return undefined;
+  const dLen = pc.delimEnd - pc.delimStart;
+  if (dLen <= 0 || dLen > 64) return undefined;
+  return {
+    tag: 3,
+    delim: src.slice(pc.delimStart, pc.delimEnd),
+    flags: pc.flags,
+    closeKind: actKind[nIdx]! as TokenKind,
+  };
+}
+
 export function runPat(
   src: string,
   startPos: number,
@@ -125,6 +172,11 @@ export function runPat(
   startOff: number,
   cm: CompiledVM,
   e: Emitter | undefined,
+  outerMode = -1,
+  outerStack?: Uint8Array,
+  outerStackBase = 0,
+  outerSp = 0,
+  outerTrans?: VMTrans,
 ): number {
   const code = cm.patCode;
   let pc = startOff;
@@ -148,6 +200,7 @@ export function runPat(
   const btPC = usePool ? poolBtPC : new Uint16Array(PAT_SLOTS);
   const btNA = usePool ? poolBtNA : new Uint8Array(PAT_SLOTS);
   let sp = 0;
+  let pending: PendingClose | undefined = undefined;
 
   while (true) {
     const op = code[pc++]!;
@@ -189,6 +242,7 @@ export function runPat(
             actFlags![dst] = fl;
           }
           for (let i = 0; i < nActs; i++) {
+            if (e.stopped()) break;
             const idx = base + i;
             const a = actA[idx]!;
             const b = actB![idx]!;
@@ -196,26 +250,62 @@ export function runPat(
             const fl = actFlags![idx]!;
             if (fl & 2) {
               const mode = actMode![idx]!;
+              let close: CloseCond | undefined = undefined;
+              if (
+                pending !== undefined &&
+                e.checkpointsActive() &&
+                outerMode >= 0 &&
+                outerStack !== undefined &&
+                outerTrans !== undefined
+              ) {
+                close = matchPendingClose(
+                  pending,
+                  i,
+                  nActs,
+                  base,
+                  actA,
+                  actB!,
+                  actKind!,
+                  actFlags!,
+                  b,
+                  cur,
+                  src,
+                );
+              }
+              const post =
+                close !== undefined && outerStack !== undefined && outerTrans !== undefined
+                  ? applyTransSlice(outerMode, outerStack, outerStackBase, outerSp, outerTrans)
+                  : undefined;
               if (mode === 0) {
-                e.embed(src, a, b, cm.embeds[actArg1![idx]!]!(), actArg2![idx]! as TokenKind);
-              } else if (mode === 1) {
-                e.embed(src, a, b, e.lookup(cm.strings[actArg1![idx]!]!), TokenKind.Plain);
-              } else if (mode === 2) {
-                const lang = src.slice(marks[base + actArg1![idx]!]!, marks[base + actArg2![idx]!]!);
-                if (lang.length > 0) {
-                  e.embed(src, a, b, e.lookup(lang), TokenKind.Plain);
-                } else {
+                const embIdx = actArg1![idx]!;
+                const fb = actArg2![idx]! as TokenKind;
+                const frame =
+                  post !== undefined
+                    ? buildEmbedFrame(post.mode, post.stack, close!, { tag: 1, embedIdx: embIdx, fallback: fb })
+                    : undefined;
+                e.embedOpt(src, a, b, cm.embeds[embIdx]!()?.scan, fb, false, frame);
+              } else if (mode === 1 || mode === 2) {
+                const lang =
+                  mode === 1
+                    ? cm.strings[actArg1![idx]!]!
+                    : src.slice(marks[base + actArg1![idx]!]!, marks[base + actArg2![idx]!]!);
+                if (lang.length === 0) {
                   e.emit(a, b, TokenKind.Plain);
+                } else {
+                  const frame =
+                    post !== undefined
+                      ? buildEmbedFrame(post.mode, post.stack, close!, { tag: 2, lang, fallback: TokenKind.Plain })
+                      : undefined;
+                  e.embedOpt(src, a, b, e.lookup(lang)?.scan, TokenKind.Plain, false, frame);
                 }
               } else if (mode === 3) {
                 const targetMode = actArg1![idx]!;
-                e.embedScan(
-                  src,
-                  a,
-                  b,
-                  (sub, child) => scanVMMode(sub, cm, targetMode, child),
-                  actArg2![idx]! as TokenKind,
-                );
+                const fb = actArg2![idx]! as TokenKind;
+                const frame =
+                  post !== undefined
+                    ? buildEmbedFrame(post.mode, post.stack, close!, { tag: 3, startMode: targetMode, fallback: fb })
+                    : undefined;
+                e.embedOpt(src, a, b, (sub, child) => scanVMMode(sub, cm, targetMode, child), fb, false, frame);
               }
             } else {
               const k = actKind![idx]! as TokenKind;
@@ -304,7 +394,7 @@ export function runPat(
             cur >= limit ||
             src.charCodeAt(cur) === 10 ||
             (src.charCodeAt(cur) === 13 && cur + 1 < limit && src.charCodeAt(cur + 1) === 10);
-        } else if (kind === 2) ok = cur === 0;
+        } else if (kind === 2) ok = cur === 0 && (e === undefined || !e.isResumed());
         else if (kind === 3) ok = cur >= limit || isWordSpace(src.charCodeAt(cur));
         if (!ok) failed = true;
         break;
@@ -483,7 +573,12 @@ export function runPat(
         const closeStr = cm.strings[closeIdx]!;
         const closeLower = cm.stringsLower[closeIdx]!;
         const flags = code[pc++]!;
-        const afterMask = flags & 2 ? cm.masks[code[pc++]!]! : undefined;
+        let afterMaskIdx = 0xff;
+        let afterMask: Uint8Array | undefined = undefined;
+        if (flags & 2) {
+          afterMaskIdx = code[pc++]!;
+          afterMask = cm.masks[afterMaskIdx]!;
+        }
         const endSlot = code[pc++]!;
         let idx = findUntil(src, cur, limit, closeStr, closeLower, (flags & 1) !== 0, afterMask);
         if (idx >= 0) {
@@ -494,6 +589,9 @@ export function runPat(
           marks[base + endSlot] = limit;
           cur = limit;
         }
+        if ((flags & 4) === 0 && e !== undefined && e.checkpointsActive()) {
+          pending = { tag: 1, bodyEnd: cur, strIdx: closeIdx, flags, afterMaskIdx };
+        }
         break;
       }
 
@@ -503,18 +601,20 @@ export function runPat(
         const maxLead = code[pc++]!;
         const bodyEndSlot = code[pc++]!;
         const closeEndSlot = code[pc++]!;
-        cur = scanFenceClose(
+        const [bodyEnd, closeEnd] = scanFenceClose(
           src,
           cur,
           limit,
-          capStart,
-          capEnd,
+          src.charCodeAt(capStart),
+          capEnd - capStart,
           maxLead,
-          marks,
-          base,
-          bodyEndSlot,
-          closeEndSlot,
         );
+        marks[base + bodyEndSlot] = bodyEnd;
+        marks[base + closeEndSlot] = closeEnd;
+        cur = closeEnd;
+        if (e !== undefined && e.checkpointsActive() && capEnd > capStart) {
+          pending = { tag: 2, bodyEnd, closeEnd, ch: src.charCodeAt(capStart), minLen: capEnd - capStart, maxLead };
+        }
         break;
       }
 
@@ -550,18 +650,19 @@ export function runPat(
         const flags = code[pc++]!;
         const bodyEndSlot = code[pc++]!;
         const closeEndSlot = code[pc++]!;
-        cur = scanLineClose(
+        const [bodyEnd, closeEnd] = scanLineClose(
           src,
           cur,
           limit,
-          capStart,
-          capEnd,
+          src.slice(capStart, capEnd),
           flags,
-          marks,
-          base,
-          bodyEndSlot,
-          closeEndSlot,
         );
+        marks[base + bodyEndSlot] = bodyEnd;
+        marks[base + closeEndSlot] = closeEnd;
+        cur = closeEnd;
+        if (e !== undefined && e.checkpointsActive() && capEnd > capStart) {
+          pending = { tag: 3, bodyEnd, closeEnd, flags, delimStart: capStart, delimEnd: capEnd };
+        }
         break;
       }
 
@@ -642,6 +743,7 @@ export function runPat(
       limit = btLim[idx]!;
       pc = btPC[idx]!;
       nActs = btNA[idx]!;
+      pending = undefined;
     }
   }
   } finally {
@@ -654,20 +756,14 @@ function findNL(src: string, pos: number, limit: number): number {
   return nl >= 0 && nl < limit ? nl : limit;
 }
 
-function scanFenceClose(
+export function scanFenceClose(
   src: string,
   cur: number,
   limit: number,
-  capStart: number,
-  capEnd: number,
+  capCh: number,
+  capLen: number,
   maxLead: number,
-  marks: Int32Array,
-  base: number,
-  bodyEndSlot: number,
-  closeEndSlot: number,
-): number {
-  const capLen = capEnd - capStart;
-  const capCh = src.charCodeAt(capStart);
+): [number, number] {
   let pos = cur;
   let bodyEnd = limit;
   let closeEnd = limit;
@@ -693,9 +789,7 @@ function scanFenceClose(
     if (le === limit) break;
     pos = le + 1;
   }
-  marks[base + bodyEndSlot] = bodyEnd;
-  marks[base + closeEndSlot] = closeEnd;
-  return closeEnd;
+  return [bodyEnd, closeEnd];
 }
 
 function scanDelimClose(
@@ -759,20 +853,14 @@ function scanDelimClose(
   return closeEnd;
 }
 
-function scanLineClose(
+export function scanLineClose(
   src: string,
   cur: number,
   limit: number,
-  capStart: number,
-  capEnd: number,
+  capStr: string,
   flags: number,
-  marks: Int32Array,
-  base: number,
-  bodyEndSlot: number,
-  closeEndSlot: number,
-): number {
-  const capStr = src.slice(capStart, capEnd);
-  const capLen = capEnd - capStart;
+): [number, number] {
+  const capLen = capStr.length;
   const stripSpace = (flags & 1) !== 0;
   const stripTab = (flags & 2) !== 0;
   const allowTrail = (flags & 4) !== 0;
@@ -815,9 +903,7 @@ function scanLineClose(
     if (le === limit) break;
     pos = le + 1;
   }
-  marks[base + bodyEndSlot] = bodyEnd;
-  marks[base + closeEndSlot] = closeEnd;
-  return closeEnd;
+  return [bodyEnd, closeEnd];
 }
 
 function scanIndentBlock(

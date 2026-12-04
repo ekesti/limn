@@ -2,9 +2,11 @@ export {
   type ScanFunc,
   Grammar,
   Registry,
+  Checkpoint,
   Emitter,
   eachToken,
   eachTokenWhile,
+  scanFrom,
   tokenizeInto,
   tokenize,
 } from "./engine.js";

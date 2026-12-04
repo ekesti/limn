@@ -1,13 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  Checkpoint,
   eachToken,
   eachTokenWhile,
   Grammar,
   KIND_COUNT,
   Registry,
+  scanFrom,
   splitLines,
   type Token,
   TokenKind,
@@ -356,5 +358,172 @@ describe("core runtime", () => {
     expect(byName("undefined-theme")).toBe(undefinedTheme);
     expect(byName("")).toBeUndefined();
     expect(byName("nonexistent")).toBeUndefined();
+  });
+
+  test("scanFrom checkpoint parity across all fixtures", () => {
+    const reg = all();
+    const casesDir = join(ROOT, "fixtures", "testdata");
+    const langs = readdirSync(casesDir).sort();
+    let totalFixtures = 0;
+    let totalCheckpoints = 0;
+
+    function coalesceTokens(toks: readonly Token[]): Token[] {
+      const out: Token[] = [];
+      for (const t of toks) {
+        if (out.length > 0 && out[out.length - 1]!.kind === t.kind && out[out.length - 1]!.end === t.start) {
+          out[out.length - 1] = { start: out[out.length - 1]!.start, end: t.end, kind: t.kind };
+        } else {
+          out.push(t);
+        }
+      }
+      return out;
+    }
+
+    function sliceTokensFrom(toks: readonly Token[], off: number): Token[] {
+      const out: Token[] = [];
+      for (const t of toks) {
+        if (t.end <= off) continue;
+        const start = t.start < off ? off : t.start;
+        if (out.length > 0 && out[out.length - 1]!.kind === t.kind && out[out.length - 1]!.end === start) {
+          out[out.length - 1] = { start: out[out.length - 1]!.start, end: t.end, kind: t.kind };
+        } else {
+          out.push({ start, end: t.end, kind: t.kind });
+        }
+      }
+      return out;
+    }
+
+    for (const lang of langs) {
+      const langDir = join(casesDir, lang);
+      const files = readdirSync(langDir).filter((f) => !f.startsWith(".")).sort();
+      for (const f of files) {
+        totalFixtures++;
+        const src = readFileSync(join(langDir, f), "utf8");
+        const full = reg.tokenize(src, lang);
+        const collected: Token[] = [];
+        const cps: { off: number; cp: Checkpoint }[] = [];
+        reg.scanFrom(
+          src,
+          0,
+          Checkpoint.INITIAL,
+          lang,
+          (t) => collected.push(t),
+          (off, cp) => {
+            cps.push({ off, cp });
+            return true;
+          },
+        );
+        expect(coalesceTokens(collected), `${lang}/${f}: full scanFrom parity`).toEqual(full);
+        const step = Math.max(1, Math.floor(cps.length / 8));
+        for (let idx = 0; idx < cps.length; idx += step) {
+          const { off, cp } = cps[idx]!;
+          totalCheckpoints++;
+          const resumed: Token[] = [];
+          reg.scanFrom(src.slice(off), off, cp, lang, (t) => resumed.push(t));
+          expect(resumed, `${lang}/${f}: resume@${off}`).toEqual(sliceTokensFrom(full, off));
+        }
+      }
+    }
+    expect(totalFixtures).toBeGreaterThanOrEqual(300);
+    expect(totalCheckpoints).toBeGreaterThan(500);
+  });
+
+  test("scanFrom Tier 2 embedded HTML/Markdown/Bash heredoc and early stop", () => {
+    const reg = all();
+
+    const htmlSrc = [
+      "<!doctype html>",
+      "<html><body>",
+      "<script>",
+      "const a = 1;",
+      "/* block",
+      "   comment */",
+      "const b = 2;",
+      "</script>",
+      "<div>tail</div>",
+      "</body></html>",
+      "",
+    ].join("\n");
+    const htmlFull = reg.tokenize(htmlSrc, "html");
+    const htmlCps: { off: number; cp: Checkpoint }[] = [];
+    reg.scanFrom(htmlSrc, 0, Checkpoint.INITIAL, "html", () => {}, (off, cp) => {
+      htmlCps.push({ off, cp });
+      return true;
+    });
+    const inScript = htmlCps.filter(({ off }) => off >= htmlSrc.indexOf("const a") && off < htmlSrc.indexOf("</script>"));
+    expect(inScript.length).toBeGreaterThanOrEqual(3);
+    expect(inScript[0]!.cp.isInitial).toBe(false);
+
+    // Resume from inside <script> and stop early on checkpoint convergence.
+    const first = inScript[0]!;
+    const second = inScript[1]!;
+    const stoppedToks: Token[] = [];
+    let stopAt = -1;
+    reg.scanFrom(
+      htmlSrc.slice(first.off),
+      first.off,
+      first.cp,
+      "html",
+      (t) => stoppedToks.push(t),
+      (off, cp) => {
+        if (off === second.off && cp.equals(second.cp)) {
+          stopAt = off;
+          return false;
+        }
+        return true;
+      },
+    );
+    expect(stopAt).toBe(second.off);
+    expect(stoppedToks[0]!.start).toBe(first.off);
+    expect(stoppedToks[stoppedToks.length - 1]!.end).toBe(second.off);
+
+    // Depth-2 nested embed: Markdown -> HTML -> <script> -> JS
+    const mdSrc = [
+      "# Title",
+      "```html",
+      "<div>",
+      "<script>",
+      "let x = 1;",
+      "let y = 2;",
+      "</script>",
+      "</div>",
+      "```",
+      "after",
+      "",
+    ].join("\n");
+    const mdFull = reg.tokenize(mdSrc, "md");
+    const mdCps: { off: number; cp: Checkpoint }[] = [];
+    reg.scanFrom(mdSrc, 0, Checkpoint.INITIAL, "md", () => {}, (off, cp) => {
+      mdCps.push({ off, cp });
+      return true;
+    });
+    const yOff = mdSrc.indexOf("let y = 2;");
+    const mdDeep = mdCps.find((c) => c.off === yOff);
+    expect(mdDeep).toBeDefined();
+    const mdResumed: Token[] = [];
+    reg.scanFrom(mdSrc.slice(yOff), yOff, mdDeep!.cp, "md", (t) => mdResumed.push(t));
+    const expectedMdTail = mdFull
+      .filter((t) => t.end > yOff)
+      .map((t) => (t.start < yOff ? { start: yOff, end: t.end, kind: t.kind } : t));
+    expect(mdResumed).toEqual(expectedMdTail);
+
+    // Bash self-mode heredoc
+    const shSrc = "cat <<EOF\nhello $USER\nworld $HOME\nEOF\necho done\n";
+    const shFull = reg.tokenize(shSrc, "bash");
+    const shCps: { off: number; cp: Checkpoint }[] = [];
+    reg.scanFrom(shSrc, 0, Checkpoint.INITIAL, "bash", () => {}, (off, cp) => {
+      shCps.push({ off, cp });
+      return true;
+    });
+    const worldOff = shSrc.indexOf("world $HOME");
+    const shMid = shCps.find((c) => c.off === worldOff);
+    expect(shMid).toBeDefined();
+    const shResumed: Token[] = [];
+    scanFrom(shSrc.slice(worldOff), worldOff, shMid!.cp, reg.lookup("bash"), reg, (t) => shResumed.push(t));
+    const expectedShTail = shFull
+      .filter((t) => t.end > worldOff)
+      .map((t) => (t.start < worldOff ? { start: worldOff, end: t.end, kind: t.kind } : t));
+    expect(shResumed).toEqual(expectedShTail);
+    expect(htmlFull.length).toBeGreaterThan(0);
   });
 });

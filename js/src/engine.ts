@@ -84,6 +84,129 @@ export class Registry {
   tokenize(src: string, lang: string): Token[] {
     return tokenize(src, this.lookup(lang), this);
   }
+
+  /** Incrementally scans tail (starting at baseOffset in the document) from checkpoint. */
+  scanFrom(
+    tail: string,
+    baseOffset: number,
+    checkpoint: Checkpoint,
+    lang: string,
+    onToken: (tok: Token) => void,
+    onCheckpoint?: (offset: number, cp: Checkpoint) => boolean | void,
+  ): void {
+    scanFrom(tail, baseOffset, checkpoint, this.lookup(lang), this, onToken, onCheckpoint);
+  }
+}
+
+/** @internal */
+export type CloseCond =
+  | { readonly tag: 1; readonly strIdx: number; readonly flags: number; readonly afterMaskIdx: number }
+  | { readonly tag: 2; readonly ch: number; readonly minLen: number; readonly maxLead: number; readonly closeKind: TokenKind }
+  | { readonly tag: 3; readonly delim: string; readonly flags: number; readonly closeKind: TokenKind };
+
+/** @internal */
+export type EmbedTarget =
+  | { readonly tag: 1; readonly embedIdx: number; readonly fallback: TokenKind }
+  | { readonly tag: 2; readonly lang: string; readonly fallback: TokenKind }
+  | { readonly tag: 3; readonly startMode: number; readonly fallback: TokenKind };
+
+/** @internal */
+export interface EmbedFrame {
+  readonly outerMode: number;
+  readonly outerStack: Uint8Array;
+  readonly close: CloseCond;
+  readonly target: EmbedTarget;
+  readonly key: string;
+}
+
+const EMPTY_U8 = /* @__PURE__ */ new Uint8Array(0);
+const EMPTY_EMBEDS: readonly EmbedFrame[] = [];
+
+function stackKey(s: Uint8Array): string {
+  let out = "";
+  for (let i = 0; i < s.length; i++) out += String.fromCharCode(s[i]!);
+  return out;
+}
+
+/** @internal */
+export function buildEmbedFrame(
+  outerMode: number,
+  outerStack: Uint8Array,
+  close: CloseCond,
+  target: EmbedTarget,
+): EmbedFrame {
+  let ck: string;
+  if (close.tag === 1) {
+    ck = `u:${close.strIdx},${close.flags},${close.afterMaskIdx}`;
+  } else if (close.tag === 2) {
+    ck = `f:${close.ch},${close.minLen},${close.maxLead},${close.closeKind}`;
+  } else {
+    ck = `l:${close.flags},${close.closeKind},${close.delim.length}:${close.delim}`;
+  }
+  let tk: string;
+  if (target.tag === 1) {
+    tk = `d:${target.embedIdx},${target.fallback}`;
+  } else if (target.tag === 2) {
+    tk = `k:${target.fallback},${target.lang.length}:${target.lang}`;
+  } else {
+    tk = `s:${target.startMode},${target.fallback}`;
+  }
+  const key = `${outerMode}|${outerStack.length}:${stackKey(outerStack)}|${ck}|${tk}`;
+  return { outerMode, outerStack, close, target, key };
+}
+
+/** Opaque, immutable scanner state captured at a safe line start. */
+export class Checkpoint {
+  /** Initial scanner state at the start of a document (offset 0). */
+  static readonly INITIAL: Checkpoint = /* @__PURE__ */ new Checkpoint(-1, EMPTY_U8, EMPTY_EMBEDS, "");
+
+  /** @internal */ readonly _mode: number;
+  /** @internal */ readonly _stack: Uint8Array;
+  /** @internal */ readonly _embeds: readonly EmbedFrame[];
+  private readonly _key: string;
+
+  private constructor(
+    mode: number,
+    stack: Uint8Array,
+    embeds: readonly EmbedFrame[],
+    key: string,
+  ) {
+    this._mode = mode;
+    this._stack = stack;
+    this._embeds = embeds;
+    this._key = key;
+  }
+
+  /** Reports whether this is the initial start-of-document checkpoint. */
+  get isInitial(): boolean {
+    return this._mode === -1 && this._embeds.length === 0;
+  }
+
+  /** Reports whether this checkpoint represents the same scanner state as other. */
+  equals(other: Checkpoint): boolean {
+    return this === other || this._key === other._key;
+  }
+
+  /** @internal */
+  static _fromVM(
+    startMode: number,
+    mode: number,
+    stackBuf: Uint8Array,
+    stackBase: number,
+    sp: number,
+    embeds: readonly EmbedFrame[],
+  ): Checkpoint {
+    if (embeds.length === 0 && sp === 0 && mode === startMode) {
+      return Checkpoint.INITIAL;
+    }
+    const stack = sp > 0 ? stackBuf.slice(stackBase, stackBase + sp) : EMPTY_U8;
+    const emCopy = embeds.length > 0 ? embeds.slice() : EMPTY_EMBEDS;
+    let key = `${mode}|${sp}:${stackKey(stack)}`;
+    if (emCopy.length > 0) {
+      for (let i = 0; i < emCopy.length; i++) key += `;${emCopy[i]!.key}`;
+    }
+    return new Checkpoint(mode, stack, emCopy, key);
+  }
 }
 
 class Sink {
@@ -97,12 +220,20 @@ class Sink {
   pendingEnd = 0;
   pendingKind: TokenKind = TokenKind.Plain;
   stop = false;
+  cpActive = false;
+  cpSuppress = 0;
+  resumeCP: Checkpoint | undefined = undefined;
+  resumeFrameIdx = 0;
+  readonly activeEmbeds: EmbedFrame[] = [];
 
   private readonly dst: Token[] | undefined;
   private readonly fnEach: ((tok: Token) => void) | undefined;
   private readonly fnWhile: ((tok: Token) => boolean) | undefined;
   private readonly fnSpan:
     | ((start: number, end: number, kind: TokenKind) => void)
+    | undefined;
+  readonly fnCP:
+    | ((offset: number, cp: Checkpoint) => boolean | void)
     | undefined;
 
   constructor(
@@ -112,13 +243,22 @@ class Sink {
     fnEach: ((tok: Token) => void) | undefined,
     fnWhile: ((tok: Token) => boolean) | undefined,
     fnSpan?: (start: number, end: number, kind: TokenKind) => void,
+    baseOffset = 0,
+    fnCP?: (offset: number, cp: Checkpoint) => boolean | void,
+    resumeCP?: Checkpoint,
   ) {
     this.reg = reg;
     this.srcLen = srcLen;
+    this.lastEnd = baseOffset;
     this.dst = dst;
     this.fnEach = fnEach;
     this.fnWhile = fnWhile;
     this.fnSpan = fnSpan;
+    this.fnCP = fnCP;
+    this.cpActive = fnCP !== undefined;
+    if (resumeCP !== undefined && !resumeCP.isInitial) {
+      this.resumeCP = resumeCP;
+    }
   }
 
   emitBound(
@@ -256,14 +396,18 @@ class Sink {
     }
   }
 
+  flushAll(): void {
+    if (!this.stop && this.hasPending) {
+      this.flushPending();
+    }
+  }
+
   finish(): void {
     if (!this.stop && this.lastEnd < this.srcLen) {
       this.pushToken(this.lastEnd, this.srcLen, this.defaultKind);
       this.lastEnd = this.srcLen;
     }
-    if (!this.stop && this.hasPending) {
-      this.flushPending();
-    }
+    this.flushAll();
   }
 }
 
@@ -272,17 +416,66 @@ export class Emitter {
   private readonly s: Sink;
   private readonly base: number;
   private readonly limit: number;
+  private readonly resumed: boolean;
 
   /** @internal */
-  constructor(s: Sink, base: number, limit: number) {
+  constructor(s: Sink, base: number, limit: number, resumed = false) {
     this.s = s;
     this.base = base;
     this.limit = limit;
+    this.resumed = resumed;
   }
 
-  /** Reports whether the consumer requested early termination (from eachTokenWhile). */
+  /** Reports whether the consumer requested early termination (from eachTokenWhile or scanFrom). */
   stopped(): boolean {
     return this.s.stop;
+  }
+
+  /** @internal */
+  isResumed(): boolean {
+    return this.resumed;
+  }
+
+  /** @internal */
+  checkpointsActive(): boolean {
+    return this.s.cpActive && this.s.cpSuppress === 0;
+  }
+
+  /** @internal */
+  takeResume(): { readonly cp: Checkpoint; readonly frameIdx: number } | undefined {
+    const cp = this.s.resumeCP;
+    if (cp === undefined) return undefined;
+    this.s.resumeCP = undefined;
+    return { cp, frameIdx: this.s.resumeFrameIdx };
+  }
+
+  /** @internal */
+  setResume(cp: Checkpoint, frameIdx: number): void {
+    this.s.resumeCP = cp;
+    this.s.resumeFrameIdx = frameIdx;
+  }
+
+  /** @internal */
+  emitCheckpoint(
+    relPos: number,
+    startMode: number,
+    mode: number,
+    stackBuf: Uint8Array,
+    stackBase: number,
+    sp: number,
+  ): boolean {
+    const s = this.s;
+    const absPos = this.base + relPos;
+    s.fillGap(absPos);
+    s.flushAll();
+    if (s.stop) return false;
+    if (!s.cpActive || s.cpSuppress > 0) return true;
+    const cp = Checkpoint._fromVM(startMode, mode, stackBuf, stackBase, sp, s.activeEmbeds);
+    if (s.fnCP !== undefined && s.fnCP(absPos, cp) === false) {
+      s.stop = true;
+      return false;
+    }
+    return true;
   }
 
   /** Emits a token for range [start, end) relative to the current scanner slice. */
@@ -308,16 +501,18 @@ export class Emitter {
     grammar: Grammar | undefined,
     fallbackKind: TokenKind,
   ): void {
-    this.embedScan(src, start, end, grammar?.scan, fallbackKind);
+    this.embedOpt(src, start, end, grammar?.scan, fallbackKind);
   }
 
-  /** @internal Delegates src.slice(start, end) to scan with fallbackKind for unmatched gaps or fallback. */
-  embedScan(
+  /** @internal Delegates src.slice(start, end) to scan; tracks frame if provided, else suppresses checkpoints. */
+  embedOpt(
     src: string,
     start: number,
     end: number,
     scan: ScanFunc | undefined,
     fallbackKind: TokenKind,
+    resumed = false,
+    frame?: EmbedFrame,
   ): void {
     const s = this.s;
     if (s.stop || start >= end) {
@@ -350,11 +545,24 @@ export class Emitter {
     const prevKind = s.defaultKind;
     s.defaultKind = fallbackKind;
     s.depth++;
-    const child = new Emitter(s, absStart, absEnd);
-    scan(src.slice(clampedStart, clampedEnd), child);
-    s.depth--;
-    s.fillGap(absEnd);
-    s.defaultKind = prevKind;
+    if (frame !== undefined) {
+      s.activeEmbeds.push(frame);
+    } else if (s.cpActive) {
+      s.cpSuppress++;
+    }
+    try {
+      const child = new Emitter(s, absStart, absEnd, resumed);
+      scan(src.slice(clampedStart, clampedEnd), child);
+    } finally {
+      if (frame !== undefined) {
+        s.activeEmbeds.pop();
+      } else if (s.cpActive) {
+        s.cpSuppress--;
+      }
+      s.depth--;
+      s.fillGap(absEnd);
+      s.defaultKind = prevKind;
+    }
   }
 }
 
@@ -443,4 +651,31 @@ export function tokenize(
   const dst: Token[] = [];
   runScan(src, grammar, reg, dst, undefined, undefined);
   return dst;
+}
+
+/**
+ * Incrementally scans tail (starting at baseOffset in the full document)
+ * resuming from checkpoint, emitting tokens with absolute offsets.
+ * onCheckpoint is called at each safe line start after a newline; returning
+ * false stops scanning immediately with all prior tokens delivered.
+ */
+export function scanFrom(
+  tail: string,
+  baseOffset: number,
+  checkpoint: Checkpoint,
+  grammar: Grammar | undefined,
+  reg: Registry | undefined,
+  onToken: (tok: Token) => void,
+  onCheckpoint?: (offset: number, cp: Checkpoint) => boolean | void,
+): void {
+  if (tail.length === 0 || baseOffset < 0) {
+    return;
+  }
+  const limit = baseOffset + tail.length;
+  const s = new Sink(reg, limit, undefined, onToken, undefined, undefined, baseOffset, onCheckpoint, checkpoint);
+  if (grammar !== undefined) {
+    const root = new Emitter(s, baseOffset, limit, baseOffset > 0);
+    grammar.scan(tail, root);
+  }
+  s.finish();
 }

@@ -15,6 +15,7 @@ fn check_rule_hdr(
     src: &[u8],
     pos: usize,
     line_start: bool,
+    resumed: bool,
     hdr: u8,
     prev_mask: u8,
     cm: &CompiledVM,
@@ -22,10 +23,19 @@ fn check_rule_hdr(
     if hdr & HDR_AT_LINE_START != 0 && !line_start {
         return false;
     }
-    if hdr & HDR_PREV_MASK != 0 && pos > 0 {
-        let hit = has_bit(&cm.masks[prev_mask as usize], src[pos - 1]);
-        if (hdr & HDR_PREV_INVERT != 0) == hit {
-            return false;
+    if hdr & HDR_PREV_MASK != 0 {
+        let prev = if pos > 0 {
+            Some(src[pos - 1])
+        } else if resumed {
+            Some(b'\n')
+        } else {
+            None
+        };
+        if let Some(pb) = prev {
+            let hit = has_bit(&cm.masks[prev_mask as usize], pb);
+            if (hdr & HDR_PREV_INVERT != 0) == hit {
+                return false;
+            }
         }
     }
     true
@@ -65,7 +75,7 @@ fn match_word_checks(
         {
             continue;
         }
-        if let Some(pat_end) = run_pat(src_str, p, n, chk.pat_off, cm, None, ps, 0) {
+        if let Some(pat_end) = run_pat(src_str, p, n, chk.pat_off, cm, None, None, ps, 0) {
             return Some((chk.kind, if chk.consume { pat_end } else { end }));
         }
     }
@@ -164,17 +174,20 @@ pub(super) fn exec_rule(
     pos: usize,
     line_start: bool,
     r_idx: u8,
+    outer_mode: u8,
+    outer_stack: &[u8],
     cm: &CompiledVM,
     e: &mut Emitter<'_>,
     ps: &mut PatScratch,
 ) -> Option<(usize, VMTrans)> {
     let src = src_str.as_bytes();
     let n = src.len();
+    let resumed = e.is_resumed();
 
     match cm.rule_refs[r_idx as usize] {
         RuleRef::Lit(sub) => {
             let r = &cm.lits[sub as usize];
-            if !check_rule_hdr(src, pos, line_start, r.hdr, r.prev_mask, cm) {
+            if !check_rule_hdr(src, pos, line_start, resumed, r.hdr, r.prev_mask, cm) {
                 return None;
             }
             let fold = r.flags & LF_CASE_INSENSITIVE != 0;
@@ -201,7 +214,7 @@ pub(super) fn exec_rule(
 
         RuleRef::Word(sub) => {
             let r = &cm.words[sub as usize];
-            if !check_rule_hdr(src, pos, line_start, r.hdr, r.prev_mask, cm) {
+            if !check_rule_hdr(src, pos, line_start, resumed, r.hdr, r.prev_mask, cm) {
                 return None;
             }
             exec_word(src_str, pos, r, cm, e, ps)
@@ -209,7 +222,7 @@ pub(super) fn exec_rule(
 
         RuleRef::Num(sub) => {
             let r = &cm.nums[sub as usize];
-            if !check_rule_hdr(src, pos, line_start, r.hdr, r.prev_mask, cm) {
+            if !check_rule_hdr(src, pos, line_start, resumed, r.hdr, r.prev_mask, cm) {
                 return None;
             }
             if r.flags & NF_DOT_LEADING != 0 && (pos + 1 >= n || !is_digit(src[pos + 1])) {
@@ -219,7 +232,7 @@ pub(super) fn exec_rule(
             if r.suffix_mask != NO_MASK
                 && end < n
                 && has_bit(&cm.masks[r.suffix_mask as usize], src[end])
-                && let Some(pat_end) = run_pat(src_str, end, n, r.suffix_pat, cm, None, ps, 0)
+                && let Some(pat_end) = run_pat(src_str, end, n, r.suffix_pat, cm, None, None, ps, 0)
             {
                 end = pat_end;
             }
@@ -229,7 +242,7 @@ pub(super) fn exec_rule(
 
         RuleRef::Quoted(sub) => {
             let r = &cm.quoted[sub as usize];
-            if !check_rule_hdr(src, pos, line_start, r.hdr, r.prev_mask, cm) {
+            if !check_rule_hdr(src, pos, line_start, resumed, r.hdr, r.prev_mask, cm) {
                 return None;
             }
             exec_quoted(src_str, pos, r, e)
@@ -237,7 +250,7 @@ pub(super) fn exec_rule(
 
         RuleRef::Comment(sub) => {
             let r = &cm.comments[sub as usize];
-            if !check_rule_hdr(src, pos, line_start, r.hdr, r.prev_mask, cm) {
+            if !check_rule_hdr(src, pos, line_start, resumed, r.hdr, r.prev_mask, cm) {
                 return None;
             }
             if r.flags & CF_BLOCK != 0 {
@@ -267,10 +280,13 @@ pub(super) fn exec_rule(
 
         RuleRef::Pat(sub) => {
             let r = &cm.pats[sub as usize];
-            if !check_rule_hdr(src, pos, line_start, r.hdr, r.prev_mask, cm) {
+            if !check_rule_hdr(src, pos, line_start, resumed, r.hdr, r.prev_mask, cm) {
                 return None;
             }
-            run_pat(src_str, pos, n, r.pat_off, cm, Some(e), ps, 0).map(|end| (end, r.trans))
+            let outer = e
+                .checkpoints_active()
+                .then_some((outer_mode, outer_stack, r.trans));
+            run_pat(src_str, pos, n, r.pat_off, cm, Some(e), outer, ps, 0).map(|end| (end, r.trans))
         }
     }
 }

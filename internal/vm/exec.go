@@ -6,12 +6,16 @@ import (
 	"github.com/ekesti/limn"
 )
 
-func checkRuleHdr(src string, pos int, lineStart bool, hdr, prevMask uint8, cm *compiledVM) bool {
+func checkRuleHdr(src string, pos int, lineStart, resumed bool, hdr, prevMask uint8, cm *compiledVM) bool {
 	if hdr&hdrAtLineStart != 0 && !lineStart {
 		return false
 	}
-	if hdr&hdrPrevMask != 0 && pos > 0 {
-		hit := hasBit(&cm.masks[prevMask], src[pos-1])
+	if hdr&hdrPrevMask != 0 && (pos > 0 || resumed) {
+		var pb byte = '\n'
+		if pos > 0 {
+			pb = src[pos-1]
+		}
+		hit := hasBit(&cm.masks[prevMask], pb)
 		if (hdr&hdrPrevInvert != 0) == hit {
 			return false
 		}
@@ -45,7 +49,7 @@ func matchWordChecks(src, w string, end int, checks []vmWordCheck, when uint8, c
 		if chk.skipTable != noTable && cm.tables[chk.skipTable].lookup(w) != limn.Plain {
 			continue
 		}
-		if patEnd, ok := runPat(src, p, n, chk.patOff, cm, nil, ps, 0); ok {
+		if patEnd, ok := runPat(src, p, n, chk.patOff, cm, nil, nil, ps, 0); ok {
 			if chk.consume {
 				return chk.kind, patEnd, true
 			}
@@ -125,14 +129,15 @@ func execWord(src string, pos int, r *wordRule, cm *compiledVM, e *limn.Emitter,
 	return end, tr, true
 }
 
-func execRule(src string, pos int, lineStart bool, rIdx uint8, cm *compiledVM, e *limn.Emitter, ps *patScratch) (int, vmTrans, bool) {
+func execRule(src string, pos int, lineStart bool, rIdx, outerMode uint8, outerStack []byte, cm *compiledVM, e *limn.Emitter, ps *patScratch) (int, vmTrans, bool) {
 	n := len(src)
+	resumed := e.Resumed()
 	ref := cm.ruleRefs[rIdx]
 
 	switch ref.op {
 	case opLit:
 		r := &cm.lits[ref.sub]
-		if !checkRuleHdr(src, pos, lineStart, r.hdr, r.prevMask, cm) {
+		if !checkRuleHdr(src, pos, lineStart, resumed, r.hdr, r.prevMask, cm) {
 			return 0, vmTrans{}, false
 		}
 		fold := r.flags&lfCaseInsensitive != 0
@@ -157,14 +162,14 @@ func execRule(src string, pos int, lineStart bool, rIdx uint8, cm *compiledVM, e
 
 	case opWord:
 		r := &cm.words[ref.sub]
-		if !checkRuleHdr(src, pos, lineStart, r.hdr, r.prevMask, cm) {
+		if !checkRuleHdr(src, pos, lineStart, resumed, r.hdr, r.prevMask, cm) {
 			return 0, vmTrans{}, false
 		}
 		return execWord(src, pos, r, cm, e, ps)
 
 	case opNumber:
 		r := &cm.nums[ref.sub]
-		if !checkRuleHdr(src, pos, lineStart, r.hdr, r.prevMask, cm) {
+		if !checkRuleHdr(src, pos, lineStart, resumed, r.hdr, r.prevMask, cm) {
 			return 0, vmTrans{}, false
 		}
 		if r.flags&nfDotLeading != 0 && (pos+1 >= n || !isDigit(src[pos+1])) {
@@ -172,7 +177,7 @@ func execRule(src string, pos int, lineStart bool, rIdx uint8, cm *compiledVM, e
 		}
 		end := scanNumber(src, pos)
 		if r.suffixMask != noMask && end < n && hasBit(&cm.masks[r.suffixMask], src[end]) {
-			if patEnd, ok := runPat(src, end, n, r.suffixPat, cm, nil, ps, 0); ok {
+			if patEnd, ok := runPat(src, end, n, r.suffixPat, cm, nil, nil, ps, 0); ok {
 				end = patEnd
 			}
 		}
@@ -181,14 +186,14 @@ func execRule(src string, pos int, lineStart bool, rIdx uint8, cm *compiledVM, e
 
 	case opQuoted:
 		r := &cm.quoted[ref.sub]
-		if !checkRuleHdr(src, pos, lineStart, r.hdr, r.prevMask, cm) {
+		if !checkRuleHdr(src, pos, lineStart, resumed, r.hdr, r.prevMask, cm) {
 			return 0, vmTrans{}, false
 		}
 		return execQuoted(src, pos, r, e)
 
 	case opComment:
 		r := &cm.comments[ref.sub]
-		if !checkRuleHdr(src, pos, lineStart, r.hdr, r.prevMask, cm) {
+		if !checkRuleHdr(src, pos, lineStart, resumed, r.hdr, r.prevMask, cm) {
 			return 0, vmTrans{}, false
 		}
 		if r.flags&cfBlock != 0 {
@@ -224,10 +229,14 @@ func execRule(src string, pos int, lineStart bool, rIdx uint8, cm *compiledVM, e
 
 	case opPat:
 		r := &cm.pats[ref.sub]
-		if !checkRuleHdr(src, pos, lineStart, r.hdr, r.prevMask, cm) {
+		if !checkRuleHdr(src, pos, lineStart, resumed, r.hdr, r.prevMask, cm) {
 			return 0, vmTrans{}, false
 		}
-		if end, ok := runPat(src, pos, n, r.patOff, cm, e, ps, 0); ok {
+		var outer *patOuter
+		if e.CheckpointsActive() {
+			outer = &patOuter{mode: outerMode, stack: outerStack, trans: r.trans}
+		}
+		if end, ok := runPat(src, pos, n, r.patOff, cm, e, outer, ps, 0); ok {
 			return end, r.trans, true
 		}
 		return 0, vmTrans{}, false

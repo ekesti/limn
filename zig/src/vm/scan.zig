@@ -1,4 +1,6 @@
+const std = @import("std");
 const cursor = @import("../cursor.zig");
+const engine = @import("../engine.zig");
 const exec = @import("exec.zig");
 const fmt = @import("format.zig");
 const pat = @import("pat.zig");
@@ -43,16 +45,38 @@ inline fn applyReconsume(stack: *[64]u8, sp: *usize, tr: VMTrans) u8 {
     return tr.mode;
 }
 
+pub fn buildPostFrame(
+    mode: u8,
+    stack_in: []const u8,
+    tr: VMTrans,
+    close: engine.CloseCond,
+) ?engine.EmbedFrame {
+    var stack: [64]u8 = undefined;
+    var sp: usize = @min(stack_in.len, 64);
+    if (sp > 0) @memcpy(stack[0..sp], stack_in[0..sp]);
+    const next_mode = applyTrans(mode, &stack, &sp, tr);
+    if (sp > engine.max_frame_stack) return null;
+    var frame: engine.EmbedFrame = .{
+        .outer_mode = next_mode,
+        .outer_sp = @intCast(sp),
+        .close = close,
+    };
+    if (sp > 0) @memcpy(frame.outer_stack[0..sp], stack[0..sp]);
+    return frame;
+}
+
 inline fn tryRuleChain(
     src: []const u8,
     pos: usize,
     line_start: bool,
     chain: []const u8,
+    outer_mode: u8,
+    outer_stack: []const u8,
     cm: *const CompiledVM,
     e: *Emitter,
 ) ?ExecResult {
     for (chain) |r_idx| {
-        if (exec.execRule(src, pos, line_start, r_idx, cm, e)) |res| return res;
+        if (exec.execRule(src, pos, line_start, r_idx, outer_mode, outer_stack, cm, e)) |res| return res;
     }
     return null;
 }
@@ -62,16 +86,147 @@ pub fn scanVM(src: []const u8, cm: *const CompiledVM, e: *Emitter) void {
 }
 
 pub fn scanVMMode(src: []const u8, cm: *const CompiledVM, start_mode: u8, e: *Emitter) void {
-    const n = src.len;
-    if (n == 0) return;
-    var stack: [64]u8 = undefined;
-    var sp: usize = 0;
-    var mode: u8 = start_mode;
-    var m = &cm.modes[mode];
-    var i: usize = 0;
-    var line_start = true;
+    if (src.len == 0) return;
+    if (e.takeResume()) |res| {
+        if (res.frame_idx < res.cp.embed_len) {
+            resumeEmbedded(src, cm, res.cp, res.frame_idx, e);
+            return;
+        }
+        const raw_mode = res.cp.leafMode(start_mode);
+        const safe_mode = if (raw_mode < cm.modes.len) raw_mode else start_mode;
+        scanVMRange(src, 0, cm, start_mode, safe_mode, res.cp.leafStack(), true, false, e);
+        return;
+    }
+    scanVMRange(src, 0, cm, start_mode, start_mode, &.{}, true, false, e);
+}
 
-    while (i < n) {
+fn resumeEmbedded(
+    src: []const u8,
+    cm: *const CompiledVM,
+    cp: engine.Checkpoint,
+    frame_idx: u8,
+    e: *Emitter,
+) void {
+    const n = src.len;
+    const frame = cp.embeds[frame_idx];
+    var body_end: usize = n;
+    var close_end: usize = n;
+    var close_kind: fmt.TokenKind = .plain;
+
+    switch (frame.close.tag) {
+        1 => {
+            if (@as(usize, frame.close.a) + 1 >= cm.str_offs.len) {
+                scanVMRange(src, 0, cm, cm.start_mode, cm.start_mode, &.{}, true, false, e);
+                return;
+            }
+            const close_s = cm.str(frame.close.a);
+            const after_mask: ?fmt.BitMask = if (frame.close.b != fmt.no_mask and frame.close.b < cm.masks.len)
+                cm.masks[frame.close.b]
+            else
+                null;
+            body_end = pat.findUntil(src, 0, n, close_s, (frame.close.flags & 1) != 0, after_mask) orelse n;
+            close_end = body_end;
+        },
+        2 => {
+            const r = pat.scanFenceClose(src, 0, n, frame.close.a, frame.close.b, frame.close.c);
+            body_end = r[0];
+            close_end = r[1];
+            close_kind = frame.close.close_kind;
+        },
+        3 => {
+            const r = pat.scanLineClose(src, 0, n, frame.close.delim[0..frame.close.delim_len], frame.close.flags);
+            body_end = r[0];
+            close_end = r[1];
+            close_kind = frame.close.close_kind;
+        },
+        else => {},
+    }
+
+    if (body_end > 0) {
+        e.setResume(cp, frame_idx + 1);
+        switch (frame.target.tag) {
+            1 => {
+                const gr = if (frame.target.idx < cm.embeds.len) cm.embeds[frame.target.idx]() else null;
+                e.embedGrammarOpt(src, 0, body_end, gr, frame.target.fallback, true, frame);
+            },
+            2 => {
+                const lang = frame.target.lang[0..frame.target.lang_len];
+                e.embedGrammarOpt(src, 0, body_end, e.lookup(lang), frame.target.fallback, true, frame);
+            },
+            3 => {
+                const Ctx = struct { vm: *const CompiledVM, start_mode: u8 };
+                e.embedOpt(
+                    src,
+                    0,
+                    body_end,
+                    frame.target.fallback,
+                    true,
+                    frame,
+                    Ctx{ .vm = cm, .start_mode = frame.target.idx },
+                    struct {
+                        fn run(ctx: Ctx, sub: []const u8, child: *Emitter) void {
+                            scanVMMode(sub, ctx.vm, ctx.start_mode, child);
+                        }
+                    }.run,
+                );
+            },
+            else => {},
+        }
+    }
+
+    if (e.stopped()) return;
+
+    if (close_end > body_end and close_kind != .plain) {
+        e.emit(body_end, close_end, close_kind);
+    }
+
+    if (close_end < n) {
+        const outer_mode = if (frame.outer_mode < cm.modes.len) frame.outer_mode else cm.start_mode;
+        const line_start = close_end == 0 or src[close_end - 1] == '\n';
+        scanVMRange(
+            src,
+            close_end,
+            cm,
+            cm.start_mode,
+            outer_mode,
+            frame.outer_stack[0..frame.outer_sp],
+            line_start,
+            close_end > 0,
+            e,
+        );
+    }
+}
+
+fn scanVMRange(
+    src: []const u8,
+    start_pos: usize,
+    cm: *const CompiledVM,
+    start_mode: u8,
+    init_mode: u8,
+    init_stack: []const u8,
+    init_line_start: bool,
+    emit_cp_at_start: bool,
+    e: *Emitter,
+) void {
+    const n = src.len;
+    if (start_pos >= n) return;
+    var stack: [64]u8 = undefined;
+    var sp: usize = @min(init_stack.len, 64);
+    for (init_stack[0..sp], 0..) |m_id, idx| {
+        stack[idx] = if (m_id < cm.modes.len) m_id else start_mode;
+    }
+    var mode: u8 = init_mode;
+    var m = &cm.modes[mode];
+    var i: usize = start_pos;
+    var line_start = init_line_start;
+    const has_cp = e.checkpointsActive();
+    var last_cp: usize = if (emit_cp_at_start) std.math.maxInt(usize) else start_pos;
+
+    while (i < n and !e.stopped()) {
+        if (has_cp and i != last_cp and i > 0 and src[i - 1] == '\n' and line_start) {
+            last_cp = i;
+            if (!e.emitCheckpoint(i, start_mode, mode, stack[0..sp])) break;
+        }
         const b = src[i];
         const act = m.action[b];
 
@@ -83,8 +238,13 @@ pub fn scanVMMode(src: []const u8, cm: *const CompiledVM, start_mode: u8, e: *Em
             },
 
             fmt.act_skip_ws_nl => {
-                if (b == '\n') line_start = true;
-                i += 1;
+                if (b == '\n') {
+                    line_start = true;
+                    i += 1;
+                    if (has_cp) continue;
+                } else {
+                    i += 1;
+                }
                 while (i < n) {
                     const c = src[i];
                     if (c > ' ') break;
@@ -93,6 +253,7 @@ pub fn scanVMMode(src: []const u8, cm: *const CompiledVM, start_mode: u8, e: *Em
                     } else if (c == '\n') {
                         line_start = true;
                         i += 1;
+                        if (has_cp) break;
                     } else {
                         break;
                     }
@@ -103,7 +264,17 @@ pub fn scanVMMode(src: []const u8, cm: *const CompiledVM, start_mode: u8, e: *Em
             fmt.act_default_run => {
                 const start = i;
                 i += 1;
-                while (i < n and m.action[src[i]] == fmt.act_default_run) i += 1;
+                if (has_cp) {
+                    if (b != '\n') {
+                        while (i < n and m.action[src[i]] == fmt.act_default_run) {
+                            const c = src[i];
+                            i += 1;
+                            if (c == '\n') break;
+                        }
+                    }
+                } else {
+                    while (i < n and m.action[src[i]] == fmt.act_default_run) i += 1;
+                }
                 if (m.default_kind != .plain) e.emit(start, i, m.default_kind);
                 line_start = src[i - 1] == '\n';
                 if (m.default_tr.op != fmt.tr_stay) {
@@ -161,7 +332,7 @@ pub fn scanVMMode(src: []const u8, cm: *const CompiledVM, start_mode: u8, e: *Em
 
             fmt.act_ident_guard, fmt.act_ident_fast => {
                 if (act == fmt.act_ident_guard and i + 1 < n and hasBit(cm.masks[m.ident_guard_mask], src[i + 1])) {
-                    if (tryRuleChain(src, i, line_start, cm.chainAt(m, cm.guardChainByte(m, b)), cm, e)) |res| {
+                    if (tryRuleChain(src, i, line_start, cm.chainAt(m, cm.guardChainByte(m, b)), mode, stack[0..sp], cm, e)) |res| {
                         if (res.end > i) {
                             i = res.end;
                             line_start = src[res.end - 1] == '\n';
@@ -215,7 +386,7 @@ pub fn scanVMMode(src: []const u8, cm: *const CompiledVM, start_mode: u8, e: *Em
             fmt.act_lit_guard => {
                 const lg = cm.lit_guard_pool[@as(usize, m.lit_guards_off) + cm.guardChainByte(m, b)];
                 if (i + 1 < n and hasBit(cm.masks[lg.mask_idx], src[i + 1])) {
-                    if (tryRuleChain(src, i, line_start, cm.chainAt(m, lg.chain_idx), cm, e)) |res| {
+                    if (tryRuleChain(src, i, line_start, cm.chainAt(m, lg.chain_idx), mode, stack[0..sp], cm, e)) |res| {
                         if (res.end > i) {
                             i = res.end;
                             line_start = src[res.end - 1] == '\n';
@@ -262,9 +433,9 @@ pub fn scanVMMode(src: []const u8, cm: *const CompiledVM, start_mode: u8, e: *Em
         }
 
         const res_opt = if (act < fmt.act_chain_base)
-            exec.execRule(src, i, line_start, act - fmt.act_direct_base, cm, e)
+            exec.execRule(src, i, line_start, act - fmt.act_direct_base, mode, stack[0..sp], cm, e)
         else
-            tryRuleChain(src, i, line_start, cm.chainAt(m, act - fmt.act_chain_base), cm, e);
+            tryRuleChain(src, i, line_start, cm.chainAt(m, act - fmt.act_chain_base), mode, stack[0..sp], cm, e);
         if (res_opt) |res| {
             if (res.end > i) {
                 i = res.end;

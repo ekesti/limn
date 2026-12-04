@@ -171,12 +171,14 @@ function checkRuleHdr(
   src: string,
   pos: number,
   lineStart: boolean,
+  resumed: boolean,
   hdr: number,
   prevMask: Uint8Array,
 ): boolean {
   if (hdr & HDR_AT_LINE_START && !lineStart) return false;
-  if (hdr & HDR_PREV_MASK && pos > 0) {
-    const hit = hasMask(prevMask, src.charCodeAt(pos - 1));
+  if (hdr & HDR_PREV_MASK && (pos > 0 || resumed)) {
+    const pb = pos > 0 ? src.charCodeAt(pos - 1) : 10;
+    const hit = hasMask(prevMask, pb);
     if (((hdr & HDR_PREV_INVERT) !== 0) === hit) return false;
   }
   return true;
@@ -187,16 +189,21 @@ export function execRule(
   pos: number,
   lineStart: boolean,
   rIdx: number,
+  outerMode: number,
+  outerStack: Uint8Array,
+  outerStackBase: number,
+  outerSp: number,
   cm: CompiledVM,
   e: Emitter,
 ): boolean {
   const n = src.length;
+  const resumed = e.isResumed();
   const sub = cm.ruleSubs[rIdx]!;
 
   switch (cm.ruleOps[rIdx]!) {
     case OP_LIT: {
       const r = cm.lits[sub]!;
-      if (!checkRuleHdr(src, pos, lineStart, r.hdr, r.prevMask)) return false;
+      if (!checkRuleHdr(src, pos, lineStart, resumed, r.hdr, r.prevMask)) return false;
       const fold = (r.flags & LF_CASE_INSENSITIVE) !== 0;
       const reqSpace = (r.flags & LF_REQUIRE_SPACE_AFTER) !== 0;
       const hasNext = (r.flags & LF_HAS_NEXT_MASK) !== 0;
@@ -219,13 +226,13 @@ export function execRule(
 
     case OP_WORD: {
       const r = cm.words[sub]!;
-      if (!checkRuleHdr(src, pos, lineStart, r.hdr, r.prevMask)) return false;
+      if (!checkRuleHdr(src, pos, lineStart, resumed, r.hdr, r.prevMask)) return false;
       return execWord(src, pos, r, cm, e);
     }
 
     case OP_NUMBER: {
       const r = cm.nums[sub]!;
-      if (!checkRuleHdr(src, pos, lineStart, r.hdr, r.prevMask)) return false;
+      if (!checkRuleHdr(src, pos, lineStart, resumed, r.hdr, r.prevMask)) return false;
       if (r.flags & NF_DOT_LEADING && (pos + 1 >= n || !isDigit(src.charCodeAt(pos + 1)))) {
         return false;
       }
@@ -242,13 +249,13 @@ export function execRule(
 
     case OP_QUOTED: {
       const r = cm.quoted[sub]!;
-      if (!checkRuleHdr(src, pos, lineStart, r.hdr, r.prevMask)) return false;
+      if (!checkRuleHdr(src, pos, lineStart, resumed, r.hdr, r.prevMask)) return false;
       return execQuoted(src, pos, r, e);
     }
 
     case OP_COMMENT: {
       const r = cm.comments[sub]!;
-      if (!checkRuleHdr(src, pos, lineStart, r.hdr, r.prevMask)) return false;
+      if (!checkRuleHdr(src, pos, lineStart, resumed, r.hdr, r.prevMask)) return false;
       if (r.flags & CF_BLOCK) {
         if (!src.startsWith(r.open, pos)) return false;
         let end: number;
@@ -278,8 +285,10 @@ export function execRule(
 
     case OP_PAT: {
       const r = cm.pats[sub]!;
-      if (!checkRuleHdr(src, pos, lineStart, r.hdr, r.prevMask)) return false;
-      const end = runPat(src, pos, n, r.patOff, cm, e);
+      if (!checkRuleHdr(src, pos, lineStart, resumed, r.hdr, r.prevMask)) return false;
+      const end = e.checkpointsActive()
+        ? runPat(src, pos, n, r.patOff, cm, e, outerMode, outerStack, outerStackBase, outerSp, r.trans)
+        : runPat(src, pos, n, r.patOff, cm, e);
       if (end < 0) return false;
       execRes.end = end;
       execRes.tr = r.trans;

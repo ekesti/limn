@@ -1,0 +1,174 @@
+package lang_test
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/ekesti/limn"
+	"github.com/ekesti/limn/lang"
+)
+
+func byteKinds(t *testing.T, length int, toks []limn.Token) []limn.TokenKind {
+	t.Helper()
+	out := make([]limn.TokenKind, length)
+	cursor := 0
+	for _, tok := range toks {
+		s, e := int(tok.Start), int(tok.End)
+		if s != cursor || e <= s || e > length {
+			t.Fatalf("invalid token bounds %d..%d (expected start %d, len %d)", s, e, cursor, length)
+		}
+		for i := s; i < e; i++ {
+			out[i] = tok.Kind
+		}
+		cursor = e
+	}
+	if cursor != length {
+		t.Fatalf("tokens ended at %d, expected %d", cursor, length)
+	}
+	return out
+}
+
+func TestScanFromCheckpointParityAllFixtures(t *testing.T) {
+	reg := lang.All()
+	root := filepath.Join("..", "fixtures", "testdata")
+	dirs, err := os.ReadDir(root)
+	if err != nil {
+		t.Fatalf("read fixtures/testdata: %v", err)
+	}
+
+	totalFiles := 0
+	totalCheckpoints := 0
+	for _, d := range dirs {
+		if !d.IsDir() {
+			continue
+		}
+		langName := d.Name()
+		if reg.Lookup(langName) == nil {
+			continue
+		}
+		files, err := os.ReadDir(filepath.Join(root, langName))
+		if err != nil {
+			t.Fatalf("read dir %s: %v", langName, err)
+		}
+		for _, f := range files {
+			if f.IsDir() {
+				continue
+			}
+			raw, err := os.ReadFile(filepath.Join(root, langName, f.Name()))
+			if err != nil {
+				t.Fatalf("read fixture: %v", err)
+			}
+			src := string(raw)
+			totalFiles++
+
+			full := reg.Tokenize(src, langName)
+			expected := byteKinds(t, len(src), full)
+
+			type cpEntry struct {
+				off int
+				cp  limn.Checkpoint
+			}
+			var scanToks []limn.Token
+			var cps []cpEntry
+			reg.ScanFrom(src, 0, limn.Checkpoint{}, langName, func(tok limn.Token) {
+				scanToks = append(scanToks, tok)
+			}, func(off int, cp limn.Checkpoint) bool {
+				if off <= 0 || off >= len(src) || src[off-1] != '\n' {
+					t.Fatalf("%s/%s: invalid checkpoint offset %d", langName, f.Name(), off)
+				}
+				cps = append(cps, cpEntry{off: off, cp: cp})
+				return true
+			})
+			if !slices.Equal(byteKinds(t, len(src), scanToks), expected) {
+				t.Fatalf("%s/%s: initial ScanFrom mismatch", langName, f.Name())
+			}
+
+			for idx, entry := range cps {
+				totalCheckpoints++
+				var resToks []limn.Token
+				var resCPs []cpEntry
+				reg.ScanFrom(src[entry.off:], entry.off, entry.cp, langName, func(tok limn.Token) {
+					resToks = append(resToks, limn.Token{
+						Start: tok.Start - uint32(entry.off),
+						End:   tok.End - uint32(entry.off),
+						Kind:  tok.Kind,
+					})
+				}, func(off int, cp limn.Checkpoint) bool {
+					resCPs = append(resCPs, cpEntry{off: off, cp: cp})
+					return true
+				})
+				got := byteKinds(t, len(src)-entry.off, resToks)
+				if !slices.Equal(got, expected[entry.off:]) {
+					t.Fatalf("%s/%s: resumed token mismatch at offset %d", langName, f.Name(), entry.off)
+				}
+				if !slices.Equal(resCPs, cps[idx+1:]) {
+					t.Fatalf("%s/%s: resumed checkpoints mismatch at offset %d", langName, f.Name(), entry.off)
+				}
+			}
+		}
+	}
+	if totalFiles < 350 || totalCheckpoints < 500 {
+		t.Fatalf("unexpected counts: files=%d checkpoints=%d", totalFiles, totalCheckpoints)
+	}
+}
+
+func TestScanFromTier2EmbeddedAndEarlyStop(t *testing.T) {
+	reg := lang.All()
+	html := "<!doctype html>\n<html>\n<script>\nconst a = 1;\nconst b = 2;\nconst c = 3;\n</script>\n<p>hi</p>\n</html>\n"
+	cps := map[int]limn.Checkpoint{}
+	reg.ScanFrom(html, 0, limn.Checkpoint{}, "html", nil, func(off int, cp limn.Checkpoint) bool {
+		cps[off] = cp
+		return true
+	})
+	bOff := strings.Index(html, "const b = 2;")
+	cOff := strings.Index(html, "const c = 3;")
+	bCP, ok := cps[bOff]
+	if !ok || bCP.IsInitial() {
+		t.Fatalf("missing embedded checkpoint at %d", bOff)
+	}
+	cCP := cps[cOff]
+	if bCP != cCP || !bCP.Equal(cCP) {
+		t.Fatalf("expected equal checkpoints inside <script>")
+	}
+
+	edited := strings.Replace(html, "const b = 2;", "const b = 9;", 1)
+	var lineToks []limn.Token
+	stoppedAt := -1
+	reg.ScanFrom(edited[bOff:], bOff, bCP, "html", func(tok limn.Token) {
+		lineToks = append(lineToks, tok)
+	}, func(off int, cp limn.Checkpoint) bool {
+		if off >= cOff && cp == cCP {
+			stoppedAt = off
+			return false
+		}
+		return true
+	})
+	if stoppedAt != cOff {
+		t.Fatalf("expected stop at %d, got %d", cOff, stoppedAt)
+	}
+	if int(lineToks[0].Start) != bOff || int(lineToks[len(lineToks)-1].End) != cOff {
+		t.Fatalf("unexpected token range %d..%d", lineToks[0].Start, lineToks[len(lineToks)-1].End)
+	}
+
+	// Early </script> close mid-line and at col 0
+	for _, repl := range []string{
+		strings.Replace(html, "const b = 2;", "const b = 9;</script><p>x</p>", 1),
+		strings.Replace(html, "const b = 2;", "</script><p>x</p>", 1),
+	} {
+		expected := byteKinds(t, len(repl), reg.Tokenize(repl, "html"))
+		var res []limn.Token
+		reg.ScanFrom(repl[bOff:], bOff, bCP, "html", func(tok limn.Token) {
+			res = append(res, limn.Token{
+				Start: tok.Start - uint32(bOff),
+				End:   tok.End - uint32(bOff),
+				Kind:  tok.Kind,
+			})
+		}, nil)
+		if !slices.Equal(byteKinds(t, len(repl)-bOff, res), expected[bOff:]) {
+			t.Fatalf("early </script> close mismatch")
+		}
+	}
+}

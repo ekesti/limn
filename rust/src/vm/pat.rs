@@ -1,13 +1,14 @@
-use super::scan::scan_vm_mode;
+use super::scan::{apply_trans_to_vec, scan_vm_mode};
 use super::{
-    BitMask, CompiledVM, PAT_OP_ANY_UTF8, PAT_OP_ASSERT, PAT_OP_BALANCED, PAT_OP_CHOICE,
+    BitMask, CompiledVM, NO_MASK, PAT_OP_ANY_UTF8, PAT_OP_ASSERT, PAT_OP_BALANCED, PAT_OP_CHOICE,
     PAT_OP_CLASS, PAT_OP_COMMIT, PAT_OP_EMBED, PAT_OP_EMIT, PAT_OP_EMIT_TABLE, PAT_OP_JUMP,
     PAT_OP_LIT, PAT_OP_LIT_FOLD, PAT_OP_LOOK, PAT_OP_MARK, PAT_OP_RET, PAT_OP_SCAN_DELIM_CLOSE,
     PAT_OP_SCAN_ESCAPE, PAT_OP_SCAN_FENCE_CLOSE, PAT_OP_SCAN_INDENT_BLOCK, PAT_OP_SCAN_LINE_CLOSE,
-    PAT_OP_SET_LIMIT, PAT_OP_SPAN, PAT_OP_STD_NUM, PAT_OP_UNTIL, find_nl, has_bit, is_word_space,
-    match_prefix, skip_utf8_char,
+    PAT_OP_SET_LIMIT, PAT_OP_SPAN, PAT_OP_STD_NUM, PAT_OP_UNTIL, VMTrans, find_nl, has_bit,
+    is_word_space, match_prefix, skip_utf8_char,
 };
 use crate::cursor::{find_byte, find_bytes, is_digit, scan_escape, scan_number};
+use crate::engine::{CloseCond, EmbedFrame, EmbedTarget};
 use crate::{Emitter, TokenKind};
 
 const ACT_FLAG_EMBED: u8 = 1 << 0;
@@ -37,7 +38,116 @@ pub(super) struct PatScratch {
     acts: [PatAction; 16],
 }
 
-fn find_until(
+#[derive(Clone, Copy)]
+enum PendingClose {
+    None,
+    Until {
+        body_end: usize,
+        str_idx: u8,
+        flags: u8,
+        after_mask_idx: u8,
+    },
+    Fence {
+        body_end: usize,
+        close_end: usize,
+        ch: u8,
+        min_len: u8,
+        max_lead: u8,
+    },
+    LineDelim {
+        body_end: usize,
+        close_end: usize,
+        delim_start: usize,
+        delim_end: usize,
+        flags: u8,
+    },
+}
+
+fn match_pending_close(
+    pending: PendingClose,
+    act_idx: usize,
+    acts: &[PatAction],
+    b: usize,
+    cur: usize,
+    src: &[u8],
+) -> Option<CloseCond> {
+    match pending {
+        PendingClose::None => None,
+        PendingClose::Until {
+            body_end,
+            str_idx,
+            flags,
+            after_mask_idx,
+        } => {
+            if (flags & 4) == 0 && b == body_end && act_idx + 1 == acts.len() && cur == body_end {
+                Some(CloseCond::Until {
+                    str_idx,
+                    flags,
+                    after_mask_idx,
+                })
+            } else {
+                None
+            }
+        }
+        PendingClose::Fence {
+            body_end,
+            close_end,
+            ch,
+            min_len,
+            max_lead,
+        } => {
+            if b != body_end || act_idx + 2 != acts.len() {
+                return None;
+            }
+            let next = acts[act_idx + 1];
+            if (next.flags & ACT_FLAG_EMBED) != 0
+                || next.a as usize != body_end
+                || next.b as usize != close_end
+            {
+                return None;
+            }
+            if cur == close_end || (cur == close_end + 1 && src.get(close_end) == Some(&b'\n')) {
+                Some(CloseCond::Fence {
+                    ch,
+                    min_len,
+                    max_lead,
+                    close_kind: next.kind,
+                })
+            } else {
+                None
+            }
+        }
+        PendingClose::LineDelim {
+            body_end,
+            close_end,
+            delim_start,
+            delim_end,
+            flags,
+        } => {
+            if b != body_end || act_idx + 2 != acts.len() || cur != close_end {
+                return None;
+            }
+            let next = acts[act_idx + 1];
+            if (next.flags & ACT_FLAG_EMBED) != 0
+                || next.a as usize != body_end
+                || next.b as usize != close_end
+            {
+                return None;
+            }
+            let delim_len = delim_end.saturating_sub(delim_start);
+            if delim_len == 0 || delim_len > 64 {
+                return None;
+            }
+            Some(CloseCond::LineDelim {
+                delim: src[delim_start..delim_end].to_vec().into_boxed_slice(),
+                flags,
+                close_kind: next.kind,
+            })
+        }
+    }
+}
+
+pub(super) fn find_until(
     src: &[u8],
     cur: usize,
     limit: usize,
@@ -100,6 +210,7 @@ pub(super) fn run_pat(
     start_off: u16,
     cm: &CompiledVM,
     mut e: Option<&mut Emitter<'_>>,
+    outer: Option<(u8, &[u8], VMTrans)>,
     ps: &mut PatScratch,
     bt_base: usize,
 ) -> Option<usize> {
@@ -110,6 +221,8 @@ pub(super) fn run_pat(
     let mut marks = [0usize; 16];
     let mut n_acts = 0usize;
     let mut sp = bt_base;
+    let has_cp = outer.is_some();
+    let mut pending_close = PendingClose::None;
 
     loop {
         let op = code[pc];
@@ -132,45 +245,118 @@ pub(super) fn run_pat(
                         }
                         act_buf[j] = act;
                     }
-                    for act in &act_buf[..n_acts] {
+                    for act_idx in 0..n_acts {
+                        if em.stopped() {
+                            break;
+                        }
+                        let act = act_buf[act_idx];
                         let (a, b) = (act.a as usize, act.b as usize);
                         if b <= a {
                             continue;
                         }
                         if act.flags & ACT_FLAG_EMBED != 0 {
+                            let tracked = outer.and_then(|(om, os, tr)| {
+                                match_pending_close(
+                                    pending_close,
+                                    act_idx,
+                                    &act_buf[..n_acts],
+                                    b,
+                                    cur,
+                                    src,
+                                )
+                                .map(|close| {
+                                    let (outer_mode, outer_stack) = apply_trans_to_vec(om, os, tr);
+                                    (outer_mode, outer_stack, close)
+                                })
+                            });
+                            let mk_frame =
+                                |t: Option<(u8, Box<[u8]>, CloseCond)>, target: EmbedTarget| {
+                                    t.map(|(outer_mode, outer_stack, close)| EmbedFrame {
+                                        outer_mode,
+                                        outer_stack,
+                                        close,
+                                        target,
+                                    })
+                                };
                             match act.mode {
                                 0 => {
-                                    em.embed(
+                                    let g = cm.embeds[act.arg1 as usize]();
+                                    let fb = TokenKind::from_u8(act.arg2);
+                                    let frame = mk_frame(
+                                        tracked,
+                                        EmbedTarget::Direct {
+                                            embed_idx: act.arg1,
+                                            fallback: fb,
+                                        },
+                                    );
+                                    em.embed_opt(
                                         src_str,
                                         a,
                                         b,
-                                        Some(cm.embeds[act.arg1 as usize]()),
-                                        TokenKind::from_u8(act.arg2),
+                                        fb,
+                                        false,
+                                        frame,
+                                        Some(|sub: &str, child: &mut Emitter<'_>| {
+                                            g.scan_into(sub, child);
+                                        }),
                                     );
                                 }
-                                1 => {
-                                    let g = em.lookup(cm.strings[act.arg1 as usize]);
-                                    em.embed(src_str, a, b, g, TokenKind::Plain);
-                                }
-                                2 => {
-                                    let lang =
-                                        &src[marks[act.arg1 as usize]..marks[act.arg2 as usize]];
-                                    if let Ok(lang_str) = std::str::from_utf8(lang)
-                                        && !lang_str.is_empty()
-                                    {
+                                1 | 2 => {
+                                    let lang = if act.mode == 1 {
+                                        Some(cm.strings[act.arg1 as usize])
+                                    } else {
+                                        std::str::from_utf8(
+                                            &src[marks[act.arg1 as usize]
+                                                ..marks[act.arg2 as usize]],
+                                        )
+                                        .ok()
+                                        .filter(|s| !s.is_empty())
+                                    };
+                                    if let Some(lang_str) = lang {
                                         let g = em.lookup(lang_str);
-                                        em.embed(src_str, a, b, g, TokenKind::Plain);
+                                        let frame = g.and_then(|_| {
+                                            mk_frame(
+                                                tracked,
+                                                EmbedTarget::Lookup {
+                                                    lang: lang_str.into(),
+                                                    fallback: TokenKind::Plain,
+                                                },
+                                            )
+                                        });
+                                        em.embed_opt(
+                                            src_str,
+                                            a,
+                                            b,
+                                            TokenKind::Plain,
+                                            false,
+                                            frame,
+                                            g.map(|gr| {
+                                                move |sub: &str, child: &mut Emitter<'_>| {
+                                                    gr.scan_into(sub, child);
+                                                }
+                                            }),
+                                        );
                                     } else {
                                         em.emit(a, b, TokenKind::Plain);
                                     }
                                 }
                                 3 => {
                                     let target_mode = act.arg1;
-                                    em.embed_with(
+                                    let fb = TokenKind::from_u8(act.arg2);
+                                    let frame = mk_frame(
+                                        tracked,
+                                        EmbedTarget::SelfMode {
+                                            start_mode: target_mode,
+                                            fallback: fb,
+                                        },
+                                    );
+                                    em.embed_opt(
                                         src_str,
                                         a,
                                         b,
-                                        TokenKind::from_u8(act.arg2),
+                                        fb,
+                                        false,
+                                        frame,
                                         Some(|sub: &str, child: &mut Emitter<'_>| {
                                             scan_vm_mode(sub, cm, target_mode, child);
                                         }),
@@ -273,7 +459,7 @@ pub(super) fn run_pat(
                             || src[cur] == b'\n'
                             || (src[cur] == b'\r' && cur + 1 < limit && src[cur + 1] == b'\n')
                     }
-                    2 => cur == 0,
+                    2 => cur == 0 && e.as_deref().is_none_or(|em| !em.is_resumed()),
                     3 => cur >= limit || is_word_space(src[cur]),
                     _ => false,
                 };
@@ -330,7 +516,7 @@ pub(super) fn run_pat(
                         && ((slen == 1 && src[cur] == s[0])
                             || (slen > 1 && &src[cur..cur + slen] == s))
                 } else {
-                    run_pat(src_str, cur, limit, sub_off, cm, None, ps, sp).is_some()
+                    run_pat(src_str, cur, limit, sub_off, cm, None, None, ps, sp).is_some()
                 };
                 if matched == neg {
                     failed = true;
@@ -453,7 +639,8 @@ pub(super) fn run_pat(
                     let ch = src[cur];
                     if let Some((guard, off)) = &skip
                         && has_bit(guard, ch)
-                        && let Some(next) = run_pat(src_str, cur, limit, *off, cm, None, ps, sp)
+                        && let Some(next) =
+                            run_pat(src_str, cur, limit, *off, cm, None, None, ps, sp)
                         && next > cur
                     {
                         cur = next;
@@ -484,44 +671,65 @@ pub(super) fn run_pat(
             }
 
             PAT_OP_UNTIL => {
-                let close_str = cm.strings[code[pc] as usize].as_bytes();
+                let str_idx = code[pc];
+                let close_str = cm.strings[str_idx as usize].as_bytes();
                 let flags = code[pc + 1];
                 pc += 2;
-                let after_mask = if flags & 2 != 0 {
-                    let m = &cm.masks[code[pc] as usize];
+                let (after_mask_idx, after_mask) = if flags & 2 != 0 {
+                    let m_idx = code[pc];
                     pc += 1;
-                    Some(m)
+                    (m_idx, Some(&cm.masks[m_idx as usize]))
                 } else {
-                    None
+                    (NO_MASK, None)
                 };
                 let end_slot = code[pc] as usize;
                 pc += 1;
-                if let Some(mut idx) =
+                let end_pos = if let Some(mut idx) =
                     find_until(src, cur, limit, close_str, flags & 1 != 0, after_mask)
                 {
                     if flags & 4 != 0 {
                         idx += close_str.len();
                     }
-                    marks[end_slot] = idx;
-                    cur = idx;
+                    idx
                 } else {
-                    marks[end_slot] = limit;
-                    cur = limit;
+                    limit
+                };
+                marks[end_slot] = end_pos;
+                cur = end_pos;
+                if has_cp && (flags & 4) == 0 {
+                    pending_close = PendingClose::Until {
+                        body_end: end_pos,
+                        str_idx,
+                        flags,
+                        after_mask_idx,
+                    };
                 }
             }
 
             PAT_OP_SCAN_FENCE_CLOSE => {
+                let cap_start = marks[code[pc] as usize];
+                let cap_end = marks[code[pc + 1] as usize];
+                let max_lead = code[pc + 2];
                 let (body_end, close_end) = scan_fence_close(
                     src,
                     cur,
                     limit,
-                    marks[code[pc] as usize],
-                    marks[code[pc + 1] as usize],
-                    code[pc + 2] as usize,
+                    src[cap_start],
+                    cap_end - cap_start,
+                    max_lead as usize,
                 );
                 marks[code[pc + 3] as usize] = body_end;
                 marks[code[pc + 4] as usize] = close_end;
                 cur = close_end;
+                if has_cp && cap_end > cap_start {
+                    pending_close = PendingClose::Fence {
+                        body_end,
+                        close_end,
+                        ch: src[cap_start],
+                        min_len: (cap_end - cap_start).min(255) as u8,
+                        max_lead,
+                    };
+                }
                 pc += 5;
             }
 
@@ -544,17 +752,23 @@ pub(super) fn run_pat(
             }
 
             PAT_OP_SCAN_LINE_CLOSE => {
-                let (body_end, close_end) = scan_line_close(
-                    src,
-                    cur,
-                    limit,
-                    marks[code[pc] as usize],
-                    marks[code[pc + 1] as usize],
-                    code[pc + 2],
-                );
+                let delim_start = marks[code[pc] as usize];
+                let delim_end = marks[code[pc + 1] as usize];
+                let flags = code[pc + 2];
+                let (body_end, close_end) =
+                    scan_line_close(src, cur, limit, &src[delim_start..delim_end], flags);
                 marks[code[pc + 3] as usize] = body_end;
                 marks[code[pc + 4] as usize] = close_end;
                 cur = close_end;
+                if has_cp {
+                    pending_close = PendingClose::LineDelim {
+                        body_end,
+                        close_end,
+                        delim_start,
+                        delim_end,
+                        flags,
+                    };
+                }
                 pc += 5;
             }
 
@@ -636,16 +850,14 @@ pub(super) fn run_pat(
     }
 }
 
-fn scan_fence_close(
+pub(super) fn scan_fence_close(
     src: &[u8],
     cur: usize,
     limit: usize,
-    cap_start: usize,
-    cap_end: usize,
+    cap_ch: u8,
+    cap_len: usize,
     max_lead: usize,
 ) -> (usize, usize) {
-    let cap_len = cap_end - cap_start;
-    let cap_ch = src[cap_start];
     let mut pos = cur;
     while pos < limit {
         let le = find_nl(src, pos, limit);
@@ -719,16 +931,14 @@ fn scan_delim_close(
     (limit, limit)
 }
 
-fn scan_line_close(
+pub(super) fn scan_line_close(
     src: &[u8],
     cur: usize,
     limit: usize,
-    cap_start: usize,
-    cap_end: usize,
+    cap_str: &[u8],
     flags: u8,
 ) -> (usize, usize) {
-    let cap_str = &src[cap_start..cap_end];
-    let cap_len = cap_end - cap_start;
+    let cap_len = cap_str.len();
     let strip_space = (flags & 1) != 0;
     let strip_tab = (flags & 2) != 0;
     let allow_trail = (flags & 4) != 0;

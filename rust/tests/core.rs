@@ -251,3 +251,356 @@ fn themes_metadata_and_palettes() {
         Some(theme::UNDEFINED_THEME.name)
     );
 }
+
+#[cfg(feature = "all-langs")]
+#[test]
+fn each_token_while_vm_prefix_parity() {
+    let reg = limn::lang::all();
+    for (lang, src) in [
+        ("rs", "fn main() { let x = 1; let y = \"hi\"; }\n"),
+        (
+            "html",
+            "<div><script>const a = 1; const b = 2;</script><p>end</p></div>\n",
+        ),
+    ] {
+        let full = reg.tokenize(src, lang);
+        assert!(full.len() > 5);
+        for k in [1, 3, 5, full.len() / 2] {
+            let mut prefix = Vec::new();
+            reg.each_token_while(src, lang, |t| {
+                prefix.push(t);
+                prefix.len() < k
+            });
+            assert_eq!(prefix, full[..k], "lang={lang} k={k}");
+        }
+    }
+}
+
+#[cfg(feature = "all-langs")]
+fn byte_kinds(len: usize, toks: &[limn::Token]) -> Vec<TokenKind> {
+    let mut out = vec![TokenKind::Plain; len];
+    let mut cursor = 0usize;
+    for t in toks {
+        let s = t.start as usize;
+        let e = t.end as usize;
+        assert_eq!(
+            s, cursor,
+            "non-contiguous token: expected {cursor}, got {s}..{e}"
+        );
+        assert!(
+            e > s && e <= len,
+            "invalid token bounds {s}..{e} for len {len}"
+        );
+        for b in &mut out[s..e] {
+            *b = t.kind;
+        }
+        cursor = e;
+    }
+    assert_eq!(cursor, len, "tokens ended at {cursor}, expected {len}");
+    out
+}
+
+#[cfg(feature = "all-langs")]
+#[test]
+fn scan_from_checkpoint_parity_all_361_fixtures() {
+    use std::fs;
+    use std::path::Path;
+
+    use limn::Checkpoint;
+
+    let reg = limn::lang::all();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../fixtures/testdata");
+    let mut total_files = 0usize;
+    let mut total_checkpoints = 0usize;
+    let mut total_embed_checkpoints = 0usize;
+
+    let mut lang_dirs: Vec<_> = fs::read_dir(&root)
+        .expect("read fixtures/testdata")
+        .map(|e| e.unwrap().path())
+        .filter(|p| p.is_dir())
+        .collect();
+    lang_dirs.sort();
+
+    for lang_dir in lang_dirs {
+        let lang = lang_dir.file_name().unwrap().to_str().unwrap();
+        if reg.lookup(lang).is_none() {
+            continue;
+        }
+        let mut files: Vec<_> = fs::read_dir(&lang_dir)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.is_file())
+            .collect();
+        files.sort();
+
+        for file in files {
+            let src = fs::read_to_string(&file).unwrap();
+            total_files += 1;
+
+            let full = reg.tokenize(&src, lang);
+            let expected = byte_kinds(src.len(), &full);
+
+            let mut scan_toks = Vec::new();
+            let mut cps: Vec<(usize, Checkpoint)> = Vec::new();
+            reg.scan_from(
+                &src,
+                0,
+                &Checkpoint::initial(),
+                lang,
+                |t| scan_toks.push(t),
+                |off, cp| {
+                    assert!(
+                        off > 0 && off < src.len(),
+                        "bad cp offset {off} in {file:?}"
+                    );
+                    assert_eq!(
+                        src.as_bytes()[off - 1],
+                        b'\n',
+                        "cp not at line start in {file:?}"
+                    );
+                    if let Some(&(prev_off, _)) = cps.last() {
+                        assert!(
+                            off > prev_off,
+                            "non-monotonic cp {off} <= {prev_off} in {file:?}"
+                        );
+                    }
+                    cps.push((off, cp.clone()));
+                    true
+                },
+            );
+            assert_eq!(
+                byte_kinds(src.len(), &scan_toks),
+                expected,
+                "initial scan_from mismatch in {file:?}"
+            );
+
+            for (idx, (off, cp)) in cps.iter().enumerate() {
+                total_checkpoints += 1;
+                if !cp.is_initial() && format!("{cp:?}").contains("embeds: [") {
+                    total_embed_checkpoints += 1;
+                }
+                let mut res_toks = Vec::new();
+                let mut res_cps: Vec<(usize, Checkpoint)> = Vec::new();
+                reg.scan_from(
+                    &src[*off..],
+                    *off,
+                    cp,
+                    lang,
+                    |t| res_toks.push(t),
+                    |o, c| {
+                        res_cps.push((o, c.clone()));
+                        true
+                    },
+                );
+                // Verify exact byte-for-byte coverage in [off..src.len())
+                let mut shifted = Vec::with_capacity(res_toks.len());
+                for t in &res_toks {
+                    assert!(
+                        t.start as usize >= *off,
+                        "token before base_offset in {file:?} at {off}"
+                    );
+                    shifted.push(Token::new(
+                        t.start - *off as u32,
+                        t.end - *off as u32,
+                        t.kind,
+                    ));
+                }
+                let got = byte_kinds(src.len() - *off, &shifted);
+                assert_eq!(
+                    got,
+                    expected[*off..],
+                    "resumed token mismatch in {file:?} (lang={lang}) resuming at offset {off}, cp={cp:?}"
+                );
+                assert_eq!(
+                    res_cps,
+                    cps[idx + 1..],
+                    "resumed checkpoints mismatch in {file:?} (lang={lang}) resuming at offset {off}"
+                );
+            }
+        }
+    }
+
+    assert!(
+        total_files >= 350,
+        "expected >= 350 fixtures, got {total_files}"
+    );
+    assert!(
+        total_checkpoints >= 500,
+        "expected many checkpoints, got {total_checkpoints}"
+    );
+    assert!(
+        total_embed_checkpoints > 0,
+        "expected Tier 2 embed checkpoints, got 0"
+    );
+}
+
+#[cfg(feature = "all-langs")]
+#[test]
+fn scan_from_tier2_embedded_html_md_heredoc_and_early_stop() {
+    use limn::Checkpoint;
+
+    let reg = limn::lang::all();
+
+    // 1. HTML with embedded <script>: verify checkpoints inside JS, early
+    //    convergence, and closing </script> edit.
+    let html = "<!doctype html>\n<html>\n<script>\nconst a = 1;\nconst b = 2;\nconst c = 3;\n</script>\n<p>hi</p>\n</html>\n";
+    let mut cps = Vec::new();
+    reg.scan_from(
+        html,
+        0,
+        &Checkpoint::initial(),
+        "html",
+        |_| {},
+        |off, cp| {
+            cps.push((off, cp.clone()));
+            true
+        },
+    );
+    let b_off = html.find("const b = 2;").unwrap();
+    let c_off = html.find("const c = 3;").unwrap();
+    let b_cp = cps
+        .iter()
+        .find(|(o, _)| *o == b_off)
+        .expect("checkpoint at line inside <script>")
+        .1
+        .clone();
+    let c_cp = cps
+        .iter()
+        .find(|(o, _)| *o == c_off)
+        .expect("checkpoint at next line inside <script>")
+        .1
+        .clone();
+    assert!(!b_cp.is_initial());
+    assert_eq!(b_cp, c_cp);
+
+    // Edit line b (`2` -> `9`), resume from b_off and stop as soon as
+    // checkpoint converges at c_off.
+    let edited = html.replace("const b = 2;", "const b = 9;");
+    let mut line_toks = Vec::new();
+    let mut stopped_at = None;
+    reg.scan_from(
+        &edited[b_off..],
+        b_off,
+        &b_cp,
+        "html",
+        |t| line_toks.push(t),
+        |off, cp| {
+            if off >= c_off && cp == &c_cp {
+                stopped_at = Some(off);
+                return false;
+            }
+            true
+        },
+    );
+    assert_eq!(stopped_at, Some(c_off));
+    assert_eq!(line_toks.first().unwrap().start as usize, b_off);
+    assert_eq!(line_toks.last().unwrap().end as usize, c_off);
+
+    // Edit line b to close </script> early mid-line and at col 0!
+    for replaced in [
+        html.replace("const b = 2;", "const b = 9;</script><p>x</p>"),
+        html.replace("const b = 2;", "</script><p>x</p>"),
+    ] {
+        let full = reg.tokenize(&replaced, "html");
+        let expected = byte_kinds(replaced.len(), &full);
+        let mut res = Vec::new();
+        reg.scan_from(
+            &replaced[b_off..],
+            b_off,
+            &b_cp,
+            "html",
+            |t| res.push(t),
+            |_, _| true,
+        );
+        let shifted: Vec<_> = res
+            .iter()
+            .map(|t| Token::new(t.start - b_off as u32, t.end - b_off as u32, t.kind))
+            .collect();
+        assert_eq!(
+            byte_kinds(replaced.len() - b_off, &shifted),
+            expected[b_off..]
+        );
+    }
+
+    // 2. Markdown with nested HTML -> <script> -> JS (depth 2 embed!)
+    let md = "# Title\n\n```html\n<script>\nlet a = 1;\nlet b = 2;\n</script>\n```\n\nfooter\n";
+    let md_full = reg.tokenize(md, "md");
+    let md_expected = byte_kinds(md.len(), &md_full);
+    let mut md_cps = Vec::new();
+    reg.scan_from(
+        md,
+        0,
+        &Checkpoint::initial(),
+        "md",
+        |_| {},
+        |off, cp| {
+            md_cps.push((off, cp.clone()));
+            true
+        },
+    );
+    let js_b_off = md.find("let b = 2;").unwrap();
+    let js_b_cp = md_cps
+        .iter()
+        .find(|(o, _)| *o == js_b_off)
+        .expect("depth-2 embed checkpoint")
+        .1
+        .clone();
+    let mut md_res = Vec::new();
+    reg.scan_from(
+        &md[js_b_off..],
+        js_b_off,
+        &js_b_cp,
+        "md",
+        |t| md_res.push(t),
+        |_, _| true,
+    );
+    let shifted: Vec<_> = md_res
+        .iter()
+        .map(|t| Token::new(t.start - js_b_off as u32, t.end - js_b_off as u32, t.kind))
+        .collect();
+    assert_eq!(
+        byte_kinds(md.len() - js_b_off, &shifted),
+        md_expected[js_b_off..]
+    );
+
+    // 3. Bash heredoc (selfMode embed!)
+    let sh = "cat <<EOF\nhello $USER\nline 2 $HOME\nEOF\necho done\n";
+    let sh_full = reg.tokenize(sh, "bash");
+    let sh_expected = byte_kinds(sh.len(), &sh_full);
+    let mut sh_cps = Vec::new();
+    reg.scan_from(
+        sh,
+        0,
+        &Checkpoint::initial(),
+        "bash",
+        |_| {},
+        |off, cp| {
+            sh_cps.push((off, cp.clone()));
+            true
+        },
+    );
+    let l2_off = sh.find("line 2").unwrap();
+    let l2_cp = sh_cps
+        .iter()
+        .find(|(o, _)| *o == l2_off)
+        .expect("heredoc checkpoint")
+        .1
+        .clone();
+    let mut sh_res = Vec::new();
+    reg.scan_from(
+        &sh[l2_off..],
+        l2_off,
+        &l2_cp,
+        "bash",
+        |t| sh_res.push(t),
+        |_, _| true,
+    );
+    let shifted: Vec<_> = sh_res
+        .iter()
+        .map(|t| Token::new(t.start - l2_off as u32, t.end - l2_off as u32, t.kind))
+        .collect();
+    assert_eq!(
+        byte_kinds(sh.len() - l2_off, &shifted),
+        sh_expected[l2_off..]
+    );
+}

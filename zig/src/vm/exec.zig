@@ -54,13 +54,15 @@ inline fn checkRuleHdr(
     src: []const u8,
     pos: usize,
     line_start: bool,
+    resumed: bool,
     hdr: u8,
     prev_mask: u8,
     cm: *const CompiledVM,
 ) bool {
     if ((hdr & fmt.hdr_at_line_start) != 0 and !line_start) return false;
-    if ((hdr & fmt.hdr_prev_mask) != 0 and pos > 0) {
-        const hit = hasBit(cm.masks[prev_mask], src[pos - 1]);
+    if ((hdr & fmt.hdr_prev_mask) != 0 and (pos > 0 or resumed)) {
+        const pb: u8 = if (pos > 0) src[pos - 1] else '\n';
+        const hit = hasBit(cm.masks[prev_mask], pb);
         if (((hdr & fmt.hdr_prev_invert) != 0) == hit) return false;
     }
     return true;
@@ -134,16 +136,19 @@ pub fn execRule(
     pos: usize,
     line_start: bool,
     r_idx: u8,
+    outer_mode: u8,
+    outer_stack: []const u8,
     cm: *const CompiledVM,
     e: *Emitter,
 ) ?ExecResult {
     const n = src.len;
+    const resumed = e.isResumed();
     const ref = cm.rule_refs[r_idx];
 
     switch (ref.op) {
         fmt.op_lit => {
             const r = &cm.lits[ref.sub];
-            if (!checkRuleHdr(src, pos, line_start, r.hdr, r.prev_mask, cm)) return null;
+            if (!checkRuleHdr(src, pos, line_start, resumed, r.hdr, r.prev_mask, cm)) return null;
             const fold = (r.flags & fmt.lf_case_insensitive) != 0;
             const req_space = (r.flags & fmt.lf_require_space_after) != 0;
             const has_next = r.next_mask != fmt.no_mask;
@@ -162,13 +167,13 @@ pub fn execRule(
 
         fmt.op_word => {
             const r = &cm.words[ref.sub];
-            if (!checkRuleHdr(src, pos, line_start, r.hdr, r.prev_mask, cm)) return null;
+            if (!checkRuleHdr(src, pos, line_start, resumed, r.hdr, r.prev_mask, cm)) return null;
             return execWord(src, pos, r, cm, e);
         },
 
         fmt.op_number => {
             const r = &cm.nums[ref.sub];
-            if (!checkRuleHdr(src, pos, line_start, r.hdr, r.prev_mask, cm)) return null;
+            if (!checkRuleHdr(src, pos, line_start, resumed, r.hdr, r.prev_mask, cm)) return null;
             if ((r.flags & fmt.nf_dot_leading) != 0 and (pos + 1 >= n or !cursor.isDigit(src[pos + 1]))) return null;
             var end = cursor.scanNumber(src, pos);
             if (r.suffix_mask != fmt.no_mask and end < n and hasBit(cm.masks[r.suffix_mask], src[end])) {
@@ -182,13 +187,13 @@ pub fn execRule(
 
         fmt.op_quoted => {
             const r = &cm.quoted[ref.sub];
-            if (!checkRuleHdr(src, pos, line_start, r.hdr, r.prev_mask, cm)) return null;
+            if (!checkRuleHdr(src, pos, line_start, resumed, r.hdr, r.prev_mask, cm)) return null;
             return quoted.execQuoted(src, pos, r, cm, e);
         },
 
         fmt.op_comment => {
             const r = &cm.comments[ref.sub];
-            if (!checkRuleHdr(src, pos, line_start, r.hdr, r.prev_mask, cm)) return null;
+            if (!checkRuleHdr(src, pos, line_start, resumed, r.hdr, r.prev_mask, cm)) return null;
             if ((r.flags & fmt.cf_block) != 0) {
                 const open = cm.str(r.open_idx);
                 if (!std.mem.startsWith(u8, src[pos..], open)) return null;
@@ -218,9 +223,14 @@ pub fn execRule(
 
         fmt.op_pat => {
             const r = &cm.pats[ref.sub];
-            if (!checkRuleHdr(src, pos, line_start, r.hdr, r.prev_mask, cm)) return null;
+            if (!checkRuleHdr(src, pos, line_start, resumed, r.hdr, r.prev_mask, cm)) return null;
             var acts: [16]pat.PatAction = undefined;
-            if (pat.runPat(src, pos, n, r.pat_off, cm, e, &acts)) |end| {
+            const outer: ?pat.OuterState = if (e.checkpointsActive()) .{
+                .mode = outer_mode,
+                .stack = outer_stack,
+                .trans = r.trans,
+            } else null;
+            if (pat.runPat(src, pos, n, r.pat_off, cm, e, &acts, outer)) |end| {
                 return .{ .end = end, .tr = r.trans };
             }
             return null;

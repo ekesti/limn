@@ -7,6 +7,119 @@ pub const TokenKind = tok.TokenKind;
 
 const max_embed_depth: usize = 16;
 const sink_buf_size: usize = 256;
+pub const max_cp_stack: usize = 16;
+pub const max_cp_embeds: usize = 4;
+pub const max_frame_stack: usize = 6;
+pub const max_close_delim: usize = 32;
+pub const max_embed_lang: usize = 24;
+
+pub const CloseCond = struct {
+    tag: u8 = 0, // 0=none, 1=until, 2=fence, 3=line_delim
+    a: u8 = 0, // str_idx or ch
+    b: u8 = 0, // after_mask_idx or min_len
+    c: u8 = 0, // max_lead
+    flags: u8 = 0,
+    close_kind: TokenKind = .plain,
+    delim_len: u8 = 0,
+    delim: [max_close_delim]u8 = @splat(0),
+
+    pub fn eql(self: CloseCond, other: CloseCond) bool {
+        if (self.tag != other.tag or self.a != other.a or self.b != other.b or
+            self.c != other.c or self.flags != other.flags or
+            self.close_kind != other.close_kind or self.delim_len != other.delim_len)
+        {
+            return false;
+        }
+        return std.mem.eql(u8, self.delim[0..self.delim_len], other.delim[0..other.delim_len]);
+    }
+};
+
+pub const EmbedTarget = struct {
+    tag: u8 = 0, // 1=direct, 2=lookup, 3=self_mode
+    idx: u8 = 0, // embed_idx or start_mode
+    fallback: TokenKind = .plain,
+    lang_len: u8 = 0,
+    lang: [max_embed_lang]u8 = @splat(0),
+
+    pub fn eql(self: EmbedTarget, other: EmbedTarget) bool {
+        if (self.tag != other.tag or self.idx != other.idx or
+            self.fallback != other.fallback or self.lang_len != other.lang_len)
+        {
+            return false;
+        }
+        return std.mem.eql(u8, self.lang[0..self.lang_len], other.lang[0..other.lang_len]);
+    }
+};
+
+pub const EmbedFrame = struct {
+    outer_mode: u8 = 0,
+    outer_sp: u8 = 0,
+    outer_stack: [max_frame_stack]u8 = @splat(0),
+    close: CloseCond = .{},
+    target: EmbedTarget = .{},
+
+    pub fn eql(self: EmbedFrame, other: EmbedFrame) bool {
+        if (self.outer_mode != other.outer_mode or self.outer_sp != other.outer_sp) return false;
+        if (!std.mem.eql(u8, self.outer_stack[0..self.outer_sp], other.outer_stack[0..other.outer_sp])) return false;
+        return self.close.eql(other.close) and self.target.eql(other.target);
+    }
+};
+
+/// Opaque, value-type scanner state captured at a safe line start.
+/// Requires no allocator and supports cheap copy and equality checks.
+pub const Checkpoint = struct {
+    mode_plus_one: u8 = 0,
+    sp: u8 = 0,
+    stack: [max_cp_stack]u8 = @splat(0),
+    embed_len: u8 = 0,
+    embeds: [max_cp_embeds]EmbedFrame = @splat(EmbedFrame{}),
+
+    /// Initial scanner state at the start of a document (offset 0).
+    pub const initial: Checkpoint = .{};
+
+    /// Reports whether this is the initial start-of-document checkpoint.
+    pub fn isInitial(self: Checkpoint) bool {
+        return self.mode_plus_one == 0 and self.embed_len == 0;
+    }
+
+    /// Reports whether self and other represent the same scanner state.
+    pub fn eql(self: Checkpoint, other: Checkpoint) bool {
+        if (self.mode_plus_one != other.mode_plus_one or
+            self.sp != other.sp or
+            self.embed_len != other.embed_len)
+        {
+            return false;
+        }
+        if (!std.mem.eql(u8, self.stack[0..self.sp], other.stack[0..other.sp])) return false;
+        var k: usize = 0;
+        while (k < self.embed_len) : (k += 1) {
+            if (!self.embeds[k].eql(other.embeds[k])) return false;
+        }
+        return true;
+    }
+
+    pub fn fromVM(start_mode: u8, mode: u8, stack: []const u8, embeds: []const EmbedFrame) Checkpoint {
+        if (embeds.len == 0 and stack.len == 0 and mode == start_mode) {
+            return .initial;
+        }
+        var cp: Checkpoint = .{
+            .mode_plus_one = mode + 1,
+            .sp = @intCast(stack.len),
+            .embed_len = @intCast(embeds.len),
+        };
+        if (stack.len > 0) @memcpy(cp.stack[0..stack.len], stack);
+        if (embeds.len > 0) @memcpy(cp.embeds[0..embeds.len], embeds);
+        return cp;
+    }
+
+    pub fn leafMode(self: *const Checkpoint, default_start: u8) u8 {
+        return if (self.mode_plus_one == 0) default_start else self.mode_plus_one - 1;
+    }
+
+    pub fn leafStack(self: *const Checkpoint) []const u8 {
+        return self.stack[0..self.sp];
+    }
+};
 
 pub const ScanFn = *const fn (src: []const u8, e: *Emitter) void;
 
@@ -251,11 +364,25 @@ pub const Registry = struct {
     pub fn tokenize(self: *const Registry, allocator: std.mem.Allocator, src: []const u8, lang_name: []const u8) ![]Token {
         return engine_ns.tokenize(allocator, src, self.lookup(lang_name), self);
     }
+
+    pub fn scanFrom(
+        self: *const Registry,
+        tail: []const u8,
+        base_offset: u32,
+        checkpoint: Checkpoint,
+        lang_name: []const u8,
+        ctx: anytype,
+        comptime on_token: fn (@TypeOf(ctx), Token) void,
+        comptime on_checkpoint: ?fn (@TypeOf(ctx), u32, Checkpoint) bool,
+    ) void {
+        engine_ns.scanFrom(tail, base_offset, checkpoint, self.lookup(lang_name), self, ctx, on_token, on_checkpoint);
+    }
 };
 
 const SinkHost = struct {
     ctx: *anyopaque,
     flush_fn: *const fn (ctx: *anyopaque, tokens: []const Token) bool,
+    cp_fn: ?*const fn (ctx: *anyopaque, offset: u32, cp: Checkpoint) bool = null,
 };
 
 const SinkCore = struct {
@@ -266,6 +393,13 @@ const SinkCore = struct {
     buf: [sink_buf_size]Token = undefined,
     n: usize = 0,
     stop: bool = false,
+    cp_active: bool = false,
+    cp_suppress: u16 = 0,
+    has_resume: bool = false,
+    resume_cp: Checkpoint = .initial,
+    resume_frame_idx: u8 = 0,
+    active_embed_len: u8 = 0,
+    active_embeds: [max_cp_embeds]EmbedFrame = @splat(EmbedFrame{}),
 
     inline fn emitBound(self: *SinkCore, host: SinkHost, base: u32, limit: u32, start: usize, end: usize, kind: TokenKind) void {
         if (self.stop) return;
@@ -339,17 +473,21 @@ const SinkCore = struct {
         return false;
     }
 
-    fn finish(self: *SinkCore, host: SinkHost) void {
-        if (!self.stop and self.last_end < self.src_len) {
-            self.pushToken(host, Token.init(self.last_end, self.src_len, self.default_kind));
-            self.last_end = self.src_len;
-        }
+    fn flushAll(self: *SinkCore, host: SinkHost) void {
         if (!self.stop and self.n > 0) {
             if (host.flush_fn(host.ctx, self.buf[0..self.n])) {
                 self.stop = true;
             }
         }
         self.n = 0;
+    }
+
+    fn finish(self: *SinkCore, host: SinkHost) void {
+        if (!self.stop and self.last_end < self.src_len) {
+            self.pushToken(host, Token.init(self.last_end, self.src_len, self.default_kind));
+            self.last_end = self.src_len;
+        }
+        self.flushAll(host);
     }
 };
 
@@ -360,9 +498,51 @@ pub const Emitter = struct {
     reg: ?*const Registry,
     base: u32,
     limit: u32,
+    resumed: bool = false,
 
     pub fn stopped(self: *const Emitter) bool {
         return self.core.stop;
+    }
+
+    pub fn isResumed(self: *const Emitter) bool {
+        return self.resumed;
+    }
+
+    pub fn checkpointsActive(self: *const Emitter) bool {
+        return self.core.cp_active and self.core.cp_suppress == 0;
+    }
+
+    pub fn canPushEmbedFrame(self: *const Emitter) bool {
+        return self.core.active_embed_len < max_cp_embeds;
+    }
+
+    pub fn takeResume(self: *Emitter) ?struct { cp: Checkpoint, frame_idx: u8 } {
+        if (!self.core.has_resume) return null;
+        self.core.has_resume = false;
+        return .{ .cp = self.core.resume_cp, .frame_idx = self.core.resume_frame_idx };
+    }
+
+    pub fn setResume(self: *Emitter, cp: Checkpoint, frame_idx: u8) void {
+        self.core.has_resume = true;
+        self.core.resume_cp = cp;
+        self.core.resume_frame_idx = frame_idx;
+    }
+
+    pub fn emitCheckpoint(self: *Emitter, rel_pos: usize, start_mode: u8, mode: u8, stack: []const u8) bool {
+        if (stack.len > max_cp_stack) return true;
+        const abs_pos = self.base + @as(u32, @intCast(rel_pos));
+        self.core.fillGap(self.host, abs_pos);
+        self.core.flushAll(self.host);
+        if (self.core.stop) return false;
+        if (!self.core.cp_active or self.core.cp_suppress > 0) return true;
+        const cp = Checkpoint.fromVM(start_mode, mode, stack, self.core.active_embeds[0..self.core.active_embed_len]);
+        if (self.host.cp_fn) |cp_fn| {
+            if (!cp_fn(self.host.ctx, abs_pos, cp)) {
+                self.core.stop = true;
+                return false;
+            }
+        }
+        return true;
     }
 
     pub inline fn emit(self: *Emitter, start: usize, end: usize, kind: TokenKind) void {
@@ -376,6 +556,10 @@ pub const Emitter = struct {
         return null;
     }
 
+    fn runGrammarScan(gr: *const Grammar, sub: []const u8, child: *Emitter) void {
+        gr.scan(sub, child);
+    }
+
     pub fn embed(
         self: *Emitter,
         src: []const u8,
@@ -384,23 +568,34 @@ pub const Emitter = struct {
         grammar: ?*const Grammar,
         fallback_kind: TokenKind,
     ) void {
+        self.embedGrammarOpt(src, start, end_raw, grammar, fallback_kind, false, null);
+    }
+
+    pub fn embedGrammarOpt(
+        self: *Emitter,
+        src: []const u8,
+        start: usize,
+        end_raw: usize,
+        grammar: ?*const Grammar,
+        fallback_kind: TokenKind,
+        resumed: bool,
+        frame: ?EmbedFrame,
+    ) void {
         if (grammar) |g| {
-            self.embedWith(src, start, end_raw, fallback_kind, g, struct {
-                fn run(gr: *const Grammar, sub: []const u8, child: *Emitter) void {
-                    gr.scan(sub, child);
-                }
-            }.run);
+            self.embedOpt(src, start, end_raw, fallback_kind, resumed, frame, g, runGrammarScan);
         } else {
-            self.embedWith(src, start, end_raw, fallback_kind, {}, null);
+            self.embedOpt(src, start, end_raw, fallback_kind, resumed, frame, {}, null);
         }
     }
 
-    pub fn embedWith(
+    pub fn embedOpt(
         self: *Emitter,
         src: []const u8,
         start: usize,
         end_raw: usize,
         fallback_kind: TokenKind,
+        resumed: bool,
+        frame: ?EmbedFrame,
         ctx: anytype,
         comptime scan_fn: ?fn (@TypeOf(ctx), []const u8, *Emitter) void,
     ) void {
@@ -416,14 +611,32 @@ pub const Emitter = struct {
                 const prev_kind = self.core.default_kind;
                 self.core.default_kind = fallback_kind;
                 self.core.depth += 1;
+                const pushed = if (frame) |fr| blk: {
+                    if (self.core.active_embed_len < max_cp_embeds) {
+                        self.core.active_embeds[self.core.active_embed_len] = fr;
+                        self.core.active_embed_len += 1;
+                        break :blk true;
+                    }
+                    self.core.cp_suppress += 1;
+                    break :blk false;
+                } else blk: {
+                    self.core.cp_suppress += 1;
+                    break :blk false;
+                };
                 var child: Emitter = .{
                     .core = self.core,
                     .host = self.host,
                     .reg = self.reg,
                     .base = abs_start,
                     .limit = abs_end,
+                    .resumed = resumed,
                 };
                 run(ctx, src[start..end], &child);
+                if (pushed) {
+                    self.core.active_embed_len -= 1;
+                } else {
+                    self.core.cp_suppress -= 1;
+                }
                 self.core.depth -= 1;
                 self.core.fillGap(self.host, abs_end);
                 self.core.default_kind = prev_kind;
@@ -493,6 +706,61 @@ pub fn eachTokenWhile(
         }
     };
     runScan(src, grammar, reg, .{ .ctx = &state, .flush_fn = &Adapter.flush });
+}
+
+/// Incrementally scans tail (starting at base_offset in the document) from checkpoint.
+/// Emitted tokens and checkpoint offsets use absolute document byte offsets.
+/// If on_checkpoint returns false, scanning stops immediately at that line boundary.
+pub fn scanFrom(
+    tail: []const u8,
+    base_offset: u32,
+    checkpoint: Checkpoint,
+    grammar: ?*const Grammar,
+    reg: ?*const Registry,
+    ctx: anytype,
+    comptime on_token: fn (@TypeOf(ctx), Token) void,
+    comptime on_checkpoint: ?fn (@TypeOf(ctx), u32, Checkpoint) bool,
+) void {
+    if (tail.len == 0 or @as(u64, base_offset) + tail.len > std.math.maxInt(u32)) return;
+    const CtxType = @TypeOf(ctx);
+    const State = struct { user_ctx: CtxType };
+    var state: State = .{ .user_ctx = ctx };
+    const Adapter = struct {
+        fn flush(raw: *anyopaque, tokens: []const Token) bool {
+            const s: *State = @ptrCast(@alignCast(raw));
+            for (tokens) |t| on_token(s.user_ctx, t);
+            return false;
+        }
+        fn cpCb(raw: *anyopaque, offset: u32, cp: Checkpoint) bool {
+            const s: *State = @ptrCast(@alignCast(raw));
+            return on_checkpoint.?(s.user_ctx, offset, cp);
+        }
+    };
+    const host: SinkHost = .{
+        .ctx = &state,
+        .flush_fn = &Adapter.flush,
+        .cp_fn = if (on_checkpoint != null) &Adapter.cpCb else null,
+    };
+    const end_abs: u32 = base_offset + @as(u32, @intCast(tail.len));
+    var core: SinkCore = .{
+        .src_len = end_abs,
+        .last_end = base_offset,
+        .cp_active = on_checkpoint != null,
+        .has_resume = !checkpoint.isInitial(),
+        .resume_cp = checkpoint,
+    };
+    if (grammar) |g| {
+        var root: Emitter = .{
+            .core = &core,
+            .host = host,
+            .reg = reg,
+            .base = base_offset,
+            .limit = end_abs,
+            .resumed = base_offset > 0,
+        };
+        g.scan(tail, &root);
+    }
+    core.finish(host);
 }
 
 /// Appends tokens for src onto dst. Reusing dst across calls avoids allocations.

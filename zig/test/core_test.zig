@@ -179,3 +179,352 @@ test "all themes and semantic slots" {
     try std.testing.expect(limn.theme.byName("TOKYO-NIGHT") != null);
     try std.testing.expectEqual(&limn.theme.undefined_theme, limn.theme.byName("undefined-theme").?);
 }
+
+fn coalescePush(alloc: std.mem.Allocator, list: *std.ArrayList(limn.Token), t: limn.Token) !void {
+    if (list.items.len > 0) {
+        const last = &list.items[list.items.len - 1];
+        if (last.kind == t.kind and last.end == t.start) {
+            last.end = t.end;
+            return;
+        }
+    }
+    try list.append(alloc, t);
+}
+
+fn sliceTokensFrom(alloc: std.mem.Allocator, full: []const limn.Token, off: u32) ![]limn.Token {
+    var out: std.ArrayList(limn.Token) = .empty;
+    errdefer out.deinit(alloc);
+    for (full) |t| {
+        if (t.end <= off) continue;
+        const start = if (t.start < off) off else t.start;
+        try coalescePush(alloc, &out, limn.Token.init(start, t.end, t.kind));
+    }
+    return out.toOwnedSlice(alloc);
+}
+
+test "scanFrom checkpoint parity across all 361 fixtures" {
+    const alloc = std.testing.allocator;
+    const reg = limn.lang.all();
+
+    const io = std.testing.io;
+    var cases_dir = try std.Io.Dir.cwd().openDir(io, "fixtures/testdata", .{ .iterate = true });
+    defer cases_dir.close(io);
+
+    const CpEntry = struct { off: u32, cp: limn.Checkpoint };
+    const CollectCtx = struct {
+        alloc: std.mem.Allocator,
+        toks: *std.ArrayList(limn.Token),
+        cps: *std.ArrayList(CpEntry),
+        oom: bool = false,
+    };
+
+    var total_fixtures: usize = 0;
+    var total_checkpoints: usize = 0;
+
+    var lang_it = cases_dir.iterate();
+    while (try lang_it.next(io)) |lang_ent| {
+        if (lang_ent.kind != .directory) continue;
+        const lang_name = lang_ent.name;
+        var lang_dir = try cases_dir.openDir(io, lang_name, .{ .iterate = true });
+        defer lang_dir.close(io);
+
+        var file_it = lang_dir.iterate();
+        while (try file_it.next(io)) |f_ent| {
+            if (f_ent.kind != .file or f_ent.name[0] == '.') continue;
+            total_fixtures += 1;
+
+            const src = try lang_dir.readFileAlloc(io, f_ent.name, alloc, .limited(4 * 1024 * 1024));
+            defer alloc.free(src);
+
+            const full = try reg.tokenize(alloc, src, lang_name);
+            defer alloc.free(full);
+
+            var collected: std.ArrayList(limn.Token) = .empty;
+            defer collected.deinit(alloc);
+            var cps: std.ArrayList(CpEntry) = .empty;
+            defer cps.deinit(alloc);
+
+            var cctx: CollectCtx = .{ .alloc = alloc, .toks = &collected, .cps = &cps };
+            reg.scanFrom(
+                src,
+                0,
+                limn.Checkpoint.initial,
+                lang_name,
+                &cctx,
+                struct {
+                    fn onTok(c: *CollectCtx, t: limn.Token) void {
+                        coalescePush(c.alloc, c.toks, t) catch {
+                            c.oom = true;
+                        };
+                    }
+                }.onTok,
+                struct {
+                    fn onCp(c: *CollectCtx, off: u32, cp: limn.Checkpoint) bool {
+                        c.cps.append(c.alloc, .{ .off = off, .cp = cp }) catch {
+                            c.oom = true;
+                            return false;
+                        };
+                        return true;
+                    }
+                }.onCp,
+            );
+            try std.testing.expect(!cctx.oom);
+            try std.testing.expectEqualSlices(limn.Token, full, collected.items);
+
+            const step = @max(@as(usize, 1), cps.items.len / 8);
+            var idx: usize = 0;
+            while (idx < cps.items.len) : (idx += step) {
+                const entry = cps.items[idx];
+                total_checkpoints += 1;
+
+                var resumed: std.ArrayList(limn.Token) = .empty;
+                defer resumed.deinit(alloc);
+                var rctx: CollectCtx = .{ .alloc = alloc, .toks = &resumed, .cps = &cps };
+                reg.scanFrom(
+                    src[entry.off..],
+                    entry.off,
+                    entry.cp,
+                    lang_name,
+                    &rctx,
+                    struct {
+                        fn onTok(c: *CollectCtx, t: limn.Token) void {
+                            c.toks.append(c.alloc, t) catch {
+                                c.oom = true;
+                            };
+                        }
+                    }.onTok,
+                    null,
+                );
+                try std.testing.expect(!rctx.oom);
+                const expected = try sliceTokensFrom(alloc, full, entry.off);
+                defer alloc.free(expected);
+                try std.testing.expectEqualSlices(limn.Token, expected, resumed.items);
+            }
+        }
+    }
+    try std.testing.expect(total_fixtures >= 300);
+    try std.testing.expect(total_checkpoints > 500);
+}
+
+test "scanFrom Tier 2 embedded HTML Markdown Bash heredoc and early stop" {
+    const alloc = std.testing.allocator;
+    const reg = limn.lang.all();
+
+    const CpEntry = struct { off: u32, cp: limn.Checkpoint };
+    const CollectCtx = struct {
+        alloc: std.mem.Allocator,
+        toks: *std.ArrayList(limn.Token),
+        cps: *std.ArrayList(CpEntry),
+        stop_off: u32 = 0,
+        stop_target: ?CpEntry = null,
+    };
+
+    // 1. HTML <script> + early stop on checkpoint convergence
+    const html_src =
+        "<!doctype html>\n" ++
+        "<html><body>\n" ++
+        "<script>\n" ++
+        "const a = 1;\n" ++
+        "/* block\n" ++
+        "   comment */\n" ++
+        "const b = 2;\n" ++
+        "</script>\n" ++
+        "<div>tail</div>\n" ++
+        "</body></html>\n";
+
+    var html_toks: std.ArrayList(limn.Token) = .empty;
+    defer html_toks.deinit(alloc);
+    var html_cps: std.ArrayList(CpEntry) = .empty;
+    defer html_cps.deinit(alloc);
+    var hctx: CollectCtx = .{ .alloc = alloc, .toks = &html_toks, .cps = &html_cps };
+    reg.scanFrom(
+        html_src,
+        0,
+        limn.Checkpoint.initial,
+        "html",
+        &hctx,
+        struct {
+            fn onTok(c: *CollectCtx, t: limn.Token) void {
+                c.toks.append(c.alloc, t) catch {};
+            }
+        }.onTok,
+        struct {
+            fn onCp(c: *CollectCtx, off: u32, cp: limn.Checkpoint) bool {
+                c.cps.append(c.alloc, .{ .off = off, .cp = cp }) catch return false;
+                return true;
+            }
+        }.onCp,
+    );
+
+    const script_start: u32 = @intCast(std.mem.indexOf(u8, html_src, "const a").?);
+    const script_end: u32 = @intCast(std.mem.indexOf(u8, html_src, "</script>").?);
+    var first_in: ?CpEntry = null;
+    var second_in: ?CpEntry = null;
+    for (html_cps.items) |entry| {
+        if (entry.off >= script_start and entry.off < script_end) {
+            if (first_in == null) {
+                first_in = entry;
+            } else if (second_in == null) {
+                second_in = entry;
+                break;
+            }
+        }
+    }
+    try std.testing.expect(first_in != null and second_in != null);
+    try std.testing.expect(!first_in.?.cp.isInitial());
+
+    var stop_toks: std.ArrayList(limn.Token) = .empty;
+    defer stop_toks.deinit(alloc);
+    var sctx: CollectCtx = .{
+        .alloc = alloc,
+        .toks = &stop_toks,
+        .cps = &html_cps,
+        .stop_target = second_in.?,
+    };
+    reg.scanFrom(
+        html_src[first_in.?.off..],
+        first_in.?.off,
+        first_in.?.cp,
+        "html",
+        &sctx,
+        struct {
+            fn onTok(c: *CollectCtx, t: limn.Token) void {
+                c.toks.append(c.alloc, t) catch {};
+            }
+        }.onTok,
+        struct {
+            fn onCp(c: *CollectCtx, off: u32, cp: limn.Checkpoint) bool {
+                if (c.stop_target) |tgt| {
+                    if (off == tgt.off and cp.eql(tgt.cp)) {
+                        c.stop_off = off;
+                        return false;
+                    }
+                }
+                return true;
+            }
+        }.onCp,
+    );
+    try std.testing.expectEqual(second_in.?.off, sctx.stop_off);
+    try std.testing.expect(stop_toks.items.len > 0);
+    try std.testing.expectEqual(first_in.?.off, stop_toks.items[0].start);
+    try std.testing.expectEqual(second_in.?.off, stop_toks.items[stop_toks.items.len - 1].end);
+
+    // 2. Depth-2 nested embed: Markdown -> HTML -> <script> -> JS
+    const md_src =
+        "# Title\n" ++
+        "```html\n" ++
+        "<div>\n" ++
+        "<script>\n" ++
+        "let x = 1;\n" ++
+        "let y = 2;\n" ++
+        "</script>\n" ++
+        "</div>\n" ++
+        "```\n" ++
+        "after\n";
+    const md_full = try reg.tokenize(alloc, md_src, "md");
+    defer alloc.free(md_full);
+    var md_cps: std.ArrayList(CpEntry) = .empty;
+    defer md_cps.deinit(alloc);
+    var dummy_toks: std.ArrayList(limn.Token) = .empty;
+    defer dummy_toks.deinit(alloc);
+    var mctx: CollectCtx = .{ .alloc = alloc, .toks = &dummy_toks, .cps = &md_cps };
+    reg.scanFrom(
+        md_src,
+        0,
+        limn.Checkpoint.initial,
+        "md",
+        &mctx,
+        struct {
+            fn onTok(_: *CollectCtx, _: limn.Token) void {}
+        }.onTok,
+        struct {
+            fn onCp(c: *CollectCtx, off: u32, cp: limn.Checkpoint) bool {
+                c.cps.append(c.alloc, .{ .off = off, .cp = cp }) catch return false;
+                return true;
+            }
+        }.onCp,
+    );
+    const y_off: u32 = @intCast(std.mem.indexOf(u8, md_src, "let y = 2;").?);
+    var deep_cp: ?limn.Checkpoint = null;
+    for (md_cps.items) |entry| {
+        if (entry.off == y_off) {
+            deep_cp = entry.cp;
+            break;
+        }
+    }
+    try std.testing.expect(deep_cp != null);
+
+    var md_resumed: std.ArrayList(limn.Token) = .empty;
+    defer md_resumed.deinit(alloc);
+    var mrctx: CollectCtx = .{ .alloc = alloc, .toks = &md_resumed, .cps = &md_cps };
+    reg.scanFrom(
+        md_src[y_off..],
+        y_off,
+        deep_cp.?,
+        "md",
+        &mrctx,
+        struct {
+            fn onTok(c: *CollectCtx, t: limn.Token) void {
+                c.toks.append(c.alloc, t) catch {};
+            }
+        }.onTok,
+        null,
+    );
+    const expected_md = try sliceTokensFrom(alloc, md_full, y_off);
+    defer alloc.free(expected_md);
+    try std.testing.expectEqualSlices(limn.Token, expected_md, md_resumed.items);
+
+    // 3. Bash self-mode heredoc
+    const sh_src = "cat <<EOF\nhello $USER\nworld $HOME\nEOF\necho done\n";
+    const sh_full = try reg.tokenize(alloc, sh_src, "bash");
+    defer alloc.free(sh_full);
+    var sh_cps: std.ArrayList(CpEntry) = .empty;
+    defer sh_cps.deinit(alloc);
+    var shctx: CollectCtx = .{ .alloc = alloc, .toks = &dummy_toks, .cps = &sh_cps };
+    reg.scanFrom(
+        sh_src,
+        0,
+        limn.Checkpoint.initial,
+        "bash",
+        &shctx,
+        struct {
+            fn onTok(_: *CollectCtx, _: limn.Token) void {}
+        }.onTok,
+        struct {
+            fn onCp(c: *CollectCtx, off: u32, cp: limn.Checkpoint) bool {
+                c.cps.append(c.alloc, .{ .off = off, .cp = cp }) catch return false;
+                return true;
+            }
+        }.onCp,
+    );
+    const world_off: u32 = @intCast(std.mem.indexOf(u8, sh_src, "world $HOME").?);
+    var sh_mid_cp: ?limn.Checkpoint = null;
+    for (sh_cps.items) |entry| {
+        if (entry.off == world_off) {
+            sh_mid_cp = entry.cp;
+            break;
+        }
+    }
+    try std.testing.expect(sh_mid_cp != null);
+
+    var sh_resumed: std.ArrayList(limn.Token) = .empty;
+    defer sh_resumed.deinit(alloc);
+    var shrctx: CollectCtx = .{ .alloc = alloc, .toks = &sh_resumed, .cps = &sh_cps };
+    limn.scanFrom(
+        sh_src[world_off..],
+        world_off,
+        sh_mid_cp.?,
+        reg.lookup("bash"),
+        reg,
+        &shrctx,
+        struct {
+            fn onTok(c: *CollectCtx, t: limn.Token) void {
+                c.toks.append(c.alloc, t) catch {};
+            }
+        }.onTok,
+        null,
+    );
+    const expected_sh = try sliceTokensFrom(alloc, sh_full, world_off);
+    defer alloc.free(expected_sh);
+    try std.testing.expectEqualSlices(limn.Token, expected_sh, sh_resumed.items);
+}

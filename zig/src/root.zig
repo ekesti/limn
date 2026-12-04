@@ -16,9 +16,11 @@ pub const splitLines = token.splitLines;
 pub const ScanFn = engine.ScanFn;
 pub const Grammar = engine.Grammar;
 pub const Registry = engine.Registry;
+pub const Checkpoint = engine.Checkpoint;
 pub const Emitter = engine.Emitter;
 pub const eachToken = engine.eachToken;
 pub const eachTokenWhile = engine.eachTokenWhile;
+pub const scanFrom = engine.scanFrom;
 pub const tokenizeInto = engine.tokenizeInto;
 pub const tokenize = engine.tokenize;
 
