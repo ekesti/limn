@@ -14,7 +14,7 @@ export default codeLang({
     constants: "true false pi inf Inf nan NaN eps i j",
     typeAfter: "classdef",
   },
-  comments: { line: "%", block: ["%{", "%}"] },
+  comments: { line: "%", block: ["%{", "%}"], nested: true, blockLineOnly: true },
   strings: [{ quote: '"', escape: "doubled" }],
   rules: [
     // Single-quoted char vector only when not following a value (where ' is matrix transpose).

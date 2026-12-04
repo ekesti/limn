@@ -1,0 +1,45 @@
+| %{
+  ^^~ cmnt
+| x = 'a'
+  ^^^^^^^~ cmnt
+| %}
+  ^^ cmnt
+| y = 2;
+    ^ oper
+      ^ num
+       ^ punct
+|
+|   %{  
+    ^^^^~ cmnt
+|   nested_outer = 1;
+  ^^^^^^^^^^^^^^^^^^^~ cmnt
+|   %{
+  ^^^^~ cmnt
+|     nested_inner = 'b';
+  ^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|   %}
+  ^^^^~ cmnt
+|   %} not alone on line
+  ^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|   %}  
+  ^^^^^^ cmnt
+| z = 3;
+    ^ oper
+      ^ num
+       ^ punct
+|
+| %{ trailing text makes this a single-line comment
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| a = 4;
+    ^ oper
+      ^ num
+       ^ punct
+| b = 5; %{ not at line start
+    ^ oper
+      ^ num
+       ^ punct
+         ^^^^^^^^^^^^^^^^^^^^ cmnt
+| c = 6;
+    ^ oper
+      ^ num
+       ^ punct

@@ -1,0 +1,15 @@
+| #=
+  ^^~ cmnt
+| x = "a"
+  ^^^^^^^~ cmnt
+| #=
+  ^^~ cmnt
+| nested = 1
+  ^^^^^^^^^^~ cmnt
+| =#
+  ^^~ cmnt
+| =#
+  ^^ cmnt
+| y = 2
+    ^ oper
+      ^ num

@@ -92,6 +92,8 @@ export interface CodeLangInput extends SyntaxLangMeta {
     readonly line?: string | readonly string[];
     readonly block?: readonly [string, string];
     readonly nested?: boolean;
+    /** Block delimiters only match when alone on their line (MATLAB `%{` / `%}`). */
+    readonly blockLineOnly?: boolean;
   };
   readonly strings?: readonly CodeStringSpec[];
   readonly numberSuffix?: PatInput;
@@ -508,15 +510,36 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         }
       }
 
+      if (spec.comments?.block) {
+        const [open, close] = spec.comments.block;
+        if (spec.comments.blockLineOnly) {
+          const hws = cs.of(" \t\r");
+          const blockCmnt = g.mode("blockCmnt").defaultKind("cmnt");
+          blockCmnt.rules(
+            rule(p.seq("\n", p.span(hws), close, p.span(hws), p.atEol()).emit("cmnt"), {
+              trans: g.pop(),
+            }),
+            ...(spec.comments.nested
+              ? [
+                  rule(p.seq("\n", p.span(hws), open, p.span(hws), p.atEol()).emit("cmnt"), {
+                    trans: g.push(blockCmnt),
+                  }),
+                ]
+              : []),
+            lit("\n", "cmnt"),
+          );
+          rules.push(
+            rule(p.seq(open, p.span(hws), p.atEol()).emit("cmnt"), {
+              atLineStart: true,
+              trans: g.push(blockCmnt),
+            }),
+          );
+        } else {
+          rules.push(blockComment(open, close, { nested: spec.comments.nested }));
+        }
+      }
       if (spec.comments?.line) {
         rules.push(lineComment(spec.comments.line));
-      }
-      if (spec.comments?.block) {
-        rules.push(
-          blockComment(spec.comments.block[0], spec.comments.block[1], {
-            nested: spec.comments.nested,
-          }),
-        );
       }
 
       let interpIdx = 0;
