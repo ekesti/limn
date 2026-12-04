@@ -225,6 +225,10 @@ function scanQuotedBackslash(
         segStart = j;
         continue;
       }
+      if (!multiline && src.charCodeAt(j + 1) === 10) {
+        j++;
+        continue;
+      }
       j += 2;
       continue;
     }

@@ -184,6 +184,10 @@ fn scanQuotedBackslash(
                 seg_start = j;
                 continue;
             }
+            if (!multiline and src[j + 1] == '\n') {
+                j += 1;
+                continue;
+            }
             j += 2;
             continue;
         }

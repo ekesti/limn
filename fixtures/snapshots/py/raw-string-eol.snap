@@ -1,0 +1,12 @@
+| s = r"foo\
+    ^ oper
+      ^^^^^^ str
+| x = 1
+    ^ oper
+      ^ num
+| ok = r"a\"b"
+     ^ oper
+       ^^^^^^^ str
+| end = 2
+      ^ oper
+        ^ num

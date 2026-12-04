@@ -218,6 +218,10 @@ fn scan_quoted_backslash(
                 seg_start = j;
                 continue;
             }
+            if !multiline && src[j + 1] == b'\n' {
+                j += 1;
+                continue;
+            }
             j += 2;
             continue;
         }

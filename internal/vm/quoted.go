@@ -184,6 +184,10 @@ func scanQuotedBackslash(src string, start, scanStart int, q byte, multiline, em
 				segStart = j
 				continue
 			}
+			if !multiline && src[j+1] == '\n' {
+				j++
+				continue
+			}
 			j += 2
 			continue
 		}
