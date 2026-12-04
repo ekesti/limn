@@ -202,6 +202,8 @@ export class GrammarBuilder {
     readonly outerClose?: string;
     readonly outerCloseKind?: TokenKey;
     readonly closeKind?: TokenKey;
+    readonly innerPairs?: readonly (readonly [string, string])[];
+    readonly outerExtra?: readonly SyntaxRule[];
   }): {
     readonly outer: ModeBuilder;
     readonly nested: ModeBuilder;
@@ -213,12 +215,23 @@ export class GrammarBuilder {
     const nested = this.mode(opts.nestedName ?? `${opts.name}Nested`).skipSpaces();
     const closeKind = opts.closeKind ?? "punct";
     const outerCloseKind = opts.outerCloseKind ?? closeKind;
-    const openRule = lit(opts.open, "punct", { trans: trans.push(nested) });
-    const closeRule = lit(opts.close, closeKind, { trans: trans.pop() });
-    const outerPrefix: readonly SyntaxRule[] =
+    const opens = opts.innerPairs?.length
+      ? [opts.open, ...opts.innerPairs.map(([o]) => o)]
+      : opts.open;
+    const nestedCloses = opts.innerPairs?.length
+      ? [opts.close, ...opts.innerPairs.map(([, c]) => c)]
+      : opts.close;
+    const openRule = lit(opens, "punct", { trans: trans.push(nested) });
+    const closeRule = lit(nestedCloses, closeKind, { trans: trans.pop() });
+    const outerCloseRules: readonly SyntaxRule[] =
       opts.outerClose && opts.outerClose !== opts.close
-        ? [openRule, lit(opts.outerClose, outerCloseKind, { trans: trans.pop() }), closeRule]
-        : [openRule, lit(opts.close, outerCloseKind, { trans: trans.pop() })];
+        ? [lit(opts.outerClose, outerCloseKind, { trans: trans.pop() }), lit(opts.close, closeKind, { trans: trans.pop() })]
+        : [lit(opts.close, outerCloseKind, { trans: trans.pop() })];
+    const outerPrefix: readonly SyntaxRule[] = [
+      openRule,
+      ...outerCloseRules,
+      ...(opts.outerExtra ?? []),
+    ];
     const nestedPrefix: readonly SyntaxRule[] = [openRule, closeRule];
     return {
       outer,

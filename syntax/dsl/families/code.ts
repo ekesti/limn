@@ -35,6 +35,10 @@ export type InterpOpen = "${" | "$(" | "#{" | "\\(" | "{";
 export interface CodeStringInterp {
   readonly open: InterpOpen;
   readonly bareDollar?: boolean;
+  /** Support `:format_spec` at top level of `{...}` interpolation (Python f-strings, C# interpolated strings). */
+  readonly formatSpec?: boolean;
+  /** Disallow line comments inside interpolation expressions. */
+  readonly noLineComments?: boolean;
 }
 
 export interface CodeStringSpec {
@@ -239,6 +243,8 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
   const contSet = spec.words.cont ?? cs.identCont;
 
   let interpOpen: InterpOpen | undefined;
+  let interpFormatSpec = false;
+  let interpNoLineComments = false;
   for (const s of spec.strings ?? []) {
     if (!s.interp) continue;
     const open = typeof s.interp === "string" ? s.interp : s.interp.open;
@@ -246,6 +252,10 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       throw new Error(`${spec.name}: conflicting interpolation openers ${interpOpen} vs ${open}`);
     }
     interpOpen = open;
+    if (typeof s.interp === "object") {
+      if (s.interp.formatSpec) interpFormatSpec = true;
+      if (s.interp.noLineComments) interpNoLineComments = true;
+    }
   }
 
   return defineLang(
@@ -379,6 +389,10 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
           : undefined;
 
       const parenInterp = interpOpen === "\\(" || interpOpen === "$(";
+      const interpFmt =
+        interpOpen === "{" && interpFormatSpec
+          ? g.mode("interpFmt").defaultKind("esc").onNewline(g.pop())
+          : undefined;
       const interpPair = interpOpen
         ? g.delimPair({
             name: "interpExpr",
@@ -386,9 +400,26 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
             open: parenInterp ? "(" : "{",
             close: parenInterp ? ")" : "}",
             outerCloseKind: "kwd",
+            innerPairs: interpFmt
+              ? [
+                  ["(", ")"],
+                  ["[", "]"],
+                ]
+              : undefined,
+            outerExtra: interpFmt
+              ? [
+                  rule(p.seq(":", p.notLook(p.char(cs.of("=:")))).emit("punct"), {
+                    trans: g.to(interpFmt),
+                  }),
+                ]
+              : undefined,
           })
         : undefined;
       const interpExprMode = interpPair?.outer;
+      interpFmt?.rules(
+        lit("}", "kwd", { trans: g.pop() }),
+        lit("{", "kwd", { trans: g.push(interpExprMode!) }),
+      );
 
       const deferred: Array<{ mode: ModeBuilder; prefix: readonly SyntaxRule[] }> = [];
       const ctx: CodeContext = {
@@ -547,7 +578,10 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       );
 
       root.skipSpaces().rules(...rules);
-      interpPair?.wire(rules);
+      const interpRules = interpNoLineComments
+        ? rules.filter((r) => !(r.r === "comment" && !r.block))
+        : rules;
+      interpPair?.wire(interpRules);
 
       for (const { mode, prefix } of deferred) {
         mode.rules(...prefix, ...rules);

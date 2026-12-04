@@ -5,7 +5,13 @@ function pyStrings(
   escape: "backslash" | "backslash-skip",
   interp?: boolean,
 ): CodeStringSpec[] {
-  const base = interp ? { escape, interp: "{" as const, escLits: ["{{", "}}"] } : { escape };
+  const base = interp
+    ? {
+        escape,
+        interp: { open: "{" as const, formatSpec: true, noLineComments: true },
+        escLits: ["{{", "}}"],
+      }
+    : { escape };
   return [
     { quote: '"', triple: true, prefix, ...base },
     { quote: "'", triple: true, prefix, ...base },
