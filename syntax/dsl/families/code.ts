@@ -1,6 +1,6 @@
 import { defineLang, type GrammarBuilder, type ModeBuilder } from "../builder.ts";
 import { type CharSet, cs } from "../charset.ts";
-import { type CodeContext, softDemotePattern } from "../constructs.ts";
+import { type CodeContext, softDemoteCheck } from "../constructs.ts";
 import { esc, type EscapeSpec } from "../escape.ts";
 import { interpExprKey, interpExprPair, type InterpSpec } from "../interp.ts";
 import { sigilIdent } from "../helpers.ts";
@@ -20,6 +20,7 @@ import {
   type SyntaxLangMeta,
   type SyntaxRule,
   type SyntaxWordCheck,
+  type WordCheckInput,
   type Trans,
 } from "../rules.ts";
 import { skip } from "../skip.ts";
@@ -285,26 +286,29 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       const genericChecks: readonly SyntaxWordCheck[] | undefined = genericPat
         ? [{ when: "onFallback", match: genericPat, emit: "func" }]
         : undefined;
-      const softChecks: readonly SyntaxWordCheck[] | undefined = hardTable
-        ? ((): readonly SyntaxWordCheck[] => {
+      const softChecks: readonly WordCheckInput[] | undefined = hardTable
+        ? ((): readonly WordCheckInput[] => {
             const keep = new Set((spec.words.softKeywordKeepBefore ?? "").split(""));
             const keepEol = keep.has("\n");
             const chars = [...CODE_SOFT_DEMOTE_CHARS]
               .filter((c) => !keep.has(c) && (!keepEol || (c !== "\r" && c !== "\n")))
               .join("");
-            const match = softDemotePattern(chars, {
-              keepEol,
-              blockComment: spec.comments?.block,
-              lineComment: spec.comments?.line,
-            });
-            return [{ when: "onTableHit", skipTable: hardTable, match, emit: "plain" }];
+            return [
+              softDemoteCheck(chars, {
+                keepEol,
+                allowUnary: true,
+                skipTable: hardTable,
+                blockComment: spec.comments?.block,
+                lineComment: spec.comments?.line,
+              }),
+            ];
           })()
         : undefined;
       const afterDotChecks =
         spec.words.callChecks?.length || genericChecks?.length
           ? [...(spec.words.callChecks ?? []), ...(genericChecks ?? [])]
           : undefined;
-      const rootChecks =
+      const rootChecks: readonly WordCheckInput[] | undefined =
         softChecks?.length || spec.words.checks?.length || afterDotChecks?.length
           ? [...(softChecks ?? []), ...(spec.words.checks ?? []), ...(afterDotChecks ?? [])]
           : undefined;

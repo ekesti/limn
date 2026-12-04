@@ -1,0 +1,45 @@
+| switch (x) {
+  ^^^^^^ kwd
+         ^ punct
+           ^ punct
+             ^ punct
+|   case int i when !ok: break;
+    ^^^^ kwd
+         ^^^ type
+               ^^^^ kwd
+                    ^ oper
+                       ^ punct
+                         ^^^^^ kwd
+                              ^ punct
+|   case int i when -i > 0: break;
+    ^^^^ kwd
+         ^^^ type
+               ^^^^ kwd
+                    ^ oper
+                       ^ oper
+                         ^ num
+                          ^ punct
+                            ^^^^^ kwd
+                                 ^ punct
+|   case not -1: break;
+    ^^^^ kwd
+         ^^^ kwd
+             ^ oper
+              ^ num
+               ^ punct
+                 ^^^^^ kwd
+                      ^ punct
+| }
+  ^ punct
+| var z = when - 1;
+  ^^^ kwd
+        ^ oper
+               ^ oper
+                 ^ num
+                  ^ punct
+| var n = record!.Name;
+  ^^^ kwd
+        ^ oper
+                ^ oper
+                 ^ punct
+                      ^ punct

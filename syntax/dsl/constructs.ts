@@ -1,7 +1,8 @@
 import type { GrammarBuilder, ModeBuilder } from "./builder.ts";
 import { type CharSet, cs } from "./charset.ts";
 import { p, type Pattern } from "./pattern.ts";
-import { ident, lit, type ModeRef, rule, type SyntaxRule } from "./rules.ts";
+import { ident, lit, type ModeRef, rule, type SyntaxRule, type WordCheckInput } from "./rules.ts";
+import type { WordTable } from "./words.ts";
 import { skip } from "./skip.ts";
 
 /** Context provided by language templates (such as `codeLang`) to composable constructs. */
@@ -173,15 +174,23 @@ export function skipTrivia(opts?: {
   return p.repeat(s);
 }
 
-/** Builds a lookahead pattern that demotes a soft keyword when followed by punctuation/operators (comment-safe). */
-export function softDemotePattern(
+export interface SoftDemoteOpts {
+  readonly keepEol?: boolean;
+  readonly blockComment?: readonly [string, string];
+  readonly lineComment?: string | readonly string[];
+  /**
+   * Preserves keywords before spaced prefix unary `!`, `-`, `+` (e.g. `when !ok`, `when -i`,
+   * `yield +2`, `as -1`) while still demoting binary/postfix forms (`!=`, `- 1`, `-=`, `foo-1`,
+   * `foo!.bar`). Always pairs with `noSpace: true` on the resulting `WordCheckInput`.
+   */
+  readonly allowUnary?: boolean;
+  readonly skipTable?: WordTable;
+}
+
+function buildCommentGuards(
   chars: string,
-  opts?: {
-    readonly keepEol?: boolean;
-    readonly blockComment?: readonly [string, string];
-    readonly lineComment?: string | readonly string[];
-  },
-): Pattern {
+  opts?: Pick<SoftDemoteOpts, "blockComment" | "lineComment">,
+): Map<string, string[]> {
   const lineLits = opts?.lineComment
     ? typeof opts.lineComment === "string"
       ? [opts.lineComment]
@@ -205,23 +214,88 @@ export function softDemotePattern(
   };
   addOpener(blockOpen);
   for (const l of lineLits) addOpener(l);
+  return guardsByLead;
+}
 
-  const plainChars = [...chars].filter((c) => !guardsByLead.has(c)).join("");
-  const alts: Pattern[] = [];
-  if (plainChars.length > 0) alts.push(p.char(cs.of(plainChars)));
+function guardedLeadPat(lead: string, tails: readonly string[]): Pattern {
+  const sorted = [...tails].sort((a, b) => b.length - a.length);
+  const guardPat = sorted.every((s) => s.length === 1)
+    ? p.char(cs.of(sorted.join("")))
+    : p.choice(...sorted);
+  return p.seq(lead, p.notLook(guardPat));
+}
+
+const UNARY_BANG_DEMOTE = p.look(p.choice(p.atEol(), p.char(cs.of("=.;)],:}?"))));
+const BINARY_SIGN_DEMOTE = p.look(p.choice(p.atEol(), p.char(cs.allWs.union("=;)],:}"))));
+
+/** Builds a word check that demotes a soft keyword when followed by punctuation/operators (comment-safe). */
+export function softDemoteCheck(chars: string, opts?: SoftDemoteOpts): WordCheckInput {
+  const guardsByLead = buildCommentGuards(chars, opts);
+
+  if (!opts?.allowUnary) {
+    const plainChars = [...chars].filter((c) => !guardsByLead.has(c)).join("");
+    const alts: Pattern[] = [];
+    if (plainChars.length > 0) alts.push(p.char(cs.of(plainChars)));
+    for (const [lead, tails] of guardsByLead) {
+      alts.push(guardedLeadPat(lead, tails));
+    }
+    if (!opts?.keepEol) alts.push(p.atEol());
+    const core = alts.length === 1 ? alts[0]! : p.choice(...alts);
+    const match = opts?.blockComment
+      ? p.seq(skipTrivia({ block: opts.blockComment }), core)
+      : core;
+    return { when: "onTableHit", skipTable: opts?.skipTable, match, emit: "plain" };
+  }
+
+  const hasBang = chars.includes("!");
+  const hasMinus = chars.includes("-");
+  const hasPlus = chars.includes("+");
+  const baseChars = [...chars].filter((c) => c !== "!" && c !== "-" && c !== "+").join("");
+  const plainChars = [...baseChars].filter((c) => !guardsByLead.has(c)).join("");
+
+  const commonAlts: Pattern[] = [];
+  if (plainChars.length > 0) commonAlts.push(p.char(cs.of(plainChars)));
   for (const [lead, tails] of guardsByLead) {
-    tails.sort((a, b) => b.length - a.length);
-    const guardPat =
-      tails.every((s) => s.length === 1)
-        ? p.char(cs.of(tails.join("")))
-        : p.choice(...tails);
-    alts.push(p.seq(lead, p.notLook(guardPat)));
+    if (lead === "!" || lead === "-" || lead === "+") continue;
+    commonAlts.push(guardedLeadPat(lead, tails));
   }
-  if (!opts?.keepEol) alts.push(p.atEol());
+  if (!opts.keepEol) commonAlts.push(p.atEol());
 
-  const core = alts.length === 1 ? alts[0]! : p.choice(...alts);
-  if (opts?.blockComment) {
-    return p.seq(skipTrivia({ block: opts.blockComment }), core);
-  }
-  return core;
+  const signAttached = (op: "-" | "+"): Pattern => {
+    const tails = guardsByLead.get(op);
+    return tails ? guardedLeadPat(op, tails) : p.lit(op);
+  };
+  const signSpaced = (op: "-" | "+"): Pattern => {
+    const tails = guardsByLead.get(op);
+    if (tails?.includes(op)) {
+      return p.seq(guardedLeadPat(op, tails), BINARY_SIGN_DEMOTE);
+    }
+    return p.seq(tails ? guardedLeadPat(op, tails) : op, p.opt(op), BINARY_SIGN_DEMOTE);
+  };
+
+  const attachedAlts: Pattern[] = [...commonAlts];
+  if (hasBang) attachedAlts.push(guardsByLead.has("!") ? guardedLeadPat("!", guardsByLead.get("!")!) : p.lit("!"));
+  if (hasMinus) attachedAlts.push(signAttached("-"));
+  if (hasPlus) attachedAlts.push(signAttached("+"));
+
+  const spacedAlts: Pattern[] = [...commonAlts];
+  if (hasBang) spacedAlts.push(p.seq("!", UNARY_BANG_DEMOTE));
+  if (hasMinus) spacedAlts.push(signSpaced("-"));
+  if (hasPlus) spacedAlts.push(signSpaced("+"));
+
+  let triviaUnit = skip().pat(p.span(cs.ws, { min: 1 }));
+  if (opts.blockComment) triviaUnit = triviaUnit.blockComment(opts.blockComment[0], opts.blockComment[1]);
+  const spacedTrivia = p.repeat(triviaUnit, 1);
+
+  const attachedCore = attachedAlts.length === 1 ? attachedAlts[0]! : p.choice(...attachedAlts);
+  const spacedCore = spacedAlts.length === 1 ? spacedAlts[0]! : p.choice(...spacedAlts);
+  const match = p.choice(p.seq(spacedTrivia, spacedCore), attachedCore);
+
+  return {
+    when: "onTableHit",
+    skipTable: opts.skipTable,
+    match,
+    emit: "plain",
+    noSpace: true,
+  };
 }

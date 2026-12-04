@@ -1,0 +1,36 @@
+| switch (x) {
+  ^^^^^^ kwd
+         ^ punct
+           ^ punct
+             ^ punct
+|   case int i when !ok:
+    ^^^^ kwd
+         ^^^ type
+               ^^^^ kwd
+                    ^ oper
+                       ^ punct
+|   case int i when -i > 0:
+    ^^^^ kwd
+         ^^^ type
+               ^^^^ kwd
+                    ^ oper
+                       ^ oper
+                         ^ num
+                          ^ punct
+|     break;
+      ^^^^^ kwd
+           ^ punct
+| }
+  ^ punct
+| var z = when - 1;
+  ^^^ kwd
+        ^ oper
+               ^ oper
+                 ^ num
+                  ^ punct
+| var n = when!.length;
+  ^^^ kwd
+        ^ oper
+              ^ oper
+               ^ punct
+                      ^ punct

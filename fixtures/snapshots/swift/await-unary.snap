@@ -1,0 +1,20 @@
+| let a = await !check()
+  ^^^ kwd
+        ^ oper
+          ^^^^^ kwd
+                ^ oper
+                 ^^^^^ func
+                      ^^ punct
+| let b = await -compute()
+  ^^^ kwd
+        ^ oper
+          ^^^^^ kwd
+                ^ oper
+                 ^^^^^^^ func
+                        ^^ punct
+| let c = open! + 1
+  ^^^ kwd
+        ^ oper
+              ^ oper
+                ^ oper
+                  ^ num

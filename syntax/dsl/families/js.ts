@@ -1,6 +1,6 @@
 import { defineLang } from "../builder.ts";
 import { cs } from "../charset.ts";
-import { softDemotePattern } from "../constructs.ts";
+import { softDemoteCheck } from "../constructs.ts";
 import { esc } from "../escape.ts";
 import { regexLiteral, sigilIdent } from "../helpers.ts";
 import { p } from "../pattern.ts";
@@ -48,9 +48,7 @@ const JS_COMMENTS_SPEC = {
   blockComment: ["/*", "*/"] as const,
   lineComment: "//",
 };
-const jsSoftPrefixDemotePat = softDemotePattern("=:,;)]}.?+-/^%&|!>\r\n", JS_COMMENTS_SPEC);
-const jsSoftIdentDemotePat = softDemotePattern("=:,;)]}.?+-*/^%&|!<>([\r\n", JS_COMMENTS_SPEC);
-const jsObjDemotePat = softDemotePattern("=:,;)]}.?+-/^%&|!<>(\r\n", JS_COMMENTS_SPEC);
+const jsObjDemote = softDemoteCheck("=:,;)]}.?+-/^%&|!<>(\r\n", JS_COMMENTS_SPEC);
 
 const JS_ESCAPES = esc.backslash("hex2", "u4", "uBrace", "oct3");
 
@@ -119,6 +117,15 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
   });
   const hardAndPrefixTable = hardTable.add({ kwd: softPrefixKwds });
   const mainTable = hardAndPrefixTable.add({ kwd: softIdentKwds });
+  const jsSoftIdentDemote = softDemoteCheck("=:,;)]}.?+-*/^%&|!<>([\r\n", {
+    ...JS_COMMENTS_SPEC,
+    skipTable: hardAndPrefixTable,
+  });
+  const jsSoftPrefixDemote = softDemoteCheck("=:,;)]}.?+-/^%&|!>\r\n", {
+    ...JS_COMMENTS_SPEC,
+    allowUnary: true,
+    skipTable: hardTable,
+  });
 
   return defineLang(
     { name, aliases, group: "js", extensions },
@@ -426,7 +433,7 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
           modeIdent = modeIdent
             .onWord("static", g.push(blockHead, { returnTo: modeOf("objKey") }))
             .beforeTable(jsPropColonPat, "plain")
-            .onTableHit(jsObjDemotePat, "plain")
+            .checks(jsObjDemote)
             .onFallback(afterIdentPat, "func");
         } else {
           modeIdent = modeIdent
@@ -445,8 +452,7 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
             .onWords(classIntro, g.push(classHead, { returnTo: valTarget }))
             .onWords(typeIntro, g.push(typeName, { returnTo: valTarget }))
             .onWords(NO_REGEX_KWDS, g.to(valTarget))
-            .onTableHit(jsSoftIdentDemotePat, "plain", { skipTable: hardAndPrefixTable })
-            .onTableHit(jsSoftPrefixDemotePat, "plain", { skipTable: hardTable })
+            .checks(jsSoftIdentDemote, jsSoftPrefixDemote)
             .onFallback(afterIdentPat, "func");
         }
 
