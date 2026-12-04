@@ -41,7 +41,7 @@ export default defineLang(
           p.span(cs.not("=:\n"), { min: 1 }).emit("prop", { trimRight: true }),
           p.look(p.char(cs.of("=:"))),
         ),
-        { trans: g.to(val) },
+        { atLineStart: true, trans: g.to(val) },
       ),
     );
 
