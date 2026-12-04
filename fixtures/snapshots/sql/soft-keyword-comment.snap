@@ -1,0 +1,15 @@
+| CREATE TEMP -- note
+  ^^^^^^ kwd
+         ^^^^ kwd
+              ^^^^^^^ cmnt
+| TABLE t (id int);
+  ^^^^^ kwd
+        ^ func
+          ^ punct
+              ^^^ type
+                 ^^ punct
+| SELECT temp - 1;
+  ^^^^^^ kwd
+              ^ oper
+                ^ num
+                 ^ punct

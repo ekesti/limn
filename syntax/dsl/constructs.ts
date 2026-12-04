@@ -232,26 +232,33 @@ export function softDemotePattern(
     : [];
   const blockOpen = opts?.blockComment?.[0];
 
-  // Collect multi-char comment openers whose first byte is in `chars` (e.g. `//`, `/*` when `/` is in `chars`).
-  const slashGuards: string[] = [];
-  if (chars.includes("/")) {
-    if (blockOpen && blockOpen.startsWith("/") && blockOpen.length > 1) {
-      slashGuards.push(blockOpen.slice(1));
+  // Guard any multi-char comment opener whose first byte appears in `chars` (e.g. `//`, `/*`, `--`, `(*`).
+  const guardsByLead = new Map<string, string[]>();
+  const addOpener = (opener: string | undefined) => {
+    if (!opener || opener.length < 2) return;
+    const lead = opener[0]!;
+    if (!chars.includes(lead)) return;
+    const tail = opener.slice(1);
+    let list = guardsByLead.get(lead);
+    if (!list) {
+      list = [];
+      guardsByLead.set(lead, list);
     }
-    for (const l of lineLits) {
-      if (l.startsWith("/") && l.length > 1) slashGuards.push(l.slice(1));
-    }
-  }
+    if (!list.includes(tail)) list.push(tail);
+  };
+  addOpener(blockOpen);
+  for (const l of lineLits) addOpener(l);
 
-  const plainChars = slashGuards.length > 0 ? chars.replace(/\//g, "") : chars;
+  const plainChars = [...chars].filter((c) => !guardsByLead.has(c)).join("");
   const alts: Pattern[] = [];
   if (plainChars.length > 0) alts.push(p.char(cs.of(plainChars)));
-  if (slashGuards.length > 0) {
+  for (const [lead, tails] of guardsByLead) {
+    tails.sort((a, b) => b.length - a.length);
     const guardPat =
-      slashGuards.every((s) => s.length === 1)
-        ? p.char(cs.of(slashGuards.join("")))
-        : p.choice(...slashGuards);
-    alts.push(p.seq("/", p.notLook(guardPat)));
+      tails.every((s) => s.length === 1)
+        ? p.char(cs.of(tails.join("")))
+        : p.choice(...tails);
+    alts.push(p.seq(lead, p.notLook(guardPat)));
   }
   if (!opts?.keepEol) alts.push(p.atEol());
 
