@@ -31,7 +31,7 @@ export default codeLang({
           "?",
           p.choice(
             p.seq(p.look("\\"), p.escape(esc.backslash("hex2", "u4", "uBrace"))),
-            p.seq(p.notLook(p.char(cs.of(" \t\r\n"))), p.anyUtf8()),
+            p.seq(p.notLook(p.char(cs.allWs)), p.anyUtf8()),
           ),
         )
         .emit("num"),

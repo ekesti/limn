@@ -89,7 +89,7 @@ export default defineLang(
         p
           .seq(
             "**",
-            p.notLook(p.char(cs.of(" \t\n*"))),
+            p.notLook(p.char(cs.allWs.union("*"))),
             p.repeat(p.choice(p.seq("\\", p.anyUtf8()), p.seq(p.notLook("**"), p.char(cs.not("\n"))))),
             "**",
           )
@@ -100,7 +100,7 @@ export default defineLang(
         p
           .seq(
             "*",
-            p.notLook(p.char(cs.of(" \t\n*"))),
+            p.notLook(p.char(cs.allWs.union("*"))),
             p.repeat(p.choice(p.seq("\\", p.anyUtf8()), p.char(cs.not("*\n")))),
             "*",
           )

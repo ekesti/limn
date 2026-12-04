@@ -11,7 +11,7 @@ import {
   words,
 } from "../dsl/index.ts";
 
-const LOG_URL_STOP = cs.of(" \t\n\r\"'<>)]},");
+const LOG_URL_STOP = cs.allWs.union("\"'<>)]},");
 const LOG_UNITS = ["ms", "us", "ns", "kb", "mb", "gb", "s", "m", "h"];
 
 const logTable = words({

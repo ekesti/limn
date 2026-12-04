@@ -80,10 +80,10 @@ export default defineLang(
               lang(
                 p.seq(
                   p.look(p.char(cs.identStart)),
-                  p.span(cs.not(" \t\r\n`"), { min: 1 }),
+                  p.span(cs.not(cs.allWs, "`"), { min: 1 }),
                 ),
               ).emit("type"),
-            newline: p.seq(p.span(cs.ws), p.opt("\r"), "\n"),
+            newline: p.seq(p.span(cs.ws), p.newline()),
             maxLead: 16,
             fenceKind: "kwd",
           }),
@@ -131,7 +131,7 @@ export default defineLang(
         p
           .seq(
             "*",
-            p.notLook(p.char(cs.of(" *\t\n"))),
+            p.notLook(p.char(cs.allWs.union("*"))),
             p.span(cs.not("*\n"), { min: 1 }),
             "*",
           )
@@ -141,7 +141,7 @@ export default defineLang(
         p
           .seq(
             "_",
-            p.notLook(p.char(cs.of(" _\t\n"))),
+            p.notLook(p.char(cs.allWs.union("_"))),
             p.span(cs.not("_\n"), { min: 1 }),
             "_",
             p.notLook(p.char(cs.identCont)),

@@ -34,7 +34,7 @@ export const cssStrEsc: SyntaxRule = rule(
       p.choice(
         p.seq(
           p.span(cs.hex, { min: 1, max: 6 }),
-          p.opt(p.choice("\r\n", p.char(cs.of(" \t\r\n\f")))),
+          p.opt(p.choice("\r\n", p.char(cs.allWs.union("\f")))),
         ),
         "\r\n",
         p.char(cs.any),
@@ -100,11 +100,11 @@ export function stylesheetLang(opts: StylesheetLangOpts): SyntaxLang {
         p.choice(
           p.balanced("(", ")", {
             skip: cssEscChar,
-            stop: cs.of("\n\r"),
+            stop: cs.nl,
             body: { emit: "str", trimRight: true },
             closeKind: "punct",
           }),
-          p.span(cs.not(")\n\r"), { min: 1 }).emit("str", { trimRight: true }),
+          p.span(cs.not(cs.nl, ")"), { min: 1 }).emit("str", { trimRight: true }),
         ),
       ),
       { prevNot: cs.hyphenIdent },

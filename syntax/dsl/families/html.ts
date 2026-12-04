@@ -19,7 +19,7 @@ import {
 
 const MARKUP_NAME_START = cs.alpha.union("_");
 const TAG_CONT = cs.identCont.union("-:.");
-const ATTR_STOP = cs.of(" \t\n\r=>/{<");
+const ATTR_STOP = cs.allWs.union("=>/{<");
 
 export interface MarkupExtension {
   readonly root?: readonly SyntaxRule[];
@@ -84,9 +84,8 @@ export function frontmatterRule(lang: string): SyntaxRule {
     p.seq(
       p.atStart(),
       p.lit("---").emit("section"),
-      p.choice(p.atLimit(), p.look(p.char(cs.of("\r\n")))),
-      p.opt("\r"),
-      p.opt("\n"),
+      p.atEol(),
+      p.opt(p.newline()),
       p.until("\n---", { body: { embedLookup: lang } }),
       p.opt(p.seq("\n", p.lit("---").emit("section"))),
     ),
@@ -150,7 +149,7 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
           ? [
               lit(["script", "style"], "kwd", {
                 foldCase: true,
-                nextIn: cs.of(" \t\n\r>"),
+                nextIn: cs.allWs.union(">"),
                 trans: g.to(tagAttrs),
               }),
             ]
@@ -174,12 +173,12 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
           ? [
               lit("script", "kwd", {
                 foldCase: true,
-                nextIn: cs.of(" \t\n\r/>"),
+                nextIn: cs.allWs.union("/>"),
                 trans: g.to(scriptTag),
               }),
               lit("style", "kwd", {
                 foldCase: true,
-                nextIn: cs.of(" \t\n\r/>"),
+                nextIn: cs.allWs.union("/>"),
                 trans: g.to(styleTag),
               }),
             ]
@@ -220,7 +219,7 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
         string('"', { escape: esc.none, multiline: true, trans: g.pop() }),
         string("'", { escape: esc.none, multiline: true, trans: g.pop() }),
         ...(ext?.attrVal ?? []),
-        barewordRule(cs.of(" \t\n>"), { fallback: "str", trans: g.pop() }),
+        barewordRule(cs.allWs.union(">"), { fallback: "str", trans: g.pop() }),
       );
 
       if (embedTags && scriptTag && styleTag) {
@@ -230,7 +229,7 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
               p.lit(">").emit("punct"),
               p.until(closeTag, {
                 fold: true,
-                afterIn: cs.of("> \t\n\r/"),
+                afterIn: cs.allWs.union(">/"),
                 body: { embedLookup: targetLookup },
               }),
             ),
@@ -270,7 +269,7 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
             tagBodyEmbed(closeTag, defaultLang),
             lit(attrNames, "prop", {
               foldCase: true,
-              nextIn: cs.of(" \t\n\r="),
+              nextIn: cs.allWs.union("="),
               trans: g.to(eq),
             }),
             ...attrRules,

@@ -49,7 +49,7 @@ export default defineLang(
       rule(
         p.seq(
           p.seq("\\verb", p.opt("*")).emit("func"),
-          p.inlineDelim({ delim: p.char(cs.not(" \t\r\n*")), emit: "str" }),
+          p.inlineDelim({ delim: p.char(cs.not(cs.allWs, "*")), emit: "str" }),
         ),
       ),
       sigil("\\", { start: cs.alpha, cont: cs.alpha, emit: "func", table: texTable }),

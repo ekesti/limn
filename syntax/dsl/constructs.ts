@@ -140,22 +140,21 @@ export function lineBlockComment(
   close: string,
   opts?: { readonly name?: string; readonly nested?: boolean },
 ): SyntaxRule {
-  const hws = cs.of(" \t\r");
   const mode = g.mode(opts?.name ?? "blockCmnt").defaultKind("cmnt");
   mode.rules(
-    rule(p.seq("\n", p.span(hws), close, p.span(hws), p.atEol()).emit("cmnt"), {
+    rule(p.seq("\n", p.span(cs.ws), close, p.span(cs.ws), p.atEol()).emit("cmnt"), {
       trans: g.pop(),
     }),
     ...(opts?.nested
       ? [
-          rule(p.seq("\n", p.span(hws), open, p.span(hws), p.atEol()).emit("cmnt"), {
+          rule(p.seq("\n", p.span(cs.ws), open, p.span(cs.ws), p.atEol()).emit("cmnt"), {
             trans: g.push(mode),
           }),
         ]
       : []),
     lit("\n", "cmnt"),
   );
-  return rule(p.seq(open, p.span(hws), p.atEol()).emit("cmnt"), {
+  return rule(p.seq(open, p.span(cs.ws), p.atEol()).emit("cmnt"), {
     atLineStart: true,
     trans: g.push(mode),
   });

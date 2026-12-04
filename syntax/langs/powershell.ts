@@ -76,10 +76,10 @@ export default defineLang(
 
     const hereOpen = (ret: ModeRef) =>
       [
-        rule(p.seq('@"', p.span(cs.ws), p.opt("\r"), "\n").emit("str"), {
+        rule(p.seq('@"', p.span(cs.ws), p.newline()).emit("str"), {
           trans: g.push(hereDblStr, { returnTo: ret }),
         }),
-        rule(p.seq("@'", p.span(cs.ws), p.opt("\r"), "\n").emit("str"), {
+        rule(p.seq("@'", p.span(cs.ws), p.newline()).emit("str"), {
           trans: g.push(hereSglStr, { returnTo: ret }),
         }),
       ] as const;
@@ -101,7 +101,7 @@ export default defineLang(
         }),
         lit("$", undefined, { trans: stayTrans }),
         sigilHyphen("-", {
-          prevIn: cs.of(" \t\n\r({|;,="),
+          prevIn: cs.allWs.union("({|;,="),
           emit: "prop",
           table: psOpers,
           trans: stayTrans,

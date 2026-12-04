@@ -30,7 +30,7 @@ export default defineLang(
         afterFence:
           ch === "`" ? p.notLook(p.seq(p.span(cs.not("\n`")), "`")) : undefined,
         info: (lang) =>
-          p.seq(p.span(cs.ws), lang(p.span(cs.not(" \t,\r\n{"))), p.span(cs.not("\n"))),
+          p.seq(p.span(cs.ws), lang(p.span(cs.not(cs.allWs, ",{"))), p.span(cs.not("\n"))),
         infoKind: "type",
         maxLead: 3,
         fenceKind: "kwd",
@@ -45,13 +45,11 @@ export default defineLang(
           p.seq(
             p.atStart(),
             p.lit("---").emit("section"),
-            p.choice(p.atLimit(), p.look(p.char(cs.of("\r\n")))),
-            p.opt("\r"),
-            "\n",
+            p.newline(),
             p.until("\n---", { body: { embedLookup: "yaml" } }),
             "\n",
             p.lit("---").emit("section"),
-            p.choice(p.atLimit(), p.look(p.char(cs.of("\r\n")))),
+            p.atEol(),
           ),
           { atLineStart: true },
         ),
@@ -109,7 +107,7 @@ export default defineLang(
             p.seq("[", p.span(cs.not("]\n"), { min: 1 }), "]").emit("func"),
             p.lit(":").emit("punct"),
             p.span(cs.ws, { min: 1 }),
-            p.span(cs.not(" \t\r\n"), { min: 1 }).emit("str"),
+            p.span(cs.nonSpace, { min: 1 }).emit("str"),
           ),
           { trans: g.to(inline) },
         ),
@@ -129,7 +127,7 @@ export default defineLang(
       const body =
         n === 1
           ? p.seq(
-              p.notLook(p.char(cs.of(` ${ch}\t\n`))),
+              p.notLook(p.char(cs.allWs.union(ch))),
               p.span(cs.not(ch + "\n"), { min: 1 }),
               delim,
             )
@@ -141,7 +139,7 @@ export default defineLang(
                 delim,
               )
             : p.seq(
-                p.notLook(p.char(cs.of(` ${ch}\t\n`))),
+                p.notLook(p.char(cs.allWs.union(ch))),
                 p.repeat(p.choice(...innerParts), 1),
                 delim,
               );
@@ -149,7 +147,7 @@ export default defineLang(
       const match = opts.stream
         ? p.seq(
             delim,
-            p.choice(closed, p.seq(p.char(cs.not(` \t\n${ch}`)), p.span(cs.not("\n")))),
+            p.choice(closed, p.seq(p.char(cs.not(cs.allWs, ch)), p.span(cs.not("\n")))),
           )
         : p.seq(delim, closed);
       return rule(match.emit(kind), opts.prevNotWord ? { prevNot: cs.identCont } : undefined);

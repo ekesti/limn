@@ -25,7 +25,7 @@ export default codeLang({
       p
         .seq(
           "$",
-          p.choice(p.seq("\\", p.anyUtf8()), p.char(cs.not(" \t\r\n"))),
+          p.choice(p.seq("\\", p.anyUtf8()), p.char(cs.nonSpace)),
         )
         .emit("str"),
     ),

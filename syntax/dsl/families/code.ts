@@ -215,13 +215,13 @@ function genericCallPat(kind: "<>" | "[]", comments: CodeLangInput["comments"]) 
   if (kind === "<>") callSkip = callSkip.pat("->");
   const open = kind === "<>" ? "<" : "[";
   const close = kind === "<>" ? ">" : "]";
-  const rejectNext = kind === "<>" ? " \t\r\n=" : " \t\r\n]";
+  const rejectNext = cs.allWs.union(kind === "<>" ? "=" : "]");
   return p.limit(
     128,
     p.seq(
       ...(kind === "<>" ? [p.opt("::")] : []),
       open,
-      p.notLook(p.char(cs.of(rejectNext))),
+      p.notLook(p.char(rejectNext)),
       p.balanced(open, close, {
         skip: callSkip,
         requireClose: true,

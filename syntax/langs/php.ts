@@ -37,7 +37,7 @@ export default codeLang({
     });
 
     const phpDoc = heredoc("<<<")
-      .restOfLine(p.span(cs.of(" \t\r")))
+      .restOfLine(p.span(cs.ws))
       .strip("ws")
       .allowTrail();
 

@@ -22,7 +22,7 @@ export default codeLang({
         .seq(
           "<",
           p.notLook(p.char(cs.digit)),
-          p.span(cs.not(" \t\r\n<>\"{}|^`\\"), { min: 1 }),
+          p.span(cs.not(cs.allWs, "<>\"{}|^`\\"), { min: 1 }),
           ">",
         )
         .emit("str"),

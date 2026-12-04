@@ -11,7 +11,7 @@ export default codeLang({
     rule(p.seq(p.choice("./", "../"), p.span(NIX_PATH_CONT)).emit("str")),
     rule(
       p.seq("/", p.notLook(p.char(cs.of("*/"))), p.span(NIX_PATH_CONT, { min: 1 })).emit("str"),
-      { prevIn: cs.of(" \t\n=[(") },
+      { prevIn: cs.allWs.union("=[(") },
     ),
   ],
   words: {

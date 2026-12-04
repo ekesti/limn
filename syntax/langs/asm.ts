@@ -65,7 +65,7 @@ export default defineLang(
     const shared = [
       lineComment([";", "//"]),
       blockComment("/*", "*/"),
-      lineComment("#", { prevIn: cs.of(" \t\n") }),
+      lineComment("#", { prevIn: cs.allWs }),
       lit("#", "oper"),
       string('"', { escape: esc.backslash("hex2", "oct3"), trans: g.to(operand) }),
       string("'", { escape: esc.backslash("hex2", "oct3"), trans: g.to(operand) }),

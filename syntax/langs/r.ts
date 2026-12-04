@@ -32,7 +32,7 @@ export default codeLang({
     // Backtick-quoted non-syntactic identifiers (`a b`, `if`)
     string("`", { escape: esc.skip, emit: "plain" }),
     // Infix operators (%in%, %>%, %*%, %%, %/%)
-    rule(p.seq("%", p.span(cs.not("% \t\r\n")), "%").emit("oper")),
+    rule(p.seq("%", p.span(cs.not(cs.allWs, "%")), "%").emit("oper")),
   ],
   words: {
     keywords:

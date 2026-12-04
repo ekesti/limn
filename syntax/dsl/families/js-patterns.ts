@@ -125,7 +125,7 @@ const tsGenericCallPat: Pattern = p.limit(
   p.seq(
     p.opt("?."),
     "<",
-    p.notLook(p.char(cs.of(" \t\r\n="))),
+    p.notLook(p.char(cs.allWs.union("="))),
     p.balanced("<", ">", {
       skip: tsAngleSkip,
       requireClose: true,

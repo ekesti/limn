@@ -33,10 +33,10 @@ export default defineLang(
     firstLine.onNewline(g.to(headers)).rules(
       rule(
         p.seq(
-          p.span(cs.not(" \n\r"), { min: 1 }).emit("kwd"),
+          p.span(cs.not(cs.nl, " "), { min: 1 }).emit("kwd"),
           " ",
-          p.span(cs.not(" \n\r"), { min: 1 }).emit("str"),
-          p.opt(p.seq(" ", p.span(cs.not("\n\r"), { min: 1 }).emit("const"))),
+          p.span(cs.not(cs.nl, " "), { min: 1 }).emit("str"),
+          p.opt(p.seq(" ", p.span(cs.not(cs.nl), { min: 1 }).emit("const"))),
           p.span(cs.not("\n")),
         ),
         { atLineStart: true },
@@ -47,12 +47,11 @@ export default defineLang(
       lit("\r", "plain"),
       rule(
         p.seq(
-          p.span(cs.not(":\n\r"), { min: 1 }).emit("prop"),
+          p.span(cs.not(cs.nl, ":"), { min: 1 }).emit("prop"),
           p.lit(":").emit("oper"),
           p.span(cs.ws),
-          p.span(cs.not("\n\r")).emit("str"),
-          p.opt("\r"),
-          "\n",
+          p.span(cs.not(cs.nl)).emit("str"),
+          p.newline(),
         ),
         { atLineStart: true },
       ),

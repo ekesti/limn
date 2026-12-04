@@ -280,6 +280,8 @@ export const p = {
   anyUtf8: (): Pattern => new Pattern({ k: "anyUtf8" }),
   atLimit: (): Pattern => new Pattern({ k: "assert", kind: 0 }),
   atEol: (): Pattern => new Pattern({ k: "assert", kind: 1 }),
+  /** Matches a line break (`\r\n` or `\n`). */
+  newline: (): Pattern => p.seq(p.opt("\r"), "\n"),
   atStart: (): Pattern => new Pattern({ k: "assert", kind: 2 }),
   spaceOrEof: (): Pattern => new Pattern({ k: "assert", kind: 3 }),
   stdNum: (): Pattern => new Pattern({ k: "stdNum" }),

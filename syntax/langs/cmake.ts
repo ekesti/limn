@@ -20,7 +20,7 @@ const cmakeConsts = words({
   const:
     "ON OFF TRUE FALSE YES NO NOTFOUND PUBLIC PRIVATE INTERFACE STATIC SHARED MODULE OBJECT IMPORTED REQUIRED QUIET CONFIG",
 });
-const CMAKE_STOP = cs.of(" \t\r\n(){}[];#\"$");
+const CMAKE_STOP = cs.allWs.union("(){}[];#\"$");
 
 export default defineLang(
   {

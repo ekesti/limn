@@ -5,13 +5,13 @@ const dockerCmds = words({
   kwd: "add arg cmd copy entrypoint env expose from healthcheck label maintainer onbuild run shell stopsignal user volume workdir",
 });
 
-const contNL = p.seq("\\", p.opt("\r"), "\n");
+const contNL = p.seq("\\", p.newline());
 const restOfContLine = p.seq(
   p.notLook(p.char(cs.ws)),
   p.repeat(p.choice(contNL, p.span(cs.not("\\\n"), { min: 1 }), "\\"), 1),
 );
-const dockerFlagRule = rule(p.seq("--", p.span(cs.not(" \t\n\r\\"))).embed("bash-args"));
-const dockerDelimWord = p.span(cs.not(" \t\n\r'\"\\;|&<>()"), { min: 1, max: 32 });
+const dockerFlagRule = rule(p.seq("--", p.span(cs.not(cs.allWs, "\\"))).embed("bash-args"));
+const dockerDelimWord = p.span(cs.not(cs.allWs, "'\"\\;|&<>()"), { min: 1, max: 32 });
 
 export default defineLang(
   {
@@ -132,7 +132,7 @@ export default defineLang(
       .onNewline(g.to(root))
       .onDefault(g.toReconsume(fromAfterStage))
       .rules(
-        rule(p.span(cs.not(" \t#\n\r"), { min: 1 }).emit("type"), {
+        rule(p.span(cs.not(cs.allWs, "#"), { min: 1 }).emit("type"), {
           trans: g.to(fromAfterStage),
         }),
       );

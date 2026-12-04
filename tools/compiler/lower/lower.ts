@@ -485,6 +485,7 @@ function lowerPatternNode(
         (ast.strip === "space" ? 1 : ast.strip === "tab" ? 2 : ast.strip === "ws" ? 3 : 0) |
         (ast.allowTrail ? 4 : 0);
       items.push(
+        { p: "opt", item: { p: "lit", s: "\r" } },
         { p: "lit", s: "\n" },
         { p: "mark", slot: bodyStart },
         {

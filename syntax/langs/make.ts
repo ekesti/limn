@@ -44,16 +44,16 @@ export default defineLang(
         }),
         rule(
           p.seq(
-            p.notLook(p.char(cs.of(" \t#"))),
-            p.span(cs.not("\n\r:=+?!"), { min: 1 }).emit("var", { trimRight: true }),
+            p.notLook(p.char(cs.ws.union("#"))),
+            p.span(cs.not(cs.nl, ":=+?!"), { min: 1 }).emit("var", { trimRight: true }),
             p.choice("::=", ":=", "+=", "?=", "!=", "=").emit("oper"),
           ),
           { trans: g.to(rest) },
         ),
         rule(
           p.seq(
-            p.notLook(p.char(cs.of(" \t#"))),
-            p.span(cs.not("\n\r:="), { min: 1 }).emit("section"),
+            p.notLook(p.char(cs.ws.union("#"))),
+            p.span(cs.not(cs.nl, ":="), { min: 1 }).emit("section"),
             p.lit(":").emit("punct"),
             p.notLook("="),
           ),

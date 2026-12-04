@@ -15,7 +15,7 @@ export default codeLang({
       p
         .delimited({
           open: p.choice('u8R"', 'uR"', 'UR"', 'LR"', 'R"'),
-          capture: p.span(cs.not(" \t\n\r\\()"), { max: 16 }),
+          capture: p.span(cs.not(cs.allWs, "\\()"), { max: 16 }),
           openAfter: "(",
           closePre: ")",
           closePost: '"',

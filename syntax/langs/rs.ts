@@ -53,7 +53,7 @@ export default codeLang({
     checks: [
       {
         when: "onFallback",
-        match: p.seq("!", p.choice(p.atLimit(), p.look(p.char(cs.of("([{ \t\r\n"))))),
+        match: p.seq("!", p.choice(p.atLimit(), p.look(p.char(cs.allWs.union("([{"))))),
         emit: "func",
         consume: true,
       },

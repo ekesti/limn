@@ -115,7 +115,7 @@ export default defineLang(
           p.seq(
             wordRun.classify(batOnOff, "plain"),
             p.look(
-              p.seq(p.span(cs.ws), p.choice(p.atLimit(), p.char(cs.of("\n\r&|")))),
+              p.seq(p.span(cs.ws), p.choice(p.atLimit(), p.char(cs.nl.union("&|")))),
             ),
           ),
           wordRun,

@@ -67,11 +67,11 @@ export default defineLang(
               p
                 .repeat(
                   p.choice(
-                    p.span(cs.not(" \t\n\r"), { min: 1 }),
+                    p.span(cs.nonSpace, { min: 1 }),
                     p.seq(
                       p.notLook(
                         p.choice(
-                          p.char(cs.of("\n\r")),
+                          p.char(cs.nl),
                           p.seq(p.char(cs.ws), p.char(cs.of("#;"))),
                         ),
                       ),

@@ -29,7 +29,7 @@ const BASH_KEYWORDS =
   "break case continue coproc declare do done elif else esac exit export fi for function if in local readonly return select set then time typeset unset until while";
 const BASH_FUNC_LIST = ["builtin", "command", "doas", "env", "exec", "nohup", "sudo"];
 const BASH_CONSTS = "true false";
-const BASH_META_SPACE = cs.of(" \t\n\r;|&<>(){}\"'#=");
+const BASH_META_SPACE = cs.allWs.union(";|&<>(){}\"'#=");
 const BASH_FLAG_START = cs.alpha.union("_-");
 const BASH_CMD_INTRO = [
   "if",
@@ -154,7 +154,7 @@ function buildBashSpec(opts: {
 
       const bashHeredocRules: SyntaxRule[] = [];
       if (heredocStr) {
-        const bashDelimWord = p.span(cs.not(" \t\n\r'\"\\;|&<>()"), { min: 1, max: 32 });
+        const bashDelimWord = p.span(cs.not(cs.allWs, "'\"\\;|&<>()"), { min: 1, max: 32 });
         const bashDoc = heredoc().restOfLine(p.span(cs.not("\n")).embedMode(arg));
         const bashQuotedDoc = bashDoc.delim((cap) =>
           p.choice(
@@ -196,7 +196,7 @@ function buildBashSpec(opts: {
           lit(["\\\r\n", "\\\n"], "plain", {
             trans: isAssign ? g.to(cmd) : undefined,
           }),
-          lineComment("#", { prevIn: cs.of(" \t\n;") }),
+          lineComment("#", { prevIn: cs.allWs.union(";") }),
           string("'", { multiline: true, escape: esc.none, trans: toArg }),
           lit('"', "str", { trans: g.push(dstr, { returnTo: isCmd ? arg : m }) }),
           string("'", {
@@ -269,9 +269,9 @@ function buildBashSpec(opts: {
                 .emit("num"),
               p.notLook(p.char(cs.identCont.union("./-:"))),
             ),
-            { prevIn: cs.of(" \t=(&"), trans: toArg },
+            { prevIn: cs.ws.union("=(&"), trans: toArg },
           ),
-          ident({ start: cs.digit, cont: cs.digit.union("."), prevIn: cs.of(" \t=(&") }),
+          ident({ start: cs.digit, cont: cs.digit.union("."), prevIn: cs.ws.union("=(&") }),
         );
 
         const bashVarAssignLook = p.choice(
@@ -327,7 +327,7 @@ function buildBashSpec(opts: {
                   p.choice(p.atLimit(), p.look(p.char(BASH_META_SPACE))),
                 )
                 .emit("const"),
-              { prevIn: cs.of(" \t=") },
+              { prevIn: cs.ws.union("=") },
             ),
             ident({ cont: cs.hyphenIdent }),
           );

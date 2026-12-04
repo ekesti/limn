@@ -19,11 +19,11 @@ const yamlConsts = words({
 });
 
 const yamlColonAhead = p.look(
-  p.seq(":", p.choice(p.atLimit(), p.char(cs.of(" \t\r\n,}]")))),
+  p.seq(":", p.choice(p.atLimit(), p.char(cs.allWs.union(",}]")))),
 );
 
 const yamlQuotedColonAhead = p.look(
-  p.seq(p.span(cs.ws), ":", p.choice(p.atLimit(), p.char(cs.of(" \t\r\n,}]")))),
+  p.seq(p.span(cs.ws), ":", p.choice(p.atLimit(), p.char(cs.allWs.union(",}]")))),
 );
 
 const yamlQuoted = [
@@ -70,11 +70,11 @@ const yamlKeyRule = (notFirst: CharSet, stopExtra: string, tr?: Trans) =>
       p
         .repeat(
           p.choice(
-            p.span(cs.not(" \t:\n\r" + stopExtra), { min: 1 }),
+            p.span(cs.not(cs.allWs, ":", stopExtra), { min: 1 }),
             p.seq(
               p.notLook(
                 p.choice(
-                  p.char(cs.of("\n\r" + stopExtra)),
+                  p.char(cs.nl.union(stopExtra)),
                   yamlColonAhead,
                   p.seq(p.char(cs.ws), "#"),
                 ),
@@ -110,18 +110,18 @@ const yamlValRule = (notFirst: CharSet, stopExtra: string) =>
             p.seq(p.span(cs.ws, { min: 1 }), p.look("#")),
             p.seq(
               p.span(cs.ws),
-              p.look(p.choice(p.atLimit(), p.char(cs.of("\n\r" + stopExtra)))),
+              p.look(p.choice(p.atLimit(), p.char(cs.nl.union(stopExtra)))),
             ),
           ),
         ),
         p
           .repeat(
             p.choice(
-              p.span(cs.not(" \t\n\r" + stopExtra), { min: 1 }),
+              p.span(cs.not(cs.allWs, stopExtra), { min: 1 }),
               p.seq(
                 p.notLook(
                   p.choice(
-                    p.char(cs.of("\n\r" + stopExtra)),
+                    p.char(cs.nl.union(stopExtra)),
                     p.seq(p.char(cs.ws), "#"),
                   ),
                 ),
@@ -148,8 +148,8 @@ export default defineLang(
     const val = g.mode("val");
     const flow = g.mode("flow");
 
-    const flowStop = cs.of(" \t\n\r,]}");
-    const keyNotFirst = cs.of(" \t\n\r\"'[{");
+    const flowStop = cs.allWs.union(",]}");
+    const keyNotFirst = cs.allWs.union("\"'[{");
 
     lineStart
       .skipSpaces()
@@ -180,7 +180,7 @@ export default defineLang(
       .skipSpaces()
       .onNewline(g.reset(lineStart))
       .rules(
-        lineComment("#", { prevIn: cs.of(" \t\n:") }),
+        lineComment("#", { prevIn: cs.allWs.union(":") }),
         ...yamlQuoted,
         sigil("&", { stop: flowStop, emit: "var" }),
         sigil("*", { stop: flowStop, emit: "var" }),
@@ -209,15 +209,14 @@ export default defineLang(
                   .emit("oper"),
                 p.span(cs.ws),
                 p.opt(p.seq("#", p.span(cs.not("\n"))).emit("cmnt")),
-                p.opt("\r"),
-                "\n",
+                p.newline(),
               ),
             prefixByte: "-",
             emit: "str",
           }),
-          { prevIn: cs.of(" \t\n:"), trans: g.to(lineStart) },
+          { prevIn: cs.allWs.union(":"), trans: g.to(lineStart) },
         ),
-        lit(["|", ">"], "oper", { prevIn: cs.of(" \t\n:") }),
+        lit(["|", ">"], "oper", { prevIn: cs.allWs.union(":") }),
         yamlValRule(cs.allWs, ""),
       );
 
@@ -229,7 +228,7 @@ export default defineLang(
           requireSpaceAfter: true,
           trans: g.reset(val),
         }),
-        lineComment("#", { prevIn: cs.of(" \t\n:[,{") }),
+        lineComment("#", { prevIn: cs.allWs.union(":[,{") }),
         ...yamlQuoted,
         sigil("&", { stop: flowStop, emit: "var" }),
         sigil("*", { stop: flowStop, emit: "var" }),

@@ -56,8 +56,9 @@ const CS_ALPHA = CS_UPPER.union(CS_LOWER);
 const CS_DIGIT = new CharSet(rangeMaskFromPredicate((b) => b >= 48 && b <= 57));
 const CS_HEX = CS_DIGIT.union("abcdefABCDEF");
 const CS_ALNUM = CS_ALPHA.union(CS_DIGIT);
+const CS_NL = new CharSet(rangeMaskFromBytes("\r\n"));
 const CS_WS = new CharSet(rangeMaskFromBytes(" \t"));
-const CS_ALL_WS = new CharSet(rangeMaskFromBytes(" \t\r\n"));
+const CS_ALL_WS = CS_WS.union(CS_NL);
 const CS_NON_SPACE = CS_ALL_WS.invert();
 const CS_IDENT_START = CS_ALPHA.union("_", CS_NON_ASCII);
 const CS_IDENT_CONT = CS_ALNUM.union("_", CS_NON_ASCII);
@@ -83,6 +84,7 @@ export const cs = {
   digit: CS_DIGIT,
   hex: CS_HEX,
   alnum: CS_ALNUM,
+  nl: CS_NL,
   ws: CS_WS,
   allWs: CS_ALL_WS,
   nonSpace: CS_NON_SPACE,
@@ -95,9 +97,9 @@ export const cs = {
     return new CharSet(rangeMaskFromBytes(bytes));
   },
 
-  /** Creates a character set containing all bytes NOT in `bytes`. */
-  not(bytes: string): CharSet {
-    return new CharSet(invertRangeMask(rangeMaskFromBytes(bytes)));
+  /** Creates a character set containing all bytes NOT in any of `parts`. */
+  not(...parts: readonly CharSetInput[]): CharSet {
+    return CS_EMPTY.union(...parts).invert();
   },
 
   /** Creates a character set containing all bytes in inclusive range `[lo, hi]`. */

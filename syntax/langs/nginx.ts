@@ -15,7 +15,7 @@ const nginxDirs = words({
   kwd: "access_log add_header alias auth_basic autoindex client_max_body_size default_type deny error_log error_page events expires fastcgi_pass fastcgi_param gzip gzip_types http if include index keepalive_timeout limit_req limit_req_zone listen location log_format map pid proxy_buffering proxy_cache proxy_http_version proxy_pass proxy_read_timeout proxy_redirect proxy_set_header return rewrite root sendfile server server_name set ssl_certificate ssl_certificate_key ssl_ciphers ssl_protocols tcp_nodelay tcp_nopush try_files types upstream user worker_connections worker_processes",
 });
 const nginxConsts = words({ const: "on off permanent redirect last break" });
-const NGINX_STOP = cs.of(" \t\r\n;{}()\"'$#");
+const NGINX_STOP = cs.allWs.union(";{}()\"'$#");
 
 export default defineLang(
   {

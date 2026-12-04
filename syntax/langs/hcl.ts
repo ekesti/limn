@@ -18,7 +18,7 @@ export default codeLang({
     const hclDoc = heredoc()
       .noSpace()
       .delim((cap) => cap(p.seq(p.char(cs.identStart), p.span(cs.identCont, { max: 31 }))))
-      .restOfLine(p.span(cs.of(" \t\r")))
+      .restOfLine(p.span(cs.ws))
       .bodyMode(heredocStr);
 
     return [

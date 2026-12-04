@@ -102,7 +102,7 @@ export default regexCodeLang({
                 p.choice(
                   p.seq(p.look("\\"), p.escape(rbEscapes).emit("esc")),
                   p.seq(p.char(cs.identCont), p.notLook(p.char(cs.identCont))).emit("str"),
-                  p.seq(p.notLook(p.char(cs.identCont.union(" \t\r\n"))), p.anyUtf8()).emit("str"),
+                  p.seq(p.notLook(p.char(cs.identCont.union(cs.allWs))), p.anyUtf8()).emit("str"),
                 ),
               ),
               { trans: toVal },
