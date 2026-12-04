@@ -1,0 +1,26 @@
+| function swap(values: number[]): void {
+  ^^^^^^^^ kwd
+           ^^^^ func
+               ^ punct
+                      ^ punct
+                        ^^^^^^ type
+                              ^^^^ punct
+                                   ^^^^ type
+                                        ^ punct
+|   let [first]: number[] = values;
+    ^^^ kwd
+        ^ punct
+              ^^ punct
+                 ^^^^^^ type
+                       ^^ punct
+                          ^ oper
+                                  ^ punct
+|   const
+    ^^^^^ kwd
+|     [second] = values;
+      ^ punct
+             ^ punct
+               ^ oper
+                       ^ punct
+| }
+  ^ punct

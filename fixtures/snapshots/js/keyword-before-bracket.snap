@@ -1,0 +1,48 @@
+| function swap(values) {
+  ^^^^^^^^ kwd
+           ^^^^ func
+               ^ punct
+                      ^ punct
+                        ^ punct
+|   const [first] = values;
+    ^^^^^ kwd
+          ^ punct
+                ^ punct
+                  ^ oper
+                          ^ punct
+|   let [second] = values;
+    ^^^ kwd
+        ^ punct
+               ^ punct
+                 ^ oper
+                         ^ punct
+|   var [third] = values;
+    ^^^ kwd
+        ^ punct
+              ^ punct
+                ^ oper
+                        ^ punct
+|   const /* fourth */ [fourth] = values;
+    ^^^^^ kwd
+          ^^^^^^^^^^^^ cmnt
+                       ^ punct
+                              ^ punct
+                                ^ oper
+                                        ^ punct
+| }
+  ^ punct
+|
+| const keys = { const: 1, let: [2], var: 3 };
+  ^^^^^ kwd
+             ^ oper
+               ^ punct
+                      ^ punct
+                        ^ num
+                         ^ punct
+                              ^ punct
+                                ^ punct
+                                 ^ num
+                                  ^^ punct
+                                        ^ punct
+                                          ^ num
+                                            ^^ punct
