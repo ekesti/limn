@@ -33,7 +33,29 @@ pub const Color = struct {
     }
 };
 
+pub const FontStyle = packed struct(u8) {
+    bold: bool = false,
+    italic: bool = false,
+    underline: bool = false,
+    _pad: u5 = 0,
+
+    pub const none: FontStyle = .{};
+
+    pub fn isEmpty(self: FontStyle) bool {
+        return !self.bold and !self.italic and !self.underline;
+    }
+
+    pub fn fromBits(bits: u8) FontStyle {
+        return .{
+            .bold = (bits & 1) != 0,
+            .italic = (bits & 2) != 0,
+            .underline = (bits & 4) != 0,
+        };
+    }
+};
+
 pub const Palette = [token.kind_count]Color;
+pub const StylePalette = [token.kind_count]FontStyle;
 
 pub const Theme = struct {
     name: []const u8,
@@ -42,6 +64,23 @@ pub const Theme = struct {
     fg: Color,
     numbers: Color,
     tokens: Palette,
+    styles: StylePalette = @splat(FontStyle.none),
+
+    pub fn withToken(self: Theme, kind: token.TokenKind, hex: []const u8) Theme {
+        var copy = self;
+        if (kind != .plain) {
+            copy.tokens[kind.index()] = Color.init(hex);
+        }
+        return copy;
+    }
+
+    pub fn withStyle(self: Theme, kind: token.TokenKind, style: FontStyle) Theme {
+        var copy = self;
+        if (kind != .plain) {
+            copy.styles[kind.index()] = style;
+        }
+        return copy;
+    }
 };
 
 fn parseHexNibble(c: u8) ?u8 {

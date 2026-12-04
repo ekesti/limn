@@ -10,8 +10,12 @@ import {
   escapeRustStr,
   type GeneratedFile,
   HEADER,
+  resolveThemeStyles,
   screamingSnake,
   snakeCase,
+  STYLE_BOLD,
+  STYLE_ITALIC,
+  STYLE_UNDERLINE,
 } from "./common.ts";
 
 function rustCfgAttr(groups: readonly LangGroup[]): string {
@@ -20,11 +24,22 @@ function rustCfgAttr(groups: readonly LangGroup[]): string {
   return `#[cfg(any(${inner}))]`;
 }
 
+function rustStyleExpr(bits: number): string {
+  if (bits === 0) return "FontStyle::NONE";
+  const parts: string[] = [];
+  if (bits & STYLE_BOLD) parts.push("FontStyle::BOLD");
+  if (bits & STYLE_ITALIC) parts.push("FontStyle::ITALIC");
+  if (bits & STYLE_UNDERLINE) parts.push("FontStyle::UNDERLINE");
+  return parts.reduce((acc, p) => (acc ? `${acc}.union(${p})` : p), "");
+}
+
 function renderRustThemes(themes: readonly ThemeSpec[]): string {
   const lines: string[] = [
     HEADER,
     "",
-    "use crate::theme::{Color, ColorScheme, Theme};",
+    "use std::borrow::Cow;",
+    "",
+    "use crate::theme::{Color, ColorScheme, FontStyle, Theme};",
   ];
 
   for (const th of themes) {
@@ -34,8 +49,8 @@ function renderRustThemes(themes: readonly ThemeSpec[]): string {
     lines.push(
       "",
       `/// ${th.doc}`,
-      `pub const ${id}: Theme = Theme {`,
-      `    name: ${JSON.stringify(th.name)},`,
+      `pub static ${id}: Theme = Theme {`,
+      `    name: Cow::Borrowed(${JSON.stringify(th.name)}),`,
       `    scheme: ${schemeVariant},`,
       `    bg: Color::new(${JSON.stringify(th.bg)}),`,
       `    fg: Color::new(${JSON.stringify(th.fg)}),`,
@@ -45,6 +60,11 @@ function renderRustThemes(themes: readonly ThemeSpec[]): string {
     );
     for (const key of TOKEN_KEYS) {
       lines.push(`        Color::new(${JSON.stringify(th.tokens[key])}),`);
+    }
+    const styles = resolveThemeStyles(th);
+    lines.push("    ],", "    styles: [");
+    for (const bits of styles) {
+      lines.push(`        ${rustStyleExpr(bits)},`);
     }
     lines.push("    ],", "};");
   }

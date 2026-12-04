@@ -60,7 +60,6 @@ interface RenderFixture {
   classPrefix?: string;
   wrapper?: HtmlWrapper;
   lineNumbers?: boolean;
-  italicComments?: boolean;
   want: string;
 }
 
@@ -225,7 +224,6 @@ function buildRequestBatch(
         w.str(lang);
         w.str(src);
         w.str(theme);
-        w.u8(rc.italicComments ? 1 : 0);
         break;
       case "css":
         w.u8(OP_RENDER_CSS);
@@ -323,7 +321,6 @@ function verifyJs(
       case "ansi":
         got = new AnsiRenderer({
           theme: th,
-          italicComments: rc.italicComments ?? false,
         }).highlight(reg, src, lang);
         break;
       case "css":

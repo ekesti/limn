@@ -18,9 +18,11 @@ import {
 } from "../src/index.js";
 import { detect, detectIn } from "../src/detect.js";
 import { all, c, go, js } from "../src/lang.js";
-import { AnsiRenderer } from "../src/render/index.js";
+import { AnsiRenderer, cssVarRules, HtmlRenderer } from "../src/render/index.js";
 import {
   byName,
+  defineTheme,
+  extendTheme,
   NAMES,
   names,
   tokyoNight,
@@ -299,7 +301,7 @@ describe("core runtime", () => {
     }
 
     expect(full.tokenize(mdSrc, "md")).toEqual(expected);
-    const ansi = new AnsiRenderer({ theme: tokyoNight, italicComments: true });
+    const ansi = new AnsiRenderer({ theme: tokyoNight });
     expect(ansi.highlight(full, mdSrc, "md")).toBe(ansi.render(mdSrc, expected));
   });
 
@@ -357,6 +359,61 @@ describe("core runtime", () => {
     expect(byName("undefined-theme")).toBe(undefinedTheme);
     expect(byName("")).toBeUndefined();
     expect(byName("nonexistent")).toBeUndefined();
+
+    const custom = defineTheme({
+      name: "custom",
+      scheme: "dark",
+      bg: "#101010",
+      fg: "#f0f0f0",
+      tokens: {
+        kwd: { color: "#ff00aa", bold: true, underline: true },
+        cmnt: "#888888",
+      },
+    });
+    expect(custom.tokens[TokenKind.Plain]).toBe("");
+    expect(custom.tokens[TokenKind.Keyword]).toBe("#ff00aa");
+    expect(custom.tokens[TokenKind.Comment]).toBe("#888888");
+    expect(custom.tokens[TokenKind.String]).toBe("");
+
+    const derived = extendTheme(tokyoNight, {
+      name: "tokyo-custom",
+      tokens: {
+        kwd: "#123456",
+        cmnt: { italic: false },
+      },
+    });
+    expect(derived.name).toBe("tokyo-custom");
+    expect(derived.bg).toBe(tokyoNight.bg);
+    expect(derived.tokens[TokenKind.Keyword]).toBe("#123456");
+    expect(derived.tokens[TokenKind.String]).toBe(tokyoNight.tokens[TokenKind.String]);
+    expect(derived.styles).toBeUndefined();
+
+    const reg = new Registry([js()]);
+    const customHtml = new HtmlRenderer({ theme: custom }).highlight(
+      reg,
+      "const x = 1 // hi",
+      "js",
+    );
+    expect(customHtml).toContain(
+      'style="color:#ff00aa;font-weight:bold;text-decoration:underline"',
+    );
+    expect(customHtml).toContain('style="color:#888888"');
+    expect(customHtml).not.toContain("font-style:italic");
+
+    const customAnsi = new AnsiRenderer({ theme: custom }).highlight(
+      reg,
+      "const x = 1 // hi",
+      "js",
+    );
+    expect(customAnsi).toContain("\x1b[1;4;38;2;255;0;170mconst\x1b[0m");
+    expect(customAnsi).toContain("\x1b[38;2;136;136;136m// hi\x1b[0m");
+
+    const rules = cssVarRules();
+    expect(rules).toContain(".limn { background: var(--limn-bg); color: var(--limn-fg); }");
+    expect(rules).toContain(".limn-numbers { color: var(--limn-numbers); }");
+    expect(rules).toContain(".limn-kwd { color: var(--limn-kwd); }");
+    expect(rules).toContain(".limn-cmnt { color: var(--limn-cmnt); font-style: italic; }");
+    expect(cssVarRules("sh")).toContain(".sh-err { color: var(--sh-err); }");
   });
 
   test("scanFrom checkpoint parity across all fixtures", () => {

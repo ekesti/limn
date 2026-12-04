@@ -257,19 +257,38 @@ func buildOpenTags(dst *[limn.KindCount]string, prefix string, classes bool, th 
 			continue
 		}
 		var col string
+		var style theme.Style
 		if th != nil {
 			col = th.Tokens[k]
+			style = th.Styles[k]
 		}
-		if col == "" && k != limn.Comment {
+		if col == "" && style == 0 {
 			continue
 		}
-		if col != "" && k == limn.Comment {
-			dst[k] = `<span style="color:` + col + `;font-style:italic">`
-		} else if col != "" {
-			dst[k] = `<span style="color:` + col + `">`
-		} else {
-			dst[k] = `<span style="font-style:italic">`
+		var b strings.Builder
+		b.WriteString(`<span style="`)
+		first := true
+		add := func(decl string) {
+			if !first {
+				b.WriteByte(';')
+			}
+			b.WriteString(decl)
+			first = false
 		}
+		if col != "" {
+			add("color:" + col)
+		}
+		if style&theme.StyleBold != 0 {
+			add("font-weight:bold")
+		}
+		if style&theme.StyleItalic != 0 {
+			add("font-style:italic")
+		}
+		if style&theme.StyleUnderline != 0 {
+			add("text-decoration:underline")
+		}
+		b.WriteString(`">`)
+		dst[k] = b.String()
 	}
 }
 
@@ -356,7 +375,8 @@ func CSS(th *theme.Theme, prefix string) string {
 
 	for k := limn.TokenKind(1); k < limn.TokenKind(limn.KindCount); k++ {
 		col := th.Tokens[k]
-		if col == "" && k != limn.Comment {
+		style := th.Styles[k]
+		if col == "" && style == 0 {
 			continue
 		}
 		b.WriteByte('.')
@@ -369,8 +389,14 @@ func CSS(th *theme.Theme, prefix string) string {
 			b.WriteString(col)
 			b.WriteByte(';')
 		}
-		if k == limn.Comment {
+		if style&theme.StyleBold != 0 {
+			b.WriteString(" font-weight: bold;")
+		}
+		if style&theme.StyleItalic != 0 {
 			b.WriteString(" font-style: italic;")
+		}
+		if style&theme.StyleUnderline != 0 {
+			b.WriteString(" text-decoration: underline;")
 		}
 		b.WriteString(" }\n")
 	}
@@ -424,6 +450,45 @@ func CSSVars(th *theme.Theme, prefix string) string {
 		b.WriteString(": ")
 		b.WriteString(col)
 		b.WriteString(";\n")
+	}
+	return b.String()
+}
+
+// CSSVarRules generates stylesheet rules referencing --<prefix>-* CSS custom
+// properties emitted by CSSVars, matching HTML rendered with Classes: true.
+// If prefix is empty, it defaults to "limn".
+func CSSVarRules(prefix string) string {
+	if prefix == "" {
+		prefix = "limn"
+	}
+	var b strings.Builder
+	b.Grow(1024)
+	b.WriteByte('.')
+	b.WriteString(prefix)
+	b.WriteString(" { background: var(--")
+	b.WriteString(prefix)
+	b.WriteString("-bg); color: var(--")
+	b.WriteString(prefix)
+	b.WriteString("-fg); }\n.")
+	b.WriteString(prefix)
+	b.WriteString("-numbers { color: var(--")
+	b.WriteString(prefix)
+	b.WriteString("-numbers); }\n")
+	for k := limn.TokenKind(1); k < limn.TokenKind(limn.KindCount); k++ {
+		name := k.String()
+		b.WriteByte('.')
+		b.WriteString(prefix)
+		b.WriteByte('-')
+		b.WriteString(name)
+		b.WriteString(" { color: var(--")
+		b.WriteString(prefix)
+		b.WriteByte('-')
+		b.WriteString(name)
+		if k == limn.Comment {
+			b.WriteString("); font-style: italic; }\n")
+		} else {
+			b.WriteString("); }\n")
+		}
 	}
 	return b.String()
 }

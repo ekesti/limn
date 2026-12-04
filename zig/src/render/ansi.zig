@@ -5,36 +5,66 @@ const token = @import("../token.zig");
 
 pub const AnsiOptions = struct {
     theme: ?*const theme.Theme = null,
-    italic_comments: bool = false,
 };
 
 const AnsiTable = struct {
     const Span = struct { start: u16 = 0, len: u8 = 0 };
 
-    buf: [token.kind_count * 28]u8 = undefined,
+    buf: [token.kind_count * 36]u8 = undefined,
     spans: [token.kind_count]Span = @splat(Span{}),
 
     fn build(opts: AnsiOptions) AnsiTable {
         var tbl: AnsiTable = .{};
         var pos: usize = 0;
         for (token.semantic_kinds) |kind| {
-            const italic = opts.italic_comments and kind == .comment;
+            const style = if (opts.theme) |th| th.styles[kind.index()] else theme.FontStyle.none;
             const rgb = if (opts.theme) |th| blk: {
                 const col = th.tokens[kind.index()];
                 break :blk col.rgb orelse theme.parseHexRgb(col.hex);
             } else null;
-            if (rgb) |c| {
-                const s = if (italic)
-                    std.fmt.bufPrint(tbl.buf[pos..], "\x1b[3;38;2;{d};{d};{d}m", .{ c.r, c.g, c.b }) catch unreachable
-                else
-                    std.fmt.bufPrint(tbl.buf[pos..], "\x1b[38;2;{d};{d};{d}m", .{ c.r, c.g, c.b }) catch unreachable;
-                tbl.spans[kind.index()] = .{ .start = @intCast(pos), .len = @intCast(s.len) };
-                pos += s.len;
-            } else if (italic) {
-                const s = std.fmt.bufPrint(tbl.buf[pos..], "\x1b[3m", .{}) catch unreachable;
-                tbl.spans[kind.index()] = .{ .start = @intCast(pos), .len = @intCast(s.len) };
-                pos += s.len;
+            if (rgb == null and style.isEmpty()) continue;
+
+            const start = pos;
+            var cur = pos;
+            const prefix = "\x1b[";
+            @memcpy(tbl.buf[cur .. cur + prefix.len], prefix);
+            cur += prefix.len;
+            var first = true;
+            if (style.bold) {
+                tbl.buf[cur] = '1';
+                cur += 1;
+                first = false;
             }
+            if (style.italic) {
+                if (!first) {
+                    tbl.buf[cur] = ';';
+                    cur += 1;
+                }
+                tbl.buf[cur] = '3';
+                cur += 1;
+                first = false;
+            }
+            if (style.underline) {
+                if (!first) {
+                    tbl.buf[cur] = ';';
+                    cur += 1;
+                }
+                tbl.buf[cur] = '4';
+                cur += 1;
+                first = false;
+            }
+            if (rgb) |c| {
+                if (!first) {
+                    tbl.buf[cur] = ';';
+                    cur += 1;
+                }
+                const s = std.fmt.bufPrint(tbl.buf[cur..], "38;2;{d};{d};{d}", .{ c.r, c.g, c.b }) catch unreachable;
+                cur += s.len;
+            }
+            tbl.buf[cur] = 'm';
+            cur += 1;
+            tbl.spans[kind.index()] = .{ .start = @intCast(start), .len = @intCast(cur - start) };
+            pos = cur;
         }
         return tbl;
     }

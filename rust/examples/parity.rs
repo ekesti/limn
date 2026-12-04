@@ -115,10 +115,8 @@ fn run() -> io::Result<()> {
                 let lang_name = read_str(&mut r)?;
                 let src = read_str(&mut r)?;
                 let theme_name = read_str(&mut r)?;
-                let italic_comments = read_byte(&mut r)? != 0;
                 let ar = AnsiRenderer::new(AnsiOptions {
                     theme: lookup_theme(&theme_name),
-                    italic_comments,
                 });
                 let out = ar.highlight(reg, &src, &lang_name);
                 write_str(&mut w, &out)?;

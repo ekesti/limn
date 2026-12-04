@@ -240,16 +240,72 @@ fn themes_metadata_and_palettes() {
         assert!(!th.numbers.hex.is_empty() && th.numbers.rgb.is_some());
 
         for kind in TokenKind::all_semantic() {
-            let slot = th.tokens[kind.index()];
+            let slot = &th.tokens[kind.index()];
             assert!(!slot.hex.is_empty() && slot.rgb.is_some());
         }
     }
 
     assert!(theme::by_name("TOKYO-NIGHT").is_some());
     assert_eq!(
-        theme::by_name("undefined-theme").map(|t| t.name),
-        Some(theme::UNDEFINED_THEME.name)
+        theme::by_name("undefined-theme").map(|t| t.name.as_ref()),
+        Some(theme::UNDEFINED_THEME.name.as_ref())
     );
+
+    let dyn_hex = String::from("#ff00aa");
+    let custom = theme::TOKYO_NIGHT
+        .clone()
+        .with_name(String::from("runtime-custom"))
+        .with_token(TokenKind::Keyword, theme::Color::owned(dyn_hex))
+        .with_style(
+            TokenKind::Keyword,
+            theme::FontStyle::BOLD | theme::FontStyle::UNDERLINE,
+        )
+        .with_token(TokenKind::Comment, theme::Color::owned("#666666"))
+        .with_style(TokenKind::Comment, theme::FontStyle::NONE);
+    assert_eq!(custom.name, "runtime-custom");
+    assert_eq!(
+        custom.tokens[TokenKind::Keyword.index()].as_str(),
+        "#ff00aa"
+    );
+    assert_eq!(
+        custom.tokens[TokenKind::Keyword.index()].rgb,
+        Some(theme::Rgb::new(255, 0, 170))
+    );
+
+    #[cfg(all(feature = "render", feature = "lang-js"))]
+    {
+        let reg = limn::Registry::new([limn::lang::js().clone()]);
+        let html = limn::render::HtmlRenderer::new(limn::render::HtmlOptions {
+            theme: Some(&custom),
+            ..Default::default()
+        })
+        .highlight(&reg, "const x = 1 // hi", "js");
+        assert!(
+            html.contains("style=\"color:#ff00aa;font-weight:bold;text-decoration:underline\"")
+        );
+        assert!(html.contains("style=\"color:#666666\""));
+        assert!(!html.contains("font-style:italic"));
+
+        let ansi = limn::render::AnsiRenderer::new(limn::render::AnsiOptions {
+            theme: Some(&custom),
+        })
+        .highlight(&reg, "const x = 1 // hi", "js");
+        assert!(ansi.contains("\x1b[1;4;38;2;255;0;170mconst\x1b[0m"));
+        assert!(ansi.contains("\x1b[38;2;102;102;102m// hi\x1b[0m"));
+
+        let css_out = limn::render::css(&custom, "");
+        assert!(css_out.contains(
+            ".limn-kwd { color: #ff00aa; font-weight: bold; text-decoration: underline; }"
+        ));
+        assert!(!css_out.contains("font-style: italic"));
+
+        let rules = limn::render::css_var_rules("");
+        assert!(rules.contains(".limn { background: var(--limn-bg); color: var(--limn-fg); }"));
+        assert!(rules.contains(".limn-numbers { color: var(--limn-numbers); }"));
+        assert!(rules.contains(".limn-kwd { color: var(--limn-kwd); }"));
+        assert!(rules.contains(".limn-cmnt { color: var(--limn-cmnt); font-style: italic; }"));
+        assert!(limn::render::css_var_rules("sh").contains(".sh-err { color: var(--sh-err); }"));
+    }
 }
 
 #[cfg(feature = "all-langs")]

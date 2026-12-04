@@ -61,6 +61,23 @@ typedef enum limn_html_wrapper {
   LIMN_HTML_NONE = 2
 } limn_html_wrapper;
 
+/** Bitmask of font style modifiers for limn_custom_theme.styles. */
+typedef enum limn_style_flags {
+  LIMN_STYLE_BOLD = 1 << 0,
+  LIMN_STYLE_ITALIC = 1 << 1,
+  LIMN_STYLE_UNDERLINE = 1 << 2
+} limn_style_flags;
+
+/** Custom color palette and per-token font styles. */
+typedef struct limn_custom_theme {
+  const char *scheme;                      /** "light" or "dark", or NULL */
+  const char *bg;                          /** Hex/CSS background color, or NULL */
+  const char *fg;                          /** Hex/CSS foreground color, or NULL */
+  const char *numbers;                     /** Hex/CSS line-number color, or NULL */
+  const char *tokens[LIMN_TOK_KIND_COUNT]; /** NUL-terminated color per limn_token_kind, or NULL */
+  uint8_t styles[LIMN_TOK_KIND_COUNT];     /** Bitmask of limn_style_flags per limn_token_kind */
+} limn_custom_theme;
+
 /** Options controlling HTML output from limn_render_html. */
 typedef struct limn_html_options {
   const char *lang;
@@ -72,6 +89,7 @@ typedef struct limn_html_options {
   size_t class_prefix_len;
   uint8_t wrapper;
   bool line_numbers;
+  const limn_custom_theme *custom_theme;
 } limn_html_options;
 
 /** Callback invoked for each token during streaming. Return false to stop early. */
@@ -135,6 +153,13 @@ limn_string limn_render_ansi(const char *src,
                              const char *theme,
                              size_t theme_len);
 
+/** Renders src with 24-bit ANSI truecolor escape sequences using a custom theme. */
+limn_string limn_render_ansi_custom(const char *src,
+                                    size_t src_len,
+                                    const char *lang,
+                                    size_t lang_len,
+                                    const limn_custom_theme *theme);
+
 /** Generates static CSS stylesheet rules for theme. */
 limn_string limn_render_css(const char *theme,
                             size_t theme_len,
@@ -146,6 +171,10 @@ limn_string limn_render_css_vars(const char *theme,
                                  size_t theme_len,
                                  const char *class_prefix,
                                  size_t class_prefix_len);
+
+/** Generates CSS stylesheet rules referencing --<prefix>-* variables from limn_render_css_vars. */
+limn_string limn_render_css_var_rules(const char *class_prefix,
+                                      size_t class_prefix_len);
 
 /** Releases a limn_string returned by any limn_render_* function. */
 void limn_string_free(limn_string str);

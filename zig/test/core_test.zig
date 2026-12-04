@@ -178,6 +178,29 @@ test "all themes and semantic slots" {
     }
     try std.testing.expect(limn.theme.byName("TOKYO-NIGHT") != null);
     try std.testing.expectEqual(&limn.theme.undefined_theme, limn.theme.byName("undefined-theme").?);
+
+    const custom = limn.theme.tokyo_night
+        .withToken(.comment, "#666666")
+        .withStyle(.comment, limn.theme.FontStyle.none)
+        .withStyle(.keyword, .{ .bold = true, .underline = true });
+    try std.testing.expectEqualStrings("#666666", custom.tokens[limn.TokenKind.comment.index()].hex);
+    const hr = limn.render.HtmlRenderer.init(.{ .theme = &custom });
+    const html = try hr.highlight(std.testing.allocator, limn.lang.all(), "const x = 1 // hi", "js");
+    defer std.testing.allocator.free(html);
+    try std.testing.expect(std.mem.indexOf(u8, html, "style=\"color:#bb9af7;font-weight:bold;text-decoration:underline\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, html, "style=\"color:#666666\"") != null);
+    try std.testing.expect(std.mem.indexOf(u8, html, "font-style:italic") == null);
+
+    const ar = limn.render.AnsiRenderer.init(.{ .theme = &custom });
+    const ansi = try ar.highlight(std.testing.allocator, limn.lang.all(), "const x = 1 // hi", "js");
+    defer std.testing.allocator.free(ansi);
+    try std.testing.expect(std.mem.indexOf(u8, ansi, "\x1b[1;4;38;2;187;154;247mconst\x1b[0m") != null);
+    try std.testing.expect(std.mem.indexOf(u8, ansi, "\x1b[38;2;102;102;102m// hi\x1b[0m") != null);
+
+    const rules = try limn.render.cssVarRules(std.testing.allocator, "");
+    defer std.testing.allocator.free(rules);
+    try std.testing.expect(std.mem.indexOf(u8, rules, ".limn { background: var(--limn-bg); color: var(--limn-fg); }") != null);
+    try std.testing.expect(std.mem.indexOf(u8, rules, ".limn-cmnt { color: var(--limn-cmnt); font-style: italic; }") != null);
 }
 
 fn coalescePush(alloc: std.mem.Allocator, list: *std.ArrayList(limn.Token), t: limn.Token) !void {

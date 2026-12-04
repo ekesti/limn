@@ -21,6 +21,15 @@ pub const LimnString = extern struct {
     len: usize,
 };
 
+pub const LimnCustomTheme = extern struct {
+    scheme: ?[*:0]const u8,
+    bg: ?[*:0]const u8,
+    fg: ?[*:0]const u8,
+    numbers: ?[*:0]const u8,
+    tokens: [limn.kind_count]?[*:0]const u8,
+    styles: [limn.kind_count]u8,
+};
+
 pub const LimnHtmlOptions = extern struct {
     lang: ?[*]const u8,
     lang_len: usize,
@@ -31,6 +40,7 @@ pub const LimnHtmlOptions = extern struct {
     class_prefix_len: usize,
     wrapper: u8,
     line_numbers: bool,
+    custom_theme: ?*const LimnCustomTheme,
 };
 
 pub const LimnTokenCb = ?*const fn (tok: *const limn.Token, userdata: ?*anyopaque) callconv(.c) bool;
@@ -38,6 +48,31 @@ pub const LimnTokenCb = ?*const fn (tok: *const limn.Token, userdata: ?*anyopaqu
 inline fn sliceFromC(ptr: ?[*]const u8, len: usize) []const u8 {
     if (ptr == null or len == 0) return "";
     return ptr.?[0..len];
+}
+
+inline fn sliceFromCStr(ptr: ?[*:0]const u8) []const u8 {
+    return if (ptr) |p| std.mem.span(p) else "";
+}
+
+fn themeFromCustom(c: *const LimnCustomTheme) limn.theme.Theme {
+    const scheme_str = sliceFromCStr(c.scheme);
+    const scheme: limn.theme.ColorScheme = if (std.ascii.eqlIgnoreCase(scheme_str, "light")) .light else .dark;
+    var tokens: limn.theme.Palette = @splat(limn.theme.Color.empty);
+    var styles: limn.theme.StylePalette = @splat(limn.theme.FontStyle.none);
+    for (1..limn.kind_count) |k| {
+        const s = sliceFromCStr(c.tokens[k]);
+        if (s.len > 0) tokens[k] = limn.theme.Color.init(s);
+        styles[k] = limn.theme.FontStyle.fromBits(c.styles[k]);
+    }
+    return .{
+        .name = "custom",
+        .scheme = scheme,
+        .bg = limn.theme.Color.init(sliceFromCStr(c.bg)),
+        .fg = limn.theme.Color.init(sliceFromCStr(c.fg)),
+        .numbers = limn.theme.Color.init(sliceFromCStr(c.numbers)),
+        .tokens = tokens,
+        .styles = styles,
+    };
 }
 
 fn finishCString(out: *std.ArrayList(u8)) LimnString {
@@ -135,13 +170,17 @@ export fn limn_render_html(
     opts_ptr: ?*const LimnHtmlOptions,
 ) callconv(.c) LimnString {
     var html_opts: limn.render.HtmlOptions = .{};
+    var custom_storage: limn.theme.Theme = undefined;
     var lang: []const u8 = "";
     if (opts_ptr) |opts| {
-        const th_name = sliceFromC(opts.theme, opts.theme_len);
-        const th: ?*const limn.theme.Theme = if (th_name.len == 0)
-            null
-        else
-            limn.theme.byName(th_name) orelse return .{ .ptr = null, .len = 0 };
+        const th: ?*const limn.theme.Theme = if (opts.custom_theme) |ct| blk: {
+            custom_storage = themeFromCustom(ct);
+            break :blk &custom_storage;
+        } else blk: {
+            const th_name = sliceFromC(opts.theme, opts.theme_len);
+            if (th_name.len == 0) break :blk null;
+            break :blk limn.theme.byName(th_name) orelse return .{ .ptr = null, .len = 0 };
+        };
 
         const wrapper: limn.render.HtmlWrapper = switch (opts.wrapper) {
             0 => .pre,
@@ -186,6 +225,24 @@ export fn limn_render_ansi(
     return finishCString(&out);
 }
 
+export fn limn_render_ansi_custom(
+    src: ?[*]const u8,
+    src_len: usize,
+    lang: ?[*]const u8,
+    lang_len: usize,
+    theme_ptr: ?*const LimnCustomTheme,
+) callconv(.c) LimnString {
+    const custom = theme_ptr orelse return .{ .ptr = null, .len = 0 };
+    const th = themeFromCustom(custom);
+    const r = limn.render.AnsiRenderer.init(.{ .theme = &th });
+    var out: std.ArrayList(u8) = .empty;
+    defer out.deinit(c_alloc);
+    r.appendHighlight(c_alloc, &out, limn.lang.all(), sliceFromC(src, src_len), sliceFromC(lang, lang_len)) catch {
+        return .{ .ptr = null, .len = 0 };
+    };
+    return finishCString(&out);
+}
+
 export fn limn_render_css(
     theme: ?[*]const u8,
     theme_len: usize,
@@ -211,6 +268,18 @@ export fn limn_render_css_vars(
     var out: std.ArrayList(u8) = .empty;
     defer out.deinit(c_alloc);
     limn.render.appendCssVars(c_alloc, &out, th, sliceFromC(class_prefix, class_prefix_len)) catch {
+        return .{ .ptr = null, .len = 0 };
+    };
+    return finishCString(&out);
+}
+
+export fn limn_render_css_var_rules(
+    class_prefix: ?[*]const u8,
+    class_prefix_len: usize,
+) callconv(.c) LimnString {
+    var out: std.ArrayList(u8) = .empty;
+    defer out.deinit(c_alloc);
+    limn.render.appendCssVarRules(c_alloc, &out, sliceFromC(class_prefix, class_prefix_len)) catch {
         return .{ .ptr = null, .len = 0 };
     };
     return finishCString(&out);

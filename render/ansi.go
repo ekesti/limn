@@ -10,8 +10,7 @@ import (
 
 // ANSIOptions configures an ANSIRenderer.
 type ANSIOptions struct {
-	Theme          *theme.Theme
-	ItalicComments bool
+	Theme *theme.Theme
 }
 
 // ANSIRenderer formats syntax tokens or source code with 24-bit ANSI truecolor escapes.
@@ -23,14 +22,15 @@ type ANSIRenderer struct {
 // NewANSI constructs a reusable ANSIRenderer from opts.
 func NewANSI(opts ANSIOptions) *ANSIRenderer {
 	r := &ANSIRenderer{}
-	var buf [32]byte
+	var buf [40]byte
 	for k := limn.TokenKind(1); k < limn.TokenKind(limn.KindCount); k++ {
-		italic := opts.ItalicComments && k == limn.Comment
 		var col string
+		var style theme.Style
 		if opts.Theme != nil {
 			col = opts.Theme.Tokens[k]
+			style = opts.Theme.Styles[k]
 		}
-		n := formatANSI(buf[:0], col, italic)
+		n := formatANSI(buf[:0], col, style)
 		if n > 0 {
 			r.seqs[k] = string(buf[:n])
 		}
@@ -101,26 +101,40 @@ func (r *ANSIRenderer) appendToken(b []byte, src string, tok limn.Token) []byte 
 	return append(b, "\x1b[0m"...)
 }
 
-func formatANSI(dst []byte, color string, italic bool) int {
+func formatANSI(dst []byte, color string, style theme.Style) int {
 	r, g, b, ok := parseHexRGB(color)
-	if !ok {
-		if italic {
-			buf := append(dst, "\x1b[3m"...)
-			return len(buf)
-		}
+	bold := style&theme.StyleBold != 0
+	italic := style&theme.StyleItalic != 0
+	underline := style&theme.StyleUnderline != 0
+	if !ok && !bold && !italic && !underline {
 		return 0
 	}
-	var buf []byte
-	if italic {
-		buf = append(dst, "\x1b[3;38;2;"...)
-	} else {
-		buf = append(dst, "\x1b[38;2;"...)
+	buf := append(dst, "\x1b["...)
+	first := true
+	add := func(code string) {
+		if !first {
+			buf = append(buf, ';')
+		}
+		buf = append(buf, code...)
+		first = false
 	}
-	buf = strconv.AppendUint(buf, uint64(r), 10)
-	buf = append(buf, ';')
-	buf = strconv.AppendUint(buf, uint64(g), 10)
-	buf = append(buf, ';')
-	buf = strconv.AppendUint(buf, uint64(b), 10)
+	if bold {
+		add("1")
+	}
+	if italic {
+		add("3")
+	}
+	if underline {
+		add("4")
+	}
+	if ok {
+		add("38;2;")
+		buf = strconv.AppendUint(buf, uint64(r), 10)
+		buf = append(buf, ';')
+		buf = strconv.AppendUint(buf, uint64(g), 10)
+		buf = append(buf, ';')
+		buf = strconv.AppendUint(buf, uint64(b), 10)
+	}
 	buf = append(buf, 'm')
 	return len(buf)
 }

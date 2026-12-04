@@ -123,10 +123,8 @@ pub fn main(init: std.process.Init) !void {
                 defer alloc.free(src);
                 const theme_name = try readBytes(alloc, r);
                 defer alloc.free(theme_name);
-                const italic_comments = (try r.takeByte()) != 0;
                 const ar = limn.render.AnsiRenderer.init(.{
                     .theme = try lookupTheme(theme_name),
-                    .italic_comments = italic_comments,
                 });
                 const out = try ar.highlight(alloc, reg, src, lang_name);
                 defer alloc.free(out);

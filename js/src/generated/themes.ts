@@ -2,6 +2,8 @@
 
 import type { Theme } from "../theme.js";
 
+const STYLES_0: readonly number[] = [0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0];
+
 /** Built-in dark theme. */
 export const dark: Theme = {
   name: "dark",
@@ -28,6 +30,7 @@ export const dark: Theme = {
     "#ff5261",
     "#ff5261",
   ],
+  styles: STYLES_0,
 };
 
 /** GitHub's light default theme. */
@@ -56,6 +59,7 @@ export const githubLight: Theme = {
     "#82071e",
     "#82071e",
   ],
+  styles: STYLES_0,
 };
 
 /** GitHub's dark default theme. */
@@ -84,6 +88,7 @@ export const githubDark: Theme = {
     "#ffa198",
     "#ffa198",
   ],
+  styles: STYLES_0,
 };
 
 /** GitHub's dark dimmed theme. */
@@ -112,6 +117,7 @@ export const githubDim: Theme = {
     "#ff938a",
     "#ff938a",
   ],
+  styles: STYLES_0,
 };
 
 /** Catppuccin Latte light theme. */
@@ -140,6 +146,7 @@ export const catppuccinLatte: Theme = {
     "#d20f39",
     "#d20f39",
   ],
+  styles: STYLES_0,
 };
 
 /** Catppuccin Mocha dark theme. */
@@ -168,6 +175,7 @@ export const catppuccinMocha: Theme = {
     "#f38ba8",
     "#f38ba8",
   ],
+  styles: STYLES_0,
 };
 
 /** Everforest Light Medium theme. */
@@ -196,6 +204,7 @@ export const everforestLight: Theme = {
     "#f85552",
     "#f85552",
   ],
+  styles: STYLES_0,
 };
 
 /** Everforest Dark Medium theme. */
@@ -224,6 +233,7 @@ export const everforestDark: Theme = {
     "#e67e80",
     "#e67e80",
   ],
+  styles: STYLES_0,
 };
 
 /** Gruvbox Light theme. */
@@ -252,6 +262,7 @@ export const gruvboxLight: Theme = {
     "#9d0006",
     "#9d0006",
   ],
+  styles: STYLES_0,
 };
 
 /** Gruvbox Dark theme. */
@@ -280,6 +291,7 @@ export const gruvboxDark: Theme = {
     "#fb4934",
     "#fb4934",
   ],
+  styles: STYLES_0,
 };
 
 /** Solarized Light theme. */
@@ -308,6 +320,7 @@ export const solarizedLight: Theme = {
     "#dc322f",
     "#dc322f",
   ],
+  styles: STYLES_0,
 };
 
 /** Solarized Dark theme. */
@@ -336,6 +349,7 @@ export const solarizedDark: Theme = {
     "#dc322f",
     "#dc322f",
   ],
+  styles: STYLES_0,
 };
 
 /** Geist Light theme. */
@@ -364,6 +378,7 @@ export const geistLight: Theme = {
     "#fc0035",
     "#fc0035",
   ],
+  styles: STYLES_0,
 };
 
 /** Geist Dark theme. */
@@ -392,6 +407,7 @@ export const geistDark: Theme = {
     "#f13242",
     "#f13242",
   ],
+  styles: STYLES_0,
 };
 
 /** VS Code Light Modern theme. */
@@ -420,6 +436,7 @@ export const vscodeLightModern: Theme = {
     "#cd3131",
     "#cd3131",
   ],
+  styles: STYLES_0,
 };
 
 /** VS Code Dark Modern theme. */
@@ -448,6 +465,7 @@ export const vscodeDarkModern: Theme = {
     "#f44747",
     "#f44747",
   ],
+  styles: STYLES_0,
 };
 
 /** Tokyo Night theme. */
@@ -476,6 +494,7 @@ export const tokyoNight: Theme = {
     "#914c54",
     "#ff5370",
   ],
+  styles: STYLES_0,
 };
 
 /** Nord theme. */
@@ -504,6 +523,7 @@ export const nord: Theme = {
     "#bf616a",
     "#bf616a",
   ],
+  styles: STYLES_0,
 };
 
 /** Dracula theme. */
@@ -532,6 +552,7 @@ export const dracula: Theme = {
     "#ff5555",
     "#ff5555",
   ],
+  styles: STYLES_0,
 };
 
 /** Monokai theme. */
@@ -560,6 +581,7 @@ export const monokai: Theme = {
     "#f92672",
     "#f92672",
   ],
+  styles: STYLES_0,
 };
 
 /** Atom One Light theme. */
@@ -588,6 +610,7 @@ export const oneLight: Theme = {
     "#e45649",
     "#e45649",
   ],
+  styles: STYLES_0,
 };
 
 /** Atom One Dark theme. */
@@ -616,6 +639,7 @@ export const atomDark: Theme = {
     "#e06c75",
     "#e06c75",
   ],
+  styles: STYLES_0,
 };
 
 /** Night Owl theme. */
@@ -644,6 +668,7 @@ export const nightOwl: Theme = {
     "#ef5350",
     "#ef5350",
   ],
+  styles: STYLES_0,
 };
 
 /** Vesper theme. */
@@ -672,6 +697,7 @@ export const vesper: Theme = {
     "#ff8080",
     "#ff8080",
   ],
+  styles: STYLES_0,
 };
 
 /** Undefined dark theme. */
@@ -700,6 +726,7 @@ export const undefinedTheme: Theme = {
     "#fdaeb7",
     "#fdaeb7",
   ],
+  styles: STYLES_0,
 };
 
 /** Sorted list of all built-in theme names. */

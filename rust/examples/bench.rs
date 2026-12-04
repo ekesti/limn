@@ -61,7 +61,6 @@ fn main() {
         "package main\n// comment TODO fix\nfunc add(a, b int) int { return a + b }\n".repeat(20);
     let ansi_renderer = AnsiRenderer::new(AnsiOptions {
         theme: Some(&theme::TOKYO_NIGHT),
-        ..AnsiOptions::default()
     });
     measure("render::ansi/go", render_src.len(), 5_000, || {
         black_box(ansi_renderer.highlight(reg, black_box(&render_src), "go"));

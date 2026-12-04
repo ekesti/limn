@@ -33,6 +33,9 @@ var Dark = Theme{
 		limn.Deleted:     "#ff5261",
 		limn.Error:       "#ff5261",
 	},
+	Styles: StylePalette{
+		limn.Comment: StyleItalic,
+	},
 }
 
 // GithubLight: GitHub's light default theme.
@@ -59,6 +62,9 @@ var GithubLight = Theme{
 		limn.Inserted:    "#116329",
 		limn.Deleted:     "#82071e",
 		limn.Error:       "#82071e",
+	},
+	Styles: StylePalette{
+		limn.Comment: StyleItalic,
 	},
 }
 
@@ -87,6 +93,9 @@ var GithubDark = Theme{
 		limn.Deleted:     "#ffa198",
 		limn.Error:       "#ffa198",
 	},
+	Styles: StylePalette{
+		limn.Comment: StyleItalic,
+	},
 }
 
 // GithubDim: GitHub's dark dimmed theme.
@@ -113,6 +122,9 @@ var GithubDim = Theme{
 		limn.Inserted:    "#8ddb8c",
 		limn.Deleted:     "#ff938a",
 		limn.Error:       "#ff938a",
+	},
+	Styles: StylePalette{
+		limn.Comment: StyleItalic,
 	},
 }
 
@@ -141,6 +153,9 @@ var CatppuccinLatte = Theme{
 		limn.Deleted:     "#d20f39",
 		limn.Error:       "#d20f39",
 	},
+	Styles: StylePalette{
+		limn.Comment: StyleItalic,
+	},
 }
 
 // CatppuccinMocha: Catppuccin Mocha dark theme.
@@ -167,6 +182,9 @@ var CatppuccinMocha = Theme{
 		limn.Inserted:    "#a6e3a1",
 		limn.Deleted:     "#f38ba8",
 		limn.Error:       "#f38ba8",
+	},
+	Styles: StylePalette{
+		limn.Comment: StyleItalic,
 	},
 }
 
@@ -195,6 +213,9 @@ var EverforestLight = Theme{
 		limn.Deleted:     "#f85552",
 		limn.Error:       "#f85552",
 	},
+	Styles: StylePalette{
+		limn.Comment: StyleItalic,
+	},
 }
 
 // EverforestDark: Everforest Dark Medium theme.
@@ -221,6 +242,9 @@ var EverforestDark = Theme{
 		limn.Inserted:    "#a7c080",
 		limn.Deleted:     "#e67e80",
 		limn.Error:       "#e67e80",
+	},
+	Styles: StylePalette{
+		limn.Comment: StyleItalic,
 	},
 }
 
@@ -249,6 +273,9 @@ var GruvboxLight = Theme{
 		limn.Deleted:     "#9d0006",
 		limn.Error:       "#9d0006",
 	},
+	Styles: StylePalette{
+		limn.Comment: StyleItalic,
+	},
 }
 
 // GruvboxDark: Gruvbox Dark theme.
@@ -275,6 +302,9 @@ var GruvboxDark = Theme{
 		limn.Inserted:    "#b8bb26",
 		limn.Deleted:     "#fb4934",
 		limn.Error:       "#fb4934",
+	},
+	Styles: StylePalette{
+		limn.Comment: StyleItalic,
 	},
 }
 
@@ -303,6 +333,9 @@ var SolarizedLight = Theme{
 		limn.Deleted:     "#dc322f",
 		limn.Error:       "#dc322f",
 	},
+	Styles: StylePalette{
+		limn.Comment: StyleItalic,
+	},
 }
 
 // SolarizedDark: Solarized Dark theme.
@@ -329,6 +362,9 @@ var SolarizedDark = Theme{
 		limn.Inserted:    "#859900",
 		limn.Deleted:     "#dc322f",
 		limn.Error:       "#dc322f",
+	},
+	Styles: StylePalette{
+		limn.Comment: StyleItalic,
 	},
 }
 
@@ -357,6 +393,9 @@ var GeistLight = Theme{
 		limn.Deleted:     "#fc0035",
 		limn.Error:       "#fc0035",
 	},
+	Styles: StylePalette{
+		limn.Comment: StyleItalic,
+	},
 }
 
 // GeistDark: Geist Dark theme.
@@ -383,6 +422,9 @@ var GeistDark = Theme{
 		limn.Inserted:    "#00ca50",
 		limn.Deleted:     "#f13242",
 		limn.Error:       "#f13242",
+	},
+	Styles: StylePalette{
+		limn.Comment: StyleItalic,
 	},
 }
 
@@ -411,6 +453,9 @@ var VscodeLightModern = Theme{
 		limn.Deleted:     "#cd3131",
 		limn.Error:       "#cd3131",
 	},
+	Styles: StylePalette{
+		limn.Comment: StyleItalic,
+	},
 }
 
 // VscodeDarkModern: VS Code Dark Modern theme.
@@ -437,6 +482,9 @@ var VscodeDarkModern = Theme{
 		limn.Inserted:    "#b5cea8",
 		limn.Deleted:     "#f44747",
 		limn.Error:       "#f44747",
+	},
+	Styles: StylePalette{
+		limn.Comment: StyleItalic,
 	},
 }
 
@@ -465,6 +513,9 @@ var TokyoNight = Theme{
 		limn.Deleted:     "#914c54",
 		limn.Error:       "#ff5370",
 	},
+	Styles: StylePalette{
+		limn.Comment: StyleItalic,
+	},
 }
 
 // Nord: Nord theme.
@@ -491,6 +542,9 @@ var Nord = Theme{
 		limn.Inserted:    "#a3be8c",
 		limn.Deleted:     "#bf616a",
 		limn.Error:       "#bf616a",
+	},
+	Styles: StylePalette{
+		limn.Comment: StyleItalic,
 	},
 }
 
@@ -519,6 +573,9 @@ var Dracula = Theme{
 		limn.Deleted:     "#ff5555",
 		limn.Error:       "#ff5555",
 	},
+	Styles: StylePalette{
+		limn.Comment: StyleItalic,
+	},
 }
 
 // Monokai: Monokai theme.
@@ -545,6 +602,9 @@ var Monokai = Theme{
 		limn.Inserted:    "#a6e22e",
 		limn.Deleted:     "#f92672",
 		limn.Error:       "#f92672",
+	},
+	Styles: StylePalette{
+		limn.Comment: StyleItalic,
 	},
 }
 
@@ -573,6 +633,9 @@ var OneLight = Theme{
 		limn.Deleted:     "#e45649",
 		limn.Error:       "#e45649",
 	},
+	Styles: StylePalette{
+		limn.Comment: StyleItalic,
+	},
 }
 
 // AtomDark: Atom One Dark theme.
@@ -599,6 +662,9 @@ var AtomDark = Theme{
 		limn.Inserted:    "#98c379",
 		limn.Deleted:     "#e06c75",
 		limn.Error:       "#e06c75",
+	},
+	Styles: StylePalette{
+		limn.Comment: StyleItalic,
 	},
 }
 
@@ -627,6 +693,9 @@ var NightOwl = Theme{
 		limn.Deleted:     "#ef5350",
 		limn.Error:       "#ef5350",
 	},
+	Styles: StylePalette{
+		limn.Comment: StyleItalic,
+	},
 }
 
 // Vesper: Vesper theme.
@@ -654,6 +723,9 @@ var Vesper = Theme{
 		limn.Deleted:     "#ff8080",
 		limn.Error:       "#ff8080",
 	},
+	Styles: StylePalette{
+		limn.Comment: StyleItalic,
+	},
 }
 
 // UndefinedTheme: Undefined dark theme.
@@ -680,6 +752,9 @@ var UndefinedTheme = Theme{
 		limn.Inserted:    "#85e89d",
 		limn.Deleted:     "#fdaeb7",
 		limn.Error:       "#fdaeb7",
+	},
+	Styles: StylePalette{
+		limn.Comment: StyleItalic,
 	},
 }
 

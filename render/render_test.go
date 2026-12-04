@@ -97,10 +97,13 @@ func TestANSIRendering(t *testing.T) {
 		t.Fatalf("Render mismatch")
 	}
 
-	// Italic comments option.
-	italic := render.NewANSI(render.ANSIOptions{Theme: &theme.TokyoNight, ItalicComments: true})
-	if got := italic.Highlight(reg, src, "js"); !strings.Contains(got, "\x1b[3;38;2;81;89;125m// note\x1b[0m") {
-		t.Fatalf("expected italic comment sequence, got %q", got)
+	// Built-in theme comment italic style and custom bold/underline styles.
+	if got := r.Highlight(reg, src, "js"); !strings.Contains(got, "\x1b[3;38;2;81;89;125m// note\x1b[0m") {
+		t.Fatalf("expected italic comment sequence from theme style, got %q", got)
+	}
+	boldKwd := theme.TokyoNight.WithStyle(limn.Keyword, theme.StyleBold|theme.StyleUnderline)
+	if got := render.NewANSI(render.ANSIOptions{Theme: &boldKwd}).Highlight(reg, "const x = 1", "js"); !strings.Contains(got, "\x1b[1;4;38;2;187;154;247mconst\x1b[0m") {
+		t.Fatalf("expected bold+underline keyword ANSI, got %q", got)
 	}
 
 	// Short hex #rgb works too.
@@ -169,6 +172,37 @@ func TestCSSVars(t *testing.T) {
 		if !strings.Contains(custom, want) {
 			t.Errorf("custom prefix CSSVars missing %q\ngot:\n%s", want, custom)
 		}
+	}
+
+	rules := render.CSSVarRules("")
+	for _, want := range []string{
+		".limn { background: var(--limn-bg); color: var(--limn-fg); }",
+		".limn-numbers { color: var(--limn-numbers); }",
+		".limn-kwd { color: var(--limn-kwd); }",
+		".limn-cmnt { color: var(--limn-cmnt); font-style: italic; }",
+		".limn-err { color: var(--limn-err); }",
+	} {
+		if !strings.Contains(rules, want) {
+			t.Errorf("CSSVarRules missing %q\ngot:\n%s", want, rules)
+		}
+	}
+	if !strings.Contains(render.CSSVarRules("sh"), ".sh-kwd { color: var(--sh-kwd); }") {
+		t.Errorf("custom prefix CSSVarRules failed")
+	}
+
+	derived := theme.TokyoNight.
+		With(limn.Comment, "#666666").
+		WithStyle(limn.Comment, 0).
+		WithStyle(limn.Keyword, theme.StyleBold)
+	plainCmnt := render.NewHTML(render.HTMLOptions{Theme: &derived}).Highlight(lang.All(), "const x = 1 // hi", "js")
+	if !strings.Contains(plainCmnt, `style="color:#666666"`) || strings.Contains(plainCmnt, "font-style:italic") {
+		t.Errorf("theme style override mismatch: %q", plainCmnt)
+	}
+	if !strings.Contains(plainCmnt, `style="color:#bb9af7;font-weight:bold"`) {
+		t.Errorf("expected bold keyword HTML: %q", plainCmnt)
+	}
+	if cssOut := render.CSS(&derived, ""); !strings.Contains(cssOut, ".limn-kwd { color: #bb9af7; font-weight: bold; }") || strings.Contains(cssOut, "font-style: italic") {
+		t.Errorf("expected CSS to reflect theme styles: %s", cssOut)
 	}
 }
 

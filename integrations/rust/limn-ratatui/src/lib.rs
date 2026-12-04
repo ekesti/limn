@@ -42,8 +42,15 @@ pub fn token_style(kind: TokenKind, theme: &Theme) -> Style {
     if let Some(Rgb { r, g, b }) = theme.tokens[kind.index()].rgb.or(theme.fg.rgb) {
         style = style.fg(Color::Rgb(r, g, b));
     }
-    if kind == TokenKind::Comment {
+    let font = theme.styles[kind.index()];
+    if font.is_bold() {
+        style = style.add_modifier(Modifier::BOLD);
+    }
+    if font.is_italic() {
         style = style.add_modifier(Modifier::ITALIC);
+    }
+    if font.is_underline() {
+        style = style.add_modifier(Modifier::UNDERLINED);
     }
 
     style

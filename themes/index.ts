@@ -6,6 +6,7 @@ import {
 export const TOKEN_KEYS = STYLED_TOKEN_KEYS;
 export type TokenKey = StyledTokenKey;
 export type ColorScheme = "light" | "dark";
+export type StyleModifier = "bold" | "italic" | "underline";
 
 export interface ThemeSpec {
   readonly name: string;
@@ -15,6 +16,8 @@ export interface ThemeSpec {
   readonly fg: string;
   readonly numbers: string;
   readonly tokens: Readonly<Record<TokenKey, string>>;
+  /** Optional per-token font styles; `cmnt` defaults to `["italic"]` when omitted. */
+  readonly styles?: Partial<Readonly<Record<TokenKey, readonly StyleModifier[]>>>;
 }
 
 export const THEMES: readonly ThemeSpec[] = [

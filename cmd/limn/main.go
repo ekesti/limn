@@ -15,7 +15,7 @@ import (
 func main() {
 	var (
 		langFlag    = flag.String("lang", "", "language name or alias (auto-detected if empty)")
-		themeFlag   = flag.String("theme", "tokyo-night", "color theme name")
+		themeFlag   = flag.String("theme", "tokyo-night", "built-in theme name or path to JSON theme file")
 		htmlFlag    = flag.Bool("html", false, "output HTML instead of ANSI")
 		classesFlag = flag.Bool("classes", false, "emit CSS class names instead of inline styles in HTML mode")
 		inlineFlag  = flag.Bool("inline", false, "render inline <code> in HTML mode")
@@ -39,15 +39,16 @@ func main() {
 		return
 	}
 
-	th, ok := theme.ByName(*themeFlag)
-	if !ok {
-		fmt.Fprintf(os.Stderr, "limn: unknown theme %q\n", *themeFlag)
+	th, err := resolveTheme(*themeFlag)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "limn: %v\n", err)
 		os.Exit(1)
 	}
 
-	var srcBytes []byte
-	var err error
-	var filename string
+	var (
+		srcBytes []byte
+		filename string
+	)
 	if flag.NArg() > 0 {
 		filename = flag.Arg(0)
 		srcBytes, err = os.ReadFile(filename)

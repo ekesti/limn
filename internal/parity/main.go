@@ -193,17 +193,12 @@ func run() error {
 			if err != nil {
 				return err
 			}
-			italic, err := r.ReadByte()
-			if err != nil {
-				return err
-			}
 			th, err := lookupTheme(themeName)
 			if err != nil {
 				return err
 			}
 			ar := render.NewANSI(render.ANSIOptions{
-				Theme:          th,
-				ItalicComments: italic != 0,
+				Theme: th,
 			})
 			if err := writeStr(w, ar.Highlight(reg, src, langName)); err != nil {
 				return err

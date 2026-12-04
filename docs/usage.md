@@ -187,7 +187,7 @@ limn -list-langs
 limn -list-themes
 ```
 
-Flags: `-lang`, `-theme` (default `tokyo-night`), `-html`, `-classes`, `-inline`, `-line-numbers` (default `true`), `-list-langs`, `-list-themes`.
+Flags: `-lang`, `-theme` (built-in name or JSON file path; default `tokyo-night`), `-html`, `-classes`, `-inline`, `-line-numbers` (default `true`), `-list-langs`, `-list-themes`.
 
 ## Cross-Target API Reference
 
@@ -342,24 +342,68 @@ By default, `HtmlRenderer` emits `<pre class="limn ..."><code>...</code></pre>` 
 
 - **Wrapper**: set `Wrapper` / `wrapper` to `pre` (default block), `code` (inline `<code>`), or `none` (bare `<span>` elements).
 - **Line numbers**: enable `LineNumbers` / `lineNumbers` in `pre` wrapper mode to prepend `<span class="limn-numbers" aria-hidden="true">`.
-- **CSS classes**: set `Classes` / `classes` to `true` (default prefix `limn`, customizable via `ClassPrefix` / `classPrefix`) and emit stylesheet rules with `CSS` / `css` or custom properties with `CSSVars` / `css_vars` / `cssVars`.
+- **Font styles**: per-token `bold`, `italic`, and `underline` flags live on `Theme` (`Styles` / `styles`) and are honored uniformly by HTML, ANSI, CSS, Ratatui, and C renderers (built-in themes mark comments italic by default).
+- **CSS classes**: set `Classes` / `classes` to `true` (default prefix `limn`, customizable via `ClassPrefix` / `classPrefix`) and emit stylesheet rules with `CSS` / `css`, or custom properties with `CSSVars` / `css_vars` / `cssVars` paired with `CSSVarRules` / `css_var_rules` / `cssVarRules`.
 
-Example light/dark theme switching with `cssVars`:
+Example light/dark theme switching with `cssVars` + `cssVarRules`:
 
 ```ts
-import { cssVars, HtmlRenderer } from "limn-hl/render";
+import { cssVarRules, cssVars } from "limn-hl/render";
 import { githubDark, githubLight } from "limn-hl/theme";
 
 const stylesheet = `
-:root { ${cssVars(githubLight)} }
-@media (prefers-color-scheme: dark) { :root { ${cssVars(githubDark)} } }
-.limn { background: var(--limn-bg); color: var(--limn-fg); overflow: auto; }
-.limn-numbers { color: var(--limn-numbers); }
-.limn-kwd { color: var(--limn-kwd); }
-.limn-str { color: var(--limn-str); }
-.limn-cmnt { color: var(--limn-cmnt); font-style: italic; }
+:root { color-scheme: light; ${cssVars(githubLight)} }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; ${cssVars(githubDark)} } }
+${cssVarRules()}
 `;
 ```
+
+## Custom Themes
+
+Every runtime lets you build a theme from scratch or override individual token colors and font styles (`bold`, `italic`, `underline`) on top of a built-in theme:
+
+- **JS / TS**: `defineTheme(...)` and `extendTheme(base, overrides)` accept semantic token keys (`kwd`, `str`, `cmnt`, etc.) mapped to a color string or `{ color, bold, italic, underline }`:
+  ```ts
+  import { extendTheme, tokyoNight } from "limn-hl/theme";
+
+  const custom = extendTheme(tokyoNight, {
+    name: "my-tokyo",
+    tokens: {
+      kwd: { color: "#ff00aa", bold: true },
+      cmnt: { color: "#777777", italic: false },
+    },
+  });
+  ```
+- **Go**: `theme.Theme` is a plain value struct with `With`, `WithTokens`, and `WithStyle` helpers:
+  ```go
+  custom := theme.TokyoNight.
+  	With(limn.Keyword, "#ff00aa").
+  	WithStyle(limn.Keyword, theme.StyleBold).
+  	WithStyle(limn.Comment, 0)
+  ```
+- **Rust**: `Color::new` accepts `'static` literals at compile time and `Color::owned` accepts runtime `String` values (e.g. from JSON/TOML); `FontStyle` supports `BOLD | ITALIC | UNDERLINE`:
+  ```rust
+  let custom = theme::TOKYO_NIGHT
+      .clone()
+      .with_name("my-tokyo")
+      .with_token(TokenKind::Keyword, theme::Color::owned(user_hex))
+      .with_style(TokenKind::Keyword, theme::FontStyle::BOLD)
+      .with_style(TokenKind::Comment, theme::FontStyle::NONE);
+  ```
+- **Zig**: `const custom = limn.theme.tokyo_night.withToken(.keyword, "#ff00aa").withStyle(.keyword, .{ .bold = true }).withStyle(.comment, .{});`
+- **C**: pass a `limn_custom_theme` (with `tokens` and `styles` bitmasks `LIMN_STYLE_BOLD | LIMN_STYLE_ITALIC | LIMN_STYLE_UNDERLINE`) via `limn_html_options.custom_theme` or `limn_render_ansi_custom`.
+- **CLI**: pass a JSON file to `-theme` (with optional `"extends"` to inherit from any built-in theme):
+  ```json
+  {
+    "name": "my-tokyo",
+    "extends": "tokyo-night",
+    "bg": "#101018",
+    "tokens": {
+      "kwd": { "color": "#ff00aa", "bold": true },
+      "cmnt": { "color": "#777777", "italic": false }
+    }
+  }
+  ```
 
 Token CSS class suffixes (`--limn-*` / `.limn-*`):
 

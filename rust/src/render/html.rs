@@ -1,7 +1,7 @@
 use core::fmt::Write as _;
 use std::io;
 
-use crate::theme::Theme;
+use crate::theme::{FontStyle, Theme};
 use crate::{KIND_COUNT, Registry, Token, TokenKind, each_token};
 
 /// Outer element emitted by [`HtmlRenderer`].
@@ -236,19 +236,32 @@ fn build_open_tags(
             buf.push_str(kind.as_str());
             buf.push_str("\">");
         } else {
-            let col = theme.map(|t| t.tokens[kind.index()].hex).unwrap_or("");
-            if col.is_empty() && kind != TokenKind::Comment {
+            let col = theme.map(|t| t.tokens[kind.index()].as_str()).unwrap_or("");
+            let style = theme
+                .map(|t| t.styles[kind.index()])
+                .unwrap_or(FontStyle::NONE);
+            if col.is_empty() && style.is_empty() {
                 continue;
             }
             buf.push_str("<span style=\"");
+            let mut first = true;
             if !col.is_empty() {
                 buf.push_str("color:");
                 buf.push_str(col);
-                if kind == TokenKind::Comment {
-                    buf.push_str(";font-style:italic");
+                first = false;
+            }
+            for (enabled, decl) in [
+                (style.is_bold(), "font-weight:bold"),
+                (style.is_italic(), "font-style:italic"),
+                (style.is_underline(), "text-decoration:underline"),
+            ] {
+                if enabled {
+                    if !first {
+                        buf.push(';');
+                    }
+                    buf.push_str(decl);
+                    first = false;
                 }
-            } else {
-                buf.push_str("font-style:italic");
             }
             buf.push_str("\">");
         }
@@ -285,14 +298,14 @@ fn build_block_style(theme: Option<&Theme>, wrapper: HtmlWrapper, line_numbers: 
                 out.push(';');
             }
             out.push_str("background:");
-            out.push_str(th.bg.hex);
+            out.push_str(&th.bg.hex);
         }
         if !th.fg.hex.is_empty() {
             if !out.is_empty() {
                 out.push(';');
             }
             out.push_str("color:");
-            out.push_str(th.fg.hex);
+            out.push_str(&th.fg.hex);
         }
     }
     out
@@ -328,12 +341,12 @@ pub fn css(th: &Theme, prefix: &str) -> String {
         }
         if !th.bg.hex.is_empty() {
             out.push_str(" background: ");
-            out.push_str(th.bg.hex);
+            out.push_str(&th.bg.hex);
             out.push(';');
         }
         if !th.fg.hex.is_empty() {
             out.push_str(" color: ");
-            out.push_str(th.fg.hex);
+            out.push_str(&th.fg.hex);
             out.push(';');
         }
         out.push_str(" }\n");
@@ -345,8 +358,9 @@ pub fn css(th: &Theme, prefix: &str) -> String {
     }
 
     for kind in TokenKind::all_semantic() {
-        let col = th.tokens[kind.index()].hex;
-        if col.is_empty() && kind != TokenKind::Comment {
+        let col = th.tokens[kind.index()].as_str();
+        let style = th.styles[kind.index()];
+        if col.is_empty() && style.is_empty() {
             continue;
         }
         out.push('.');
@@ -359,8 +373,14 @@ pub fn css(th: &Theme, prefix: &str) -> String {
             out.push_str(col);
             out.push(';');
         }
-        if kind == TokenKind::Comment {
+        if style.is_bold() {
+            out.push_str(" font-weight: bold;");
+        }
+        if style.is_italic() {
             out.push_str(" font-style: italic;");
+        }
+        if style.is_underline() {
+            out.push_str(" text-decoration: underline;");
         }
         out.push_str(" }\n");
     }
@@ -385,7 +405,7 @@ pub fn css_vars(th: &Theme, prefix: &str) -> String {
         let _ = writeln!(out, "--{prefix}-numbers: {num};");
     }
     for kind in TokenKind::all_semantic() {
-        let col = th.tokens[kind.index()].hex;
+        let col = th.tokens[kind.index()].as_str();
         if col.is_empty() {
             continue;
         }
@@ -394,11 +414,40 @@ pub fn css_vars(th: &Theme, prefix: &str) -> String {
     out
 }
 
+/// Generates stylesheet rules referencing `--<prefix>-*` CSS custom properties
+/// emitted by [`css_vars`], matching HTML rendered with `classes: true`.
+/// If `prefix` is empty, it defaults to `"limn"`.
+#[must_use]
+pub fn css_var_rules(prefix: &str) -> String {
+    let prefix = if prefix.is_empty() { "limn" } else { prefix };
+    let mut out = String::with_capacity(1024);
+    let _ = writeln!(
+        out,
+        ".{prefix} {{ background: var(--{prefix}-bg); color: var(--{prefix}-fg); }}"
+    );
+    let _ = writeln!(
+        out,
+        ".{prefix}-numbers {{ color: var(--{prefix}-numbers); }}"
+    );
+    for kind in TokenKind::all_semantic() {
+        let name = kind.as_str();
+        if kind == TokenKind::Comment {
+            let _ = writeln!(
+                out,
+                ".{prefix}-{name} {{ color: var(--{prefix}-{name}); font-style: italic; }}"
+            );
+        } else {
+            let _ = writeln!(out, ".{prefix}-{name} {{ color: var(--{prefix}-{name}); }}");
+        }
+    }
+    out
+}
+
 fn theme_num_color(th: &Theme) -> &str {
     if !th.numbers.hex.is_empty() {
-        th.numbers.hex
+        &th.numbers.hex
     } else {
-        th.tokens[TokenKind::Comment.index()].hex
+        &th.tokens[TokenKind::Comment.index()].hex
     }
 }
 

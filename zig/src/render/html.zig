@@ -24,7 +24,7 @@ const OpenTags = struct {
         overflow,
     };
 
-    buf: [token.kind_count * 64]u8 = undefined,
+    buf: [token.kind_count * 96]u8 = undefined,
     entries: [token.kind_count]Entry = @splat(.none),
 
     fn build(opts: HtmlOptions) OpenTags {
@@ -44,21 +44,50 @@ const OpenTags = struct {
             }
 
             const col = if (opts.theme) |th| th.tokens[kind.index()].hex else "";
-            if (col.len == 0 and kind != .comment) continue;
+            const style = if (opts.theme) |th| th.styles[kind.index()] else theme.FontStyle.none;
+            if (col.len == 0 and style.isEmpty()) continue;
 
-            const s = if (col.len > 0 and kind == .comment)
-                std.fmt.bufPrint(tags.buf[pos..], "<span style=\"color:{s};font-style:italic\">", .{col})
-            else if (col.len > 0)
-                std.fmt.bufPrint(tags.buf[pos..], "<span style=\"color:{s}\">", .{col})
-            else
-                std.fmt.bufPrint(tags.buf[pos..], "<span style=\"font-style:italic\">", .{});
-
-            const slice = s catch {
+            const SliceWriter = struct {
+                buf: []u8,
+                len: usize = 0,
+                fn write(self: *@This(), s: []const u8) bool {
+                    if (self.len + s.len > self.buf.len) return false;
+                    @memcpy(self.buf[self.len..][0..s.len], s);
+                    self.len += s.len;
+                    return true;
+                }
+            };
+            var w: SliceWriter = .{ .buf = tags.buf[pos..] };
+            const write_ok = blk: {
+                if (!w.write("<span style=\"")) break :blk false;
+                var first = true;
+                if (col.len > 0) {
+                    if (!w.write("color:") or !w.write(col)) break :blk false;
+                    first = false;
+                }
+                if (style.bold) {
+                    if (!first and !w.write(";")) break :blk false;
+                    if (!w.write("font-weight:bold")) break :blk false;
+                    first = false;
+                }
+                if (style.italic) {
+                    if (!first and !w.write(";")) break :blk false;
+                    if (!w.write("font-style:italic")) break :blk false;
+                    first = false;
+                }
+                if (style.underline) {
+                    if (!first and !w.write(";")) break :blk false;
+                    if (!w.write("text-decoration:underline")) break :blk false;
+                }
+                if (!w.write("\">")) break :blk false;
+                break :blk true;
+            };
+            if (!write_ok) {
                 tags.entries[kind.index()] = .overflow;
                 continue;
-            };
-            tags.entries[kind.index()] = .{ .cached = .{ .start = @intCast(pos), .len = @intCast(slice.len) } };
-            pos += slice.len;
+            }
+            tags.entries[kind.index()] = .{ .cached = .{ .start = @intCast(pos), .len = @intCast(w.len) } };
+            pos += w.len;
         }
         return tags;
     }
@@ -70,13 +99,30 @@ const OpenTags = struct {
             return;
         }
         const col = if (opts.theme) |th| th.tokens[kind.index()].hex else "";
-        if (col.len > 0 and kind == .comment) {
-            try out.print(allocator, "<span style=\"color:{s};font-style:italic\">", .{col});
-        } else if (col.len > 0) {
-            try out.print(allocator, "<span style=\"color:{s}\">", .{col});
-        } else {
-            try out.appendSlice(allocator, "<span style=\"font-style:italic\">");
+        const style = if (opts.theme) |th| th.styles[kind.index()] else theme.FontStyle.none;
+        if (col.len == 0 and style.isEmpty()) return;
+        try out.appendSlice(allocator, "<span style=\"");
+        var first = true;
+        if (col.len > 0) {
+            try out.appendSlice(allocator, "color:");
+            try out.appendSlice(allocator, col);
+            first = false;
         }
+        if (style.bold) {
+            if (!first) try out.append(allocator, ';');
+            try out.appendSlice(allocator, "font-weight:bold");
+            first = false;
+        }
+        if (style.italic) {
+            if (!first) try out.append(allocator, ';');
+            try out.appendSlice(allocator, "font-style:italic");
+            first = false;
+        }
+        if (style.underline) {
+            if (!first) try out.append(allocator, ';');
+            try out.appendSlice(allocator, "text-decoration:underline");
+        }
+        try out.appendSlice(allocator, "\">");
     }
 };
 
@@ -380,10 +426,13 @@ pub fn appendCss(allocator: std.mem.Allocator, out: *std.ArrayList(u8), th: *con
     }
     for (token.semantic_kinds) |kind| {
         const col = th.tokens[kind.index()].hex;
-        if (col.len == 0 and kind != .comment) continue;
+        const style = th.styles[kind.index()];
+        if (col.len == 0 and style.isEmpty()) continue;
         try out.print(allocator, ".{s}-{s} {{", .{ prefix, kind.asStr() });
         if (col.len > 0) try out.print(allocator, " color: {s};", .{col});
-        if (kind == .comment) try out.appendSlice(allocator, " font-style: italic;");
+        if (style.bold) try out.appendSlice(allocator, " font-weight: bold;");
+        if (style.italic) try out.appendSlice(allocator, " font-style: italic;");
+        if (style.underline) try out.appendSlice(allocator, " text-decoration: underline;");
         try out.appendSlice(allocator, " }\n");
     }
 }
@@ -415,6 +464,29 @@ pub fn cssVars(allocator: std.mem.Allocator, th: *const theme.Theme, prefix: []c
     var out: std.ArrayList(u8) = .empty;
     errdefer out.deinit(allocator);
     try appendCssVars(allocator, &out, th, prefix);
+    return out.toOwnedSlice(allocator);
+}
+
+/// Appends stylesheet rules referencing --<prefix>-* CSS custom properties emitted by cssVars.
+pub fn appendCssVarRules(allocator: std.mem.Allocator, out: *std.ArrayList(u8), prefix_in: []const u8) !void {
+    const prefix = if (prefix_in.len == 0) "limn" else prefix_in;
+    try out.print(allocator, ".{s} {{ background: var(--{s}-bg); color: var(--{s}-fg); }}\n", .{ prefix, prefix, prefix });
+    try out.print(allocator, ".{s}-numbers {{ color: var(--{s}-numbers); }}\n", .{ prefix, prefix });
+    for (token.semantic_kinds) |kind| {
+        const name = kind.asStr();
+        if (kind == .comment) {
+            try out.print(allocator, ".{s}-{s} {{ color: var(--{s}-{s}); font-style: italic; }}\n", .{ prefix, name, prefix, name });
+        } else {
+            try out.print(allocator, ".{s}-{s} {{ color: var(--{s}-{s}); }}\n", .{ prefix, name, prefix, name });
+        }
+    }
+}
+
+/// Generates stylesheet rules referencing --<prefix>-* CSS custom properties emitted by cssVars.
+pub fn cssVarRules(allocator: std.mem.Allocator, prefix: []const u8) ![]u8 {
+    var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(allocator);
+    try appendCssVarRules(allocator, &out, prefix);
     return out.toOwnedSlice(allocator);
 }
 

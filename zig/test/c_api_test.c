@@ -125,6 +125,36 @@ int main(void) {
   assert(strstr(vars.ptr, "--sh-kwd: #cf222e;") != NULL);
   limn_string_free(vars);
 
+  limn_string var_rules = limn_render_css_var_rules("sh", 2);
+  assert(var_rules.ptr != NULL);
+  assert(strstr(var_rules.ptr, ".sh-kwd { color: var(--sh-kwd); }") != NULL);
+  assert(strstr(var_rules.ptr, ".sh-cmnt { color: var(--sh-cmnt); font-style: italic; }") != NULL);
+  limn_string_free(var_rules);
+
+  limn_custom_theme custom = {0};
+  custom.scheme = "dark";
+  custom.bg = "#101010";
+  custom.fg = "#f0f0f0";
+  custom.tokens[LIMN_TOK_KEYWORD] = "#ff00aa";
+  custom.styles[LIMN_TOK_KEYWORD] = LIMN_STYLE_BOLD | LIMN_STYLE_UNDERLINE;
+  custom.tokens[LIMN_TOK_COMMENT] = "#666666";
+
+  limn_html_options custom_opts = {0};
+  custom_opts.lang = "js";
+  custom_opts.lang_len = 2;
+  custom_opts.custom_theme = &custom;
+  limn_string custom_html = limn_render_html("const x = 1; // hi", 18, &custom_opts);
+  assert(custom_html.ptr != NULL);
+  assert(strstr(custom_html.ptr, "color:#ff00aa;font-weight:bold;text-decoration:underline") != NULL);
+  assert(strstr(custom_html.ptr, "color:#666666") != NULL);
+  assert(strstr(custom_html.ptr, "font-style:italic") == NULL);
+  limn_string_free(custom_html);
+
+  limn_string custom_ansi = limn_render_ansi_custom("const x = 1;", 12, "js", 2, &custom);
+  assert(custom_ansi.ptr != NULL);
+  assert(strstr(custom_ansi.ptr, "\x1b[1;4;38;2;255;0;170mconst\x1b[0m") != NULL);
+  limn_string_free(custom_ansi);
+
   printf("c_api_test passed\n");
   return 0;
 }

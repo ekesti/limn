@@ -1,13 +1,12 @@
 use std::io;
 
-use crate::theme::{Theme, parse_hex_rgb};
+use crate::theme::{FontStyle, Theme, parse_hex_rgb};
 use crate::{KIND_COUNT, Registry, Token, TokenKind, each_token};
 
 /// Configuration for [`AnsiRenderer`].
 #[derive(Copy, Clone, Debug, Default)]
 pub struct AnsiOptions<'a> {
     pub theme: Option<&'a Theme>,
-    pub italic_comments: bool,
 }
 
 /// Reusable 24-bit ANSI truecolor renderer with precomputed escape sequences.
@@ -21,7 +20,7 @@ impl AnsiRenderer {
     /// Constructs a reusable `AnsiRenderer` from `opts`.
     #[must_use]
     pub fn new(opts: AnsiOptions<'_>) -> Self {
-        let (seq_buf, ranges) = build_ansi_seqs(opts.theme, opts.italic_comments);
+        let (seq_buf, ranges) = build_ansi_seqs(opts.theme);
         Self { seq_buf, ranges }
     }
 
@@ -90,40 +89,49 @@ fn push_u8_dec(out: &mut String, mut v: u8) {
     out.push_str(core::str::from_utf8(&buf[idx..]).unwrap());
 }
 
-fn build_ansi_seqs(
-    th: Option<&Theme>,
-    italic_comments: bool,
-) -> (String, [(usize, usize); KIND_COUNT]) {
-    let mut seq_buf = String::with_capacity(KIND_COUNT * 24);
+fn build_ansi_seqs(th: Option<&Theme>) -> (String, [(usize, usize); KIND_COUNT]) {
+    let mut seq_buf = String::with_capacity(KIND_COUNT * 28);
     let mut ranges = [(0usize, 0usize); KIND_COUNT];
     for kind in TokenKind::all_semantic() {
-        let italic = italic_comments && kind == TokenKind::Comment;
+        let style = th
+            .map(|t| t.styles[kind.index()])
+            .unwrap_or(FontStyle::NONE);
         let rgb = th.and_then(|t| {
-            let col = t.tokens[kind.index()];
-            col.rgb.or_else(|| parse_hex_rgb(col.hex))
+            let col = &t.tokens[kind.index()];
+            col.rgb.or_else(|| parse_hex_rgb(&col.hex))
         });
-        let start = seq_buf.len();
-        match rgb {
-            Some(rgb) => {
-                if italic {
-                    seq_buf.push_str("\x1b[3;38;2;");
-                } else {
-                    seq_buf.push_str("\x1b[38;2;");
-                }
-                push_u8_dec(&mut seq_buf, rgb.r);
-                seq_buf.push(';');
-                push_u8_dec(&mut seq_buf, rgb.g);
-                seq_buf.push(';');
-                push_u8_dec(&mut seq_buf, rgb.b);
-                seq_buf.push('m');
-                ranges[kind.index()] = (start, seq_buf.len());
-            }
-            None if italic => {
-                seq_buf.push_str("\x1b[3m");
-                ranges[kind.index()] = (start, seq_buf.len());
-            }
-            None => {}
+        if rgb.is_none() && style.is_empty() {
+            continue;
         }
+        let start = seq_buf.len();
+        seq_buf.push_str("\x1b[");
+        let mut first = true;
+        let mut push_param = |s: &str| {
+            if !first {
+                seq_buf.push(';');
+            }
+            seq_buf.push_str(s);
+            first = false;
+        };
+        if style.is_bold() {
+            push_param("1");
+        }
+        if style.is_italic() {
+            push_param("3");
+        }
+        if style.is_underline() {
+            push_param("4");
+        }
+        if let Some(rgb) = rgb {
+            push_param("38;2;");
+            push_u8_dec(&mut seq_buf, rgb.r);
+            seq_buf.push(';');
+            push_u8_dec(&mut seq_buf, rgb.g);
+            seq_buf.push(';');
+            push_u8_dec(&mut seq_buf, rgb.b);
+        }
+        seq_buf.push('m');
+        ranges[kind.index()] = (start, seq_buf.len());
     }
     (seq_buf, ranges)
 }

@@ -16,6 +16,10 @@ import {
   type GeneratedFile,
   HEADER,
   pascalCase,
+  resolveThemeStyles,
+  STYLE_BOLD,
+  STYLE_ITALIC,
+  STYLE_UNDERLINE,
 } from "./common.ts";
 
 const GO_FN_OVERRIDES: Readonly<Record<string, string>> = {
@@ -105,7 +109,27 @@ function renderGoThemes(themes: readonly ThemeSpec[]): string {
         `		${(GO_TOKEN_NAMES[key] + ":").padEnd(tokCol)} ${JSON.stringify(th.tokens[key])},`,
       );
     }
-    lines.push("	},", "}");
+    const styles = resolveThemeStyles(th);
+    const styleEntries: Array<readonly [string, string]> = [];
+    for (let i = 0; i < TOKEN_KEYS.length; i++) {
+      const bits = styles[i + 1]!;
+      if (bits === 0) continue;
+      const parts: string[] = [];
+      if (bits & STYLE_BOLD) parts.push("StyleBold");
+      if (bits & STYLE_ITALIC) parts.push("StyleItalic");
+      if (bits & STYLE_UNDERLINE) parts.push("StyleUnderline");
+      styleEntries.push([GO_TOKEN_NAMES[TOKEN_KEYS[i]!], parts.join(" | ")]);
+    }
+    if (styleEntries.length > 0) {
+      lines.push("	},", "	Styles: StylePalette{");
+      const stCol = Math.max(...styleEntries.map(([k]) => k.length)) + 1;
+      for (const [k, v] of styleEntries) {
+        lines.push(`		${(k + ":").padEnd(stCol)} ${v},`);
+      }
+      lines.push("	},", "}");
+    } else {
+      lines.push("	},", "}");
+    }
   }
 
   lines.push(

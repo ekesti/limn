@@ -5,6 +5,7 @@ import {
   type Registry,
   TokenKind,
 } from "limn-hl";
+import { FontStyle } from "limn-hl/theme";
 import type { HtmlOptions } from "limn-hl/render";
 
 /** Language detector compatible with detect and detectIn from "limn-hl/detect". */
@@ -61,14 +62,14 @@ export function rehypeLimn(options: RehypeLimnOptions): (tree: HastRoot) => void
       continue;
     }
     const col = theme?.tokens[k] ?? "";
-    if (col || kind === TokenKind.Comment) {
-      const style =
-        col && kind === TokenKind.Comment
-          ? `color:${col};font-style:italic`
-          : col
-            ? `color:${col}`
-            : "font-style:italic";
-      spanProps[k] = { style };
+    const styleBits = theme?.styles?.[k] ?? 0;
+    if (col || styleBits) {
+      const parts: string[] = [];
+      if (col) parts.push(`color:${col}`);
+      if (styleBits & FontStyle.Bold) parts.push("font-weight:bold");
+      if (styleBits & FontStyle.Italic) parts.push("font-style:italic");
+      if (styleBits & FontStyle.Underline) parts.push("text-decoration:underline");
+      spanProps[k] = { style: parts.join(";") };
     }
   }
 

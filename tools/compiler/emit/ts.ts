@@ -10,6 +10,7 @@ import {
   HEADER,
   pascalCase,
   referencedBaseLangs,
+  resolveThemeStyles,
 } from "./common.ts";
 
 function renderTSThemes(themes: readonly ThemeSpec[]): string {
@@ -19,8 +20,24 @@ function renderTSThemes(themes: readonly ThemeSpec[]): string {
     'import type { Theme } from "../theme.js";',
   ];
 
+  const styleDecls: string[] = [];
+  const styleVarByKey = new Map<string, string>();
+  for (const th of themes) {
+    const styles = resolveThemeStyles(th);
+    if (styles.every((b) => b === 0)) continue;
+    const key = styles.join(",");
+    if (!styleVarByKey.has(key)) {
+      const id = `STYLES_${styleDecls.length}`;
+      styleVarByKey.set(key, id);
+      styleDecls.push(`const ${id}: readonly number[] = [${key}];`);
+    }
+  }
+  if (styleDecls.length) lines.push("", ...styleDecls);
+
   for (const th of themes) {
     const id = camelCase(th.name);
+    const styles = resolveThemeStyles(th);
+    const styleVar = styleVarByKey.get(styles.join(","));
     lines.push(
       "",
       `/** ${th.doc} */`,
@@ -36,7 +53,11 @@ function renderTSThemes(themes: readonly ThemeSpec[]): string {
     for (const key of TOKEN_KEYS) {
       lines.push(`    ${JSON.stringify(th.tokens[key])},`);
     }
-    lines.push("  ],", "};");
+    if (styleVar) {
+      lines.push("  ],", `  styles: ${styleVar},`, "};");
+    } else {
+      lines.push("  ],", "};");
+    }
   }
 
   const sortedNames = themes.map((t) => t.name).sort();

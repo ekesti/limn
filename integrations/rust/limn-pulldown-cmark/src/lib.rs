@@ -132,7 +132,7 @@ mod tests {
         assert!(html.contains("<p>Inline <code>code</code>.</p>"));
         assert!(html.contains("class=\"limn limn-lang-rs\""));
         assert!(html.contains("data-lang=\"rs\""));
-        assert!(html.contains(theme::TOKYO_NIGHT.bg.hex));
+        assert!(html.contains(theme::TOKYO_NIGHT.bg.as_str()));
         assert!(html.contains("fn</span>"));
     }
 

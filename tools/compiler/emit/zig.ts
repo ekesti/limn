@@ -11,7 +11,11 @@ import {
   type GeneratedFile,
   HEADER,
   referencedBaseLangs,
+  resolveThemeStyles,
   snakeCase,
+  STYLE_BOLD,
+  STYLE_ITALIC,
+  STYLE_UNDERLINE,
 } from "./common.ts";
 
 const ZIG_HEADER = [HEADER, "// zig fmt: off"];
@@ -31,7 +35,9 @@ function renderZigThemes(themes: readonly ThemeSpec[]): string {
     "pub const ColorScheme = types.ColorScheme;",
     "pub const Rgb = types.Rgb;",
     "pub const Color = types.Color;",
+    "pub const FontStyle = types.FontStyle;",
     "pub const Palette = types.Palette;",
+    "pub const StylePalette = types.StylePalette;",
     "pub const Theme = types.Theme;",
     "pub const parseHexRgb = types.parseHexRgb;",
   ];
@@ -53,6 +59,19 @@ function renderZigThemes(themes: readonly ThemeSpec[]): string {
     );
     for (const key of TOKEN_KEYS) {
       lines.push(`        Color.init(${JSON.stringify(th.tokens[key])}),`);
+    }
+    const styles = resolveThemeStyles(th);
+    lines.push("    },", "    .styles = .{");
+    for (const bits of styles) {
+      if (bits === 0) {
+        lines.push("        FontStyle.none,");
+      } else {
+        const fields: string[] = [];
+        if (bits & STYLE_BOLD) fields.push(".bold = true");
+        if (bits & STYLE_ITALIC) fields.push(".italic = true");
+        if (bits & STYLE_UNDERLINE) fields.push(".underline = true");
+        lines.push(`        .{ ${fields.join(", ")} },`);
+      }
     }
     lines.push("    },", "};");
   }

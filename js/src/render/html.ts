@@ -1,5 +1,5 @@
 import { eachSpan, type Registry } from "../engine.js";
-import type { Theme } from "../theme.js";
+import { FontStyle, type Theme } from "../theme.js";
 import { KIND_COUNT, kindName, type Token, TokenKind } from "../token.js";
 
 /** Outer element emitted by HtmlRenderer. */
@@ -175,6 +175,7 @@ function buildOpenTags(
 ): string[] {
   const tags = new Array<string>(KIND_COUNT).fill("");
   const cols = theme?.tokens;
+  const styles = theme?.styles;
   for (let k = 1; k < KIND_COUNT; k++) {
     const kind = k as TokenKind;
     if (classes) {
@@ -182,17 +183,16 @@ function buildOpenTags(
       continue;
     }
     const col = cols?.[k] ?? "";
-    if (col === "" && kind !== TokenKind.Comment) {
+    const style = styles?.[k] ?? 0;
+    if (col === "" && style === 0) {
       continue;
     }
-    if (col !== "") {
-      tags[k] =
-        kind === TokenKind.Comment
-          ? `<span style="color:${col};font-style:italic">`
-          : `<span style="color:${col}">`;
-    } else {
-      tags[k] = '<span style="font-style:italic">';
-    }
+    const parts: string[] = [];
+    if (col !== "") parts.push(`color:${col}`);
+    if (style & FontStyle.Bold) parts.push("font-weight:bold");
+    if (style & FontStyle.Italic) parts.push("font-style:italic");
+    if (style & FontStyle.Underline) parts.push("text-decoration:underline");
+    tags[k] = `<span style="${parts.join(";")}">`;
   }
   return tags;
 }
@@ -251,12 +251,15 @@ export function css(theme: Theme | undefined, prefix = ""): string {
   for (let k = 1; k < KIND_COUNT; k++) {
     const kind = k as TokenKind;
     const col = theme.tokens[k] ?? "";
-    if (col === "" && kind !== TokenKind.Comment) {
+    const style = theme.styles?.[k] ?? 0;
+    if (col === "" && style === 0) {
       continue;
     }
     out += `.${p}-${kindName(kind)} {`;
     if (col !== "") out += ` color: ${col};`;
-    if (kind === TokenKind.Comment) out += " font-style: italic;";
+    if (style & FontStyle.Bold) out += " font-weight: bold;";
+    if (style & FontStyle.Italic) out += " font-style: italic;";
+    if (style & FontStyle.Underline) out += " text-decoration: underline;";
     out += " }\n";
   }
   return out;
@@ -277,6 +280,26 @@ export function cssVars(theme: Theme | undefined, prefix = ""): string {
     const col = theme.tokens[k] ?? "";
     if (col === "") continue;
     out += `--${p}-${kindName(k as TokenKind)}: ${col};\n`;
+  }
+  return out;
+}
+
+/**
+ * Generates stylesheet rules referencing `--<prefix>-*` CSS custom properties
+ * emitted by `cssVars`. Pairs with `HtmlRenderer` in `classes: true` mode for
+ * zero-boilerplate light/dark or dynamic theme switching.
+ */
+export function cssVarRules(prefix = ""): string {
+  const p = prefix === "" ? "limn" : prefix;
+  let out = `.${p} { background: var(--${p}-bg); color: var(--${p}-fg); }\n`;
+  out += `.${p}-numbers { color: var(--${p}-numbers); }\n`;
+  for (let k = 1; k < KIND_COUNT; k++) {
+    const kind = k as TokenKind;
+    const name = kindName(kind);
+    out +=
+      kind === TokenKind.Comment
+        ? `.${p}-${name} { color: var(--${p}-${name}); font-style: italic; }\n`
+        : `.${p}-${name} { color: var(--${p}-${name}); }\n`;
   }
   return out;
 }
