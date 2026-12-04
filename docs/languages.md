@@ -108,7 +108,6 @@
 
 | Family | Light | Dark |
 | --- | --- | --- |
-| Built-in | default | dark |
 | Atom One | one-light | atom-dark |
 | Catppuccin | catppuccin-latte | catppuccin-mocha |
 | Everforest | everforest-light | everforest-dark |
@@ -117,12 +116,12 @@
 | Gruvbox | gruvbox-light | gruvbox-dark |
 | Solarized | solarized-light | solarized-dark |
 | VS Code Modern | vscode-light-modern | vscode-dark-modern |
-| Dark-only | - | dracula, monokai, night-owl, nord, tokyo-night, [undefined-theme](https://github.com/so1ve/nix-config/blob/main/dotfiles/nvim/colors/undefined.lua), vesper |
+| Dark-only | - | dark, dracula, monokai, night-owl, nord, tokyo-night, [undefined-theme](https://github.com/so1ve/nix-config/blob/main/dotfiles/nvim/colors/undefined.lua), vesper |
 
 Kebab-case theme names map to each target's naming convention:
 
-- **Go**: `theme.TokyoNight` (`theme.Default`)
-- **Rust**: `theme::TOKYO_NIGHT` (`theme::DEFAULT`)
-- **JS / TS**: `tokyoNight` (`defaultTheme`)
-- **Zig**: `theme.tokyo_night` (`theme.default_theme`)
+- **Go**: `theme.TokyoNight`
+- **Rust**: `theme::TOKYO_NIGHT`
+- **JS / TS**: `tokyoNight`
+- **Zig**: `theme.tokyo_night`
 - **C**: kebab-case strings directly (`"tokyo-night"`)

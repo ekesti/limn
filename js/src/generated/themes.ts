@@ -2,34 +2,6 @@
 
 import type { Theme } from "../theme.js";
 
-/** Built-in light theme. */
-export const defaultTheme: Theme = {
-  name: "default",
-  scheme: "light",
-  bg: "#ffffff",
-  fg: "#111122",
-  numbers: "#999999",
-  tokens: [
-    "",
-    "#ee1166",
-    "#55aaff",
-    "#33bbff",
-    "#ff6600",
-    "#77dd88",
-    "#ee1166",
-    "#999999",
-    "#8844ff",
-    "#ff4444",
-    "#ff6600",
-    "#55aaff",
-    "#999999",
-    "#8844ff",
-    "#77dd88",
-    "#ff4444",
-    "#ee1166",
-  ],
-};
-
 /** Built-in dark theme. */
 export const dark: Theme = {
   name: "dark",
@@ -736,7 +708,6 @@ export const NAMES: readonly string[] = [
   "catppuccin-latte",
   "catppuccin-mocha",
   "dark",
-  "default",
   "dracula",
   "everforest-dark",
   "everforest-light",
@@ -768,8 +739,6 @@ export function names(): string[] {
 /** Looks up a built-in theme by name (case-insensitive, trimmed). */
 export function byName(name: string): Theme | undefined {
   switch (name.trim().toLowerCase()) {
-    case "default":
-      return defaultTheme;
     case "dark":
       return dark;
     case "github-light":

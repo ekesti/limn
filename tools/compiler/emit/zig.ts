@@ -16,10 +16,6 @@ import {
 
 const ZIG_HEADER = [HEADER, "// zig fmt: off"];
 
-function zigThemeIdent(name: string): string {
-  return name === "default" ? "default_theme" : snakeCase(name);
-}
-
 function zigIdent(name: string): string {
   const snaked = snakeCase(name);
   return snaked === "asm" ? '@"asm"' : snaked;
@@ -41,7 +37,7 @@ function renderZigThemes(themes: readonly ThemeSpec[]): string {
   ];
 
   for (const th of themes) {
-    const id = zigThemeIdent(th.name);
+    const id = snakeCase(th.name);
     const scheme = th.scheme === "dark" ? ".dark" : ".light";
     lines.push(
       "",
@@ -74,7 +70,7 @@ function renderZigThemes(themes: readonly ThemeSpec[]): string {
 
   lines.push("const all_themes: []const *const Theme = &.{");
   for (const th of themes) {
-    lines.push(`    &${zigThemeIdent(th.name)},`);
+    lines.push(`    &${snakeCase(th.name)},`);
   }
   lines.push(
     "};",

@@ -38,9 +38,9 @@ JavaScript browser bundles measured with `bun build --minify --target browser` a
 | Target / Configuration | Minified / Native | Gzipped |
 | --- | ---: | ---: |
 | JS: single language (`ts`) + HTML renderer + 1 theme | 46.4 KB | 17.4 KB |
-| JS: all 85 languages + HTML & ANSI renderers + 26 themes | 168.6 KB | 69.5 KB |
+| JS: all 85 languages + HTML & ANSI renderers + 25 themes | 168.6 KB | 69.5 KB |
 | JS: offline detector (`limn-hl/detect`) | 71.2 KB | 47.0 KB |
-| JS: full bundle (all 85 languages + 26 themes + render + detect) | 239.5 KB | 115.7 KB |
+| JS: full bundle (all 85 languages + 25 themes + render + detect) | 239.5 KB | 115.7 KB |
 | Native detector table (Go / Rust / Zig `.rodata`, 0 allocs) | 56.1 KB | - |
 | Zig C99 shared library (`liblimn.so`, `ReleaseFast`, stripped, all 85 languages + themes + detect) | 907 KB | - |
 

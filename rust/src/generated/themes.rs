@@ -2,34 +2,6 @@
 
 use crate::theme::{Color, ColorScheme, Theme};
 
-/// Built-in light theme.
-pub const DEFAULT: Theme = Theme {
-    name: "default",
-    scheme: ColorScheme::Light,
-    bg: Color::new("#ffffff"),
-    fg: Color::new("#111122"),
-    numbers: Color::new("#999999"),
-    tokens: [
-        Color::EMPTY,
-        Color::new("#ee1166"),
-        Color::new("#55aaff"),
-        Color::new("#33bbff"),
-        Color::new("#ff6600"),
-        Color::new("#77dd88"),
-        Color::new("#ee1166"),
-        Color::new("#999999"),
-        Color::new("#8844ff"),
-        Color::new("#ff4444"),
-        Color::new("#ff6600"),
-        Color::new("#55aaff"),
-        Color::new("#999999"),
-        Color::new("#8844ff"),
-        Color::new("#77dd88"),
-        Color::new("#ff4444"),
-        Color::new("#ee1166"),
-    ],
-};
-
 /// Built-in dark theme.
 pub const DARK: Theme = Theme {
     name: "dark",
@@ -736,7 +708,6 @@ pub const NAMES: &[&str] = &[
     "catppuccin-latte",
     "catppuccin-mocha",
     "dark",
-    "default",
     "dracula",
     "everforest-dark",
     "everforest-light",
@@ -774,7 +745,6 @@ pub fn by_name(name: &str) -> Option<&'static Theme> {
     }
     let lower = core::str::from_utf8(&buf[..len]).ok()?;
     match lower {
-        "default" => Some(&DEFAULT),
         "dark" => Some(&DARK),
         "github-light" => Some(&GITHUB_LIGHT),
         "github-dark" => Some(&GITHUB_DARK),

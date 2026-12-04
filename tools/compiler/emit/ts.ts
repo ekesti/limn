@@ -12,10 +12,6 @@ import {
   referencedBaseLangs,
 } from "./common.ts";
 
-function tsThemeIdent(name: string): string {
-  return name === "default" ? "defaultTheme" : camelCase(name);
-}
-
 function renderTSThemes(themes: readonly ThemeSpec[]): string {
   const lines: string[] = [
     HEADER,
@@ -24,7 +20,7 @@ function renderTSThemes(themes: readonly ThemeSpec[]): string {
   ];
 
   for (const th of themes) {
-    const id = tsThemeIdent(th.name);
+    const id = camelCase(th.name);
     lines.push(
       "",
       `/** ${th.doc} */`,
@@ -67,7 +63,7 @@ function renderTSThemes(themes: readonly ThemeSpec[]): string {
   for (const th of themes) {
     lines.push(
       `    case ${JSON.stringify(th.name)}:`,
-      `      return ${tsThemeIdent(th.name)};`,
+      `      return ${camelCase(th.name)};`,
     );
   }
   lines.push("    default:", "      return undefined;", "  }", "}");

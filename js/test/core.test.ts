@@ -21,7 +21,6 @@ import { all, c, go, js } from "../src/lang.js";
 import { AnsiRenderer } from "../src/render/index.js";
 import {
   byName,
-  defaultTheme,
   NAMES,
   names,
   tokyoNight,
@@ -354,7 +353,7 @@ describe("core runtime", () => {
     }
 
     expect(byName("TOKYO-NIGHT")).toBe(tokyoNight);
-    expect(byName("  default  ")).toBe(defaultTheme);
+    expect(byName("  tokyo-night  ")).toBe(tokyoNight);
     expect(byName("undefined-theme")).toBe(undefinedTheme);
     expect(byName("")).toBeUndefined();
     expect(byName("nonexistent")).toBeUndefined();

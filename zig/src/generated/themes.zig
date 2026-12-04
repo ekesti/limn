@@ -11,34 +11,6 @@ pub const Palette = types.Palette;
 pub const Theme = types.Theme;
 pub const parseHexRgb = types.parseHexRgb;
 
-/// Built-in light theme.
-pub const default_theme: Theme = .{
-    .name = "default",
-    .scheme = .light,
-    .bg = Color.init("#ffffff"),
-    .fg = Color.init("#111122"),
-    .numbers = Color.init("#999999"),
-    .tokens = .{
-        Color.empty,
-        Color.init("#ee1166"),
-        Color.init("#55aaff"),
-        Color.init("#33bbff"),
-        Color.init("#ff6600"),
-        Color.init("#77dd88"),
-        Color.init("#ee1166"),
-        Color.init("#999999"),
-        Color.init("#8844ff"),
-        Color.init("#ff4444"),
-        Color.init("#ff6600"),
-        Color.init("#55aaff"),
-        Color.init("#999999"),
-        Color.init("#8844ff"),
-        Color.init("#77dd88"),
-        Color.init("#ff4444"),
-        Color.init("#ee1166"),
-    },
-};
-
 /// Built-in dark theme.
 pub const dark: Theme = .{
     .name = "dark",
@@ -745,7 +717,6 @@ pub const names: []const [:0]const u8 = &.{
     "catppuccin-latte",
     "catppuccin-mocha",
     "dark",
-    "default",
     "dracula",
     "everforest-dark",
     "everforest-light",
@@ -770,7 +741,6 @@ pub const names: []const [:0]const u8 = &.{
 };
 
 const all_themes: []const *const Theme = &.{
-    &default_theme,
     &dark,
     &github_light,
     &github_dark,

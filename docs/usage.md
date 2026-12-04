@@ -1,6 +1,6 @@
 # Usage and API Guide
 
-Complete usage examples across all runtimes, HTML styling options, bundle/binary size tuning, and CLI flags. See [`languages.md`](languages.md) for all 85 languages and 26 themes, and [`integrations.md`](integrations.md) for Markdown and TUI framework adapters.
+Complete usage examples across all runtimes, HTML styling options, bundle/binary size tuning, and CLI flags. See [`languages.md`](languages.md) for all 85 languages and 25 themes, and [`integrations.md`](integrations.md) for Markdown and TUI framework adapters.
 
 ## Runtimes
 
@@ -372,7 +372,7 @@ Token CSS class suffixes (`--limn-*` / `.limn-*`):
 
 ## Shrinking Bundle and Binary Size
 
-- **JS / TS**: import only the languages and themes you need instead of `all()`, and skip `limn-hl/detect` if you always know the language. A single-language (`ts`) + HTML + theme bundle is `17.4 KB` gzipped vs `115.7 KB` gzipped for all 85 languages + 26 themes + detector (see [`benchmarks.md`](benchmarks.md)).
+- **JS / TS**: import only the languages and themes you need instead of `all()`, and skip `limn-hl/detect` if you always know the language. A single-language (`ts`) + HTML + theme bundle is `17.4 KB` gzipped vs `115.7 KB` gzipped for all 85 languages + 25 themes + detector (see [`benchmarks.md`](benchmarks.md)).
 - **Rust**: disable default features and enable only the `lang-*` groups from [`languages.md`](languages.md) plus `render`, `themes`, or `detect`:
 
 ```toml

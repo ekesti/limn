@@ -104,7 +104,9 @@ func TestANSIRendering(t *testing.T) {
 	}
 
 	// Short hex #rgb works too.
-	short := render.NewANSI(render.ANSIOptions{Theme: &theme.Default})
+	short := render.NewANSI(render.ANSIOptions{
+		Theme: &theme.Theme{Tokens: theme.Palette{limn.Keyword: "#e16"}},
+	})
 	if got := short.Highlight(reg, "const x = 42", "js"); !strings.Contains(got, "\x1b[38;2;238;17;102mconst\x1b[0m") {
 		t.Fatalf("unexpected short hex ANSI: %q", got)
 	}

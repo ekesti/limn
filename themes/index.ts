@@ -19,32 +19,6 @@ export interface ThemeSpec {
 
 export const THEMES: readonly ThemeSpec[] = [
   {
-    name: "default",
-    doc: "Built-in light theme.",
-    scheme: "light",
-    bg: "#ffffff",
-    fg: "#111122",
-    numbers: "#999999",
-    tokens: {
-      kwd: "#ee1166",
-      type: "#55aaff",
-      const: "#33bbff",
-      num: "#ff6600",
-      str: "#77dd88",
-      esc: "#ee1166",
-      cmnt: "#999999",
-      func: "#8844ff",
-      var: "#ff4444",
-      prop: "#ff6600",
-      oper: "#55aaff",
-      punct: "#999999",
-      section: "#8844ff",
-      ins: "#77dd88",
-      del: "#ff4444",
-      err: "#ee1166",
-    },
-  },
-  {
     name: "dark",
     doc: "Built-in dark theme.",
     scheme: "dark",

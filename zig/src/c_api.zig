@@ -47,7 +47,7 @@ fn finishCString(out: *std.ArrayList(u8)) LimnString {
 
 fn resolveRequiredTheme(ptr: ?[*]const u8, len: usize) ?*const limn.theme.Theme {
     const name = sliceFromC(ptr, len);
-    if (name.len == 0) return &limn.theme.default_theme;
+    if (name.len == 0) return &limn.theme.tokyo_night;
     return limn.theme.byName(name);
 }
 

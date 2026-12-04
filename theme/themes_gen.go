@@ -8,33 +8,6 @@ import (
 	"github.com/ekesti/limn"
 )
 
-// Default: Built-in light theme.
-var Default = Theme{
-	Name:    "default",
-	Scheme:  SchemeLight,
-	Bg:      "#ffffff",
-	Fg:      "#111122",
-	Numbers: "#999999",
-	Tokens: Palette{
-		limn.Keyword:     "#ee1166",
-		limn.Type:        "#55aaff",
-		limn.Constant:    "#33bbff",
-		limn.Number:      "#ff6600",
-		limn.String:      "#77dd88",
-		limn.Escape:      "#ee1166",
-		limn.Comment:     "#999999",
-		limn.Func:        "#8844ff",
-		limn.Variable:    "#ff4444",
-		limn.Property:    "#ff6600",
-		limn.Operator:    "#55aaff",
-		limn.Punctuation: "#999999",
-		limn.Section:     "#8844ff",
-		limn.Inserted:    "#77dd88",
-		limn.Deleted:     "#ff4444",
-		limn.Error:       "#ee1166",
-	},
-}
-
 // Dark: Built-in dark theme.
 var Dark = Theme{
 	Name:    "dark",
@@ -713,8 +686,6 @@ var UndefinedTheme = Theme{
 // ByName looks up a built-in theme by name (case-insensitive).
 func ByName(name string) (Theme, bool) {
 	switch strings.ToLower(strings.TrimSpace(name)) {
-	case "default":
-		return Default, true
 	case "dark":
 		return Dark, true
 	case "github-light":
@@ -777,7 +748,6 @@ func Names() []string {
 		"catppuccin-latte",
 		"catppuccin-mocha",
 		"dark",
-		"default",
 		"dracula",
 		"everforest-dark",
 		"everforest-light",
