@@ -8,7 +8,7 @@ function pyStrings(
   const base = interp
     ? {
         escape,
-        interp: { open: "{" as const, formatSpec: true, noLineComments: true },
+        interp: { open: "{" as const, formatSpec: "nested" as const, noLineComments: true },
         escLits: ["{{", "}}"],
       }
     : { escape };

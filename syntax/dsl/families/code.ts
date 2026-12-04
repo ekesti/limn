@@ -36,8 +36,8 @@ export type InterpOpen = "${" | "$(" | "#{" | "\\(" | "{";
 export interface CodeStringInterp {
   readonly open: InterpOpen;
   readonly bareDollar?: boolean;
-  /** Support `:format_spec` at top level of `{...}` interpolation (Python f-strings, C# interpolated strings). */
-  readonly formatSpec?: boolean;
+  /** Support `:format_spec` at top level of `{...}` interpolation (`"nested"` also allows nested `{...}` inside the format spec). */
+  readonly formatSpec?: boolean | "nested";
   /** Disallow line comments inside interpolation expressions. */
   readonly noLineComments?: boolean;
 }
@@ -174,7 +174,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
   const contSet = spec.words.cont ?? cs.identCont;
 
   let interpOpen: InterpOpen | undefined;
-  let interpFormatSpec = false;
+  let interpFormatSpec: boolean | "nested" = false;
   let interpNoLineComments = false;
   for (const s of spec.strings ?? []) {
     if (!s.interp) continue;
@@ -184,7 +184,8 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
     }
     interpOpen = open;
     if (typeof s.interp === "object") {
-      if (s.interp.formatSpec) interpFormatSpec = true;
+      if (s.interp.formatSpec === "nested") interpFormatSpec = "nested";
+      else if (s.interp.formatSpec && !interpFormatSpec) interpFormatSpec = true;
       if (s.interp.noLineComments) interpNoLineComments = true;
     }
   }
@@ -325,15 +326,19 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         : undefined;
       const interpExprMode = interpPair?.outer;
 
-      const deferred: Array<{ mode: ModeBuilder; prefix: readonly SyntaxRule[] }> = [];
+      const deferred: Array<{
+        mode: ModeBuilder;
+        prefix?: readonly SyntaxRule[];
+        beforePunct?: readonly SyntaxRule[];
+      }> = [];
       const ctx: CodeContext = {
         root,
         afterDot,
         interpExpr: interpExprMode,
         start: startSet,
         cont: contSet,
-        inheritRoot(mode, prefix) {
-          deferred.push({ mode, prefix });
+        inheritRoot(mode, opts) {
+          deferred.push({ mode, prefix: opts?.prefix, beforePunct: opts?.beforePunct });
         },
       };
 
@@ -497,8 +502,18 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         interpPair.nested.rules(...exprBody, ...interpPair.nestedPrefix, ...punctOperRules);
       }
 
-      for (const { mode, prefix } of deferred) {
-        mode.rules(...prefix, ...rootRules);
+      const rootBody: readonly SyntaxRule[] = [
+        ...headRules,
+        ...lineCommentRules,
+        ...tailRules,
+      ];
+      for (const { mode, prefix, beforePunct } of deferred) {
+        mode.rules(
+          ...(prefix ?? []),
+          ...rootBody,
+          ...(beforePunct ?? []),
+          ...punctOperRules,
+        );
       }
     },
   );

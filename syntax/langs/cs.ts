@@ -14,8 +14,8 @@ export default codeLang({
       outerClose: "}}",
       formatSpec: true,
     });
-    ctx.inheritRoot(interp2.outer, interp2.outerPrefix);
-    ctx.inheritRoot(interp2.nested, interp2.nestedPrefix);
+    ctx.inheritRoot(interp2.outer, { beforePunct: interp2.outerPrefix });
+    ctx.inheritRoot(interp2.nested, { beforePunct: interp2.nestedPrefix });
     const csInterpRaw2 = g.interpString("csInterpRaw2", {
       close: '"""',
       multiline: true,

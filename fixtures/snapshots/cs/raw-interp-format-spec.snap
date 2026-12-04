@@ -1,0 +1,26 @@
+| var s = $$"""{{x:{}}}""";
+  ^^^ kwd
+        ^ oper
+          ^^^^^ str
+               ^^ kwd
+                  ^ punct
+                   ^ esc
+                    ^^ kwd
+                      ^^^^ str
+                          ^ punct
+| var t = $"{global::Foo:F2}";
+  ^^^ kwd
+        ^ oper
+          ^^ str
+            ^ kwd
+                   ^^ punct
+                        ^ punct
+                         ^^ esc
+                           ^ kwd
+                            ^ str
+                             ^ punct
+| var y = 1;
+  ^^^ kwd
+        ^ oper
+          ^ num
+           ^ punct

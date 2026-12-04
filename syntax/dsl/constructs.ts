@@ -10,7 +10,13 @@ export interface CodeContext {
   readonly interpExpr?: ModeRef;
   readonly start: CharSet;
   readonly cont: CharSet;
-  readonly inheritRoot: (mode: ModeBuilder, prefix: readonly SyntaxRule[]) => void;
+  readonly inheritRoot: (
+    mode: ModeBuilder,
+    opts?: {
+      readonly prefix?: readonly SyntaxRule[];
+      readonly beforePunct?: readonly SyntaxRule[];
+    },
+  ) => void;
 }
 
 export interface CPreprocOpts {
@@ -43,7 +49,7 @@ export function cPreproc(
       trans: g.to(ppLine),
     }),
   );
-  ctx.inheritRoot(ppLine, lineContinuation ? [lit(["\\\r\n", "\\\n"], "plain")] : []);
+  ctx.inheritRoot(ppLine, lineContinuation ? { prefix: [lit(["\\\r\n", "\\\n"], "plain")] } : undefined);
 
   const extraRules: SyntaxRule[] = [];
   if (textDirectives.length > 0 || textPragmas.length > 0) {
@@ -121,8 +127,8 @@ export function bracketAttr(
         trans: g.to(attrPair.outer),
       }),
     );
-  ctx.inheritRoot(attrPair.outer, attrPair.outerPrefix);
-  ctx.inheritRoot(attrPair.nested, attrPair.nestedPrefix);
+  ctx.inheritRoot(attrPair.outer, { beforePunct: attrPair.outerPrefix });
+  ctx.inheritRoot(attrPair.nested, { beforePunct: attrPair.nestedPrefix });
   return lit(openers, "punct", { trans: g.push(attrHead) });
 }
 
@@ -161,8 +167,8 @@ export interface InterpExprPairOpts {
   readonly open: string;
   readonly close: string;
   readonly outerClose?: string;
-  /** Support `:format_spec` at top level of brace interpolation (Python f-strings, C# interpolated strings). */
-  readonly formatSpec?: boolean;
+  /** Support `:format_spec` at top level of brace interpolation (`"nested"` also allows nested `{...}` inside the format spec, as in Python f-strings). */
+  readonly formatSpec?: boolean | "nested";
 }
 
 /** Creates an interpolation expression delimiter pair with optional `:format_spec` mode. */
@@ -195,7 +201,9 @@ export function interpExprPair(g: GrammarBuilder, opts: InterpExprPairOpts) {
   });
   fmt?.rules(
     lit(outerClose, "kwd", { trans: g.pop() }),
-    lit(opts.open, "kwd", { trans: g.push(pair.outer) }),
+    ...(opts.formatSpec === "nested"
+      ? [lit(opts.open, "kwd", { trans: g.push(pair.outer) })]
+      : []),
   );
   return pair;
 }
