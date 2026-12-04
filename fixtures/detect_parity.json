@@ -2,57 +2,57 @@
   {
     "name": "go-tabs",
     "src": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"hi\")\n\tfor i := 0; i < 3; i++ {\n\t\t_ = i\n\t}\n}\n",
-    "hits": 31,
+    "hits": 32,
     "top": [
       {
         "lang": "go",
-        "score": 670
+        "score": 642
       },
       {
         "lang": "swift",
-        "score": 267
+        "score": 237
       },
       {
         "lang": "scala",
-        "score": 238
+        "score": 203
       }
     ]
   },
   {
     "name": "json-nested",
     "src": "{\"a\": {\"b\": {\"c\": 1}}, \"d\": \"2026-12-01 12:34:56\", \"ip\": \"127.0.0.1\"}\n",
-    "hits": 14,
+    "hits": 15,
     "top": [
       {
         "lang": "json",
-        "score": 195
+        "score": 203
       },
       {
         "lang": "julia",
-        "score": 92
+        "score": 112
       },
       {
-        "lang": "http",
-        "score": 82
+        "lang": "sql",
+        "score": 66
       }
     ]
   },
   {
     "name": "json-array-crlf",
     "src": "[\r\n  {\"k\": \"v\\\"1\"},\r\n  {\"k\": \"v2\"},\r\n  {\"k\": \"v3\"}\r\n]\r\n",
-    "hits": 14,
+    "hits": 15,
     "top": [
       {
         "lang": "json",
-        "score": 228
+        "score": 222
+      },
+      {
+        "lang": "clojure",
+        "score": 95
       },
       {
         "lang": "js",
-        "score": 74
-      },
-      {
-        "lang": "wgsl",
-        "score": 106
+        "score": 54
       }
     ]
   },
@@ -63,15 +63,15 @@
     "top": [
       {
         "lang": "md",
-        "score": 384
+        "score": 347
       },
       {
-        "lang": "graphql",
-        "score": 139
+        "lang": "yaml",
+        "score": 123
       },
       {
         "lang": "http",
-        "score": 150
+        "score": 105
       }
     ]
   },
@@ -82,15 +82,15 @@
     "top": [
       {
         "lang": "diff",
-        "score": 767
+        "score": 717
       },
       {
         "lang": "fortran",
-        "score": 229
+        "score": 207
       },
       {
-        "lang": "matlab",
-        "score": 184
+        "lang": "plain",
+        "score": 83
       }
     ]
   },
@@ -101,15 +101,15 @@
     "top": [
       {
         "lang": "toml",
-        "score": 364
+        "score": 348
       },
       {
         "lang": "ini",
-        "score": 213
+        "score": 187
       },
       {
         "lang": "groovy",
-        "score": 143
+        "score": 115
       }
     ]
   },
@@ -120,15 +120,15 @@
     "top": [
       {
         "lang": "log",
-        "score": 607
+        "score": 600
       },
       {
-        "lang": "yaml",
-        "score": 125
+        "lang": "perl",
+        "score": 72
       },
       {
         "lang": "fortran",
-        "score": 114
+        "score": 81
       }
     ]
   },
@@ -139,15 +139,15 @@
     "top": [
       {
         "lang": "tsx",
-        "score": 575
+        "score": 485
       },
       {
         "lang": "ts",
-        "score": 508
+        "score": 436
       },
       {
         "lang": "jsx",
-        "score": 485
+        "score": 382
       }
     ]
   },
@@ -158,15 +158,15 @@
     "top": [
       {
         "lang": "plain",
-        "score": 194
+        "score": 159
       },
       {
         "lang": "md",
-        "score": 114
+        "score": 99
       },
       {
         "lang": "haskell",
-        "score": 72
+        "score": 53
       }
     ]
   },
@@ -177,15 +177,15 @@
     "top": [
       {
         "lang": "c",
-        "score": 284
+        "score": 237
       },
       {
         "lang": "cpp",
-        "score": 255
+        "score": 210
       },
       {
         "lang": "glsl",
-        "score": 181
+        "score": 149
       }
     ]
   },
@@ -196,34 +196,34 @@
     "top": [
       {
         "lang": "sql",
-        "score": 349
-      },
-      {
-        "lang": "sparql",
-        "score": 121
+        "score": 307
       },
       {
         "lang": "c",
-        "score": 72
+        "score": 36
+      },
+      {
+        "lang": "sparql",
+        "score": 76
       }
     ]
   },
   {
     "name": "rust-sigils",
     "src": "#[derive(Debug)]\npub fn run_all() -> Result<(), String> {\n    let items = vec![1, 2, 3];\n    println!(\"{:?}\", items);\n    Ok(())\n}\n",
-    "hits": 36,
+    "hits": 37,
     "top": [
       {
         "lang": "rs",
-        "score": 960
+        "score": 885
       },
       {
         "lang": "gleam",
-        "score": 422
+        "score": 405
       },
       {
         "lang": "diff",
-        "score": 335
+        "score": 258
       }
     ]
   },
@@ -234,15 +234,15 @@
     "top": [
       {
         "lang": "rs",
-        "score": 186
+        "score": 148
       },
       {
         "lang": "js",
-        "score": 185
+        "score": 134
       },
       {
         "lang": "thrift",
-        "score": 215
+        "score": 192
       }
     ]
   }

@@ -29,13 +29,14 @@ from .features import check_fast_prefix, extract_all_parallel
 from .paths import ARTIFACTS_DIR, CACHE_DIR, PROCESSED_DIR, load_languages, load_popularity_tiers
 
 # Base (features, nnz) budgets calibrated for 59 languages; auto-scales gently as languages grow.
+# Preserves the exact 7*f + 2*nnz byte budget per tier while allocating more features for RigL-sharpened nnz.
 SIZE_TIERS: dict[str, tuple[int, int]] = {
-    "24kb": (1200, 8000),
-    "32kb": (1600, 11000),
-    "41kb": (2000, 14000),
-    "52kb": (2400, 18000),
-    "62kb": (2800, 22000),
-    "80kb": (3300, 28000),
+    "24kb": (1460, 7090),
+    "32kb": (1950, 9775),
+    "41kb": (2450, 12425),
+    "52kb": (2940, 16110),
+    "62kb": (3430, 19795),
+    "80kb": (4040, 25410),
 }
 
 
@@ -145,7 +146,8 @@ def vectorize(feat_sets: list[set[str]], vocab_map: dict[str, int]) -> sparse.cs
 
 def row_normalize_l2(X: sparse.csr_matrix) -> sparse.csr_matrix:
     rs = np.asarray(X.sum(axis=1)).ravel().astype(np.float32)
-    inv = np.where(rs > 0.0, rs ** (-0.5), 0.0).astype(np.float32)
+    inv = np.zeros_like(rs)
+    np.divide(1.0, np.sqrt(rs, where=rs > 0.0, out=np.ones_like(rs)), out=inv, where=rs > 0.0)
     return sparse.diags(inv) @ X
 
 
@@ -223,8 +225,8 @@ def prune_weights(
     max_features: int,
     max_nnz: int,
     repo_counts: dict[str, int] | None = None,
-) -> tuple[list[str], np.ndarray, np.ndarray]:
-    """Prune using L2-normalized expected positive & confusable-class logit impact."""
+) -> tuple[list[str], np.ndarray, np.ndarray, np.ndarray]:
+    """Prune using L2-normalized expected logit impact with train-only hard-class priority."""
     n = X_l2.shape[0]
     Y_oh = sparse.csr_matrix(
         (np.ones(n, dtype=np.float32), (np.arange(n), y_tr)),
@@ -233,12 +235,21 @@ def prune_weights(
     cls_counts = np.maximum(np.bincount(y_tr, minlength=num_langs).astype(np.float64), 1.0)
     E_pos = (X_l2.T @ Y_oh).toarray().astype(np.float64) / cls_counts[None, :]
     E_neg = np.zeros_like(W, dtype=np.float64)
+    tr_loss_cls = np.zeros(num_langs, dtype=np.float64)
     for st in range(0, n, 8192):
         Xb = X_l2[st : st + 8192]
+        yb = y_tr[st : st + 8192]
         probs = _softmax((Xb @ W + b).astype(np.float64))
         E_neg += Xb.T @ probs
+        p_true = np.clip(probs[np.arange(len(yb)), yb], 1e-7, 1.0)
+        np.add.at(tr_loss_cls, yb, -np.log(p_true))
     E_neg /= max(1, n)
+    tr_loss_cls /= cls_counts
+    diff_ratio = tr_loss_cls / max(1e-6, float(tr_loss_cls.mean()))
+    diff_mult = np.clip(diff_ratio ** 0.22, 0.80, 1.35).astype(np.float32)
+
     impact = np.abs(W) * ((np.maximum(E_pos, num_langs * E_neg)) ** 0.35).astype(np.float32)
+    impact *= diff_mult[None, :]
     if repo_counts is not None:
         repo_mult = np.array(
             [
@@ -264,7 +275,7 @@ def prune_weights(
         mask = (sub_imp >= thresh).astype(np.float32)
     sub_W *= mask
     nonzero_rows = np.where(mask.sum(axis=1) > 0)[0]
-    return [sub_vocab[i] for i in nonzero_rows], sub_W[nonzero_rows], mask[nonzero_rows]
+    return [sub_vocab[i] for i in nonzero_rows], sub_W[nonzero_rows], mask[nonzero_rows], diff_mult
 
 
 def quantize_int8_l2(W: np.ndarray, b: np.ndarray, clip_pct: float = 99.4) -> tuple[np.ndarray, np.ndarray, float]:
@@ -285,7 +296,7 @@ def predict_quantized_l2(X_bin: sparse.csr_matrix, Wq: np.ndarray, bq16: np.ndar
 
 
 def _qat_finetune(
-    X_tr: sparse.csr_matrix,
+    X_tr_bin: sparse.csr_matrix,
     y_tr: np.ndarray,
     equiv_tr: np.ndarray,
     regimes_tr: list[str],
@@ -297,7 +308,7 @@ def _qat_finetune(
     langs: list[str],
     init_W: np.ndarray,
     init_b: np.ndarray,
-    mask_W: np.ndarray,
+    init_mask: np.ndarray,
     *,
     clip_pct: float = 99.4,
     alpha: float = 0.60,
@@ -305,23 +316,29 @@ def _qat_finetune(
     cost_margin: float = 0.50,
     wd: float = 0.025,
     bwd: float = 0.05,
-    feat_drop: float = 0.22,
+    short_drop: float = 0.08,
+    long_drop: float = 0.25,
     short_weight: float = 1.15,
     ema_decay: float = 0.98,
     lr: float = 0.06,
-    epochs: int = 65,
+    epochs: int = 85,
     batch_size: int = 2048,
     class_balance: float = 0.45,
     tab_feat_idx: int = -1,
+    rigl_schedule: dict[int, float] | None = None,
+    rigl_drop_mult: np.ndarray | None = None,
+    rigl_grow_mult: np.ndarray | None = None,
     seed: int = 42,
-) -> tuple[np.ndarray, np.ndarray]:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     rng = np.random.default_rng(seed)
-    n, _ = X_tr.shape
+    n, _ = X_tr_bin.shape
     num_langs = len(langs)
+    mask_W = init_mask.astype(np.float32).copy()
     W = (init_W.astype(np.float32) * mask_W).copy()
     b = init_b.astype(np.float32).copy()
     ema_W = W.copy()
     ema_b = b.copy()
+    is_short_tr = np.array([r == "short" for r in regimes_tr], dtype=bool)
 
     counts = np.maximum(np.bincount(y_tr, minlength=num_langs).astype(np.float64), 1.0)
     cls_w = (n / (num_langs * counts)) ** class_balance
@@ -344,33 +361,39 @@ def _qat_finetune(
     mb, vb = np.zeros_like(b), np.zeros_like(b)
     beta1, beta2, eps = 0.9, 0.999, 1e-8
     step = 0
-    best_score, best_W, best_b = -1.0, W.copy(), b.copy()
+    best_score, best_W, best_b, best_mask = -1.0, W.copy(), b.copy(), mask_W.copy()
     order = np.arange(n)
 
-    def _calc_scale(Wm: np.ndarray) -> float:
-        nz = np.abs(Wm[mask_W > 0])
+    def _calc_scale(Wm: np.ndarray, mm: np.ndarray) -> float:
+        nz = np.abs(Wm[mm > 0])
         mv = max(float(np.percentile(nz, clip_pct)) if nz.size > 0 else 1.0, 1e-4)
         return 127.0 / mv
 
-    qat_scale = _calc_scale(W)
+    qat_scale = _calc_scale(W, mask_W)
+    rigl_s = rigl_schedule or {}
+    last_rigl = max(rigl_s.keys()) if rigl_s else 0
 
     for ep in range(1, epochs + 1):
         if ep % 5 == 1 and ep > 1:
-            qat_scale = _calc_scale(W)
+            qat_scale = _calc_scale(W, mask_W)
         cur_lr = max(lr * 0.5 * (1.0 + math.cos(math.pi * (ep - 1) / max(1, epochs))), lr * 0.02)
         rng.shuffle(order)
+        need_acc = ep in rigl_s
+        gW_acc = np.zeros_like(W, dtype=np.float32) if need_acc else None
 
         for start in range(0, n, batch_size):
             idx = order[start : start + batch_size]
-            Xb = X_tr[idx]
-            if feat_drop > 0.0:
-                keep_f = (rng.random(Xb.data.shape[0]) >= feat_drop).astype(np.float32)
-                Xb = Xb.copy()
-                Xb.data *= keep_f / (1.0 - feat_drop)
+            bs = len(idx)
+            Xb = X_tr_bin[idx].copy()
+            if short_drop > 0.0 or long_drop > 0.0:
+                row_nnz = np.diff(Xb.indptr)
+                row_p = np.where(is_short_tr[idx], short_drop, long_drop).astype(np.float32)
+                keep_f = (rng.random(Xb.data.shape[0]) >= np.repeat(row_p, row_nnz)).astype(np.float32)
+                Xb.data *= keep_f
+            Xb = row_normalize_l2(Xb)
             yb = y_tr[idx]
             sw = sample_w[idx]
             ew = equiv_w[idx]
-            bs = len(idx)
 
             W_eff = (np.clip(np.round(W * qat_scale), -127.0, 127.0) / qat_scale) * mask_W
             b_eff = np.clip(np.round(b * qat_scale * 16.0), -32767.0, 32767.0) / (qat_scale * 16.0)
@@ -389,7 +412,10 @@ def _qat_finetune(
                 target[np.arange(bs), yb] = 1.0
 
             dlogits = (probs - target) * (sw[:, None] / bs)
-            gW = np.asarray(Xb.T @ dlogits, dtype=np.float32) * mask_W
+            gW_raw = np.asarray(Xb.T @ dlogits, dtype=np.float32)
+            if need_acc:
+                gW_acc += gW_raw
+            gW = gW_raw * mask_W
             gb = dlogits.sum(axis=0, dtype=np.float32)
 
             step += 1
@@ -408,19 +434,39 @@ def _qat_finetune(
             ema_W = ema_decay * ema_W + (1.0 - ema_decay) * W
             ema_b = ema_decay * ema_b + (1.0 - ema_decay) * b
 
+        if need_acc:
+            drop_frac = rigl_s[ep]
+            active_idx = np.flatnonzero(mask_W)
+            k = int(round(len(active_idx) * drop_frac))
+            if k > 0:
+                drop_scores = (np.abs(W) * rigl_drop_mult) if rigl_drop_mult is not None else np.abs(W)
+                drop_flat = active_idx[np.argpartition(drop_scores.ravel()[active_idx], k)[:k]]
+                inactive_idx = np.flatnonzero(mask_W == 0)
+                if len(inactive_idx) >= k:
+                    grow_scores = (np.abs(gW_acc) * rigl_grow_mult) if rigl_grow_mult is not None else np.abs(gW_acc)
+                    inact_grad = grow_scores.ravel()[inactive_idx]
+                    grow_flat = inactive_idx[np.argpartition(inact_grad, len(inact_grad) - k)[len(inact_grad) - k :]]
+                    for arr in (mask_W, W, ema_W, mW, vW):
+                        arr.ravel()[drop_flat] = 0.0
+                    mask_W.ravel()[grow_flat] = 1.0
+                    for arr in (W, ema_W, mW, vW):
+                        arr.ravel()[grow_flat] = 0.0
+                    ema_W *= mask_W
+
         if ep % 5 == 0 or ep == epochs:
-            Wc = ema_W if ep >= 20 else W
-            bc = ema_b if ep >= 20 else b
-            sc_ev = _calc_scale(Wc)
+            use_ema = ep >= max(20, last_rigl + 10)
+            Wc = (ema_W if use_ema else W) * mask_W
+            bc = ema_b if use_ema else b
+            sc_ev = _calc_scale(Wc, mask_W)
             W_ev = (np.clip(np.round(Wc * sc_ev), -127.0, 127.0) / sc_ev) * mask_W
             b_ev = np.clip(np.round(bc * sc_ev * 16.0), -32767.0, 32767.0) / (sc_ev * 16.0)
             va_preds = (X_va @ W_ev + b_ev).argmax(axis=1)
             m = evaluate_arrays(va_preds, y_va, equiv_va, regimes_va, langs, fast_va)
             score = 0.5 * m["macro_f1"] + 0.5 * m["equiv"]
             if score > best_score:
-                best_score, best_W, best_b = score, Wc.copy(), bc.copy()
+                best_score, best_W, best_b, best_mask = score, Wc.copy(), bc.copy(), mask_W.copy()
 
-    return best_W, best_b
+    return best_W, best_b, best_mask
 
 
 CORE_PRIOR_LOGIT = 0.21
@@ -609,23 +655,38 @@ def train_tiers(
         pnnz = int(round(base_nnz * lang_scale))
 
         ts = time.time()
-        sub_vocab, sub_W, mask_W = prune_weights(
+        sub_vocab, sub_W, mask_W, diff_mult = prune_weights(
             W_full, b_full, vocab, X_tr_l2, y_tr, num_langs,
             max_features=pf, max_nnz=pnnz, repo_counts=repo_counts,
         )
         sub_map = {k: i for i, k in enumerate(sub_vocab)}
         X_tr_sub_bin = vectorize(tr_dicts, sub_map)
         X_va_sub_bin = vectorize(va_dicts, sub_map)
-        X_tr_sub_l2 = row_normalize_l2(X_tr_sub_bin)
         X_va_sub_l2 = row_normalize_l2(X_va_sub_bin)
 
-        sub_W, sub_b = _qat_finetune(
-            X_tr_sub_l2, y_tr, equiv_tr, regimes_tr, X_va_sub_l2, y_va, equiv_va, regimes_va, fast_va, langs,
+        sub_pf = (np.asarray((X_tr_sub_bin != 0).sum(axis=0)).ravel().astype(np.float32) / max(1, len(y_tr)))
+        sub_repo = np.array(
+            [
+                1.0
+                if (k.startswith(("F:", "S:", "LP:")) or repo_counts.get(k, 0) >= 5)
+                else (0.75 + 0.05 * repo_counts.get(k, 0))
+                for k in sub_vocab
+            ],
+            dtype=np.float32,
+        )
+        rigl_drop_mult = (sub_pf ** 0.15)[:, None].astype(np.float32)
+        rigl_grow_mult = (sub_repo[:, None] * diff_mult[None, :]).astype(np.float32)
+
+        sub_W, sub_b, final_mask = _qat_finetune(
+            X_tr_sub_bin, y_tr, equiv_tr, regimes_tr, X_va_sub_l2, y_va, equiv_va, regimes_va, fast_va, langs,
             sub_W, b_full, mask_W,
             alpha=alpha, gamma=gamma, cost_margin=cost_margin, class_balance=class_balance,
             tab_feat_idx=sub_map.get("F:tab_indent", -1),
+            rigl_schedule={15: 0.06, 30: 0.04, 45: 0.02},
+            rigl_drop_mult=rigl_drop_mult,
+            rigl_grow_mult=rigl_grow_mult,
         )
-        Wq, bq16, scale = quantize_int8_l2(sub_W, sub_b)
+        Wq, bq16, scale = quantize_int8_l2(sub_W * final_mask, sub_b)
         Wq, bq16_prior, (c_bias, n_bias, s_bias, c_fl, n_fl, c_sl, n_sl) = _apply_popularity_prior(
             Wq, bq16, scale, langs,
             few_lines_idx=sub_map.get("F:few_lines", -1),
