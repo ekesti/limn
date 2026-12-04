@@ -22,6 +22,10 @@ fn isIdentCont(c: u8) bool {
     return isAlpha(c) or isDigit(c) or c == '_';
 }
 
+fn isDelim(c: u8) bool {
+    return c == '(' or c == ')' or c == '[' or c == ']' or c == '{' or c == '}' or c == ';' or c == ',';
+}
+
 fn containsBytes(hay: []const u8, needle: []const u8) bool {
     return std.mem.indexOf(u8, hay, needle) != null;
 }
@@ -333,6 +337,30 @@ fn scoreDetect(b: []const u8, s: *Scorer) void {
             if (wlen <= 24) {
                 const w = b[i..j];
                 s.addPrefixed("W:", w);
+                if (i > 0) {
+                    if (b[i - 1] == '.' and (i < 2 or b[i - 2] != '.')) {
+                        s.addPrefixed("WB:.", w);
+                    } else if (i >= 2 and b[i - 1] == ':' and b[i - 2] == ':') {
+                        s.addPrefixed("WB:::", w);
+                    } else {
+                        var p = i;
+                        while (p > 0 and (b[p - 1] == ' ' or b[p - 1] == '\t' or b[p - 1] == '&' or b[p - 1] == '*' or b[p - 1] == '?')) : (p -= 1) {}
+                        if (p > 0) {
+                            if (b[p - 1] == ':' and (p < 2 or b[p - 2] != ':')) {
+                                var q = p - 1;
+                                while (q > 0 and (b[q - 1] == ' ' or b[q - 1] == '\t')) : (q -= 1) {}
+                                var ok = true;
+                                if (q > 0 and isDigit(b[q - 1])) {
+                                    while (q > 0 and isDigit(b[q - 1])) : (q -= 1) {}
+                                    if (q == 0 or !isIdentStart(b[q - 1])) ok = false;
+                                }
+                                if (ok) s.addPrefixed("WB::", w);
+                            } else if (p >= 2 and b[p - 1] == '>' and b[p - 2] == '-') {
+                                s.addPrefixed("WB:->", w);
+                            }
+                        }
+                    }
+                }
                 if (j < n) {
                     const nx = b[j];
                     if (nx == '!') {
@@ -392,6 +420,14 @@ fn scoreDetect(b: []const u8, s: *Scorer) void {
                 continue;
             }
             s.addPrefixed("S:", b[i .. i + 1]);
+            if (q == '\'' and i > 0 and (b[i - 1] == '<' or b[i - 1] == '&') and i + 1 < n and isIdentStart(b[i + 1])) {
+                var k = i + 2;
+                while (k < n and isIdentCont(b[k])) : (k += 1) {}
+                if (k >= n or b[k] != '\'') {
+                    i += 1;
+                    continue;
+                }
+            }
             var j = i + 1;
             while (j < n and j - i < 80 and b[j] != q and b[j] != '\n') {
                 if (b[j] == '\\' and j + 1 < n) {
@@ -466,9 +502,9 @@ fn scoreDetect(b: []const u8, s: *Scorer) void {
         }
         if (c >= 33 and c < 128) {
             const sym = b[i..j];
-            s.addPrefixed("S:", sym);
+            if (!std.mem.eql(u8, sym, "*/")) s.addPrefixed("S:", sym);
             if (sym.len == 3 and !(sym[0] == sym[1] and sym[1] == sym[2])) s.addPrefixed("S:", sym[0..2]);
-            if (sym.len >= 2 and sym[0] != sym[1]) s.addPrefixed("S:", sym[0..1]);
+            if (sym.len >= 2 and sym[0] != sym[1] and isDelim(sym[0])) s.addPrefixed("S:", sym[0..1]);
         }
         non_ws_chars += j - i - 1;
         i = j;

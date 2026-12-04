@@ -40,6 +40,10 @@ function fnv32Byte(h: number, c: number): number {
 
 const H_W = fnv32Str(FNV32_OFFSET, "W:");
 const H_WA = fnv32Str(FNV32_OFFSET, "WA:");
+const H_WB_DOT = fnv32Str(FNV32_OFFSET, "WB:.");
+const H_WB_DCOLON = fnv32Str(FNV32_OFFSET, "WB:::");
+const H_WB_COLON = fnv32Str(FNV32_OFFSET, "WB::");
+const H_WB_ARROW = fnv32Str(FNV32_OFFSET, "WB:->");
 const H_LW = fnv32Str(FNV32_OFFSET, "LW:");
 const H_LW2 = fnv32Str(FNV32_OFFSET, "LW2:");
 const H_LP = fnv32Str(FNV32_OFFSET, "LP:");
@@ -168,6 +172,19 @@ function isIdentStart(c: number): boolean {
 
 function isIdentCont(c: number): boolean {
   return isAlpha(c) || isDigit(c) || c === 95;
+}
+
+function isDelim(c: number): boolean {
+  return (
+    c === 40 ||
+    c === 41 ||
+    c === 91 ||
+    c === 93 ||
+    c === 123 ||
+    c === 125 ||
+    c === 59 ||
+    c === 44
+  );
 }
 
 function indexOfByte(
@@ -511,6 +528,39 @@ function detectImpl(src: string, reg: Registry | null): string {
 
       if (wlen <= 24) {
         addHash(fnv32Bytes(H_W, b, i, j));
+        if (i > 0) {
+          if (b[i - 1] === 46 && (i < 2 || b[i - 2] !== 46)) {
+            addHash(fnv32Bytes(H_WB_DOT, b, i, j));
+          } else if (i >= 2 && b[i - 1] === 58 && b[i - 2] === 58) {
+            addHash(fnv32Bytes(H_WB_DCOLON, b, i, j));
+          } else {
+            let p = i;
+            while (
+              p > 0 &&
+              (b[p - 1] === 32 ||
+                b[p - 1] === 9 ||
+                b[p - 1] === 38 ||
+                b[p - 1] === 42 ||
+                b[p - 1] === 63)
+            ) {
+              p--;
+            }
+            if (p > 0) {
+              if (b[p - 1] === 58 && (p < 2 || b[p - 2] !== 58)) {
+                let q = p - 1;
+                while (q > 0 && (b[q - 1] === 32 || b[q - 1] === 9)) q--;
+                let ok = true;
+                if (q > 0 && isDigit(b[q - 1]!)) {
+                  while (q > 0 && isDigit(b[q - 1]!)) q--;
+                  if (q === 0 || !isIdentStart(b[q - 1]!)) ok = false;
+                }
+                if (ok) addHash(fnv32Bytes(H_WB_COLON, b, i, j));
+              } else if (p >= 2 && b[p - 1] === 62 && b[p - 2] === 45) {
+                addHash(fnv32Bytes(H_WB_ARROW, b, i, j));
+              }
+            }
+          }
+        }
         if (j < n) {
           const nx = b[j]!;
           if (nx === 33) {
@@ -592,6 +642,20 @@ function detectImpl(src: string, reg: Registry | null): string {
         continue;
       }
       addHash(fnv32Byte(H_S, q));
+      if (
+        q === 39 &&
+        i > 0 &&
+        (b[i - 1] === 60 || b[i - 1] === 38) &&
+        i + 1 < n &&
+        isIdentStart(b[i + 1]!)
+      ) {
+        let k = i + 2;
+        while (k < n && isIdentCont(b[k]!)) k++;
+        if (k >= n || b[k] !== 39) {
+          i++;
+          continue;
+        }
+      }
       let j = i + 1;
       while (j < n && j - i < 80 && b[j] !== q && b[j] !== 10) {
         if (b[j] === 92 && j + 1 < n) {
@@ -685,11 +749,13 @@ function detectImpl(src: string, reg: Registry | null): string {
     }
     if (c >= 33 && c < 128) {
       const symLen = j - i;
-      addHash(fnv32Bytes(H_S, b, i, j));
+      if (!(symLen === 2 && b[i] === 42 && b[i + 1] === 47)) {
+        addHash(fnv32Bytes(H_S, b, i, j));
+      }
       if (symLen === 3 && (b[i] !== b[i + 1] || b[i + 1] !== b[i + 2])) {
         addHash(fnv32Bytes(H_S, b, i, i + 2));
       }
-      if (symLen >= 2 && b[i] !== b[i + 1]) {
+      if (symLen >= 2 && b[i] !== b[i + 1] && isDelim(b[i]!)) {
         addHash(fnv32Byte(H_S, b[i]!));
       }
     }

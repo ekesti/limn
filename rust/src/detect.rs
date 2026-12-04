@@ -20,6 +20,11 @@ fn is_ident_cont(c: u8) -> bool {
     c.is_ascii_alphanumeric() || c == b'_'
 }
 
+#[inline]
+fn is_delim(c: u8) -> bool {
+    matches!(c, b'(' | b')' | b'[' | b']' | b'{' | b'}' | b';' | b',')
+}
+
 fn check_fast_prefix(b: &[u8]) -> Option<&'static str> {
     let mut ts = 0;
     let n = b.len();
@@ -397,6 +402,40 @@ fn score_detect(b: &[u8], s: &mut Scorer) {
             if wlen <= 24 {
                 let w = &b[i..j];
                 s.add_prefixed(b"W:", w);
+                if i > 0 {
+                    if b[i - 1] == b'.' && (i < 2 || b[i - 2] != b'.') {
+                        s.add_prefixed(b"WB:.", w);
+                    } else if i >= 2 && b[i - 1] == b':' && b[i - 2] == b':' {
+                        s.add_prefixed(b"WB:::", w);
+                    } else {
+                        let mut p = i;
+                        while p > 0 && matches!(b[p - 1], b' ' | b'\t' | b'&' | b'*' | b'?') {
+                            p -= 1;
+                        }
+                        if p > 0 {
+                            if b[p - 1] == b':' && (p < 2 || b[p - 2] != b':') {
+                                let mut q = p - 1;
+                                while q > 0 && matches!(b[q - 1], b' ' | b'\t') {
+                                    q -= 1;
+                                }
+                                let mut ok = true;
+                                if q > 0 && b[q - 1].is_ascii_digit() {
+                                    while q > 0 && b[q - 1].is_ascii_digit() {
+                                        q -= 1;
+                                    }
+                                    if q == 0 || !is_ident_start(b[q - 1]) {
+                                        ok = false;
+                                    }
+                                }
+                                if ok {
+                                    s.add_prefixed(b"WB::", w);
+                                }
+                            } else if p >= 2 && b[p - 1] == b'>' && b[p - 2] == b'-' {
+                                s.add_prefixed(b"WB:->", w);
+                            }
+                        }
+                    }
+                }
                 if j < n {
                     let nx = b[j];
                     if nx == b'!' {
@@ -476,6 +515,21 @@ fn score_detect(b: &[u8], s: &mut Scorer) {
                 continue;
             }
             s.add_prefixed(b"S:", &b[i..i + 1]);
+            if q == b'\''
+                && i > 0
+                && matches!(b[i - 1], b'<' | b'&')
+                && i + 1 < n
+                && is_ident_start(b[i + 1])
+            {
+                let mut k = i + 2;
+                while k < n && is_ident_cont(b[k]) {
+                    k += 1;
+                }
+                if k >= n || b[k] != b'\'' {
+                    i += 1;
+                    continue;
+                }
+            }
             let mut j = i + 1;
             while j < n && j - i < 80 && b[j] != q && b[j] != b'\n' {
                 if b[j] == b'\\' && j + 1 < n {
@@ -581,11 +635,13 @@ fn score_detect(b: &[u8], s: &mut Scorer) {
         }
         if (33..128).contains(&c) {
             let sym = &b[i..j];
-            s.add_prefixed(b"S:", sym);
+            if sym != b"*/" {
+                s.add_prefixed(b"S:", sym);
+            }
             if sym.len() == 3 && !(sym[0] == sym[1] && sym[1] == sym[2]) {
                 s.add_prefixed(b"S:", &sym[..2]);
             }
-            if sym.len() >= 2 && sym[0] != sym[1] {
+            if sym.len() >= 2 && sym[0] != sym[1] && is_delim(sym[0]) {
                 s.add_prefixed(b"S:", &sym[..1]);
             }
         }

@@ -250,7 +250,7 @@ def build_parser() -> argparse.ArgumentParser:
     t.add_argument("--all-tiers", action="store_true", help="Train all 5 Pareto tiers")
     t.add_argument("--alpha", type=float, default=0.60, help="CE weight in Highlight-Equiv mixed loss (1.0 = pure CE)")
     t.add_argument("--gamma", type=float, default=6.0, help="Highlight-equivalence sharpening exponent")
-    t.add_argument("--lbfgs-c", type=float, default=3.0, help="Stage 1 L-BFGS inverse regularization C")
+    t.add_argument("--lbfgs-c", type=float, default=4.0, help="Stage 1 L-BFGS inverse regularization C")
     t.add_argument("--class-balance", type=float, default=0.45, help="Class frequency balance power")
     t.add_argument("--prior-scale", type=float, default=1.0, help="Stage 4 popularity prior multiplier (0 disables)")
     t.add_argument("--no-auto-scale", action="store_true", help="Do not auto-scale budgets when num_langs > 59")

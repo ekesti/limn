@@ -6,15 +6,15 @@
     "top": [
       {
         "lang": "go",
-        "score": 463
-      },
-      {
-        "lang": "scala",
-        "score": 121
+        "score": 670
       },
       {
         "lang": "swift",
-        "score": -17
+        "score": 267
+      },
+      {
+        "lang": "scala",
+        "score": 238
       }
     ]
   },
@@ -25,15 +25,15 @@
     "top": [
       {
         "lang": "json",
-        "score": 142
+        "score": 195
       },
       {
         "lang": "julia",
-        "score": 69
+        "score": 92
       },
       {
-        "lang": "js",
-        "score": 32
+        "lang": "http",
+        "score": 82
       }
     ]
   },
@@ -44,15 +44,15 @@
     "top": [
       {
         "lang": "json",
-        "score": 157
+        "score": 228
       },
       {
         "lang": "js",
-        "score": 54
+        "score": 74
       },
       {
-        "lang": "ts",
-        "score": 41
+        "lang": "wgsl",
+        "score": 106
       }
     ]
   },
@@ -63,15 +63,15 @@
     "top": [
       {
         "lang": "md",
-        "score": 293
+        "score": 384
       },
       {
-        "lang": "yaml",
-        "score": 105
+        "lang": "graphql",
+        "score": 139
       },
       {
         "lang": "http",
-        "score": 101
+        "score": 150
       }
     ]
   },
@@ -82,72 +82,72 @@
     "top": [
       {
         "lang": "diff",
-        "score": 679
+        "score": 767
       },
       {
         "lang": "fortran",
-        "score": 180
+        "score": 229
       },
       {
         "lang": "matlab",
-        "score": 177
+        "score": 184
       }
     ]
   },
   {
     "name": "toml-dot",
     "src": "[package]\nname = \"limn\"\nbuild.target = \"x86_64\"\nbuild.opt = 3\n",
-    "hits": 14,
+    "hits": 16,
     "top": [
       {
         "lang": "toml",
-        "score": 270
+        "score": 364
       },
       {
         "lang": "ini",
-        "score": 159
+        "score": 213
       },
       {
-        "lang": "rb",
-        "score": 62
+        "lang": "groovy",
+        "score": 143
       }
     ]
   },
   {
     "name": "log-ts-quad",
     "src": "2026-12-01 10:00:01 INFO 10.0.0.1 GET /ok\n2026-12-01 10:00:02 WARN 10.0.0.2 POST /x\n2026-12-01 10:00:03 ERROR 10.0.0.3 timeout\n",
-    "hits": 17,
+    "hits": 18,
     "top": [
       {
         "lang": "log",
-        "score": 440
+        "score": 607
+      },
+      {
+        "lang": "yaml",
+        "score": 125
       },
       {
         "lang": "fortran",
-        "score": 64
-      },
-      {
-        "lang": "perl",
-        "score": 65
+        "score": 114
       }
     ]
   },
   {
     "name": "tsx-tags-camel",
     "src": "export const MyComponent = ({ userName }: { userName: string }) => <UserCard title={userName}><span>hi</span></UserCard>;\n",
-    "hits": 32,
+    "hits": 33,
     "top": [
       {
         "lang": "tsx",
-        "score": 369
-      },
-      {
-        "lang": "jsx",
-        "score": 341
+        "score": 575
       },
       {
         "lang": "ts",
-        "score": 305
+        "score": 508
+      },
+      {
+        "lang": "jsx",
+        "score": 485
       }
     ]
   },
@@ -158,15 +158,15 @@
     "top": [
       {
         "lang": "plain",
-        "score": 157
+        "score": 194
       },
       {
         "lang": "md",
-        "score": 101
+        "score": 114
       },
       {
-        "lang": "py",
-        "score": 60
+        "lang": "haskell",
+        "score": 72
       }
     ]
   },
@@ -177,15 +177,15 @@
     "top": [
       {
         "lang": "c",
-        "score": 216
+        "score": 284
       },
       {
         "lang": "cpp",
-        "score": 194
+        "score": 255
       },
       {
         "lang": "glsl",
-        "score": 130
+        "score": 181
       }
     ]
   },
@@ -196,34 +196,53 @@
     "top": [
       {
         "lang": "sql",
-        "score": 292
+        "score": 349
       },
       {
         "lang": "sparql",
-        "score": 88
+        "score": 121
       },
       {
         "lang": "c",
-        "score": 60
+        "score": 72
       }
     ]
   },
   {
     "name": "rust-sigils",
     "src": "#[derive(Debug)]\npub fn run_all() -> Result<(), String> {\n    let items = vec![1, 2, 3];\n    println!(\"{:?}\", items);\n    Ok(())\n}\n",
-    "hits": 42,
+    "hits": 36,
     "top": [
       {
         "lang": "rs",
-        "score": 792
+        "score": 960
       },
       {
         "lang": "gleam",
-        "score": 265
+        "score": 422
       },
       {
         "lang": "diff",
-        "score": 223
+        "score": 335
+      }
+    ]
+  },
+  {
+    "name": "rust-soft-keyword-comment",
+    "src": "union /* doc */ Data {\n    x: i32,\n}\nlet union = 1;\nlet y = union /* doc */ + 2;\n",
+    "hits": 19,
+    "top": [
+      {
+        "lang": "rs",
+        "score": 186
+      },
+      {
+        "lang": "js",
+        "score": 185
+      },
+      {
+        "lang": "thrift",
+        "score": 215
       }
     ]
   }

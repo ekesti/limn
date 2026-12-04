@@ -87,6 +87,10 @@ def _is_ident_cont(c: int) -> bool:
     return _is_alpha(c) or _is_digit(c) or c == 95
 
 
+def _is_delim(c: int) -> bool:
+    return c in (40, 41, 91, 93, 123, 125, 59, 44)
+
+
 def extract_features(text: str) -> set[str]:
     """Extract binary language-agnostic lexical & structural features from UTF-8 text[:4096]."""
     b = text[:MAX_BYTES].encode("utf-8", errors="ignore")[:MAX_BYTES]
@@ -288,6 +292,30 @@ def extract_features(text: str) -> set[str]:
             if wlen <= 24:
                 w = b[i:j].decode("ascii")
                 feats.add("W:" + w)
+                if i > 0:
+                    if b[i - 1] == 46 and (i < 2 or b[i - 2] != 46):
+                        feats.add("WB:." + w)
+                    elif i >= 2 and b[i - 1] == 58 and b[i - 2] == 58:
+                        feats.add("WB:::" + w)
+                    else:
+                        p = i
+                        while p > 0 and b[p - 1] in (32, 9, 38, 42, 63):
+                            p -= 1
+                        if p > 0:
+                            if b[p - 1] == 58 and (p < 2 or b[p - 2] != 58):
+                                q = p - 1
+                                while q > 0 and (b[q - 1] == 32 or b[q - 1] == 9):
+                                    q -= 1
+                                ok = True
+                                if q > 0 and _is_digit(b[q - 1]):
+                                    while q > 0 and _is_digit(b[q - 1]):
+                                        q -= 1
+                                    if q == 0 or not _is_ident_start(b[q - 1]):
+                                        ok = False
+                                if ok:
+                                    feats.add("WB::" + w)
+                            elif p >= 2 and b[p - 1] == 62 and b[p - 2] == 45:
+                                feats.add("WB:->" + w)
                 if j < n:
                     nx = b[j]
                     if nx == 33:
@@ -341,6 +369,19 @@ def extract_features(text: str) -> set[str]:
                 i += 3
                 continue
             feats.add("S:" + chr(q))
+            if (
+                q == 39
+                and i > 0
+                and (b[i - 1] == 60 or b[i - 1] == 38)
+                and i + 1 < n
+                and _is_ident_start(b[i + 1])
+            ):
+                k = i + 2
+                while k < n and _is_ident_cont(b[k]):
+                    k += 1
+                if k >= n or b[k] != 39:
+                    i += 1
+                    continue
             j = i + 1
             while j < n and j - i < 80 and b[j] != q and b[j] != 10:
                 if b[j] == 92 and j + 1 < n:
@@ -424,10 +465,11 @@ def extract_features(text: str) -> set[str]:
             j += 1
         if 33 <= c < 128:
             sym = b[i:j].decode("ascii")
-            feats.add("S:" + sym)
+            if sym != "*/":
+                feats.add("S:" + sym)
             if len(sym) == 3 and not (sym[0] == sym[1] == sym[2]):
                 feats.add("S:" + sym[:2])
-            if len(sym) >= 2 and sym[0] != sym[1]:
+            if len(sym) >= 2 and sym[0] != sym[1] and _is_delim(b[i]):
                 feats.add("S:" + sym[:1])
         non_ws_chars += j - i - 1
         i = j

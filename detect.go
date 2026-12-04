@@ -22,6 +22,10 @@ func isDetectIdentCont(c byte) bool {
 	return isASCIIAlpha(c) || isASCIIDigit(c) || c == '_'
 }
 
+func isDetectDelim(c byte) bool {
+	return c == '(' || c == ')' || c == '[' || c == ']' || c == '{' || c == '}' || c == ';' || c == ','
+}
+
 func hasPrefixFold(s, prefix string) bool {
 	if len(s) < len(prefix) {
 		return false
@@ -414,6 +418,40 @@ func scoreDetect(b string, s *detectScorer) {
 			if wlen <= 24 {
 				w := b[i:j]
 				s.addPrefixed("W:", w)
+				if i > 0 {
+					if b[i-1] == '.' && (i < 2 || b[i-2] != '.') {
+						s.addPrefixed("WB:.", w)
+					} else if i >= 2 && b[i-1] == ':' && b[i-2] == ':' {
+						s.addPrefixed("WB:::", w)
+					} else {
+						p := i
+						for p > 0 && (b[p-1] == ' ' || b[p-1] == '\t' || b[p-1] == '&' || b[p-1] == '*' || b[p-1] == '?') {
+							p--
+						}
+						if p > 0 {
+							if b[p-1] == ':' && (p < 2 || b[p-2] != ':') {
+								q := p - 1
+								for q > 0 && (b[q-1] == ' ' || b[q-1] == '\t') {
+									q--
+								}
+								ok := true
+								if q > 0 && isASCIIDigit(b[q-1]) {
+									for q > 0 && isASCIIDigit(b[q-1]) {
+										q--
+									}
+									if q == 0 || !isDetectIdentStart(b[q-1]) {
+										ok = false
+									}
+								}
+								if ok {
+									s.addPrefixed("WB::", w)
+								}
+							} else if p >= 2 && b[p-1] == '>' && b[p-2] == '-' {
+								s.addPrefixed("WB:->", w)
+							}
+						}
+					}
+				}
 				if j < n {
 					nx := b[j]
 					if nx == '!' {
@@ -478,6 +516,16 @@ func scoreDetect(b string, s *detectScorer) {
 				continue
 			}
 			s.addPrefixed("S:", b[i:i+1])
+			if q == '\'' && i > 0 && (b[i-1] == '<' || b[i-1] == '&') && i+1 < n && isDetectIdentStart(b[i+1]) {
+				k := i + 2
+				for k < n && isDetectIdentCont(b[k]) {
+					k++
+				}
+				if k >= n || b[k] != '\'' {
+					i++
+					continue
+				}
+			}
 			j := i + 1
 			for j < n && j-i < 80 && b[j] != q && b[j] != '\n' {
 				if b[j] == '\\' && j+1 < n {
@@ -572,11 +620,13 @@ func scoreDetect(b string, s *detectScorer) {
 		}
 		if c >= 33 && c < 128 {
 			sym := b[i:j]
-			s.addPrefixed("S:", sym)
+			if sym != "*/" {
+				s.addPrefixed("S:", sym)
+			}
 			if len(sym) == 3 && (sym[0] != sym[1] || sym[1] != sym[2]) {
 				s.addPrefixed("S:", sym[:2])
 			}
-			if len(sym) >= 2 && sym[0] != sym[1] {
+			if len(sym) >= 2 && sym[0] != sym[1] && isDetectDelim(sym[0]) {
 				s.addPrefixed("S:", sym[:1])
 			}
 		}
