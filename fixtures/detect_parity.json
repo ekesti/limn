@@ -2,19 +2,19 @@
   {
     "name": "go-tabs",
     "src": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"hi\")\n\tfor i := 0; i < 3; i++ {\n\t\t_ = i\n\t}\n}\n",
-    "hits": 33,
+    "hits": 31,
     "top": [
       {
         "lang": "go",
-        "score": 656
+        "score": 529
       },
       {
         "lang": "scala",
-        "score": 189
+        "score": 148
       },
       {
         "lang": "swift",
-        "score": 151
+        "score": 130
       }
     ]
   },
@@ -25,15 +25,15 @@
     "top": [
       {
         "lang": "json",
-        "score": 224
+        "score": 194
       },
       {
         "lang": "julia",
-        "score": 133
+        "score": 123
       },
       {
         "lang": "liquid",
-        "score": 99
+        "score": 76
       }
     ]
   },
@@ -44,15 +44,15 @@
     "top": [
       {
         "lang": "json",
-        "score": 197
+        "score": 174
       },
       {
         "lang": "clojure",
-        "score": 104
+        "score": 79
       },
       {
         "lang": "nu",
-        "score": 65
+        "score": 57
       }
     ]
   },
@@ -63,14 +63,14 @@
     "top": [
       {
         "lang": "md",
-        "score": 293
+        "score": 268
+      },
+      {
+        "lang": "astro",
+        "score": 93
       },
       {
         "lang": "typst",
-        "score": 117
-      },
-      {
-        "lang": "rb",
         "score": 88
       }
     ]
@@ -82,15 +82,15 @@
     "top": [
       {
         "lang": "diff",
-        "score": 670
+        "score": 654
       },
       {
         "lang": "fortran",
-        "score": 151
+        "score": 166
       },
       {
-        "lang": "typst",
-        "score": 163
+        "lang": "matlab",
+        "score": 142
       }
     ]
   },
@@ -101,15 +101,15 @@
     "top": [
       {
         "lang": "toml",
-        "score": 309
+        "score": 292
       },
       {
         "lang": "ini",
-        "score": 180
+        "score": 168
       },
       {
         "lang": "docker",
-        "score": 92
+        "score": 70
       }
     ]
   },
@@ -120,15 +120,15 @@
     "top": [
       {
         "lang": "log",
-        "score": 529
+        "score": 510
       },
       {
         "lang": "perl",
-        "score": 95
+        "score": 107
       },
       {
-        "lang": "fortran",
-        "score": 75
+        "lang": "http",
+        "score": 96
       }
     ]
   },
@@ -139,15 +139,15 @@
     "top": [
       {
         "lang": "tsx",
-        "score": 469
+        "score": 438
       },
       {
         "lang": "ts",
-        "score": 361
+        "score": 340
       },
       {
         "lang": "jsx",
-        "score": 355
+        "score": 346
       }
     ]
   },
@@ -158,15 +158,15 @@
     "top": [
       {
         "lang": "plain",
-        "score": 155
+        "score": 137
       },
       {
         "lang": "md",
-        "score": 62
+        "score": 59
       },
       {
         "lang": "haskell",
-        "score": 72
+        "score": 59
       }
     ]
   },
@@ -177,15 +177,15 @@
     "top": [
       {
         "lang": "c",
-        "score": 217
+        "score": 208
       },
       {
         "lang": "cpp",
-        "score": 178
+        "score": 165
       },
       {
-        "lang": "glsl",
-        "score": 136
+        "lang": "objc",
+        "score": 138
       }
     ]
   },
@@ -196,26 +196,26 @@
     "top": [
       {
         "lang": "sql",
-        "score": 298
-      },
-      {
-        "lang": "c",
-        "score": 29
+        "score": 267
       },
       {
         "lang": "perl",
-        "score": 37
+        "score": 29
+      },
+      {
+        "lang": "antlr",
+        "score": 74
       }
     ]
   },
   {
     "name": "rust-sigils",
     "src": "#[derive(Debug)]\npub fn run_all() -> Result<(), String> {\n    let items = vec![1, 2, 3];\n    println!(\"{:?}\", items);\n    Ok(())\n}\n",
-    "hits": 37,
+    "hits": 39,
     "top": [
       {
         "lang": "rs",
-        "score": 808
+        "score": 805
       },
       {
         "lang": "gleam",
@@ -223,7 +223,7 @@
       },
       {
         "lang": "diff",
-        "score": 208
+        "score": 218
       }
     ]
   },
@@ -234,15 +234,15 @@
     "top": [
       {
         "lang": "rs",
-        "score": 157
+        "score": 136
       },
       {
         "lang": "js",
-        "score": 113
+        "score": 95
       },
       {
-        "lang": "thrift",
-        "score": 153
+        "lang": "css",
+        "score": 99
       }
     ]
   },
@@ -252,16 +252,16 @@
     "hits": 12,
     "top": [
       {
-        "lang": "cpp",
+        "lang": "c",
         "score": 89
       },
       {
-        "lang": "c",
-        "score": 88
+        "lang": "cpp",
+        "score": 87
       },
       {
-        "lang": "md",
-        "score": 82
+        "lang": "nix",
+        "score": 98
       }
     ]
   }
