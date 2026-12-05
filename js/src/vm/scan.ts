@@ -205,15 +205,21 @@ function resumeEmbedded(
     }
     const afterMask =
       frame.close.afterMaskIdx !== 0xff ? cm.masks[frame.close.afterMaskIdx] : undefined;
-    const idx = findUntil(
-      src,
-      0,
-      n,
-      closeStr,
-      closeLower,
-      (frame.close.flags & 1) !== 0,
-      afterMask,
-    );
+    const fold = (frame.close.flags & 1) !== 0;
+    let idx = -1;
+    if (closeStr.length > 1 && closeStr.charCodeAt(0) === 10) {
+      const tail = closeStr.slice(1);
+      if (!fold && afterMask === undefined) {
+        if (src.startsWith(tail)) idx = 0;
+      } else if (
+        findUntil(src, 0, Math.min(n, closeStr.length), tail, closeLower.slice(1), fold, afterMask) === 0
+      ) {
+        idx = 0;
+      }
+    }
+    if (idx < 0) {
+      idx = findUntil(src, 0, n, closeStr, closeLower, fold, afterMask);
+    }
     bodyEnd = idx >= 0 ? idx : n;
     closeEnd = bodyEnd;
   } else if (frame.close.tag === 2) {

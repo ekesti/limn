@@ -803,8 +803,11 @@ fn scanIndentBlock(
     if (hdr_end > 0 and src[hdr_end - 1] == '\n') hdr_end -= 1;
     var hdr_start = hdr_end;
     while (hdr_start > 0 and src[hdr_start - 1] != '\n') hdr_start -= 1;
+    const allow_tab = prefix_b == 0;
     var parent_indent: usize = 0;
-    while (hdr_start + parent_indent < hdr_end and src[hdr_start + parent_indent] == ' ') {
+    while (hdr_start + parent_indent < hdr_end and
+        (src[hdr_start + parent_indent] == ' ' or (allow_tab and src[hdr_start + parent_indent] == '\t')))
+    {
         parent_indent += 1;
     }
     if (prefix_b != 0) {
@@ -829,13 +832,16 @@ fn scanIndentBlock(
             min_indent = parent_indent + (src[cap_start] - '0');
         }
     }
+    if (min_indent == null and allow_tab) min_indent = parent_indent + 1;
     var first_start: ?usize = null;
     var last_content_end = cur;
     var pos = cur;
     while (pos < limit) {
         const le = findNL(src, pos, limit);
         var indent: usize = 0;
-        while (pos + indent < le and src[pos + indent] == ' ') indent += 1;
+        while (pos + indent < le and (src[pos + indent] == ' ' or (allow_tab and src[pos + indent] == '\t'))) {
+            indent += 1;
+        }
         var k = pos + indent;
         while (k < le and (src[k] == ' ' or src[k] == '\t' or src[k] == '\r')) k += 1;
         if (k == le) {

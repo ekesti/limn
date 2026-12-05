@@ -214,13 +214,13 @@ export class Checkpoint {
     if (state.length === 0) {
       return Checkpoint.INITIAL;
     }
-    const copy = state.slice();
+    const copy = new Uint8Array(state);
     return new Checkpoint(CUSTOM_MODE, copy, EMPTY_EMBEDS, `c:${stackKey(copy)}`);
   }
 
   /** @internal */
   _customState(): Uint8Array {
-    return this._mode === CUSTOM_MODE ? this._stack : EMPTY_U8;
+    return this._mode === CUSTOM_MODE ? new Uint8Array(this._stack) : EMPTY_U8;
   }
 }
 
@@ -446,12 +446,12 @@ export class Emitter {
     return this.s.stop;
   }
 
-  /** Reports whether the active scan is collecting line-start checkpoints (inside scanFrom). */
+  /** Reports whether the active top-level scan is collecting line-start checkpoints (inside scanFrom at depth 0). */
   wantsCheckpoints(): boolean {
-    return this.s.cpActive && this.s.cpSuppress === 0;
+    return this.s.depth === 0 && this.s.cpActive && this.s.cpSuppress === 0;
   }
 
-  /** Returns the custom scanner state bytes carried by the Checkpoint passed to scanFrom. */
+  /** Returns a copy of the custom scanner state bytes carried by the Checkpoint passed to scanFrom. */
   resumeState(): Uint8Array {
     if (this.s.depth > 0 || this.s.resumeCP === undefined) {
       return EMPTY_U8;
@@ -461,16 +461,18 @@ export class Emitter {
 
   /**
    * Reports a resumable custom scanner state at offset relative to the current scanner slice
-   * (typically immediately after '\n'). Flushes pending tokens before offset and returns false
-   * if the caller requested early termination.
+   * (typically immediately after '\n'). Must be called before emitting tokens at or past offset
+   * (calls behind already-emitted tokens are ignored). Flushes pending tokens before offset and
+   * returns false if the caller requested early termination.
    */
   checkpoint(offset: number, state: Uint8Array): boolean {
     const s = this.s;
     if (s.stop) return false;
-    if (!s.cpActive || s.cpSuppress > 0) return true;
+    if (!this.wantsCheckpoints()) return true;
     const maxRel = this.limit - this.base;
     const rel = offset < 0 ? 0 : offset > maxRel ? maxRel : offset;
     const absPos = this.base + rel;
+    if (absPos < s.lastEnd) return true;
     s.fillGap(absPos);
     s.flushAll();
     if (s.stop) return false;
@@ -482,7 +484,7 @@ export class Emitter {
     return true;
   }
 
-  /** @internal */
+  /** Reports whether this scanner slice was resumed mid-document (offset > 0). */
   isResumed(): boolean {
     return this.resumed;
   }
@@ -495,7 +497,7 @@ export class Emitter {
   /** @internal */
   takeResume(): { readonly cp: Checkpoint; readonly frameIdx: number } | undefined {
     const cp = this.s.resumeCP;
-    if (cp === undefined) return undefined;
+    if (cp === undefined || this.s.cpSuppress > 0) return undefined;
     this.s.resumeCP = undefined;
     return { cp, frameIdx: this.s.resumeFrameIdx };
   }
@@ -598,7 +600,7 @@ export class Emitter {
     s.depth++;
     if (frame !== undefined) {
       s.activeEmbeds.push(frame);
-    } else if (s.cpActive) {
+    } else {
       s.cpSuppress++;
     }
     try {
@@ -607,7 +609,7 @@ export class Emitter {
     } finally {
       if (frame !== undefined) {
         s.activeEmbeds.pop();
-      } else if (s.cpActive) {
+      } else {
         s.cpSuppress--;
       }
       s.depth--;

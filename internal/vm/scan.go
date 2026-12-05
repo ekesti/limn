@@ -100,7 +100,13 @@ func resumeEmbedded(src string, cm *compiledVM, cp limn.Checkpoint, rawFrame str
 		if f.close.afterMaskIdx != noMask && int(f.close.afterMaskIdx) < len(cm.masks) {
 			afterMask = &cm.masks[f.close.afterMaskIdx]
 		}
-		if idx := findUntil(src, 0, n, cm.strings[f.close.strIdx], f.close.flags&1 != 0, afterMask); idx >= 0 {
+		closeStr := cm.strings[f.close.strIdx]
+		fold := f.close.flags&1 != 0
+		if len(closeStr) > 1 && closeStr[0] == '\n' &&
+			findUntil(src, 0, min(n, len(closeStr)), closeStr[1:], fold, afterMask) == 0 {
+			bodyEnd = 0
+			closeEnd = 0
+		} else if idx := findUntil(src, 0, n, closeStr, fold, afterMask); idx >= 0 {
 			bodyEnd = idx
 			closeEnd = idx
 		}

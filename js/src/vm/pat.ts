@@ -923,8 +923,11 @@ function scanIndentBlock(
   if (hdrEnd > 0 && src.charCodeAt(hdrEnd - 1) === 10) hdrEnd--;
   let hdrStart = hdrEnd;
   while (hdrStart > 0 && src.charCodeAt(hdrStart - 1) !== 10) hdrStart--;
+  const allowTab = prefixB === 0;
   let parentIndent = 0;
-  while (hdrStart + parentIndent < hdrEnd && src.charCodeAt(hdrStart + parentIndent) === 32) {
+  while (hdrStart + parentIndent < hdrEnd) {
+    const ch = src.charCodeAt(hdrStart + parentIndent);
+    if (ch !== 32 && !(allowTab && ch === 9)) break;
     parentIndent++;
   }
   if (prefixB !== 0) {
@@ -951,13 +954,18 @@ function scanIndentBlock(
       if (d >= 49 && d <= 57) minIndent = parentIndent + (d - 48);
     }
   }
+  if (minIndent < 0 && allowTab) minIndent = parentIndent + 1;
   let firstStart = -1;
   let lastContentEnd = cur;
   let pos = cur;
   while (pos < limit) {
     const le = findNL(src, pos, limit);
     let indent = 0;
-    while (pos + indent < le && src.charCodeAt(pos + indent) === 32) indent++;
+    while (pos + indent < le) {
+      const ch = src.charCodeAt(pos + indent);
+      if (ch !== 32 && !(allowTab && ch === 9)) break;
+      indent++;
+    }
     let k = pos + indent;
     while (k < le) {
       const ch = src.charCodeAt(k);

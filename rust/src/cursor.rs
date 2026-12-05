@@ -139,10 +139,20 @@ mod vm_scan {
             while i < n && (is_digit(bytes[i]) || bytes[i] == b'_') {
                 i += 1;
             }
-            if i + 1 < n && bytes[i] == b'.' && is_digit(bytes[i + 1]) {
-                i += 1;
-                while i < n && (is_digit(bytes[i]) || bytes[i] == b'_') {
+            if i + 1 < n && bytes[i] == b'.' {
+                if is_digit(bytes[i + 1]) {
                     i += 1;
+                    while i < n && (is_digit(bytes[i]) || bytes[i] == b'_') {
+                        i += 1;
+                    }
+                } else if matches!(bytes[i + 1], b'e' | b'E') {
+                    let mut j = i + 2;
+                    if j < n && matches!(bytes[j], b'+' | b'-') {
+                        j += 1;
+                    }
+                    if j < n && is_digit(bytes[j]) {
+                        i += 1;
+                    }
                 }
             }
         }
@@ -233,6 +243,9 @@ mod vm_scan {
                 }
                 _ => {}
             }
+        }
+        if b == b'\r' && pos + 2 < n && bytes[pos + 2] == b'\n' {
+            return pos + 3;
         }
         if b >= 0x80 {
             pos + 1

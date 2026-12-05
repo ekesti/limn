@@ -993,8 +993,12 @@ fn scan_indent_block(
     while hdr_start > 0 && src[hdr_start - 1] != b'\n' {
         hdr_start -= 1;
     }
+    let allow_tab = prefix_b == 0;
     let mut parent_indent = 0usize;
-    while hdr_start + parent_indent < hdr_end && src[hdr_start + parent_indent] == b' ' {
+    while hdr_start + parent_indent < hdr_end
+        && (src[hdr_start + parent_indent] == b' '
+            || (allow_tab && src[hdr_start + parent_indent] == b'\t'))
+    {
         parent_indent += 1;
     }
     if prefix_b != 0 {
@@ -1020,13 +1024,18 @@ fn scan_indent_block(
             None
         }
     });
+    if min_indent.is_none() && allow_tab {
+        min_indent = Some(parent_indent + 1);
+    }
     let mut first_start = None;
     let mut last_content_end = cur;
     let mut pos = cur;
     while pos < limit {
         let le = find_nl(src, pos, limit);
         let mut indent = 0usize;
-        while pos + indent < le && src[pos + indent] == b' ' {
+        while pos + indent < le
+            && (src[pos + indent] == b' ' || (allow_tab && src[pos + indent] == b'\t'))
+        {
             indent += 1;
         }
         let mut ws_end = pos + indent;

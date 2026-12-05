@@ -261,10 +261,10 @@ func (e *Emitter) Resumed() bool {
 	return e.resumed
 }
 
-// WantsCheckpoints reports whether the active scan is collecting line-start checkpoints
-// (i.e. inside ScanFrom and not inside an untracked embedded scan).
+// WantsCheckpoints reports whether the active top-level scan is collecting line-start checkpoints
+// (i.e. inside ScanFrom at embed depth 0).
 func (e *Emitter) WantsCheckpoints() bool {
-	return e.s.cpActive && e.s.cpSuppress == 0
+	return e.s.depth == 0 && e.s.cpActive && e.s.cpSuppress == 0
 }
 
 // ResumeState returns the custom scanner state bytes carried by the Checkpoint passed to
@@ -277,20 +277,24 @@ func (e *Emitter) ResumeState() []byte {
 }
 
 // Checkpoint reports a resumable custom scanner state at byte offset relative to the current
-// scanner slice (typically immediately after '\n'). It flushes all pending tokens before offset,
-// delivers a Checkpoint carrying state (with empty state normalized to the initial Checkpoint)
-// to the ScanFrom callback, and returns false if the caller requested early termination.
+// scanner slice (typically immediately after '\n'). Must be called before emitting tokens at or
+// past offset (calls with offset behind already-emitted tokens are ignored). It flushes all
+// pending tokens before offset, delivers a Checkpoint carrying state (with empty state normalized
+// to the initial Checkpoint) to the ScanFrom callback, and returns false if early stop was requested.
 func (e *Emitter) Checkpoint(offset int, state []byte) bool {
 	s := e.s
 	if s.stop {
 		return false
 	}
-	if !s.cpActive || s.cpSuppress > 0 {
+	if !e.WantsCheckpoints() {
 		return true
 	}
 	maxRel := int(e.limit - e.base)
 	rel := max(0, min(offset, maxRel))
 	absPos := e.base + uint32(rel)
+	if absPos < s.lastEnd {
+		return true
+	}
 	s.fillGap(absPos)
 	s.flushAll()
 	if s.stop {
@@ -319,7 +323,7 @@ func (e *Emitter) SetResume(cp Checkpoint, frameIdx int) {
 // TakeResume pops the pending Checkpoint and frame index, if any.
 func (e *Emitter) TakeResume() (Checkpoint, int, bool) {
 	s := e.s
-	if !s.hasResume {
+	if !s.hasResume || s.cpSuppress > 0 {
 		return Checkpoint{}, 0, false
 	}
 	s.hasResume = false
@@ -412,7 +416,7 @@ func (e *Emitter) embedInner(src string, start, end int, scan ScanFunc, fallback
 	s.depth++
 	if frame != "" {
 		s.activeFrames = append(s.activeFrames, frame)
-	} else if s.cpActive {
+	} else {
 		s.cpSuppress++
 	}
 	child := &s.frames[s.depth]
@@ -422,7 +426,7 @@ func (e *Emitter) embedInner(src string, start, end int, scan ScanFunc, fallback
 	scan(src[start:end], child)
 	if frame != "" {
 		s.activeFrames = s.activeFrames[:len(s.activeFrames)-1]
-	} else if s.cpActive {
+	} else {
 		s.cpSuppress--
 	}
 	s.depth--

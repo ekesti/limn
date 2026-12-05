@@ -83,18 +83,24 @@ export function scanNumber(src: string, pos: number): number {
     while (i < n && (isDigit(src.charCodeAt(i)) || src.charCodeAt(i) === 95)) {
       i++;
     }
-    if (
-      i + 1 < n &&
-      src.charCodeAt(i) === 46 &&
-      src.charCodeAt(i + 1) !== 46 &&
-      isDigit(src.charCodeAt(i + 1))
-    ) {
-      i++;
-      while (
-        i < n &&
-        (isDigit(src.charCodeAt(i)) || src.charCodeAt(i) === 95)
-      ) {
+    if (i + 1 < n && src.charCodeAt(i) === 46) {
+      const next = src.charCodeAt(i + 1);
+      if (isDigit(next)) {
         i++;
+        while (
+          i < n &&
+          (isDigit(src.charCodeAt(i)) || src.charCodeAt(i) === 95)
+        ) {
+          i++;
+        }
+      } else if (next === 101 || next === 69) {
+        let j = i + 2;
+        if (j < n && (src.charCodeAt(j) === 43 || src.charCodeAt(j) === 45)) {
+          j++;
+        }
+        if (j < n && isDigit(src.charCodeAt(j))) {
+          i++;
+        }
       }
     }
   }
@@ -184,6 +190,9 @@ export function scanEscape(src: string, pos: number, flags = 0): number {
       }
       return end;
     }
+  }
+  if (ch === 13 && pos + 2 < n && src.charCodeAt(pos + 2) === 10) {
+    return pos + 3;
   }
   if (ch >= 0xd800 && ch <= 0xdbff && pos + 2 < n) {
     const lo = src.charCodeAt(pos + 2);

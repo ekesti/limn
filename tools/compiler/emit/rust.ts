@@ -343,11 +343,11 @@ function renderRustDetect(detect: DetectData): string {
   lines.push(
     '";',
     "",
-    `pub const FEAT_HASH: [u32; ${detect.feats.length}] = [`,
+    `pub static FEAT_HASH: [u32; ${detect.feats.length}] = [`,
     ...chunkNums(detect.feats.map((f) => f.hash), 12, "    "),
     "];",
     "",
-    `pub const FEAT_OFF: [u16; ${detect.feats.length + 1}] = [`,
+    `pub static FEAT_OFF: [u16; ${detect.feats.length + 1}] = [`,
     ...chunkNums([...detect.feats.map((f) => f.off), detect.entries.length], 24, "    "),
     "];",
   );

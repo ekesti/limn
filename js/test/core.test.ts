@@ -645,5 +645,54 @@ describe("core runtime", () => {
     reg.scanFrom(src.slice(c2Off), c2Off, cps[1]!.cp, "hostlang", (t) => resumed.push(t));
     expect(resumed[0]!.kind).toBe(TokenKind.Comment);
     expect(resumed[0]!.start).toBe(c2Off);
+
+    // Embedded custom scanner must not emit checkpoints, and untracked embed must not consume resumeState.
+    let sawEmbedWants = false;
+    let preserved = false;
+    let sawResumed = false;
+    const plug = new Grammar("plugcp", (s, e) => {
+      if (e.wantsCheckpoints()) sawEmbedWants = true;
+      e.emit(0, s.length, TokenKind.String);
+      e.checkpoint(s.length, new Uint8Array([1]));
+    });
+    const host = new Grammar("hostembed", (s, e) => {
+      if (e.isResumed()) sawResumed = true;
+      e.embed(s, 0, Math.min(5, s.length), e.lookup("js"), TokenKind.Plain);
+      const st = e.resumeState();
+      if (st.length === 1 && st[0] === 7) {
+        preserved = true;
+        st[0] = 99; // mutating returned copy must not corrupt checkpoint
+      }
+      e.emit(0, s.length, TokenKind.Comment);
+      e.checkpoint(1, new Uint8Array([9])); // behind emitted end, ignored
+      const buf = Buffer.from([7]);
+      e.checkpoint(s.length, buf);
+      buf[0] = 42; // mutating Buffer after checkpoint must not corrupt checkpoint
+    });
+    const reg2 = all().with([plug, host]);
+    const mdSrc = "```plugcp\nfirst\nsecond\n```\n";
+    const secOff = mdSrc.indexOf("second");
+    const mdOffsets: number[] = [];
+    reg2.scanFrom(mdSrc, 0, Checkpoint.INITIAL, "md", () => {}, (o) => {
+      mdOffsets.push(o);
+      return true;
+    });
+    expect(sawEmbedWants).toBe(false);
+    expect(mdOffsets).not.toContain(secOff);
+
+    const hostCps: { off: number; cp: Checkpoint }[] = [];
+    reg2.scanFrom("const a = 1\n", 0, Checkpoint.INITIAL, "hostembed", () => {}, (o, c) => {
+      hostCps.push({ off: o, cp: c });
+      return true;
+    });
+    expect(hostCps.length).toBe(1);
+    expect(hostCps[0]!.off).toBe(12);
+    reg2.scanFrom("const b = 2\n", 12, hostCps[0]!.cp, "hostembed", () => {});
+    expect(sawResumed).toBe(true);
+    expect(preserved).toBe(true);
+    // Second resume still sees original byte 7 after earlier mutation of returned array.
+    preserved = false;
+    reg2.scanFrom("const c = 3\n", 24, hostCps[0]!.cp, "hostembed", () => {});
+    expect(preserved).toBe(true);
   });
 });

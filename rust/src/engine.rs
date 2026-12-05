@@ -597,7 +597,6 @@ pub struct Emitter<'a> {
     reg: Option<&'a Registry>,
     base: u32,
     limit: u32,
-    #[cfg(feature = "__lang")]
     resumed: bool,
 }
 
@@ -609,16 +608,25 @@ impl<'a> Emitter<'a> {
         self.core.stop
     }
 
-    /// Returns `true` when the active scan is collecting line-start
-    /// checkpoints (i.e. inside [`scan_from`] and not inside an untracked
-    /// embedded scan). Custom scanners can check this to skip serializing
-    /// checkpoint state during ordinary [`tokenize`] or [`each_token`] calls.
+    /// Returns `true` when this scanner slice was resumed mid-document
+    /// (`base_offset > 0` in [`scan_from`] or a resumed embedded scan).
+    #[must_use]
+    pub const fn is_resumed(&self) -> bool {
+        self.resumed
+    }
+
+    /// Returns `true` when the active top-level scan is collecting line-start
+    /// checkpoints (i.e. inside [`scan_from`] at embed depth 0). Custom
+    /// scanners can check this to skip serializing checkpoint state during
+    /// ordinary [`tokenize`] / [`each_token`] calls or embedded scans.
     #[must_use]
     pub fn wants_checkpoints(&self) -> bool {
-        self.core
-            .cp
-            .as_deref()
-            .is_some_and(|c| c.suppress_depth == 0)
+        self.core.depth == 0
+            && self
+                .core
+                .cp
+                .as_deref()
+                .is_some_and(|c| c.suppress_depth == 0)
     }
 
     /// Returns the custom scanner state bytes carried by the [`Checkpoint`]
@@ -640,9 +648,11 @@ impl<'a> Emitter<'a> {
     /// Reports a resumable custom scanner state at byte `offset` relative to
     /// the current scanner slice (typically immediately after `'\n'`).
     ///
-    /// Flushes all pending tokens before `offset`, delivers a [`Checkpoint`]
-    /// carrying `state` (with `&[]` normalized to [`Checkpoint::initial`]) to
-    /// the [`scan_from`] callback, and returns `false` if the caller requested
+    /// Must be called before emitting any tokens at or past `offset` (calls
+    /// with `offset` behind already-emitted tokens are ignored). Flushes all
+    /// pending tokens before `offset`, delivers a [`Checkpoint`] carrying
+    /// `state` (with `&[]` normalized to [`Checkpoint::initial`]) to the
+    /// [`scan_from`] callback, and returns `false` if the caller requested
     /// early termination.
     pub fn checkpoint(&mut self, offset: usize, state: &[u8]) -> bool {
         if self.core.stop {
@@ -654,6 +664,9 @@ impl<'a> Emitter<'a> {
         let max_rel = (self.limit - self.base) as usize;
         let rel = offset.min(max_rel);
         let abs_pos = self.base + rel as u32;
+        if abs_pos < self.core.last_end {
+            return true;
+        }
         self.core.fill_gap(self.ops, abs_pos);
         self.core.flush_all(self.ops);
         if self.core.stop {
@@ -669,12 +682,6 @@ impl<'a> Emitter<'a> {
 
     #[cfg(feature = "__lang")]
     #[inline]
-    pub(crate) const fn is_resumed(&self) -> bool {
-        self.resumed
-    }
-
-    #[cfg(feature = "__lang")]
-    #[inline]
     pub(crate) fn checkpoints_active(&self) -> bool {
         self.core
             .cp
@@ -685,6 +692,9 @@ impl<'a> Emitter<'a> {
     #[cfg(feature = "__lang")]
     pub(crate) fn take_resume(&mut self) -> Option<(Checkpoint, usize)> {
         let cp = self.core.cp.as_deref_mut()?;
+        if cp.suppress_depth > 0 {
+            return None;
+        }
         let state = cp.resume.take()?;
         let idx = cp.resume_frame_idx;
         Some((state, idx))
@@ -814,15 +824,12 @@ impl<'a> Emitter<'a> {
                 cp.suppress_depth += 1;
             }
             {
-                #[cfg(not(feature = "__lang"))]
-                let _ = resumed;
                 let mut child = Emitter {
                     core: self.core,
                     ops: self.ops,
                     reg: self.reg,
                     base: abs_start,
                     limit: abs_end,
-                    #[cfg(feature = "__lang")]
                     resumed,
                 };
                 f(&src[start..end], &mut child);
@@ -873,7 +880,6 @@ fn run_scan_at<O: SinkOps>(
             reg,
             base,
             limit,
-            #[cfg(feature = "__lang")]
             resumed: base_offset > 0,
         };
         if let Some(g) = grammar {

@@ -113,14 +113,16 @@ pub const Checkpoint = struct {
         return cp;
     }
 
-    pub fn fromCustom(state: []const u8) Checkpoint {
+    /// Maximum custom scanner state byte length supported by `Emitter.checkpoint`.
+    pub const max_custom_state_len: usize = max_cp_stack;
+
+    fn fromCustom(state: []const u8) Checkpoint {
         if (state.len == 0) return .initial;
-        const len = @min(state.len, max_cp_stack);
         var cp: Checkpoint = .{
             .mode_plus_one = custom_mode_plus_one,
-            .sp = @intCast(len),
+            .sp = @intCast(state.len),
         };
-        @memcpy(cp.stack[0..len], state[0..len]);
+        @memcpy(cp.stack[0..state.len], state);
         return cp;
     }
 
@@ -523,9 +525,9 @@ pub const Emitter = struct {
         return self.core.stop;
     }
 
-    /// Reports whether the active scan is collecting line-start checkpoints (inside scanFrom).
+    /// Reports whether the active top-level scan is collecting line-start checkpoints (inside scanFrom at depth 0).
     pub fn wantsCheckpoints(self: *const Emitter) bool {
-        return self.core.cp_active and self.core.cp_suppress == 0;
+        return self.core.depth == 0 and self.core.cp_active and self.core.cp_suppress == 0;
     }
 
     /// Returns the custom scanner state bytes carried by the Checkpoint passed to scanFrom.
@@ -534,16 +536,18 @@ pub const Emitter = struct {
         return self.core.resume_cp.customState();
     }
 
-    /// Reports a resumable custom scanner state (up to `max_cp_stack` bytes) at `offset`
-    /// relative to the current scanner slice (typically immediately after '\n').
-    /// Returns false if the caller requested early termination.
+    /// Reports a resumable custom scanner state (up to `Checkpoint.max_custom_state_len` bytes)
+    /// at `offset` relative to the current scanner slice (typically immediately after '\n').
+    /// Must be called before emitting tokens at or past `offset` (calls behind already-emitted
+    /// tokens are ignored). Returns false if the caller requested early termination.
     pub fn checkpoint(self: *Emitter, offset: usize, state: []const u8) bool {
         if (self.core.stop) return false;
-        if (!self.core.cp_active or self.core.cp_suppress > 0) return true;
+        if (!self.wantsCheckpoints()) return true;
         if (state.len > max_cp_stack) return true;
         const max_rel: usize = self.limit - self.base;
         const rel = @min(offset, max_rel);
         const abs_pos = self.base + @as(u32, @intCast(rel));
+        if (abs_pos < self.core.last_end) return true;
         self.core.fillGap(self.host, abs_pos);
         self.core.flushAll(self.host);
         if (self.core.stop) return false;
@@ -570,7 +574,7 @@ pub const Emitter = struct {
     }
 
     pub fn takeResume(self: *Emitter) ?struct { cp: Checkpoint, frame_idx: u8 } {
-        if (!self.core.has_resume) return null;
+        if (!self.core.has_resume or self.core.cp_suppress > 0) return null;
         self.core.has_resume = false;
         return .{ .cp = self.core.resume_cp, .frame_idx = self.core.resume_frame_idx };
     }

@@ -150,8 +150,23 @@ fn resume_embedded(
             let after_mask = (*after_mask_idx != NO_MASK)
                 .then(|| cm.masks.get(*after_mask_idx as usize))
                 .flatten();
-            let be = find_until(src, 0, n, close_s.as_bytes(), (*flags & 1) != 0, after_mask)
-                .unwrap_or(n);
+            let close_b = close_s.as_bytes();
+            let fold = (*flags & 1) != 0;
+            let at_zero = close_b.len() > 1
+                && close_b[0] == b'\n'
+                && find_until(
+                    src,
+                    0,
+                    n.min(close_b.len()),
+                    &close_b[1..],
+                    fold,
+                    after_mask,
+                ) == Some(0);
+            let be = if at_zero {
+                0
+            } else {
+                find_until(src, 0, n, close_b, fold, after_mask).unwrap_or(n)
+            };
             (be, be, TokenKind::Plain)
         }
         CloseCond::Fence {

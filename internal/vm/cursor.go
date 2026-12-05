@@ -66,10 +66,20 @@ func scanNumber(src string, pos int) int {
 		for i < n && (isDigit(src[i]) || src[i] == '_') {
 			i++
 		}
-		if i+1 < n && src[i] == '.' && isDigit(src[i+1]) {
-			i++
-			for i < n && (isDigit(src[i]) || src[i] == '_') {
+		if i+1 < n && src[i] == '.' {
+			if isDigit(src[i+1]) {
 				i++
+				for i < n && (isDigit(src[i]) || src[i] == '_') {
+					i++
+				}
+			} else if src[i+1] == 'e' || src[i+1] == 'E' {
+				j := i + 2
+				if j < n && (src[j] == '+' || src[j] == '-') {
+					j++
+				}
+				if j < n && isDigit(src[j]) {
+					i++
+				}
 			}
 		}
 	}
@@ -151,6 +161,9 @@ func scanEscape(src string, pos int, flags uint8) int {
 				return end
 			}
 		}
+	}
+	if b == '\r' && pos+2 < n && src[pos+2] == '\n' {
+		return pos + 3
 	}
 	if b < 0x80 {
 		return pos + 2

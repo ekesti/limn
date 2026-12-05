@@ -809,3 +809,155 @@ fn custom_scanner_checkpoints_and_resume() {
     assert_eq!(stopped_toks.last().unwrap().end as usize, stopped_at);
     assert_eq!(stopped_toks[0].kind, TokenKind::Comment);
 }
+
+#[test]
+#[cfg(feature = "all-langs")]
+fn custom_checkpoint_isolation_and_http_embed_resume() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    static SAW_EMBED_WANTS_CP: AtomicBool = AtomicBool::new(false);
+    static SAW_RESUMED_FLAG: AtomicBool = AtomicBool::new(false);
+    static PRESERVED_STATE: AtomicBool = AtomicBool::new(false);
+
+    let plug = Grammar::new("plugcp", &[], |src, e| {
+        if e.wants_checkpoints() {
+            SAW_EMBED_WANTS_CP.store(true, Ordering::SeqCst);
+        }
+        e.emit(0, src.len(), TokenKind::String);
+        let _ = e.checkpoint(src.len(), b"x");
+    });
+    let host = Grammar::new("hostembed", &[], |src, e| {
+        if e.is_resumed() {
+            SAW_RESUMED_FLAG.store(true, Ordering::SeqCst);
+        }
+        let js = e.lookup("js");
+        e.embed(src, 0, src.len().min(5), js, TokenKind::Plain);
+        if e.resume_state() == b"s7" {
+            PRESERVED_STATE.store(true, Ordering::SeqCst);
+        }
+        // Checkpoint behind already-emitted range must be ignored.
+        e.emit(0, src.len(), TokenKind::Comment);
+        let _ = e.checkpoint(1, b"bad");
+        let _ = e.checkpoint(src.len(), b"s7");
+    });
+
+    let reg = limn::lang::all().with([plug, host]);
+
+    // 1. Custom grammar inside Markdown fence must not emit bare custom
+    //    checkpoints.
+    let md_src = "```plugcp\nfirst\nsecond\n```\n";
+    let second_off = md_src.find("second").unwrap();
+    let mut md_cps = Vec::new();
+    reg.scan_from(
+        md_src,
+        0,
+        &limn::Checkpoint::initial(),
+        "md",
+        |_| {},
+        |off, cp| {
+            md_cps.push((off, cp.clone()));
+            true
+        },
+    );
+    assert!(!SAW_EMBED_WANTS_CP.load(Ordering::SeqCst));
+    assert!(!md_cps.iter().any(|(o, _)| *o == second_off));
+
+    // 2. Untracked embed preserves custom parent's resume_state & behind-offset
+    //    checkpoint is ignored.
+    let mut host_cps = Vec::new();
+    reg.scan_from(
+        "const a = 1\n",
+        0,
+        &limn::Checkpoint::initial(),
+        "hostembed",
+        |_| {},
+        |off, cp| {
+            host_cps.push((off, cp.clone()));
+            true
+        },
+    );
+    assert_eq!(host_cps.len(), 1);
+    assert_eq!(host_cps[0].0, 12);
+    reg.scan_from(
+        "const b = 2\n",
+        12,
+        &host_cps[0].1,
+        "hostembed",
+        |_| {},
+        |_, _| true,
+    );
+    assert!(SAW_RESUMED_FLAG.load(Ordering::SeqCst));
+    assert!(PRESERVED_STATE.load(Ordering::SeqCst));
+
+    // 3. HTTP scan_from matches fresh scan when `###` is inserted at a cached
+    //    JSON-body line start.
+    let raw = "POST https://example.com\nContent-Type: application/json\n\n{\n  \"ok\": true\n}\n\n\n### Existing\nGET https://example.com/ping\n";
+    let off = raw.find("}\n\n").unwrap() + 2;
+    let mut cp_at_off = None;
+    reg.scan_from(
+        raw,
+        0,
+        &limn::Checkpoint::initial(),
+        "http",
+        |_| {},
+        |o, cp| {
+            if o == off {
+                cp_at_off = Some(cp.clone());
+            }
+            true
+        },
+    );
+    let edited = format!(
+        "{}### Health\nGET https://example.com/health\n{}",
+        &raw[..off],
+        &raw[off..]
+    );
+    let mut inc = Vec::new();
+    reg.scan_from(
+        &edited[off..],
+        off,
+        cp_at_off.as_ref().expect("cached cp"),
+        "http",
+        |t| inc.push(t),
+        |_, _| true,
+    );
+    let fresh: Vec<Token> = reg
+        .tokenize(&edited, "http")
+        .into_iter()
+        .filter(|t| t.start as usize >= off)
+        .collect();
+    assert_eq!(inc[0].kind, TokenKind::Comment);
+    assert_eq!(
+        &edited[inc[0].start as usize..inc[0].end as usize],
+        "### Health"
+    );
+    assert_eq!(fresh[0].kind, TokenKind::Comment);
+
+    // 4. ObjC `#import <...>` leaves no leaked stack frame vs `#import "..."`.
+    let a = "#import \"Foundation/Foundation.h\"\n@interface Foo\n@end\n";
+    let b = "#import <Foundation/Foundation.h>\n@interface Foo\n@end\n";
+    let (mut cps_a, mut cps_b) = (Vec::new(), Vec::new());
+    reg.scan_from(
+        a,
+        0,
+        &limn::Checkpoint::initial(),
+        "objc",
+        |_| {},
+        |_, c| {
+            cps_a.push(c.clone());
+            true
+        },
+    );
+    reg.scan_from(
+        b,
+        0,
+        &limn::Checkpoint::initial(),
+        "objc",
+        |_| {},
+        |_, c| {
+            cps_b.push(c.clone());
+            true
+        },
+    );
+    assert_eq!(cps_a, cps_b);
+}

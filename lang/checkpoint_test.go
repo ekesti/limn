@@ -249,4 +249,67 @@ func TestCustomScannerCheckpointsAndNewLangs(t *testing.T) {
 	if len(resumed) == 0 || resumed[0].Kind != limn.Comment || int(resumed[0].Start) != c2Off {
 		t.Fatalf("unexpected resumed tokens: %+v (full=%+v)", resumed, full)
 	}
+
+	// Untracked embed must not consume parent's ResumeState, and embedded custom scanner must not emit checkpoints.
+	sawEmbedCP := false
+	preserved := false
+	plug := limn.NewGrammar("plugcp", func(src string, e *limn.Emitter) {
+		if e.WantsCheckpoints() {
+			sawEmbedCP = true
+		}
+		e.Emit(0, len(src), limn.String)
+		e.Checkpoint(len(src), []byte{1})
+	})
+	host := limn.NewGrammar("hostembed", func(src string, e *limn.Emitter) {
+		e.Embed(src, 0, min(5, len(src)), e.Lookup("js"), limn.Plain)
+		if string(e.ResumeState()) == "s7" {
+			preserved = true
+		}
+		e.Emit(0, len(src), limn.Comment)
+		e.Checkpoint(1, []byte("bad")) // behind emitted end, ignored
+		e.Checkpoint(len(src), []byte("s7"))
+	})
+	reg2 := lang.All().With(plug, host)
+	mdSrc := "```plugcp\nfirst\nsecond\n```\n"
+	secOff := strings.Index(mdSrc, "second")
+	reg2.ScanFrom(mdSrc, 0, limn.Checkpoint{}, "md", nil, func(off int, _ limn.Checkpoint) bool {
+		if off == secOff {
+			t.Fatalf("custom scanner emitted checkpoint inside VM fence")
+		}
+		return true
+	})
+	if sawEmbedCP {
+		t.Fatalf("WantsCheckpoints should be false inside VM embed")
+	}
+	var hostCPs []cpEntry
+	reg2.ScanFrom("const a = 1\n", 0, limn.Checkpoint{}, "hostembed", nil, func(off int, cp limn.Checkpoint) bool {
+		hostCPs = append(hostCPs, cpEntry{off, cp})
+		return true
+	})
+	if len(hostCPs) != 1 || hostCPs[0].off != 12 {
+		t.Fatalf("unexpected host checkpoints: %+v", hostCPs)
+	}
+	reg2.ScanFrom("const b = 2\n", 12, hostCPs[0].cp, "hostembed", nil, nil)
+	if !preserved {
+		t.Fatalf("untracked VM embed consumed parent custom resume state")
+	}
+
+	// HTTP scanFrom matches fresh scan when `###` is inserted at a cached JSON-body line start.
+	raw := "POST https://example.com\nContent-Type: application/json\n\n{\n  \"ok\": true\n}\n\n\n### Existing\nGET https://example.com/ping\n"
+	off := strings.Index(raw, "}\n\n") + 2
+	var cpAtOff limn.Checkpoint
+	reg2.ScanFrom(raw, 0, limn.Checkpoint{}, "http", nil, func(o int, cp limn.Checkpoint) bool {
+		if o == off {
+			cpAtOff = cp
+		}
+		return true
+	})
+	edited := raw[:off] + "### Health\nGET https://example.com/health\n" + raw[off:]
+	var inc []limn.Token
+	reg2.ScanFrom(edited[off:], off, cpAtOff, "http", func(tok limn.Token) {
+		inc = append(inc, tok)
+	}, nil)
+	if len(inc) == 0 || inc[0].Kind != limn.Comment || edited[inc[0].Start:inc[0].End] != "### Health" {
+		t.Fatalf("unexpected HTTP resumed tokens after inserting separator: %+v", inc)
+	}
 }

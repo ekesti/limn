@@ -48,9 +48,15 @@ pub fn scanNumber(src: []const u8, pos: usize) usize {
         while (i < n and (isDigit(src[i]) or src[i] == '_')) i += 1;
     } else {
         while (i < n and (isDigit(src[i]) or src[i] == '_')) i += 1;
-        if (i + 1 < n and src[i] == '.' and isDigit(src[i + 1])) {
-            i += 1;
-            while (i < n and (isDigit(src[i]) or src[i] == '_')) i += 1;
+        if (i + 1 < n and src[i] == '.') {
+            if (isDigit(src[i + 1])) {
+                i += 1;
+                while (i < n and (isDigit(src[i]) or src[i] == '_')) i += 1;
+            } else if (src[i + 1] == 'e' or src[i + 1] == 'E') {
+                var j = i + 2;
+                if (j < n and (src[j] == '+' or src[j] == '-')) j += 1;
+                if (j < n and isDigit(src[j])) i += 1;
+            }
         }
     }
 
@@ -121,6 +127,7 @@ pub fn scanEscape(src: []const u8, pos: usize, flags: u8) usize {
             else => {},
         }
     }
+    if (next == '\r' and pos + 2 < n and src[pos + 2] == '\n') return pos + 3;
     if (next >= 0x80) {
         const seq_len = std.unicode.utf8ByteSequenceLength(next) catch 1;
         return @min(n, pos + 1 + seq_len);

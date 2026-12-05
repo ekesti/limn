@@ -124,7 +124,13 @@ fn resumeEmbedded(
                 cm.masks[frame.close.b]
             else
                 null;
-            body_end = pat.findUntil(src, 0, n, close_s, (frame.close.flags & 1) != 0, after_mask) orelse n;
+            const fold = (frame.close.flags & 1) != 0;
+            const at_zero = close_s.len > 1 and close_s[0] == '\n' and
+                pat.findUntil(src, 0, @min(n, close_s.len), close_s[1..], fold, after_mask) == 0;
+            body_end = if (at_zero)
+                0
+            else
+                pat.findUntil(src, 0, n, close_s, fold, after_mask) orelse n;
             close_end = body_end;
         },
         2 => {

@@ -786,8 +786,9 @@ func scanIndentBlock(src string, cur, limit, blockStart, idStart, idEnd int, pre
 	for hdrStart > 0 && src[hdrStart-1] != '\n' {
 		hdrStart--
 	}
+	allowTab := prefixB == 0
 	parentIndent := 0
-	for hdrStart+parentIndent < hdrEnd && src[hdrStart+parentIndent] == ' ' {
+	for hdrStart+parentIndent < hdrEnd && (src[hdrStart+parentIndent] == ' ' || (allowTab && src[hdrStart+parentIndent] == '\t')) {
 		parentIndent++
 	}
 	if prefixB != 0 {
@@ -806,13 +807,15 @@ func scanIndentBlock(src string, cur, limit, blockStart, idStart, idEnd int, pre
 	minIndent := -1
 	if idStart >= 0 && idEnd == idStart+1 && src[idStart] >= '1' && src[idStart] <= '9' {
 		minIndent = parentIndent + int(src[idStart]-'0')
+	} else if allowTab {
+		minIndent = parentIndent + 1
 	}
 	firstStart := -1
 	lastContentEnd := cur
 	for pos := cur; pos < limit; {
 		le := findNL(src, pos, limit)
 		indent := 0
-		for pos+indent < le && src[pos+indent] == ' ' {
+		for pos+indent < le && (src[pos+indent] == ' ' || (allowTab && src[pos+indent] == '\t')) {
 			indent++
 		}
 		wsEnd := pos + indent

@@ -657,4 +657,62 @@ test "custom scanner checkpoints and new languages (fish, sass, wxss)" {
     try std.testing.expect(resumed.items.len > 0);
     try std.testing.expectEqual(limn.TokenKind.comment, resumed.items[0].kind);
     try std.testing.expectEqual(c2_off, resumed.items[0].start);
+
+    // Custom scanner inside VM embed does not emit bare custom checkpoints, and untracked embed preserves resumeState.
+    const State = struct {
+        var saw_embed_wants: bool = false;
+        var preserved: bool = false;
+    };
+    State.saw_embed_wants = false;
+    State.preserved = false;
+    const plug = limn.Grammar.init("plugcp", struct {
+        fn scan(s: []const u8, e: *limn.Emitter) void {
+            if (e.wantsCheckpoints()) State.saw_embed_wants = true;
+            e.emit(0, s.len, .string);
+            _ = e.checkpoint(s.len, "x");
+        }
+    }.scan, &.{});
+    const host = limn.Grammar.init("hostembed", struct {
+        fn scan(s: []const u8, e: *limn.Emitter) void {
+            e.embed(s, 0, @min(5, s.len), e.lookup("js"), .plain);
+            if (std.mem.eql(u8, e.resumeState(), "s7")) State.preserved = true;
+            e.emit(0, s.len, .comment);
+            _ = e.checkpoint(1, "bad");
+            _ = e.checkpoint(s.len, "s7");
+        }
+    }.scan, &.{});
+    var reg2 = try limn.lang.all().with(alloc, &.{ plug, host });
+    defer reg2.deinit();
+
+    const noopTok = struct {
+        fn onTok(_: *Ctx, _: limn.Token) void {}
+    }.onTok;
+
+    const md_src = "```plugcp\nfirst\nsecond\n```\n";
+    const sec_off: u32 = @intCast(std.mem.indexOf(u8, md_src, "second").?);
+    var md_cps: std.ArrayList(CpEntry) = .empty;
+    defer md_cps.deinit(alloc);
+    var md_ctx: Ctx = .{ .alloc = alloc, .toks = &toks, .cps = &md_cps };
+    reg2.scanFrom(md_src, 0, .initial, "md", &md_ctx, noopTok, struct {
+        fn onCp(c: *Ctx, off: u32, cp: limn.Checkpoint) bool {
+            c.cps.append(c.alloc, .{ .off = off, .cp = cp }) catch {};
+            return true;
+        }
+    }.onCp);
+    try std.testing.expect(!State.saw_embed_wants);
+    for (md_cps.items) |entry| try std.testing.expect(entry.off != sec_off);
+
+    var host_cps: std.ArrayList(CpEntry) = .empty;
+    defer host_cps.deinit(alloc);
+    var hctx: Ctx = .{ .alloc = alloc, .toks = &toks, .cps = &host_cps };
+    reg2.scanFrom("const a = 1\n", 0, .initial, "hostembed", &hctx, noopTok, struct {
+        fn onCp(c: *Ctx, off: u32, cp: limn.Checkpoint) bool {
+            c.cps.append(c.alloc, .{ .off = off, .cp = cp }) catch {};
+            return true;
+        }
+    }.onCp);
+    try std.testing.expectEqual(@as(usize, 1), host_cps.items.len);
+    try std.testing.expectEqual(@as(u32, 12), host_cps.items[0].off);
+    reg2.scanFrom("const b = 2\n", 12, host_cps.items[0].cp, "hostembed", &hctx, noopTok, null);
+    try std.testing.expect(State.preserved);
 }
