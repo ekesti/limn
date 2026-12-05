@@ -4,6 +4,7 @@ import {
   cs,
   esc,
   lit,
+  objcMethodRule,
   p,
   rule,
   sepNumber,
@@ -13,7 +14,6 @@ import {
 } from "../dsl/index.ts";
 
 const objcppEsc = esc.backslash("hex2", "u4", "u8", "oct3");
-
 const OBJC_AT_CONSTS = ["@YES", "@NO", "@true", "@false"];
 
 export default codeLang({
@@ -23,6 +23,7 @@ export default codeLang({
   extensions: ["mm"],
   rules: (g, ctx) => [
     ...cPreproc(g, ctx, { includeDirectives: ["include", "import"] }),
+    objcMethodRule(g, { table: ctx.table, cpp: true }),
     lit("->", "oper", { prevNot: cs.ws, trans: g.push(ctx.afterDot!) }),
     sepNumber({ sep: "'", suffix: "uUlLfFzZ" }),
     rule(
@@ -38,9 +39,7 @@ export default codeLang({
     ),
     lit(OBJC_AT_CONSTS, "const", { nextIn: cs.not(cs.identCont) }),
     rule(
-      p
-        .seq("@", p.opt(p.char(cs.of("+-"))), sepNumberPat({ sep: "'", suffix: "uUlLfFzZ" }))
-        .emit("num"),
+      p.seq("@", p.opt(p.char(cs.of("+-"))), sepNumberPat({ sep: "'", suffix: "uUlLfFzZ" })).emit("num"),
     ),
     rule(
       p.seq(
@@ -61,6 +60,7 @@ export default codeLang({
       "bool char char8_t char16_t char32_t double float int long short signed unsigned void wchar_t size_t int8_t int16_t int32_t int64_t uint8_t uint16_t uint32_t uint64_t std string string_view vector map unordered_map optional variant span unique_ptr shared_ptr id Class SEL IMP BOOL instancetype NSInteger NSUInteger CGFloat NSString NSMutableString NSArray NSMutableArray NSDictionary NSMutableDictionary NSSet NSNumber NSData NSDate NSError NSObject NSValue NSURL NSRange CGRect CGPoint CGSize",
     constants: "true false NULL nullptr nil Nil YES NO TRUE FALSE",
     typeAfter: "class struct enum union typename typedef concept new template",
+    typePathSep: "::",
     typeModifiers: "const volatile unsigned signed short long",
     typePrefixRules: [lit(["&", "*"], "oper")],
     typeAfterArrow: "spaced",

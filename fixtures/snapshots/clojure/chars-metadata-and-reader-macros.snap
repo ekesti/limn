@@ -43,7 +43,7 @@
 | (defn parse-pair [x]
   ^ punct
    ^^^^ kwd
-        ^^^^^^^^^^ var
+        ^^^^^^^^^^ func
                    ^ punct
                     ^ var
                      ^ punct

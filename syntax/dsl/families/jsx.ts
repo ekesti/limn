@@ -42,6 +42,7 @@ export function addJsxModes(
   exprMode: ModeRef,
   typed = false,
   typeName?: ModeRef,
+  typeAngle?: ModeRef,
 ): JsxModes {
   const jsxCloseTag = g.mode("jsxCloseTag");
   const jsxCloseEnd = g.mode("jsxCloseEnd");
@@ -114,7 +115,7 @@ export function addJsxModes(
           delimEmbed({
             open: "<",
             close: ">",
-            body: { embedMode: exprMode },
+            body: { embedMode: typeAngle ?? exprMode },
             skip: tsAngleSkipMulti,
           }),
         ]

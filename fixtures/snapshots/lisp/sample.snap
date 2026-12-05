@@ -3,7 +3,7 @@
 | (defun add (x y)
   ^ punct
    ^^^^^ kwd
-         ^^^ var
+         ^^^ func
              ^ punct
               ^ func
                 ^ var

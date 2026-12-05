@@ -4,10 +4,12 @@ import { p, type Pattern } from "./pattern.ts";
 import {
   blockComment,
   ident,
+  identRule,
   lit,
   type ModeRef,
   rule,
   type SyntaxRule,
+  type SyntaxWordCheck,
   type WordCheckInput,
 } from "./rules.ts";
 import type { WordTable } from "./words.ts";
@@ -19,8 +21,13 @@ export interface CodeContext {
   readonly afterDot?: ModeRef;
   readonly interpExpr?: ModeRef;
   readonly typeParams?: ModeRef;
+  readonly typeExpect?: ModeRef;
+  readonly typeListExpect?: ModeRef;
+  readonly fnParams?: ModeRef;
+  readonly funcAfterName?: ModeRef;
   readonly start: CharSet;
   readonly cont: CharSet;
+  readonly table: WordTable;
   readonly inheritRoot: (
     mode: ModeBuilder,
     opts?: {
@@ -313,4 +320,148 @@ export function softDemoteCheck(chars: string, opts?: SoftDemoteOpts): WordCheck
     emit: "plain",
     noSpace: true,
   };
+}
+
+/**
+ * C-style `Type[<T>][?][[]] name` declaration highlighting for Java, C#, and Dart.
+ * Returns a generic-type head rule (pushing `typeParams`) and an `onFallback` word check.
+ */
+export function cStyleDeclTypes(opts: {
+  readonly start?: CharSet;
+  readonly cont?: CharSet;
+  readonly nonDeclNext: readonly string[];
+  readonly genericNonDeclNext?: readonly string[];
+  readonly nullable?: boolean;
+  readonly arrays?: boolean;
+  readonly variadic?: boolean;
+}): {
+  readonly genericRule: (g: GrammarBuilder, ctx: CodeContext) => SyntaxRule;
+  readonly check: SyntaxWordCheck;
+} {
+  const start = opts.start ?? cs.identStart;
+  const cont = opts.cont ?? cs.identCont;
+  const identPat = p.seq(p.char(start), p.span(cont));
+  const suffixParts: Pattern[] = [];
+  if (opts.nullable) suffixParts.push(p.opt("?"));
+  if (opts.arrays) suffixParts.push(p.repeat(p.seq(p.span(cs.ws), "[", p.span(cs.ws), "]")));
+  if (opts.variadic) suffixParts.push(p.opt(p.seq(p.span(cs.ws), "...")));
+  const buildNextIdent = (excluded: readonly string[]): Pattern =>
+    p.seq(
+      ...suffixParts,
+      p.span(cs.ws, { min: 1 }),
+      p.notLook(p.seq(p.choice(...excluded), p.notLook(p.char(cont)))),
+      identPat,
+    );
+  const nextIdent = buildNextIdent(opts.nonDeclNext);
+  const genericNextIdent = opts.genericNonDeclNext
+    ? buildNextIdent(opts.genericNonDeclNext)
+    : nextIdent;
+  const genericBalanced = p.balanced("<", ">", {
+    requireClose: true,
+    stop: cs.of("\n;{}"),
+  });
+  return {
+    genericRule: (g, ctx) =>
+      rule(
+        p.seq(
+          identPat.emit("type"),
+          p.lit("<").emit("oper"),
+          p.look(p.limit(128, p.seq(genericBalanced, genericNextIdent))),
+        ),
+        { prevNot: cont.union("."), trans: g.push(ctx.typeParams!) },
+      ),
+    check: {
+      when: "onFallback",
+      match: p.limit(128, nextIdent),
+      emit: "type",
+      noSpace: true,
+    },
+  };
+}
+
+/** Objective-C / Objective-C++ method signature rule (`- (Result *)run:(Arg *)arg;`). */
+export function objcMethodRule(
+  g: GrammarBuilder,
+  opts: { readonly table: WordTable; readonly cpp?: boolean },
+): SyntaxRule {
+  const cmnts = [
+    rule(p.seq("//", p.span(cs.not("\n"))).emit("cmnt")),
+    rule(p.seq("/*", p.until("*/", { consumeClose: true })).emit("cmnt")),
+  ] as const;
+  const identPat = p.seq(p.char(cs.identStart), p.span(cs.identCont));
+  const objcRetType = g.mode("objcRetType");
+  const objcMethodSig = g.mode("objcMethodSig");
+  const objcParamType = g.mode("objcParamType");
+  const objcParamName = g.mode("objcParamName");
+
+  const typeOps = opts.cpp ? ["*", "&", "<", ">"] : ["*", "<", ">"];
+  const typePunct = opts.cpp ? ["::", ",", "[", "]"] : [",", "[", "]"];
+  const typeRules = (onClose: ModeRef): readonly SyntaxRule[] => [
+    ...cmnts,
+    lit(")", "punct", { trans: g.to(onClose) }),
+    lit(typeOps, "oper"),
+    lit(typePunct, "punct"),
+    identRule({ table: opts.table, fallback: "type" }).toRule(),
+  ];
+
+  objcRetType.skipSpaces().onNewline(g.stay()).onDefault(g.popReconsume()).rules(...typeRules(objcMethodSig));
+  objcParamType.skipSpaces().onNewline(g.stay()).onDefault(g.popReconsume()).rules(...typeRules(objcParamName));
+  objcParamName
+    .skipSpaces()
+    .onNewline(g.stay())
+    .onDefault(g.toReconsume(objcMethodSig))
+    .rules(...cmnts, rule(identPat.emit("var"), { trans: g.to(objcMethodSig) }));
+  objcMethodSig
+    .skipSpaces()
+    .onNewline(g.stay())
+    .onDefault(g.popReconsume())
+    .rules(
+      ...cmnts,
+      lit([";", "{"], "punct", { trans: g.pop() }),
+      lit(":", "punct"),
+      lit("(", "punct", { trans: g.to(objcParamType) }),
+      rule(identPat.emit("func")),
+    );
+
+  return rule(
+    p.seq(p.char(cs.of("-+")).emit("oper"), p.span(cs.ws), p.lit("(").emit("punct")),
+    { atLineStart: true, trans: g.push(objcRetType) },
+  );
+}
+
+/** CSS / SCSS / Sass attribute selector rule (`[data-state=on]`, `[href^="https" i]`). */
+export function cssAttrSelector(
+  g: GrammarBuilder,
+  opts: {
+    readonly prefix?: string;
+    readonly start: CharSet;
+    readonly cont: CharSet;
+    readonly comments: readonly SyntaxRule[];
+    readonly strings: readonly SyntaxRule[];
+  },
+): SyntaxRule {
+  const pfx = opts.prefix ?? "";
+  const attrSel = g.mode(`${pfx}attrSel`);
+  const attrVal = g.mode(`${pfx}attrVal`);
+  attrSel
+    .skipSpaces()
+    .onDefault(g.popReconsume())
+    .rules(
+      ...opts.comments,
+      lit("]", "punct", { trans: g.pop() }),
+      lit(["~=", "|=", "^=", "$=", "*=", "="], "oper", { trans: g.to(attrVal) }),
+      lit("|", "oper"),
+      rule(p.seq(p.char(opts.start), p.span(opts.cont)).emit("prop")),
+    );
+  attrVal
+    .skipSpaces()
+    .onDefault(g.popReconsume())
+    .rules(
+      ...opts.comments,
+      lit("]", "punct", { trans: g.pop() }),
+      ...opts.strings,
+      rule(p.seq(p.char(cs.of("iIsS")), p.notLook(p.char(opts.cont))).emit("kwd")),
+      rule(p.span(cs.not(cs.allWs, "]\"'"), { min: 1 }).emit("str")),
+    );
+  return lit("[", "punct", { trans: g.push(attrSel) });
 }

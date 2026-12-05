@@ -11,9 +11,9 @@
         ^^^^ func
              ^ oper
                ^^ punct
-                  ^ prop
+                  ^ var
                     ^^ punct
-                       ^ var
+                       ^ type
                         ^ punct
                           ^^ kwd
                              ^ punct

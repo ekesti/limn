@@ -1,6 +1,7 @@
 import {
   blockComment,
   cs,
+  cssAttrSelector,
   cssPrefixed,
   cssStrEsc,
   defineLang,
@@ -64,7 +65,7 @@ const sassClassIdent = rule(
 const sassCustomPropName = p.seq("--", p.span(SASS_CONT, { min: 1 }));
 const sassCustomProp = rule(
   p.choice(
-    p.seq(sassCustomPropName.emit("prop"), p.look(":")),
+    p.seq(sassCustomPropName.emit("prop"), p.look(p.seq(p.span(cs.ws), ":"))),
     sassCustomPropName.emit("var"),
   ),
 );
@@ -139,9 +140,18 @@ export default defineLang(
       sassHexOrId,
     ];
 
+    const attrRule = cssAttrSelector(g, {
+      prefix: "sass_",
+      start: SASS_START,
+      cont: SASS_CONT,
+      comments: [singleLineBlockCmnt, lineComment("//")],
+      strings: strRules,
+    });
+
     const sharedTail: SyntaxRule[] = [
       lit(["!important", "!default", "!global", "!optional"], "kwd"),
-      lit(["(", ")", "[", "]", ",", ":"], "punct"),
+      attrRule,
+      lit(["(", ")", "]", ",", ":"], "punct"),
       lit(["==", "!=", "<=", ">=", "~=", "|=", "^=", "$=", "*=", ">", "+", "~", "=", "*", "&", "|", "/", "%"], "oper"),
       lit("-", "oper", { requireSpaceAfter: true }),
       rule(

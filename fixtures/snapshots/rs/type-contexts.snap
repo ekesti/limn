@@ -1,0 +1,49 @@
+| struct Row {
+  ^^^^^^ kwd
+         ^^^ type
+             ^ punct
+|     pub value: Foo<Bar>,
+      ^^^ kwd
+          ^^^^^ prop
+               ^ punct
+                 ^^^ type
+                    ^ oper
+                     ^^^ type
+                        ^ oper
+                         ^ punct
+| }
+  ^ punct
+| type Output = Wrapper<Item>;
+  ^^^^ kwd
+       ^^^^^^ type
+              ^ oper
+                ^^^^^^^ type
+                       ^ oper
+                        ^^^^ type
+                            ^ oper
+                             ^ punct
+| const LIMIT: Size = 3;
+  ^^^^^ kwd
+        ^^^^^ var
+             ^ punct
+               ^^^^ type
+                    ^ oper
+                      ^ num
+                       ^ punct
+| fn f(x: pkg::Item) -> (Request, Reply) {}
+  ^^ kwd
+     ^ func
+      ^ punct
+       ^ var
+        ^ punct
+          ^^^ type
+             ^^ punct
+               ^^^^ type
+                   ^ punct
+                     ^^ oper
+                        ^ punct
+                         ^^^^^^^ type
+                                ^ punct
+                                  ^^^^^ type
+                                       ^ punct
+                                         ^^ punct

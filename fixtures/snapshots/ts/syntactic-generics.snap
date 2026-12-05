@@ -4,16 +4,16 @@
              ^ oper
                ^^^^^ kwd
                      ^ oper
-                      ^ var
+                      ^ type
                        ^ oper
                         ^ punct
                          ^ var
                           ^ punct
-                            ^ var
+                            ^ type
                              ^^ punct
-                                ^^^^^^^ var
+                                ^^^^^^^ type
                                        ^ oper
-                                        ^ var
+                                        ^ type
                                          ^ oper
                                            ^^ kwd
                                               ^ var

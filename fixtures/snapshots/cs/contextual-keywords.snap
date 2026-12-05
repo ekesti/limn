@@ -13,7 +13,7 @@
 | public int X { get; set; }
   ^^^^^^ kwd
          ^^^ type
-             ^ var
+             ^ prop
                ^ punct
                  ^^^ kwd
                     ^ punct

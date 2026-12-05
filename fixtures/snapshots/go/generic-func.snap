@@ -6,9 +6,9 @@
              ^^^ type
                 ^^ punct
                   ^ var
-                    ^ var
+                    ^ type
                      ^ punct
-                       ^ var
+                       ^ type
                          ^ punct
                            ^ var
                              ^^ oper

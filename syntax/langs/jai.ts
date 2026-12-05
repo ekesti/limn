@@ -17,7 +17,7 @@ export default codeLang({
   group: "systems",
   extensions: ["jai"],
   afterDot: "noSpace",
-  rules: [
+  rules: (g, ctx) => [
     heredoc()
       .open("#string", { kind: "kwd" })
       .space(
@@ -33,6 +33,17 @@ export default codeLang({
       .toRule(),
     sigilIdent("#", { emit: "kwd" }),
     sigilIdent("$", { emit: "var" }),
+    // Procedure signature: `process :: (x: Item) -> Result`
+    rule(
+      p.seq(
+        p.seq(p.char(cs.identStart), p.span(cs.identCont)).emit("func"),
+        p.span(cs.ws),
+        p.lit("::").emit("oper"),
+        p.span(cs.ws),
+        p.lit("(").emit("punct"),
+      ),
+      { prevNot: cs.identCont, trans: g.push(ctx.fnParams!) },
+    ),
     lit(["---", "::", ":="], "oper"),
     // Jai hexadecimal float literals: 0h3f800000
     rule(

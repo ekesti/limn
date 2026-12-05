@@ -4,18 +4,18 @@
               ^ punct
                 ^^^ func
                    ^ oper
-                    ^ var
+                    ^ type
                      ^ oper
                       ^ punct
                        ^ var
                         ^ punct
                           ^^^^^^ type
                                 ^^ punct
-                                   ^ var
+                                   ^ type
                                     ^ punct
                                       ^^^ func
                                          ^ oper
-                                          ^ var
+                                          ^ type
                                            ^ oper
                                             ^ punct
                                              ^ var
@@ -24,7 +24,7 @@
                                                       ^ punct
                                                         ^ var
                                                          ^ punct
-                                                           ^ var
+                                                           ^ type
                                                             ^^ punct
                                                                ^^^^ type
                                                                    ^ punct

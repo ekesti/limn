@@ -4,14 +4,14 @@
                ^ punct
 |   <T>(value: T): T;
     ^ oper
-     ^ var
+     ^ type
       ^ oper
        ^ punct
         ^^^^^ var
              ^ punct
-               ^ var
+               ^ type
                 ^^ punct
-                   ^ var
+                   ^ type
                     ^ punct
 |   name: string;
     ^^^^ prop
@@ -27,28 +27,28 @@
                   ^ punct
 |   <T>(x: T): T;
     ^ oper
-     ^ var
+     ^ type
       ^ oper
        ^ punct
         ^ var
          ^ punct
-           ^ var
+           ^ type
             ^^ punct
-               ^ var
+               ^ type
                 ^ punct
 |   fn: <T>(x: T) => T;
     ^^ prop
       ^ punct
-        ^ punct
+        ^ oper
          ^ type
           ^ oper
            ^ punct
             ^ var
              ^ punct
-               ^ var
+               ^ type
                 ^ punct
                   ^^ kwd
-                     ^ var
+                     ^ type
                       ^ punct
 | };
   ^^ punct
@@ -56,16 +56,16 @@
   ^^^^ kwd
        ^^^^^^ type
               ^ oper
-                ^ punct
+                ^ oper
                  ^ type
                   ^ oper
                    ^ punct
                     ^^^^^ var
                          ^ punct
-                           ^ var
+                           ^ type
                             ^ punct
                               ^^ kwd
-                                 ^ var
+                                 ^ type
                                   ^ punct
 | const x = 1;
   ^^^^^ kwd

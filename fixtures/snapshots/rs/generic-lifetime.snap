@@ -12,7 +12,7 @@
                     ^ oper
                      ^^ type
                         ^ punct
-                         ^ var
+                         ^ type
                           ^^ punct
                              ^^ oper
                                 ^^^^^^ type

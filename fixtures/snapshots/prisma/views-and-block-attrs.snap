@@ -23,7 +23,7 @@
         ^^^^ type
              ^ punct
 |   id        Int      @id @default(autoincrement())
-    ^^ var
+    ^^ prop
               ^^^ type
                        ^^^ var
                            ^^^^^^^^ var
@@ -31,10 +31,10 @@
                                     ^^^^^^^^^^^^^ func
                                                  ^^^ punct
 |   title     String
-    ^^^^^ var
+    ^^^^^ prop
               ^^^^^^ type
 |   published Boolean  @default(false)
-    ^^^^^^^^^ var
+    ^^^^^^^^^ prop
               ^^^^^^^ type
                        ^^^^^^^^ var
                                ^ punct

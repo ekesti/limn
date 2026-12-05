@@ -1,0 +1,134 @@
+| type Result<T> = T extends string ? { lang: string; out: T } : never;
+  ^^^^ kwd
+       ^^^^^^ type
+             ^ oper
+              ^ type
+               ^ oper
+                 ^ oper
+                   ^ type
+                     ^^^^^^^ kwd
+                             ^^^^^^ type
+                                    ^ oper
+                                      ^ punct
+                                        ^^^^ prop
+                                            ^ punct
+                                              ^^^^^^ type
+                                                    ^ punct
+                                                      ^^^ prop
+                                                         ^ punct
+                                                           ^ type
+                                                             ^ punct
+                                                               ^ punct
+                                                                 ^^^^^ type
+                                                                      ^ punct
+| type Alias = Foo<Bar>
+  ^^^^ kwd
+       ^^^^^ type
+             ^ oper
+               ^^^ type
+                  ^ oper
+                   ^^^ type
+                      ^ oper
+| let flag = true;
+  ^^^ kwd
+      ^^^^ var
+           ^ oper
+             ^^^^ const
+                 ^ punct
+|
+| interface X {
+  ^^^^^^^^^ kwd
+            ^ type
+              ^ punct
+|   a: Foo
+    ^ prop
+     ^ punct
+       ^^^ type
+|   readonly b: Bar<Baz>
+    ^^^^^^^^ kwd
+             ^ prop
+              ^ punct
+                ^^^ type
+                   ^ oper
+                    ^^^ type
+                       ^ oper
+|   run?(x: Arg): Result<string>
+    ^^^ func
+       ^ oper
+        ^ punct
+         ^ var
+          ^ punct
+            ^^^ type
+               ^^ punct
+                  ^^^^^^ type
+                        ^ oper
+                         ^^^^^^ type
+                               ^ oper
+| }
+  ^ punct
+|
+| export class Highlighter {
+  ^^^^^^ kwd
+         ^^^^^ kwd
+               ^^^^^^^^^^^ type
+                           ^ punct
+|   readonly item: Foo<Bar>
+    ^^^^^^^^ kwd
+             ^^^^ prop
+                 ^ punct
+                   ^^^ type
+                      ^ oper
+                       ^^^ type
+                          ^ oper
+|   #reg = all();
+    ^^^^ prop
+         ^ oper
+           ^^^ func
+              ^^^ punct
+|   format(title: string, code: string, total = 1_000_000n): Result<string> {
+    ^^^^^^ func
+          ^ punct
+           ^^^^^ var
+                ^ punct
+                  ^^^^^^ type
+                        ^ punct
+                          ^^^^ var
+                              ^ punct
+                                ^^^^^^ type
+                                      ^ punct
+                                        ^^^^^ var
+                                              ^ oper
+                                                ^^^^^^^^^^ num
+                                                          ^^ punct
+                                                             ^^^^^^ type
+                                                                   ^ oper
+                                                                    ^^^^^^ type
+                                                                          ^ oper
+                                                                            ^ punct
+|     const v = cond ? x as Foo : bar;
+      ^^^^^ kwd
+            ^ var
+              ^ oper
+                ^^^^ var
+                     ^ oper
+                       ^ var
+                         ^^ kwd
+                            ^^^ type
+                                ^ punct
+                                  ^^^ var
+                                     ^ punct
+|     return { lang: title, out: code };
+      ^^^^^^ kwd
+             ^ punct
+               ^^^^ prop
+                   ^ punct
+                     ^^^^^ var
+                          ^ punct
+                            ^^^ prop
+                               ^ punct
+                                 ^^^^ var
+                                      ^^ punct
+|   }
+    ^ punct
+| }
+  ^ punct

@@ -1,9 +1,17 @@
-import { codeLang, cs, esc, interp, strSpec } from "../dsl/index.ts";
+import { codeLang, cs, cStyleDeclTypes, esc, interp, strSpec } from "../dsl/index.ts";
+
+const dartDecl = cStyleDeclTypes({
+  start: cs.identStart.union("$"),
+  cont: cs.identCont.union("$"),
+  nullable: true,
+  nonDeclNext: ["as", "is", "in", "on", "when"],
+});
 
 export default codeLang({
   name: "dart",
   group: "app",
   extensions: ["dart"],
+  rules: (g, ctx) => [dartDecl.genericRule(g, ctx)],
   words: {
     keywords:
       "assert await break case catch class const continue default do else enum extends final finally for if import in is new rethrow return static super switch this throw try var void while with yield",
@@ -13,13 +21,16 @@ export default codeLang({
     types:
       "bool double int num String Object List Map Set Future Stream Iterable dynamic Never",
     constants: "true false null",
-    typeAfter:
-      "class mixin enum interface extension typedef extends implements new as is",
+    typeAfter: "class mixin enum interface extension typedef extends new as is",
+    typeListAfter: "implements with on",
+    typePathSep: ".",
     typeModifiers: "type",
+    funcAfter: "get set",
     varAfter: "var",
     start: cs.identStart.union("$"),
     cont: cs.identCont.union("$"),
     genericCall: "<>",
+    checks: [dartDecl.check],
   },
   comments: { line: "//", block: ["/*", "*/"], nested: true },
   strings: [

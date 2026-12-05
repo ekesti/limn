@@ -5,6 +5,7 @@ import { p } from "../pattern.ts";
 import {
   blockComment,
   ident,
+  identRule,
   lineComment,
   lit,
   rule,
@@ -19,6 +20,9 @@ export interface LispLangInput extends SyntaxLangMeta {
   readonly words: {
     readonly keywords: string;
     readonly constants?: string;
+    readonly funcAfter?: string;
+    readonly constAfter?: string;
+    readonly typeAfter?: string;
     readonly foldCase?: boolean;
     readonly cont: CharSet;
   };
@@ -90,11 +94,41 @@ export function lispLang(spec: LispLangInput): SyntaxLang {
         lit(spec.punct, "punct"),
       ];
 
+      const symStart = cs.identStart.union(cs.digit, "+-*/<>=!?");
+      const funcAfterWords = (spec.words.funcAfter ?? "").split(/\s+/).filter(Boolean);
+      const constAfterWords = (spec.words.constAfter ?? "").split(/\s+/).filter(Boolean);
+      const typeAfterWords = (spec.words.typeAfter ?? "").split(/\s+/).filter(Boolean);
+
+      const makeDeclMode = (name: string, emit: "func" | "const" | "type") =>
+        g
+          .mode(name)
+          .skipSpaces()
+          .onDefault(g.toReconsume(root))
+          .rules(
+            ...commentRules,
+            ident({ start: symStart, cont, fallback: emit, trans: g.to(root) }),
+          );
+
+      const funcExpect = funcAfterWords.length > 0 ? makeDeclMode("funcExpect", "func") : undefined;
+      const constExpect =
+        constAfterWords.length > 0 ? makeDeclMode("constExpect", "const") : undefined;
+      const typeExpect = typeAfterWords.length > 0 ? makeDeclMode("typeExpect", "type") : undefined;
+
       root.skipSpaces().rules(
         lit(openers, "punct", { trans: g.to(afterOpen) }),
         ...shared,
-        ident({ start: cs.identStart.union(cs.digit, "+-*/<>=!?"), cont, table, fallback: "var" }),
+        ident({ start: symStart, cont, table, fallback: "var" }),
       );
+
+      let headIdent = identRule({
+        start: symStart,
+        cont,
+        table,
+        fallback: "func",
+      }).trans(g.to(root));
+      if (funcExpect) headIdent = headIdent.onWords(funcAfterWords, g.to(funcExpect));
+      if (constExpect) headIdent = headIdent.onWords(constAfterWords, g.to(constExpect));
+      if (typeExpect) headIdent = headIdent.onWords(typeAfterWords, g.to(typeExpect));
 
       afterOpen
         .skipSpaces()
@@ -104,13 +138,7 @@ export function lispLang(spec: LispLangInput): SyntaxLang {
           lit(openers, "punct"),
           lit(closers, "punct", { trans: g.to(root) }),
           rule(numPat, { trans: g.to(root) }),
-          ident({
-            start: cs.identStart.union(cs.digit, "+-*/<>=!?"),
-            cont,
-            table,
-            fallback: "func",
-            trans: g.to(root),
-          }),
+          headIdent.toRule(),
         );
     },
   );

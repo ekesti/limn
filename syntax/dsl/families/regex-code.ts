@@ -79,14 +79,47 @@ export function regexCodeLang(spec: RegexCodeLangInput): SyntaxLang {
       const root = g.mode("root");
       const rootVal = g.mode("rootVal");
       const afterDot = spec.afterDot ? g.afterDot({ cont }) : undefined;
+      const typeAfter =
+        typeAfterWords.length > 0 ? g.mode("typeAfter") : undefined;
       const typeExpect =
-        typeAfterWords.length > 0
-          ? g.expectIdent("typeExpect", { cont, table, fallback: "type" })
-          : undefined;
+        typeAfterWords.length > 0 ? g.mode("typeExpect") : undefined;
+      if (typeExpect && typeAfter) {
+        typeAfter
+          .skipSpaces()
+          .onNewline(g.pop())
+          .onDefault(g.popReconsume())
+          .rules(
+            lit("::", "punct", { trans: g.to(typeExpect) }),
+            lit("<", "oper", { trans: g.to(typeExpect) }),
+          );
+        typeExpect
+          .skipSpaces()
+          .onNewline(g.pop())
+          .onDefault(g.popReconsume())
+          .rules(
+            lit("::", "punct"),
+            identRule({ cont, table, fallback: "type" }).trans(g.to(typeAfter)).toRule(),
+          );
+      }
+
+      const funcAfter =
+        funcAfterWords.length > 0 ? g.mode("funcAfter") : undefined;
       const funcExpect =
-        funcAfterWords.length > 0
-          ? g.expectIdent("funcExpect", { cont, table, fallback: "func" })
-          : undefined;
+        funcAfterWords.length > 0 ? g.mode("funcExpect") : undefined;
+      if (funcExpect && funcAfter) {
+        funcAfter
+          .skipSpaces()
+          .onNewline(g.pop())
+          .onDefault(g.popReconsume())
+          .rules(lit([".", "::"], "punct", { trans: g.to(funcExpect) }));
+        funcExpect
+          .skipSpaces()
+          .onNewline(g.pop())
+          .onDefault(g.popReconsume())
+          .rules(
+            identRule({ cont, table, fallback: "func" }).trans(g.to(funcAfter)).toRule(),
+          );
+      }
       const interpExpr = spec.interpBraces ? g.mode("interpExpr") : undefined;
       const interpExprVal = spec.interpBraces ? g.mode("interpExprVal") : undefined;
       const interpNested = spec.interpBraces ? g.mode("interpNested") : undefined;

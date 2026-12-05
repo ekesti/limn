@@ -57,18 +57,7 @@ const tsBraceBlockSkip = p.seq(
 
 const tsParenSkip = jsBalancedSkip.pat(tsBraceBlockSkip);
 
-export const tsAngleSkipMulti = jsBalancedSkip.pat(tsBraceBlockSkip);
-
-const tsAngleSkip = jsBalancedSkip.pat(
-  p.seq(
-    "{",
-    p.balanced("{", "}", {
-      skip: jsBalancedSkip,
-      requireClose: true,
-      stop: cs.of("\n"),
-    }),
-  ),
-);
+export const tsAngleSkipMulti = tsParenSkip;
 
 const jsBlockTrivia = skipTrivia({ block: ["/*", "*/"] });
 
@@ -87,7 +76,7 @@ const jsRetTypeAtom: Pattern = p.choice(
   p.seq(
     "<",
     p.balanced("<", ">", {
-      skip: tsAngleSkip,
+      skip: tsParenSkip,
       requireClose: true,
       stop: cs.of("\n;{"),
     }),
@@ -111,14 +100,18 @@ export const jsParenArrowPat: Pattern = p.seq(
   jsArrowTail,
 );
 
-const jsGenericArrowPat: Pattern = p.seq(
+const jsGenericAngleHead: Pattern = p.seq(
   "<",
   p.balanced("<", ">", {
-    skip: tsAngleSkip,
+    skip: tsParenSkip,
     requireClose: true,
     stop: cs.of("\n;{"),
   }),
   p.span(cs.ws),
+);
+
+export const jsGenericArrowPat: Pattern = p.seq(
+  jsGenericAngleHead,
   jsParenArrowPat,
 );
 
@@ -134,15 +127,11 @@ const jsIdentArrowPat: Pattern = p.seq(
   "=>",
 );
 
-const jsIdentRhsPat: Pattern = p.choice(
-  jsFuncKwPat,
-  p.seq(
-    "async",
-    p.notLook(p.char(JS_IDENT_CONT)),
-    p.span(cs.ws, { min: 1 }),
-    p.choice(jsParenArrowPat, jsGenericArrowPat, jsFuncKwPat, jsIdentArrowPat),
-  ),
-  jsIdentArrowPat,
+const jsAsyncPrefix: Pattern = p.seq(
+  "async",
+  p.notLook(p.char(JS_IDENT_CONT)),
+  p.span(cs.ws, { min: 1 }),
+  p.look(p.char(JS_IDENT_START.union("(<"))),
 );
 
 export const jsFuncRhsPat: Pattern = p.limit(
@@ -151,26 +140,39 @@ export const jsFuncRhsPat: Pattern = p.limit(
     "=",
     p.span(cs.ws),
     p.look(p.char(JS_IDENT_START.union("(<"))),
-    p.choice(jsParenArrowPat, jsGenericArrowPat, jsIdentRhsPat),
+    p.opt(jsAsyncPrefix),
+    p.choice(
+      p.seq(p.opt(jsGenericAngleHead), jsParenArrowPat),
+      jsFuncKwPat,
+      jsIdentArrowPat,
+    ),
   ),
 );
 
 export const jsAfterIdentPat: Pattern = p.choice(jsOptCallPat, jsFuncRhsPat);
 
-const tsGenericCallPat: Pattern = p.limit(
+const tsAngleParenPat: Pattern = p.limit(
   128,
   p.seq(
-    p.opt("?."),
     "<",
     p.notLook(p.char(cs.allWs.union("="))),
     p.balanced("<", ">", {
-      skip: tsAngleSkip,
+      skip: tsParenSkip,
       requireClose: true,
       stop: cs.of("\n;{}"),
     }),
     p.span(cs.ws),
     "(",
   ),
+);
+
+const tsGenericCallPat: Pattern = p.seq(p.opt("?."), tsAngleParenPat);
+
+export const tsMethodHeadPat: Pattern = p.seq(
+  p.span(cs.ws),
+  p.opt("?"),
+  p.span(cs.ws),
+  p.choice("(", tsAngleParenPat),
 );
 
 export const tsAfterIdentPat: Pattern = p.choice(

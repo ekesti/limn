@@ -45,7 +45,7 @@
               ^ punct
                 ^^^^^ type
                      ^ oper
-                       ^^^^^^^ var
+                       ^^^^^^^ type
                                ^ oper
                                  ^ num
                                   ^ punct
@@ -79,12 +79,12 @@
         ^^^^^ func
               ^ punct
                ^^^^^^ kwd
-                      ^^^^^ var
+                      ^^^^^ type
                            ^ punct
                              ^^^^^^^ kwd
                                      ^ punct
                                       ^^^^^^ kwd
-                                             ^^^^^ var
+                                             ^^^^^ type
                                                   ^^ punct
 | }
   ^ punct

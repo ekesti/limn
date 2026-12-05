@@ -3,7 +3,7 @@
         ^^^^ type
              ^ punct
 |   id Int @id
-    ^^ var
+    ^^ prop
        ^^^ type
            ^^^ var
 |   @@map("users")

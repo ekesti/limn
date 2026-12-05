@@ -10,7 +10,7 @@
              ^^^ prop
                 ^ punct
                   ^^^^^ kwd
-                        ^ var
+                        ^ type
                          ^ punct
 | }
   ^ punct
@@ -49,9 +49,9 @@
                 ^ oper
                   ^ oper
                     ^ punct
-                     ^ var
+                     ^ type
                       ^ punct
-                        ^ var
+                        ^ type
                          ^^ punct
 | const x = y as Array<string>;
   ^^^^^ kwd
@@ -75,7 +75,7 @@
                               ^^^ punct
                                  ^^^^^^^^^ type
                                           ^ punct
-                                           ^^^ var
+                                           ^^^ type
                                               ^ punct
                                                 ^^^^ prop
                                                     ^ oper

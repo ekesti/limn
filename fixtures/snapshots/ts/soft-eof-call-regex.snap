@@ -38,7 +38,7 @@
                                              ^ punct
                                               ^ var
                                                ^ punct
-                                                 ^ var
+                                                 ^ type
                                                   ^ punct
                                                     ^^ punct
 | class Foo { static get() {} static async *from() {} get name() {} }

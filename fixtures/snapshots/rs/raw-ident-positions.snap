@@ -2,7 +2,7 @@
   ^^^^^^ kwd
          ^^^^^^ type
                 ^ punct
-                  ^^^^^^^ var
+                  ^^^^^^^ prop
                          ^ punct
                            ^^^ type
                                ^ punct

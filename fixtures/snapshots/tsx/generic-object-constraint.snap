@@ -17,7 +17,7 @@
                                                                ^ punct
                                                                  ^^^^ prop
                                                                      ^ punct
-                                                                       ^^^ var
+                                                                       ^^^ type
                                                                           ^^ punct
                                                                              ^^ punct
                                                                                 ^ punct

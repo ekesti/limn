@@ -8,7 +8,7 @@
 | (defn greet [name]
   ^ punct
    ^^^^ kwd
-        ^^^^^ var
+        ^^^^^ func
               ^ punct
                ^^^^ var
                    ^ punct

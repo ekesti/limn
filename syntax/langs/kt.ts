@@ -32,7 +32,7 @@ export default codeLang({
       extraRules: ktInterp2Rules,
     });
     return [
-      // Extension function declaration (`fun String.slugify()`)
+      // Extension function declaration (`fun String.slugify(x: Arg): Ret`)
       rule(
         p.seq(
           p.lit("fun").emit("kwd"),
@@ -41,7 +41,7 @@ export default codeLang({
           p.lit(".").emit("punct"),
           p.seq(p.char(cs.identStart), p.span(cs.identCont)).emit("func"),
         ),
-        { prevNot: cs.identCont },
+        { prevNot: cs.identCont, trans: g.push(ctx.funcAfterName!) },
       ),
       // Kotlin 2.1 multi-dollar string interpolation ($$"""...""", $$"...", $$$"""...""")
       rule(p.seq(p.span(cs.of("$"), { min: 4 }), '"""', p.until('"""', { consumeClose: true })).emit("str")),
@@ -59,11 +59,14 @@ export default codeLang({
     types:
       "Any Boolean Byte Char Double Float Int Long Nothing Number Short String Unit Array List MutableList Map MutableMap Set Pair Result",
     constants: "true false null",
-    typeAfter: "class interface object enum typealias as is",
+    typeAfter: "class interface object enum as is",
+    typeAliasAfter: "typealias",
+    typePathSep: ".",
     typeModifiers: "reified suspend in out crossinline noinline vararg",
     funcAfter: "fun",
     paramTypes: "colon-return",
     varAfter: "val var",
+    varTyped: true,
     rawIdent: BACKTICK_IDENT,
     genericCall: "<>",
   },

@@ -4,6 +4,7 @@ import {
   codeLang,
   cs,
   esc,
+  identRule,
   lit,
   p,
   rule,
@@ -17,6 +18,9 @@ const rsCharLits = [
   charLiteral({ escape: esc.backslash("hex2", "uBrace") }),
 ] as const;
 const rsLifetime = sigilIdent("'", { table: words({ kwd: "static" }), emit: "type" });
+const rsIdentPat = p.seq(p.char(cs.identStart), p.span(cs.identCont));
+const rsRawIdentPat = p.seq("r#", p.char(cs.identStart), p.span(cs.identCont));
+const rsFieldKeywords = words({ kwd: "pub crate super self in where" });
 
 export default codeLang({
   name: "rs",
@@ -25,26 +29,91 @@ export default codeLang({
   extensions: ["rs"],
   afterDotKeywords: "await",
   dotLeadingNumber: false,
-  rules: (g, ctx) => [
-    bracketAttr(g, ctx, ["#[", "#!["]),
-    rule(
-      p
-        .delimited({
-          open: p.choice("br", "cr", "r"),
-          capture: p.span(cs.of("#")),
-          openAfter: '"',
-          closePre: '"',
-        })
-        .emit("str"),
-    ),
-    ...rsCharLits,
-    rsLifetime,
-    lit("'", "punct"),
-    lit("@", "oper"),
-    rule(p.seq(p.lit("::").emit("punct"), p.lit("<").emit("oper")), {
-      trans: g.push(ctx.typeParams!),
-    }),
-  ],
+  rules: (g, ctx) => {
+    const rsAttr = bracketAttr(g, ctx, ["#[", "#!["]);
+    const rsStructTail = g.mode("rsStructTail");
+    const rsStructBody = g.mode("rsStructBody");
+    const rsComments = [
+      rule(p.seq("//", p.span(cs.not("\n"))).emit("cmnt")),
+      rule(p.seq("/*", p.until("*/", { consumeClose: true })).emit("cmnt")),
+    ] as const;
+
+    rsStructBody
+      .skipSpaces()
+      .onNewline(g.stay())
+      .onDefault(g.popReconsume())
+      .rules(
+        ...rsComments,
+        rsAttr,
+        lit("}", "punct", { trans: g.pop() }),
+        lit(",", "punct"),
+        lit(":", "punct", { trans: g.push(ctx.typeExpect!) }),
+        lit(["(", ")"], "punct"),
+        rule(p.seq(rsRawIdentPat.emit("prop"), p.look(p.seq(p.span(cs.ws), ":", p.notLook(":"))))),
+        rule(rsRawIdentPat.emit("var")),
+        rule(p.seq(rsIdentPat.emit("prop"), p.look(p.seq(p.span(cs.ws), ":", p.notLook(":"))))),
+        identRule({ table: rsFieldKeywords, fallback: "var" }).toRule(),
+      );
+
+    rsStructTail
+      .skipSpaces()
+      .onNewline(g.stay())
+      .onDefault(g.popReconsume())
+      .rules(
+        ...rsComments,
+        lit("<", "oper", { trans: g.push(ctx.typeParams!) }),
+        lit("{", "punct", { trans: g.to(rsStructBody) }),
+        lit(";", "punct", { trans: g.pop() }),
+        lit("(", "punct", { trans: g.to(ctx.typeExpect!) }),
+      );
+
+    const rsStructHead = g.expect(
+      "rsStructHead",
+      ...rsComments,
+      rule(rsRawIdentPat.emit("type"), { trans: g.to(rsStructTail) }),
+      rule(rsIdentPat.emit("type"), { trans: g.to(rsStructTail) }),
+    );
+
+    return [
+      rsAttr,
+      rule(
+        p
+          .delimited({
+            open: p.choice("br", "cr", "r"),
+            capture: p.span(cs.of("#")),
+            openAfter: '"',
+            closePre: '"',
+          })
+          .emit("str"),
+      ),
+      ...rsCharLits,
+      rsLifetime,
+      lit("'", "punct"),
+      lit("@", "oper"),
+      // `struct Row { value: Foo }`
+      rule(p.seq(p.lit("struct").emit("kwd"), p.notLook(p.char(cs.identCont))), {
+        prevNot: cs.identCont,
+        trans: g.push(rsStructHead),
+      }),
+      // Keep `const fn` / `const unsafe` / `const extern` out of `varExpect`.
+      rule(
+        p.seq(
+          p.lit("const").emit("kwd"),
+          p.look(
+            p.seq(
+              p.span(cs.ws, { min: 1 }),
+              p.choice("fn", "unsafe", "extern"),
+              p.notLook(p.char(cs.identCont)),
+            ),
+          ),
+        ),
+        { prevNot: cs.identCont },
+      ),
+      rule(p.seq(p.lit("::").emit("punct"), p.lit("<").emit("oper")), {
+        trans: g.push(ctx.typeParams!),
+      }),
+    ];
+  },
   words: {
     keywords:
       "as async await break const continue crate dyn else enum extern fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait type unsafe use where while yield",
@@ -52,14 +121,19 @@ export default codeLang({
     types:
       "bool char f32 f64 i8 i16 i32 i64 i128 isize str u8 u16 u32 u64 u128 usize Box Option Result String Vec Cow Arc Rc",
     constants: "true false None Some Ok Err",
-    typeAfter: "struct enum union trait type impl dyn as",
+    typeAfter: "enum union trait impl dyn as",
+    typeAliasAfter: "type",
     typeAfterArrow: true,
+    typePathSep: "::",
+    typeGroupOpen: ["(", "["],
     typeModifiers: "mut const dyn impl",
     typePrefixRules: [lit(["&", "*"], "oper"), rsLifetime],
     typeParamRules: [...rsCharLits, rsLifetime],
     funcAfter: "fn",
     paramTypes: "colon",
-    varAfter: "const",
+    varAfter: "const let static",
+    varTyped: true,
+    varModifiers: "mut",
     rawIdent: p.seq("r#", p.char(cs.identStart), p.span(cs.identCont)),
     genericCall: "<>",
     checks: [

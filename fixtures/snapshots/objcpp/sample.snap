@@ -22,7 +22,7 @@
                       ^^ oper
                          ^ oper
                           ^ punct
-                           ^^^^^^^ var
+                           ^^^^^^^ func
                                   ^^ punct
                                     ^^^^^ kwd
                                           ^^^ type
@@ -52,7 +52,7 @@
                       ^^ oper
                          ^ oper
                           ^ punct
-                           ^^^^^^^ var
+                           ^^^^^^^ func
                                   ^^ punct
                                     ^^^^^ kwd
                                           ^^^ type

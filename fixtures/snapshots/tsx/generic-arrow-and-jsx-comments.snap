@@ -2,16 +2,16 @@
   ^^^^^ kwd
         ^ func
           ^ oper
-            ^ punct
+            ^ oper
              ^ type
               ^ punct
                ^ oper
                 ^ punct
                  ^ var
                   ^ punct
-                    ^ var
+                    ^ type
                      ^^ punct
-                        ^ var
+                        ^ type
                           ^^ kwd
                              ^ var
                               ^ punct
@@ -19,7 +19,7 @@
   ^^^^^ kwd
         ^ func
           ^ oper
-            ^ punct
+            ^ oper
              ^ type
                ^^^^^^^ kwd
                        ^^^ type
@@ -27,7 +27,7 @@
                            ^ punct
                             ^ var
                              ^ punct
-                               ^ var
+                               ^ type
                                 ^ punct
                                   ^^ kwd
                                      ^ punct

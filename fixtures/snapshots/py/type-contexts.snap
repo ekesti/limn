@@ -1,0 +1,39 @@
+| x: Foo[Bar]
+  ^ var
+   ^ punct
+     ^^^ type
+        ^ punct
+         ^^^ type
+            ^ punct
+| type Alias[T] = Foo[T]
+  ^^^^ kwd
+       ^^^^^ type
+            ^ punct
+             ^ type
+              ^ punct
+                ^ oper
+                  ^^^ type
+                     ^ punct
+                      ^ type
+                       ^ punct
+|
+| def f(a: pkg.Foo[Bar] | Baz) -> Out:
+  ^^^ kwd
+      ^ func
+       ^ punct
+        ^ var
+         ^ punct
+           ^^^ type
+              ^ punct
+               ^^^ type
+                  ^ punct
+                   ^^^ type
+                      ^ punct
+                        ^ oper
+                          ^^^ type
+                             ^ punct
+                               ^^ oper
+                                  ^^^ type
+                                     ^ punct
+|     pass
+      ^^^^ kwd

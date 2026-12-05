@@ -183,10 +183,22 @@ export interface CodeLangInput extends SyntaxLangMeta {
     readonly genericCall?: "<>" | "[]";
     /** Generic type parameter/argument delimiters (defaults to `genericCall` when set). */
     readonly typeParams?: "<>" | "[]";
-    /** Parameter-list type annotations after `funcAfter` (`"colon"` for `x: T`, `"colon-return"` also highlights `): Ret`). */
-    readonly paramTypes?: "colon" | "colon-return";
+    /** Parameter-list type annotations (`"colon"` for `x: T`, `"colon-return"` also highlights `): Ret`, `"colon-bare-return"` highlights `) Ret`). */
+    readonly paramTypes?: "colon" | "colon-return" | "colon-bare-return";
     readonly typeAfter?: string;
+    /** Keywords followed by a comma-separated list of types (e.g. `implements`, `throws`). */
+    readonly typeListAfter?: string;
+    /** Keywords starting a type alias (`type Name<T> = Type`). */
+    readonly typeAliasAfter?: string;
     readonly typeAfterArrow?: boolean | "spaced";
+    /** Qualified path separator inside type expressions (`"::"` for `pkg::Item`, `"."` for `pkg.Item`, `"\\"` for PHP). */
+    readonly typePathSep?: "::" | "." | "\\";
+    /** Binary type operators that continue `typeExpect` (e.g. `["|"]` for `Foo | Bar`). */
+    readonly typeBinOps?: readonly string[];
+    /** Compound type group delimiters inside `typeExpect` (`"("` for tuples, `"["` for `[Item]`/`[K: V]`). */
+    readonly typeGroupOpen?: readonly ("(" | "[")[];
+    /** Allows array-length bracket prefixes like `[4]Item` or `[N:0]Item` inside `typeExpect`. */
+    readonly typeBracketPrefix?: boolean;
     /** Keywords that act as type prefix modifiers inside `typeExpect` (e.g. `mut const dyn impl`). */
     readonly typeModifiers?: string;
     /** Extra prefix rules that stay inside `typeExpect` (e.g. `&`, `*`, lifetimes). */
@@ -195,6 +207,10 @@ export interface CodeLangInput extends SyntaxLangMeta {
     readonly typeParamRules?: readonly SyntaxRule[];
     readonly funcAfter?: string;
     readonly varAfter?: string;
+    /** Enables optional `: Type` annotation immediately after `varAfter` identifier (`let x: Foo`). */
+    readonly varTyped?: boolean;
+    /** Modifiers skipped between `varAfter` and the variable name (e.g. `mut`). */
+    readonly varModifiers?: string;
     readonly checks?: readonly SyntaxWordCheck[];
     readonly callChecks?: readonly SyntaxWordCheck[];
   };
@@ -376,108 +392,238 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         ...(spec.comments?.line ? [lineComment(spec.comments.line)] : []),
       ];
 
+      const typeAfterWords = (spec.words.typeAfter ?? "").split(/\s+/).filter(Boolean);
+      const typeListWords = (spec.words.typeListAfter ?? "").split(/\s+/).filter(Boolean);
+      const typeAliasWords = (spec.words.typeAliasAfter ?? "").split(/\s+/).filter(Boolean);
+      const typeModifierWords = (spec.words.typeModifiers ?? "").split(/\s+/).filter(Boolean);
+      const typeStayWords = [...new Set([...typeAfterWords, ...typeListWords, ...typeModifierWords])];
+      const funcAfterWords = (spec.words.funcAfter ?? "").split(/\s+/).filter(Boolean);
       const varAfterWords = (spec.words.varAfter ?? "").split(/\s+/).filter(Boolean);
-      const varExpect =
-        varAfterWords.length > 0
-          ? g.expectIdent("varExpect", {
-              start: startSet,
-              cont: contSet,
-              fallback: "var",
-              prefixRules: [
-                ...expectComments,
-                ...(rawIdent ? [rule(rawIdent.emit("var"), { trans: g.pop() })] : []),
-              ],
-            })
-          : undefined;
+      const varModifierWords = (spec.words.varModifiers ?? "").split(/\s+/).filter(Boolean);
+      const needTypeExpect =
+        typeAfterWords.length > 0 ||
+        typeListWords.length > 0 ||
+        typeAliasWords.length > 0 ||
+        Boolean(spec.words.typeAfterArrow) ||
+        Boolean(spec.words.paramTypes) ||
+        Boolean(spec.words.varTyped);
 
-      const typeParamDelims = spec.words.typeParams ?? spec.words.genericCall;
+      const typeParamDelims =
+        spec.words.typeParams ??
+        (needTypeExpect || funcAfterWords.length > 0 ? spec.words.genericCall : undefined);
       const tpOpen = typeParamDelims === "<>" ? "<" : typeParamDelims === "[]" ? "[" : undefined;
       const tpClose = typeParamDelims === "<>" ? ">" : typeParamDelims === "[]" ? "]" : undefined;
       const tpKind = typeParamDelims === "<>" ? "oper" : "punct";
 
+      const varColon =
+        varAfterWords.length > 0 && spec.words.varTyped && needTypeExpect
+          ? g.mode("varColon")
+          : undefined;
+      const varExpect = varAfterWords.length > 0 ? g.mode("varExpect") : undefined;
+
+      const makeDelimType = (
+        name: string,
+        open: string,
+        close: string,
+        kind: "oper" | "punct",
+        opts?: { readonly extra?: readonly SyntaxRule[]; readonly onVar?: boolean },
+      ) =>
+        g
+          .mode(name)
+          .skipSpaces()
+          .onNewline(g.stay())
+          .onDefault(g.popReconsume())
+          .rules(
+            ...expectComments,
+            ...(open === "<" ? [lit(["<<", "->", "=>", "<=", ">="], "oper")] : []),
+            lit(close, kind, { trans: g.pop() }),
+            lit(open, kind, { trans: g.push(name) }),
+            ...(opts?.extra ?? []),
+            ...(rawIdent ? [rule(rawIdent.emit("type"))] : []),
+            number({ suffix: spec.numberSuffix }),
+            identRule({ start: startSet, cont: contSet, table: mainTable, fallback: "type" })
+              .onWords(
+                opts?.onVar && varExpect ? varAfterWords : [],
+                opts?.onVar && varExpect ? g.push(varExpect) : g.stay(),
+              )
+              .toRule(),
+            lit(CODE_PUNCT, "punct"),
+            lit(CODE_OPER, "oper"),
+          );
+
       const typeParams =
         tpOpen && tpClose
+          ? makeDelimType("typeParams", tpOpen, tpClose, tpKind, {
+              extra: spec.words.typeParamRules,
+              onVar: true,
+            })
+          : undefined;
+
+      const hasTypeContinue =
+        Boolean(typeParams && tpOpen) ||
+        Boolean(spec.words.typePathSep) ||
+        Boolean(spec.words.typeBinOps?.length);
+
+      const typeExpect = needTypeExpect ? g.mode("typeExpect") : undefined;
+      const typeAfterParams = needTypeExpect && hasTypeContinue ? g.mode("typeAfterParams") : undefined;
+
+      const groupExtra: SyntaxRule[] = [
+        ...(typeParams && tpOpen ? [lit(tpOpen, tpKind, { trans: g.push(typeParams) })] : []),
+        ...(spec.words.typePrefixRules ?? []),
+      ];
+      const typeGroupParen =
+        needTypeExpect && spec.words.typeGroupOpen?.includes("(")
+          ? makeDelimType("typeGroupParen", "(", ")", "punct", { extra: groupExtra })
+          : undefined;
+      const typeGroupBracket =
+        needTypeExpect && spec.words.typeGroupOpen?.includes("[")
+          ? makeDelimType("typeGroupBracket", "[", "]", "punct", { extra: groupExtra })
+          : undefined;
+      const typeBracketLen =
+        needTypeExpect && spec.words.typeBracketPrefix
           ? g
-              .mode("typeParams")
+              .mode("typeBracketLen")
               .skipSpaces()
               .onDefault(g.popReconsume())
               .rules(
                 ...expectComments,
-                ...(tpOpen === "<" ? [lit(["<<", "->", "=>", "<=", ">="], "oper")] : []),
-                lit(tpClose, tpKind, { trans: g.pop() }),
-                lit(tpOpen, tpKind, { trans: g.push("typeParams") }),
-                ...(spec.words.typeParamRules ?? []),
-                ...(rawIdent ? [rule(rawIdent.emit("type"))] : []),
+                lit("]", "punct", { trans: g.pop() }),
+                lit("[", "punct", { trans: g.push("typeBracketLen") }),
                 number({ suffix: spec.numberSuffix }),
-                identRule({
-                  start: startSet,
-                  cont: contSet,
-                  table: mainTable,
-                  fallback: "type",
-                })
-                  .onWords(varExpect ? varAfterWords : [], varExpect ? g.push(varExpect) : g.stay())
-                  .toRule(),
+                identRule({ start: startSet, cont: contSet, table: mainTable, fallback: "var" }).toRule(),
                 lit(CODE_PUNCT, "punct"),
                 lit(CODE_OPER, "oper"),
               )
           : undefined;
 
-      const typeAfterParams =
-        typeParams && tpOpen
-          ? g
-              .mode("typeAfterParams")
-              .skipSpaces()
-              .onNewline(g.pop())
-              .onDefault(g.popReconsume())
-              .rules(...expectComments, lit(tpOpen, tpKind, { trans: g.to(typeParams) }))
-          : undefined;
-
-      const typeAfterWords = (spec.words.typeAfter ?? "").split(/\s+/).filter(Boolean);
-      const typeModifierWords = (spec.words.typeModifiers ?? "").split(/\s+/).filter(Boolean);
-      const typeStayWords = [...new Set([...typeAfterWords, ...typeModifierWords])];
-      const needTypeExpect =
-        typeAfterWords.length > 0 ||
-        Boolean(spec.words.typeAfterArrow) ||
-        Boolean(spec.words.paramTypes);
-      const typeMatchTrans = typeAfterParams ? g.to(typeAfterParams) : g.pop();
-      const typeExpect = needTypeExpect
-        ? g
-            .mode("typeExpect")
+      const wireTypeExpect = (
+        expectMode: ModeBuilder,
+        afterMode: ModeBuilder | undefined,
+        opts: { readonly withGroups: boolean; readonly listComma?: boolean },
+      ) => {
+        if (afterMode) {
+          afterMode
             .skipSpaces()
             .onNewline(g.pop())
             .onDefault(g.popReconsume())
             .rules(
               ...expectComments,
-              ...(typeParams && tpOpen
-                ? [lit(tpOpen, tpKind, { trans: g.push(typeParams) })]
+              ...(typeParams && tpOpen ? [lit(tpOpen, tpKind, { trans: g.push(typeParams) })] : []),
+              ...(spec.words.typePathSep
+                ? [lit(spec.words.typePathSep, "punct", { trans: g.to(expectMode) })]
                 : []),
-              ...(spec.words.typePrefixRules ?? []),
-              ...(rawIdent ? [rule(rawIdent.emit("type"), { trans: typeMatchTrans })] : []),
-              identRule({
-                start: startSet,
-                cont: contSet,
-                table: mainTable,
-                fallback: "type",
-              })
+              ...(opts.listComma
+                ? [lit(",", "punct", { trans: g.to(expectMode) })]
+                : spec.words.typeBinOps?.length
+                  ? [lit(spec.words.typeBinOps, "oper", { trans: g.to(expectMode) })]
+                  : []),
+            );
+        }
+        const done = afterMode ? g.to(afterMode) : g.pop();
+        const groupTrans = (m: ModeRef) => (afterMode ? g.push(m, { returnTo: afterMode }) : g.to(m));
+        expectMode
+          .skipSpaces()
+          .onNewline(g.pop())
+          .onDefault(g.popReconsume())
+          .rules(
+            ...expectComments,
+            ...(opts.withGroups && typeBracketLen
+              ? [lit("[", "punct", { trans: g.push(typeBracketLen) })]
+              : []),
+            ...(opts.withGroups && typeGroupBracket
+              ? [lit("[", "punct", { trans: groupTrans(typeGroupBracket) })]
+              : []),
+            ...(opts.withGroups && typeGroupParen
+              ? [lit("(", "punct", { trans: groupTrans(typeGroupParen) })]
+              : []),
+            ...(opts.withGroups && typeParams && tpOpen && !typeBracketLen && !typeGroupBracket
+              ? [lit(tpOpen, tpKind, { trans: g.push(typeParams) })]
+              : []),
+            ...(spec.words.typePrefixRules ?? []),
+            ...(rawIdent ? [rule(rawIdent.emit("type"), { trans: done })] : []),
+            identRule({ start: startSet, cont: contSet, table: mainTable, fallback: "type" })
+              .onWords(typeStayWords, g.stay())
+              .trans(done)
+              .toRule(),
+          );
+      };
+
+      if (typeExpect) wireTypeExpect(typeExpect, typeAfterParams, { withGroups: true });
+
+      const typeListExpect = typeListWords.length > 0 && typeExpect ? g.mode("typeListExpect") : undefined;
+      if (typeListExpect) {
+        wireTypeExpect(typeListExpect, g.mode("typeListAfter"), {
+          withGroups: false,
+          listComma: true,
+        });
+      }
+
+      const typeAliasTail =
+        typeAliasWords.length > 0 && typeExpect
+          ? g.expect(
+              "typeAliasTail",
+              ...expectComments,
+              ...(typeParams && tpOpen ? [lit(tpOpen, tpKind, { trans: g.push(typeParams) })] : []),
+              lit("=", "oper", { trans: g.to(typeExpect) }),
+            )
+          : undefined;
+      const typeAliasExpect =
+        typeAliasWords.length > 0 && typeAliasTail
+          ? g.expect(
+              "typeAliasExpect",
+              ...expectComments,
+              ...(rawIdent ? [rule(rawIdent.emit("type"), { trans: g.to(typeAliasTail) })] : []),
+              identRule({ start: startSet, cont: contSet, table: mainTable, fallback: "type" })
                 .onWords(typeStayWords, g.stay())
-                .trans(typeMatchTrans)
+                .trans(g.to(typeAliasTail))
                 .toRule(),
             )
-        : undefined;
+          : undefined;
 
-      const funcAfterWords = (spec.words.funcAfter ?? "").split(/\s+/).filter(Boolean);
+      if (varColon && typeExpect) {
+        varColon
+          .skipSpaces()
+          .onNewline(g.pop())
+          .onDefault(g.popReconsume())
+          .rules(
+            ...expectComments,
+            rule(p.seq(p.lit(":").emit("punct"), p.notLook(p.char(cs.of(":=")))), {
+              trans: g.to(typeExpect),
+            }),
+          );
+      }
+      if (varExpect) {
+        const varDone = varColon ? g.to(varColon) : g.pop();
+        varExpect
+          .skipSpaces()
+          .onNewline(g.pop())
+          .onDefault(g.popReconsume())
+          .rules(
+            ...expectComments,
+            ...(rawIdent ? [rule(rawIdent.emit("var"), { trans: varDone })] : []),
+            ...(varModifierWords.length > 0
+              ? [
+                  identRule({
+                    start: startSet,
+                    cont: contSet,
+                    table: words({ foldCase: spec.words.foldCase, kwd: spec.words.varModifiers }),
+                    fallback: "var",
+                  })
+                    .onWords(varModifierWords, g.stay())
+                    .trans(varDone)
+                    .toRule(),
+                ]
+              : [ident({ start: startSet, cont: contSet, fallback: "var", trans: varDone })]),
+          );
+      }
+
       const returnColon =
         spec.words.paramTypes === "colon-return" && typeExpect
-          ? g
-              .mode("returnColon")
-              .skipSpaces()
-              .onNewline(g.pop())
-              .onDefault(g.popReconsume())
-              .rules(...expectComments, lit(":", "punct", { trans: g.to(typeExpect) }))
+          ? g.expect("returnColon", ...expectComments, lit(":", "punct", { trans: g.to(typeExpect) }))
           : undefined;
 
       const fnParams =
-        spec.words.paramTypes && funcAfterWords.length > 0 && typeExpect
+        spec.words.paramTypes && typeExpect
           ? g.delimPair({
               name: "fnParams",
               nestedName: "fnParamsNested",
@@ -494,6 +640,10 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
             })
           : undefined;
 
+      const fnAfterClose =
+        returnColon ??
+        (spec.words.paramTypes === "colon-bare-return" ? typeExpect : undefined);
+
       const funcAfterName =
         funcAfterWords.length > 0 && (typeParams || fnParams)
           ? g
@@ -509,8 +659,8 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
                 ...(fnParams
                   ? [
                       lit("(", "punct", {
-                        trans: returnColon
-                          ? g.push(fnParams.outer, { returnTo: returnColon })
+                        trans: fnAfterClose
+                          ? g.push(fnParams.outer, { returnTo: fnAfterClose })
                           : g.to(fnParams.outer),
                       }),
                     ]
@@ -569,8 +719,13 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         afterDot,
         interpExpr: primaryInterpExpr,
         typeParams,
+        typeExpect,
+        typeListExpect,
+        fnParams: fnParams?.outer,
+        funcAfterName,
         start: startSet,
         cont: contSet,
+        table: mainTable,
         inheritRoot(mode, opts) {
           deferred.push({ mode, prefix: opts?.prefix, beforePunct: opts?.beforePunct });
         },
@@ -696,6 +851,8 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         fallback: "var",
       });
       if (typeExpect) rootIdent = rootIdent.onWords(typeAfterWords, g.push(typeExpect));
+      if (typeListExpect) rootIdent = rootIdent.onWords(typeListWords, g.push(typeListExpect));
+      if (typeAliasExpect) rootIdent = rootIdent.onWords(typeAliasWords, g.push(typeAliasExpect));
       if (funcExpect) rootIdent = rootIdent.onWords(funcAfterWords, g.push(funcExpect));
       if (varExpect) rootIdent = rootIdent.onWords(varAfterWords, g.push(varExpect));
 

@@ -24,7 +24,7 @@
      ^^^^^^^^ type
               ^ oper
                ^ punct
-                ^^^^^^^^^^^^^^ var
+                ^^^^^^^^^^^^^^ func
                               ^^ punct
                                 ^^^^^^^^^ type
                                          ^ punct
@@ -42,7 +42,7 @@
      ^^^^^^^^ type
               ^ oper
                ^ punct
-                ^^^^^^^^^^^^^^ var
+                ^^^^^^^^^^^^^^ func
                               ^^ punct
                                 ^^^^^^^^^ type
                                          ^ punct

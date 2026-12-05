@@ -13,6 +13,8 @@ export default lispLang({
     keywords:
       "def defn defn- defmacro defmulti defmethod defprotocol defrecord deftype defonce ns require import use refer fn let letfn loop recur do if if-let if-not when when-let when-not cond condp case try catch finally throw quote var set! new for doseq dotimes while with-open binding declare",
     constants: "true false nil",
+    funcAfter: "defn defn- defmacro defmulti defmethod",
+    typeAfter: "defprotocol defrecord deftype",
     cont: CLJ_CONT,
   },
   charPrefix: "\\",

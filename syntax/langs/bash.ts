@@ -125,6 +125,7 @@ function buildBashSpec(opts: {
       const cmd = g.mode("cmd");
       const assign = g.mode("assign");
       const arg = g.mode("arg");
+      const funcName = g.mode("funcName");
       const argExpectIn = g.mode("argExpectIn");
       const argInTest = g.mode("argInTest");
       const dstr = g.mode("dstr");
@@ -147,9 +148,18 @@ function buildBashSpec(opts: {
         ),
       );
 
+      funcName
+        .skipSpaces()
+        .onNewline(g.to(cmd))
+        .onDefault(g.toReconsume(arg))
+        .rules(
+          ident({ cont: cs.hyphenIdent, fallback: "func", trans: g.to(arg) }),
+        );
+
       const cmdIdent = identRule({ cont: cs.hyphenIdent, table: bashCmdTable })
         .fallback("func")
         .onWords(BASH_CMD_INTRO, g.to(cmd))
+        .onWord("function", g.to(funcName))
         .onWords(BASH_EXPECT_IN, g.to(argExpectIn))
         .onWords(BASH_FUNC_LIST, g.to(cmd))
         .trans(g.to(arg))

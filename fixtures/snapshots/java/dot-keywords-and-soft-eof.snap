@@ -1,5 +1,5 @@
 | Class<?> c = String.class; Object t = Outer.this; Outer.super.run();
-  ^^^^^ var
+  ^^^^^ type
        ^^^ oper
            ^ var
              ^ oper

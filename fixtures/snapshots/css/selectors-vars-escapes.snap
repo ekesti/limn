@@ -8,6 +8,7 @@
                              ^ punct
 | [data-lang="ts"] > a::before { content: "TS\20"; color: var(--accent); width: calc(100% - 16px); }
   ^ punct
+   ^^^^^^^^^ prop
             ^ oper
              ^^^^ str
                  ^ punct

@@ -4,6 +4,7 @@ import {
   cs,
   esc,
   lit,
+  objcMethodRule,
   p,
   rule,
   sepNumber,
@@ -13,7 +14,6 @@ import {
 } from "../dsl/index.ts";
 
 const objcEsc = esc.backslash("hex2", "u4", "u8", "oct3");
-
 const OBJC_AT_CONSTS = ["@YES", "@NO", "@true", "@false"];
 
 export default codeLang({
@@ -23,16 +23,13 @@ export default codeLang({
   extensions: ["objc"],
   rules: (g, ctx) => [
     ...cPreproc(g, ctx, { includeDirectives: ["include", "import"] }),
+    objcMethodRule(g, { table: ctx.table }),
     lit("->", "oper", { trans: g.push(ctx.afterDot!) }),
     sepNumber({ sep: "'", suffix: "uUlLfF" }),
-    // Boxed Objective-C boolean & numeric literals: @YES, @NO, @42, @0xFF, @1e-6, @3.14f
     lit(OBJC_AT_CONSTS, "const", { nextIn: cs.not(cs.identCont) }),
     rule(
-      p
-        .seq("@", p.opt(p.char(cs.of("+-"))), sepNumberPat({ sep: "'", suffix: "uUlLfF" }))
-        .emit("num"),
+      p.seq("@", p.opt(p.char(cs.of("+-"))), sepNumberPat({ sep: "'", suffix: "uUlLfF" })).emit("num"),
     ),
-    // @interface / @implementation / @protocol / @class followed by a type name
     rule(
       p.seq(
         p.choice("@interface", "@implementation", "@protocol", "@class").emit("kwd"),

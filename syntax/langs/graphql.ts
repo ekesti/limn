@@ -26,7 +26,9 @@ const gqlBodyTable = words({
   const: "true false null",
 });
 
-const gqlTypeAfter = ["type", "interface", "input", "enum", "union", "scalar", "implements", "on"];
+const gqlSchemaAfter = ["type", "interface", "input"];
+const gqlTypeAfter = ["enum", "union", "scalar", "implements", "on"];
+const gqlIdentPat = p.seq(p.char(cs.identStart), p.span(cs.identCont));
 
 export default defineLang(
   {
@@ -38,6 +40,10 @@ export default defineLang(
   (g) => {
     const root = g.mode("root");
     const block = g.mode("block");
+    const schemaHead = g.mode("schemaHead");
+    const schemaBlock = g.mode("schemaBlock");
+    const schemaArgs = g.mode("schemaArgs");
+    const gqlType = g.mode("gqlType");
     const typeExpect = g.expectIdent("typeExpect", { table: gqlTopTable, fallback: "type" });
     const blockStr = g.interpString("blockStr", {
       close: '"""',
@@ -58,11 +64,73 @@ export default defineLang(
       lit(CODE_OPER, "oper"),
     ] as const;
 
+    gqlType
+      .skipSpaces()
+      .onNewline(g.pop())
+      .onDefault(g.popReconsume())
+      .rules(
+        lineComment("#"),
+        lit("[", "punct", { trans: g.push(gqlType) }),
+        lit("]", "punct", { trans: g.pop() }),
+        lit("!", "oper"),
+        ident({ table: gqlBodyTable, fallback: "type" }),
+      );
+
+    schemaArgs
+      .skipSpaces()
+      .onNewline(g.stay())
+      .onDefault(g.popReconsume())
+      .rules(
+        lineComment("#"),
+        lit('"""', "str", { trans: g.push(blockStr) }),
+        string('"', { escape: esc.backslash("u4", "uBrace") }),
+        sigilIdent("@", { emit: "var" }),
+        number(),
+        lit(")", "punct", { trans: g.pop() }),
+        lit(":", "punct", { trans: g.push(gqlType) }),
+        lit([",", "[", "]"], "punct"),
+        lit(CODE_OPER, "oper"),
+        ident({ table: gqlBodyTable, fallback: "var" }),
+      );
+
+    schemaBlock
+      .skipSpaces()
+      .onNewline(g.stay())
+      .rules(
+        lineComment("#"),
+        lit('"""', "str", { trans: g.push(blockStr) }),
+        string('"', { escape: esc.backslash("u4", "uBrace") }),
+        sigilIdent("@", { emit: "var" }),
+        number(),
+        lit("}", "punct", { trans: g.pop() }),
+        lit("(", "punct", { trans: g.push(schemaArgs) }),
+        lit(":", "punct", { trans: g.push(gqlType) }),
+        lit([",", "[", "]"], "punct"),
+        lit(CODE_OPER, "oper"),
+        rule(p.seq(gqlIdentPat.emit("prop"), p.look(p.seq(p.span(cs.ws), p.choice(":", "("))))),
+        ident({ table: gqlBodyTable, callParen: true, fallback: "var" }),
+      );
+
+    schemaHead
+      .skipSpaces()
+      .onNewline(g.stay())
+      .onDefault(g.popReconsume())
+      .rules(
+        lineComment("#"),
+        lit("{", "punct", { trans: g.to(schemaBlock) }),
+        lit("&", "oper"),
+        sigilIdent("@", { emit: "var" }),
+        identRule({ table: gqlTopTable, fallback: "type" })
+          .onWord("implements", g.stay())
+          .toRule(),
+      );
+
     root
       .skipSpaces()
       .rules(
         ...shared,
         identRule({ table: gqlTopTable, callParen: true, fallback: "var" })
+          .onWords(gqlSchemaAfter, g.push(schemaHead))
           .onWords(gqlTypeAfter, g.push(typeExpect)),
       );
 

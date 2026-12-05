@@ -1,5 +1,6 @@
 import { defineLang, type GrammarBuilder } from "../builder.ts";
 import { cs } from "../charset.ts";
+import { cssAttrSelector } from "../constructs.ts";
 import { sigil, type SigilOpts } from "../helpers.ts";
 import { p } from "../pattern.ts";
 import {
@@ -80,11 +81,12 @@ export function stylesheetLang(opts: StylesheetLangOpts): SyntaxLang {
   return defineLang(meta, (g) => {
     const root = g.mode("root");
     const block = g.mode("block");
+    const atCond = g.mode("atCond");
 
     const customPropName = p.seq("--", p.span(CSS_CONT, { min: 1 }));
     const cssCustomProp = rule(
       p.choice(
-        p.seq(customPropName.emit("prop"), p.look(":")),
+        p.seq(customPropName.emit("prop"), p.look(p.seq(p.span(cs.ws), ":"))),
         customPropName.emit("var"),
       ),
     );
@@ -126,29 +128,17 @@ export function stylesheetLang(opts: StylesheetLangOpts): SyntaxLang {
       ),
     );
 
-    const sharedTail: SyntaxRule[] = [
-      lit(["(", ")", "[", "]", ",", ";", ":"], "punct"),
-      lit(
-        ["~=", "|=", "^=", "$=", "*=", ">", "+", "~", "=", "*", "&", "|", "/"],
-        "oper",
-      ),
-      lit("-", "oper", { requireSpaceAfter: true }),
-      rule(
-        p
-          .seq(
-            p.opt("-"),
-            p.choice(p.seq(".", p.char(cs.digit)), p.char(cs.digit)),
-            p.span(cs.digit.union(".")),
-            p.span(cs.alpha.union("%")),
-          )
-          .emit("num"),
-        { prevNot: cs.identCont },
-      ),
-      lit("!important", "kwd"),
-      cssClassIdent,
-      lit(".", "punct"),
-      cssCustomProp,
-    ];
+    const cssNumRule = rule(
+      p
+        .seq(
+          p.opt("-"),
+          p.choice(p.seq(".", p.char(cs.digit)), p.char(cs.digit)),
+          p.span(cs.digit.union(".")),
+          p.span(cs.alpha.union("%")),
+        )
+        .emit("num"),
+      { prevNot: cs.identCont },
+    );
 
     const buildHead = (stringRules: readonly SyntaxRule[]): SyntaxRule[] => [
       blockComment("/*", "*/"),
@@ -158,11 +148,23 @@ export function stylesheetLang(opts: StylesheetLangOpts): SyntaxLang {
       ...extraHead,
     ];
 
+    const sharedTailBase: SyntaxRule[] = [
+      lit(["(", ")", "]", ",", ";", ":"], "punct"),
+      lit(["~=", "|=", "^=", "$=", "*=", ">", "+", "~", "=", "*", "&", "|", "/"], "oper"),
+      lit("-", "oper", { requireSpaceAfter: true }),
+      cssNumRule,
+      lit("!important", "kwd"),
+      cssClassIdent,
+      lit(".", "punct"),
+      cssCustomProp,
+    ];
+
     const stringRules = strings
       ? strings(g, (strRules) => [
           ...buildHead(strRules),
           cssHashRule(true),
-          ...sharedTail,
+          lit("[", "punct"),
+          ...sharedTailBase,
           cssUnquotedUrl,
           cssIdent.toRule(),
         ])
@@ -181,9 +183,37 @@ export function stylesheetLang(opts: StylesheetLangOpts): SyntaxLang {
           ];
         })();
 
+    const attrRule = cssAttrSelector(g, {
+      start: CSS_START,
+      cont: CSS_CONT,
+      comments: [blockComment("/*", "*/"), ...extraComments],
+      strings: stringRules,
+    });
+    const sharedTail: SyntaxRule[] = [attrRule, ...sharedTailBase];
     const sharedHead = buildHead(stringRules);
+    const atCondRule = rule(
+      p.seq(p.choice("@supports", "@media", "@container").emit("kwd"), p.notLook(p.char(CSS_CONT))),
+      { trans: g.push(atCond) },
+    );
+
+    atCond
+      .skipSpaces()
+      .onDefault(g.popReconsume())
+      .rules(
+        blockComment("/*", "*/"),
+        ...extraComments,
+        ...stringRules,
+        lit("{", "punct", { trans: g.to(block) }),
+        lit(";", "punct", { trans: g.pop() }),
+        lit(["(", ")", ",", ":"], "punct"),
+        lit([">=", "<=", "=", ">", "<", "/"], "oper"),
+        cssNumRule,
+        cssCustomProp,
+        cssIdent.onFallback(p.seq(p.span(cs.ws), ":", p.notLook(":")), "prop", { noSpace: true }),
+      );
 
     root.skipSpaces().rules(
+      atCondRule,
       ...sharedHead,
       cssHashRule(rootHexColors),
       lit("{", "punct", { trans: g.push(block) }),
@@ -198,6 +228,7 @@ export function stylesheetLang(opts: StylesheetLangOpts): SyntaxLang {
     const cssBlockSelectorLook = p.limit(256, p.seq(p.span(cs.not(";{}")), "{"));
 
     block.skipSpaces().rules(
+      atCondRule,
       ...sharedHead,
       cssHashRule(true),
       lit("{", "punct", { trans: g.push(block) }),

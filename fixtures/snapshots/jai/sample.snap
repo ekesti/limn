@@ -33,11 +33,11 @@
          ^ punct
           ^ var
            ^ punct
-             ^^^^ var
+             ^^^^ type
                  ^ punct
                    ^ var
                     ^ punct
-                      ^^^^ var
+                      ^^^^ type
                           ^ punct
                             ^^ oper
                                ^^^^ type

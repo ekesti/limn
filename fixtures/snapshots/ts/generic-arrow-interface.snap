@@ -3,14 +3,14 @@
         ^^ func
            ^ oper
              ^ oper
-              ^ var
+              ^ type
                ^ oper
                 ^ punct
                  ^ var
                   ^ punct
-                    ^ var
+                    ^ type
                      ^^ punct
-                        ^ var
+                        ^ type
                           ^^ kwd
                              ^ var
                               ^ punct
