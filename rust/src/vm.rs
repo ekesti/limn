@@ -14,6 +14,7 @@ use crate::{Grammar, TokenKind};
 
 pub(crate) struct Table {
     pub(crate) fold_case: bool,
+    pub(crate) base: u8,
     pub(crate) groups: &'static [(u8, &'static str)],
 }
 
@@ -55,6 +56,7 @@ pub(crate) struct VMSpec {
     pub(crate) pool: &'static Pool,
     pub(crate) tables: &'static [Table],
     pub(crate) embeds: &'static [fn() -> &'static Grammar],
+    pub(crate) parent_code: &'static [u8],
     pub(crate) code: &'static [u8],
 }
 

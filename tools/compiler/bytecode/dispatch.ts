@@ -390,7 +390,7 @@ export interface CompiledModeIR {
   readonly defaultTrans: number[];
   readonly numTrans: number[];
   readonly numSuffix: NumSuffixDef | undefined;
-  readonly fastIdentIdx: number;
+  fastIdentIdx: number;
   readonly identGuardMask: RangeMask | undefined;
   readonly guardEntries: Array<readonly [byte: number, chainIdx: number]>;
   readonly litGuards: LitGuardSlot[];
@@ -634,6 +634,9 @@ export function remapCompiledModes(
   for (let mi = 0; mi < lang.modes.length; mi++) {
     const cm = compiledModes[mi]!;
     const mName = lang.modes[mi]!.name;
+    if (cm.fastIdentIdx >= 0) {
+      cm.fastIdentIdx = oldToNew.get(cm.fastIdentIdx)!;
+    }
 
     const chainMap = new Map<string, number>();
     cm.chains.forEach((ch, idx) => {
@@ -679,17 +682,20 @@ function rleEncode256(action: Uint8Array): number[] {
   return out;
 }
 
-/** Encodes a mode's 256-byte action table using RLE or delta against an earlier mode. */
+/** Encodes a mode's 256-byte action table using RLE or delta against an earlier/base mode. */
 export function encodeModeActionTable(
-  compiledModes: readonly CompiledModeIR[],
-  mi: number,
+  compiledModes: readonly (CompiledModeIR | undefined)[],
+  cm: CompiledModeIR,
+  searchLimit: number,
 ): number[] {
-  const action = compiledModes[mi]!.action;
+  const action = cm.action;
   const rle = rleEncode256(action);
   let bestDelta: number[] | null = null;
   let bestLen = rle.length;
-  for (let bi = 0; bi < mi; bi++) {
-    const baseAct = compiledModes[bi]!.action;
+  for (let bi = 0; bi < searchLimit && bi < 128; bi++) {
+    const base = compiledModes[bi];
+    if (!base) continue;
+    const baseAct = base.action;
     let diffCount = 0;
     for (let b = 0; b < 256; b++) {
       if (action[b] !== baseAct[b]) diffCount++;
@@ -704,4 +710,248 @@ export function encodeModeActionTable(
     }
   }
   return bestDelta ?? rle;
+}
+
+const slKey = (sl: SingleLitSlot) => `${sl.emit}:${sl.trans.join(".")}`;
+const chKey = (ch: readonly number[]) => ch.join(".");
+
+function encodeDeltaList<T>(
+  compiledModes: readonly (CompiledModeIR | undefined)[],
+  items: readonly T[],
+  searchLimit: number,
+  getBase: (m: CompiledModeIR) => readonly T[],
+  keyOf: (item: T) => string,
+  encodeItem: (item: T) => readonly number[],
+): number[] {
+  const raw: number[] = [items.length];
+  for (const item of items) raw.push(...encodeItem(item));
+  if (items.length === 0) return raw;
+
+  let best = raw;
+  for (let bi = 0; bi < searchLimit && bi < 64; bi++) {
+    const m = compiledModes[bi];
+    if (!m) continue;
+    const base = getBase(m);
+    if (base.length === 0) continue;
+    if (
+      base.length === items.length &&
+      base.every((b, idx) => keyOf(b) === keyOf(items[idx]!))
+    ) {
+      return [0x80 | bi];
+    }
+    const patches: number[] = [];
+    let nPatches = 0;
+    for (let j = 0; j < items.length; j++) {
+      if (j >= base.length || keyOf(items[j]!) !== keyOf(base[j]!)) {
+        nPatches++;
+        patches.push(j, ...encodeItem(items[j]!));
+      }
+    }
+    if (nPatches <= 255 && 3 + patches.length < best.length) {
+      best = [0xc0 | bi, items.length, nPatches, ...patches];
+    }
+  }
+  return best;
+}
+
+/** Encodes a mode's `singleLits` table via raw, exact inherit (`0x80|bi`), or delta (`0xc0|bi`). */
+export function encodeModeSingleLits(
+  compiledModes: readonly (CompiledModeIR | undefined)[],
+  cm: CompiledModeIR,
+  searchLimit: number,
+): number[] {
+  return encodeDeltaList(
+    compiledModes,
+    cm.singleLits,
+    searchLimit,
+    (m) => m.singleLits,
+    slKey,
+    (sl) => [sl.emit, ...sl.trans],
+  );
+}
+
+/** Encodes a mode's `chains` table via raw, exact inherit (`0x80|bi`), or delta (`0xc0|bi`). */
+export function encodeModeChains(
+  compiledModes: readonly (CompiledModeIR | undefined)[],
+  cm: CompiledModeIR,
+  searchLimit: number,
+): number[] {
+  return encodeDeltaList(
+    compiledModes,
+    cm.chains,
+    searchLimit,
+    (m) => m.chains,
+    chKey,
+    (ch) => [ch.length, ...ch],
+  );
+}
+
+function alignList<T>(
+  items: readonly T[],
+  base: readonly T[],
+  keyOf: (v: T) => string,
+  maxSlots: number,
+): { readonly aligned: T[]; readonly map: number[] } | null {
+  if (items.length === 0 || base.length === 0) return null;
+  const baseIndex = new Map<string, number>();
+  for (let i = 0; i < base.length; i++) {
+    const k = keyOf(base[i]!);
+    if (!baseIndex.has(k)) baseIndex.set(k, i);
+  }
+  const map = new Array<number>(items.length).fill(-1);
+  const used = new Set<number>();
+  let matched = 0;
+  for (let i = 0; i < items.length; i++) {
+    const slot = baseIndex.get(keyOf(items[i]!));
+    if (slot !== undefined && !used.has(slot)) {
+      map[i] = slot;
+      used.add(slot);
+      matched++;
+    }
+  }
+  if (matched === 0) return null;
+  // Place unmatched items into free slots inside base range first, then append.
+  let nextSlot = 0;
+  for (let i = 0; i < items.length; i++) {
+    if (map[i] !== -1) continue;
+    while (used.has(nextSlot)) nextSlot++;
+    map[i] = nextSlot;
+    used.add(nextSlot);
+    nextSlot++;
+  }
+  let maxIdx = 0;
+  for (const s of map) if (s > maxIdx) maxIdx = s;
+  const newLen = maxIdx + 1;
+  if (newLen > maxSlots) return null;
+  // Keep base entries in any unreferenced gap slots so they contribute 0 delta patches.
+  const aligned: T[] = new Array<T>(newLen);
+  for (let j = 0; j < newLen; j++) {
+    aligned[j] = j < base.length ? base[j]! : items[0]!;
+  }
+  for (let i = 0; i < items.length; i++) {
+    aligned[map[i]!] = items[i]!;
+  }
+  return { aligned, map };
+}
+
+/**
+ * Aligns each mode's `chains` and `singleLits` slot indices to the best earlier
+ * (or parent-language) mode when doing so shrinks the combined dispatch encoding.
+ */
+export function alignCompiledModes(
+  compiledModes: readonly (CompiledModeIR | undefined)[],
+  baseModes?: readonly CompiledModeIR[],
+): void {
+  const maxChains = Math.min(127, 256 - VMAct.ChainBase);
+  const maxSL = Math.min(127, MAX_EMIT_TRANS_SLOTS);
+  const live: (CompiledModeIR | undefined)[] = baseModes
+    ? baseModes.slice()
+    : compiledModes.slice();
+  const start = baseModes ? 0 : 1;
+
+  for (let mi = start; mi < compiledModes.length; mi++) {
+    const cm = compiledModes[mi];
+    if (!cm) continue;
+    const searchLimit = baseModes ? Math.max(mi, baseModes.length) : mi;
+    const origSL = cm.singleLits.slice();
+    const origCh = cm.chains.slice();
+    const origAct = cm.action.slice();
+    const origGE = cm.guardEntries.map(([b, c]): [number, number] => [b, c]);
+    const origLG = cm.litGuards.map((lg) => ({ ...lg }));
+
+    const baseCost =
+      encodeModeSingleLits(live, cm, searchLimit).length +
+      encodeModeChains(live, cm, searchLimit).length +
+      encodeModeActionTable(live, cm, searchLimit).length;
+
+    let bestCost = baseCost;
+    let bestExactParent = false;
+    let bestState: {
+      singleLits: typeof cm.singleLits;
+      chains: typeof cm.chains;
+      action: Uint8Array;
+      guardEntries: [number, number][];
+      litGuards: typeof cm.litGuards;
+    } | null = null;
+
+    for (let bi = 0; bi < searchLimit && bi < 64; bi++) {
+      const base = live[bi];
+      if (!base) continue;
+      const slAlign = alignList(origSL, base.singleLits, slKey, maxSL);
+      const chAlign = alignList(origCh, base.chains, chKey, maxChains);
+      if (!slAlign && !chAlign) continue;
+
+      const candSL = slAlign ? slAlign.aligned : origSL;
+      const candCh = chAlign ? chAlign.aligned : origCh;
+      const candAct = origAct.slice();
+      for (let b = 0; b < 256; b++) {
+        const v = candAct[b]!;
+        if (slAlign && v >= VMAct.EmitTransBase && v < VMAct.EmitTransBase + origSL.length) {
+          candAct[b] = VMAct.EmitTransBase + slAlign.map[v - VMAct.EmitTransBase]!;
+        } else if (chAlign && v >= VMAct.ChainBase && v < VMAct.ChainBase + origCh.length) {
+          candAct[b] = VMAct.ChainBase + chAlign.map[v - VMAct.ChainBase]!;
+        }
+      }
+      const candGE = origGE.map(([b, c]): [number, number] => [
+        b,
+        chAlign ? chAlign.map[c]! : c,
+      ]);
+      const candLG = origLG.map((lg) => ({
+        ...lg,
+        chainIdx: chAlign ? chAlign.map[lg.chainIdx]! : lg.chainIdx,
+      }));
+
+      cm.singleLits.length = 0;
+      cm.singleLits.push(...candSL);
+      cm.chains.length = 0;
+      cm.chains.push(...candCh);
+      cm.action.set(candAct);
+      const cost =
+        encodeModeSingleLits(live, cm, searchLimit).length +
+        encodeModeChains(live, cm, searchLimit).length +
+        encodeModeActionTable(live, cm, searchLimit).length;
+      // Prefer exact alignment with the same-index parent mode so it can be skipped (0 B).
+      const isExactParent =
+        baseModes !== undefined &&
+        bi === mi &&
+        candSL.length === base.singleLits.length &&
+        candSL.every((s, idx) => slKey(s) === slKey(base.singleLits[idx]!)) &&
+        candCh.length === base.chains.length &&
+        candCh.every((c, idx) => chKey(c) === chKey(base.chains[idx]!)) &&
+        candAct.every((v, b) => v === base.action[b]);
+
+      if (
+        (isExactParent && !bestExactParent) ||
+        (!bestExactParent && cost < bestCost)
+      ) {
+        bestCost = cost;
+        bestExactParent = isExactParent;
+        bestState = {
+          singleLits: candSL,
+          chains: candCh,
+          action: candAct,
+          guardEntries: candGE,
+          litGuards: candLG,
+        };
+      }
+    }
+
+    const chosen = bestState ?? {
+      singleLits: origSL,
+      chains: origCh,
+      action: origAct,
+      guardEntries: origGE,
+      litGuards: origLG,
+    };
+    cm.singleLits.length = 0;
+    cm.singleLits.push(...chosen.singleLits);
+    cm.chains.length = 0;
+    cm.chains.push(...chosen.chains);
+    cm.action.set(chosen.action);
+    cm.guardEntries.length = 0;
+    cm.guardEntries.push(...chosen.guardEntries);
+    cm.litGuards.length = 0;
+    cm.litGuards.push(...chosen.litGuards);
+    live[mi] = cm;
+  }
 }

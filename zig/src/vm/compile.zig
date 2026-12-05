@@ -69,34 +69,64 @@ pub fn compilePoolComptime(comptime spec: PoolSpec) CompiledPool {
     }
 }
 
+fn resolveTableGroups(comptime specs: []const fmt.WordTableSpec, comptime idx: usize) []const fmt.WordGroup {
+    const ts = specs[idx];
+    if (ts.base == 0) return ts.groups;
+    return resolveTableGroups(specs, @as(usize, ts.base - 1)) ++ ts.groups;
+}
+
+fn storeRule(comptime T: type, comptime ref: *fmt.RuleRef, comptime buf: []T, comptime n: *usize, comptime op: u8, comptime same_op: bool, comptime val: T) void {
+    if (same_op) {
+        buf[ref.sub] = val;
+    } else {
+        ref.* = .{ .op = op, .sub = @intCast(n.*) };
+        buf[n.*] = val;
+        n.* += 1;
+    }
+}
+
 fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
-    @setEvalBranchQuota(5_000_000);
+    @setEvalBranchQuota(20_000_000);
     comptime {
         const pool = spec.pool;
         var tables: [spec.tables.len]WordTable = undefined;
         var wt_blob: []const u8 = "";
         var wt_slots: []const WordSlot = &.{};
         for (spec.tables, 0..) |ts, i| {
-            const built = WordTable.buildComptime(ts.fold_case, ts.groups, wt_blob.len, wt_slots.len);
+            const groups = resolveTableGroups(spec.tables, i);
+            const built = WordTable.buildComptime(ts.fold_case, groups, wt_blob.len, wt_slots.len);
             tables[i] = built.table;
             if (built.blob.len > 0) wt_blob = wt_blob ++ built.blob;
             if (built.slots.len > 0) wt_slots = wt_slots ++ built.slots;
         }
         const final_tables = tables;
 
+        const p_code = spec.parent_code;
         const code = spec.code;
+        const has_parent = p_code.len > 0;
+        var pp: usize = 0;
         var p: usize = 0;
+        const parent_num_rules: usize = if (has_parent) p_code[0] else 0;
+        const parent_num_modes: usize = if (has_parent) p_code[1] else 0;
+        if (has_parent) pp = 2;
         const num_rules: usize = code[p];
         const num_modes: usize = code[p + 1];
         p += 2;
+        const n_rule_patches: usize = if (has_parent) blk: {
+            const n = code[p];
+            p += 1;
+            break :blk n;
+        } else 0;
+        const total_rule_steps: usize = if (has_parent) parent_num_rules + n_rule_patches else num_rules;
+        const buf_cap: usize = num_rules + n_rule_patches;
 
         var rule_refs: [num_rules]fmt.RuleRef = undefined;
-        var lits_buf: [num_rules]fmt.LitRule = undefined;
-        var words_buf: [num_rules]fmt.WordRule = undefined;
-        var nums_buf: [num_rules]fmt.NumRule = undefined;
-        var quoted_buf: [num_rules]fmt.QuotedRule = undefined;
-        var comments_buf: [num_rules]fmt.CommentRule = undefined;
-        var pats_buf: [num_rules]fmt.PatRule = undefined;
+        var lits_buf: [buf_cap]fmt.LitRule = undefined;
+        var words_buf: [buf_cap]fmt.WordRule = undefined;
+        var nums_buf: [buf_cap]fmt.NumRule = undefined;
+        var quoted_buf: [buf_cap]fmt.QuotedRule = undefined;
+        var comments_buf: [buf_cap]fmt.CommentRule = undefined;
+        var pats_buf: [buf_cap]fmt.PatRule = undefined;
         var n_lits: usize = 0;
         var n_words: usize = 0;
         var n_nums: usize = 0;
@@ -107,18 +137,28 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
         var str_idx_pool: []const u8 = &.{};
         var word_trans_pool: []const fmt.VMWordTrans = &.{};
 
-        for (0..num_rules) |i| {
-            var op = code[p];
-            p += 1;
-            var src_code: []const u8 = code;
-            var sp: usize = p;
+        for (0..total_rule_steps) |step| {
+            const use_parent = has_parent and step < parent_num_rules;
+            const r_code = if (use_parent) p_code else code;
+            const rp = if (use_parent) &pp else &p;
+            const i: usize = if (has_parent and !use_parent) blk: {
+                const idx: usize = code[p];
+                p += 1;
+                break :blk idx;
+            } else step;
+            const overwrite = has_parent and !use_parent and i < parent_num_rules;
+
+            var op = r_code[rp.*];
+            rp.* += 1;
+            var src_code: []const u8 = r_code;
+            var sp: usize = rp.*;
             var trans: VMTrans = .{};
             var has_trans_override = false;
             if (op == fmt.op_shared_ref or op == fmt.op_shared_ref_trans) {
-                sp = @as(usize, code[p]) | (@as(usize, code[p + 1]) << 8);
-                p += 2;
+                sp = @as(usize, r_code[rp.*]) | (@as(usize, r_code[rp.* + 1]) << 8);
+                rp.* += 2;
                 if (op == fmt.op_shared_ref_trans) {
-                    trans = readTrans(code, &p);
+                    trans = readTrans(r_code, rp);
                 }
                 has_trans_override = true;
                 src_code = pool.rule_code;
@@ -136,6 +176,7 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                 trans = readTrans(src_code, &sp);
             }
 
+            const same_op = overwrite and rule_refs[i].op == op;
             switch (op) {
                 fmt.op_lit => {
                     const emit: TokenKind = @fromBackingInt(@intCast(src_code[sp]));
@@ -150,8 +191,7 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                         next_mask = src_code[sp];
                         sp += 1;
                     }
-                    rule_refs[i] = .{ .op = fmt.op_lit, .sub = @intCast(n_lits) };
-                    lits_buf[n_lits] = .{
+                    storeRule(fmt.LitRule, &rule_refs[i], &lits_buf, &n_lits, fmt.op_lit, same_op, .{
                         .hdr = hdr,
                         .prev_mask = prev_mask,
                         .emit = emit,
@@ -159,8 +199,7 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                         .next_mask = next_mask,
                         .trans = trans,
                         .lits = .{ .off = lits_off, .len = @intCast(cnt) },
-                    };
-                    n_lits += 1;
+                    });
                 },
                 fmt.op_word => {
                     var r: fmt.WordRule = .{
@@ -173,7 +212,9 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                     const t_idx = src_code[sp + 2];
                     if (t_idx != fmt.no_table) {
                         r.table_idx = t_idx;
-                        r.word_trans_fold = spec.tables[t_idx].fold_case;
+                        if (t_idx < spec.tables.len) {
+                            r.word_trans_fold = spec.tables[t_idx].fold_case;
+                        }
                     }
                     sp += 3;
                     if ((r.flags & fmt.wf_has_fallback) != 0) {
@@ -224,9 +265,7 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                             .pat_off = pat_off,
                         };
                     }
-                    rule_refs[i] = .{ .op = fmt.op_word, .sub = @intCast(n_words) };
-                    words_buf[n_words] = r;
-                    n_words += 1;
+                    storeRule(fmt.WordRule, &rule_refs[i], &words_buf, &n_words, fmt.op_word, same_op, r);
                 },
                 fmt.op_number => {
                     var r: fmt.NumRule = .{
@@ -241,9 +280,7 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                         r.suffix_pat = @as(u16, src_code[sp + 1]) | (@as(u16, src_code[sp + 2]) << 8);
                         sp += 3;
                     }
-                    rule_refs[i] = .{ .op = fmt.op_number, .sub = @intCast(n_nums) };
-                    nums_buf[n_nums] = r;
-                    n_nums += 1;
+                    storeRule(fmt.NumRule, &rule_refs[i], &nums_buf, &n_nums, fmt.op_number, same_op, r);
                 },
                 fmt.op_quoted => {
                     const q_byte = src_code[sp];
@@ -260,8 +297,7 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                         esc_flags = src_code[sp];
                         sp += 1;
                     }
-                    rule_refs[i] = .{ .op = fmt.op_quoted, .sub = @intCast(n_quoted) };
-                    quoted_buf[n_quoted] = .{
+                    storeRule(fmt.QuotedRule, &rule_refs[i], &quoted_buf, &n_quoted, fmt.op_quoted, same_op, .{
                         .hdr = hdr,
                         .prev_mask = prev_mask,
                         .quote_byte = q_byte,
@@ -271,8 +307,7 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                         .stop_mask = quoted.quoteStopMask(q_byte, (flags & fmt.qf_multiline) != 0),
                         .trans = trans,
                         .prefix_idx = prefix_idx,
-                    };
-                    n_quoted += 1;
+                    });
                 },
                 fmt.op_comment => {
                     var r: fmt.CommentRule = .{
@@ -294,26 +329,22 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                         sp += cnt;
                         r.lits = .{ .off = lits_off, .len = @intCast(cnt) };
                     }
-                    rule_refs[i] = .{ .op = fmt.op_comment, .sub = @intCast(n_comments) };
-                    comments_buf[n_comments] = r;
-                    n_comments += 1;
+                    storeRule(fmt.CommentRule, &rule_refs[i], &comments_buf, &n_comments, fmt.op_comment, same_op, r);
                 },
                 fmt.op_pat => {
                     const pat_off = @as(u16, src_code[sp]) | (@as(u16, src_code[sp + 1]) << 8);
                     sp += 2;
-                    rule_refs[i] = .{ .op = fmt.op_pat, .sub = @intCast(n_pats) };
-                    pats_buf[n_pats] = .{
+                    storeRule(fmt.PatRule, &rule_refs[i], &pats_buf, &n_pats, fmt.op_pat, same_op, .{
                         .hdr = hdr,
                         .prev_mask = prev_mask,
                         .trans = trans,
                         .pat_off = pat_off,
-                    };
-                    n_pats += 1;
+                    });
                 },
                 else => {},
             }
             if (!has_trans_override) {
-                p = sp;
+                rp.* = sp;
             }
         }
         const final_rule_refs = rule_refs;
@@ -324,51 +355,69 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
         const final_comments: [n_comments]fmt.CommentRule = comments_buf[0..n_comments].*;
         const final_pats: [n_pats]fmt.PatRule = pats_buf[0..n_pats].*;
 
+        const n_mode_patches: usize = if (has_parent) blk: {
+            const n = code[p];
+            p += 1;
+            break :blk n;
+        } else 0;
+        const total_mode_steps: usize = if (has_parent) parent_num_modes + n_mode_patches else num_modes;
+
         var fast_single_pool: []const fmt.FastSingleLit = &.{};
         var lit_guard_pool: []const fmt.FastLitGuard = &.{};
         var chain_spans: []const Span = &.{};
         var chain_data: []const u8 = &.{};
         var guard_chain_pool: []const u8 = &.{};
 
+        var sl_lens: [num_modes]usize = @splat(0);
+        var ch_lens: [num_modes]usize = @splat(0);
         var modes: [num_modes]CompiledMode = undefined;
-        for (0..num_modes) |mi| {
-            var m: CompiledMode = .{};
-            const mflags = code[p];
-            p += 1;
-            if ((mflags & fmt.mf_has_default_kind) != 0) {
-                m.default_kind = @fromBackingInt(@intCast(code[p]));
+        for (0..total_mode_steps) |step| {
+            const use_parent = has_parent and step < parent_num_modes;
+            const m_code = if (use_parent) p_code else code;
+            const mp = if (use_parent) &pp else &p;
+            const mi: usize = if (has_parent and !use_parent) blk: {
+                const idx: usize = code[p];
                 p += 1;
+                break :blk idx;
+            } else step;
+
+            var m: CompiledMode = .{};
+            const mflags = m_code[mp.*];
+            mp.* += 1;
+            if ((mflags & fmt.mf_has_default_kind) != 0) {
+                m.default_kind = @fromBackingInt(@intCast(m_code[mp.*]));
+                mp.* += 1;
             }
             if ((mflags & fmt.mf_has_newline_trans) != 0) {
-                m.newline_tr = readTrans(code, &p);
+                m.newline_tr = readTrans(m_code, mp);
             }
             if ((mflags & fmt.mf_has_default_trans) != 0) {
-                m.default_tr = readTrans(code, &p);
+                m.default_tr = readTrans(m_code, mp);
             }
             if ((mflags & fmt.mf_has_fast_ident) != 0) {
-                m.fast_ident_idx = final_rule_refs[code[p]].sub;
-                p += 1;
+                m.fast_ident_idx = final_rule_refs[m_code[mp.*]].sub;
+                mp.* += 1;
             }
             if ((mflags & (fmt.mf_has_ident_guard | fmt.mf_has_lit_guard)) != 0) {
                 var inherited_gc = false;
                 var gc: [256]u8 = @splat(0);
                 if ((mflags & fmt.mf_has_ident_guard) != 0) {
-                    m.ident_guard_mask = code[p];
-                    const cnt = code[p + 1];
-                    p += 2;
+                    m.ident_guard_mask = m_code[mp.*];
+                    const cnt = m_code[mp.* + 1];
+                    mp.* += 2;
                     if ((cnt & 0x80) != 0) {
                         m.guard_chain_off = modes[cnt & 0x7f].guard_chain_off;
                         inherited_gc = true;
                     } else {
                         for (0..cnt) |_| {
-                            gc[code[p]] = code[p + 1];
-                            p += 2;
+                            gc[m_code[mp.*]] = m_code[mp.* + 1];
+                            mp.* += 2;
                         }
                     }
                 }
                 if ((mflags & fmt.mf_has_lit_guard) != 0) {
-                    const cnt = code[p];
-                    p += 1;
+                    const cnt = m_code[mp.*];
+                    mp.* += 1;
                     if ((cnt & 0x80) != 0) {
                         const base = modes[cnt & 0x7f];
                         m.guard_chain_off = base.guard_chain_off;
@@ -378,17 +427,17 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                         m.lit_guards_off = @intCast(lit_guard_pool.len);
                         var lgs: [cnt]fmt.FastLitGuard = undefined;
                         for (0..cnt) |j| {
-                            const b = code[p];
-                            const mask_idx = code[p + 1];
-                            const chain_idx = code[p + 2];
-                            const emit: TokenKind = @fromBackingInt(@intCast(code[p + 3]));
-                            p += 4;
+                            const b = m_code[mp.*];
+                            const mask_idx = m_code[mp.* + 1];
+                            const chain_idx = m_code[mp.* + 2];
+                            const emit: TokenKind = @fromBackingInt(@intCast(m_code[mp.* + 3]));
+                            mp.* += 4;
                             gc[b] = @intCast(j);
                             lgs[j] = .{
                                 .mask_idx = mask_idx,
                                 .chain_idx = chain_idx,
                                 .emit = emit,
-                                .trans = readTrans(code, &p),
+                                .trans = readTrans(m_code, mp),
                             };
                         }
                         const final_lgs = lgs;
@@ -402,81 +451,134 @@ fn compileVMComptime(comptime spec: VMSpec) CompiledVM {
                 }
             }
             if ((mflags & fmt.mf_has_fast_quoted) != 0) {
-                const cnt: usize = code[p];
-                p += 1;
+                const cnt: usize = m_code[mp.*];
+                mp.* += 1;
                 for (0..cnt) |j| {
-                    m.fast_quoted_idx[j] = final_rule_refs[code[p]].sub;
-                    p += 1;
+                    m.fast_quoted_idx[j] = final_rule_refs[m_code[mp.*]].sub;
+                    mp.* += 1;
                 }
             }
             if ((mflags & fmt.mf_has_fast_num) != 0) {
-                const nflags = code[p];
-                p += 1;
+                const nflags = m_code[mp.*];
+                mp.* += 1;
                 if ((nflags & 1) != 0) {
-                    m.num_trans = readTrans(code, &p);
+                    m.num_trans = readTrans(m_code, mp);
                 }
                 if ((nflags & 2) != 0) {
-                    m.num_suffix_mask = code[p];
-                    m.num_suffix_pat = @as(u16, code[p + 1]) | (@as(u16, code[p + 2]) << 8);
-                    p += 3;
+                    m.num_suffix_mask = m_code[mp.*];
+                    m.num_suffix_pat = @as(u16, m_code[mp.* + 1]) | (@as(u16, m_code[mp.* + 2]) << 8);
+                    mp.* += 3;
                 }
             }
 
-            const sl_byte = code[p];
-            p += 1;
-            if ((sl_byte & 0x80) != 0) {
-                m.fast_single_off = modes[sl_byte & 0x7f].fast_single_off;
+            const sl_byte = m_code[mp.*];
+            mp.* += 1;
+            if ((sl_byte & 0xc0) == 0xc0) {
+                const base_idx: usize = sl_byte & 0x3f;
+                const new_len: usize = m_code[mp.*];
+                const n_patches: usize = m_code[mp.* + 1];
+                mp.* += 2;
+                const base_off: usize = modes[base_idx].fast_single_off;
+                const copy_len = @min(sl_lens[base_idx], new_len);
+                m.fast_single_off = @intCast(fast_single_pool.len);
+                var sls: [new_len]fmt.FastSingleLit = undefined;
+                for (0..copy_len) |j| sls[j] = fast_single_pool[base_off + j];
+                for (copy_len..new_len) |j| sls[j] = .{ .emit = .plain, .trans = .{} };
+                for (0..n_patches) |_| {
+                    const idx: usize = m_code[mp.*];
+                    const emit: TokenKind = @fromBackingInt(@intCast(m_code[mp.* + 1]));
+                    mp.* += 2;
+                    sls[idx] = .{ .emit = emit, .trans = readTrans(m_code, mp) };
+                }
+                const final_sls = sls;
+                fast_single_pool = fast_single_pool ++ &final_sls;
+                sl_lens[mi] = new_len;
+            } else if ((sl_byte & 0x80) != 0) {
+                const base_idx: usize = sl_byte & 0x3f;
+                m.fast_single_off = modes[base_idx].fast_single_off;
+                sl_lens[mi] = sl_lens[base_idx];
             } else if (sl_byte > 0) {
                 const sl_cnt: usize = sl_byte;
                 m.fast_single_off = @intCast(fast_single_pool.len);
                 var sls: [sl_cnt]fmt.FastSingleLit = undefined;
                 for (0..sl_cnt) |j| {
-                    const emit: TokenKind = @fromBackingInt(@intCast(code[p]));
-                    p += 1;
+                    const emit: TokenKind = @fromBackingInt(@intCast(m_code[mp.*]));
+                    mp.* += 1;
                     sls[j] = .{
                         .emit = emit,
-                        .trans = readTrans(code, &p),
+                        .trans = readTrans(m_code, mp),
                     };
                 }
                 const final_sls = sls;
                 fast_single_pool = fast_single_pool ++ &final_sls;
+                sl_lens[mi] = sl_cnt;
+            } else {
+                sl_lens[mi] = 0;
             }
 
-            const ch_byte = code[p];
-            p += 1;
-            if ((ch_byte & 0x80) != 0) {
-                m.chains_off = modes[ch_byte & 0x7f].chains_off;
+            const ch_byte = m_code[mp.*];
+            mp.* += 1;
+            if ((ch_byte & 0xc0) == 0xc0) {
+                const base_idx: usize = ch_byte & 0x3f;
+                const new_len: usize = m_code[mp.*];
+                const n_patches: usize = m_code[mp.* + 1];
+                mp.* += 2;
+                const base_off: usize = modes[base_idx].chains_off;
+                const copy_len = @min(ch_lens[base_idx], new_len);
+                m.chains_off = @intCast(chain_spans.len);
+                var spans: [new_len]Span = undefined;
+                for (0..copy_len) |j| spans[j] = chain_spans[base_off + j];
+                for (copy_len..new_len) |j| spans[j] = .{ .off = 0, .len = 0 };
+                for (0..n_patches) |_| {
+                    const idx: usize = m_code[mp.*];
+                    const clen: usize = m_code[mp.* + 1];
+                    mp.* += 2;
+                    const d_off: u16 = @intCast(chain_data.len);
+                    chain_data = chain_data ++ m_code[mp.* .. mp.* + clen];
+                    mp.* += clen;
+                    spans[idx] = .{ .off = d_off, .len = @intCast(clen) };
+                }
+                const final_spans = spans;
+                chain_spans = chain_spans ++ &final_spans;
+                ch_lens[mi] = new_len;
+            } else if ((ch_byte & 0x80) != 0) {
+                const base_idx: usize = ch_byte & 0x3f;
+                m.chains_off = modes[base_idx].chains_off;
+                ch_lens[mi] = ch_lens[base_idx];
             } else if (ch_byte > 0) {
                 const chain_cnt: usize = ch_byte;
                 m.chains_off = @intCast(chain_spans.len);
                 var spans: [chain_cnt]Span = undefined;
                 for (0..chain_cnt) |j| {
-                    const clen: usize = code[p];
-                    p += 1;
+                    const clen: usize = m_code[mp.*];
+                    mp.* += 1;
                     const d_off: u16 = @intCast(chain_data.len);
-                    chain_data = chain_data ++ code[p .. p + clen];
-                    p += clen;
+                    chain_data = chain_data ++ m_code[mp.* .. mp.* + clen];
+                    mp.* += clen;
                     spans[j] = .{ .off = d_off, .len = @intCast(clen) };
                 }
                 const final_spans = spans;
                 chain_spans = chain_spans ++ &final_spans;
+                ch_lens[mi] = chain_cnt;
+            } else {
+                ch_lens[mi] = 0;
             }
 
-            if (code[p] == 0) {
-                const base_idx: usize = code[p + 1];
-                const n_patches: usize = code[p + 2];
-                p += 3;
+            if (m_code[mp.*] == 0) {
+                const base_idx: usize = m_code[mp.* + 1];
+                const n_patches: usize = m_code[mp.* + 2];
+                mp.* += 3;
                 m.action = modes[base_idx].action;
                 for (0..n_patches) |_| {
-                    m.action[code[p]] = code[p + 1];
-                    p += 2;
+                    m.action[m_code[mp.*]] = m_code[mp.* + 1];
+                    mp.* += 2;
                 }
             } else {
                 var b: usize = 0;
                 while (b < 256) {
-                    const cnt: usize = code[p];
-                    const val = code[p + 1];
-                    p += 2;
+                    const cnt: usize = m_code[mp.*];
+                    const val = m_code[mp.* + 1];
+                    mp.* += 2;
                     for (0..cnt) |_| {
                         m.action[b] = val;
                         b += 1;

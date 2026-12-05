@@ -224,7 +224,7 @@ function renderGoGrammars(bundle: EncodedBundle): string {
 
   for (const enc of encodedLangs) {
     if (enc.baseLang) continue;
-    const { spec, poolId, code } = enc;
+    const { spec, tables, poolId, parentLang, code } = enc;
     const id = `spec${pascalCase(spec.name)}`;
     lines.push("", `var ${id} = vm.Spec{`);
     const pre: Array<readonly [string, string]> = [
@@ -238,21 +238,25 @@ function renderGoGrammars(bundle: EncodedBundle): string {
     }
     pre.push(["Pool", `&pool${pascalCase(poolId)},`]);
     const post: Array<readonly [string, string]> = [
+      ...(parentLang
+        ? [["ParentCode", `spec${pascalCase(parentLang)}.Code,`] as const]
+        : []),
       ["Code", `[]byte{${code.join(", ")}},`],
     ];
 
-    if (spec.tables.length) {
+    if (tables.length) {
       pushAligned(pre);
       lines.push("	Tables: []vm.WordTableSpec{");
-      for (const tbl of spec.tables) {
+      for (const tbl of tables) {
         const fold = tbl.foldCase ? "FoldCase: true, " : "";
+        const base = tbl.base > 0 ? `Base: ${tbl.base}, ` : "";
         const grp = tbl.groups
           .map(
             ([k, w]) =>
               `{Kind: ${TOKEN_KIND_ID[k]}, Words: ${JSON.stringify(w)}}`,
           )
           .join(", ");
-        lines.push(`		{${fold}Groups: []vm.WordGroupSpec{${grp}}},`);
+        lines.push(`		{${fold}${base}Groups: []vm.WordGroupSpec{${grp}}},`);
       }
       lines.push("	},");
       pushAligned(post);

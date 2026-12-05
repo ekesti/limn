@@ -1,7 +1,7 @@
 import { TOKEN_KEYS, type ThemeSpec } from "../../../themes/index.ts";
-import type { EncodedBundle } from "../bytecode/encode.ts";
+import type { CompressedWordTable, EncodedBundle } from "../bytecode/encode.ts";
 import type { DetectData } from "../detect.ts";
-import { type LangMeta, TOKEN_KIND_ID, type WordTableDef } from "../ir.ts";
+import { type LangMeta, TOKEN_KIND_ID } from "../ir.ts";
 import {
   camelCase,
   type CompileInput,
@@ -92,10 +92,13 @@ function renderTSThemes(themes: readonly ThemeSpec[]): string {
   return lines.join("\n") + "\n";
 }
 
-function encodeWordTable(tbl: WordTableDef): string {
+function encodeWordTable(tbl: CompressedWordTable): string {
   const body = tbl.groups
     .map(([k, w]) => `${TOKEN_KIND_ID[k]} ${w}`)
     .join("\n");
+  if (tbl.base > 0) {
+    return body ? `@${tbl.base - 1}\n${body}` : `@${tbl.base - 1}`;
+  }
   return tbl.foldCase ? `!${body}` : body;
 }
 
@@ -139,6 +142,27 @@ function renderTSGrammars(bundle: EncodedBundle): string {
   if (maskDecls.length) lines.push("", ...maskDecls);
   if (strDecls.length) lines.push("", ...strDecls);
 
+  // Share repeated word-table strings across languages as pure module constants (tree-shakeable).
+  const tblCounts = new Map<string, number>();
+  for (const enc of encodedLangs) {
+    if (enc.baseLang) continue;
+    for (const t of enc.tables) {
+      const s = encodeWordTable(t);
+      tblCounts.set(s, (tblCounts.get(s) ?? 0) + 1);
+    }
+  }
+  const tblIds = new Map<string, string>();
+  const tblDecls: string[] = [];
+  for (const [s, cnt] of tblCounts) {
+    const lit = JSON.stringify(s);
+    if (cnt >= 2 && lit.length * (cnt - 1) > 14 + cnt * 3) {
+      const id = `T${tblDecls.length}`;
+      tblIds.set(s, id);
+      tblDecls.push(`const ${id} = ${lit};`);
+    }
+  }
+  if (tblDecls.length) lines.push("", ...tblDecls);
+
   for (const pool of pools) {
     const id = `pool${pascalCase(pool.id)}`;
     const args = [
@@ -170,7 +194,7 @@ function renderTSGrammars(bundle: EncodedBundle): string {
   >();
 
   for (const enc of encodedLangs) {
-    const { spec, poolId, baseLang, startMode, embeds, code } = enc;
+    const { spec, tables, poolId, baseLang, parentLang, startMode, embeds, code } = enc;
     const fnName = camelCase(spec.name);
     const vis = spec.internal ? "const" : "export const";
     if (baseLang) {
@@ -193,19 +217,27 @@ function renderTSGrammars(bundle: EncodedBundle): string {
 
     const poolVar = `pool${pascalCase(poolId)}`;
     const codeLit = JSON.stringify(Buffer.from(code).toString("base64"));
+    const tblExpr = (t: CompressedWordTable): string => {
+      const s = encodeWordTable(t);
+      return tblIds.get(s) ?? JSON.stringify(s);
+    };
     const tablesLit =
-      spec.tables.length === 0
+      tables.length === 0
         ? undefined
-        : spec.tables.length === 1
-          ? JSON.stringify(encodeWordTable(spec.tables[0]!))
-          : `[${spec.tables.map((t) => JSON.stringify(encodeWordTable(t))).join(",")}]`;
+        : tables.length === 1
+          ? tblExpr(tables[0]!)
+          : `[${tables.map(tblExpr).join(",")}]`;
     const aliasesLit = spec.aliases?.length
       ? JSON.stringify(spec.aliases.join(" "))
       : undefined;
     const embedsLit = embeds.length
       ? `() => [${embeds.map((n) => camelCase(n)).join(",")}]`
       : undefined;
+    const parentCodeVar = parentLang ? baseInfo.get(parentLang)!.codeVar : undefined;
 
+    let codeArg = codeLit;
+    let tablesArg = tablesLit;
+    let embedsArg = embedsLit;
     if (referencedBases.has(spec.name)) {
       const codeVar = `${fnName}Code`;
       const tablesVar = tablesLit !== undefined ? `${fnName}Tables` : undefined;
@@ -214,32 +246,25 @@ function renderTSGrammars(bundle: EncodedBundle): string {
       lines.push("", `const ${codeVar} = ${codeLit};`);
       if (tablesVar) lines.push(`const ${tablesVar} = ${tablesLit};`);
       if (embedsVar) lines.push(`const ${embedsVar} = ${embedsLit};`);
-      const callArgs = [JSON.stringify(spec.name), poolVar, codeVar];
-      if (embedsVar) {
-        callArgs.push(tablesVar ?? "undefined", aliasesLit ?? "undefined", embedsVar);
-      } else if (aliasesLit !== undefined) {
-        callArgs.push(tablesVar ?? "undefined", aliasesLit);
-      } else if (tablesVar) {
-        callArgs.push(tablesVar);
-      }
-      lines.push(
-        ...(spec.internal ? [] : [`/** Returns the ${spec.name} grammar. */`]),
-        `${vis} ${fnName}: () => Grammar = /*@__PURE__*/ G(${callArgs.join(",")});`,
-      );
-      continue;
+      codeArg = codeVar;
+      tablesArg = tablesVar;
+      embedsArg = embedsVar;
     }
 
-    const args: string[] = [JSON.stringify(spec.name), poolVar, codeLit];
-    if (embedsLit !== undefined) {
-      args.push(tablesLit ?? "undefined", aliasesLit ?? "undefined", embedsLit);
-    } else if (aliasesLit !== undefined) {
-      args.push(tablesLit ?? "undefined", aliasesLit);
-    } else if (tablesLit !== undefined) {
-      args.push(tablesLit);
-    }
+    const args = [
+      JSON.stringify(spec.name),
+      poolVar,
+      codeArg,
+      tablesArg,
+      aliasesLit,
+      embedsArg,
+      parentCodeVar !== undefined ? "0" : undefined,
+      parentCodeVar,
+    ];
+    while (args.length > 3 && args[args.length - 1] === undefined) args.pop();
     lines.push(
       ...(spec.internal ? [] : [`/** Returns the ${spec.name} grammar. */`]),
-      `${vis} ${fnName}: () => Grammar = /*@__PURE__*/ G(${args.join(",")});`,
+      `${vis} ${fnName}: () => Grammar = /*@__PURE__*/ G(${args.map((a) => a ?? "undefined").join(",")});`,
     );
   }
 

@@ -29,6 +29,7 @@ type WordGroupSpec struct {
 // WordTableSpec defines a compiled WordTable for a language grammar.
 type WordTableSpec struct {
 	FoldCase bool
+	Base     uint8
 	Groups   []WordGroupSpec
 }
 
@@ -55,13 +56,14 @@ func (p *Pool) compiledMasks() []bitMask {
 
 // Spec holds precompiled bytecode and pools for a VM-driven language grammar.
 type Spec struct {
-	Name      string
-	Aliases   []string
-	StartMode uint8
-	Pool      *Pool
-	Tables    []WordTableSpec
-	Embeds    []func() *limn.Grammar
-	Code      []byte
+	Name       string
+	Aliases    []string
+	StartMode  uint8
+	Pool       *Pool
+	Tables     []WordTableSpec
+	Embeds     []func() *limn.Grammar
+	ParentCode []byte
+	Code       []byte
 }
 
 const (

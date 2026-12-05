@@ -34,18 +34,25 @@ export interface PoolBuilder {
     embedIdx: (name: string) => number,
     resolveModeIdx: (name: string) => number,
   ): number;
+  clone(): PoolBuilder;
 }
 
 export function createPoolBuilder(
   id: string,
   featureGroups: readonly LangGroup[],
+  seed?: {
+    readonly strings: readonly string[];
+    readonly masks: readonly RangeMask[];
+    readonly patCode: readonly number[];
+    readonly patMap: ReadonlyMap<string, number>;
+  },
 ): PoolBuilder {
-  const strings: string[] = [];
-  const strMap = new Map<string, number>();
-  const masks: RangeMask[] = [];
-  const maskMap = new Map<string, number>();
-  const patCode: number[] = [];
-  const patMap = new Map<string, number>();
+  const strings: string[] = seed ? [...seed.strings] : [];
+  const strMap = new Map<string, number>(strings.map((s, i) => [s, i]));
+  const masks: RangeMask[] = seed ? [...seed.masks] : [];
+  const maskMap = new Map<RangeMask, number>(masks.map((m, i) => [m, i]));
+  const patCode: number[] = seed ? [...seed.patCode] : [];
+  const patMap = new Map<string, number>(seed?.patMap);
   const ruleCode: number[] = [];
 
   const strIdx = (s: string): number => {
@@ -107,6 +114,13 @@ export function createPoolBuilder(
     strIdx,
     maskIdx,
     patOff,
+    clone: () =>
+      createPoolBuilder(id, featureGroups, {
+        strings,
+        masks,
+        patCode,
+        patMap,
+      }),
   };
 }
 

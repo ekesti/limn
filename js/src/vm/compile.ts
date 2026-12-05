@@ -109,9 +109,7 @@ export function oncePool(
   };
 }
 
-function parseWordTable(raw: string): { readonly table: WordTable; readonly foldCase: boolean } {
-  const foldCase = raw.charCodeAt(0) === 33;
-  const body = foldCase ? raw.slice(1) : raw;
+function parseWordTableBody(body: string, foldCase: boolean): WordTable {
   const parts = body.split("\n");
   const groups: Array<{ kind: TokenKind; words: string }> = [];
   for (let i = 0; i < parts.length; i++) {
@@ -121,7 +119,7 @@ function parseWordTable(raw: string): { readonly table: WordTable; readonly fold
       groups.push({ kind: Number(line.slice(0, sp)) as TokenKind, words: line.slice(sp + 1) });
     }
   }
-  return { table: new WordTable(foldCase, ...groups), foldCase };
+  return new WordTable(foldCase, ...groups);
 }
 
 function compileVM(
@@ -130,26 +128,49 @@ function compileVM(
   rawTables?: string | readonly string[],
   embedsFn?: () => ReadonlyArray<() => Grammar>,
   startMode = 0,
+  parentCodeStr?: string,
 ): CompiledVM {
   const tableList =
     rawTables === undefined ? [] : typeof rawTables === "string" ? [rawTables] : rawTables;
   const tables: WordTable[] = new Array(tableList.length);
   const tableFolds: boolean[] = new Array(tableList.length);
+  const rawBodies: Array<string | undefined> = new Array(tableList.length);
+  const resolveRaw = (idx: number): string => {
+    const cached = rawBodies[idx];
+    if (cached !== undefined) return cached;
+    const raw = tableList[idx]!;
+    if (raw.charCodeAt(0) === 64) {
+      const nl = raw.indexOf("\n");
+      const baseIdx = Number(nl < 0 ? raw.slice(1) : raw.slice(1, nl));
+      const baseBody = resolveRaw(baseIdx);
+      tableFolds[idx] = tableFolds[baseIdx]!;
+      const extra = nl < 0 ? "" : raw.slice(nl + 1);
+      rawBodies[idx] = extra ? `${baseBody}\n${extra}` : baseBody;
+    } else {
+      tableFolds[idx] = raw.charCodeAt(0) === 33;
+      rawBodies[idx] = tableFolds[idx] ? raw.slice(1) : raw;
+    }
+    return rawBodies[idx]!;
+  };
   for (let i = 0; i < tableList.length; i++) {
-    const parsed = parseWordTable(tableList[i]!);
-    tables[i] = parsed.table;
-    tableFolds[i] = parsed.foldCase;
+    tables[i] = parseWordTableBody(resolveRaw(i), tableFolds[i]!);
   }
   const pool = poolFn();
   const strings = pool.strings;
   const stringsLower = pool.stringsLower;
   const masks = pool.masks;
   const patCode = pool.patCode;
+  const hasParent = parentCodeStr !== undefined && parentCodeStr.length > 0;
+  const pRd: Reader | undefined = hasParent
+    ? { code: decodeBase64(parentCodeStr), p: 0 }
+    : undefined;
   const rd: Reader = {
     code: decodeBase64(codeStr),
     p: 0,
   };
 
+  const parentNumRules = pRd ? pRd.code[pRd.p++]! : 0;
+  const parentNumModes = pRd ? pRd.code[pRd.p++]! : 0;
   const numRules = rd.code[rd.p++]!;
   const numModes = rd.code[rd.p++]!;
 
@@ -161,14 +182,15 @@ function compileVM(
   const quotedRules: QuotedRule[] = [];
   const commentRules: CommentRule[] = [];
   const patRules: PatRule[] = [];
-  for (let i = 0; i < numRules; i++) {
-    let op = rd.code[rd.p++]!;
-    let srcRd = rd;
+
+  const decodeRule = (rRd: Reader, i: number, overwrite: boolean): void => {
+    let op = rRd.code[rRd.p++]!;
+    let srcRd = rRd;
     let trans = STAY_TRANS;
     let hasTransOverride = false;
     if (op === OP_SHARED_REF || op === OP_SHARED_REF_TRANS) {
-      const off = rd.code[rd.p++]! | (rd.code[rd.p++]! << 8);
-      if (op === OP_SHARED_REF_TRANS) trans = readTrans(rd);
+      const off = rRd.code[rRd.p++]! | (rRd.code[rRd.p++]! << 8);
+      if (op === OP_SHARED_REF_TRANS) trans = readTrans(rRd);
       hasTransOverride = true;
       srcRd = { code: pool.ruleCode, p: off };
       op = srcRd.code[srcRd.p++]!;
@@ -177,7 +199,15 @@ function compileVM(
     const prevMask = hdr & HDR_PREV_MASK ? masks[srcRd.code[srcRd.p++]!]! : EMPTY_MASK;
     if (!hasTransOverride && hdr & HDR_TRANS) trans = readTrans(srcRd);
 
+    const sameOp = overwrite && ruleOps[i] === op;
     ruleOps[i] = op;
+    const store = <T>(arr: T[], r: T): void => {
+      if (sameOp) arr[ruleSubs[i]!] = r;
+      else {
+        ruleSubs[i] = arr.length;
+        arr.push(r);
+      }
+    };
     switch (op) {
       case OP_LIT: {
         const emit = srcRd.code[srcRd.p++]! as TokenKind;
@@ -191,8 +221,7 @@ function compileVM(
           litsLower[j] = stringsLower[sIdx]!;
         }
         const nextMask = flags & LF_HAS_NEXT_MASK ? masks[srcRd.code[srcRd.p++]!]! : EMPTY_MASK;
-        ruleSubs[i] = litRules.length;
-        litRules.push({ hdr, prevMask, trans, emit, flags, lits, litsLower, nextMask });
+        store(litRules, { hdr, prevMask, trans, emit, flags, lits, litsLower, nextMask });
         break;
       }
       case OP_WORD: {
@@ -200,7 +229,7 @@ function compileVM(
         const contMask = masks[srcRd.code[srcRd.p++]!]!;
         const tIdx = srcRd.code[srcRd.p++]!;
         const tableIdx = tIdx === 0xff ? -1 : tIdx;
-        const wordTransFold = tableIdx >= 0 && !!tableFolds[tableIdx];
+        const wordTransFold = tableIdx >= 0 && tableIdx < tableFolds.length && !!tableFolds[tableIdx];
         const fallbackKind: TokenKind =
           flags & WF_HAS_FALLBACK ? (srcRd.code[srcRd.p++]! as TokenKind) : TokenKind.Plain;
         let wtFirstMask: Uint8Array = EMPTY_MASK;
@@ -249,8 +278,7 @@ function compileVM(
             };
           }
         }
-        ruleSubs[i] = wordRules.length;
-        wordRules.push({
+        store(wordRules, {
           hdr,
           prevMask,
           trans,
@@ -275,8 +303,7 @@ function compileVM(
           suffixMask = masks[srcRd.code[srcRd.p++]!]!;
           suffixPat = srcRd.code[srcRd.p++]! | (srcRd.code[srcRd.p++]! << 8);
         }
-        ruleSubs[i] = numRulesArr.length;
-        numRulesArr.push({ hdr, prevMask, trans, flags, suffixMask, suffixPat });
+        store(numRulesArr, { hdr, prevMask, trans, flags, suffixMask, suffixPat });
         break;
       }
       case OP_QUOTED: {
@@ -290,8 +317,7 @@ function compileVM(
         }
         const escFlags = flags & QF_HAS_ESC_FLAGS ? srcRd.code[srcRd.p++]! : 0;
         const stopMask = quoteStopMask(quoteByte, (flags & QF_MULTILINE) !== 0);
-        ruleSubs[i] = quotedRules.length;
-        quotedRules.push({ hdr, prevMask, trans, quoteByte, emit, flags, escFlags, stopMask, prefix });
+        store(quotedRules, { hdr, prevMask, trans, quoteByte, emit, flags, escFlags, stopMask, prefix });
         break;
       }
       case OP_COMMENT: {
@@ -307,53 +333,62 @@ function compileVM(
           lits = new Array<string>(cnt);
           for (let j = 0; j < cnt; j++) lits[j] = strings[srcRd.code[srcRd.p++]!]!;
         }
-        ruleSubs[i] = commentRules.length;
-        commentRules.push({ hdr, prevMask, trans, flags, open, closeStr, lits });
+        store(commentRules, { hdr, prevMask, trans, flags, open, closeStr, lits });
         break;
       }
       case OP_PAT: {
         const patOff = srcRd.code[srcRd.p++]! | (srcRd.code[srcRd.p++]! << 8);
-        ruleSubs[i] = patRules.length;
-        patRules.push({ hdr, prevMask, trans, patOff });
+        store(patRules, { hdr, prevMask, trans, patOff });
         break;
       }
     }
+  };
+
+  if (pRd) {
+    for (let i = 0; i < parentNumRules; i++) decodeRule(pRd, i, false);
+    const nRulePatches = rd.code[rd.p++]!;
+    for (let k = 0; k < nRulePatches; k++) {
+      const idx = rd.code[rd.p++]!;
+      decodeRule(rd, idx, idx < parentNumRules);
+    }
+  } else {
+    for (let i = 0; i < numRules; i++) decodeRule(rd, i, false);
   }
 
-  const modes: CompiledMode[] = [];
-  for (let mi = 0; mi < numModes; mi++) {
-    const mflags = rd.code[rd.p++]!;
+  const modes: CompiledMode[] = new Array<CompiledMode>(numModes);
+  const decodeMode = (mRd: Reader): CompiledMode => {
+    const mflags = mRd.code[mRd.p++]!;
     const defaultKind: TokenKind =
       mflags & MF_HAS_DEFAULT_KIND
-        ? (rd.code[rd.p++]! as TokenKind)
+        ? (mRd.code[mRd.p++]! as TokenKind)
         : TokenKind.Plain;
-    const newlineTr = mflags & MF_HAS_NEWLINE_TRANS ? readTrans(rd) : STAY_TRANS;
-    const defaultTr = mflags & MF_HAS_DEFAULT_TRANS ? readTrans(rd) : STAY_TRANS;
+    const newlineTr = mflags & MF_HAS_NEWLINE_TRANS ? readTrans(mRd) : STAY_TRANS;
+    const defaultTr = mflags & MF_HAS_DEFAULT_TRANS ? readTrans(mRd) : STAY_TRANS;
 
     let fastIdent: WordRule | undefined;
     if (mflags & MF_HAS_FAST_IDENT) {
-      fastIdent = wordRules[ruleSubs[rd.code[rd.p++]!]!]!;
+      fastIdent = wordRules[ruleSubs[mRd.code[mRd.p++]!]!]!;
     }
 
     let identGuardMask: Uint8Array = EMPTY_MASK;
     let guardChain: Uint8Array = EMPTY_MASK;
     if (mflags & MF_HAS_IDENT_GUARD) {
-      identGuardMask = masks[rd.code[rd.p++]!]!;
-      const cnt = rd.code[rd.p++]!;
+      identGuardMask = masks[mRd.code[mRd.p++]!]!;
+      const cnt = mRd.code[mRd.p++]!;
       if (cnt & 0x80) {
         guardChain = modes[cnt & 0x7f]!.guardChain;
       } else {
         guardChain = new Uint8Array(256);
         for (let j = 0; j < cnt; j++) {
-          const b = rd.code[rd.p++]!;
-          guardChain[b] = rd.code[rd.p++]!;
+          const b = mRd.code[mRd.p++]!;
+          guardChain[b] = mRd.code[mRd.p++]!;
         }
       }
     }
 
     let litGuards: readonly FastLitGuard[] = [];
     if (mflags & MF_HAS_LIT_GUARD) {
-      const cnt = rd.code[rd.p++]!;
+      const cnt = mRd.code[mRd.p++]!;
       if (cnt & 0x80) {
         const base = modes[cnt & 0x7f]!;
         guardChain = base.guardChain;
@@ -362,11 +397,11 @@ function compileVM(
         if (guardChain === EMPTY_MASK) guardChain = new Uint8Array(256);
         const lgs: FastLitGuard[] = [];
         for (let j = 0; j < cnt; j++) {
-          const b = rd.code[rd.p++]!;
-          const mask = masks[rd.code[rd.p++]!]!;
-          const chainIdx = rd.code[rd.p++]!;
-          const emit = rd.code[rd.p++]! as TokenKind;
-          const trans = readTrans(rd);
+          const b = mRd.code[mRd.p++]!;
+          const mask = masks[mRd.code[mRd.p++]!]!;
+          const chainIdx = mRd.code[mRd.p++]!;
+          const emit = mRd.code[mRd.p++]! as TokenKind;
+          const trans = readTrans(mRd);
           guardChain[b] = j;
           lgs.push({ mask, chainIdx, emit, trans });
         }
@@ -377,9 +412,9 @@ function compileVM(
     let fastQuoted0: QuotedRule | undefined;
     let fastQuoted1: QuotedRule | undefined;
     if (mflags & MF_HAS_FAST_QUOTED) {
-      const cnt = rd.code[rd.p++]!;
+      const cnt = mRd.code[mRd.p++]!;
       for (let j = 0; j < cnt; j++) {
-        const qr = quotedRules[ruleSubs[rd.code[rd.p++]!]!]!;
+        const qr = quotedRules[ruleSubs[mRd.code[mRd.p++]!]!]!;
         if (j === 0) fastQuoted0 = qr;
         else fastQuoted1 = qr;
       }
@@ -389,62 +424,88 @@ function compileVM(
     let numSuffixPat = 0;
     let numSuffixGuard: Uint8Array = EMPTY_MASK;
     if (mflags & MF_HAS_FAST_NUM) {
-      const nflags = rd.code[rd.p++]!;
-      if (nflags & 1) numTrans = readTrans(rd);
+      const nflags = mRd.code[mRd.p++]!;
+      if (nflags & 1) numTrans = readTrans(mRd);
       if (nflags & 2) {
-        numSuffixGuard = masks[rd.code[rd.p++]!]!;
-        numSuffixPat = rd.code[rd.p++]! | (rd.code[rd.p++]! << 8);
+        numSuffixGuard = masks[mRd.code[mRd.p++]!]!;
+        numSuffixPat = mRd.code[mRd.p++]! | (mRd.code[mRd.p++]! << 8);
       }
     }
 
-    const slByte = rd.code[rd.p++]!;
+    const slByte = mRd.code[mRd.p++]!;
     let fastSingle: readonly FastSingleLit[];
-    if (slByte & 0x80) {
-      fastSingle = modes[slByte & 0x7f]!.fastSingle;
+    if ((slByte & 0xc0) === 0xc0) {
+      const base = modes[slByte & 0x3f]!.fastSingle;
+      const newLen = mRd.code[mRd.p++]!;
+      const nPatches = mRd.code[mRd.p++]!;
+      const sls = new Array<FastSingleLit>(newLen);
+      for (let j = 0; j < newLen && j < base.length; j++) sls[j] = base[j]!;
+      for (let j = 0; j < nPatches; j++) {
+        const idx = mRd.code[mRd.p++]!;
+        const emit = mRd.code[mRd.p++]! as TokenKind;
+        sls[idx] = { emit, trans: readTrans(mRd) };
+      }
+      fastSingle = sls;
+    } else if (slByte & 0x80) {
+      fastSingle = modes[slByte & 0x3f]!.fastSingle;
     } else {
       const sls = new Array<FastSingleLit>(slByte);
       for (let j = 0; j < slByte; j++) {
-        const emit = rd.code[rd.p++]! as TokenKind;
-        sls[j] = { emit, trans: readTrans(rd) };
+        const emit = mRd.code[mRd.p++]! as TokenKind;
+        sls[j] = { emit, trans: readTrans(mRd) };
       }
       fastSingle = sls;
     }
 
-    const chByte = rd.code[rd.p++]!;
+    const chByte = mRd.code[mRd.p++]!;
     let chains: readonly Uint8Array[];
-    if (chByte & 0x80) {
-      chains = modes[chByte & 0x7f]!.chains;
+    if ((chByte & 0xc0) === 0xc0) {
+      const base = modes[chByte & 0x3f]!.chains;
+      const newLen = mRd.code[mRd.p++]!;
+      const nPatches = mRd.code[mRd.p++]!;
+      const chs = new Array<Uint8Array>(newLen);
+      for (let j = 0; j < newLen && j < base.length; j++) chs[j] = base[j]!;
+      for (let j = 0; j < nPatches; j++) {
+        const idx = mRd.code[mRd.p++]!;
+        const clen = mRd.code[mRd.p++]!;
+        const arr = new Uint8Array(clen);
+        for (let k = 0; k < clen; k++) arr[k] = mRd.code[mRd.p++]!;
+        chs[idx] = arr;
+      }
+      chains = chs;
+    } else if (chByte & 0x80) {
+      chains = modes[chByte & 0x3f]!.chains;
     } else {
       const chs = new Array<Uint8Array>(chByte);
       for (let j = 0; j < chByte; j++) {
-        const clen = rd.code[rd.p++]!;
+        const clen = mRd.code[mRd.p++]!;
         const arr = new Uint8Array(clen);
-        for (let k = 0; k < clen; k++) arr[k] = rd.code[rd.p++]!;
+        for (let k = 0; k < clen; k++) arr[k] = mRd.code[mRd.p++]!;
         chs[j] = arr;
       }
       chains = chs;
     }
 
     const action = new Uint8Array(256);
-    if (rd.code[rd.p] === 0) {
-      const baseIdx = rd.code[rd.p + 1]!;
-      const nPatches = rd.code[rd.p + 2]!;
-      rd.p += 3;
+    if (mRd.code[mRd.p] === 0) {
+      const baseIdx = mRd.code[mRd.p + 1]!;
+      const nPatches = mRd.code[mRd.p + 2]!;
+      mRd.p += 3;
       action.set(modes[baseIdx]!.action);
       for (let j = 0; j < nPatches; j++) {
-        action[rd.code[rd.p]!] = rd.code[rd.p + 1]!;
-        rd.p += 2;
+        action[mRd.code[mRd.p]!] = mRd.code[mRd.p + 1]!;
+        mRd.p += 2;
       }
     } else {
       for (let b = 0; b < 256; ) {
-        const cnt = rd.code[rd.p++]!;
-        const val = rd.code[rd.p++]!;
+        const cnt = mRd.code[mRd.p++]!;
+        const val = mRd.code[mRd.p++]!;
         action.fill(val, b, b + cnt);
         b += cnt;
       }
     }
 
-    modes.push({
+    return {
       action,
       guardChain,
       identGuardMask,
@@ -460,7 +521,18 @@ function compileVM(
       fastQuoted0,
       fastQuoted1,
       fastSingle,
-    });
+    };
+  };
+
+  if (pRd) {
+    for (let mi = 0; mi < parentNumModes; mi++) modes[mi] = decodeMode(pRd);
+    const nModePatches = rd.code[rd.p++]!;
+    for (let k = 0; k < nModePatches; k++) {
+      const idx = rd.code[rd.p++]!;
+      modes[idx] = decodeMode(rd);
+    }
+  } else {
+    for (let mi = 0; mi < numModes; mi++) modes[mi] = decodeMode(rd);
   }
 
   return {
@@ -492,11 +564,12 @@ export function defineVMGrammar(
   aliases?: string,
   embeds?: () => ReadonlyArray<() => Grammar>,
   startMode?: number,
+  parentCode?: string,
 ): () => Grammar {
   let cached: Grammar | undefined;
   return () => {
     if (cached === undefined) {
-      const cm = compileVM(pool, code, tables, embeds, startMode);
+      const cm = compileVM(pool, code, tables, embeds, startMode, parentCode);
       const aliasList = aliases ? aliases.split(" ") : [];
       cached = new Grammar(name, (src, e) => scanVM(src, cm, e), ...aliasList);
     }

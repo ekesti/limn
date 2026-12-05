@@ -140,7 +140,7 @@ function renderZigGrammars(bundle: EncodedBundle): string {
   const referencedBases = referencedBaseLangs(encodedLangs);
 
   for (const enc of encodedLangs) {
-    const { spec, poolId, baseLang, startMode, embeds, code } = enc;
+    const { spec, tables, poolId, baseLang, parentLang, startMode, embeds, code } = enc;
     const zVar = snakeCase(spec.name);
     const zId = zigIdent(spec.name);
     if (baseLang) {
@@ -153,6 +153,7 @@ function renderZigGrammars(bundle: EncodedBundle): string {
         `    .pool = ${baseVar}_spec.pool,`,
         `    .tables = ${baseVar}_spec.tables,`,
         `    .embeds = ${baseVar}_spec.embeds,`,
+        `    .parent_code = ${baseVar}_spec.parent_code,`,
         `    .code = ${baseVar}_spec.code,`,
         "});",
       );
@@ -171,9 +172,10 @@ function renderZigGrammars(bundle: EncodedBundle): string {
           `    .aliases = &.{ ${spec.aliases.map((a) => JSON.stringify(a)).join(", ")} },`,
         );
       }
-      if (spec.tables.length) {
+      if (tables.length) {
         lines.push("    .tables = &.{");
-        for (const tbl of spec.tables) {
+        for (const tbl of tables) {
+          const base = tbl.base > 0 ? `.base = ${tbl.base}, ` : "";
           const grp = tbl.groups
             .map(
               ([k, w]) =>
@@ -181,7 +183,7 @@ function renderZigGrammars(bundle: EncodedBundle): string {
             )
             .join(", ");
           lines.push(
-            `        .{ .fold_case = ${!!tbl.foldCase}, .groups = &.{ ${grp} } },`,
+            `        .{ .fold_case = ${tbl.foldCase}, ${base}.groups = &.{ ${grp} } },`,
           );
         }
         lines.push("    },");
@@ -190,6 +192,9 @@ function renderZigGrammars(bundle: EncodedBundle): string {
         lines.push(
           `    .embeds = &.{ ${embeds.map((n) => zigIdent(n)).join(", ")} },`,
         );
+      }
+      if (parentLang) {
+        lines.push(`    .parent_code = ${snakeCase(parentLang)}_spec.code,`);
       }
       lines.push(
         `    .code = &.{ ${code.join(", ")} },`,

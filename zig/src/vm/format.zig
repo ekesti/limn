@@ -12,6 +12,7 @@ pub const WordTable = wordtable.WordTable;
 
 pub const WordTableSpec = struct {
     fold_case: bool = false,
+    base: u8 = 0,
     groups: []const WordGroup = &.{},
 };
 
@@ -37,6 +38,7 @@ pub const VMSpec = struct {
     pool: *const CompiledPool,
     tables: []const WordTableSpec = &.{},
     embeds: []const *const fn () *const Grammar = &.{},
+    parent_code: []const u8 = "",
     code: []const u8,
 };
 

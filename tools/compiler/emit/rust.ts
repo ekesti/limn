@@ -140,7 +140,7 @@ function renderRustGrammars(bundle: EncodedBundle): string {
   }
 
   for (const enc of encodedLangs) {
-    const { spec, poolId, featureGroups, baseLang, startMode, embeds, code } = enc;
+    const { spec, tables, poolId, featureGroups, baseLang, parentLang, startMode, embeds, code } = enc;
     const cfg = rustCfgAttr(featureGroups);
     const id = `SPEC_${screamingSnake(spec.name)}`;
     const fnName = snakeCase(spec.name);
@@ -156,6 +156,7 @@ function renderRustGrammars(bundle: EncodedBundle): string {
         `    pool: ${baseId}.pool,`,
         `    tables: ${baseId}.tables,`,
         `    embeds: ${baseId}.embeds,`,
+        `    parent_code: ${baseId}.parent_code,`,
         `    code: ${baseId}.code,`,
         "};",
       );
@@ -169,14 +170,14 @@ function renderRustGrammars(bundle: EncodedBundle): string {
         `    start_mode: ${startMode},`,
         `    pool: &POOL_${screamingSnake(poolId)},`,
       );
-      if (spec.tables.length) {
+      if (tables.length) {
         lines.push("    tables: &[");
-        for (const tbl of spec.tables) {
+        for (const tbl of tables) {
           const grp = tbl.groups
             .map(([k, w]) => `(${TOKEN_KIND_ID[k]}, ${JSON.stringify(w)})`)
             .join(", ");
           lines.push(
-            `        vm::Table { fold_case: ${!!tbl.foldCase}, groups: &[${grp}] },`,
+            `        vm::Table { fold_case: ${tbl.foldCase}, base: ${tbl.base}, groups: &[${grp}] },`,
           );
         }
         lines.push("    ],");
@@ -185,6 +186,7 @@ function renderRustGrammars(bundle: EncodedBundle): string {
       }
       lines.push(
         `    embeds: &[${embeds.map((n) => snakeCase(n)).join(", ")}],`,
+        `    parent_code: ${parentLang ? `SPEC_${screamingSnake(parentLang)}.code` : "&[]"},`,
         "    code: &[",
         ...chunkNums(code, 24, "        "),
         "    ],",

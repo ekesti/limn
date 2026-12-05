@@ -148,6 +148,7 @@ export function referencedBaseLangs(
   const out = new Set<string>();
   for (const enc of langs) {
     if (enc.baseLang) out.add(enc.baseLang);
+    if (enc.parentLang) out.add(enc.parentLang);
   }
   return out;
 }
