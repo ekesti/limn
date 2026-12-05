@@ -1,6 +1,6 @@
 {
   "name": "@limn-hl/rehype",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Rehype plugin for synchronous syntax highlighting with limn (zero HTML re-parsing)",
   "keywords": ["limn", "limn-hl", "rehype", "rehype-limn", "syntax-highlighting", "unified", "mdx"],
   "license": "MIT",

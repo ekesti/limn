@@ -1,6 +1,6 @@
 {
   "name": "@limn-hl/marked",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "marked extension for synchronous syntax highlighting with limn",
   "keywords": ["limn", "limn-hl", "marked", "marked-limn", "syntax-highlighting", "markdown"],
   "license": "MIT",
