@@ -128,8 +128,10 @@ func (r *Registry) Names() []string {
 	return out
 }
 
-const inlineStackCap = 6
-const customModePlusOne uint8 = 0xff
+const (
+	inlineStackCap          = 6
+	customModePlusOne uint8 = 0xff
+)
 
 // Checkpoint is an opaque, immutable scanner state captured at a safe line start
 // (offset 0 or immediately after '\n'). The zero value represents the initial
