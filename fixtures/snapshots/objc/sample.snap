@@ -1,0 +1,105 @@
+| #import <Foundation/Foundation.h>
+  ^^^^^^^ kwd
+          ^^^^^^^^^^^^^^^^^^^^^^^^^ str
+|
+| @interface Greeter : NSObject
+  ^^^^^^^^^^ kwd
+             ^^^^^^^ type
+                     ^ punct
+                       ^^^^^^^^ type
+| @property (nonatomic, copy) NSString *name;
+  ^^^^^^^^^ kwd
+            ^ punct
+             ^^^^^^^^^ kwd
+                      ^ punct
+                        ^^^^ var
+                            ^ punct
+                              ^^^^^^^^ type
+                                       ^ oper
+                                        ^^^^ var
+                                            ^ punct
+| - (NSString *)greetWithCount:(NSInteger)count;
+  ^ oper
+    ^ punct
+     ^^^^^^^^ type
+              ^ oper
+               ^ punct
+                ^^^^^^^^^^^^^^ var
+                              ^^ punct
+                                ^^^^^^^^^ type
+                                         ^ punct
+                                          ^^^^^ var
+                                               ^ punct
+| @end
+  ^^^^ kwd
+|
+| @implementation Greeter
+  ^^^^^^^^^^^^^^^ kwd
+                  ^^^^^^^ type
+| - (NSString *)greetWithCount:(NSInteger)count {
+  ^ oper
+    ^ punct
+     ^^^^^^^^ type
+              ^ oper
+               ^ punct
+                ^^^^^^^^^^^^^^ var
+                              ^^ punct
+                                ^^^^^^^^^ type
+                                         ^ punct
+                                          ^^^^^ var
+                                                ^ punct
+|     @autoreleasepool {
+      ^^^^^^^^^^^^^^^^ kwd
+                       ^ punct
+|         NSNumber *flag = @YES;
+          ^^^^^^^^ type
+                   ^ oper
+                    ^^^^ var
+                         ^ oper
+                           ^^^^ const
+                               ^ punct
+|         NSNumber *num = @42;
+          ^^^^^^^^ type
+                   ^ oper
+                    ^^^ var
+                        ^ oper
+                          ^^^ num
+                             ^ punct
+|         if (flag == nil || count <= 0) {
+          ^^ kwd
+             ^ punct
+              ^^^^ var
+                   ^^ oper
+                      ^^^ const
+                          ^^ oper
+                             ^^^^^ var
+                                   ^^ oper
+                                      ^ num
+                                       ^ punct
+                                         ^ punct
+|             return @"";
+              ^^^^^^ kwd
+                     ^^^ str
+                        ^ punct
+|         }
+          ^ punct
+|         return [NSString stringWithFormat:@"Hello %@ (%@)", self.name, num];
+          ^^^^^^ kwd
+                 ^ punct
+                  ^^^^^^^^ type
+                           ^^^^^^^^^^^^^^^^ var
+                                           ^ punct
+                                            ^^^^^^^^^^^^^^^^ str
+                                                            ^ punct
+                                                              ^^^^ kwd
+                                                                  ^ punct
+                                                                   ^^^^ prop
+                                                                       ^ punct
+                                                                         ^^^ var
+                                                                            ^^ punct
+|     }
+      ^ punct
+| }
+  ^ punct
+| @end
+  ^^^^ kwd

@@ -14,7 +14,10 @@ pub const PrefixRule = struct { prefix: []const u8, lang: [:0]const u8, fold: bo
 pub const shebangs: []const ShebangRule = &.{
     .{ .needle = "bash", .lang = "bash" },
     .{ .needle = "zsh", .lang = "bash" },
-    .{ .needle = "fish", .lang = "bash" },
+    .{ .needle = "fish", .lang = "fish" },
+    .{ .needle = "/nu", .lang = "nu" },
+    .{ .needle = " nu", .lang = "nu" },
+    .{ .needle = "\tnu", .lang = "nu" },
     .{ .needle = "pwsh", .lang = "powershell" },
     .{ .needle = "/sh", .lang = "bash" },
     .{ .needle = " sh", .lang = "bash" },

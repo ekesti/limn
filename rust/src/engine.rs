@@ -197,6 +197,7 @@ impl Registry {
 }
 
 const INITIAL_MODE: u8 = 0xff;
+const CUSTOM_MODE: u8 = 0xfe;
 
 const INLINE_STACK_CAP: usize = 6;
 
@@ -284,6 +285,46 @@ impl Checkpoint {
         self.mode == INITIAL_MODE && self.extra.is_none()
     }
 
+    pub(crate) fn from_custom(state: &[u8]) -> Self {
+        if state.is_empty() {
+            return Self::initial();
+        }
+        let mut inline_stack = [0u8; INLINE_STACK_CAP];
+        if state.len() <= INLINE_STACK_CAP {
+            inline_stack[..state.len()].copy_from_slice(state);
+            return Self {
+                mode: CUSTOM_MODE,
+                inline_len: state.len() as u8,
+                inline_stack,
+                extra: None,
+            };
+        }
+        Self {
+            mode: CUSTOM_MODE,
+            inline_len: 0xff,
+            inline_stack,
+            extra: Some(Box::new(CheckpointExtra {
+                stack: state.to_vec().into_boxed_slice(),
+                #[cfg(feature = "__lang")]
+                embeds: Box::default(),
+            })),
+        }
+    }
+
+    pub(crate) fn custom_state(&self) -> &[u8] {
+        if self.mode != CUSTOM_MODE {
+            return &[];
+        }
+        if self.inline_len == 0xff {
+            self.extra
+                .as_deref()
+                .map(|ex| ex.stack.as_ref())
+                .unwrap_or(&[])
+        } else {
+            &self.inline_stack[..self.inline_len as usize]
+        }
+    }
+
     #[cfg(feature = "__lang")]
     pub(crate) fn from_vm(start_mode: u8, mode: u8, stack: &[u8], embeds: &[EmbedFrame]) -> Self {
         if embeds.is_empty() && stack.is_empty() && mode == start_mode {
@@ -312,7 +353,7 @@ impl Checkpoint {
 
     #[cfg(feature = "__lang")]
     pub(crate) fn leaf_state(&self, start_mode: u8) -> (u8, &[u8]) {
-        if self.mode == INITIAL_MODE {
+        if self.mode == INITIAL_MODE || self.mode == CUSTOM_MODE {
             return (start_mode, &[]);
         }
         let stack = if self.inline_len == 0xff {
@@ -334,7 +375,6 @@ impl Checkpoint {
 
 trait SinkOps {
     fn flush(&mut self, tokens: &[Token]) -> bool;
-    #[cfg(feature = "__lang")]
     fn checkpoint(&mut self, _offset: usize, _cp: &Checkpoint) -> bool {
         true
     }
@@ -379,13 +419,11 @@ impl<F: FnMut(Token) -> bool> SinkOps for WhileHost<F> {
     }
 }
 
-#[cfg(feature = "__lang")]
 struct ScanFromHost<FT, FC> {
     on_token: FT,
     on_checkpoint: FC,
 }
 
-#[cfg(feature = "__lang")]
 impl<FT: FnMut(Token), FC: FnMut(usize, &Checkpoint) -> bool> SinkOps for ScanFromHost<FT, FC> {
     fn flush(&mut self, tokens: &[Token]) -> bool {
         for &tok in tokens {
@@ -401,7 +439,6 @@ impl<FT: FnMut(Token), FC: FnMut(usize, &Checkpoint) -> bool> SinkOps for ScanFr
 
 #[derive(Default)]
 struct CheckpointCore {
-    #[cfg(feature = "__lang")]
     resume: Option<Checkpoint>,
     #[cfg(feature = "__lang")]
     resume_frame_idx: usize,
@@ -570,6 +607,64 @@ impl<'a> Emitter<'a> {
     #[must_use]
     pub const fn stopped(&self) -> bool {
         self.core.stop
+    }
+
+    /// Returns `true` when the active scan is collecting line-start
+    /// checkpoints (i.e. inside [`scan_from`] and not inside an untracked
+    /// embedded scan). Custom scanners can check this to skip serializing
+    /// checkpoint state during ordinary [`tokenize`] or [`each_token`] calls.
+    #[must_use]
+    pub fn wants_checkpoints(&self) -> bool {
+        self.core
+            .cp
+            .as_deref()
+            .is_some_and(|c| c.suppress_depth == 0)
+    }
+
+    /// Returns the custom scanner state bytes carried by the [`Checkpoint`]
+    /// passed to [`scan_from`], or `&[]` when starting from the initial state
+    /// or during a non-resumed / embedded scan.
+    #[must_use]
+    pub fn resume_state(&self) -> &[u8] {
+        if self.core.depth > 0 {
+            return &[];
+        }
+        self.core
+            .cp
+            .as_deref()
+            .and_then(|c| c.resume.as_ref())
+            .map(Checkpoint::custom_state)
+            .unwrap_or(&[])
+    }
+
+    /// Reports a resumable custom scanner state at byte `offset` relative to
+    /// the current scanner slice (typically immediately after `'\n'`).
+    ///
+    /// Flushes all pending tokens before `offset`, delivers a [`Checkpoint`]
+    /// carrying `state` (with `&[]` normalized to [`Checkpoint::initial`]) to
+    /// the [`scan_from`] callback, and returns `false` if the caller requested
+    /// early termination.
+    pub fn checkpoint(&mut self, offset: usize, state: &[u8]) -> bool {
+        if self.core.stop {
+            return false;
+        }
+        if !self.wants_checkpoints() {
+            return true;
+        }
+        let max_rel = (self.limit - self.base) as usize;
+        let rel = offset.min(max_rel);
+        let abs_pos = self.base + rel as u32;
+        self.core.fill_gap(self.ops, abs_pos);
+        self.core.flush_all(self.ops);
+        if self.core.stop {
+            return false;
+        }
+        let cp = Checkpoint::from_custom(state);
+        if !self.ops.checkpoint(abs_pos as usize, &cp) {
+            self.core.stop = true;
+            return false;
+        }
+        true
     }
 
     #[cfg(feature = "__lang")]
@@ -854,7 +949,6 @@ pub fn scan_from(
     on_checkpoint: impl FnMut(usize, &Checkpoint) -> bool,
 ) {
     let cp_core = Box::new(CheckpointCore {
-        #[cfg(feature = "__lang")]
         resume: (!checkpoint.is_initial()).then(|| checkpoint.clone()),
         #[cfg(feature = "__lang")]
         resume_frame_idx: 0,
@@ -862,14 +956,9 @@ pub fn scan_from(
         active_embeds: Vec::new(),
         suppress_depth: 0,
     });
-    #[cfg(not(feature = "__lang"))]
-    let _ = (checkpoint, on_checkpoint);
-    #[cfg(feature = "__lang")]
     let host = ScanFromHost {
         on_token,
         on_checkpoint,
     };
-    #[cfg(not(feature = "__lang"))]
-    let host = EachHost { f: on_token };
     run_scan_at(tail, base_offset, Some(cp_core), grammar, reg, host);
 }

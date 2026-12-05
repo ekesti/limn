@@ -22,7 +22,10 @@ pub struct PrefixRule {
 pub const SHEBANGS: &[ShebangRule] = &[
     ShebangRule { needle: "bash", lang: "bash" },
     ShebangRule { needle: "zsh", lang: "bash" },
-    ShebangRule { needle: "fish", lang: "bash" },
+    ShebangRule { needle: "fish", lang: "fish" },
+    ShebangRule { needle: "/nu", lang: "nu" },
+    ShebangRule { needle: " nu", lang: "nu" },
+    ShebangRule { needle: "\tnu", lang: "nu" },
     ShebangRule { needle: "pwsh", lang: "powershell" },
     ShebangRule { needle: "/sh", lang: "bash" },
     ShebangRule { needle: " sh", lang: "bash" },

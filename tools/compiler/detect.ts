@@ -46,7 +46,10 @@ interface RawDetectModel {
 export const DETECT_SHEBANGS: readonly DetectShebangRule[] = [
   { needle: "bash", lang: "bash" },
   { needle: "zsh", lang: "bash" },
-  { needle: "fish", lang: "bash" },
+  { needle: "fish", lang: "fish" },
+  { needle: "/nu", lang: "nu" },
+  { needle: " nu", lang: "nu" },
+  { needle: "\tnu", lang: "nu" },
   { needle: "pwsh", lang: "powershell" },
   { needle: "/sh", lang: "bash" },
   { needle: " sh", lang: "bash" },

@@ -1,0 +1,130 @@
+| #import <Foundation/Foundation.h>
+  ^^^^^^^ kwd
+          ^^^^^^^^^^^^^^^^^^^^^^^^^ str
+| #include <string>
+  ^^^^^^^^ kwd
+           ^^^^^^^^ str
+| #include <vector>
+  ^^^^^^^^ kwd
+           ^^^^^^^^ str
+|
+| @interface Bridge : NSObject
+  ^^^^^^^^^^ kwd
+             ^^^^^^ type
+                    ^ punct
+                      ^^^^^^^^ type
+| - (NSArray<NSString *> *)convert:(const std::vector<std::string> &)items;
+  ^ oper
+    ^ punct
+     ^^^^^^^ type
+            ^ oper
+             ^^^^^^^^ type
+                      ^^ oper
+                         ^ oper
+                          ^ punct
+                           ^^^^^^^ var
+                                  ^^ punct
+                                    ^^^^^ kwd
+                                          ^^^ type
+                                             ^^ punct
+                                               ^^^^^^ type
+                                                     ^ oper
+                                                      ^^^ type
+                                                         ^^ punct
+                                                           ^^^^^^ type
+                                                                 ^ oper
+                                                                   ^ oper
+                                                                    ^ punct
+                                                                     ^^^^^ var
+                                                                          ^ punct
+| @end
+  ^^^^ kwd
+|
+| @implementation Bridge
+  ^^^^^^^^^^^^^^^ kwd
+                  ^^^^^^ type
+| - (NSArray<NSString *> *)convert:(const std::vector<std::string> &)items {
+  ^ oper
+    ^ punct
+     ^^^^^^^ type
+            ^ oper
+             ^^^^^^^^ type
+                      ^^ oper
+                         ^ oper
+                          ^ punct
+                           ^^^^^^^ var
+                                  ^^ punct
+                                    ^^^^^ kwd
+                                          ^^^ type
+                                             ^^ punct
+                                               ^^^^^^ type
+                                                     ^ oper
+                                                      ^^^ type
+                                                         ^^ punct
+                                                           ^^^^^^ type
+                                                                 ^ oper
+                                                                   ^ oper
+                                                                    ^ punct
+                                                                     ^^^^^ var
+                                                                           ^ punct
+|     NSMutableArray<NSString *> *out = [NSMutableArray array];
+      ^^^^^^^^^^^^^^ type
+                    ^ oper
+                     ^^^^^^^^ type
+                              ^^ oper
+                                 ^ oper
+                                  ^^^ var
+                                      ^ oper
+                                        ^ punct
+                                         ^^^^^^^^^^^^^^ type
+                                                        ^^^^^ var
+                                                             ^^ punct
+|     auto raw = R"(raw C++ string)";
+      ^^^^ kwd
+           ^^^ var
+               ^ oper
+                 ^^^^^^^^^^^^^^^^^^^ str
+                                    ^ punct
+|     for (const auto &s : items) {
+      ^^^ kwd
+          ^ punct
+           ^^^^^ kwd
+                 ^^^^ kwd
+                      ^ oper
+                       ^ var
+                         ^ punct
+                           ^^^^^ var
+                                ^ punct
+                                  ^ punct
+|         [out addObject:@(s.c_str())];
+          ^ punct
+           ^^^ var
+               ^^^^^^^^^ var
+                        ^ punct
+                         ^ oper
+                          ^ punct
+                           ^ var
+                            ^ punct
+                             ^^^^^ func
+                                  ^^^^^ punct
+|     }
+      ^ punct
+|     return out != nil ? out : @[ @(raw) ];
+      ^^^^^^ kwd
+             ^^^ var
+                 ^^ oper
+                    ^^^ const
+                        ^ oper
+                          ^^^ var
+                              ^ punct
+                                ^ oper
+                                 ^ punct
+                                   ^ oper
+                                    ^ punct
+                                     ^^^ var
+                                        ^ punct
+                                          ^^ punct
+| }
+  ^ punct
+| @end
+  ^^^^ kwd

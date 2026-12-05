@@ -94,6 +94,18 @@ var languageSamples = map[string]string{
 	"vb":         "' demo\nPublic Function Add(a As Integer, b As Integer) As Integer\n  Return a + b\nEnd Function\n",
 	"verilog":    "// counter\nmodule cnt(input logic clk, output logic [7:0] q);\n  always_ff @(posedge clk) q <= q + 8'd1;\nendmodule\n",
 	"vhdl":       "-- reg\nentity reg is\n  port (clk : in std_logic; q : out std_logic);\nend entity reg;\n",
+	"arkts":      "@Entry\n@Component\nstruct App { @State n: number = 1; build() {} }\n",
+	"dts":        "/dts-v1/;\n/ { compatible = \"acme,dev\"; reg = <0x10 0x20>; };\n",
+	"fish":       "# fish\nfunction hi\n  set -l x 'a\\'b'\n  echo (string upper $x)\nend\n",
+	"gdscript":   "@export var speed: float = 10.0\nfunc _ready() -> void:\n\tvar n := $Sprite2D\n",
+	"jai":        "#import \"Basic\";\nmain :: () { x := 42; print(\"%\\n\", x); }\n",
+	"liquid":     "{% assign x = user.name | upcase %}<p>{{ x }}</p>\n",
+	"nu":         "def hi [n: int = 1] { ls --all | where size > 4kb }\n",
+	"nunjucks":   "{# hi #}{% if ok %}<p>{{ name | escape }}</p>{% endif %}\n",
+	"objc":       "#import <Foundation/Foundation.h>\n@interface Foo : NSObject\n@end\n",
+	"objcpp":     "#import <Foundation/Foundation.h>\n#include <vector>\nauto s = @\"hi\";\n",
+	"sass":       "$c: #fff\n=box\n  color: $c\n.a\n  +box\n",
+	"wxml":       "<view wx:if=\"{{ok}}\"><text>{{msg}}</text></view>\n",
 }
 
 func assertValidPartition(t *testing.T, langName, src string, toks []limn.Token) {

@@ -1,0 +1,77 @@
+| // Indented Sass sample
+  ^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| @use "sass:math"
+  ^^^^ kwd
+       ^^^^^^^^^^^ str
+|
+| $primary: #3b82f6 !default
+  ^^^^^^^^ var
+          ^ punct
+            ^^^^^^^ num
+                    ^^^^^^^^ kwd
+| $radius: 6px
+  ^^^^^^^ var
+         ^ punct
+           ^^^ num
+|
+| =card($bg)
+  ^ kwd
+   ^^^^ func
+       ^ punct
+        ^^^ var
+           ^ punct
+|   background-color: $bg
+    ^^^^^^^^^^^^^^^^ prop
+                    ^ punct
+                      ^^^ var
+|   border-radius: $radius
+    ^^^^^^^^^^^^^ prop
+                 ^ punct
+                   ^^^^^^^ var
+|   font:
+    ^^^^ prop
+        ^ punct
+|     size: 14px
+      ^^^^ prop
+          ^ punct
+            ^^^^ num
+|     weight: 600
+      ^^^^^^ prop
+            ^ punct
+              ^^^ num
+|
+| .panel
+  ^^^^^^ type
+|   +card($primary)
+    ^ kwd
+     ^^^^ func
+         ^ punct
+          ^^^^^^^^ var
+                  ^ punct
+|   --accent: #{$primary}
+    ^^^^^^^^ prop
+            ^ punct
+              ^^ kwd
+                ^^^^^^^^ var
+                        ^ kwd
+|   color: rgba(255, 255, 255, 0.9)
+    ^^^^^ prop
+         ^ punct
+           ^^^^ func
+               ^ punct
+                ^^^ num
+                   ^ punct
+                     ^^^ num
+                        ^ punct
+                          ^^^ num
+                             ^ punct
+                               ^^^ num
+                                  ^ punct
+|
+|   &:hover
+    ^ oper
+     ^^^^^^ kwd
+|     opacity: 0.85
+      ^^^^^^^ prop
+             ^ punct
+               ^^^^ num

@@ -1,0 +1,68 @@
+| #!/usr/bin/env nu
+  ^^^^^^^^^^^^^^^^^ cmnt
+| # Nushell structured pipeline
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| def list-large [min_size: filesize = 4kb, --timeout: duration = 5sec] {
+  ^^^ kwd
+      ^^^^^^^^^^ func
+                 ^ punct
+                  ^^^^^^^^ var
+                          ^ punct
+                            ^^^^^^^^ type
+                                     ^ oper
+                                       ^^^ num
+                                          ^ punct
+                                            ^^^^^^^^^ prop
+                                                     ^ punct
+                                                       ^^^^^^^^ type
+                                                                ^ oper
+                                                                  ^^^^ num
+                                                                      ^ punct
+                                                                        ^ punct
+|     let raw = r#'C:\Users\demo'#
+      ^^^ kwd
+          ^^^ var
+              ^ oper
+                ^^^^^^^^^^^^^^^^^^ str
+|     ls --all
+      ^^ var
+         ^^^^^ prop
+|     | where size > $min_size and type == "file"
+      ^ oper
+        ^^^^^ kwd
+              ^^^^ var
+                   ^ oper
+                     ^^^^^^^^^ var
+                               ^^^ kwd
+                                   ^^^^ var
+                                        ^^ oper
+                                           ^^^^^^ str
+|     | each {|row| $"($row.name): ($row.size) (in ($timeout))" }
+      ^ oper
+        ^^^^ var
+             ^ punct
+              ^ oper
+               ^^^ var
+                  ^ oper
+                    ^^ str
+                      ^ kwd
+                       ^^^^ var
+                           ^ punct
+                            ^^^^ prop
+                                ^ kwd
+                                 ^^ str
+                                   ^ kwd
+                                    ^^^^ var
+                                        ^ punct
+                                         ^^^^ prop
+                                             ^ kwd
+                                              ^ str
+                                               ^^^ kwd
+                                                   ^ punct
+                                                    ^^^^^^^^ var
+                                                            ^ punct
+                                                             ^ kwd
+                                                              ^ str
+                                                                ^ punct
+| }
+  ^ punct

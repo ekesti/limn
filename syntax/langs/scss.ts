@@ -8,9 +8,9 @@ import {
 
 export default stylesheetLang({
   name: "scss",
-  aliases: ["sass", "less"],
+  aliases: ["less"],
   group: "web",
-  extensions: ["scss", "sass", "less"],
+  extensions: ["scss", "less"],
   rootHexColors: true,
   extraComments: [lineComment("//")],
   extraHead: [cssPrefixed("$", { emit: "var" })],

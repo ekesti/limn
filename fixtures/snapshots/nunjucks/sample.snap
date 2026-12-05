@@ -1,0 +1,112 @@
+| {# Nunjucks layout template #}
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| {% extends "base.njk" %}
+  ^^ punct
+     ^^^^^^^ kwd
+             ^^^^^^^^^^ str
+                        ^^ punct
+| {% block content %}
+  ^^ punct
+     ^^^^^ kwd
+           ^^^^^^^ var
+                   ^^ punct
+|   {% set greeting = "Hello" %}
+    ^^ punct
+       ^^^ kwd
+           ^^^^^^^^ var
+                    ^ oper
+                      ^^^^^^^ str
+                              ^^ punct
+|   <ul class="{{ theme | default('light') }}">
+    ^ punct
+     ^^ kwd
+        ^^^^^ prop
+             ^ oper
+              ^ str
+               ^^ punct
+                  ^^^^^ var
+                        ^ oper
+                          ^^^^^^^ func
+                                 ^ punct
+                                  ^^^^^^^ str
+                                         ^ punct
+                                           ^^ punct
+                                             ^ str
+                                              ^ punct
+|   {% for item in items %}
+    ^^ punct
+       ^^^ kwd
+           ^^^^ var
+                ^^ kwd
+                   ^^^^^ var
+                         ^^ punct
+|     {% if item.active and not item.hidden %}
+      ^^ punct
+         ^^ kwd
+            ^^^^ var
+                ^ punct
+                 ^^^^^^ prop
+                        ^^^ kwd
+                            ^^^ kwd
+                                ^^^^ var
+                                    ^ punct
+                                     ^^^^^^ prop
+                                            ^^ punct
+|       <li>{{- greeting ~ " " ~ item.name | escape -}}</li>
+        ^ punct
+         ^^ kwd
+           ^^^^ punct
+                ^^^^^^^^ var
+                         ^ oper
+                           ^^^ str
+                               ^ oper
+                                 ^^^^ var
+                                     ^ punct
+                                      ^^^^ prop
+                                           ^ oper
+                                             ^^^^^^ func
+                                                    ^^^^^ punct
+                                                         ^^ kwd
+                                                           ^ punct
+|     {% elif item.fallback is defined %}
+      ^^ punct
+         ^^^^ kwd
+              ^^^^ var
+                  ^ punct
+                   ^^^^^^^^ prop
+                            ^^ kwd
+                               ^^^^^^^ kwd
+                                       ^^ punct
+|       <li>{{ item.fallback }}</li>
+        ^ punct
+         ^^ kwd
+           ^^^ punct
+               ^^^^ var
+                   ^ punct
+                    ^^^^^^^^ prop
+                             ^^^^ punct
+                                 ^^ kwd
+                                   ^ punct
+|     {% endif %}
+      ^^ punct
+         ^^^^^ kwd
+               ^^ punct
+|   {% endfor %}
+    ^^ punct
+       ^^^^^^ kwd
+              ^^ punct
+|   </ul>
+    ^^ punct
+      ^^ kwd
+        ^ punct
+|   {% raw %}{{ unparsed }}{% endraw %}
+    ^^ punct
+       ^^^ kwd
+           ^^ punct
+                           ^^ punct
+                              ^^^^^^ kwd
+                                     ^^ punct
+| {% endblock %}
+  ^^ punct
+     ^^^^^^^^ kwd
+              ^^ punct

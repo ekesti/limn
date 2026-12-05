@@ -12,7 +12,7 @@ A fast, zero-dependency, synchronous lexical syntax highlighter. Try it in the [
 
 - **Unified.** One shared grammar spec compiled into native runtimes for Go, Rust, JS/TS, and Zig (plus a prebuilt C99 ABI library), producing identical tokens across targets.
 - **Compact.** Zero runtime dependencies, bytecode-driven grammars, selective imports, and 48-330 MB/s end-to-end HTML throughput.
-- **Self-contained.** Ships with [85 languages and 25 themes](https://github.com/ekesti/limn/blob/main/docs/languages.md), offline language detection, HTML and 24-bit ANSI renderers, zero-copy token streaming, resumable incremental scanning, and [framework integrations](https://github.com/ekesti/limn/blob/main/docs/integrations.md).
+- **Self-contained.** Ships with [97 languages and 25 themes](https://github.com/ekesti/limn/blob/main/docs/languages.md), offline language detection, HTML and 24-bit ANSI renderers, zero-copy token streaming, resumable incremental scanning, and [framework integrations](https://github.com/ekesti/limn/blob/main/docs/integrations.md).
 
 > [!NOTE]
 > `limn` is a lexical highlighter. It does not build an AST or resolve symbols across scopes; use Tree-sitter or Shiki when you need semantic highlighting or VS Code TextMate scope parity.
@@ -24,7 +24,7 @@ Syntax highlighters usually make you give up at least one of **speed**, **size**
 - **TextMate & parser engines** (Shiki, syntect, Tree-sitter) maximize accuracy, but pull in Oniguruma, async WASM loaders, or multi-megabyte grammar bundles and run around 1 MB/s.
 - **Regex lexers** (Prism, highlight.js, Chroma) are lighter to embed, but backtrack on regexes, break on stateful edge cases (nested interpolation, raw strings, embedded languages), and diverge across ecosystems.
 
-`limn` targets the sweet spot across all three: a zero-dependency bytecode scanner VM that handles stateful syntax cleanly, stays compact (selective imports, ~116 KB gzipped in JS for all 85 languages, 25 themes, and offline detection), and runs synchronously at 48-330 MB/s with identical tokens across every runtime.
+`limn` targets the sweet spot across all three: a zero-dependency bytecode scanner VM that handles stateful syntax cleanly, stays compact (selective imports, compact JS bundle for all 97 languages, 25 themes, and offline detection), and runs synchronously at 48-330 MB/s with identical tokens across every runtime.
 
 #### Quick Start
 
@@ -75,7 +75,7 @@ See [`docs/usage.md`](https://github.com/ekesti/limn/blob/main/docs/usage.md) fo
 **Using `limn`**
 - [`docs/usage.md`](https://github.com/ekesti/limn/blob/main/docs/usage.md): Full per-runtime examples (Go, Rust, JS/TS, Zig, C, CLI), API reference, HTML/CSS styling, and size tuning.
 - [`docs/integrations.md`](https://github.com/ekesti/limn/blob/main/docs/integrations.md): Official adapters (`@limn-hl/rehype`, `@limn-hl/markdown-it`, `@limn-hl/marked`, `goldmarklimn`, `limn-ratatui`, `limn-pulldown-cmark`) and React/Vue recipes.
-- [`docs/languages.md`](https://github.com/ekesti/limn/blob/main/docs/languages.md): Supported 85 languages, aliases, Cargo feature groups, and 25 built-in themes.
+- [`docs/languages.md`](https://github.com/ekesti/limn/blob/main/docs/languages.md): Supported 97 languages, aliases, Cargo feature groups, and 25 built-in themes.
 - [`docs/benchmarks.md`](https://github.com/ekesti/limn/blob/main/docs/benchmarks.md): Tokenization throughput, HTML comparison, bundle/binary sizes, and reproduction steps.
 
 **Internals & Contributing**

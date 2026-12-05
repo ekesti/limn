@@ -23,13 +23,15 @@ func langFromFilename(name string) string {
 		return "ada"
 	case "g4":
 		return "antlr"
+	case "ets":
+		return "arkts"
 	case "asm", "s", "nasm":
 		return "asm"
 	case "astro":
 		return "astro"
 	case "awk", "gawk":
 		return "awk"
-	case "sh", "bash", "zsh", "fish":
+	case "sh", "bash", "zsh":
 		return "bash"
 	case "bat", "cmd":
 		return "bat"
@@ -43,22 +45,28 @@ func langFromFilename(name string) string {
 		return "cpp"
 	case "cs":
 		return "cs"
-	case "css":
+	case "css", "wxss":
 		return "css"
 	case "dart":
 		return "dart"
 	case "diff", "patch":
 		return "diff"
+	case "dts", "dtsi", "dtso":
+		return "dts"
 	case "ex", "exs":
 		return "elixir"
 	case "elm":
 		return "elm"
 	case "erl", "hrl", "escript":
 		return "erlang"
+	case "fish":
+		return "fish"
 	case "f90", "f95", "f03", "f08", "f", "for":
 		return "fortran"
 	case "fs", "fsx", "fsi":
 		return "fsharp"
+	case "gd":
+		return "gdscript"
 	case "gleam":
 		return "gleam"
 	case "glsl", "vert", "frag":
@@ -79,6 +87,8 @@ func langFromFilename(name string) string {
 		return "http"
 	case "ini", "conf", "env":
 		return "ini"
+	case "jai":
+		return "jai"
 	case "java":
 		return "java"
 	case "js", "mjs", "cjs":
@@ -93,6 +103,8 @@ func langFromFilename(name string) string {
 		return "kt"
 	case "lean":
 		return "lean"
+	case "liquid":
+		return "liquid"
 	case "lisp", "lsp", "cl", "el":
 		return "lisp"
 	case "log":
@@ -109,6 +121,14 @@ func langFromFilename(name string) string {
 		return "nginx"
 	case "nix":
 		return "nix"
+	case "nu":
+		return "nu"
+	case "njk", "nunjucks":
+		return "nunjucks"
+	case "objc":
+		return "objc"
+	case "mm":
+		return "objcpp"
 	case "ml", "mli":
 		return "ocaml"
 	case "pas", "pp", "dpr", "inc":
@@ -135,11 +155,13 @@ func langFromFilename(name string) string {
 		return "rs"
 	case "rst", "rest":
 		return "rst"
+	case "sass":
+		return "sass"
 	case "scala", "sc":
 		return "scala"
 	case "scm", "ss", "rkt":
 		return "scheme"
-	case "scss", "sass", "less":
+	case "scss", "less":
 		return "scss"
 	case "sol":
 		return "solidity"
@@ -175,6 +197,8 @@ func langFromFilename(name string) string {
 		return "vue"
 	case "wgsl":
 		return "wgsl"
+	case "wxml":
+		return "wxml"
 	case "xml", "svg":
 		return "xml"
 	case "yaml", "yml":

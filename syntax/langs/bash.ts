@@ -389,8 +389,8 @@ function buildBashSpec(opts: {
 export default [
   buildBashSpec({
     name: "bash",
-    aliases: ["sh", "shell", "zsh", "fish", "console"],
-    extensions: ["sh", "bash", "zsh", "fish"],
+    aliases: ["sh", "shell", "zsh", "console"],
+    extensions: ["sh", "bash", "zsh"],
     makeMode: false,
   }),
   defineDerivedLang({

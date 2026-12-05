@@ -103,11 +103,14 @@ export interface JSLangOpts {
   readonly extensions: readonly string[];
   readonly typed: boolean;
   readonly jsx: boolean;
+  readonly extraKeywords?: string;
+  readonly extraClassIntro?: readonly string[];
 }
 
 export function jsLang(opts: JSLangOpts): SyntaxLang {
-  const { name, aliases, extensions, typed, jsx } = opts;
-  const hardKwds = typed ? TS_HARD_KEYWORDS : JS_HARD_KEYWORDS + " void";
+  const { name, aliases, extensions, typed, jsx, extraKeywords, extraClassIntro } = opts;
+  const baseHardKwds = typed ? TS_HARD_KEYWORDS : JS_HARD_KEYWORDS + " void";
+  const hardKwds = extraKeywords ? `${baseHardKwds} ${extraKeywords}` : baseHardKwds;
   const softPrefixKwds = typed ? TS_SOFT_PREFIX_KEYWORDS : JS_SOFT_PREFIX_KEYWORDS;
   const softIdentKwds = typed ? TS_SOFT_IDENT_KEYWORDS : JS_SOFT_IDENT_KEYWORDS;
   const hardTable = words({
@@ -439,7 +442,8 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
             break;
         }
 
-        const classIntro = typed ? TS_CLASS_INTRO : JS_CLASS_INTRO;
+        const baseClassIntro = typed ? TS_CLASS_INTRO : JS_CLASS_INTRO;
+        const classIntro = extraClassIntro ? [...baseClassIntro, ...extraClassIntro] : baseClassIntro;
         const typeIntro = typed ? TS_TYPE_INTRO : JS_TYPE_INTRO;
         let modeIdent = jsIdent
           .callParen()

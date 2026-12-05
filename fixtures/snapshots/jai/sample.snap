@@ -1,0 +1,122 @@
+| // Jai sample with nested comments and #string heredoc
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| /* outer /* nested */ comment */
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| #import "Basic";
+  ^^^^^^^ kwd
+          ^^^^^^^ str
+                 ^ punct
+|
+| Vec2 :: struct {
+  ^^^^ var
+       ^^ oper
+          ^^^^^^ kwd
+                 ^ punct
+|     x: float32;
+      ^ var
+       ^ punct
+         ^^^^^^^ type
+                ^ punct
+|     y: float32 = ---;
+      ^ var
+       ^ punct
+         ^^^^^^^ type
+                 ^ oper
+                   ^^^ oper
+                      ^ punct
+| }
+  ^ punct
+|
+| add :: (a: Vec2, b: Vec2) -> Vec2 {
+  ^^^ var
+      ^^ oper
+         ^ punct
+          ^ var
+           ^ punct
+             ^^^^ var
+                 ^ punct
+                   ^ var
+                    ^ punct
+                      ^^^^ var
+                          ^ punct
+                            ^^ oper
+                               ^^^^ type
+                                    ^ punct
+|     res: Vec2;
+      ^^^ var
+         ^ punct
+           ^^^^ var
+               ^ punct
+|     res.x = a.x + b.x;
+      ^^^ var
+         ^ punct
+          ^ prop
+            ^ oper
+              ^ var
+               ^ punct
+                ^ prop
+                  ^ oper
+                    ^ var
+                     ^ punct
+                      ^ prop
+                       ^ punct
+|     res.y = a.y + b.y;
+      ^^^ var
+         ^ punct
+          ^ prop
+            ^ oper
+              ^ var
+               ^ punct
+                ^ prop
+                  ^ oper
+                    ^ var
+                     ^ punct
+                      ^ prop
+                       ^ punct
+|     return res;
+      ^^^^^^ kwd
+             ^^^ var
+                ^ punct
+| }
+  ^ punct
+|
+| main :: () {
+  ^^^^ var
+       ^^ oper
+          ^^ punct
+             ^ punct
+|     bits := 0h3f800000;
+      ^^^^ var
+           ^^ oper
+              ^^^^^^^^^^ num
+                        ^ punct
+|     msg := #string DONE
+      ^^^ var
+          ^^ oper
+             ^^^^^^^ kwd
+                     ^^^^ kwd
+| Hello from Jai!
+  ^^^^^^^^^^^^^^^~ str
+| DONE
+  ^^^^ kwd
+|     for 0..3 {
+      ^^^ kwd
+          ^ num
+           ^^ punct
+             ^ num
+               ^ punct
+|         print("%: %\n", it, msg);
+          ^^^^^ func
+               ^ punct
+                ^^^^^ str
+                     ^^ esc
+                       ^ str
+                        ^ punct
+                          ^^ kwd
+                            ^ punct
+                              ^^^ var
+                                 ^^ punct
+|     }
+      ^ punct
+| }
+  ^ punct

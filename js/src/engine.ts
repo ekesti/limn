@@ -121,6 +121,7 @@ export interface EmbedFrame {
 
 const EMPTY_U8 = /* @__PURE__ */ new Uint8Array(0);
 const EMPTY_EMBEDS: readonly EmbedFrame[] = [];
+const CUSTOM_MODE = -2;
 
 function stackKey(s: Uint8Array): string {
   let out = "";
@@ -206,6 +207,20 @@ export class Checkpoint {
       for (let i = 0; i < emCopy.length; i++) key += `;${emCopy[i]!.key}`;
     }
     return new Checkpoint(mode, stack, emCopy, key);
+  }
+
+  /** @internal */
+  static _fromCustom(state: Uint8Array): Checkpoint {
+    if (state.length === 0) {
+      return Checkpoint.INITIAL;
+    }
+    const copy = state.slice();
+    return new Checkpoint(CUSTOM_MODE, copy, EMPTY_EMBEDS, `c:${stackKey(copy)}`);
+  }
+
+  /** @internal */
+  _customState(): Uint8Array {
+    return this._mode === CUSTOM_MODE ? this._stack : EMPTY_U8;
   }
 }
 
@@ -429,6 +444,42 @@ export class Emitter {
   /** Reports whether the consumer requested early termination (from eachTokenWhile or scanFrom). */
   stopped(): boolean {
     return this.s.stop;
+  }
+
+  /** Reports whether the active scan is collecting line-start checkpoints (inside scanFrom). */
+  wantsCheckpoints(): boolean {
+    return this.s.cpActive && this.s.cpSuppress === 0;
+  }
+
+  /** Returns the custom scanner state bytes carried by the Checkpoint passed to scanFrom. */
+  resumeState(): Uint8Array {
+    if (this.s.depth > 0 || this.s.resumeCP === undefined) {
+      return EMPTY_U8;
+    }
+    return this.s.resumeCP._customState();
+  }
+
+  /**
+   * Reports a resumable custom scanner state at offset relative to the current scanner slice
+   * (typically immediately after '\n'). Flushes pending tokens before offset and returns false
+   * if the caller requested early termination.
+   */
+  checkpoint(offset: number, state: Uint8Array): boolean {
+    const s = this.s;
+    if (s.stop) return false;
+    if (!s.cpActive || s.cpSuppress > 0) return true;
+    const maxRel = this.limit - this.base;
+    const rel = offset < 0 ? 0 : offset > maxRel ? maxRel : offset;
+    const absPos = this.base + rel;
+    s.fillGap(absPos);
+    s.flushAll();
+    if (s.stop) return false;
+    const cp = Checkpoint._fromCustom(state);
+    if (s.fnCP !== undefined && s.fnCP(absPos, cp) === false) {
+      s.stop = true;
+      return false;
+    }
+    return true;
   }
 
   /** @internal */

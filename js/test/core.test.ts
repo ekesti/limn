@@ -582,4 +582,68 @@ describe("core runtime", () => {
     expect(shResumed).toEqual(expectedShTail);
     expect(htmlFull.length).toBeGreaterThan(0);
   });
+
+  test("custom scanner checkpoints and new languages (fish, sass, wxss)", () => {
+    const custom = new Grammar("hostlang", (src, e) => {
+      let inComment = e.resumeState().length > 0;
+      let i = 0;
+      while (i < src.length) {
+        if (inComment) {
+          const start = i;
+          while (i < src.length) {
+            if (src[i] === "\n") {
+              i++;
+              e.emit(start, i, TokenKind.Comment);
+              if (!e.checkpoint(i, new Uint8Array([1]))) return;
+              break;
+            }
+            if (src[i] === "*" && src[i + 1] === "/") {
+              i += 2;
+              inComment = false;
+              e.emit(start, i, TokenKind.Comment);
+              break;
+            }
+            i++;
+          }
+          if (i === src.length && inComment) e.emit(start, i, TokenKind.Comment);
+          continue;
+        }
+        if (src[i] === "\n") {
+          i++;
+          if (!e.checkpoint(i, new Uint8Array(0))) return;
+          continue;
+        }
+        if (src[i] === "/" && src[i + 1] === "*") {
+          inComment = true;
+          e.emit(i, i + 2, TokenKind.Comment);
+          i += 2;
+          continue;
+        }
+        i++;
+      }
+    });
+
+    const reg = all().with([custom]);
+    expect(reg.lookup("fish")?.name).toBe("fish");
+    expect(reg.lookup("sass")?.name).toBe("sass");
+    expect(reg.lookup("wxss")?.name).toBe("css");
+
+    const src = "a\n/* c1\nc2\n*/ b\n";
+    const cps: { off: number; cp: Checkpoint }[] = [];
+    reg.scanFrom(src, 0, Checkpoint.INITIAL, "hostlang", () => {}, (off, cp) => {
+      cps.push({ off, cp });
+      return true;
+    });
+    expect(cps.length).toBe(4);
+    expect(cps[0]!.cp.isInitial).toBe(true);
+    expect(cps[1]!.cp.isInitial).toBe(false);
+    expect(cps[1]!.cp.equals(cps[2]!.cp)).toBe(true);
+    expect(cps[3]!.cp.isInitial).toBe(true);
+
+    const c2Off = src.indexOf("c2");
+    const resumed: Token[] = [];
+    reg.scanFrom(src.slice(c2Off), c2Off, cps[1]!.cp, "hostlang", (t) => resumed.push(t));
+    expect(resumed[0]!.kind).toBe(TokenKind.Comment);
+    expect(resumed[0]!.start).toBe(c2Off);
+  });
 });

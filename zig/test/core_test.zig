@@ -551,3 +551,110 @@ test "scanFrom Tier 2 embedded HTML Markdown Bash heredoc and early stop" {
     defer alloc.free(expected_sh);
     try std.testing.expectEqualSlices(limn.Token, expected_sh, sh_resumed.items);
 }
+
+test "custom scanner checkpoints and new languages (fish, sass, wxss)" {
+    const alloc = std.testing.allocator;
+    const custom = limn.Grammar.init("hostlang", struct {
+        fn scan(src: []const u8, e: *limn.Emitter) void {
+            var in_comment = e.resumeState().len > 0;
+            var i: usize = 0;
+            while (i < src.len) {
+                if (in_comment) {
+                    const start = i;
+                    while (i < src.len) {
+                        if (src[i] == '\n') {
+                            i += 1;
+                            e.emit(start, i, .comment);
+                            if (!e.checkpoint(i, &[_]u8{1})) return;
+                            break;
+                        }
+                        if (i + 1 < src.len and src[i] == '*' and src[i + 1] == '/') {
+                            i += 2;
+                            in_comment = false;
+                            e.emit(start, i, .comment);
+                            break;
+                        }
+                        i += 1;
+                    }
+                    if (i == src.len and in_comment) e.emit(start, i, .comment);
+                    continue;
+                }
+                if (src[i] == '\n') {
+                    i += 1;
+                    if (!e.checkpoint(i, &.{})) return;
+                    continue;
+                }
+                if (i + 1 < src.len and src[i] == '/' and src[i + 1] == '*') {
+                    in_comment = true;
+                    e.emit(i, i + 2, .comment);
+                    i += 2;
+                    continue;
+                }
+                i += 1;
+            }
+        }
+    }.scan, &.{});
+
+    var reg = try limn.lang.all().with(alloc, &.{custom});
+    defer reg.deinit();
+    try std.testing.expectEqualStrings("fish", reg.lookup("fish").?.name);
+    try std.testing.expectEqualStrings("sass", reg.lookup("sass").?.name);
+    try std.testing.expectEqualStrings("css", reg.lookup("wxss").?.name);
+
+    const src = "a\n/* c1\nc2\n*/ b\n";
+    const CpEntry = struct { off: u32, cp: limn.Checkpoint };
+    const Ctx = struct {
+        alloc: std.mem.Allocator,
+        toks: *std.ArrayList(limn.Token),
+        cps: *std.ArrayList(CpEntry),
+    };
+    var toks: std.ArrayList(limn.Token) = .empty;
+    defer toks.deinit(alloc);
+    var cps: std.ArrayList(CpEntry) = .empty;
+    defer cps.deinit(alloc);
+    var ctx: Ctx = .{ .alloc = alloc, .toks = &toks, .cps = &cps };
+    reg.scanFrom(
+        src,
+        0,
+        .initial,
+        "hostlang",
+        &ctx,
+        struct {
+            fn onTok(c: *Ctx, t: limn.Token) void {
+                c.toks.append(c.alloc, t) catch {};
+            }
+        }.onTok,
+        struct {
+            fn onCp(c: *Ctx, off: u32, cp: limn.Checkpoint) bool {
+                c.cps.append(c.alloc, .{ .off = off, .cp = cp }) catch {};
+                return true;
+            }
+        }.onCp,
+    );
+    try std.testing.expectEqual(@as(usize, 4), cps.items.len);
+    try std.testing.expect(cps.items[0].cp.isInitial());
+    try std.testing.expect(!cps.items[1].cp.isInitial());
+    try std.testing.expect(cps.items[1].cp.eql(cps.items[2].cp));
+    try std.testing.expect(cps.items[3].cp.isInitial());
+
+    const c2_off: u32 = @intCast(std.mem.indexOf(u8, src, "c2").?);
+    var resumed: std.ArrayList(limn.Token) = .empty;
+    defer resumed.deinit(alloc);
+    var rctx: Ctx = .{ .alloc = alloc, .toks = &resumed, .cps = &cps };
+    reg.scanFrom(
+        src[c2_off..],
+        c2_off,
+        cps.items[1].cp,
+        "hostlang",
+        &rctx,
+        struct {
+            fn onTok(c: *Ctx, t: limn.Token) void {
+                c.toks.append(c.alloc, t) catch {};
+            }
+        }.onTok,
+        null,
+    );
+    try std.testing.expect(resumed.items.len > 0);
+    try std.testing.expectEqual(limn.TokenKind.comment, resumed.items[0].kind);
+    try std.testing.expectEqual(c2_off, resumed.items[0].start);
+}

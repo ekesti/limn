@@ -660,3 +660,152 @@ fn scan_from_tier2_embedded_html_md_heredoc_and_early_stop() {
         sh_expected[l2_off..]
     );
 }
+
+#[test]
+fn custom_scanner_checkpoints_and_resume() {
+    // Host-defined scanner supporting multi-line `/* ... */` comments and
+    // reporting resumable state at each line start (works even under
+    // `--no-default-features`).
+    let custom = Grammar::new("hostlang", &[], |src, e| {
+        let mut in_comment = !e.resume_state().is_empty();
+        let bytes = src.as_bytes();
+        let mut i = 0usize;
+        while i < bytes.len() {
+            if in_comment {
+                let start = i;
+                while i < bytes.len() {
+                    if bytes[i] == b'\n' {
+                        i += 1;
+                        e.emit(start, i, TokenKind::Comment);
+                        if !e.checkpoint(i, b"in-block-comment") {
+                            return;
+                        }
+                        break;
+                    }
+                    if i + 1 < bytes.len() && bytes[i] == b'*' && bytes[i + 1] == b'/' {
+                        i += 2;
+                        in_comment = false;
+                        e.emit(start, i, TokenKind::Comment);
+                        break;
+                    }
+                    i += 1;
+                }
+                if i == bytes.len() && in_comment {
+                    e.emit(start, i, TokenKind::Comment);
+                }
+                continue;
+            }
+            if bytes[i] == b'\n' {
+                i += 1;
+                if !e.checkpoint(i, &[]) {
+                    return;
+                }
+                continue;
+            }
+            if i + 1 < bytes.len() && bytes[i] == b'/' && bytes[i + 1] == b'*' {
+                in_comment = true;
+                let start = i;
+                i += 2;
+                e.emit(start, i, TokenKind::Comment);
+                continue;
+            }
+            if src[i..].starts_with("fn") {
+                e.emit(i, i + 2, TokenKind::Keyword);
+                i += 2;
+                continue;
+            }
+            i += 1;
+        }
+    });
+
+    let reg = Registry::new([custom]);
+    let src = "fn a\n/* line1\nline2\nend */ fn b\nfn c\n";
+
+    // Normal tokenize works and reports wants_checkpoints() == false
+    // implicitly.
+    let full = reg.tokenize(src, "hostlang");
+    assert_valid_partition("hostlang full", src, &full);
+
+    // Full scan_from collects checkpoints at every line start.
+    let mut scan_toks = Vec::new();
+    let mut cps = Vec::new();
+    reg.scan_from(
+        src,
+        0,
+        &limn::Checkpoint::initial(),
+        "hostlang",
+        |t| scan_toks.push(t),
+        |off, cp| {
+            cps.push((off, cp.clone()));
+            true
+        },
+    );
+    let coalesce = |toks: &[Token]| -> Vec<Token> {
+        let mut out: Vec<Token> = Vec::new();
+        for &t in toks {
+            if let Some(last) = out.last_mut()
+                && last.kind == t.kind
+                && last.end == t.start
+            {
+                last.end = t.end;
+            } else {
+                out.push(t);
+            }
+        }
+        out
+    };
+    assert_eq!(coalesce(&scan_toks), full);
+    assert_eq!(cps.len(), 5);
+    assert!(cps[0].1.is_initial());
+    assert!(!cps[1].1.is_initial()); // inside /* comment (16-byte heap-spilled state)
+    assert_eq!(cps[1].1, cps[2].1); // identical comment state on line 2 and line 3
+    assert!(cps[3].1.is_initial()); // converged back to initial after */
+    // Resuming from line 2 (inside multi-line comment) matches tail exactly.
+    let line2_off = src.find("line2").unwrap();
+    let line2_cp = cps
+        .iter()
+        .find(|(o, _)| *o == line2_off)
+        .expect("line2 checkpoint")
+        .1
+        .clone();
+    let mut resumed = Vec::new();
+    reg.scan_from(
+        &src[line2_off..],
+        line2_off,
+        &line2_cp,
+        "hostlang",
+        |t| resumed.push(t),
+        |_, _| true,
+    );
+    let expected_tail: Vec<Token> = full
+        .iter()
+        .copied()
+        .filter(|t| t.end as usize > line2_off)
+        .map(|t| {
+            if (t.start as usize) < line2_off {
+                Token::new(line2_off as u32, t.end, t.kind)
+            } else {
+                t
+            }
+        })
+        .collect();
+    assert_eq!(coalesce(&resumed), expected_tail);
+
+    // Early stop from on_checkpoint delivers tokens only up to stop offset.
+    let mut stopped_toks = Vec::new();
+    let mut stopped_at = 0usize;
+    reg.scan_from(
+        &src[line2_off..],
+        line2_off,
+        &line2_cp,
+        "hostlang",
+        |t| stopped_toks.push(t),
+        |off, _| {
+            stopped_at = off;
+            false
+        },
+    );
+    assert_eq!(stopped_at, src.find("end */").unwrap());
+    assert_eq!(stopped_toks.last().unwrap().end as usize, stopped_at);
+    assert_eq!(stopped_toks[0].kind, TokenKind::Comment);
+}

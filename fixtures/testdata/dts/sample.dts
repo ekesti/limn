@@ -1,0 +1,21 @@
+// Device Tree sample
+/dts-v1/;
+#include <dt-bindings/gpio/gpio.h>
+/include/ "soc.dtsi"
+
+/ {
+    compatible = "acme,board-v1";
+    #address-cells = <2>;
+    #size-cells = <2>;
+
+    uart0: serial@10000000 {
+        compatible = "ns16550a";
+        reg = <0x0 0x10000000 0x0 0x100>;
+        mac-address = [00 11 22 33 44 ff];
+        status = "okay";
+    };
+};
+
+&uart0 {
+    current-speed = <115200>;
+};

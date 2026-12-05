@@ -1,0 +1,114 @@
+| <!-- WeChat Mini Program WXML -->
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| <wxs module="fmt">
+  ^ punct
+   ^^^ kwd
+       ^^^^^^ prop
+             ^ oper
+              ^^^^^ str
+                   ^ punct
+| const label = (n) => "Count: " + n;
+  ^^^^^ kwd
+        ^^^^^ func
+              ^ oper
+                ^ punct
+                 ^ var
+                  ^ punct
+                    ^^ kwd
+                       ^^^^^^^^^ str
+                                 ^ oper
+                                   ^ var
+                                    ^ punct
+| module.exports = { label };
+  ^^^^^^ var
+        ^ punct
+         ^^^^^^^ prop
+                 ^ oper
+                   ^ punct
+                     ^^^^^ prop
+                           ^^ punct
+| </wxs>
+  ^^ punct
+    ^^^ kwd
+       ^ punct
+| <view class="container {{dark ? 'dark' : 'light'}}">
+  ^ punct
+   ^^^^ kwd
+        ^^^^^ prop
+             ^ oper
+              ^^^^^^^^^^^ str
+                         ^^ punct
+                           ^^^^ var
+                                ^ oper
+                                  ^^^^^^ str
+                                         ^ punct
+                                           ^^^^^^^ str
+                                                  ^^ punct
+                                                    ^ str
+                                                     ^ punct
+|   <block wx:if="{{items.length > 0}}">
+    ^ punct
+     ^^^^^ kwd
+           ^^^^^ kwd
+                ^ oper
+                 ^ str
+                  ^^ punct
+                    ^^^^^ var
+                         ^ punct
+                          ^^^^^^ prop
+                                 ^ oper
+                                   ^ num
+                                    ^^ punct
+                                      ^ str
+                                       ^ punct
+|     <view wx:for="{{items}}" wx:key="id" bind:tap="onSelect">
+      ^ punct
+       ^^^^ kwd
+            ^^^^^^ kwd
+                  ^ oper
+                   ^ str
+                    ^^ punct
+                      ^^^^^ var
+                           ^^ punct
+                             ^ str
+                               ^^^^^^ kwd
+                                     ^ oper
+                                      ^^^^ str
+                                           ^^^^^^^^ kwd
+                                                   ^ oper
+                                                    ^^^^^^^^^^ str
+                                                              ^ punct
+|       <text>{{fmt.label(item.count)}}</text>
+        ^ punct
+         ^^^^ kwd
+             ^^^ punct
+                ^^^ var
+                   ^ punct
+                    ^^^^^ func
+                         ^ punct
+                          ^^^^ var
+                              ^ punct
+                               ^^^^^ prop
+                                    ^^^^^ punct
+                                         ^^^^ kwd
+                                             ^ punct
+|     </view>
+      ^^ punct
+        ^^^^ kwd
+            ^ punct
+|   </block>
+    ^^ punct
+      ^^^^^ kwd
+           ^ punct
+|   <text wx:else>Empty</text>
+    ^ punct
+     ^^^^ kwd
+          ^^^^^^^ kwd
+                 ^ punct
+                       ^^ punct
+                         ^^^^ kwd
+                             ^ punct
+| </view>
+  ^^ punct
+    ^^^^ kwd
+        ^ punct

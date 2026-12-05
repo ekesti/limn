@@ -1,0 +1,86 @@
+| // HarmonyOS ArkTS component
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| @Entry
+  ^^^^^^ var
+| @Component
+  ^^^^^^^^^^ var
+| struct CounterPage {
+  ^^^^^^ kwd
+         ^^^^^^^^^^^ type
+                     ^ punct
+|   @State count: number = 0;
+    ^^^^^^ var
+           ^^^^^ prop
+                ^ punct
+                  ^^^^^^ type
+                         ^ oper
+                           ^ num
+                            ^ punct
+|   @Prop title: string = "Clicks";
+    ^^^^^ var
+          ^^^^^ prop
+               ^ punct
+                 ^^^^^^ type
+                        ^ oper
+                          ^^^^^^^^ str
+                                  ^ punct
+|
+|   build() {
+    ^^^^^ func
+         ^^ punct
+            ^ punct
+|     Column({ space: 12 }) {
+      ^^^^^^ func
+            ^^ punct
+               ^^^^^ prop
+                    ^ punct
+                      ^^ num
+                         ^^ punct
+                            ^ punct
+|       Text(`${this.title}: ${this.count}`)
+        ^^^^ func
+            ^ punct
+             ^ str
+              ^^^^^^ kwd
+                    ^ punct
+                     ^^^^^ prop
+                          ^ kwd
+                           ^^ str
+                             ^^^^^^ kwd
+                                   ^ punct
+                                    ^^^^^ prop
+                                         ^ kwd
+                                          ^ str
+                                           ^ punct
+|         .fontSize(20)
+          ^ punct
+           ^^^^^^^^ func
+                   ^ punct
+                    ^^ num
+                      ^ punct
+|       Button("Increment")
+        ^^^^^^ func
+              ^ punct
+               ^^^^^^^^^^^ str
+                          ^ punct
+|         .onClick(() => {
+          ^ punct
+           ^^^^^^^ func
+                  ^^^ punct
+                      ^^ kwd
+                         ^ punct
+|           this.count += 1;
+            ^^^^ kwd
+                ^ punct
+                 ^^^^^ prop
+                       ^^ oper
+                          ^ num
+                           ^ punct
+|         })
+          ^^ punct
+|     }
+      ^ punct
+|   }
+    ^ punct
+| }
+  ^ punct

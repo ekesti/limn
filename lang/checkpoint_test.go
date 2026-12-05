@@ -172,3 +172,81 @@ func TestScanFromTier2EmbeddedAndEarlyStop(t *testing.T) {
 		}
 	}
 }
+
+func TestCustomScannerCheckpointsAndNewLangs(t *testing.T) {
+	custom := limn.NewGrammar("hostlang", func(src string, e *limn.Emitter) {
+		inComment := len(e.ResumeState()) > 0
+		for i := 0; i < len(src); {
+			if inComment {
+				start := i
+				for i < len(src) {
+					if src[i] == '\n' {
+						i++
+						e.Emit(start, i, limn.Comment)
+						if !e.Checkpoint(i, []byte{1}) {
+							return
+						}
+						break
+					}
+					if i+1 < len(src) && src[i] == '*' && src[i+1] == '/' {
+						i += 2
+						inComment = false
+						e.Emit(start, i, limn.Comment)
+						break
+					}
+					i++
+				}
+				if i == len(src) && inComment {
+					e.Emit(start, i, limn.Comment)
+				}
+				continue
+			}
+			if src[i] == '\n' {
+				i++
+				if !e.Checkpoint(i, nil) {
+					return
+				}
+				continue
+			}
+			if i+1 < len(src) && src[i] == '/' && src[i+1] == '*' {
+				inComment = true
+				e.Emit(i, i+2, limn.Comment)
+				i += 2
+				continue
+			}
+			i++
+		}
+	})
+
+	reg := lang.All().With(custom)
+	// Verify fish & sass are distinct grammars and wxss resolves to css.
+	if reg.Lookup("fish").Name() != "fish" || reg.Lookup("sass").Name() != "sass" {
+		t.Fatalf("fish/sass should be distinct grammars")
+	}
+	if reg.Lookup("wxss").Name() != "css" {
+		t.Fatalf("wxss should resolve to css")
+	}
+
+	src := "a\n/* c1\nc2\n*/ b\n"
+	full := reg.Tokenize(src, "hostlang")
+	type cpEntry struct {
+		off int
+		cp  limn.Checkpoint
+	}
+	var cps []cpEntry
+	reg.ScanFrom(src, 0, limn.Checkpoint{}, "hostlang", nil, func(off int, cp limn.Checkpoint) bool {
+		cps = append(cps, cpEntry{off, cp})
+		return true
+	})
+	if len(cps) != 4 || !cps[0].cp.IsInitial() || cps[1].cp.IsInitial() || cps[1].cp != cps[2].cp || !cps[3].cp.IsInitial() {
+		t.Fatalf("unexpected custom checkpoints: %+v", cps)
+	}
+	c2Off := strings.Index(src, "c2")
+	var resumed []limn.Token
+	reg.ScanFrom(src[c2Off:], c2Off, cps[1].cp, "hostlang", func(tok limn.Token) {
+		resumed = append(resumed, tok)
+	}, nil)
+	if len(resumed) == 0 || resumed[0].Kind != limn.Comment || int(resumed[0].Start) != c2Off {
+		t.Fatalf("unexpected resumed tokens: %+v (full=%+v)", resumed, full)
+	}
+}

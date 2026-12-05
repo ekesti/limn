@@ -1,0 +1,13 @@
+<!-- WeChat Mini Program WXML -->
+<wxs module="fmt">
+const label = (n) => "Count: " + n;
+module.exports = { label };
+</wxs>
+<view class="container {{dark ? 'dark' : 'light'}}">
+  <block wx:if="{{items.length > 0}}">
+    <view wx:for="{{items}}" wx:key="id" bind:tap="onSelect">
+      <text>{{fmt.label(item.count)}}</text>
+    </view>
+  </block>
+  <text wx:else>Empty</text>
+</view>

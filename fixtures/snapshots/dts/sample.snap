@@ -1,0 +1,89 @@
+| // Device Tree sample
+  ^^^^^^^^^^^^^^^^^^^^^ cmnt
+| /dts-v1/;
+  ^^^^^^^^ kwd
+          ^ punct
+| #include <dt-bindings/gpio/gpio.h>
+  ^^^^^^^^ kwd
+           ^^^^^^^^^^^^^^^^^^^^^^^^^ str
+| /include/ "soc.dtsi"
+  ^^^^^^^^^ kwd
+            ^^^^^^^^^^ str
+|
+| / {
+  ^ oper
+    ^ punct
+|     compatible = "acme,board-v1";
+      ^^^^^^^^^^ prop
+                 ^ oper
+                   ^^^^^^^^^^^^^^^ str
+                                  ^ punct
+|     #address-cells = <2>;
+      ^^^^^^^^^^^^^^ prop
+                     ^ oper
+                       ^ oper
+                        ^ num
+                         ^ oper
+                          ^ punct
+|     #size-cells = <2>;
+      ^^^^^^^^^^^ prop
+                  ^ oper
+                    ^ oper
+                     ^ num
+                      ^ oper
+                       ^ punct
+|
+|     uart0: serial@10000000 {
+      ^^^^^ var
+           ^ punct
+             ^^^^^^ var
+                   ^^^^^^^^^ num
+                             ^ punct
+|         compatible = "ns16550a";
+          ^^^^^^^^^^ prop
+                     ^ oper
+                       ^^^^^^^^^^ str
+                                 ^ punct
+|         reg = <0x0 0x10000000 0x0 0x100>;
+          ^^^ prop
+              ^ oper
+                ^ oper
+                 ^^^ num
+                     ^^^^^^^^^^ num
+                                ^^^ num
+                                    ^^^^^ num
+                                         ^ oper
+                                          ^ punct
+|         mac-address = [00 11 22 33 44 ff];
+          ^^^^^^^^^^^ prop
+                      ^ oper
+                        ^ punct
+                         ^^ num
+                            ^^ num
+                               ^^ num
+                                  ^^ num
+                                     ^^ num
+                                        ^^ num
+                                          ^^ punct
+|         status = "okay";
+          ^^^^^^ prop
+                 ^ oper
+                   ^^^^^^ str
+                         ^ punct
+|     };
+      ^^ punct
+| };
+  ^^ punct
+|
+| &uart0 {
+  ^^^^^^ var
+         ^ punct
+|     current-speed = <115200>;
+      ^^^^^^^^^^^^^ prop
+                    ^ oper
+                      ^ oper
+                       ^^^^^^ num
+                             ^ oper
+                              ^ punct
+| };
+  ^^ punct

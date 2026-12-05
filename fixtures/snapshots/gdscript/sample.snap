@@ -1,0 +1,109 @@
+| # Godot GDScript player controller
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| @tool
+  ^^^^^ var
+| class_name Player
+  ^^^^^^^^^^ kwd
+             ^^^^^^ type
+| extends CharacterBody2D
+  ^^^^^^^ kwd
+          ^^^^^^^^^^^^^^^ type
+|
+| signal health_changed(new_value: int)
+  ^^^^^^ kwd
+         ^^^^^^^^^^^^^^ func
+                       ^ punct
+                        ^^^^^^^^^ var
+                                 ^ punct
+                                   ^^^ type
+                                      ^ punct
+|
+| @export var speed: float = 240.0
+  ^^^^^^^ var
+          ^^^ kwd
+              ^^^^^ var
+                   ^ punct
+                     ^^^^^ type
+                           ^ oper
+                             ^^^^^ num
+| @onready var sprite: Sprite2D = $Visual/Sprite2D
+  ^^^^^^^^ var
+           ^^^ kwd
+               ^^^^^^ var
+                     ^ punct
+                       ^^^^^^^^ type
+                                ^ oper
+                                  ^^^^^^^^^^^^^^^^ var
+| @onready var hud := %HudLabel
+  ^^^^^^^^ var
+           ^^^ kwd
+               ^^^ var
+                   ^^ oper
+                      ^^^^^^^^^ var
+|
+| const MAX_HP := 100
+  ^^^^^ kwd
+        ^^^^^^ var
+               ^^ oper
+                  ^^^ num
+| var tag := &"player"
+  ^^^ kwd
+      ^^^ var
+          ^^ oper
+             ^^^^^^^^^ str
+| var path := ^"Visual/Sprite2D"
+  ^^^ kwd
+      ^^^^ var
+           ^^ oper
+              ^^^^^^^^^^^^^^^^^^ str
+|
+| func _physics_process(delta: float) -> void:
+  ^^^^ kwd
+       ^^^^^^^^^^^^^^^^ func
+                       ^ punct
+                        ^^^^^ var
+                             ^ punct
+                               ^^^^^ type
+                                    ^ punct
+                                      ^^ oper
+                                         ^^^^ kwd
+                                             ^ punct
+|     var dir := Input.get_vector("left", "right", "up", "down")
+      ^^^ kwd
+          ^^^ var
+              ^^ oper
+                 ^^^^^ var
+                      ^ punct
+                       ^^^^^^^^^^ func
+                                 ^ punct
+                                  ^^^^^^ str
+                                        ^ punct
+                                          ^^^^^^^ str
+                                                 ^ punct
+                                                   ^^^^ str
+                                                       ^ punct
+                                                         ^^^^^^ str
+                                                               ^ punct
+|     velocity = dir * speed
+      ^^^^^^^^ var
+               ^ oper
+                 ^^^ var
+                     ^ oper
+                       ^^^^^ var
+|     move_and_slide()
+      ^^^^^^^^^^^^^^ func
+                    ^^ punct
+|     var rem := MAX_HP % 10
+      ^^^ kwd
+          ^^^ var
+              ^^ oper
+                 ^^^^^^ var
+                        ^ oper
+                          ^^ num
+|     health_changed.emit(rem)
+      ^^^^^^^^^^^^^^ var
+                    ^ punct
+                     ^^^^ func
+                         ^ punct
+                          ^^^ var
+                             ^ punct

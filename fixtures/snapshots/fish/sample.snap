@@ -1,0 +1,50 @@
+| #!/usr/bin/env fish
+  ^^^^^^^^^^^^^^^^^^^ cmnt
+| # Fish shell function
+  ^^^^^^^^^^^^^^^^^^^^^ cmnt
+| function greet --description 'Print greeting'
+  ^^^^^^^^ kwd
+                 ^^^^^^^^^^^^^ prop
+                               ^^^^^^^^^^^^^^^^ str
+|     set -l name $argv[1]
+      ^^^ kwd
+          ^^ prop
+                  ^^^^^ var
+                       ^ punct
+                        ^ num
+                         ^ punct
+|     if test -z "$name"
+      ^^ kwd
+         ^^^^ func
+              ^^ prop
+                 ^ str
+                  ^^^^^ var
+                       ^ str
+|         set name 'world\'s best'
+          ^^^ kwd
+                   ^^^^^^ str
+                         ^^ esc
+                           ^^^^^^^ str
+|     end
+      ^^^ kwd
+|     for i in (seq 1 3)
+      ^^^ kwd
+            ^^ kwd
+               ^ punct
+                ^^^ func
+                    ^ num
+                      ^ num
+                       ^ punct
+|         echo "Hello, $name (#$i)!" | string upper
+          ^^^^ func
+               ^^^^^^^^ str
+                       ^^^^^ var
+                            ^^^ str
+                               ^^ var
+                                 ^^^ str
+                                     ^ oper
+                                       ^^^^^^ func
+|     end
+      ^^^ kwd
+| end
+  ^^^ kwd

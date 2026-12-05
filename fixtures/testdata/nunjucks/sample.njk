@@ -1,0 +1,15 @@
+{# Nunjucks layout template #}
+{% extends "base.njk" %}
+{% block content %}
+  {% set greeting = "Hello" %}
+  <ul class="{{ theme | default('light') }}">
+  {% for item in items %}
+    {% if item.active and not item.hidden %}
+      <li>{{- greeting ~ " " ~ item.name | escape -}}</li>
+    {% elif item.fallback is defined %}
+      <li>{{ item.fallback }}</li>
+    {% endif %}
+  {% endfor %}
+  </ul>
+  {% raw %}{{ unparsed }}{% endraw %}
+{% endblock %}

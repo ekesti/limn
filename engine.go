@@ -129,6 +129,7 @@ func (r *Registry) Names() []string {
 }
 
 const inlineStackCap = 6
+const customModePlusOne uint8 = 0xff
 
 // Checkpoint is an opaque, immutable scanner state captured at a safe line start
 // (offset 0 or immediately after '\n'). The zero value represents the initial
@@ -180,12 +181,38 @@ func makeCheckpoint(startMode, mode uint8, stack []byte, frames []string) Checkp
 	return cp
 }
 
-func unpackCheckpoint(cp Checkpoint, startMode uint8) (mode uint8, stack []byte, frames []string) {
-	if cp.modePlusOne == 0 {
-		mode = startMode
-	} else {
-		mode = cp.modePlusOne - 1
+func makeCustomCheckpoint(state []byte) Checkpoint {
+	if len(state) == 0 {
+		return Checkpoint{}
 	}
+	cp := Checkpoint{modePlusOne: customModePlusOne}
+	if len(state) <= inlineStackCap {
+		cp.inlineLen = uint8(len(state))
+		copy(cp.inlineStack[:], state)
+		return cp
+	}
+	cp.inlineLen = 0xff
+	cp.extra = string(state)
+	return cp
+}
+
+func (c Checkpoint) customState() []byte {
+	if c.modePlusOne != customModePlusOne {
+		return nil
+	}
+	if c.inlineLen == 0xff {
+		return []byte(c.extra)
+	}
+	out := make([]byte, c.inlineLen)
+	copy(out, c.inlineStack[:c.inlineLen])
+	return out
+}
+
+func unpackCheckpoint(cp Checkpoint, startMode uint8) (mode uint8, stack []byte, frames []string) {
+	if cp.modePlusOne == 0 || cp.modePlusOne == customModePlusOne {
+		return startMode, nil, nil
+	}
+	mode = cp.modePlusOne - 1
 	if cp.inlineLen != 0xff && cp.inlineLen > 0 {
 		stack = cp.inlineStack[:cp.inlineLen]
 	}
@@ -230,6 +257,49 @@ func (e *Emitter) Stopped() bool {
 // Resumed reports whether this scanner slice was resumed mid-document (offset > 0).
 func (e *Emitter) Resumed() bool {
 	return e.resumed
+}
+
+// WantsCheckpoints reports whether the active scan is collecting line-start checkpoints
+// (i.e. inside ScanFrom and not inside an untracked embedded scan).
+func (e *Emitter) WantsCheckpoints() bool {
+	return e.s.cpActive && e.s.cpSuppress == 0
+}
+
+// ResumeState returns the custom scanner state bytes carried by the Checkpoint passed to
+// ScanFrom, or nil when starting from the initial state or during an embedded scan.
+func (e *Emitter) ResumeState() []byte {
+	if e.s.depth > 0 || !e.s.hasResume {
+		return nil
+	}
+	return e.s.resumeCP.customState()
+}
+
+// Checkpoint reports a resumable custom scanner state at byte offset relative to the current
+// scanner slice (typically immediately after '\n'). It flushes all pending tokens before offset,
+// delivers a Checkpoint carrying state (with empty state normalized to the initial Checkpoint)
+// to the ScanFrom callback, and returns false if the caller requested early termination.
+func (e *Emitter) Checkpoint(offset int, state []byte) bool {
+	s := e.s
+	if s.stop {
+		return false
+	}
+	if !s.cpActive || s.cpSuppress > 0 {
+		return true
+	}
+	maxRel := int(e.limit - e.base)
+	rel := max(0, min(offset, maxRel))
+	absPos := e.base + uint32(rel)
+	s.fillGap(absPos)
+	s.flushAll()
+	if s.stop {
+		return false
+	}
+	cp := makeCustomCheckpoint(state)
+	if s.fnCP != nil && !s.fnCP(int(absPos), cp) {
+		s.stop = true
+		return false
+	}
+	return true
 }
 
 // CheckpointsActive reports whether the current scan is collecting line-start checkpoints.

@@ -25,11 +25,14 @@ export interface MarkupExtension {
   readonly root?: readonly SyntaxRule[];
   readonly attrs?: readonly SyntaxRule[];
   readonly attrVal?: readonly SyntaxRule[];
+  readonly attrStrings?: readonly SyntaxRule[];
 }
 
 export interface MarkupLangOpts extends Omit<SyntaxLangMeta, "group"> {
   /** Enable `<script>` and `<style>` embedded language tags. */
   readonly embedTags?: boolean;
+  /** Additional `<tag>...</tag>` blocks whose bodies embed a target language (e.g. `<wxs>` -> `"js"`). */
+  readonly extraEmbedTags?: readonly { readonly tag: string; readonly lang: string }[];
   /** Directive attribute prefixes highlighted as `kwd`. */
   readonly directives?: readonly string[];
   /** Composable hooks for root, tag attributes, and attribute values. */
@@ -105,7 +108,7 @@ export function braceExprRules(
 }
 
 export function markupLang(opts: MarkupLangOpts): SyntaxLang {
-  const { name, aliases, extensions, embedTags = false, directives, extend } = opts;
+  const { name, aliases, extensions, embedTags = false, extraEmbedTags = [], directives, extend } = opts;
 
   return defineLang(
     { name, aliases, group: "web", extensions },
@@ -118,6 +121,10 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
       const attrVal = g.mode("attrVal");
       const scriptTag = embedTags ? g.mode("scriptTag") : undefined;
       const styleTag = embedTags ? g.mode("styleTag") : undefined;
+      const extraTagModes = extraEmbedTags.map((et) => ({
+        ...et,
+        mode: g.mode(`${et.tag}EmbedTag`),
+      }));
       const ext = extend?.(g);
 
       root.rules(
@@ -183,6 +190,13 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
               }),
             ]
           : []),
+        ...extraTagModes.map((et) =>
+          lit(et.tag, "kwd", {
+            foldCase: true,
+            nextIn: cs.allWs.union("/>"),
+            trans: g.to(et.mode),
+          }),
+        ),
         ident({
           start: cs.lower.union("_"),
           cont: TAG_CONT,
@@ -216,25 +230,36 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
         .rules(lit("=", "oper", { trans: g.to(attrVal) }));
 
       attrVal.skipSpaces().onDefault(g.popReconsume()).rules(
-        string('"', { escape: esc.none, multiline: true, trans: g.pop() }),
-        string("'", { escape: esc.none, multiline: true, trans: g.pop() }),
+        ...(ext?.attrStrings ?? [
+          string('"', { escape: esc.none, multiline: true, trans: g.pop() }),
+          string("'", { escape: esc.none, multiline: true, trans: g.pop() }),
+        ]),
         ...(ext?.attrVal ?? []),
         barewordRule(cs.allWs.union(">"), { fallback: "str", trans: g.pop() }),
       );
 
+      const tagBodyEmbed = (closeTag: string, targetLookup: string): SyntaxRule =>
+        rule(
+          p.seq(
+            p.lit(">").emit("punct"),
+            p.until(closeTag, {
+              fold: true,
+              afterIn: cs.allWs.union(">/"),
+              body: { embedLookup: targetLookup },
+            }),
+          ),
+          { trans: g.pop() },
+        );
+
+      for (const et of extraTagModes) {
+        et.mode.skipSpaces().rules(
+          lit("/>", "punct", { trans: g.pop() }),
+          tagBodyEmbed(`</${et.tag}`, et.lang),
+          ...attrRules,
+        );
+      }
+
       if (embedTags && scriptTag && styleTag) {
-        const tagBodyEmbed = (closeTag: string, targetLookup: string): SyntaxRule =>
-          rule(
-            p.seq(
-              p.lit(">").emit("punct"),
-              p.until(closeTag, {
-                fold: true,
-                afterIn: cs.allWs.union(">/"),
-                body: { embedLookup: targetLookup },
-              }),
-            ),
-            { trans: g.pop() },
-          );
 
         interface EmbedTagVariant {
           readonly name: string;
@@ -324,8 +349,13 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
           [
             {
               name: "scss",
-              lits: ['"scss"', "'scss'", '"sass"', "'sass'", '"less"', "'less'"],
+              lits: ['"scss"', "'scss'", '"less"', "'less'"],
               lang: "scss",
+            },
+            {
+              name: "sass",
+              lits: ['"sass"', "'sass'"],
+              lang: "sass",
             },
           ],
         );

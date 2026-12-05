@@ -172,8 +172,11 @@ export function scanVMMode(src: string, cm: CompiledVM, startMode: number, e: Em
       resumeEmbedded(src, cm, res.cp, res.frameIdx, e);
       return;
     }
-    const rawMode = res.cp._mode < 0 ? startMode : res.cp._mode;
-    const safeMode = rawMode < cm.modes.length ? rawMode : startMode;
+    if (res.cp._mode < 0) {
+      scanVMRange(src, 0, cm, startMode, startMode, undefined, true, false, e);
+      return;
+    }
+    const safeMode = res.cp._mode < cm.modes.length ? res.cp._mode : startMode;
     scanVMRange(src, 0, cm, startMode, safeMode, res.cp._stack, true, false, e);
     return;
   }

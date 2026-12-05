@@ -1,0 +1,15 @@
+{% comment %}
+  Product card template
+{% endcomment %}
+{% assign title = product.title | upcase %}
+<article class="card {{ product.status | default: 'draft' }}">
+  <h2>{{- title -}}</h2>
+  {% if product.available and product.price > 0 %}
+    <span>${{ product.price }}</span>
+  {% elsif product.coming_soon %}
+    <span>Soon</span>
+  {% else %}
+    <span>Sold out</span>
+  {% endif %}
+  {% raw %}{{ literal }}{% endraw %}
+</article>

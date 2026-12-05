@@ -23,6 +23,8 @@ export interface CodeContext {
 }
 
 export interface CPreprocOpts {
+  /** Directives followed by `<header>` or `"header"` include paths (default: `["include"]`). */
+  readonly includeDirectives?: readonly string[];
   /** Directives whose remaining text on the line is free message text (default: `["error", "warning"]`). */
   readonly textDirectives?: readonly string[];
   /** `#pragma <name>` subdirectives whose remaining text on the line is free text (default: `["mark"]`). */
@@ -37,6 +39,7 @@ export function cPreproc(
   ctx: CodeContext,
   opts?: CPreprocOpts,
 ): readonly SyntaxRule[] {
+  const includeDirectives = opts?.includeDirectives ?? ["include"];
   const textDirectives = opts?.textDirectives ?? ["error", "warning"];
   const textPragmas = opts?.textPragmas ?? ["mark"];
   const lineContinuation = opts?.lineContinuation ?? true;
@@ -87,7 +90,9 @@ export function cPreproc(
 
   return [
     rule(
-      p.seq("#", p.span(cs.ws), "include", p.notLook(p.char(cs.identCont))).emit("kwd"),
+      p
+        .seq("#", p.span(cs.ws), p.choice(...includeDirectives), p.notLook(p.char(cs.identCont)))
+        .emit("kwd"),
       { atLineStart: true, trans: g.push(ppInclude, { returnTo: ppLine }) },
     ),
     ...extraRules,

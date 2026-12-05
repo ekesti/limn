@@ -1,0 +1,110 @@
+| {% comment %}
+  ^^ cmnt
+     ^^^^^^^ cmnt
+             ^^~ cmnt
+|   Product card template
+  ^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+| {% endcomment %}
+  ^^ cmnt
+     ^^^^^^^^^^ cmnt
+                ^^ cmnt
+| {% assign title = product.title | upcase %}
+  ^^ punct
+     ^^^^^^ kwd
+            ^^^^^ var
+                  ^ oper
+                    ^^^^^^^ var
+                           ^ punct
+                            ^^^^^ prop
+                                  ^ oper
+                                    ^^^^^^ func
+                                           ^^ punct
+| <article class="card {{ product.status | default: 'draft' }}">
+  ^ punct
+   ^^^^^^^ kwd
+           ^^^^^ prop
+                ^ oper
+                 ^^^^^^ str
+                       ^^ punct
+                          ^^^^^^^ var
+                                 ^ punct
+                                  ^^^^^^ prop
+                                         ^ oper
+                                           ^^^^^^^ func
+                                                  ^ punct
+                                                    ^^^^^^^ str
+                                                            ^^ punct
+                                                              ^ str
+                                                               ^ punct
+|   <h2>{{- title -}}</h2>
+    ^ punct
+     ^^ kwd
+       ^^^^ punct
+            ^^^^^ var
+                  ^^^^^ punct
+                       ^^ kwd
+                         ^ punct
+|   {% if product.available and product.price > 0 %}
+    ^^ punct
+       ^^ kwd
+          ^^^^^^^ var
+                 ^ punct
+                  ^^^^^^^^^ prop
+                            ^^^ kwd
+                                ^^^^^^^ var
+                                       ^ punct
+                                        ^^^^^ prop
+                                              ^ oper
+                                                ^ num
+                                                  ^^ punct
+|     <span>${{ product.price }}</span>
+      ^ punct
+       ^^^^ kwd
+           ^ punct
+             ^^ punct
+                ^^^^^^^ var
+                       ^ punct
+                        ^^^^^ prop
+                              ^^^^ punct
+                                  ^^^^ kwd
+                                      ^ punct
+|   {% elsif product.coming_soon %}
+    ^^ punct
+       ^^^^^ kwd
+             ^^^^^^^ var
+                    ^ punct
+                     ^^^^^^^^^^^ prop
+                                 ^^ punct
+|     <span>Soon</span>
+      ^ punct
+       ^^^^ kwd
+           ^ punct
+                ^^ punct
+                  ^^^^ kwd
+                      ^ punct
+|   {% else %}
+    ^^ punct
+       ^^^^ kwd
+            ^^ punct
+|     <span>Sold out</span>
+      ^ punct
+       ^^^^ kwd
+           ^ punct
+                    ^^ punct
+                      ^^^^ kwd
+                          ^ punct
+|   {% endif %}
+    ^^ punct
+       ^^^^^ kwd
+             ^^ punct
+|   {% raw %}{{ literal }}{% endraw %}
+    ^^ punct
+       ^^^ kwd
+           ^^ punct
+                          ^^ punct
+                             ^^^^^^ kwd
+                                    ^^ punct
+| </article>
+  ^^ punct
+    ^^^^^^^ kwd
+           ^ punct

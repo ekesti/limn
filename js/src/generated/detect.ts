@@ -10,7 +10,10 @@ export const DETECT_LANG_BIAS = new Int16Array([-90, -128, 34, -106, -53, 131, 2
 export const DETECT_SHEBANGS: ReadonlyArray<readonly [string, string]> = [
   ["bash", "bash"],
   ["zsh", "bash"],
-  ["fish", "bash"],
+  ["fish", "fish"],
+  ["/nu", "nu"],
+  [" nu", "nu"],
+  ["\tnu", "nu"],
   ["pwsh", "powershell"],
   ["/sh", "bash"],
   [" sh", "bash"],
