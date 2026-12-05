@@ -1,0 +1,89 @@
+| A Press<kbd>Ctrl</kbd> key, H<sub>2</sub>O, and <a download href="https://example.com">link</a>.
+         ^ punct
+          ^^^ kwd
+             ^ punct
+                  ^^ punct
+                    ^^^ kwd
+                       ^ punct
+                               ^ punct
+                                ^^^ kwd
+                                   ^ punct
+                                     ^^ punct
+                                       ^^^ kwd
+                                          ^ punct
+                                                  ^ punct
+                                                   ^ kwd
+                                                     ^^^^^^^^ prop
+                                                              ^^^^ prop
+                                                                  ^ oper
+                                                                   ^^^^^^^^^^^^^^^^^^^^^ str
+                                                                                        ^ punct
+                                                                                             ^^ punct
+                                                                                               ^ kwd
+                                                                                                ^ punct
+|
+| <details open>
+  ^ punct
+   ^^^^^^^ kwd
+           ^^^^ prop
+               ^ punct
+| <summary>More</summary>
+  ^ punct
+   ^^^^^^^ kwd
+          ^ punct
+               ^^ punct
+                 ^^^^^^^ kwd
+                        ^ punct
+| **Bold** inside details.
+  ^^^^^^^^ kwd
+| </details>
+  ^^ punct
+    ^^^^^^^ kwd
+           ^ punct
+|
+| False-positive checks: Vec<T>, <Option>, <Input>, Map<A, B>, <your-token>, x <a and b > 0, foo<a>, <https://example.com>, unclosed <div here, and mid-line <script> tag mention.
+                                                                                                                                                             ^ punct
+                                                                                                                                                              ^^^^^^ kwd
+                                                                                                                                                                    ^ punct
+|
+| <script> is used to embed JS in HTML (prose paragraph at col 0, must not swallow doc).
+  ^ punct
+   ^^^^^^ kwd
+         ^ punct
+|
+| <style>.a {
+  ^ punct
+   ^^^^^ kwd
+        ^ punct
+         ^^ type
+            ^ punct
+|   color: red;
+    ^^^^^ prop
+         ^ punct
+              ^ punct
+| }
+  ^ punct
+| </style>
+  ^^ punct
+    ^^^^^ kwd
+         ^ punct
+| <script>const x = 1;
+  ^ punct
+   ^^^^^^ kwd
+         ^ punct
+          ^^^^^ kwd
+                ^ var
+                  ^ oper
+                    ^ num
+                     ^ punct
+| console.log(x);
+  ^^^^^^^ var
+         ^ punct
+          ^^^ func
+             ^ punct
+              ^ var
+               ^^ punct
+| </script>
+  ^^ punct
+    ^^^^^^ kwd
+          ^ punct
