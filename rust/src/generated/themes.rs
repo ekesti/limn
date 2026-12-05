@@ -1143,7 +1143,7 @@ pub static UNDEFINED_THEME: Theme = Theme {
         Color::EMPTY,
         Color::new("#4d9375"),
         Color::new("#5da994"),
-        Color::new("#c99076"),
+        Color::new("#4d9375"),
         Color::new("#4c9a91"),
         Color::new("#c98a7d"),
         Color::new("#e6cc77"),
@@ -1160,7 +1160,7 @@ pub static UNDEFINED_THEME: Theme = Theme {
     ],
     styles: [
         FontStyle::NONE,
-        FontStyle::NONE,
+        FontStyle::ITALIC,
         FontStyle::NONE,
         FontStyle::NONE,
         FontStyle::NONE,
@@ -1172,10 +1172,10 @@ pub static UNDEFINED_THEME: Theme = Theme {
         FontStyle::NONE,
         FontStyle::NONE,
         FontStyle::NONE,
+        FontStyle::BOLD,
         FontStyle::NONE,
         FontStyle::NONE,
-        FontStyle::NONE,
-        FontStyle::NONE,
+        FontStyle::ITALIC,
     ],
 };
 

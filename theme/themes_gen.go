@@ -738,7 +738,7 @@ var UndefinedTheme = Theme{
 	Tokens: Palette{
 		limn.Keyword:     "#4d9375",
 		limn.Type:        "#5da994",
-		limn.Constant:    "#c99076",
+		limn.Constant:    "#4d9375",
 		limn.Number:      "#4c9a91",
 		limn.String:      "#c98a7d",
 		limn.Escape:      "#e6cc77",
@@ -754,7 +754,10 @@ var UndefinedTheme = Theme{
 		limn.Error:       "#fdaeb7",
 	},
 	Styles: StylePalette{
+		limn.Keyword: StyleItalic,
 		limn.Comment: StyleItalic,
+		limn.Section: StyleBold,
+		limn.Error:   StyleItalic,
 	},
 }
 

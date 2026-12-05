@@ -655,7 +655,7 @@ export const THEMES: readonly ThemeSpec[] = [
     tokens: {
       kwd: "#4d9375",
       type: "#5da994",
-      const: "#c99076",
+      const: "#4d9375",
       num: "#4c9a91",
       str: "#c98a7d",
       esc: "#e6cc77",
@@ -669,6 +669,12 @@ export const THEMES: readonly ThemeSpec[] = [
       ins: "#85e89d",
       del: "#fdaeb7",
       err: "#fdaeb7",
+    },
+    styles: {
+      kwd: ["italic"],
+      cmnt: ["italic"],
+      section: ["bold"],
+      err: ["italic"],
     },
   },
 ];

@@ -3,6 +3,7 @@
 import type { Theme } from "../theme.js";
 
 const STYLES_0: readonly number[] = [0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0];
+const STYLES_1: readonly number[] = [0,2,0,0,0,0,0,2,0,0,0,0,0,1,0,0,2];
 
 /** Built-in dark theme. */
 export const dark: Theme = {
@@ -711,7 +712,7 @@ export const undefinedTheme: Theme = {
     "",
     "#4d9375",
     "#5da994",
-    "#c99076",
+    "#4d9375",
     "#4c9a91",
     "#c98a7d",
     "#e6cc77",
@@ -726,7 +727,7 @@ export const undefinedTheme: Theme = {
     "#fdaeb7",
     "#fdaeb7",
   ],
-  styles: STYLES_0,
+  styles: STYLES_1,
 };
 
 /** Sorted list of all built-in theme names. */

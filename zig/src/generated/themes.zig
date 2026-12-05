@@ -1152,7 +1152,7 @@ pub const undefined_theme: Theme = .{
         Color.empty,
         Color.init("#4d9375"),
         Color.init("#5da994"),
-        Color.init("#c99076"),
+        Color.init("#4d9375"),
         Color.init("#4c9a91"),
         Color.init("#c98a7d"),
         Color.init("#e6cc77"),
@@ -1169,7 +1169,7 @@ pub const undefined_theme: Theme = .{
     },
     .styles = .{
         FontStyle.none,
-        FontStyle.none,
+        .{ .italic = true },
         FontStyle.none,
         FontStyle.none,
         FontStyle.none,
@@ -1181,10 +1181,10 @@ pub const undefined_theme: Theme = .{
         FontStyle.none,
         FontStyle.none,
         FontStyle.none,
+        .{ .bold = true },
         FontStyle.none,
         FontStyle.none,
-        FontStyle.none,
-        FontStyle.none,
+        .{ .italic = true },
     },
 };
 
