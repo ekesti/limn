@@ -1,0 +1,40 @@
+| # dotenv configuration
+  ^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| export PORT=8080# inline comment
+  ^^^^^^ kwd
+         ^^^^ prop
+             ^ oper
+              ^^^^ num
+                  ^^^^^^^^^^^^^^^^ cmnt
+| DEBUG=true
+  ^^^^^ prop
+       ^ oper
+        ^^^^ const
+| BIN=$HOME/bin:${PATH}
+  ^^^ prop
+     ^ oper
+      ^^^^^ var
+           ^^^^^ str
+                ^^^^^^^ var
+| GREETING="hi $USER"
+  ^^^^^^^^ prop
+          ^ oper
+           ^^^^ str
+               ^^^^^ var
+                    ^ str
+| LITERAL='hi $USER ${PATH}'
+  ^^^^^^^ prop
+         ^ oper
+          ^^^^^^^^^^^^^^^^^^ str
+| COLOR="#ff0000"
+  ^^^^^ prop
+       ^ oper
+        ^^^^^^^^^ str
+| UNCLOSED=abc${123
+  ^^^^^^^^ prop
+          ^ oper
+           ^^^^^^^^ str
+| NEXT=ok
+  ^^^^ prop
+      ^ oper
+       ^^ str

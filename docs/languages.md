@@ -9,9 +9,9 @@
 | Functional and Logic | `lang-functional` | clojure, elixir, elm, erlang, fsharp, gleam, haskell, lean, lisp, ocaml, prolog, scheme |
 | Scripting and Scientific | `lang-scripting` | gdscript, julia, lua, matlab, nix, perl, py, r, rb, tcl |
 | JavaScript and TypeScript | `lang-js` | arkts, js, jsx, ts, tsx |
-| Web Markup and Styles | `lang-web` | astro, css, html, liquid, nunjucks, sass, scss, svelte, vue, wxml, xml |
+| Web Markup and Styles | `lang-web` | astro, css, html, liquid, nunjucks, sass, scss, svelte, svg, vue, wxml, xml |
 | Docs and Diagrams | `lang-docs` | md, mermaid, rst, tex, typst |
-| Data, Config, and Query | `lang-data` | antlr, cmake, graphql, hcl, ini, json, nginx, prisma, proto, sparql, sql, thrift, toml, yaml |
+| Data, Config, and Query | `lang-data` | antlr, cmake, dotenv, graphql, hcl, ini, json, nginx, prisma, proto, sparql, sql, thrift, toml, yaml |
 | Shell, Build, and Formats | `lang-shell` | awk, bash, bat, diff, docker, fish, http, log, make, nu, plain, powershell, regex |
 
 ### Canonical Names and Aliases
@@ -35,6 +35,7 @@
 | `dart` | - | Application and Managed |
 | `diff` | `patch` | Shell, Build, and Formats |
 | `docker` | `dockerfile` | Shell, Build, and Formats |
+| `dotenv` | `env` | Data, Config, and Query |
 | `dts` | `devicetree`, `dtsi`, `dtso` | Systems and Hardware |
 | `elixir` | `ex`, `exs` | Functional and Logic |
 | `elm` | - | Functional and Logic |
@@ -52,7 +53,7 @@
 | `hcl` | `terraform`, `tf` | Data, Config, and Query |
 | `html` | `htm` | Web Markup and Styles |
 | `http` | - | Shell, Build, and Formats |
-| `ini` | `conf`, `cfg`, `properties`, `dotenv`, `env` | Data, Config, and Query |
+| `ini` | `conf`, `cfg`, `properties` | Data, Config, and Query |
 | `jai` | - | Systems and Hardware |
 | `java` | - | Application and Managed |
 | `js` | `javascript`, `mjs`, `cjs` | JavaScript and TypeScript |
@@ -98,6 +99,7 @@
 | `sparql` | `rq` | Data, Config, and Query |
 | `sql` | `postgres`, `postgresql`, `sqlite`, `mysql` | Data, Config, and Query |
 | `svelte` | - | Web Markup and Styles |
+| `svg` | - | Web Markup and Styles |
 | `swift` | - | Application and Managed |
 | `tcl` | - | Scripting and Scientific |
 | `tex` | `latex` | Docs and Diagrams |
@@ -112,7 +114,7 @@
 | `vue` | - | Web Markup and Styles |
 | `wgsl` | - | Systems and Hardware |
 | `wxml` | - | Web Markup and Styles |
-| `xml` | `svg`, `plist` | Web Markup and Styles |
+| `xml` | `plist` | Web Markup and Styles |
 | `yaml` | `yml` | Data, Config, and Query |
 | `zig` | - | Systems and Hardware |
 
