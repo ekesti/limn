@@ -1,7 +1,15 @@
 import type { GrammarBuilder, ModeBuilder } from "./builder.ts";
 import { type CharSet, cs } from "./charset.ts";
 import { p, type Pattern } from "./pattern.ts";
-import { ident, lit, type ModeRef, rule, type SyntaxRule, type WordCheckInput } from "./rules.ts";
+import {
+  blockComment,
+  ident,
+  lit,
+  type ModeRef,
+  rule,
+  type SyntaxRule,
+  type WordCheckInput,
+} from "./rules.ts";
 import type { WordTable } from "./words.ts";
 import { skip } from "./skip.ts";
 
@@ -39,7 +47,7 @@ export function cPreproc(
   ctx: CodeContext,
   opts?: CPreprocOpts,
 ): readonly SyntaxRule[] {
-  const includeDirectives = opts?.includeDirectives ?? ["include"];
+  const includeDirectives = opts?.includeDirectives ?? ["include_next", "include"];
   const textDirectives = opts?.textDirectives ?? ["error", "warning"];
   const textPragmas = opts?.textPragmas ?? ["mark"];
   const lineContinuation = opts?.lineContinuation ?? true;
@@ -49,8 +57,9 @@ export function cPreproc(
     .mode("ppInclude")
     .skipSpaces()
     .onNewline(g.to(ctx.root))
-    .onDefault(g.popReconsume());
+    .onDefault(g.toReconsume(ppLine));
   ppInclude.rules(
+    blockComment("/*", "*/"),
     rule(p.seq("<", p.span(cs.not(">\n")), ">").emit("str"), {
       trans: g.to(ppLine),
     }),
@@ -93,7 +102,7 @@ export function cPreproc(
       p
         .seq("#", p.span(cs.ws), p.choice(...includeDirectives), p.notLook(p.char(cs.identCont)))
         .emit("kwd"),
-      { atLineStart: true, trans: g.push(ppInclude, { returnTo: ppLine }) },
+      { atLineStart: true, trans: g.to(ppInclude) },
     ),
     ...extraRules,
     rule(

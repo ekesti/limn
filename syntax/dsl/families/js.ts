@@ -295,6 +295,17 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
           lit("{", "punct", { trans: g.to(modeOf("switchExpr")) }),
         );
 
+      // Decorator arguments in class/struct/object member position (`@Watch('x') count = 0`):
+      // optional `(...)` call returns to `objKey` so the decorated member stays a property/method.
+      const decArgs = g.mode("decArgs");
+      decArgs
+        .skipSpaces()
+        .onDefault(g.toReconsume(modeOf("objKey")))
+        .rules(
+          ...comments,
+          lit("(", "punct", { trans: g.push(modeOf("expr"), { returnTo: modeOf("objKey") }) }),
+        );
+
       const template = g.interpString("template", {
         close: "`",
         multiline: true,
@@ -363,9 +374,25 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
             ),
           );
         } else {
+          if (typed && !mi.isExpr) {
+            // In TS value position, postfix `!` (not `!=` / `!==`) is non-null assertion; stay in val mode.
+            rules.push(
+              lit(["!==", "!="], "oper", { trans: toExpr }),
+              lit("!", "oper"),
+            );
+          }
+          if (typed && mi.name === "objVal") {
+            // Closing `>` of a generic method return type (`render(): Foo<T> { ... }`) stays in objVal
+            // so the following `{` opens a statement block instead of an object literal.
+            rules.push(
+              rule(p.seq(p.lit(">").emit("oper"), p.look(p.seq(p.span(cs.ws), "{")))),
+            );
+          }
           rules.push(
             lit(
-              ["/", "=", "+", "-", "*", "%", "&", "|", "^", "~", "!", "<", ">", "?"],
+              typed && !mi.isExpr
+                ? ["/", "=", "+", "-", "*", "%", "&", "|", "^", "~", "<", ">", "?"]
+                : ["/", "=", "+", "-", "*", "%", "&", "|", "^", "~", "!", "<", ">", "?"],
               "oper",
               { trans: toExpr },
             ),
@@ -382,8 +409,12 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
           lit(".", "punct", { trans: g.push(afterDot, { returnTo: valTarget }) }),
         );
 
+        const isObjMember = isObjKey || mi.name === "objExpr" || mi.name === "objVal";
         rules.push(
-          sigilIdent("@", { emit: "var" }),
+          sigilIdent("@", {
+            emit: "var",
+            trans: isObjMember ? g.to(decArgs) : undefined,
+          }),
           sigilIdent("#", { cont: JS_CONT, emit: "prop", trans: toVal }),
           lit(["(", "["], "punct", {
             trans: g.push(modeOf("expr"), { returnTo: valTarget }),
@@ -462,6 +493,12 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
             .fallback("var")
             .onWord("switch", g.push(switchHead))
             .onWord("function", g.push(funcExpect, { returnTo: valTarget }));
+          if (mi.name === "objVal") {
+            modeIdent = modeIdent.onWord(
+              "static",
+              g.push(blockHead, { returnTo: modeOf("objKey") }),
+            );
+          }
           if (importExportExpect) {
             modeIdent = modeIdent.onWords(
               ["import", "export"],

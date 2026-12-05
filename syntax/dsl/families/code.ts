@@ -403,6 +403,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
               .onDefault(g.popReconsume())
               .rules(
                 ...expectComments,
+                ...(tpOpen === "<" ? [lit(["<<", "->", "=>", "<=", ">="], "oper")] : []),
                 lit(tpClose, tpKind, { trans: g.pop() }),
                 lit(tpOpen, tpKind, { trans: g.push("typeParams") }),
                 ...(spec.words.typeParamRules ?? []),

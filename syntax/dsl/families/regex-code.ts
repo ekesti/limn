@@ -1,6 +1,7 @@
 import { defineLang, type GrammarBuilder, type ModeBuilder } from "../builder.ts";
 import { type CharSet, cs } from "../charset.ts";
-import { regexLiteral } from "../helpers.ts";
+import { nextRune, regexLiteral } from "../helpers.ts";
+import { p } from "../pattern.ts";
 import {
   CODE_OPER,
   identRule,
@@ -8,6 +9,7 @@ import {
   lit,
   type ModeRef,
   number,
+  rule,
   type SyntaxLang,
   type SyntaxLangMeta,
   type SyntaxRule,
@@ -17,6 +19,7 @@ import {
 import { words } from "../words.ts";
 
 export interface RegexCodeContext {
+  readonly allowRegex: boolean;
   readonly toExpr: Trans | undefined;
   readonly toVal: Trans | undefined;
   readonly valRetMode: ModeRef;
@@ -88,6 +91,23 @@ export function regexCodeLang(spec: RegexCodeLangInput): SyntaxLang {
       const interpExprVal = spec.interpBraces ? g.mode("interpExprVal") : undefined;
       const interpNested = spec.interpBraces ? g.mode("interpNested") : undefined;
       const interpNestedVal = spec.interpBraces ? g.mode("interpNestedVal") : undefined;
+      const interpRegex = spec.interpBraces
+        ? g
+            .mode("interpRegex")
+            .defaultKind("str")
+            .onNewline(g.stay())
+            .rules(
+              rule(
+                p.seq(
+                  p.lit("/").emit("punct"),
+                  ...(spec.regex.flags ? [p.span(cs.of(spec.regex.flags)).emit("kwd")] : []),
+                ),
+                { trans: g.pop() },
+              ),
+              nextRune("\\", "esc"),
+              lit("#{", "kwd", { trans: g.push(interpExpr!) }),
+            )
+        : undefined;
 
       const buildExtra = spec.rules(g, { root, interpExpr });
 
@@ -118,20 +138,44 @@ export function regexCodeLang(spec: RegexCodeLangInput): SyntaxLang {
           modeIdent = modeIdent.onWords(exprKwdList, toExpr ?? g.stay());
         }
 
-        const rules: SyntaxRule[] = [];
+        const rules: SyntaxRule[] = [lit(["\\\r\n", "\\\n"], "plain")];
         if (spec.dotLeadingNumber) {
           rules.push(number({ dotLeading: true, trans: toVal }));
         }
         rules.push(lineComment(spec.comment ?? "#"));
         if (allowRegex) {
+          if (interpRegex) {
+            rules.push(
+              rule(
+                p.seq(
+                  p.lit("/").emit("punct"),
+                  spec.regex.allowDoubleSlash ? p.notLook("*") : p.notLook(p.char(cs.of("/*"))),
+                  p.look(
+                    p.seq(
+                      p.repeat(
+                        p.choice(
+                          p.seq("\\", p.char(cs.not("\n"))),
+                          p.span(cs.not("/#\\\n"), { min: 1 }),
+                          p.seq("#", p.notLook("{")),
+                        ),
+                      ),
+                      "#{",
+                    ),
+                  ),
+                ),
+                { trans: g.push(interpRegex, { returnTo: valRetMode }) },
+              ),
+            );
+          }
           rules.push(
             regexLiteral(spec.regex.flags, {
               allowDoubleSlash: spec.regex.allowDoubleSlash,
+              interpBraces: spec.interpBraces,
               trans: toVal,
             }),
           );
         }
-        rules.push(...buildExtra({ toExpr, toVal, valRetMode }));
+        rules.push(...buildExtra({ allowRegex, toExpr, toVal, valRetMode }));
         if (afterDot) {
           rules.push(
             lit(["...", ".."], "punct", { trans: toVal }),

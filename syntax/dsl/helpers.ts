@@ -75,18 +75,31 @@ export function lineSpan(
 /** Matches an inline `/regex/flags` literal embedding the `regex` grammar. */
 export function regexLiteral(
   flags: string,
-  opts?: SyntaxRuleCommon & { readonly allowDoubleSlash?: boolean; readonly prefix?: string },
+  opts?: SyntaxRuleCommon & {
+    readonly allowDoubleSlash?: boolean;
+    readonly prefix?: string;
+    readonly interpBraces?: boolean;
+  },
 ): SyntaxRule {
+  const rbInterpSkip = skip().quote('"').quote("'");
   const body = p.repeat(
     p.choice(
-      p.span(cs.not("/[\\\n"), { min: 1 }),
+      ...(opts?.interpBraces
+        ? [
+            p.seq("#{", p.balanced("{", "}", { skip: rbInterpSkip, requireClose: true })),
+            p.span(cs.not("/[\\\n#"), { min: 1 }),
+            p.seq("#", p.notLook("{")),
+          ]
+        : [p.span(cs.not("/[\\\n"), { min: 1 })]),
       p.seq("\\", p.char(cs.not("\n"))),
       p.seq(
         "[",
         p.repeat(
           p.choice(
-            p.span(cs.not("]\\\n"), { min: 1 }),
+            p.seq("[:", p.span(cs.alpha, { min: 1 }), ":]"),
+            p.span(cs.not("]\\\n["), { min: 1 }),
             p.seq("\\", p.char(cs.not("\n"))),
+            p.lit("["),
           ),
         ),
         "]",
@@ -181,32 +194,47 @@ export function delimEmbed(opts: {
   );
 }
 
+/** Builds a pattern for hex, binary, decimal, and float literals with a custom digit separator (e.g. C23/C++14 `'`). */
+export function sepNumberPat(opts: {
+  readonly sep: string;
+  readonly suffix?: string;
+}): Pattern {
+  const digits = (set: CharSet) =>
+    p.seq(p.char(set), p.repeat(p.choice(p.char(set), p.seq(opts.sep, p.char(set)))));
+  return p.seq(
+    p.choice(
+      p.seq(
+        p.litFold("0x"),
+        p.choice(
+          p.seq(digits(cs.hex), p.opt(p.seq(".", p.opt(digits(cs.hex))))),
+          p.seq(".", digits(cs.hex)),
+        ),
+      ),
+      p.seq(p.litFold("0b"), digits(cs.of("01"))),
+      p.seq(
+        digits(cs.digit),
+        p.opt(
+          p.choice(
+            p.seq(".", digits(cs.digit)),
+            p.seq(
+              ".",
+              p.look(p.seq(p.char(cs.of("eE")), p.opt(p.char(cs.of("+-"))), p.char(cs.digit))),
+            ),
+          ),
+        ),
+      ),
+    ),
+    p.opt(p.seq(p.char(cs.of("eEpP")), p.opt(p.char(cs.of("+-"))), digits(cs.digit))),
+    ...(opts.suffix ? [p.span(cs.of(opts.suffix))] : []),
+  );
+}
+
 /** Matches hexadecimal, binary, decimal, and floating-point literals with a custom digit separator (e.g. C23/C++14 `'`). */
 export function sepNumber(opts: {
   readonly sep: string;
   readonly suffix?: string;
 }): SyntaxRule {
-  const digits = (set: CharSet) =>
-    p.seq(p.char(set), p.repeat(p.choice(p.char(set), p.seq(opts.sep, p.char(set)))));
-  return rule(
-    p
-      .seq(
-        p.choice(
-          p.seq(
-            p.litFold("0x"),
-            p.choice(
-              p.seq(digits(cs.hex), p.opt(p.seq(".", p.opt(digits(cs.hex))))),
-              p.seq(".", digits(cs.hex)),
-            ),
-          ),
-          p.seq(p.litFold("0b"), digits(cs.of("01"))),
-          p.seq(digits(cs.digit), p.opt(p.seq(".", digits(cs.digit)))),
-        ),
-        p.opt(p.seq(p.char(cs.of("eEpP")), p.opt(p.char(cs.of("+-"))), digits(cs.digit))),
-        ...(opts.suffix ? [p.span(cs.of(opts.suffix))] : []),
-      )
-      .emit("num"),
-  );
+  return rule(sepNumberPat(opts).emit("num"));
 }
 
 /** Matches hexadecimal floating-point literals (`0x1p-2`, `0x1.8p+3`, `0x.8p-1`). */

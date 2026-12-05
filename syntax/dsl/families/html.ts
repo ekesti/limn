@@ -17,7 +17,7 @@ import {
   trans,
 } from "../rules.ts";
 
-const MARKUP_NAME_START = cs.alpha.union("_");
+const MARKUP_NAME_START = cs.alpha.union("_", cs.nonAscii);
 const TAG_CONT = cs.identCont.union("-:.");
 const ATTR_STOP = cs.allWs.union("=>/{<");
 
@@ -31,6 +31,10 @@ export interface MarkupExtension {
 export interface MarkupLangOpts extends Omit<SyntaxLangMeta, "group"> {
   /** Enable `<script>` and `<style>` embedded language tags. */
   readonly embedTags?: boolean;
+  /** Default embedded language for `<script>` tags without a `lang`/`type` attribute (default `"js"`). */
+  readonly defaultScriptLang?: string;
+  /** Handle XML `<![CDATA[...]]>` wrappers inside embedded `<script>` / `<style>` tags (e.g. SVG). */
+  readonly cdataEmbed?: boolean;
   /** Additional `<tag>...</tag>` blocks whose bodies embed a target language (e.g. `<wxs>` -> `"js"`). */
   readonly extraEmbedTags?: readonly { readonly tag: string; readonly lang: string }[];
   /** Directive attribute prefixes highlighted as `kwd`. */
@@ -63,7 +67,7 @@ export function cdataRule(g: GrammarBuilder): SyntaxRule {
   return lit("<![CDATA[", "kwd", { trans: g.push(cdata) });
 }
 
-/** Vue-style `{{ expr }}` interpolation rule (stops before `</` if unclosed). */
+/** Vue-style `{{ expr }}` interpolation rule (stops before `</` outside strings if unclosed). */
 export function mustacheRule(lang: string): SyntaxRule {
   return rule(
     p.seq(
@@ -71,7 +75,10 @@ export function mustacheRule(lang: string): SyntaxRule {
       p
         .repeat(
           p.choice(
-            p.span(cs.not("}<"), { min: 1 }),
+            p.seq('"', p.repeat(p.choice(p.span(cs.not('"\\\n'), { min: 1 }), p.seq("\\", p.char(cs.not("\n"))))), p.opt('"')),
+            p.seq("'", p.repeat(p.choice(p.span(cs.not("'\\\n"), { min: 1 }), p.seq("\\", p.char(cs.not("\n"))))), p.opt("'")),
+            p.seq("`", p.repeat(p.choice(p.span(cs.not("`\\"), { min: 1 }), p.seq("\\", p.anyUtf8()))), p.opt("`")),
+            p.span(cs.not("}<\"'`"), { min: 1 }),
             p.seq(p.notLook(p.choice("}}", "</")), p.char(cs.of("}<"))),
           ),
         )
@@ -89,8 +96,13 @@ export function frontmatterRule(lang: string): SyntaxRule {
       p.lit("---").emit("section"),
       p.atEol(),
       p.opt(p.newline()),
-      p.until("\n---", { body: { embedLookup: lang } }),
-      p.opt(p.seq("\n", p.lit("---").emit("section"))),
+      p.choice(
+        p.lit("---").emit("section"),
+        p.seq(
+          p.until("\n---", { body: { embedLookup: lang } }),
+          p.opt(p.seq("\n", p.lit("---").emit("section"))),
+        ),
+      ),
     ),
   );
 }
@@ -98,17 +110,42 @@ export function frontmatterRule(lang: string): SyntaxRule {
 /** `{ expr }` interpolation slots for root, tag attributes, and attribute values (Svelte/Astro). */
 export function braceExprRules(
   lang: string,
-  opts?: { readonly svelteBlocks?: boolean },
+  opts?: { readonly svelteBlocks?: boolean; readonly g?: GrammarBuilder },
 ): MarkupExtension {
+  const attrStrings = opts?.g
+    ? (() => {
+        const g = opts.g;
+        const brace = braceEmbedRule(lang, false);
+        const attrDbl = g.mode("braceAttrDbl");
+        const attrSgl = g.mode("braceAttrSgl");
+        attrDbl.defaultKind("str").rules(lit('"', "str", { trans: g.pop() }), brace);
+        attrSgl.defaultKind("str").rules(lit("'", "str", { trans: g.pop() }), brace);
+        return [
+          lit('"', "str", { trans: g.to(attrDbl) }),
+          lit("'", "str", { trans: g.to(attrSgl) }),
+        ];
+      })()
+    : undefined;
   return {
     root: [braceEmbedRule(lang, opts?.svelteBlocks ?? false)],
     attrs: [braceEmbedRule(lang, false)],
     attrVal: [braceEmbedRule(lang, false, trans.pop())],
+    attrStrings,
   };
 }
 
 export function markupLang(opts: MarkupLangOpts): SyntaxLang {
-  const { name, aliases, extensions, embedTags = false, extraEmbedTags = [], directives, extend } = opts;
+  const {
+    name,
+    aliases,
+    extensions,
+    embedTags = false,
+    defaultScriptLang = "js",
+    cdataEmbed = false,
+    extraEmbedTags = [],
+    directives,
+    extend,
+  } = opts;
 
   return defineLang(
     { name, aliases, group: "web", extensions },
@@ -139,7 +176,20 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
           trans: g.push(closeTagName),
         }),
         blockComment("<!--", "-->"),
-        rule(p.seq("<!", p.span(cs.not(">")), p.opt(">")).emit("section")),
+        rule(
+          p
+            .seq(
+              "<!",
+              p.repeat(
+                p.choice(
+                  p.span(cs.not(">["), { min: 1 }),
+                  p.seq("[", p.balanced("[", "]", { requireClose: true })),
+                ),
+              ),
+              p.opt(">"),
+            )
+            .emit("section"),
+        ),
         rule(p.seq("<?", p.span(cs.not(">")), p.opt(">")).emit("section")),
       );
 
@@ -162,7 +212,7 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
             ]
           : []),
         ident({
-          start: cs.lower.union("_"),
+          start: cs.lower.union("_", cs.nonAscii),
           cont: TAG_CONT,
           fallback: "kwd",
           trans: g.to(tagAttrs),
@@ -198,7 +248,7 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
           }),
         ),
         ident({
-          start: cs.lower.union("_"),
+          start: cs.lower.union("_", cs.nonAscii),
           cont: TAG_CONT,
           fallback: "kwd",
           trans: g.to(tagAttrs),
@@ -242,11 +292,30 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
         rule(
           p.seq(
             p.lit(">").emit("punct"),
-            p.until(closeTag, {
-              fold: true,
-              afterIn: cs.allWs.union(">/"),
-              body: { embedLookup: targetLookup },
-            }),
+            ...(cdataEmbed
+              ? [
+                  p.choice(
+                    p.seq(
+                      p.span(cs.allWs),
+                      p.lit("<![CDATA[").emit("kwd"),
+                      p.until("]]>", { body: { embedLookup: targetLookup } }),
+                      p.opt(p.lit("]]>").emit("kwd")),
+                      p.until(closeTag, { fold: true, afterIn: cs.allWs.union(">/") }),
+                    ),
+                    p.until(closeTag, {
+                      fold: true,
+                      afterIn: cs.allWs.union(">/"),
+                      body: { embedLookup: targetLookup },
+                    }),
+                  ),
+                ]
+              : [
+                  p.until(closeTag, {
+                    fold: true,
+                    afterIn: cs.allWs.union(">/"),
+                    body: { embedLookup: targetLookup },
+                  }),
+                ]),
           ),
           { trans: g.pop() },
         );
@@ -264,6 +333,7 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
         interface EmbedTagVariant {
           readonly name: string;
           readonly lits: readonly string[];
+          readonly bare?: readonly string[];
           readonly lang: string;
         }
 
@@ -287,6 +357,15 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
               ...attrRules,
             );
             variantRules.push(lit(v.lits, "str", { foldCase: true, trans: g.to(mode) }));
+            if (v.bare && v.bare.length > 0) {
+              variantRules.push(
+                lit(v.bare, "str", {
+                  foldCase: true,
+                  nextIn: cs.allWs.union("/>"),
+                  trans: g.to(mode),
+                }),
+              );
+            }
           }
 
           base.skipSpaces().rules(
@@ -316,14 +395,15 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
           scriptTag,
           "script",
           "</script",
-          "js",
+          defaultScriptLang,
           ["lang", "type"],
           [
-            { name: "tsx", lits: ['"tsx"', "'tsx'"], lang: "tsx" },
-            { name: "jsx", lits: ['"jsx"', "'jsx'"], lang: "jsx" },
+            { name: "tsx", lits: ['"tsx"', "'tsx'"], bare: ["tsx"], lang: "tsx" },
+            { name: "jsx", lits: ['"jsx"', "'jsx'"], bare: ["jsx"], lang: "jsx" },
             {
               name: "ts",
               lits: ['"ts"', "'ts'", '"typescript"', "'typescript'"],
+              bare: ["ts", "typescript"],
               lang: "ts",
             },
             {
@@ -336,6 +416,7 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
                 '"importmap"',
                 "'importmap'",
               ],
+              bare: ["application/json", "application/ld+json", "importmap"],
               lang: "json",
             },
           ],
@@ -350,11 +431,13 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
             {
               name: "scss",
               lits: ['"scss"', "'scss'", '"less"', "'less'"],
+              bare: ["scss", "less"],
               lang: "scss",
             },
             {
               name: "sass",
               lits: ['"sass"', "'sass'"],
+              bare: ["sass"],
               lang: "sass",
             },
           ],

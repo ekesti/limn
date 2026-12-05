@@ -6,13 +6,38 @@ import { skip } from "../skip.ts";
 const JS_IDENT_START = cs.identStart.union("$");
 const JS_IDENT_CONT = cs.identCont.union("$");
 
-/** Skips JS/TS quotes and comments inside balanced expressions (JSX, HTML/Svelte/Astro). */
+const jsRegexSkipPat: Pattern = p.seq(
+  p.choice("=>", p.char(cs.of("(,=:;!&|?[+-*%~^\n"))),
+  p.span(cs.ws),
+  "/",
+  p.notLook(p.char(cs.of("/*\n"))),
+  p.repeat(
+    p.choice(
+      p.span(cs.not("/[\\\n"), { min: 1 }),
+      p.seq("\\", p.char(cs.not("\n"))),
+      p.seq(
+        "[",
+        p.repeat(
+          p.choice(
+            p.span(cs.not("]\\\n"), { min: 1 }),
+            p.seq("\\", p.char(cs.not("\n"))),
+          ),
+        ),
+        "]",
+      ),
+    ),
+  ),
+  "/",
+);
+
+/** Skips JS/TS quotes, regex literals, and comments inside balanced expressions (JSX, HTML/Svelte/Astro). */
 export const jsExprSkip = skip()
   .quote('"')
   .quote("'")
   .quote("`", { multiline: true })
   .lineComment("//")
-  .blockComment("/*", "*/");
+  .blockComment("/*", "*/")
+  .pat(jsRegexSkipPat);
 
 const jsBalancedSkip = skip()
   .quote('"', { multiline: true })
@@ -21,6 +46,18 @@ const jsBalancedSkip = skip()
   .lineComment("//")
   .blockComment("/*", "*/")
   .pat("=>");
+
+const tsBraceBlockSkip = p.seq(
+  "{",
+  p.balanced("{", "}", {
+    skip: jsBalancedSkip,
+    requireClose: true,
+  }),
+);
+
+const tsParenSkip = jsBalancedSkip.pat(tsBraceBlockSkip);
+
+export const tsAngleSkipMulti = jsBalancedSkip.pat(tsBraceBlockSkip);
 
 const tsAngleSkip = jsBalancedSkip.pat(
   p.seq(
@@ -66,7 +103,7 @@ const jsArrowTail: Pattern = p.choice(
 export const jsParenArrowPat: Pattern = p.seq(
   "(",
   p.balanced("(", ")", {
-    skip: jsBalancedSkip,
+    skip: tsParenSkip,
     requireClose: true,
     stop: cs.of(";"),
   }),

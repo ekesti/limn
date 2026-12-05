@@ -2,7 +2,7 @@ import { esc } from "../escape.ts";
 import type { GrammarBuilder } from "../builder.ts";
 import { cs } from "../charset.ts";
 import { delimEmbed } from "../helpers.ts";
-import { jsExprSkip, jsParenArrowPat } from "./js-patterns.ts";
+import { jsExprSkip, jsParenArrowPat, tsAngleSkipMulti } from "./js-patterns.ts";
 import { p } from "../pattern.ts";
 import {
   blockComment,
@@ -115,7 +115,7 @@ export function addJsxModes(
             open: "<",
             close: ">",
             body: { embedMode: exprMode },
-            stop: cs.of("\n;"),
+            skip: tsAngleSkipMulti,
           }),
         ]
       : []),

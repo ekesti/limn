@@ -89,14 +89,17 @@ export function stylesheetLang(opts: StylesheetLangOpts): SyntaxLang {
       ),
     );
 
-    const cssEscChar = p.seq("\\", p.char(cs.not("\n")));
+    const cssEscChar = p.seq(
+      "\\",
+      p.choice(p.seq(p.span(cs.hex, { min: 1, max: 6 }), p.opt(p.char(cs.ws))), p.char(cs.not("\n"))),
+    );
 
     const cssUnquotedUrl = rule(
       p.seq(
         p.litFold("url").emit("func"),
         p.lit("(").emit("punct"),
         p.span(cs.ws),
-        p.notLook(p.char(cs.of("\"'"))),
+        p.notLook(p.char(cs.of("\"'$"))),
         p.choice(
           p.balanced("(", ")", {
             skip: cssEscChar,
@@ -192,7 +195,7 @@ export function stylesheetLang(opts: StylesheetLangOpts): SyntaxLang {
       cssIdent.onFallback(p.seq(":", p.char(cs.ws)), "prop"),
     );
 
-    const cssBlockSelectorLook = p.seq(p.span(cs.not(";{}\n")), "{");
+    const cssBlockSelectorLook = p.limit(256, p.seq(p.span(cs.not(";{}")), "{"));
 
     block.skipSpaces().rules(
       ...sharedHead,

@@ -54,20 +54,31 @@ export function lispLang(spec: LispLangInput): SyntaxLang {
       const root = g.mode("root");
       const afterOpen = g.mode("afterOpen");
 
-      // Only treat a digit-leading token as a number when not followed by symbol continuation chars
-      // (so symbols like `1+`, `1-`, `2d-vec` stay intact instead of splitting off the leading digit).
+      // Only treat a digit-leading token (with optional +/- sign) as a number when not followed
+      // by symbol continuation chars (so symbols like `1+`, `1-`, `2d-vec` stay intact).
       const numPat = p
         .seq(
+          p.opt(p.char(cs.of("+-"))),
           p.look(p.char(cs.digit)),
           p.stdNum(),
-          p.opt(p.seq("/", p.span(cs.digit, { min: 1 }))),
+          p.opt(
+            p.choice(
+              p.seq("/", p.span(cs.digit, { min: 1 })),
+              p.seq(p.char(cs.of("dDfFsSlL")), p.opt(p.char(cs.of("+-"))), p.span(cs.digit, { min: 1 })),
+              p.char(cs.of("MN")),
+            ),
+          ),
           p.notLook(p.char(cont)),
         )
         .emit("num");
 
-      const shared: SyntaxRule[] = [
+      const commentRules: SyntaxRule[] = [
         lineComment(";"),
         ...(spec.blockComment ? [blockComment("#|", "|#", { nested: true })] : []),
+      ];
+
+      const shared: SyntaxRule[] = [
+        ...commentRules,
         ...(spec.rules ?? []),
         string('"', { multiline: true, escape: esc.backslash() }),
         rule(
@@ -80,24 +91,25 @@ export function lispLang(spec: LispLangInput): SyntaxLang {
       ];
 
       root.skipSpaces().rules(
-        lit(openers, "punct", { trans: g.push(afterOpen) }),
+        lit(openers, "punct", { trans: g.to(afterOpen) }),
         ...shared,
-        ident({ start: cs.identStart.union(cs.digit), cont, table, fallback: "var" }),
+        ident({ start: cs.identStart.union(cs.digit, "+-*/<>=!?"), cont, table, fallback: "var" }),
       );
 
       afterOpen
         .skipSpaces()
-        .onDefault(g.popReconsume())
+        .onDefault(g.toReconsume(root))
         .rules(
-          lit(openers, "punct", { trans: g.push(afterOpen) }),
-          lit(closers, "punct", { trans: g.pop() }),
-          rule(numPat, { trans: g.pop() }),
+          ...commentRules,
+          lit(openers, "punct"),
+          lit(closers, "punct", { trans: g.to(root) }),
+          rule(numPat, { trans: g.to(root) }),
           ident({
             start: cs.identStart.union(cs.digit, "+-*/<>=!?"),
             cont,
             table,
             fallback: "func",
-            trans: g.pop(),
+            trans: g.to(root),
           }),
         );
     },
