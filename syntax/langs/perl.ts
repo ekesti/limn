@@ -2,6 +2,7 @@ import {
   esc,
   balancedRule,
   cs,
+  heredoc,
   lit,
   p,
   pairedDelimBody,
@@ -25,11 +26,12 @@ export default regexCodeLang({
     funcAfter: "sub",
   },
   regex: { flags: "msixpodualngc", allowDoubleSlash: true },
-  rules: (g) => {
+  rules: (g, { root }) => {
+    const perlEscSpec = esc.backslash("hex2", "oct3");
     const dblStr = g.interpString("dblStr", {
       close: '"',
       multiline: true,
-      escape: esc.backslash("hex2", "oct3"),
+      escape: perlEscSpec,
       extraRules: [
         balancedRule("${", "}", "var"),
         balancedRule("@{", "}", "var"),
@@ -42,6 +44,46 @@ export default regexCodeLang({
       multiline: true,
       escLits: ["\\'", "\\\\"],
     });
+    const heredocStr = g.mode("heredocStr");
+    heredocStr
+      .defaultKind("str")
+      .onNewline(g.stay())
+      .rules(
+        rule(p.escape(perlEscSpec).emit("esc")),
+        balancedRule("${", "}", "var"),
+        balancedRule("@{", "}", "var"),
+        sigilIdent("$", { cont: cs.identCont.union(":"), emit: "var" }),
+        sigilIdent("@", { cont: cs.identCont.union(":"), emit: "var" }),
+      );
+
+    const delimWord = p.seq(p.char(cs.identStart), p.span(cs.identCont, { max: 31 }));
+    const restOfLine = p.span(cs.not("\n")).embedMode(root);
+    const perlQuotedDoc = heredoc()
+      .space(p.span(cs.ws))
+      .restOfLine(restOfLine)
+      .delim((cap) => p.choice(p.seq("'", cap(delimWord), "'"), p.seq("\\", cap(delimWord))));
+    const perlInterpQuotedDoc = heredoc()
+      .space(p.span(cs.ws))
+      .restOfLine(restOfLine)
+      .delim((cap) =>
+        p.choice(p.seq('"', cap(delimWord), '"'), p.seq("`", cap(delimWord), "`")),
+      )
+      .bodyMode(heredocStr, "str");
+    const perlBareDoc = heredoc()
+      .noSpace()
+      .restOfLine(restOfLine)
+      .delim((cap) => cap(delimWord))
+      .bodyMode(heredocStr, "str");
+    const perlQuotedHeredocs = [
+      perlQuotedDoc.open("<<~", { strip: "ws" }),
+      perlInterpQuotedDoc.open("<<~", { strip: "ws" }),
+      perlQuotedDoc.open("<<"),
+      perlInterpQuotedDoc.open("<<"),
+    ];
+    const perlBareHeredocs = [
+      perlBareDoc.open("<<~", { strip: "ws" }),
+      perlBareDoc.open("<<"),
+    ];
 
     const perlEsc = p.seq("\\", p.anyUtf8());
     const perlFlat = (d: string) => p.repeat(p.choice(perlEsc, p.char(cs.not(d + "\n"))));
@@ -70,7 +112,7 @@ export default regexCodeLang({
       ...perlPairs.map(([o, c]) => p.seq(o, p.balanced(o, c, { skip: perlEsc }))),
     );
 
-    return ({ toExpr, toVal, valRetMode }) => [
+    return ({ allowRegex, toExpr, toVal, valRetMode }) => [
       // POD documentation block (=pod / =head1 ... =cut)
       rule(
         p
@@ -100,7 +142,10 @@ export default regexCodeLang({
       ),
       lit('"', "str", { trans: g.push(dblStr, { returnTo: valRetMode }) }),
       lit("'", "str", { trans: g.push(singleStr, { returnTo: valRetMode }) }),
-      string("`", { multiline: true, escape: esc.backslash("hex2", "oct3"), trans: toVal }),
+      string("`", { multiline: true, escape: perlEscSpec, trans: toVal }),
+      ...perlQuotedHeredocs.map((h) => h.toRule({ trans: toVal })),
+      // Bare `<<EOF` / `<<~EOF` only in expression position so `1<<BIT` stays a bit shift.
+      ...(allowRegex ? perlBareHeredocs.map((h) => h.toRule({ trans: toVal })) : []),
       // Special punctuation variables ($_, $1, $@, $!, $?, $$, $/)
       rule(
         p
