@@ -1,6 +1,6 @@
 # Usage and API Guide
 
-Complete usage examples across all runtimes, HTML styling options, bundle/binary size tuning, and CLI flags. See [`languages.md`](languages.md) for all 85 languages and 25 themes, and [`integrations.md`](integrations.md) for Markdown and TUI framework adapters.
+Complete usage examples across all runtimes, HTML styling options, custom grammars and themes, bundle/binary size tuning, and CLI flags. See [`languages.md`](languages.md) for all supported languages and 25 themes, and [`integrations.md`](integrations.md) for Markdown and TUI framework adapters.
 
 ## Runtimes
 
@@ -413,6 +413,139 @@ Token CSS class suffixes (`--limn-*` / `.limn-*`):
 | Literals | `const`, `num`, `str`, `esc`, `cmnt` |
 | Identifiers | `func`, `var`, `prop` |
 | Diff and Status | `ins`, `del`, `err` |
+
+## Custom Grammars
+
+You can register custom or proprietary languages at runtime in Go, Rust, JS/TS, and Zig by supplying a scanner function and attaching the resulting `Grammar` to a `Registry` (via `with` / `With` to extend built-in languages, or `Registry::new` / `NewRegistry` / `new Registry` / `Registry.init` for a standalone registry). In Rust, custom grammars and incremental `scan_from` checkpoints work even with `default-features = false`.
+
+Inside a scanner `(src, e)`, `Emitter` handles the engine plumbing:
+
+- **`emit(start, end, kind)`**: emits a span relative to `src`. Unemitted gaps are filled automatically with `TokenKind::Plain` (or `fallback` inside an `embed`), overlaps are clipped, and adjacent tokens of the same kind are coalesced.
+- **`lookup(name)` + `embed(src, start, end, grammar, fallback)`**: delegates a sub-range to any built-in or custom grammar in the active `Registry`.
+- **`stopped()`**: reports whether the caller stopped early (from `each_token_while` or `scan_from`).
+- **`wants_checkpoints()`, `resume_state()`, `checkpoint(offset, state)`**: lets a custom scanner participate in `scan_from` incremental line-by-line highlighting without coupling to `limn`'s internal VM bytecode.
+
+### Example (Rust: multi-line state, embedded JS, and `scan_from` checkpoints)
+
+```rust
+use limn::{Checkpoint, Grammar, TokenKind};
+
+fn my_dsl_grammar() -> Grammar {
+    Grammar::new("my-dsl", &["mydsl"], |src, e| {
+        let mut in_comment = e.resume_state() == [1];
+        let bytes = src.as_bytes();
+        let mut i = 0;
+
+        while i < bytes.len() && !e.stopped() {
+            if in_comment {
+                let start = i;
+                while i < bytes.len() {
+                    if bytes[i] == b'\n' {
+                        i += 1;
+                        e.emit(start, i, TokenKind::Comment);
+                        if !e.checkpoint(i, &[1]) {
+                            return;
+                        }
+                        break;
+                    }
+                    if bytes[i..].starts_with(b"*/") {
+                        i += 2;
+                        in_comment = false;
+                        e.emit(start, i, TokenKind::Comment);
+                        break;
+                    }
+                    i += 1;
+                }
+                if i == bytes.len() && in_comment {
+                    e.emit(start, i, TokenKind::Comment);
+                }
+                continue;
+            }
+
+            if bytes[i] == b'\n' {
+                i += 1;
+                // Empty state normalizes to Checkpoint::initial().
+                if !e.checkpoint(i, &[]) {
+                    return;
+                }
+                continue;
+            }
+
+            if bytes[i..].starts_with(b"/*") {
+                in_comment = true;
+                e.emit(i, i + 2, TokenKind::Comment);
+                i += 2;
+                continue;
+            }
+
+            // Delegate `<js>...</js>` blocks to the built-in JS grammar.
+            if bytes[i..].starts_with(b"<js>") {
+                e.emit(i, i + 4, TokenKind::Keyword);
+                let body_start = i + 4;
+                let body_end = src[body_start..]
+                    .find("</js>")
+                    .map(|rel| body_start + rel)
+                    .unwrap_or(src.len());
+                e.embed(src, body_start, body_end, e.lookup("js"), TokenKind::Plain);
+                i = body_end;
+                if bytes[i..].starts_with(b"</js>") {
+                    e.emit(i, i + 5, TokenKind::Keyword);
+                    i += 5;
+                }
+                continue;
+            }
+
+            if bytes[i..].starts_with(b"rule")
+                && !bytes.get(i + 4).is_some_and(u8::is_ascii_alphanumeric)
+            {
+                e.emit(i, i + 4, TokenKind::Keyword);
+                i += 4;
+                continue;
+            }
+
+            i += 1;
+        }
+    })
+}
+
+let reg = limn::lang::all().with([my_dsl_grammar()]);
+let src = "/* multi-line\ncomment */\nrule demo <js>const n = 1;</js>\n";
+let tokens = reg.tokenize(src, "mydsl");
+
+// Incremental scanning works identically to built-in grammars.
+let mut checkpoints = Vec::new();
+reg.scan_from(
+    src,
+    0,
+    &Checkpoint::initial(),
+    "my-dsl",
+    |_tok| {},
+    |off, cp| {
+        checkpoints.push((off, cp.clone()));
+        true
+    },
+);
+```
+
+### API Reference by Runtime
+
+| Operation | Rust | Go | JS / TS | Zig |
+| --- | --- | --- | --- | --- |
+| Construct grammar | `Grammar::new(name, aliases, scan)` | `limn.NewGrammar(name, scan, aliases...)` | `new Grammar(name, scan, ...aliases)` | `limn.Grammar.init(name, scan, aliases)` |
+| Extend registry | `reg.with([g])` | `reg.With(g)` | `reg.with([g])` | `reg.with(alloc, &.{g})` |
+| Emit token | `e.emit(start, end, kind)` | `e.Emit(start, end, kind)` | `e.emit(start, end, kind)` | `e.emit(start, end, kind)` |
+| Embed language | `e.embed(src, s, end, e.lookup("js"), fb)` | `e.Embed(src, s, end, e.Lookup("js"), fb)` | `e.embed(src, s, end, e.lookup("js"), fb)` | `e.embed(src, s, end, e.lookup("js"), fb)` |
+| Checkpoints active | `e.wants_checkpoints()` | `e.WantsCheckpoints()` | `e.wantsCheckpoints()` | `e.wantsCheckpoints()` |
+| Read resume state | `e.resume_state() -> &[u8]` | `e.ResumeState() []byte` | `e.resumeState(): Uint8Array` | `e.resumeState() []const u8` |
+| Report checkpoint | `e.checkpoint(off, state) -> bool` | `e.Checkpoint(off, state) bool` | `e.checkpoint(off, state): boolean` | `e.checkpoint(off, state) bool` |
+
+### Guidelines for Custom Scanners
+
+- **Report checkpoints at safe line starts**: call `checkpoint(offset, state)` immediately after consuming `'\n'` (with `offset` relative to the current `src` slice) and return immediately when it returns `false`. `Emitter` flushes all tokens before `offset` before invoking the caller's `on_checkpoint` callback.
+- **Normalize the default state to empty bytes**: passing `&[]` / `nil` / `new Uint8Array(0)` / `&.{}` produces `Checkpoint::initial()`, so a scanner that returns to its default state converges cleanly with `==` / `equals` / `eql`.
+- **Keep checkpoint state compact**: states of 6 bytes or fewer stay inline with zero heap allocation in Rust and Go. Zig's `Checkpoint` is a zero-allocator value type supporting up to `engine.max_cp_stack` (16) bytes; longer states are skipped.
+- **Check `wants_checkpoints()` before serializing**: if your scanner builds a non-trivial byte buffer for checkpoint state, guard serialization with `wants_checkpoints()` so ordinary `tokenize` / `each_token` calls pay no overhead.
+- **Public languages belong upstream**: if the language is public and broadly useful, consider adding it in `syntax/langs/` instead so all five runtimes and offline detection get it automatically (see [`CONTRIBUTING.md`](../CONTRIBUTING.md)).
 
 ## Shrinking Bundle and Binary Size
 
