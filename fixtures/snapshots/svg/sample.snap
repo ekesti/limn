@@ -1,0 +1,62 @@
+| <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  ^ punct
+   ^^^ kwd
+       ^^^^^ prop
+            ^ oper
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                          ^^^^^^^ prop
+                                                 ^ oper
+                                                  ^^^^^^^^^^^^^ str
+                                                               ^ punct
+| <style>.a { fill: red; }</style>
+  ^ punct
+   ^^^^^ kwd
+        ^ punct
+         ^^ type
+            ^ punct
+              ^^^^ prop
+                  ^ punct
+                       ^ punct
+                         ^^^ punct
+                            ^^^^^ kwd
+                                 ^ punct
+| <script><![CDATA[
+  ^ punct
+   ^^^^^^ kwd
+         ^ punct
+          ^^^^^^^^^ kwd
+| const markup = "<script></script>";
+  ^^^^^ kwd
+        ^^^^^^ var
+               ^ oper
+                 ^^^^^^^^^^^^^^^^^^^ str
+                                    ^ punct
+| console.log(markup);
+  ^^^^^^^ var
+         ^ punct
+          ^^^ func
+             ^ punct
+              ^^^^^^ var
+                    ^^ punct
+| ]]></script>
+  ^^^ kwd
+     ^^ punct
+       ^^^^^^ kwd
+             ^ punct
+| <rect width="100" height="100" class="a" />
+  ^ punct
+   ^^^^ kwd
+        ^^^^^ prop
+             ^ oper
+              ^^^^^ str
+                    ^^^^^^ prop
+                          ^ oper
+                           ^^^^^ str
+                                 ^^^^^ prop
+                                      ^ oper
+                                       ^^^ str
+                                           ^^ punct
+| </svg>
+  ^^ punct
+    ^^^ kwd
+       ^ punct
