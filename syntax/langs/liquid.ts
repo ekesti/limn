@@ -2,7 +2,6 @@ import {
   cs,
   esc,
   identRule,
-  lineComment,
   lit,
   markupLang,
   number,
@@ -30,7 +29,21 @@ export default markupLang({
     const afterDot = g.afterDot();
 
     const liqBody: SyntaxRule[] = [
-      lineComment("#"),
+      // Inline `#` comments (`{% # ... %}` and `# ...` inside `{% liquid %}`); stops before `%}` / `-%}`.
+      rule(
+        p
+          .seq(
+            "#",
+            p.repeat(
+              p.choice(
+                p.span(cs.not("\n%-"), { min: 1 }),
+                p.seq(p.notLook(p.choice("-%}", "%}")), p.char(cs.of("%-"))),
+              ),
+            ),
+          )
+          .emit("cmnt"),
+        { prevIn: cs.allWs.union("%") },
+      ),
       string('"', { escape: esc.none }),
       string("'", { escape: esc.none }),
       number(),
@@ -59,7 +72,16 @@ export default markupLang({
       ...liqBody,
     );
 
+    const commentOpen = p.seq(
+      p.choice("{%-", "{%").emit("cmnt"),
+      p.span(cs.ws),
+      p.lit("comment").emit("cmnt"),
+      p.span(cs.ws),
+      p.choice("-%}", "%}").emit("cmnt"),
+    );
+
     liqComment.defaultKind("cmnt").rules(
+      rule(commentOpen, { trans: g.push(liqComment) }),
       rule(
         p.seq(
           p.choice("{%-", "{%").emit("cmnt"),
@@ -86,16 +108,7 @@ export default markupLang({
     );
 
     const templateRules: SyntaxRule[] = [
-      rule(
-        p.seq(
-          p.choice("{%-", "{%").emit("cmnt"),
-          p.span(cs.ws),
-          p.lit("comment").emit("cmnt"),
-          p.span(cs.ws),
-          p.choice("-%}", "%}").emit("cmnt"),
-        ),
-        { trans: g.push(liqComment) },
-      ),
+      rule(commentOpen, { trans: g.push(liqComment) }),
       rule(
         p.seq(
           p.choice("{%-", "{%").emit("punct"),
@@ -105,6 +118,16 @@ export default markupLang({
           p.choice("-%}", "%}").emit("punct"),
         ),
         { trans: g.push(liqRaw) },
+      ),
+      rule(
+        p.seq(
+          p.choice("{%-", "{%").emit("punct"),
+          p.span(cs.ws),
+          p.lit("schema").emit("kwd"),
+          p.span(cs.ws),
+          p.choice("-%}", "%}").emit("punct"),
+          p.until("{%", { body: { embedLookup: "json" } }),
+        ),
       ),
       lit(["{%-", "{%"], "punct", { trans: g.push(liqTag) }),
       lit(["{{-", "{{"], "punct", { trans: g.push(liqExpr) }),

@@ -16,7 +16,9 @@ export default codeLang({
   comments: { line: "//", block: ["/*", "*/"] },
   strings: [{ quote: '"', escape: esc.backslash("hex2", "oct3") }],
   rules: [
-    // Sized/based Verilog numeric literals (8'hFF, 32'b1010_0001, '0, '1, 'x, 'z)
+    // Escaped identifiers (`\data[0] `) extend to whitespace.
+    rule(p.seq("\\", p.span(cs.not(cs.allWs), { min: 1 })).emit("var")),
+    // Sized/based Verilog numeric literals (8'hFF, 8'h FF, 32'b1010_0001, '0, '1, 'x, 'z)
     rule(
       p
         .seq(
@@ -26,6 +28,7 @@ export default codeLang({
             p.seq(
               p.opt(p.char(cs.of("sS"))),
               p.char(cs.of("bBoOdDhH")),
+              p.span(cs.ws),
               p.span(cs.hex.union("_xXzZ?"), { min: 1 }),
             ),
             p.char(cs.of("01xXzZ")),

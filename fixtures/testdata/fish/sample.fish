@@ -8,4 +8,6 @@ function greet --description 'Print greeting'
     for i in (seq 1 3)
         echo "Hello, $name (#$i)!" | string upper
     end
+    echo hello-world 2> /dev/null
+    echo 'C:\new\path'
 end

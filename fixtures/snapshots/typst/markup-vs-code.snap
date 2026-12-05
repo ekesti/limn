@@ -15,7 +15,8 @@
         ^^^^ prop
             ^ punct
               ^^^ var
-                 ^ punct
+                 ^^ punct
+                              ^ punct
 | #{ let a = 1; a }
   ^ kwd
    ^ punct

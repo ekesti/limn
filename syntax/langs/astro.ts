@@ -4,6 +4,7 @@ export default markupLang({
   name: "astro",
   extensions: ["astro"],
   embedTags: true,
+  defaultScriptLang: "ts",
   directives: ["client:", "set:", "is:"],
   extend: () => {
     const brace = braceExprRules("tsx");

@@ -88,10 +88,20 @@ export default defineLang(
       [
         blockComment("<#", "#>"),
         lineComment("#"),
+        nextRune("`", "esc", { trans: stayTrans }),
         ...hereOpen(dblRet),
         lit('"', "str", { trans: g.push(dblStr, { returnTo: dblRet }) }),
         string("'", { multiline: true, escape: esc.doubled, trans: stayTrans }),
         balancedRule("${", "}", "var", { trans: stayTrans }),
+        ...(cmdTrans
+          ? [
+              lit("@(", "punct", { trans: cmdTrans }),
+              lit("$(", "kwd", { trans: cmdTrans }),
+            ]
+          : [
+              lit("@(", "punct", { trans: g.push(subPair.nested) }),
+              lit("$(", "kwd", { trans: g.push(subPair.nested) }),
+            ]),
         sigil("$", {
           start: PS_VAR,
           cont: PS_VAR,

@@ -96,7 +96,7 @@ export default defineLang(
         ...(topLevel
           ? [
               rule(p.classifySpan(hashWord, typstKwdTable, "plain", { requireHit: true }), {
-                trans: g.to(stmtCode),
+                trans: g.push(stmtCode),
               }),
               rule(p.classifySpan(hashWord, typstConstTable, "plain", { requireHit: true })),
             ]
@@ -160,41 +160,56 @@ export default defineLang(
       nextRune("\\", "esc"),
       ...shared(true),
       ...markupEmphasis,
-      lit(["(", "{", "["], undefined, { trans: g.push(markupNested) }),
-      lit([")", "}", "]"], undefined, { trans: g.pop(markup) }),
+      lit("[", undefined, { trans: g.push(markupNested) }),
+      lit("]", undefined, { trans: g.pop(markup) }),
       hyphenIdent({ prevNot: cs.hyphenIdent }),
     );
 
     markupNested.skipSpaces().rules(
       nextRune("\\", "esc"),
-      ...shared(false),
+      ...shared(true),
       ...markupEmphasis,
-      lit(["(", "{", "["], undefined, { trans: g.push(markupNested) }),
-      lit([")", "}", "]"], undefined, { trans: g.pop(markup) }),
+      lit("[", undefined, { trans: g.push(markupNested) }),
+      lit("]", undefined, { trans: g.pop(markup) }),
       hyphenIdent({ prevNot: cs.hyphenIdent }),
     );
 
     markupArg.skipSpaces().rules(
       nextRune("\\", "esc"),
-      ...shared(false),
+      ...shared(true),
       ...markupEmphasis,
-      lit(["(", "{", "["], undefined, { trans: g.push(markupNested) }),
+      lit("[", undefined, { trans: g.push(markupNested) }),
       lit("]", "punct", { trans: g.pop(markup) }),
-      lit([")", "}"], undefined),
       hyphenIdent({ prevNot: cs.hyphenIdent }),
     );
 
-    afterHash.onDefault(g.popReconsume()).rules(
-      lit(["(", "{"], "punct", { trans: g.to(code) }),
-      lit("[", "punct", { trans: g.to(markupArg) }),
-    );
+    const afterHashDot = g.mode("afterHashDot");
+    afterHashDot
+      .onNewline(g.pop(markup))
+      .onDefault(g.popReconsume())
+      .rules(
+        hyphenIdent({
+          callParen: true,
+          fallback: "prop",
+          trans: g.to(afterHash),
+        }),
+      );
+
+    afterHash
+      .onNewline(g.pop(markup))
+      .onDefault(g.popReconsume())
+      .rules(
+        lit(["(", "{"], "punct", { trans: g.push(code, { returnTo: afterHash }) }),
+        lit("[", "punct", { trans: g.push(markupArg, { returnTo: afterHash }) }),
+        lit(".", "punct", { trans: g.to(afterHashDot) }),
+      );
 
     code.skipSpaces().rules(lit(";", "punct"), ...codeShared);
 
     stmtCode
       .skipSpaces()
-      .onNewline(g.to(markup))
-      .rules(lit(";", "punct", { trans: g.to(markup) }), ...codeShared);
+      .onNewline(g.pop(markup))
+      .rules(lit(";", "punct", { trans: g.pop(markup) }), ...codeShared);
 
     math.rules(
       lit("$", "kwd", { trans: g.pop(markup) }),

@@ -12,7 +12,7 @@ use crate::Registry;
 #[cfg(feature = "lang-app")]
 pub use super::grammars::{cs, dart, groovy, java, kt, php, scala, solidity, swift, vb};
 #[cfg(feature = "lang-data")]
-pub use super::grammars::{antlr, cmake, graphql, hcl, ini, json, nginx, prisma, proto, sparql, sql, thrift, toml, yaml};
+pub use super::grammars::{antlr, cmake, dotenv, graphql, hcl, ini, json, nginx, prisma, proto, sparql, sql, thrift, toml, yaml};
 #[cfg(feature = "lang-docs")]
 pub use super::grammars::{md, mermaid, rst, tex, typst};
 #[cfg(feature = "lang-functional")]
@@ -26,7 +26,7 @@ pub use super::grammars::{awk, bash, bat, diff, docker, fish, http, log, make, n
 #[cfg(feature = "lang-systems")]
 pub use super::grammars::{ada, asm, c, cpp, dts, fortran, glsl, go, jai, objc, objcpp, pascal, rs, verilog, vhdl, wgsl, zig};
 #[cfg(feature = "lang-web")]
-pub use super::grammars::{astro, css, html, liquid, nunjucks, sass, scss, svelte, vue, wxml, xml};
+pub use super::grammars::{astro, css, html, liquid, nunjucks, sass, scss, svelte, svg, vue, wxml, xml};
 
 static ALL_REG: OnceLock<Registry> = OnceLock::new();
 
@@ -36,7 +36,7 @@ static ALL_REG: OnceLock<Registry> = OnceLock::new();
 pub fn all() -> &'static Registry {
     ALL_REG.get_or_init(|| {
         #[allow(unused_mut)]
-        let mut grammars = Vec::with_capacity(97);
+        let mut grammars = Vec::with_capacity(99);
 
         #[cfg(feature = "lang-app")]
         {
@@ -55,6 +55,7 @@ pub fn all() -> &'static Registry {
         {
             grammars.push(antlr().clone());
             grammars.push(cmake().clone());
+            grammars.push(dotenv().clone());
             grammars.push(graphql().clone());
             grammars.push(hcl().clone());
             grammars.push(ini().clone());
@@ -158,6 +159,7 @@ pub fn all() -> &'static Registry {
             grammars.push(sass().clone());
             grammars.push(scss().clone());
             grammars.push(svelte().clone());
+            grammars.push(svg().clone());
             grammars.push(vue().clone());
             grammars.push(wxml().clone());
             grammars.push(xml().clone());

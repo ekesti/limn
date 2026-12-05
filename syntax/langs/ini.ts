@@ -16,9 +16,9 @@ const iniConsts = words({ const: "true false yes no on off" });
 export default defineLang(
   {
     name: "ini",
-    aliases: ["conf", "cfg", "properties", "dotenv", "env"],
+    aliases: ["conf", "cfg", "properties"],
     group: "data",
-    extensions: ["ini", "conf", "env"],
+    extensions: ["ini", "conf"],
   },
   (g) => {
     const key = g.mode("key");
@@ -49,6 +49,7 @@ export default defineLang(
       .skipSpaces()
       .onNewline(g.to(key))
       .rules(
+        lit(["\\\r\n", "\\\n"], "esc"),
         lit(["=", ":"], "oper"),
         lineComment(["#", ";"], { prevIn: cs.ws }),
         string('"', { escape: esc.backslash() }),
@@ -67,7 +68,9 @@ export default defineLang(
               p
                 .repeat(
                   p.choice(
-                    p.span(cs.nonSpace, { min: 1 }),
+                    p.seq("\\", p.newline()),
+                    p.span(cs.not(cs.allWs, "\\"), { min: 1 }),
+                    "\\",
                     p.seq(
                       p.notLook(
                         p.choice(

@@ -67,12 +67,16 @@ export default codeLang({
     rule(
       p.seq(p.span(cs.digit, { min: 1 }), "#", p.span(cs.alnum.union("_"), { min: 1 })).emit("num"),
     ),
-    // Character literal ($a, $\n, $\x1b)
+    // Character literal ($a, $\n, $\x1B, $\x{1F600}, $\040)
     rule(
       p
         .seq(
           "$",
-          p.choice(p.seq("\\", p.anyUtf8()), p.char(cs.nonSpace)),
+          p.choice(
+            p.seq("\\x{", p.span(cs.hex, { min: 1 }), "}"),
+            p.seq(p.look("\\"), p.escape(esc.backslash("hex2", "oct3"))),
+            p.char(cs.nonSpace),
+          ),
         )
         .emit("str"),
     ),

@@ -1,4 +1,6 @@
-import { esc, bracketAttr, charLiteral, codeLang, cs, lit } from "../dsl/index.ts";
+import { esc, bracketAttr, charLiteral, codeLang, cs, interp, lit, p, rule, sigilIdent, strSpec } from "../dsl/index.ts";
+
+const leanEsc = esc.backslash("hex2", "u4", "u8");
 
 export default codeLang({
   name: "lean",
@@ -16,11 +18,28 @@ export default codeLang({
     typeAfterArrow: true,
   },
   comments: { line: "--", block: ["/-", "-/"], nested: true },
-  strings: [{ quote: '"', multiline: true, escape: esc.backslash("hex2", "u4", "u8") }],
+  strings: [
+    strSpec('"').prefix("s!").multiline().escape(leanEsc).interp(interp.format()),
+    strSpec('"').multiline().escape(leanEsc),
+  ],
   rules: (g, ctx) => [
+    // Lean 4 raw strings (`r#"..."#`, `r##"..."##`)
+    rule(
+      p
+        .delimited({
+          open: "r",
+          capture: p.span(cs.of("#"), { min: 1 }),
+          openAfter: '"',
+          closePre: '"',
+        })
+        .emit("str"),
+      { prevNot: cs.identCont },
+    ),
+    // Lean 4 hash commands (`#eval`, `#check`, `#print`, `#reduce`)
+    sigilIdent("#", { atLineStart: true, emit: "kwd" }),
     lit(":=", "oper"),
     bracketAttr(g, ctx, ["@["]),
-    charLiteral({ prevNot: cs.identCont, escape: esc.backslash("hex2", "u4", "u8") }),
+    charLiteral({ prevNot: cs.identCont, escape: leanEsc }),
     lit("'", "punct"),
   ],
 });

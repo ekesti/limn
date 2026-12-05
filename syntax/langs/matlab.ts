@@ -1,4 +1,4 @@
-import { esc, codeLang, cs, lineBlockComment, lit, string } from "../dsl/index.ts";
+import { esc, codeLang, cs, lineBlockComment, lineComment, lit, p, string } from "../dsl/index.ts";
 
 export default codeLang({
   name: "matlab",
@@ -16,8 +16,11 @@ export default codeLang({
   },
   comments: { line: "%" },
   strings: [{ quote: '"', escape: esc.doubled }],
+  numberSuffix: p.char(cs.of("ij")),
   rules: (g) => [
     lineBlockComment(g, "%{", "%}", { nested: true }),
+    // Ellipsis line continuation treats the rest of the line as a comment.
+    lineComment("..."),
     // Single-quoted char vector only when not following a value (where ' is matrix transpose).
     string("'", {
       escape: esc.doubled,

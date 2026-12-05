@@ -5,13 +5,33 @@ const dockerCmds = words({
   kwd: "add arg cmd copy entrypoint env expose from healthcheck label maintainer onbuild run shell stopsignal user volume workdir",
 });
 
-const contNL = p.seq("\\", p.newline());
+const contNL = p.seq(
+  "\\",
+  p.newline(),
+  p.repeat(p.seq(p.span(cs.ws), "#", p.span(cs.not("\n")), p.newline())),
+);
 const restOfContLine = p.seq(
   p.notLook(p.char(cs.ws)),
   p.repeat(p.choice(contNL, p.span(cs.not("\\\n"), { min: 1 }), "\\"), 1),
 );
+const jsonExecRest = p.seq(
+  p.look(p.seq("[", p.span(cs.ws), p.opt(p.seq(contNL, p.span(cs.ws))), p.choice('"', "]"))),
+  restOfContLine,
+);
 const dockerFlagRule = rule(p.seq("--", p.span(cs.not(cs.allWs, "\\"))).embed("bash-args"));
 const dockerDelimWord = p.span(cs.not(cs.allWs, "'\"\\;|&<>()"), { min: 1, max: 32 });
+const bashPrefixBeforeHeredoc = p.seq(
+  p.notLook(p.char(cs.ws)),
+  p.repeat(
+    p.choice(
+      p.seq('"', p.repeat(p.choice(p.seq("\\", p.char(cs.not("\n"))), p.span(cs.not('"\\\n'), { min: 1 }))), p.opt('"')),
+      p.seq("'", p.span(cs.not("'\n")), p.opt("'")),
+      contNL,
+      p.seq(p.notLook("<<"), p.char(cs.not("\n\"'"))),
+    ),
+    1,
+  ),
+);
 
 export default defineLang(
   {
@@ -51,6 +71,25 @@ export default defineLang(
     };
 
     const contRule = lit(["\\\r\n", "\\\n"], "plain");
+    const jsonRestRule = rule(jsonExecRest.embed("json"), { trans: g.to(root) });
+    const rawBashDoc = heredoc()
+      .delim((cap) =>
+        p.choice(
+          p.seq("'", p.look(p.char(cs.identStart)), cap(dockerDelimWord), "'"),
+          p.seq('"', p.look(p.char(cs.identStart)), cap(dockerDelimWord), '"'),
+          p.seq("\\", p.look(p.char(cs.identStart)), cap(dockerDelimWord)),
+          p.seq(p.look(p.char(cs.identStart)), cap(dockerDelimWord)),
+        ),
+      )
+      .restOfLine(p.span(cs.not("\n")));
+    const bashHeredocRestRules = [
+      rule(p.seq(bashPrefixBeforeHeredoc, rawBashDoc.open("<<-", { strip: "tab" })).embed("bash"), {
+        trans: g.to(root),
+      }),
+      rule(p.seq(bashPrefixBeforeHeredoc, rawBashDoc.open("<<")).embed("bash"), {
+        trans: g.to(root),
+      }),
+    ];
     const bashRestRule = rule(restOfContLine.embed("bash"), { trans: g.to(root) });
     const argRestRule = rule(restOfContLine.embed("bash-args"), { trans: g.to(root) });
 
@@ -74,22 +113,29 @@ export default defineLang(
 
     plainLine.onNewline(g.to(root)).rules(contRule);
 
-    argLine.skipSpaces().onNewline(g.to(root)).rules(argRestRule);
+    argLine.skipSpaces().onNewline(g.to(root)).rules(jsonRestRule, argRestRule);
 
     bashLine
       .skipSpaces()
       .onNewline(g.to(root))
-      .rules(contRule, dockerFlagRule, bashRestRule);
+      .rules(contRule, dockerFlagRule, jsonRestRule, ...bashHeredocRestRules, bashRestRule);
 
     runLine
       .skipSpaces()
       .onNewline(g.to(root))
-      .rules(contRule, dockerFlagRule, ...dockerHeredocs("bash"), bashRestRule);
+      .rules(
+        contRule,
+        dockerFlagRule,
+        jsonRestRule,
+        ...dockerHeredocs("bash"),
+        ...bashHeredocRestRules,
+        bashRestRule,
+      );
 
     copyLine
       .skipSpaces()
       .onNewline(g.to(root))
-      .rules(contRule, dockerFlagRule, ...dockerHeredocs(), argRestRule);
+      .rules(contRule, dockerFlagRule, jsonRestRule, ...dockerHeredocs(), argRestRule);
 
     hcLine
       .skipSpaces()

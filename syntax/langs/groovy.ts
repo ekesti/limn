@@ -1,4 +1,4 @@
-import { codeLang, cs, esc, interp, p, rule, skip, strSpec } from "../dsl/index.ts";
+import { codeLang, cs, esc, interp, p, regexLiteral, rule, skip, strSpec } from "../dsl/index.ts";
 
 const groovyEsc = esc.backslash("u4", "oct3");
 
@@ -13,6 +13,8 @@ export default codeLang({
   group: "app",
   extensions: ["groovy", "gradle"],
   rules: [
+    // Groovy slashy regex pattern (`~/^release-\d+$/`) before `$/.../$` so trailing `$/` doesn't open dollar-slashy.
+    regexLiteral("", { prefix: "~" }),
     // Groovy dollar-slashy strings: $/.../$ with $$, $/ escapes and $var / ${...} interpolation.
     rule(
       p.seq(

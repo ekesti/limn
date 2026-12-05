@@ -3,6 +3,7 @@ import {
   cs,
   defineLang,
   esc,
+  ident,
   identRule,
   lineComment,
   lit,
@@ -16,11 +17,11 @@ import {
 
 const jsonConsts = words({ const: "true false null Infinity NaN" });
 
-const negNum = (opts?: SyntaxRuleCommon) =>
+const signedNum = (opts?: SyntaxRuleCommon) =>
   rule(
     p.choice(
-      p.seq("-", p.look(p.char(cs.digit.union("."))), p.stdNum()).emit("num"),
-      p.lit("-").emit("oper"),
+      p.seq(p.char(cs.of("+-")), p.look(p.char(cs.digit.union("."))), p.stdNum()).emit("num"),
+      p.char(cs.of("+-")).emit("oper"),
     ),
     opts,
   );
@@ -54,7 +55,7 @@ export default defineLang(
       ...valStrings,
       number(),
       number({ dotLeading: true }),
-      negNum(),
+      signedNum(),
       lit("{", "punct", { trans: g.push(objKey) }),
       lit("[", "punct", { trans: g.push(val) }),
       lit(["}", "]"], "punct", { trans: g.pop(val) }),
@@ -67,13 +68,13 @@ export default defineLang(
       string('"', { escape: esc.backslash("hex2", "u4"), emit: "prop", trans: g.to(objVal) }),
       string("'", { escape: esc.backslash("hex2", "u4"), emit: "prop", trans: g.to(objVal) }),
       number({ trans: g.to(objVal) }),
-      negNum({ trans: g.to(objVal) }),
+      signedNum({ trans: g.to(objVal) }),
       lit(":", "punct", { trans: g.to(objVal) }),
       lit("{", "punct", { trans: g.push(objKey, { returnTo: objVal }) }),
       lit("[", "punct", { trans: g.push(val, { returnTo: objVal }) }),
       lit(["}", "]"], "punct", { trans: g.pop(val) }),
       lit(",", "punct"),
-      jsonIdent.fallback("prop").trans(g.to(objVal)),
+      ident({ cont: cs.hyphenIdent, fallback: "prop", trans: g.to(objVal) }),
     );
 
     objVal.skipSpaces().rules(
@@ -81,7 +82,7 @@ export default defineLang(
       ...valStrings,
       number(),
       number({ dotLeading: true }),
-      negNum(),
+      signedNum(),
       lit(",", "punct", { trans: g.to(objKey) }),
       lit("{", "punct", { trans: g.push(objKey) }),
       lit("[", "punct", { trans: g.push(val) }),

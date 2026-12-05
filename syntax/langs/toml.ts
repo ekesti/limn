@@ -14,7 +14,7 @@ import {
 
 const tomlVals = words({ const: "true false", num: "inf nan" });
 const TOML_KEY_START = cs.identStart.union(cs.digit, "-");
-const TOML_NUM_CONT = cs.hex.union("._-:TZ+xob");
+const TOML_NUM_CONT = cs.hex.union("._-:TZtz+xob");
 
 const tomlNumberRule = rule(
   p

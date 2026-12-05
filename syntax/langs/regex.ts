@@ -23,15 +23,33 @@ const regexCharClassPat = p
   .seq(
     "[",
     p.opt("^"),
-    p.opt("]"),
-    p.repeat(
-      p.choice(
-        p.span(cs.not("]\\"), { min: 1 }),
-        p.seq("\\", p.anyUtf8()),
-        "\\",
+    p.choice(
+      // JS empty negated class `[^]` (not followed by another `]` on the same line)
+      p.seq(
+        "]",
+        p.notLook(
+          p.seq(
+            p.repeat(
+              p.choice(p.span(cs.not("]\\\n"), { min: 1 }), p.seq("\\", p.char(cs.not("\n")))),
+            ),
+            "]",
+          ),
+        ),
+      ),
+      p.seq(
+        p.opt("]"),
+        p.repeat(
+          p.choice(
+            // Nested character class (JS `v`-mode `[\p{Letter}--[A-Z]]` or POSIX `[[:alpha:]]`)
+            p.seq("[", p.balanced("[", "]", { skip: p.seq("\\", p.char(cs.not("\n"))), requireClose: true, stop: cs.of("\n") })),
+            p.span(cs.not("]\\[\n"), { min: 1 }),
+            p.seq("\\", p.char(cs.not("\n"))),
+            p.char(cs.of("\\[")),
+          ),
+        ),
+        p.opt("]"),
       ),
     ),
-    p.opt("]"),
   )
   .emit("type");
 

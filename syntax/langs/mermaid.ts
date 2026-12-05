@@ -2,7 +2,6 @@ import {
   esc,
   cs,
   defineLang,
-  hyphenIdent,
   lineComment,
   lit,
   number,
@@ -35,6 +34,20 @@ export default defineLang(
       lineComment("%%"),
       lit(
         [
+          "||--|{",
+          "||--o{",
+          "}|--||",
+          "}o--||",
+          "||--||",
+          "|o--o|",
+          "||..|{",
+          "||..o{",
+          "}|..||",
+          "}o..||",
+          "<|--",
+          "--|>",
+          "<|..",
+          "..|>",
           "-.->",
           "<-->",
           "-->>",
@@ -48,17 +61,34 @@ export default defineLang(
           "-x",
           "--o",
           "-o",
+          "*--",
+          "--*",
+          "o--",
+          "..>",
+          "<..",
           ":::",
           "->",
+          "||",
+          "|{",
+          "}|",
+          "o{",
+          "}o",
+          "|o",
+          "o|",
         ],
         "oper",
       ),
+      // Multiline Mermaid Markdown strings: "`...`"
+      rule(p.seq('"`', p.until('`"', { consumeClose: true })).emit("str")),
       string('"', { escape: esc.backslash() }),
+      // Flowchart edge labels (`|yes|`, including streaming `-->|chunks`) after ER/class markers.
       rule(
         p
           .seq(
             "|",
-            p.choice(p.seq(p.span(cs.not("|\n")), "|"), p.span(cs.not("\n"), { min: 1 })),
+            p.notLook(p.char(cs.of("|-{o"))),
+            p.span(cs.not("|\n"), { min: 1 }),
+            p.opt("|"),
           )
           .emit("str"),
       ),
@@ -69,17 +99,31 @@ export default defineLang(
       number(),
     ] as const;
 
+    // Identifier allowing internal hyphens (`xychart-beta`, `stateDiagram-v2`) without eating
+    // trailing arrow hyphens in `Alice->>Bob` or `A-->B`.
+    const mermaidIdent = (table: typeof mermaidSections, atLineStart = false, requireHit = false) =>
+      rule(
+        p
+          .seq(
+            p.char(cs.identStart),
+            p.repeat(
+              p.choice(
+                p.span(cs.identCont, { min: 1 }),
+                p.seq("-", p.look(p.char(cs.identCont))),
+              ),
+            ),
+          )
+          .classify(table, "plain", requireHit ? { requireHit: true } : undefined),
+        atLineStart ? { atLineStart: true } : undefined,
+      );
+
     root
       .skipSpaces()
       .onNewline(g.reset(root))
       .rules(
         ...shared,
-        hyphenIdent({
-          atLineStart: true,
-          table: mermaidSections,
-          requireTableHit: true,
-        }),
-        hyphenIdent({ table: mermaidKwds }),
+        mermaidIdent(mermaidSections, true, true),
+        mermaidIdent(mermaidKwds),
       );
 
     label.skipSpaces().onNewline(g.reset(root)).rules(...shared);

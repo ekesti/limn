@@ -19,6 +19,7 @@ export default codeLang({
   },
   comments: { line: "//", block: ["(*", "*)"], nested: true },
   strings: [
+    strSpec('"').triple().prefix("$$").interp(interp.format({ braces: 2 })).escLits("{{{{", "}}}}"),
     fsInterp.triple().prefix("$"),
     fsInterp.prefix(["$@", "@$"]).multiline().escape(esc.doubled),
     fsInterp.prefix("$").multiline().escape(fsEsc),
@@ -26,7 +27,7 @@ export default codeLang({
     strSpec('"').triple().multiline(),
     strSpec('"').multiline().escape(fsEsc),
   ],
-  numberSuffix: p.choice("uy", "us", "ul", "UL", "lf", p.char(cs.of("uyslLIfFmM"))),
+  numberSuffix: p.choice("uy", "us", "ul", "UL", "un", "lf", p.char(cs.of("uyslLIfFmMn"))),
   rules: [
     // Double-backtick identifiers (``my func``)
     rule(
@@ -38,6 +39,10 @@ export default codeLang({
         )
         .emit("var"),
     ),
+    // F# 3-digit decimal char escape (`'\032'`)
+    rule(p.seq("'", "\\", p.span(cs.digit, { min: 3, max: 3 }), "'").emit("str"), {
+      prevNot: cs.identCont,
+    }),
     charLiteral({ prevNot: cs.identCont, escape: esc.backslash("hex2", "u4", "u8") }),
     sigilIdent("'", { prevNot: cs.identCont, emit: "type" }),
     lit("'", "punct"),

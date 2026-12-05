@@ -54,17 +54,21 @@
                                     ^^^^^ num
                                          ^ oper
                                           ^ punct
-|         mac-address = [00 11 22 33 44 ff];
+|         mac-address = [00 /* comment */ 11 22 33 44 ff];
           ^^^^^^^^^^^ prop
                       ^ oper
                         ^ punct
                          ^^ num
-                            ^^ num
-                               ^^ num
-                                  ^^ num
-                                     ^^ num
-                                        ^^ num
-                                          ^^ punct
+                            ^^^^^^^^^^^^^ cmnt
+                                          ^^ num
+                                             ^^ num
+                                                ^^ num
+                                                   ^^ num
+                                                      ^^ num
+                                                        ^^ punct
+|         dma-coherent;
+          ^^^^^^^^^^^^ prop
+                      ^ punct
 |         status = "okay";
           ^^^^^^ prop
                  ^ oper
@@ -75,9 +79,9 @@
 | };
   ^^ punct
 |
-| &uart0 {
-  ^^^^^^ var
-         ^ punct
+| &{/soc/serial@10000000} {
+  ^^^^^^^^^^^^^^^^^^^^^^^ var
+                          ^ punct
 |     current-speed = <115200>;
       ^^^^^^^^^^^^^ prop
                     ^ oper

@@ -118,6 +118,13 @@ export default regexCodeLang({
       ),
       lit("::", "punct", { trans: toExpr }),
       sigilIdent(":", { cont: RB_CONT, prevNot: cs.identCont, emit: "const", trans: toVal }),
+      // Special global variables ($!, $@, $?, $$, $1, $&, $~, $_, etc.)
+      rule(
+        p
+          .seq("$", p.choice(p.span(cs.digit, { min: 1 }), p.char(cs.of("!@?$&`'+~/\\,;.<>=*_~:"))))
+          .emit("var"),
+        { trans: toVal },
+      ),
       sigilIdent("$", { cont: RB_CONT, emit: "var", trans: toVal }),
       sigilIdent("@@", { cont: RB_CONT, emit: "var", trans: toVal }),
       sigilIdent("@", { cont: RB_CONT, emit: "var", trans: toVal }),

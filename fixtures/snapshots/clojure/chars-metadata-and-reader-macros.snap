@@ -39,11 +39,7 @@
                                       ^^ punct
 |
 | #_(commented-out form)
-  ^^ kwd
-    ^ punct
-     ^^^^^^^^^^^^^ func
-                   ^^^^ var
-                       ^ punct
+  ^^^^^^^^^^^^^^^^^^^^^^ cmnt
 | (defn parse-pair [x]
   ^ punct
    ^^^^ kwd

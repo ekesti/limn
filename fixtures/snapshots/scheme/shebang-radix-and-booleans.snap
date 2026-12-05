@@ -18,11 +18,7 @@
                             ^^^^^ const
                                  ^^ punct
 |   #;(discarded datum)
-    ^^ cmnt
-      ^ punct
-       ^^^^^^^^^ func
-                 ^^^^^ var
-                      ^ punct
+    ^^^^^^^^^^^^^^^^^^^ cmnt
 |   (let ([hex #xFF]
     ^ punct
      ^^^ kwd

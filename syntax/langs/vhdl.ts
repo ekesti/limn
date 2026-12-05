@@ -1,10 +1,11 @@
-import { esc, codeLang, cs, lit, p, rule, sigilIdent } from "../dsl/index.ts";
+import { esc, codeLang, cs, lit, p, rule, sigilIdent, strSpec } from "../dsl/index.ts";
 
 export default codeLang({
   name: "vhdl",
   aliases: ["vhd"],
   group: "systems",
   extensions: ["vhd", "vhdl"],
+  afterDotKeywords: "all",
   words: {
     foldCase: true,
     keywords:
@@ -15,7 +16,12 @@ export default codeLang({
     typeAfter: "entity architecture package component type subtype",
   },
   comments: { line: "--", block: ["/*", "*/"] },
-  strings: [{ quote: '"', escape: esc.doubled }],
+  strings: [
+    strSpec('"')
+      .prefix(["sx", "ux", "sb", "ub", "so", "uo", "x", "b", "o", "d"], { fold: true })
+      .escape(esc.doubled),
+    strSpec('"').escape(esc.doubled),
+  ],
   rules: [
     lit(":=", "oper"),
     // VHDL based numeric literals (16#FF_00#, 2#1010#, 16#F.F#E+2)

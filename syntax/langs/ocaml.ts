@@ -1,4 +1,4 @@
-import { esc, charLiteral, codeLang, cs, lit, p, rule, sigilIdent } from "../dsl/index.ts";
+import { esc, charLiteral, codeLang, cs, lit, p, rule, sigilIdent, string } from "../dsl/index.ts";
 
 export default codeLang({
   name: "ocaml",
@@ -15,32 +15,44 @@ export default codeLang({
     cont: cs.identCont.union("'"),
     typeAfter: "type module exception class",
   },
-  comments: { block: ["(*", "*)"], nested: true },
   strings: [{ quote: '"', multiline: true, escape: esc.backslash("hex2", "uBrace", "oct3") }],
-  rules: [
-    // OCaml quoted strings ({|...|}, {tag|...|tag})
-    rule(
-      p
-        .delimited({
-          open: "{",
-          capture: p.span(cs.lower.union("_")),
-          openAfter: "|",
-          closePre: "|",
-          closePost: "}",
-        })
-        .emit("str"),
-    ),
-    // OCaml attributes ([@inline], [@@deriving], [@@@warning]) and PPX extensions ([%test], [%%ext])
-    sigilIdent("@@@", { cont: cs.identCont.union("."), prevIn: cs.of("["), emit: "var" }),
-    sigilIdent("@@", { cont: cs.identCont.union("."), prevIn: cs.of("["), emit: "var" }),
-    sigilIdent("@", { cont: cs.identCont.union("."), prevIn: cs.of("["), emit: "var" }),
-    sigilIdent("%%", { cont: cs.identCont.union("."), prevIn: cs.of("["), emit: "var" }),
-    sigilIdent("%", { cont: cs.identCont.union("."), prevIn: cs.of("["), emit: "var" }),
-    // Character literal ('a', '\n') vs polymorphic type variable ('a, 'key)
-    charLiteral({ prevNot: cs.identCont, escape: esc.backslash("hex2", "uBrace", "oct3") }),
-    sigilIdent("'", { prevNot: cs.identCont, emit: "type" }),
-    // Polymorphic variant (`Tag)
-    sigilIdent("`", { emit: "const" }),
-    lit("'", "punct"),
-  ],
+  numberSuffix: p.char(cs.of("lLn")),
+  rules: (g) => {
+    const mlComment = g.mode("mlComment");
+    mlComment.defaultKind("cmnt").rules(
+      lit("(*", "cmnt", { trans: g.push(mlComment) }),
+      lit("*)", "cmnt", { trans: g.pop() }),
+      string('"', { multiline: true, escape: esc.skip, emit: "cmnt" }),
+    );
+    return [
+      lit("(*", "cmnt", { trans: g.push(mlComment) }),
+      // OCaml quoted strings ({|...|}, {tag|...|tag})
+      rule(
+        p
+          .delimited({
+            open: "{",
+            capture: p.span(cs.lower.union("_")),
+            openAfter: "|",
+            closePre: "|",
+            closePost: "}",
+          })
+          .emit("str"),
+      ),
+      // OCaml attributes ([@inline], [@@deriving], [@@@warning]) and PPX extensions ([%test], [%%ext])
+      sigilIdent("@@@", { cont: cs.identCont.union("."), prevIn: cs.of("["), emit: "var" }),
+      sigilIdent("@@", { cont: cs.identCont.union("."), prevIn: cs.of("["), emit: "var" }),
+      sigilIdent("@", { cont: cs.identCont.union("."), prevIn: cs.of("["), emit: "var" }),
+      sigilIdent("%%", { cont: cs.identCont.union("."), prevIn: cs.of("["), emit: "var" }),
+      sigilIdent("%", { cont: cs.identCont.union("."), prevIn: cs.of("["), emit: "var" }),
+      // Character literal ('a', '\n', '\128') vs polymorphic type variable ('a, 'key)
+      rule(p.seq("'", "\\", p.span(cs.digit, { min: 3, max: 3 }), "'").emit("str"), {
+        prevNot: cs.identCont,
+      }),
+      charLiteral({ prevNot: cs.identCont, escape: esc.backslash("hex2", "uBrace", "oct3") }),
+      sigilIdent("'", { prevNot: cs.identCont, emit: "type" }),
+      // Polymorphic variant (`Tag)
+      sigilIdent("`", { emit: "const" }),
+      lit("'", "punct"),
+    ];
+  },
 });

@@ -20,10 +20,19 @@ export default codeLang({
   rules: [
     heredoc()
       .open("#string", { kind: "kwd" })
-      .space(p.span(cs.ws, { min: 1 }))
+      .space(
+        p.seq(
+          p.repeat(p.seq(",", p.span(cs.identCont, { min: 1 }))).emit("kwd"),
+          p.span(cs.ws, { min: 1 }),
+        ),
+      )
       .delim((cap) => cap(p.span(cs.identCont, { min: 1, max: 32 })))
+      .restOfLine(p.span(cs.not("\n")))
+      .strip("ws")
+      .allowTrail()
       .toRule(),
     sigilIdent("#", { emit: "kwd" }),
+    sigilIdent("$", { emit: "var" }),
     lit(["---", "::", ":="], "oper"),
     // Jai hexadecimal float literals: 0h3f800000
     rule(
@@ -40,6 +49,23 @@ export default codeLang({
     typeAfter: "struct union enum enum_flags interface",
     typeAfterArrow: true,
     paramTypes: "colon",
+    checks: [
+      {
+        when: "onFallback",
+        match: p.seq("::", p.span(cs.ws), "("),
+        emit: "func",
+      },
+      {
+        when: "onFallback",
+        match: p.seq(
+          "::",
+          p.span(cs.ws),
+          p.choice("struct", "enum_flags", "enum", "union", "interface"),
+          p.notLook(p.char(cs.identCont)),
+        ),
+        emit: "type",
+      },
+    ],
   },
   comments: { line: "//", block: ["/*", "*/"], nested: true },
   strings: [strSpec('"').escape(jaiEsc)],

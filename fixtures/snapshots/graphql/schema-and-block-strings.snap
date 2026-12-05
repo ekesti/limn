@@ -8,8 +8,8 @@
   ^^^~ str
 | Multi-line description with escaped \""" triple quotes
   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
-                                      ^^ esc
-                                        ^^^^^^^^^^^^^^^^~ str
+                                      ^^^^ esc
+                                          ^^^^^^^^^^^^^^~ str
 | and regular "quotes".
   ^^^^^^^^^^^^^^^^^^^^^~ str
 | """
@@ -69,7 +69,7 @@
   ^^^^^^^^ kwd
            ^^^^^^^^^^ var
                       ^^ kwd
-                         ^^^^ var
+                         ^^^^ type
                               ^ punct
 |   id
     ^^ var

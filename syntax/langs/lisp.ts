@@ -1,6 +1,6 @@
 import { cs, lispLang, p, rule, sigilIdent, words } from "../dsl/index.ts";
 
-const LISP_CONT = cs.identCont.union("-?!*+/<>=");
+const LISP_CONT = cs.identCont.union("-?!*+/<>=:");
 const lambdaListKwds = words({
   foldCase: true,
   kwd: "optional rest key body allow-other-keys aux whole environment",
@@ -20,6 +20,16 @@ export default lispLang({
   },
   blockComment: true,
   rules: [
+    // Emacs Lisp character literals (`?\"`, `?a`, `?\n`) before `"` string opener
+    rule(
+      p
+        .seq(
+          "?",
+          p.choice(p.seq("\\", p.anyUtf8()), p.char(cs.nonSpace)),
+        )
+        .emit("str"),
+      { prevIn: cs.allWs.union("([{'`,") },
+    ),
     // Radix numbers (#xFF, #b1010, #o77)
     rule(
       p

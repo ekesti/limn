@@ -9,7 +9,9 @@
           ^ oper
 | echo "%NAME%" %%i
   ^^^^ kwd
-       ^^^^^^^^ str
+       ^ str
+        ^^^^^^ var
+              ^ str
                 ^^^ var
 | goto :eof
   ^^^^ kwd

@@ -1,4 +1,11 @@
-import { esc, codeLang, cs, p, rule } from "../dsl/index.ts";
+import { esc, codeLang, cs, interp, p, rule, strSpec } from "../dsl/index.ts";
+
+const VB_NUM_SUFFIX = p.choice(
+  p.litFold("ui"),
+  p.litFold("ul"),
+  p.litFold("us"),
+  p.char(cs.of("sSiIlLdDfFrR%&@!#")),
+);
 
 export default codeLang({
   name: "vb",
@@ -15,7 +22,10 @@ export default codeLang({
     typeAfter: "class module interface structure enum namespace as",
   },
   comments: { line: "'" },
-  strings: [{ quote: '"', escape: esc.doubled }],
+  strings: [
+    strSpec('"').prefix("$").escape(esc.doubled).interp(interp.format()).escLits("{{", "}}"),
+    strSpec('"').escape(esc.doubled),
+  ],
   rules: [
     // REM line comment (must be a standalone word, not somREM / REM2)
     rule(
@@ -36,7 +46,22 @@ export default codeLang({
       p.seq("#", p.span(cs.ws), p.char(cs.identStart), p.span(cs.identCont)).emit("kwd"),
       { atLineStart: true },
     ),
-    // Hex (&HFF) and octal (&O77) literals
-    rule(p.seq("&", p.char(cs.of("hHoO")), p.span(cs.hex, { min: 1 })).emit("num")),
+    // Date literals (`#1/15/2025#`, `#12:00:00 AM#`)
+    rule(p.seq("#", p.span(cs.not("#\n"), { min: 1 }), "#").emit("str")),
+    // Hex (&HFFFF_FFFFUI), octal (&O77), and binary (&B1111_0000) literals
+    rule(
+      p
+        .seq(
+          "&",
+          p.choice(
+            p.seq(p.char(cs.of("hH")), p.span(cs.hex.union("_"), { min: 1 })),
+            p.seq(p.char(cs.of("oO")), p.span(cs.range("0", "7").union("_"), { min: 1 })),
+            p.seq(p.char(cs.of("bB")), p.span(cs.of("01_"), { min: 1 })),
+          ),
+          p.opt(VB_NUM_SUFFIX),
+        )
+        .emit("num"),
+    ),
   ],
+  numberSuffix: VB_NUM_SUFFIX,
 });

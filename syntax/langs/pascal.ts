@@ -22,9 +22,9 @@ export default codeLang({
     // Compiler directives ({$IFDEF DEBUG}, (*$MODE OBJFPC*))
     rule(p.seq("{$", p.until("}", { consumeClose: true })).emit("var")),
     rule(p.seq("(*$", p.until("*)", { consumeClose: true })).emit("var")),
-    // Block comments ({ ... } and (* ... *))
-    blockComment("{", "}"),
-    blockComment("(*", "*)"),
+    // Block comments ({ ... } and (* ... *), supporting ObjFPC nesting)
+    blockComment("{", "}", { nested: true }),
+    blockComment("(*", "*)", { nested: true }),
     // Hex ($FF_00) numeric literals
     rule(p.seq("$", p.span(cs.hex.union("_"), { min: 1 })).emit("num")),
     // Character codes (#13, #$0D, #&123, #%1010)

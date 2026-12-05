@@ -5,6 +5,7 @@ export default codeLang({
   aliases: ["protobuf"],
   group: "data",
   extensions: ["proto"],
+  afterDot: false,
   words: {
     keywords:
       "edition enum export extend extensions import map message oneof option optional package public repeated required reserved returns rpc service stream syntax to weak",

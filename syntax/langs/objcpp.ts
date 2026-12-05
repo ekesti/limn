@@ -7,6 +7,7 @@ import {
   p,
   rule,
   sepNumber,
+  sepNumberPat,
   sigilIdent,
   strSpec,
 } from "../dsl/index.ts";
@@ -38,13 +39,7 @@ export default codeLang({
     lit(OBJC_AT_CONSTS, "const", { nextIn: cs.not(cs.identCont) }),
     rule(
       p
-        .seq(
-          "@",
-          p.opt("-"),
-          p.span(cs.digit, { min: 1 }),
-          p.opt(p.seq(".", p.span(cs.digit, { min: 1 }))),
-          p.span(cs.of("uUlLfF")),
-        )
+        .seq("@", p.opt(p.char(cs.of("+-"))), sepNumberPat({ sep: "'", suffix: "uUlLfFzZ" }))
         .emit("num"),
     ),
     rule(
@@ -59,7 +54,7 @@ export default codeLang({
   ],
   words: {
     keywords:
-      "alignas alignof and and_eq asm auto bitand bitor break case catch class compl concept const consteval constexpr constinit const_cast continue co_await co_return co_yield decltype default delete do dynamic_cast else enum explicit export extern for friend goto if inline mutable namespace new noexcept not not_eq operator or or_eq private protected public register reinterpret_cast requires return sizeof static static_assert static_cast struct switch template this thread_local throw try typedef typeid typename union using virtual volatile while xor xor_eq self super inout bycopy byref oneway atomic nonatomic readonly readwrite unsafe_unretained nullable nonnull null_unspecified null_resettable __strong __weak __unsafe_unretained __autoreleasing __block __kindof __covariant __contravariant",
+      "alignas alignof and and_eq asm auto bitand bitor break case catch class compl concept const consteval constexpr constinit const_cast continue co_await co_return co_yield decltype default delete do dynamic_cast else enum explicit export extern for friend goto if inline mutable namespace new noexcept not not_eq operator or or_eq private protected public register reinterpret_cast requires return sizeof static static_assert static_cast struct switch template this thread_local throw try typedef typeid typename union using virtual volatile while xor xor_eq self super inout bycopy byref oneway atomic nonatomic readonly readwrite unsafe_unretained nullable nonnull null_unspecified null_resettable _Nullable _Nonnull _Null_unspecified __strong __weak __unsafe_unretained __autoreleasing __block __kindof __covariant __contravariant",
     softKeywords: "final import module override",
     softKeywordKeepBefore: ";:<\n",
     types:

@@ -1,4 +1,4 @@
-import { codeLang, cs, esc, hexFloat, p, rule, strSpec } from "../dsl/index.ts";
+import { codeLang, cs, esc, hexFloat, lit, p, rule, strSpec } from "../dsl/index.ts";
 
 export default codeLang({
   name: "lua",
@@ -6,6 +6,7 @@ export default codeLang({
   extensions: ["lua"],
   rules: [
     hexFloat(),
+    lit("#", "oper"),
     rule(
       p
         .delimited({
@@ -46,5 +47,12 @@ export default codeLang({
     ],
   },
   comments: { line: "--" },
-  strings: [strSpec('"', "'").escape(esc.backslash("hex2", "uBrace"))],
+  strings: [
+    strSpec('"', "'")
+      .escape(esc.backslash("hex2", "uBrace"))
+      .extraRules([
+        rule(p.seq("\\z", p.span(cs.allWs)).emit("esc")),
+        rule(p.seq("\\", p.span(cs.digit, { min: 1, max: 3 })).emit("esc")),
+      ]),
+  ],
 });

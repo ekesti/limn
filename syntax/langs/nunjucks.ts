@@ -60,7 +60,16 @@ export default markupLang({
       ...njkBody,
     );
 
+    const rawOpen = p.seq(
+      p.choice("{%-", "{%+", "{%").emit("punct"),
+      p.span(cs.ws),
+      p.choice("raw", "verbatim").emit("kwd"),
+      p.span(cs.ws),
+      p.choice("-%}", "+%}", "%}").emit("punct"),
+    );
+
     njkRaw.defaultKind("plain").rules(
+      rule(rawOpen, { trans: g.push(njkRaw) }),
       rule(
         p.seq(
           p.choice("{%-", "{%+", "{%").emit("punct"),
@@ -75,16 +84,7 @@ export default markupLang({
 
     const templateRules: SyntaxRule[] = [
       blockComment("{#", "#}"),
-      rule(
-        p.seq(
-          p.choice("{%-", "{%+", "{%").emit("punct"),
-          p.span(cs.ws),
-          p.choice("raw", "verbatim").emit("kwd"),
-          p.span(cs.ws),
-          p.choice("-%}", "+%}", "%}").emit("punct"),
-        ),
-        { trans: g.push(njkRaw) },
-      ),
+      rule(rawOpen, { trans: g.push(njkRaw) }),
       lit(["{%-", "{%+", "{%"], "punct", { trans: g.push(njkTag) }),
       lit(["{{-", "{{"], "punct", { trans: g.push(njkExpr) }),
     ];

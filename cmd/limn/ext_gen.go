@@ -51,6 +51,8 @@ func langFromFilename(name string) string {
 		return "dart"
 	case "diff", "patch":
 		return "diff"
+	case "env":
+		return "dotenv"
 	case "dts", "dtsi", "dtso":
 		return "dts"
 	case "ex", "exs":
@@ -85,7 +87,7 @@ func langFromFilename(name string) string {
 		return "html"
 	case "http":
 		return "http"
-	case "ini", "conf", "env":
+	case "ini", "conf":
 		return "ini"
 	case "jai":
 		return "jai"
@@ -171,6 +173,8 @@ func langFromFilename(name string) string {
 		return "sql"
 	case "svelte":
 		return "svelte"
+	case "svg":
+		return "svg"
 	case "swift":
 		return "swift"
 	case "tcl", "tk":
@@ -199,7 +203,7 @@ func langFromFilename(name string) string {
 		return "wgsl"
 	case "wxml":
 		return "wxml"
-	case "xml", "svg":
+	case "xml":
 		return "xml"
 	case "yaml", "yml":
 		return "yaml"

@@ -1,4 +1,4 @@
-import { codeLang, cs, esc, hexFloat, p, strSpec } from "../dsl/index.ts";
+import { codeLang, cs, esc, hexFloat, lit, p, strSpec } from "../dsl/index.ts";
 
 const javaEsc = esc.backslash("u4", "oct3");
 
@@ -7,7 +7,10 @@ export default codeLang({
   group: "app",
   extensions: ["java"],
   afterDotKeywords: "class this super",
-  rules: [hexFloat({ sep: "_", suffix: "fFdD" })],
+  rules: [
+    lit("non-sealed", "kwd", { nextIn: cs.allWs }),
+    hexFloat({ sep: "_", suffix: "fFdD" }),
+  ],
   words: {
     keywords:
       "abstract assert break case catch class const continue default do else enum extends final finally for goto if implements import instanceof interface native new non-sealed package private protected public return static strictfp super switch synchronized this throw throws transient try volatile while",

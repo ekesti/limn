@@ -43,6 +43,20 @@ export default codeLang({
 
     return [
       bracketAttr(g, ctx, ["#["]),
+      // Single-line `//` and `#` comments stop before `?>` (PHP closing tag ends line comments).
+      rule(
+        p
+          .seq(
+            p.choice("//", "#"),
+            p.repeat(
+              p.choice(
+                p.span(cs.not("\n?"), { min: 1 }),
+                p.seq(p.notLook("?>"), p.lit("?")),
+              ),
+            ),
+          )
+          .emit("cmnt"),
+      ),
       lit(["<?php", "<?=", "?>"], "kwd"),
       lit(["?->", "->"], "oper", { trans: g.push(afterArrow) }),
       // PHP 7.3+ flexible nowdoc (<<<'NOW' ... NOW) and interpolated heredoc (<<<EOT / <<<"EOT" ... EOT)
@@ -61,7 +75,7 @@ export default codeLang({
     typeAfter: "class interface trait enum extends implements new instanceof",
     funcAfter: "function",
   },
-  comments: { line: ["//", "#"], block: ["/*", "*/"] },
+  comments: { block: ["/*", "*/"] },
   strings: [
     {
       quote: '"',

@@ -18,7 +18,7 @@ main :: () {
     bits := 0h3f800000;
     msg := #string DONE
 Hello from Jai!
-DONE
+DONE;
     for 0..3 {
         print("%: %\n", it, msg);
     }

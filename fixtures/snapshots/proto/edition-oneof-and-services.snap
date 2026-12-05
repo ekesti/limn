@@ -7,7 +7,7 @@
   ^^^^^^^ kwd
           ^^^^ var
               ^ punct
-               ^^ prop
+               ^^ var
                  ^ punct
 |
 | import public "common.proto";

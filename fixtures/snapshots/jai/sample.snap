@@ -8,7 +8,7 @@
                  ^ punct
 |
 | Vec2 :: struct {
-  ^^^^ var
+  ^^^^ type
        ^^ oper
           ^^^^^^ kwd
                  ^ punct
@@ -28,7 +28,7 @@
   ^ punct
 |
 | add :: (a: Vec2, b: Vec2) -> Vec2 {
-  ^^^ var
+  ^^^ func
       ^^ oper
          ^ punct
           ^ var
@@ -81,7 +81,7 @@
   ^ punct
 |
 | main :: () {
-  ^^^^ var
+  ^^^^ func
        ^^ oper
           ^^ punct
              ^ punct
@@ -97,8 +97,9 @@
                      ^^^^ kwd
 | Hello from Jai!
   ^^^^^^^^^^^^^^^~ str
-| DONE
+| DONE;
   ^^^^ kwd
+      ^ punct
 |     for 0..3 {
       ^^^ kwd
           ^ num

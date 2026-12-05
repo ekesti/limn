@@ -43,7 +43,10 @@ const sassHexOrId = rule(
   ),
 );
 
-const sassEscChar = p.seq("\\", p.char(cs.not("\n")));
+const sassEscChar = p.seq(
+  "\\",
+  p.choice(p.seq(p.span(cs.hex, { min: 1, max: 6 }), p.opt(p.char(cs.ws))), p.char(cs.not("\n"))),
+);
 
 const sassClassIdent = rule(
   p.seq(
@@ -56,25 +59,6 @@ const sassClassIdent = rule(
       .emit("type"),
     p.notLook("("),
   ),
-);
-
-const sassUnquotedUrl = rule(
-  p.seq(
-    p.litFold("url").emit("func"),
-    p.lit("(").emit("punct"),
-    p.span(cs.ws),
-    p.notLook(p.char(cs.of("\"'"))),
-    p.choice(
-      p.balanced("(", ")", {
-        skip: sassEscChar,
-        stop: cs.nl,
-        body: { emit: "str", trimRight: true },
-        closeKind: "punct",
-      }),
-      p.span(cs.not(cs.nl, ")"), { min: 1 }).emit("str", { trimRight: true }),
-    ),
-  ),
-  { prevNot: cs.hyphenIdent },
 );
 
 const sassCustomPropName = p.seq("--", p.span(SASS_CONT, { min: 1 }));
@@ -94,6 +78,28 @@ export default defineLang(
   (g) => {
     const root = g.mode("root");
     const interp = g.mode("sassInterp");
+    const urlBody = g.mode("sassUrl");
+
+    urlBody
+      .defaultKind("str")
+      .onNewline(g.pop())
+      .rules(
+        lit(")", "punct", { trans: g.pop() }),
+        lit("#{", "kwd", { trans: g.push(interp) }),
+        rule(sassEscChar.emit("esc")),
+        // Keep trailing horizontal spaces before `)` or EOL plain.
+        rule(p.seq(p.span(cs.ws, { min: 1 }).emit("plain"), p.look(p.choice(")", p.atEol())))),
+      );
+
+    const sassUnquotedUrl = rule(
+      p.seq(
+        p.litFold("url").emit("func"),
+        p.lit("(").emit("punct"),
+        p.span(cs.ws),
+        p.notLook(p.char(cs.of("\"'$"))),
+      ),
+      { prevNot: cs.hyphenIdent, trans: g.push(urlBody) },
+    );
 
     const dbl = g.interpString("sassDblStr", {
       close: '"',
@@ -114,8 +120,18 @@ export default defineLang(
       lit("#{", "kwd", { trans: g.push(interp) }),
     ];
 
+    const singleLineBlockCmnt = rule(
+      p
+        .seq(
+          "/*",
+          p.repeat(p.choice(p.span(cs.not("*\n"), { min: 1 }), p.seq("*", p.notLook("/")))),
+          "*/",
+        )
+        .emit("cmnt"),
+    );
+
     const sharedHead: SyntaxRule[] = [
-      blockComment("/*", "*/"),
+      singleLineBlockCmnt,
       lineComment("//"),
       ...strRules,
       cssPrefixed("@", { emit: "kwd" }),
@@ -147,30 +163,34 @@ export default defineLang(
 
     interp.skipSpaces().rules(
       lit("}", "kwd", { trans: g.pop() }),
-      ...sharedHead,
+      blockComment("/*", "*/"),
+      ...sharedHead.slice(1),
       ...sharedTail,
       sassIdent.toRule(),
     );
 
     root.skipSpaces().rules(
-      // Indented Sass mixin definition (=name) and include (+name) shorthands at line start.
+      // Indented Sass single-line `/* ... */` before indent-based multi-line `/*` / `//` comments.
+      singleLineBlockCmnt,
+      rule(
+        p.indentBlock({
+          header: () => p.seq(p.choice("/*", "//"), p.span(cs.not("\n")), p.newline()).emit("cmnt"),
+          emit: "cmnt",
+        }),
+        { atLineStart: true },
+      ),
+      // Indented Sass mixin definition (=name) and include (+name) shorthands at line start
+      // (no space after `=`/`+`, so CSS adjacent sibling combinator `+ p` stays an operator).
       rule(
         p.seq(
           p.char(cs.of("=+")).emit("kwd"),
-          p.span(cs.ws),
           p.seq(p.char(SASS_START), p.span(SASS_CONT)).emit("func"),
         ),
         { atLineStart: true },
       ),
-      ...sharedHead,
+      ...sharedHead.slice(1),
       cssPrefixed("::", { emit: "kwd" }),
-      cssPrefixed(":", { emit: "kwd", prevNot: cs.identCont }),
-      rule(
-        p.seq(
-          p.seq(":", p.char(SASS_START), p.span(SASS_CONT)).emit("kwd"),
-          p.notLook(p.char(cs.ws)),
-        ),
-      ),
+      cssPrefixed(":", { emit: "kwd" }),
       ...sharedTail,
       // Property name: `ident:` followed by whitespace or EOL (for nested properties like `font:\n  size: 14px`).
       sassIdent.onFallback(p.seq(":", p.choice(p.char(cs.ws), p.atEol())), "prop"),

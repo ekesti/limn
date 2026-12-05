@@ -30,7 +30,7 @@ export default defineLang(
     const root = g.mode("root");
     root.skipSpaces().rules(
       lineComment("%"),
-      blockComment("/*", "*/"),
+      blockComment("/*", "*/", { nested: true }),
       // ISO Prolog character-code literal (`0'a`, `0'"`, `0''`, `0'\n`)
       rule(
         p
@@ -45,6 +45,7 @@ export default defineLang(
         { prevNot: cs.identCont },
       ),
       string('"', { escape: esc.backslash("hex2", "oct3") }),
+      string("`", { escape: esc.backslash("hex2", "oct3") }),
       string("'", { escape: esc.backslash("hex2", "oct3"), emit: "const" }),
       lit([":-", "?-", "-->", "->", "\\+", "\\==", "\\=", "=@=", "=..", "=:=", "=\\="], "kwd"),
       // Prolog variables start with uppercase letter or underscore.

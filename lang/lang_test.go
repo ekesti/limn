@@ -105,6 +105,8 @@ var languageSamples = map[string]string{
 	"objc":       "#import <Foundation/Foundation.h>\n@interface Foo : NSObject\n@end\n",
 	"objcpp":     "#import <Foundation/Foundation.h>\n#include <vector>\nauto s = @\"hi\";\n",
 	"sass":       "$c: #fff\n=box\n  color: $c\n.a\n  +box\n",
+	"svg":        "<svg><style>.a { fill: red; }</style><script>const x = 1;</script></svg>\n",
+	"dotenv":     "BIN=$HOME/bin:${PATH}\nGREETING=\"hi $USER\"\nLITERAL='hi $USER'\n",
 	"wxml":       "<view wx:if=\"{{ok}}\"><text>{{msg}}</text></view>\n",
 }
 

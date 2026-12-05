@@ -5,7 +5,8 @@
   ^^^^^ func
        ^ punct
         ^^^^^^^^^^^^^^^^^^^^^ str
-                             ^ punct
+                             ^^ punct
+                                      ^ punct
                                         ^^^^^^^^^^^^^^^^^^^ cmnt
 | $ x / 2 // math comment
   ^ kwd

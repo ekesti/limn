@@ -1,4 +1,4 @@
-import { defineLang, lineSpan, lit } from "../dsl/index.ts";
+import { cs, defineLang, lineSpan, lit, p, rule } from "../dsl/index.ts";
 
 export default defineLang(
   {
@@ -11,34 +11,59 @@ export default defineLang(
     const root = g.mode("root");
     const hunkHead = g.mode("hunkHead");
     const hunkTail = g.mode("hunkTail");
+    const hunk = g.mode("hunk");
+
+    const fileHeaders = [
+      lineSpan("diff ", "section", { atLineStart: true, trans: g.to(root) }),
+      lineSpan("index ", "section", { atLineStart: true, trans: g.to(root) }),
+      lineSpan("new file mode ", "section", { atLineStart: true, trans: g.to(root) }),
+      lineSpan("deleted file mode ", "section", { atLineStart: true, trans: g.to(root) }),
+      lineSpan("old mode ", "section", { atLineStart: true, trans: g.to(root) }),
+      lineSpan("new mode ", "section", { atLineStart: true, trans: g.to(root) }),
+      lineSpan("rename from ", "section", { atLineStart: true, trans: g.to(root) }),
+      lineSpan("rename to ", "section", { atLineStart: true, trans: g.to(root) }),
+      lineSpan("copy from ", "section", { atLineStart: true, trans: g.to(root) }),
+      lineSpan("copy to ", "section", { atLineStart: true, trans: g.to(root) }),
+      lineSpan("similarity index ", "section", { atLineStart: true, trans: g.to(root) }),
+      lineSpan("dissimilarity index ", "section", { atLineStart: true, trans: g.to(root) }),
+      lineSpan("Binary files ", "section", { atLineStart: true, trans: g.to(root) }),
+      lineSpan("\\ No newline at end of file", "cmnt", { atLineStart: true }),
+      rule(p.seq(p.span(cs.of("@"), { min: 2 }), " ").emit("kwd"), {
+        atLineStart: true,
+        trans: g.to(hunkHead),
+      }),
+    ] as const;
 
     root.rules(
-      lineSpan("diff ", "section", { atLineStart: true }),
-      lineSpan("index ", "section", { atLineStart: true }),
+      ...fileHeaders,
       lineSpan("--- ", "section", { atLineStart: true }),
       lineSpan("+++ ", "section", { atLineStart: true }),
-      lineSpan("new file mode ", "section", { atLineStart: true }),
-      lineSpan("deleted file mode ", "section", { atLineStart: true }),
-      lineSpan("old mode ", "section", { atLineStart: true }),
-      lineSpan("new mode ", "section", { atLineStart: true }),
-      lineSpan("rename from ", "section", { atLineStart: true }),
-      lineSpan("rename to ", "section", { atLineStart: true }),
-      lineSpan("copy from ", "section", { atLineStart: true }),
-      lineSpan("copy to ", "section", { atLineStart: true }),
-      lineSpan("similarity index ", "section", { atLineStart: true }),
-      lineSpan("dissimilarity index ", "section", { atLineStart: true }),
-      lineSpan("Binary files ", "section", { atLineStart: true }),
-      lineSpan("\\ No newline at end of file", "cmnt", { atLineStart: true }),
-      lit("@@ ", "kwd", { atLineStart: true, trans: g.to(hunkHead) }),
       lineSpan("+", "ins", { atLineStart: true }),
       lineSpan("-", "del", { atLineStart: true }),
     );
 
     hunkHead
       .defaultKind("kwd")
-      .onNewline(g.to(root))
-      .rules(lit(" @@", "kwd", { trans: g.to(hunkTail) }));
+      .onNewline(g.to(hunk))
+      .rules(
+        rule(p.seq(" ", p.span(cs.of("@"), { min: 2 })).emit("kwd"), {
+          trans: g.to(hunkTail),
+        }),
+      );
 
-    hunkTail.defaultKind("cmnt").onNewline(g.to(root));
+    hunkTail.defaultKind("cmnt").onNewline(g.to(hunk));
+
+    hunk.rules(
+      ...fileHeaders,
+      // Inside a hunk, `--- ` is a deleted line unless it is a new git file header (`--- a/` / `--- /dev/null`).
+      lineSpan("--- a/", "section", { atLineStart: true, trans: g.to(root) }),
+      lineSpan("--- /dev/null", "section", { atLineStart: true, trans: g.to(root) }),
+      lineSpan("+++ b/", "section", { atLineStart: true, trans: g.to(root) }),
+      lineSpan("+++ /dev/null", "section", { atLineStart: true, trans: g.to(root) }),
+      lineSpan("+", "ins", { atLineStart: true }),
+      lineSpan(" +", "ins", { atLineStart: true }),
+      lineSpan("-", "del", { atLineStart: true }),
+      lineSpan(" -", "del", { atLineStart: true }),
+    );
   },
 );

@@ -5,12 +5,13 @@ export default codeLang({
   aliases: ["adb", "ads"],
   group: "systems",
   extensions: ["adb", "ads", "ada"],
+  afterDotKeywords: "all",
   words: {
     foldCase: true,
     keywords:
-      "abort abs abstract accept aliased all and array at begin body case constant declare delay delta digits do else elsif end entry exception exit for function generic goto if in interface is limited loop mod new not of or others out overriding package pragma private procedure protected raise range record rem renames requeue return reverse select separate some subtype synchronized tagged task terminate then type until use when while with xor",
+      "abort abs abstract accept access aliased all and array at begin body case constant declare delay delta digits do else elsif end entry exception exit for function generic goto if in interface is limited loop mod new not of or others out overriding package pragma private procedure protected raise range record rem renames requeue return reverse select separate some subtype synchronized tagged task terminate then type until use when while with xor",
     types:
-      "boolean character wide_character integer natural positive float long_float duration string access",
+      "boolean character wide_character integer natural positive float long_float duration string",
     constants: "true false null",
     typeAfter: "type subtype package task protected",
     funcAfter: "procedure function",

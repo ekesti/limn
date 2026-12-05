@@ -22,6 +22,7 @@ pub const css = grammars.css;
 pub const dart = grammars.dart;
 pub const diff = grammars.diff;
 pub const docker = grammars.docker;
+pub const dotenv = grammars.dotenv;
 pub const dts = grammars.dts;
 pub const elixir = grammars.elixir;
 pub const elm = grammars.elm;
@@ -85,6 +86,7 @@ pub const solidity = grammars.solidity;
 pub const sparql = grammars.sparql;
 pub const sql = grammars.sql;
 pub const svelte = grammars.svelte;
+pub const svg = grammars.svg;
 pub const swift = grammars.swift;
 pub const tcl = grammars.tcl;
 pub const tex = grammars.tex;
@@ -103,7 +105,7 @@ pub const xml = grammars.xml;
 pub const yaml = grammars.yaml;
 pub const zig = grammars.zig;
 
-const all_grammars = [97]engine.Grammar{
+const all_grammars = [99]engine.Grammar{
     ada().*,
     antlr().*,
     arkts().*,
@@ -121,6 +123,7 @@ const all_grammars = [97]engine.Grammar{
     dart().*,
     diff().*,
     docker().*,
+    dotenv().*,
     dts().*,
     elixir().*,
     elm().*,
@@ -184,6 +187,7 @@ const all_grammars = [97]engine.Grammar{
     sparql().*,
     sql().*,
     svelte().*,
+    svg().*,
     swift().*,
     tcl().*,
     tex().*,
@@ -229,6 +233,7 @@ pub const names: []const [:0]const u8 = &.{
     "dart",
     "diff",
     "docker",
+    "dotenv",
     "dts",
     "elixir",
     "elm",
@@ -292,6 +297,7 @@ pub const names: []const [:0]const u8 = &.{
     "sparql",
     "sql",
     "svelte",
+    "svg",
     "swift",
     "tcl",
     "tex",

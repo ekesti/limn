@@ -1,5 +1,5 @@
 | // Indented Sass sample
-  ^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+  ^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
 | @use "sass:math"
   ^^^^ kwd
        ^^^^^^^^^^^ str
@@ -75,3 +75,22 @@
       ^^^^^^^ prop
              ^ punct
                ^^^^ num
+|
+|   + p
+    ^ oper
+|     margin: 0
+      ^^^^^^ prop
+            ^ punct
+              ^ num
+|
+| /* Indented comment
+  ^^^^^^^^^^^^^^^^^^^~ cmnt
+|    without closing star-slash
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| a:hover > span
+   ^^^^^^ kwd
+          ^ oper
+|   color: $primary
+    ^^^^^ prop
+         ^ punct
+           ^^^^^^^^ var

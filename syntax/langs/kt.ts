@@ -9,12 +9,20 @@ export default codeLang({
   extensions: ["kt", "kts"],
   rules: (g, ctx) => {
     const ktInterp2Rules = [sigilIdent("$$", { emit: "var" })] as const;
+    const ktInterp3Rules = [sigilIdent("$$$", { emit: "var" })] as const;
     const ktRaw2 = g.interpString("ktRaw2", {
       close: '"""',
       multiline: true,
       exprOpener: "$${",
       exprMode: ctx.interpExpr!,
       extraRules: ktInterp2Rules,
+    });
+    const ktRaw3 = g.interpString("ktRaw3", {
+      close: '"""',
+      multiline: true,
+      exprOpener: "$$${",
+      exprMode: ctx.interpExpr!,
+      extraRules: ktInterp3Rules,
     });
     const ktDbl2 = g.interpString("ktDbl2", {
       close: '"',
@@ -24,8 +32,20 @@ export default codeLang({
       extraRules: ktInterp2Rules,
     });
     return [
+      // Extension function declaration (`fun String.slugify()`)
+      rule(
+        p.seq(
+          p.lit("fun").emit("kwd"),
+          p.span(cs.ws, { min: 1 }),
+          p.seq(p.char(cs.upper), p.span(cs.identCont)).emit("type"),
+          p.lit(".").emit("punct"),
+          p.seq(p.char(cs.identStart), p.span(cs.identCont)).emit("func"),
+        ),
+        { prevNot: cs.identCont },
+      ),
       // Kotlin 2.1 multi-dollar string interpolation ($$"""...""", $$"...", $$$"""...""")
-      rule(p.seq(p.span(cs.of("$"), { min: 3 }), '"""', p.until('"""', { consumeClose: true })).emit("str")),
+      rule(p.seq(p.span(cs.of("$"), { min: 4 }), '"""', p.until('"""', { consumeClose: true })).emit("str")),
+      lit('$$$"""', "str", { trans: g.push(ktRaw3) }),
       lit('$$"""', "str", { trans: g.push(ktRaw2) }),
       lit('$$"', "str", { trans: g.push(ktDbl2) }),
     ];

@@ -1,6 +1,8 @@
 | if "%VAR%"=="hello" echo %VAR%
   ^^ kwd
-     ^^^^^^^ str
+     ^ str
+      ^^^^^ var
+           ^ str
             ^^ oper
               ^^^^^^^ str
                       ^^^^ kwd
@@ -13,7 +15,9 @@
                           ^ num
 | if "%A%"=="1" goto :done
   ^^ kwd
-     ^^^^^ str
+     ^ str
+      ^^^ var
+         ^ str
           ^^ oper
             ^^^ str
                 ^^^^ kwd

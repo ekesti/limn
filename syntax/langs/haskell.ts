@@ -33,8 +33,13 @@ export default codeLang({
         .emit("cmnt"),
       { prevNot: HS_SYM },
     ),
-    // Character literal ('a', '\n', '\x1b') without swallowing identifier primes like x'
+    // Character literal ('a', '\n', '\x1b', '\ESC') without swallowing identifier primes like x'
+    rule(p.seq("'", "\\", p.span(cs.upper, { min: 2, max: 3 }), "'").emit("str"), {
+      prevNot: cs.identCont,
+    }),
     charLiteral({ prevNot: cs.identCont, escape: esc.backslash("hex2", "oct3") }),
+    lit("::", "punct"),
+    lit(["$", ":"], "oper"),
     lit("'", "punct"),
   ],
 });

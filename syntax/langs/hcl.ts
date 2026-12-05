@@ -12,7 +12,7 @@ export default codeLang({
       .onNewline(g.stay())
       .rules(
         lit(["$${", "%%{"], "esc"),
-        lit("${", "kwd", { trans: g.push(ctx.interpExpr!) }),
+        lit(["${", "%{"], "kwd", { trans: g.push(ctx.interpExpr!) }),
       );
 
     const hclDoc = heredoc()
@@ -28,11 +28,19 @@ export default codeLang({
   },
   words: {
     keywords:
-      "check data dynamic else for if in import locals module moved output provider removed resource terraform variable",
+      "check data dynamic else endfor endif for if in import locals module moved output provider removed resource terraform variable",
     types: "any bool list map number object set string tuple",
     constants: "true false null",
     cont: cs.hyphenIdent,
   },
   comments: { line: ["#", "//"], block: ["/*", "*/"] },
-  strings: [{ quote: '"', escape: esc.backslash("u4", "u8"), interp: interp.expr("${"), escLits: ["$${", "%%{"] }],
+  strings: [
+    {
+      quote: '"',
+      escape: esc.backslash("u4", "u8"),
+      interp: interp.expr("${"),
+      escLits: ["$${", "%%{"],
+      extraRules: (g, ctx) => [lit("%{", "kwd", { trans: g.push(ctx.interpExpr!) })],
+    },
+  ],
 });

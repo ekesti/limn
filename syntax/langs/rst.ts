@@ -30,8 +30,25 @@ export default defineLang(
       { atLineStart: true },
     );
 
+    const rstCodeDirective = rule(
+      p.indentBlock({
+        header: () =>
+          p.seq(
+            p.span(cs.ws),
+            p.lit(".. ").emit("punct"),
+            p.choice("code-block", "sourcecode", "code").emit("kwd"),
+            p.lit("::").emit("punct"),
+            p.opt(p.seq(p.span(cs.ws, { min: 1 }), p.span(cs.not("\n")).emit("type"))),
+            p.newline(),
+          ),
+        emit: "str",
+      }),
+      { atLineStart: true },
+    );
+
     const rstDirective = rule(
       p.seq(
+        p.span(cs.ws),
         p.lit(".. ").emit("punct"),
         p.seq(p.char(cs.identStart), p.span(cs.identCont.union("-"))).emit("kwd"),
         p.lit("::").emit("punct"),
@@ -50,7 +67,15 @@ export default defineLang(
     );
 
     const rstComment = rule(
-      p.seq(".. ", p.span(cs.not("\n"))).emit("cmnt"),
+      p.indentBlock({
+        header: () => p.seq(p.span(cs.ws), ".. ", p.span(cs.not("\n")), p.newline()).emit("cmnt"),
+        emit: "cmnt",
+      }),
+      { atLineStart: true },
+    );
+
+    const rstCommentEof = rule(
+      p.seq(p.span(cs.ws), ".. ", p.span(cs.not("\n"))).emit("cmnt"),
       { atLineStart: true },
     );
 
@@ -58,10 +83,12 @@ export default defineLang(
       .onNewline(g.to(lineStart))
       .onDefault(g.toReconsume(inline))
       .rules(
+        rstCodeDirective,
         rstDirective,
         sectionAdorn,
         rstField,
         rstComment,
+        rstCommentEof,
         lit(["-", "*", "+"], "oper", { nextIn: cs.of(" "), trans: g.to(inline) }),
       );
 
@@ -84,7 +111,7 @@ export default defineLang(
           p.seq("`", p.span(cs.not("`\n"), { min: 1 }), "`").emit("str"),
         ),
       ),
-      // Strong (**bold**)
+      // Strong (**bold**) — require non-word boundary so `O(N**2) and O(N**3)` stays literal
       rule(
         p
           .seq(
@@ -92,8 +119,10 @@ export default defineLang(
             p.notLook(p.char(cs.allWs.union("*"))),
             p.repeat(p.choice(p.seq("\\", p.anyUtf8()), p.seq(p.notLook("**"), p.char(cs.not("\n"))))),
             "**",
+            p.notLook(p.char(cs.identCont)),
           )
           .emit("kwd"),
+        { prevNot: cs.identCont },
       ),
       // Emphasis (*italic*)
       rule(

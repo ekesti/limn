@@ -9,7 +9,15 @@ export default codeLang({
   extensions: ["cpp", "cc", "cxx", "hpp"],
   rules: (g, ctx) => [
     ...cPreproc(g, ctx),
-    lit("->", "oper", { prevNot: cs.ws, trans: g.push(ctx.afterDot!) }),
+    // Member call `p -> reset()` enters afterDot; trailing return `make()->Widget` enters typeExpect.
+    rule(
+      p.seq(
+        p.lit("->").emit("oper"),
+        p.look(p.seq(p.span(cs.ws), p.char(cs.identStart), p.span(cs.identCont), p.span(cs.ws), "(")),
+      ),
+      { trans: g.push(ctx.afterDot!) },
+    ),
+    lit("->", "oper", { prevNot: cs.ws.union(")"), trans: g.push(ctx.afterDot!) }),
     sepNumber({ sep: "'", suffix: "uUlLfFzZ" }),
     rule(
       p
@@ -34,7 +42,8 @@ export default codeLang({
     typeAfter: "class struct enum union typename typedef concept new template",
     typeModifiers: "const volatile unsigned signed short long",
     typePrefixRules: [lit(["&", "*"], "oper")],
-    typeAfterArrow: "spaced",
+    typeParamRules: [sepNumber({ sep: "'", suffix: "uUlLfFzZ" })],
+    typeAfterArrow: true,
     genericCall: "<>",
   },
   comments: { line: "//", block: ["/*", "*/"] },

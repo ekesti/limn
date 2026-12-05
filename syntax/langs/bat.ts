@@ -1,17 +1,17 @@
 import {
-  esc,
   cs,
   defineLang,
   ident,
   identRule,
   lineComment,
   lit,
+  type ModeRef,
+  nextRune,
   number,
   p,
   rule,
   sigil,
   sigilIdent,
-  string,
   type Trans,
   words,
 } from "../dsl/index.ts";
@@ -45,7 +45,32 @@ export default defineLang(
     const forIn = g.mode("forIn");
     const forDo = g.mode("forDo");
 
+    const batPercentVar = (tr?: Trans) =>
+      rule(
+        p
+          .seq(
+            "%",
+            p.choice(
+              p.seq("%", p.char(cs.alpha)),
+              p.seq("~", p.span(cs.alnum, { min: 1 })),
+              p.char(cs.digit.union("*")),
+              p.seq(p.char(cs.identStart), p.span(cs.identCont), "%"),
+            ),
+          )
+          .emit("var"),
+        tr ? { trans: tr } : undefined,
+      );
+    const batBangVar = (tr?: Trans) =>
+      sigilIdent("!", { close: "!", emit: "var", trans: tr });
+
+    const dblStr = g.interpString("dblStr", {
+      close: '"',
+      multiline: false,
+      extraRules: [batPercentVar(), batBangVar()],
+    });
+
     const common = (
+      dblRet: ModeRef,
       clearEchoCmd: Trans,
       atTrans: Trans,
       lparenTrans: Trans,
@@ -64,23 +89,11 @@ export default defineLang(
           p.seq(p.litFold("rem"), p.spaceOrEof(), p.span(cs.not("\n"))).emit("cmnt"),
           { atLineStart: true, trans: g.to(arg) },
         ),
-        string('"', { escape: esc.none, trans: clearEchoCmd }),
-        rule(
-          p
-            .seq(
-              "%",
-              p.choice(
-                p.seq("%", p.char(cs.alpha)),
-                p.seq("~", p.span(cs.alnum, { min: 1 })),
-                p.char(cs.digit.union("*")),
-                p.seq(p.char(cs.identStart), p.span(cs.identCont), "%"),
-              ),
-            )
-            .emit("var"),
-          { trans: clearEchoCmd },
-        ),
+        nextRune("^", "esc", { trans: clearEchoCmd }),
+        lit('"', "str", { trans: g.push(dblStr, { returnTo: dblRet }) }),
+        batPercentVar(clearEchoCmd),
         lit("%", undefined, { trans: clearEchoCmd }),
-        sigilIdent("!", { close: "!", emit: "var", trans: clearEchoCmd }),
+        batBangVar(clearEchoCmd),
         lit("!", undefined, { trans: clearEchoCmd }),
         number({ trans: clearEchoCmd }),
         lit(["&", "|"], "oper", { trans: g.to(cmd) }),
@@ -98,18 +111,18 @@ export default defineLang(
       .onWords(["else", "call", "start"], g.to(cmd));
 
     cmd.skipSpaces().onNewline(g.to(cmd)).rules(
-      ...common(g.to(arg), g.stay(), g.to(cmd), g.stay()),
+      ...common(arg, g.to(arg), g.stay(), g.to(cmd), g.stay()),
       batCmdIdent.table(batCmds).fallback("func").trans(g.to(arg)),
     );
 
     arg
       .skipSpaces()
       .onNewline(g.to(cmd))
-      .rules(...common(g.stay(), g.stay(), g.to(cmd), g.stay()), ident());
+      .rules(...common(arg, g.stay(), g.stay(), g.to(cmd), g.stay()), ident());
 
     const wordRun = p.seq(p.char(cs.identStart), p.span(cs.identCont));
     echo.skipSpaces().onNewline(g.to(cmd)).rules(
-      ...common(g.to(arg), g.to(arg), g.to(cmd), g.to(arg)),
+      ...common(arg, g.to(arg), g.to(arg), g.to(cmd), g.to(arg)),
       rule(
         p.choice(
           p.seq(
@@ -128,7 +141,7 @@ export default defineLang(
       .skipSpaces()
       .onNewline(g.to(cmd))
       .rules(
-        ...common(g.stay(), g.stay(), g.to(cmd), g.stay()),
+        ...common(ifCond, g.stay(), g.stay(), g.to(cmd), g.stay()),
         batCmdIdent
           .table(batIfKwds)
           .onWords(["set", "setlocal", "endlocal", "goto", "exit", "shift"], g.to(arg)),
@@ -138,7 +151,7 @@ export default defineLang(
       .skipSpaces()
       .onNewline(g.to(cmd))
       .rules(
-        ...common(g.stay(), g.stay(), g.to(cmd), g.stay()),
+        ...common(forIn, g.stay(), g.stay(), g.to(cmd), g.stay()),
         identRule({ table: batIn }).onWord("in", g.to(forDo)),
       );
 
@@ -146,7 +159,7 @@ export default defineLang(
       .skipSpaces()
       .onNewline(g.to(cmd))
       .rules(
-        ...common(g.stay(), g.stay(), g.stay(), g.stay()),
+        ...common(forDo, g.stay(), g.stay(), g.stay(), g.stay()),
         identRule({ table: batDo }).onWord("do", g.to(cmd)),
       );
   },

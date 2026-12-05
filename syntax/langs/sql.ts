@@ -1,4 +1,4 @@
-import { codeLang, cs, esc, lit, p, rule, string, strSpec } from "../dsl/index.ts";
+import { codeLang, cs, esc, lineComment, lit, p, rule, string, strSpec } from "../dsl/index.ts";
 
 export default codeLang({
   name: "sql",
@@ -8,8 +8,14 @@ export default codeLang({
   rules: [
     // MySQL / BigQuery backtick-quoted identifiers (`select`, `user`)
     string("`", { escape: esc.doubled, emit: "var" }),
-    // PostgreSQL JSONB/array operators (#>, #>>, @>, <@); #> must not trigger MySQL # comments.
-    lit(["#>>", "#>", "@>", "<@"], "oper"),
+    // PostgreSQL JSONB/array operators (#>, #>>, #-, @>, <@); must not trigger MySQL # comments.
+    lit(["#>>", "#>", "#-", "@>", "<@"], "oper"),
+    // MySQL line-start `#` comments, T-SQL `#temp`/`##global` temp tables, and inline MySQL `#` comments.
+    lineComment("#", { atLineStart: true }),
+    rule(p.seq(p.choice("##", "#"), p.char(cs.identStart), p.span(cs.identCont)).emit("var"), {
+      prevIn: cs.allWs.union("(,="),
+    }),
+    lineComment("#"),
     // PostgreSQL dollar-quoted strings ($$...$$, $tag$...$tag$)
     rule(
       p
@@ -34,7 +40,7 @@ export default codeLang({
       "bigint bigserial binary bit blob bool boolean bytea char cidr citext clob date datetime decimal double float float4 float8 inet int int2 int4 int8 integer json jsonb macaddr money nchar numeric nvarchar real serial smallint smallserial text time timestamp timestamptz timetz tsquery tsvector uuid varbinary varchar void xml",
     constants: "true false null",
   },
-  comments: { line: ["--", "#"], block: ["/*", "*/"] },
+  comments: { line: "--", block: ["/*", "*/"], nested: true },
   strings: [
     // PostgreSQL C-style escape string (E'it\'s ok\n')
     strSpec("'").prefix("e", { fold: true }).multiline().escape(esc.backslash("hex2", "u4", "u8", "oct3")),

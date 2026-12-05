@@ -28,7 +28,9 @@
                                   ^ punct
 |             add_header X-Upstream "${upstream_addr}";
               ^^^^^^^^^^ kwd
-                                    ^^^^^^^^^^^^^^^^^^ str
+                                    ^ str
+                                     ^^^^^^^^^^^^^^^^ var
+                                                     ^ str
                                                       ^ punct
 |         }
           ^ punct

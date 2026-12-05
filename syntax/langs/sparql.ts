@@ -28,6 +28,14 @@ export default codeLang({
         .emit("str"),
       { prevNot: cs.identCont.union(")]") },
     ),
+    // Prefixed IRI name (`schema:Service`, `ex:name`, `:Order`) without matching local names as keywords
+    rule(
+      p.seq(
+        p.opt(p.seq(p.char(cs.identStart), p.span(cs.identCont.union("-"))).emit("var")),
+        p.lit(":").emit("punct"),
+        p.seq(p.char(cs.identCont), p.span(cs.identCont.union("-"))).emit("var"),
+      ),
+    ),
     // Language tag (@en, @zh-CN)
     sigilIdent("@", { cont: cs.identCont.union("-"), emit: "const" }),
   ],

@@ -14,7 +14,16 @@ export default codeLang({
       textPragmas: [],
       lineContinuation: false,
     }),
-    // Raw string literals ($$$"""...""" and """...""")
+    // Raw string literals ($""""..."""", $$$"""...""", and """...""")
+    rule(
+      p
+        .delimited({
+          open: p.seq(p.span(cs.of("$"), { min: 1 }), '"'),
+          capture: p.span(cs.of('"'), { min: 3 }),
+          closePre: '"',
+        })
+        .emit("str"),
+    ),
     rule(
       p
         .delimited({
@@ -46,7 +55,7 @@ export default codeLang({
   },
   comments: { line: "//", block: ["/*", "*/"] },
   strings: [
-    strSpec('"').triple().prefix("$$").interp(interp.format({ braces: 2 })).escLits("{{{", "}}}"),
+    strSpec('"').triple().prefix("$$").interp(interp.format({ braces: 2 })).escLits("{{{{", "}}}}"),
     csInterp.triple().prefix("$"),
     csInterp.prefix(["$@", "@$"]).multiline().escape(esc.doubled),
     csInterp.prefix("$").escape(csEsc),

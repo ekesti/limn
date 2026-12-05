@@ -9,6 +9,7 @@
                   ^^^^^^ type
 |
 |    print("hi")
+     ^^^^^^^^^^^ str
 |
 | Use ``limn`` with :func:`tokenize` and **bold** or *em*.
       ^^^^^^^^ str

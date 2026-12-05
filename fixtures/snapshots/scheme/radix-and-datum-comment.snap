@@ -7,11 +7,7 @@
                ^^^^ num
                     ^^^^^ num
                          ^^ punct
-                            ^^ cmnt
-                              ^ punct
-                               ^^^^^^^ func
-                                       ^ num
-                                        ^ punct
+                            ^^^^^^^^^^^^^ cmnt
                                           ^ punct
                                            ^ func
                                              ^ num

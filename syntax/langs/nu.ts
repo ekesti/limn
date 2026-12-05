@@ -22,9 +22,9 @@ const NU_WORDS = words({
 
 const NU_UNIT_SUFFIX = p.choice(
   "ns", "us", "µs", "ms", "sec", "min", "hr", "day", "wk",
-  "kib", "mib", "gib", "tib", "pib", "eib",
-  "kb", "mb", "gb", "tb", "pb", "eb",
-  "B", "b",
+  p.litFold("kib"), p.litFold("mib"), p.litFold("gib"), p.litFold("tib"), p.litFold("pib"), p.litFold("eib"),
+  p.litFold("kb"), p.litFold("mb"), p.litFold("gb"), p.litFold("tb"), p.litFold("pb"), p.litFold("eb"),
+  p.litFold("b"),
 );
 
 const nuEsc = esc.backslash("hex2", "uBrace");
@@ -52,19 +52,21 @@ export default defineLang(
 
     const dInterp = g.interpString("nuDInterp", {
       close: '"',
+      multiline: true,
       exprOpener: "(",
       exprMode: interpExpr,
       extraRules: [nextRune("\\", "esc")],
     });
     const sInterp = g.interpString("nuSInterp", {
       close: "'",
+      multiline: true,
       exprOpener: "(",
       exprMode: interpExpr,
     });
 
     const sharedExpr: SyntaxRule[] = [
-      lineComment("#"),
-      // Raw strings: r#'...'#, r##'...'##, ...
+      lineComment("#", { prevIn: cs.allWs.union("|([{;") }),
+      // Raw strings: r#'...'#, r##'...'##, and r'...'
       rule(
         p
           .delimited({
@@ -76,6 +78,7 @@ export default defineLang(
           .emit("str"),
         { prevNot: cs.identCont },
       ),
+      string("'", { prefix: "r", multiline: true, escape: esc.none, prevNot: cs.identCont }),
       lit('$"', "str", { trans: g.push(dInterp) }),
       lit("$'", "str", { trans: g.push(sInterp) }),
       string('"', { multiline: true, escape: nuEsc }),
@@ -91,6 +94,30 @@ export default defineLang(
         prevIn: cs.ws.union("|([{"),
         emit: "prop",
       }),
+      // Binary literals: 0x[89 50 4e 47], 0b[1010 0101], 0o[755]
+      rule(
+        p.choice(
+          p.seq(
+            p.litFold("0x").emit("num"),
+            p.lit("[").emit("punct"),
+            p.span(cs.hex.union(cs.allWs)).emit("num"),
+            p.opt(p.lit("]").emit("punct")),
+          ),
+          p.seq(
+            p.litFold("0b").emit("num"),
+            p.lit("[").emit("punct"),
+            p.span(cs.of("01").union(cs.allWs)).emit("num"),
+            p.opt(p.lit("]").emit("punct")),
+          ),
+          p.seq(
+            p.litFold("0o").emit("num"),
+            p.lit("[").emit("punct"),
+            p.span(cs.range("0", "7").union(cs.allWs)).emit("num"),
+            p.opt(p.lit("]").emit("punct")),
+          ),
+        ),
+        { prevNot: cs.identCont },
+      ),
       // Hex, octal, binary, decimal numbers with optional duration/filesize suffix
       rule(
         p
@@ -118,6 +145,7 @@ export default defineLang(
       lit(["{", "}", "[", "]", ",", ";", ":"], "punct"),
       identRule({ cont: cs.hyphenIdent, table: NU_WORDS })
         .fallback("var")
+        .beforeTable(p.seq(":", p.notLook(":")), "prop", { noSpace: true })
         .callParen()
         .onWord("def", g.push(defName))
         .toRule(),

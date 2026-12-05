@@ -1,14 +1,28 @@
 import {
+  blockComment,
   codeLang,
   cPreproc,
   cs,
   esc,
+  lineComment,
   lit,
   p,
   rule,
   sigilIdent,
   strSpec,
 } from "../dsl/index.ts";
+
+const DTS_DIRECTIVES = [
+  "/dts-v1/",
+  "/plugin/",
+  "/include/",
+  "/memreserve/",
+  "/delete-node/",
+  "/delete-property/",
+  "/omit-if-no-ref/",
+  "/bits/",
+  "/incbin/",
+];
 
 const dtsEsc = esc.backslash("hex2", "oct3");
 
@@ -21,8 +35,17 @@ export default codeLang({
   rules: (g, ctx) => {
     const byteArr = g.mode("byteArr");
     byteArr.skipSpaces().rules(
+      lineComment("//"),
+      blockComment("/*", "*/"),
       lit("]", "punct", { trans: g.pop() }),
       rule(p.span(cs.hex, { min: 1, max: 2 }).emit("num")),
+    );
+
+    const dtsWsOrCmnt = p.repeat(
+      p.choice(
+        p.span(cs.ws, { min: 1 }),
+        p.seq("/*", p.until("*/", { consumeClose: true })),
+      ),
     );
 
     return [
@@ -31,13 +54,14 @@ export default codeLang({
       rule(
         p.seq(
           p.seq("#", p.char(cs.identStart), p.span(cs.hyphenIdent)).emit("prop"),
-          p.look(p.seq(p.span(cs.ws), "=")),
+          p.look(p.seq(dtsWsOrCmnt, "=")),
         ),
       ),
       ...cPreproc(g, ctx),
-      // Device Tree directives: /dts-v1/, /plugin/, /include/, /memreserve/, /delete-node/, /bits/, etc.
-      rule(p.seq("/", p.span(cs.hyphenIdent, { min: 1 }), "/").emit("kwd")),
-      // Phandle references: &uart0, &{/soc/serial@10000000}
+      // Device Tree directives (explicit list so node paths like `&{/soc/uart}` stay normal).
+      lit(DTS_DIRECTIVES, "kwd"),
+      // Node path references (`&{/soc/serial@1000}`) and phandle references (`&uart0`)
+      rule(p.seq("&{", p.span(cs.not("}\n"), { min: 1 }), "}").emit("var")),
       sigilIdent("&", { emit: "var" }),
       // Unit addresses on nodes: serial@10000000, memory@80000000
       rule(p.seq("@", p.span(cs.hex.union(",_"), { min: 1 })).emit("num")),
@@ -54,8 +78,16 @@ export default codeLang({
       rule(
         p.seq(
           p.seq(p.char(cs.identStart), p.span(cs.hyphenIdent.union(","))).emit("prop"),
-          p.look(p.seq(p.span(cs.ws), p.choice("=", ";"))),
+          p.look(p.seq(dtsWsOrCmnt, "=")),
         ),
+      ),
+      // Boolean property at line start: `dma-coherent;`
+      rule(
+        p.seq(
+          p.seq(p.char(cs.identStart), p.span(cs.hyphenIdent.union(","))).emit("prop"),
+          p.look(p.seq(p.span(cs.ws), ";")),
+        ),
+        { atLineStart: true },
       ),
     ];
   },

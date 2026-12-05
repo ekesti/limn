@@ -56,7 +56,9 @@ const bashQuoteSkip = skip()
   .quote('"', { multiline: true })
   .quote("'", { multiline: true, raw: true })
   .quote("`", { multiline: true });
-const bashSkip = bashQuoteSkip.lineComment("#");
+const bashSkip = bashQuoteSkip
+  .pat(p.seq("\\", p.anyUtf8()))
+  .pat(p.seq(p.char(cs.allWs.union(";")), "#", p.span(cs.not("\n"))));
 
 function bashDollarRules(
   makeMode: boolean,
@@ -126,6 +128,7 @@ function buildBashSpec(opts: {
       const argExpectIn = g.mode("argExpectIn");
       const argInTest = g.mode("argInTest");
       const dstr = g.mode("dstr");
+      const makeSstr = makeMode ? g.mode("makeSstr") : undefined;
       const arithPair = g.delimPair({
         name: "arith",
         nestedName: "arithNested",
@@ -198,7 +201,9 @@ function buildBashSpec(opts: {
           }),
           ...(makeMode ? [] : [nextRune("\\", "esc", { trans: toArg })]),
           lineComment("#", { prevIn: cs.allWs.union(";") }),
-          string("'", { multiline: true, escape: esc.none, trans: toArg }),
+          ...(makeSstr
+            ? [lit("'", "str", { trans: g.push(makeSstr, { returnTo: isCmd ? arg : m }) })]
+            : [string("'", { multiline: true, escape: esc.none, trans: toArg })]),
           lit('"', "str", { trans: g.push(dstr, { returnTo: isCmd ? arg : m }) }),
           string("'", {
             prefix: "$",
@@ -371,6 +376,19 @@ function buildBashSpec(opts: {
           .rules(
             nextRune("\\", "esc"),
             ...bashDollarRules(false, "makeDollar", subshell),
+          );
+      }
+
+      if (makeSstr) {
+        makeSstr
+          .defaultKind("str")
+          .onNewline(g.stay())
+          .rules(
+            lit("'", "str", { trans: g.pop() }),
+            lit("$$", "esc"),
+            balancedRule("$(", ")", "var"),
+            balancedRule("${", "}", "var"),
+            lit(["$@", "$<", "$^", "$+", "$|", "$?", "$*"], "var"),
           );
       }
 

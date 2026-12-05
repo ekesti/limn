@@ -22,9 +22,7 @@ const yamlColonAhead = p.look(
   p.seq(":", p.choice(p.atLimit(), p.char(cs.allWs.union(",}]")))),
 );
 
-const yamlQuotedColonAhead = p.look(
-  p.seq(p.span(cs.ws), ":", p.choice(p.atLimit(), p.char(cs.allWs.union(",}]")))),
-);
+const yamlQuotedColonAhead = p.look(p.seq(p.span(cs.ws), ":"));
 
 const yamlQuoted = [
   rule(
@@ -217,6 +215,53 @@ export default defineLang(
           { prevIn: cs.allWs.union(":"), trans: g.to(lineStart) },
         ),
         lit(["|", ">"], "oper", { prevIn: cs.allWs.union(":") }),
+        // Single-line number/special float before multiline plain scalar block
+        rule(
+          p.seq(
+            p.notLook(p.char(cs.allWs)),
+            p
+              .choice(
+                STRICT_NUM,
+                p.seq(
+                  p.opt(p.char(cs.of("+-"))),
+                  ".",
+                  p.choice(p.litFold("inf"), p.litFold("nan")),
+                ),
+              )
+              .emit("num"),
+            p.choice(
+              p.seq(p.span(cs.ws, { min: 1 }), p.look("#")),
+              p.seq(p.span(cs.ws), p.atEol()),
+            ),
+          ),
+        ),
+        // Multiline plain scalar continuation (indented lines after a plain scalar stay scalar text)
+        rule(
+          p.indentBlock({
+            header: () =>
+              p.seq(
+                p.notLook(p.char(cs.allWs)),
+                p
+                  .repeat(
+                    p.choice(
+                      p.span(cs.nonSpace, { min: 1 }),
+                      p.seq(
+                        p.notLook(p.choice(p.char(cs.nl), p.seq(p.char(cs.ws), "#"))),
+                        p.char(cs.any),
+                      ),
+                    ),
+                    1,
+                  )
+                  .classify(yamlConsts, "str", { trimRight: true }),
+                p.span(cs.ws),
+                p.opt(p.seq("#", p.span(cs.not("\n"))).emit("cmnt")),
+                p.newline(),
+              ),
+            prefixByte: "-",
+            emit: "str",
+          }),
+          { trans: g.to(lineStart) },
+        ),
         yamlValRule(cs.allWs, ""),
       );
 

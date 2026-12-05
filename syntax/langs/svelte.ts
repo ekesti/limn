@@ -5,5 +5,5 @@ export default markupLang({
   extensions: ["svelte"],
   embedTags: true,
   directives: ["on:", "bind:", "use:", "class:"],
-  extend: () => braceExprRules("js", { svelteBlocks: true }),
+  extend: (g) => braceExprRules("js", { svelteBlocks: true, g }),
 });

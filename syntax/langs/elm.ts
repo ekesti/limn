@@ -1,4 +1,6 @@
-import { charLiteral, codeLang, cs, esc, lit, strSpec } from "../dsl/index.ts";
+import { charLiteral, codeLang, cs, esc, lit, p, rule, strSpec, words } from "../dsl/index.ts";
+
+const ELM_DOT_UPPER = words({ const: "True False Nothing Just Ok Err LT EQ GT" });
 
 export default codeLang({
   name: "elm",
@@ -17,6 +19,13 @@ export default codeLang({
   comments: { line: "--", block: ["{-", "-}"], nested: true },
   strings: [strSpec('"').withTriple().escape(esc.backslash("uBrace"))],
   rules: [
+    // Qualified constructors & types (`Maybe.Just`, `Json.Decode.Decoder`) before record `.field`
+    rule(
+      p.seq(
+        p.lit(".").emit("punct"),
+        p.seq(p.char(cs.upper), p.span(cs.identCont)).classify(ELM_DOT_UPPER, "type"),
+      ),
+    ),
     charLiteral({ prevNot: cs.identCont, escape: esc.backslash("uBrace") }),
     lit("'", "punct"),
   ],

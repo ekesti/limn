@@ -1,6 +1,7 @@
-import { cs, lispLang, lit, p, rule, sigilIdent } from "../dsl/index.ts";
+import { cs, lispLang, p, rule, sigilIdent, skip } from "../dsl/index.ts";
 
 const SCM_CONT = cs.identCont.union("-?!*+/<>=");
+const scmDiscardSkip = skip().quote('"', { multiline: true }).lineComment(";").blockComment("#|", "|#");
 
 export default lispLang({
   name: "scheme",
@@ -22,8 +23,22 @@ export default lispLang({
     rule(p.seq("#!", p.char(cs.of(" /")), p.span(cs.not("\n"))).emit("cmnt"), {
       atLineStart: true,
     }),
-    // Datum comment (#;) must not trigger `;` line comment
-    lit("#;", "cmnt"),
+    // Datum comment (`#;form`) comments out the entire following datum.
+    rule(
+      p
+        .seq(
+          "#;",
+          p.span(cs.allWs),
+          p.choice(
+            p.seq("(", p.balanced("(", ")", { skip: scmDiscardSkip })),
+            p.seq("[", p.balanced("[", "]", { skip: scmDiscardSkip })),
+            p.seq("{", p.balanced("{", "}", { skip: scmDiscardSkip })),
+            p.seq('"', p.repeat(p.choice(p.seq("\\", p.anyUtf8()), p.span(cs.not('"\\'), { min: 1 }))), p.opt('"')),
+            p.span(SCM_CONT.union("#"), { min: 1 }),
+          ),
+        )
+        .emit("cmnt"),
+    ),
     // Radix numbers (#xFF, #b1010, #o77, #d123)
     rule(
       p

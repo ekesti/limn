@@ -43,6 +43,24 @@ export default defineLang(
     const mathDisplay = g.mode("mathDisplay");
     const mathParen = g.mode("mathParen");
     const mathBracket = g.mode("mathBracket");
+    const mathEnv = g.mode("mathEnv");
+
+    const MATH_ENVS = [
+      "align*",
+      "align",
+      "equation*",
+      "equation",
+      "gather*",
+      "gather",
+      "multline*",
+      "multline",
+      "eqnarray*",
+      "eqnarray",
+      "displaymath",
+      "math",
+    ] as const;
+
+    const blankLinePop = rule(p.seq("\n", p.span(cs.ws), "\n"), { trans: g.pop(text) });
 
     text.rules(
       lineComment("%"),
@@ -66,8 +84,17 @@ export default defineLang(
       ),
       rule(
         p.seq(
+          p.lit("\\begin").emit("kwd"),
+          p.lit("{").emit("punct"),
+          p.choice(...MATH_ENVS).emit("plain"),
+          p.lit("}").emit("punct"),
+        ),
+        { trans: g.push(mathEnv) },
+      ),
+      rule(
+        p.seq(
           p.seq("\\verb", p.opt("*")).emit("func"),
-          p.inlineDelim({ delim: p.char(cs.not(cs.allWs, "*")), emit: "str" }),
+          p.inlineDelim({ delim: p.char(cs.not(cs.allWs, "*").exclude(cs.alpha)), emit: "str" }),
         ),
       ),
       sigil("\\", { start: cs.alpha, cont: cs.alpha, emit: "func", table: texTable }),
@@ -81,16 +108,33 @@ export default defineLang(
       rule(texNumber.emit("num"), { prevNot: cs.identCont }),
     );
 
-    mathInline
-      .onNewline(g.pop(text))
-      .rules(lit("$", "kwd", { trans: g.pop(text) }), ...texMathShared);
+    mathInline.rules(
+      blankLinePop,
+      lit("$", "kwd", { trans: g.pop(text) }),
+      ...texMathShared,
+    );
 
     mathDisplay.rules(lit("$$", "kwd", { trans: g.pop(text) }), ...texMathShared);
 
-    mathParen
-      .onNewline(g.pop(text))
-      .rules(lit("\\)", "kwd", { trans: g.pop(text) }), ...texMathShared);
+    mathParen.rules(
+      blankLinePop,
+      lit("\\)", "kwd", { trans: g.pop(text) }),
+      ...texMathShared,
+    );
 
     mathBracket.rules(lit("\\]", "kwd", { trans: g.pop(text) }), ...texMathShared);
+
+    mathEnv.rules(
+      rule(
+        p.seq(
+          p.lit("\\end").emit("kwd"),
+          p.lit("{").emit("punct"),
+          p.choice(...MATH_ENVS).emit("plain"),
+          p.lit("}").emit("punct"),
+        ),
+        { trans: g.pop(text) },
+      ),
+      ...texMathShared,
+    );
   },
 );

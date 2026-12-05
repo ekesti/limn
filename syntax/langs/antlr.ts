@@ -13,8 +13,21 @@ export default codeLang({
     typeAfter: "grammar mode",
   },
   comments: { line: "//", block: ["/*", "*/"] },
-  strings: [{ quote: "'", escape: esc.backslash("u4", "uBrace") }],
+  strings: [
+    { quote: "'", escape: esc.backslash("u4", "uBrace") },
+    { quote: '"', escape: esc.backslash("u4") },
+  ],
   rules: [
+    // Parser rule return/local parameter blocks (`returns [int value]`, `locals [int depth]`)
+    rule(
+      p.seq(
+        p.choice("returns", "locals").emit("kwd"),
+        p.notLook(p.char(cs.identCont)),
+        p.span(cs.allWs),
+        p.lit("[").emit("punct"),
+      ),
+      { prevNot: cs.identCont },
+    ),
     // Named action (@header, @members, @lexer::members)
     rule(
       p

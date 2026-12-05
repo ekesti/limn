@@ -24,13 +24,17 @@ export default defineLang(
   (g) => {
     const lineStart = g.mode("lineStart");
     const rest = g.mode("rest");
+    const targetRest = g.mode("targetRest");
     const makeIdentSet = cs.identCont.union(".-");
+    const recipeBody = p.repeat(
+      p.choice(p.seq("\\", p.newline()), p.span(cs.not("\\\n"), { min: 1 }), "\\"),
+    );
 
     lineStart
       .onNewline(g.to(lineStart))
       .onDefault(g.toReconsume(rest))
       .rules(
-        rule(p.seq("\t", p.span(cs.not("\n")).embed("bash-make")), {
+        rule(p.seq("\t", recipeBody.embed("bash-make")), {
           atLineStart: true,
         }),
         lit(" ", "plain"),
@@ -57,16 +61,23 @@ export default defineLang(
             p.lit(":").emit("punct"),
             p.notLook("="),
           ),
-          { trans: g.to(rest) },
+          { trans: g.to(targetRest) },
         ),
       );
 
-    rest
-      .onNewline(g.to(lineStart))
-      .rules(
-        lineComment("#"),
-        balancedRule("$(", ")", "var"),
-        balancedRule("${", "}", "var"),
-      );
+    const restRules = [
+      lineComment("#"),
+      balancedRule("$(", ")", "var"),
+      balancedRule("${", "}", "var"),
+    ] as const;
+
+    rest.onNewline(g.to(lineStart)).rules(...restRules);
+
+    targetRest.onNewline(g.to(lineStart)).rules(
+      rule(p.seq(p.lit(";").emit("punct"), recipeBody.embed("bash-make")), {
+        trans: g.to(lineStart),
+      }),
+      ...restRules,
+    );
   },
 );

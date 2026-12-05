@@ -83,6 +83,11 @@ export default defineLang(
 
     arg
       .skipSpaces()
-      .rules(...shared, barewordRule(CMAKE_STOP, { table: cmakeConsts, strictNum: true }));
+      .rules(
+        // Escaped punctuation in unquoted arguments (e.g. `set(PREFIX \()`) must not push parens.
+        rule(p.seq("\\", p.char(cs.of("()#\"\\; \t$[]"))).emit("esc")),
+        ...shared,
+        barewordRule(CMAKE_STOP, { table: cmakeConsts, strictNum: true }),
+      );
   },
 );
