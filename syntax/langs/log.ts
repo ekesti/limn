@@ -22,6 +22,8 @@ const logTable = words({
   cmnt: "debug trace verbose",
 });
 
+const LOG_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
 const twoDigits = p.seq(p.char(cs.digit), p.char(cs.digit));
 const logTimePat = p.seq(
   twoDigits,
@@ -31,6 +33,33 @@ const logTimePat = p.seq(
   twoDigits,
   p.notLook(p.char(cs.digit.union(":"))),
   p.opt(p.seq(".", p.span(cs.digit, { min: 1 }))),
+);
+
+const logSyslogDatePat = p
+  .seq(
+    p.choice(...LOG_MONTHS),
+    p.span(cs.of(" "), { min: 1, max: 2 }),
+    p.span(cs.digit, { min: 1, max: 2 }),
+    " ",
+    logTimePat,
+  )
+  .emit("cmnt");
+
+const logUuidPat = p.seq(
+  p
+    .seq(
+      p.span(cs.hex, { min: 8, max: 8 }),
+      "-",
+      p.span(cs.hex, { min: 4, max: 4 }),
+      "-",
+      p.span(cs.hex, { min: 4, max: 4 }),
+      "-",
+      p.span(cs.hex, { min: 4, max: 4 }),
+      "-",
+      p.span(cs.hex, { min: 12, max: 12 }),
+    )
+    .emit("num"),
+  p.notLook(p.char(cs.identCont.union("-"))),
 );
 
 const logTimestampPat = p
@@ -90,7 +119,9 @@ export default defineLang(
       sigil("https://", { stop: LOG_URL_STOP, emit: "str" }),
       string('"', { escape: esc.backslash() }),
       string("'", { escape: esc.backslash() }),
+      rule(logSyslogDatePat, { prevNot: cs.identCont }),
       rule(logTimestampPat, { prevNot: cs.digit }),
+      rule(logUuidPat, { prevNot: cs.identCont.union("-") }),
       rule(logNumberPat, { prevNot: cs.identCont.union("-") }),
       rule(p.seq(p.char(cs.identStart), p.span(logWordCont), p.look("=")).emit("prop")),
       ident({ table: logTable }),

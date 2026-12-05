@@ -9,9 +9,6 @@
                                            ^^^^ num
                                                 ^^^^ prop
                                                     ^ oper
-                                                             ^ oper
-                                                                  ^ oper
-                                                                       ^ oper
-                                                                            ^ oper
+                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ num
                                                                                           ^^^^ ins
                                                                                                ^^ ins
