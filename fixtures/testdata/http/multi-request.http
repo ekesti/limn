@@ -1,0 +1,20 @@
+@host = https://example.com
+
+GET https://example.com/a
+
+###
+
+POST {{host}}/login
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{"user": "alice"}
+
+### Next
+GET {{host}}/me HTTP/1.1
+# header comment
+Accept: application/json
+
+### Omitted GET
+https://example.com/status
+Accept: application/json

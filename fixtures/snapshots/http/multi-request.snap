@@ -1,0 +1,55 @@
+| @host = https://example.com
+  ^^^^^ var
+        ^ oper
+          ^^^^^^^^^^^^^^^^^^^ str
+|
+| GET https://example.com/a
+  ^^^ kwd
+      ^^^^^^^^^^^^^^^^^^^^^ str
+|
+| ###
+  ^^^ cmnt
+|
+| POST {{host}}/login
+  ^^^^ kwd
+       ^^^^^^^^ var
+               ^^^^^^ str
+| Authorization: Bearer {{token}}
+  ^^^^^^^^^^^^^ prop
+               ^ oper
+                 ^^^^^^^ str
+                        ^^^^^^^^^ var
+| Content-Type: application/json
+  ^^^^^^^^^^^^ prop
+              ^ oper
+                ^^^^^^^^^^^^^^^^ str
+|
+| {"user": "alice"}
+  ^ punct
+   ^^^^^^ prop
+         ^ punct
+           ^^^^^^^ str
+                  ^ punct
+|
+| ### Next
+  ^^^^^^^^ cmnt
+| GET {{host}}/me HTTP/1.1
+  ^^^ kwd
+      ^^^^^^^^ var
+              ^^^ str
+                  ^^^^^^^^ const
+| # header comment
+  ^^^^^^^^^^^^^^^^ cmnt
+| Accept: application/json
+  ^^^^^^ prop
+        ^ oper
+          ^^^^^^^^^^^^^^^^ str
+|
+| ### Omitted GET
+  ^^^^^^^^^^^^^^^ cmnt
+| https://example.com/status
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+| Accept: application/json
+  ^^^^^^ prop
+        ^ oper
+          ^^^^^^^^^^^^^^^^ str
