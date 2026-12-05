@@ -592,7 +592,7 @@ def _apply_popularity_prior(
             b_out[i] += c_bias
             if few_lines_idx >= 0:
                 W_out[few_lines_idx, i] = np.clip(int(W_out[few_lines_idx, i]) + c_fl, -127, 127)
-            if single_line_idx >= 0:
+            if single_line_idx >= 0 and lang != "md":
                 W_out[single_line_idx, i] = np.clip(int(W_out[single_line_idx, i]) + c_sl, -127, 127)
         elif lang in niche:
             b_out[i] += n_bias
@@ -631,7 +631,7 @@ def _calibrate_plain_bias(
         m = evaluate_arrays(predict_quantized_l2(X_va_bin, Wq, cand), y_va, equiv_va, regimes_va, langs, fast_va)
         if m["false_plain_rate"] > 0.008:
             continue
-        obj = 0.45 * m["macro_f1"] + 0.35 * m["equiv"] + 0.20 * m["exact_acc"] + (0.008 if m["plain_acc"] >= 0.97 else 0.0)
+        obj = 0.45 * m["macro_f1"] + 0.35 * m["equiv"] + 0.20 * m["exact_acc"] + (0.008 if m["plain_acc"] >= 0.985 else 0.0)
         if obj > best_obj:
             best_obj, best_delta, best_bq, best_m = obj, delta, cand, m
     return best_bq, best_m, best_delta

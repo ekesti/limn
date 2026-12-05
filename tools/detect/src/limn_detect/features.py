@@ -14,7 +14,10 @@ MAX_BYTES = 4096
 SHEBANG_RULES: list[tuple[bytes, str]] = [
     (b"bash", "bash"),
     (b"zsh", "bash"),
-    (b"fish", "bash"),
+    (b"fish", "fish"),
+    (b"/nu", "nu"),
+    (b" nu", "nu"),
+    (b"\tnu", "nu"),
     (b"pwsh", "powershell"),
     (b"/sh", "bash"),
     (b" sh", "bash"),

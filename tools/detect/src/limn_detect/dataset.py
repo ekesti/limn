@@ -80,9 +80,10 @@ def _starts_inside_embed(lines: list[str], start: int, lang: str) -> bool:
                     elif ch == fence_ch and run >= fence_len and rest.strip() == "":
                         in_fence = False
         return in_fence
-    if lang in ("vue", "svelte", "astro", "html"):
+    if lang in ("vue", "svelte", "astro", "html", "svg", "nunjucks", "liquid", "wxml"):
         in_script = False
         in_style = False
+        in_wxs = False
         in_fm = False
         for idx, ln in enumerate(lines[:start]):
             if lang == "astro":
@@ -102,17 +103,28 @@ def _starts_inside_embed(lines: list[str], start: int, lang: str) -> bool:
                 in_style = True
             elif "</style" in low:
                 in_style = False
-        return in_script or in_style or in_fm
+            if lang == "wxml":
+                if "<wxs" in low and "</wxs" not in low:
+                    in_wxs = True
+                elif "</wxs" in low:
+                    in_wxs = False
+        return in_script or in_style or in_wxs or in_fm
     return False
 
 
 def _valid_slice_for_lang(chunk: str, lang: str) -> bool:
-    if lang in ("vue", "html"):
+    if lang in ("vue", "html", "svg"):
         return "<" in chunk
     if lang == "svelte":
         return "<" in chunk or "{#" in chunk or "{/" in chunk or "{@" in chunk
     if lang == "astro":
         return "<" in chunk or "---" in chunk
+    if lang == "wxml":
+        return "<" in chunk or "{{" in chunk
+    if lang == "nunjucks":
+        return "{{" in chunk or "{%" in chunk or "{#" in chunk or "<" in chunk
+    if lang == "liquid":
+        return "{{" in chunk or "{%" in chunk or "<" in chunk
     return True
 
 

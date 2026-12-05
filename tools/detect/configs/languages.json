@@ -2,6 +2,7 @@
   "languages": [
     "ada",
     "antlr",
+    "arkts",
     "asm",
     "astro",
     "awk",
@@ -16,11 +17,15 @@
     "dart",
     "diff",
     "docker",
+    "dotenv",
+    "dts",
     "elixir",
     "elm",
     "erlang",
+    "fish",
     "fortran",
     "fsharp",
+    "gdscript",
     "gleam",
     "glsl",
     "go",
@@ -31,6 +36,7 @@
     "html",
     "http",
     "ini",
+    "jai",
     "java",
     "js",
     "json",
@@ -38,6 +44,7 @@
     "julia",
     "kt",
     "lean",
+    "liquid",
     "lisp",
     "log",
     "lua",
@@ -47,6 +54,10 @@
     "mermaid",
     "nginx",
     "nix",
+    "nu",
+    "nunjucks",
+    "objc",
+    "objcpp",
     "ocaml",
     "pascal",
     "perl",
@@ -62,6 +73,7 @@
     "regex",
     "rs",
     "rst",
+    "sass",
     "scala",
     "scheme",
     "scss",
@@ -69,6 +81,7 @@
     "sparql",
     "sql",
     "svelte",
+    "svg",
     "swift",
     "tcl",
     "tex",
@@ -82,6 +95,7 @@
     "vhdl",
     "vue",
     "wgsl",
+    "wxml",
     "xml",
     "yaml",
     "zig"
@@ -178,18 +192,23 @@
     "niche": [
       "ada",
       "antlr",
+      "arkts",
       "awk",
       "bat",
+      "dotenv",
+      "dts",
       "elm",
       "erlang",
       "fortran",
       "fsharp",
       "gleam",
       "glsl",
+      "jai",
       "lean",
       "lisp",
       "matlab",
       "mermaid",
+      "objcpp",
       "ocaml",
       "pascal",
       "prolog",
@@ -202,12 +221,288 @@
       "vb",
       "verilog",
       "vhdl",
-      "wgsl"
+      "wgsl",
+      "wxml"
     ],
     "superset": [
       "cpp",
       "scss",
       "ts"
     ]
+  },
+  "custom_sources": {
+    "arkts": {
+      "repos": [
+        "787107497/SpinKit",
+        "AbnerMing888/HarmonyOsNet",
+        "AbnerMing888/HarmonyOsTab",
+        "AetheriumSimulator/qemu-hmos",
+        "AlthenWaySatan/biandan-satge",
+        "Cateners/buttercup",
+        "CrackerCat/DumpHarmony",
+        "Explore-In-HMOS/block-game",
+        "HarmonyCandies/extended_text",
+        "HarmonyCandies/loading_more_list",
+        "HunZiLei/ArkTS_PokePomodoro",
+        "HuolalaTech/hll-wp-therouter-harmony",
+        "Nekofox-POT/LinMusic",
+        "NissonCX/CQU-HarmonyOS-AppDev-Course-Exp",
+        "SwimmingTiger/aria2-ohos",
+        "TermonyHQ/Termony",
+        "VOD-Studio/ArkClash",
+        "honjow/Koma"
+      ],
+      "extensions": [
+        ".ets"
+      ]
+    },
+    "dts": {
+      "repos": [
+        "28757B2/cc1101-driver",
+        "AeolusUX/R36S-DTB",
+        "AkiyukiOkayasu/RaspberryPi_I2S_Master",
+        "CTSRD-CHERI/sail-cheri-mips",
+        "Depth118/galaxy-watch-wearos",
+        "DougEdey/SB_Elsinore_Server",
+        "EZForever/Things",
+        "Epiczhul/esp32p4-rv32ima",
+        "KungfuPancake/v0_ips_touch_display",
+        "MoonbaseOtago/vroom",
+        "PiMaker/rvc",
+        "Steve3184/mcrvemu",
+        "TravMurav/dtbloader",
+        "WUSTL-CSPL/RT-TEE",
+        "Xilinx/Kria-PYNQ",
+        "Xilinx/qemu-devicetrees",
+        "devicetree-org/dt-schema",
+        "zmkfirmware/zmk"
+      ],
+      "extensions": [
+        ".dts",
+        ".dtsi",
+        ".dtso"
+      ]
+    },
+    "fish": {
+      "repos": [
+        "0rax/fishline",
+        "AnActualEmerald/fish_functions",
+        "DhavalKapil/luaver",
+        "IlanCosman/tide",
+        "PatrickF1/fzf.fish",
+        "Thive-N/dotfiles",
+        "WarFox/dotfiles",
+        "edc/bass",
+        "fish-shell/fish-shell",
+        "franciscolourenco/done",
+        "jethrokuan/z",
+        "jorgebucaran/fisher",
+        "jorgebucaran/hydro",
+        "kidonng/zoxide.fish",
+        "oh-my-fish/oh-my-fish",
+        "pure-fish/pure"
+      ],
+      "extensions": [
+        ".fish"
+      ]
+    },
+    "gdscript": {
+      "repos": [
+        "HungryProton/scatter",
+        "MewPurPur/GodSVG",
+        "Orama-Interactive/Pixelorama",
+        "bitbrain/beehave",
+        "bitwes/Gut",
+        "dialogic-godot/dialogic",
+        "gdquest-demos/godot-open-rpg",
+        "git-learning-game/oh-my-git",
+        "godot-extended-libraries/godot-debug-menu",
+        "godotengine/godot-demo-projects",
+        "j-p-higgins/SoundThread",
+        "mbrlabs/Lorien",
+        "nathanhoad/godot_dialogue_manager",
+        "ramokz/phantom-camera"
+      ],
+      "extensions": [
+        ".gd"
+      ]
+    },
+    "jai": {
+      "repos": [
+        "Ivo-Balbaert/The_Way_to_Jai",
+        "LuisThiamNye/ButteryTaskbar2",
+        "SogoCZE/Jails",
+        "danieltan1517/chess-jai",
+        "focus-editor/focus",
+        "gabrielmfern/forbear",
+        "matteopolak/jacket",
+        "ostef/Vk-Engine",
+        "rluba/jaison",
+        "roeyb1/sgpu",
+        "tsoding/jaibreak",
+        "tsoding/markut",
+        "valignatev/hitboxer",
+        "withlang-dev/open-jai"
+      ],
+      "extensions": [
+        ".jai"
+      ]
+    },
+    "liquid": {
+      "repos": [
+        "Shopify/Timber",
+        "Shopify/dawn",
+        "Shopify/horizon",
+        "Shopify/skeleton-theme",
+        "Shopify/starter-theme",
+        "TrellisCommerce/shopify-tailwind-starter-base",
+        "allejo/jekyll-toc",
+        "cmod/craigstarter",
+        "freakdesign/Shopify-code-snippets",
+        "microsoft/FHIR-Converter",
+        "sylhare/Type-on-Strap",
+        "the-couch/slater",
+        "uicrooks/shopify-foundation-theme",
+        "vikrantnegi/shopify-code-snippets"
+      ],
+      "extensions": [
+        ".liquid"
+      ]
+    },
+    "nu": {
+      "repos": [
+        "Axlefublr/dotfiles",
+        "ClipplerBlood/me.nu",
+        "bbjornstad/strix.nu",
+        "blindFS/topiary-nushell",
+        "cmdoret/sshwarm",
+        "elkasztano/nushell-syntax-vim",
+        "hongxuchen/nu",
+        "hustcer/deepseek-review",
+        "kurokirasama/nushell_scripts",
+        "landaire/wows-toolkit",
+        "mitchellh/vouch",
+        "nushell-prophet/numd",
+        "nushell/awesome-nu",
+        "nushell/nu_scripts",
+        "nushell/nupm",
+        "tesujimath/bash-env-nushell"
+      ],
+      "extensions": [
+        ".nu"
+      ]
+    },
+    "nunjucks": {
+      "repos": [
+        "5t3ph/smolcss",
+        "Andy-set-studio/hylia",
+        "a11yproject/a11yproject.com",
+        "alphagov/govuk-design-system",
+        "bigskysoftware/hypermedia-systems-old",
+        "duffn/dumb-password-rules",
+        "h5bp/Front-end-Developer-Interview-Questions",
+        "ipld/ipld",
+        "jamstack/jamstack.org",
+        "ksylor/ohshitgit",
+        "matuzo/HTMHell",
+        "stefanjudis/tiny-helpers",
+        "typlog/china-indie-podcasts",
+        "xdesro/personalsit.es"
+      ],
+      "extensions": [
+        ".njk",
+        ".nunjucks"
+      ]
+    },
+    "objc": {
+      "repos": [
+        "AFNetworking/AFNetworking",
+        "BradLarson/GPUImage",
+        "FLEXTool/FLEX",
+        "Flipboard/FLEX",
+        "Hammerspoon/hammerspoon",
+        "Mantle/Mantle",
+        "SDWebImage/SDWebImage",
+        "SnapKit/Masonry",
+        "facebook/fishhook",
+        "ibireme/YYKit",
+        "jdg/MBProgressHUD",
+        "keycastr/keycastr",
+        "marcuswestin/WebViewJavascriptBridge",
+        "opa334/TrollStore"
+      ],
+      "extensions": [
+        ".m"
+      ]
+    },
+    "objcpp": {
+      "repos": [
+        "KhronosGroup/MoltenVK",
+        "Tencent/OOMDetector",
+        "TextureGroup/Texture",
+        "avibrazil/RDM",
+        "dongyuwei/hallelujahIM",
+        "facebookarchive/AsyncDisplayKit",
+        "facebookarchive/pop",
+        "google/santa",
+        "gree/unity-webview",
+        "johnboiles/obs-mac-virtualcam",
+        "meta/FBRetainCycleDetector",
+        "meta/componentkit",
+        "sbmpost/AutoRaise",
+        "textmate/textmate"
+      ],
+      "extensions": [
+        ".mm"
+      ]
+    },
+    "sass": {
+      "repos": [
+        "11online/starter-theme",
+        "APO-Epsilon/apo-website",
+        "CALIL/sabatomap",
+        "Chuibility/inspinia",
+        "EdinbR/EdinbR.github.io",
+        "MorganCaron/IsometricSass",
+        "ShuP1/comtodon",
+        "Skaytacium/Gruvify",
+        "SoftwareBrothers/active_skin",
+        "TerryZ/v-page",
+        "Weilbyte/PVEDiscordDark",
+        "deps-rs/deps.rs",
+        "dotfiles/dotfiles.github.com",
+        "jgthms/wysiwyg.css",
+        "kirel/detexify",
+        "pradyunsg/furo",
+        "raphaelfabeni/css-loader",
+        "readthedocs/sphinx_rtd_theme"
+      ],
+      "extensions": [
+        ".sass"
+      ]
+    },
+    "wxml": {
+      "repos": [
+        "AnglerDW/wx-cropper",
+        "Dreace/NUC-Information",
+        "EastWorld/wechat-app-mall",
+        "HEternally/weChatApp-HMusic",
+        "LCTT/WeApp-Password",
+        "LDouble/WeOUC",
+        "Mitoo-FE/Mitoo-weapp",
+        "Shaman05/wxCharts",
+        "TalkingData/iview-weapp",
+        "Tencent/tdesign-miniprogram",
+        "ZuoFuhong/wechat-mall-miniapp",
+        "awesome-tips/awesome-tips-wx-app",
+        "danbaixi/yunxiaozhi",
+        "devezhao/rktk-wxx",
+        "dingyong0214/ThorUI",
+        "youzan/vant-weapp"
+      ],
+      "extensions": [
+        ".wxml"
+      ]
+    }
   }
 }
