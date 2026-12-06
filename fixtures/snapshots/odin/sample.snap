@@ -1,0 +1,420 @@
+| package demo
+  ^^^^^^^ kwd
+          ^^^^ var
+|
+| import "core:fmt"
+  ^^^^^^ kwd
+         ^^^^^^^^^^ str
+| import "core:slice"
+  ^^^^^^ kwd
+         ^^^^^^^^^^^^ str
+|
+| /* Nested /* block */ comment */
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|
+| @(private="file")
+  ^ var
+   ^ punct
+    ^^^^^^^ var
+           ^ oper
+            ^^^^^^ str
+                  ^ punct
+| MAX_ITEMS :: 64
+  ^^^^^^^^^ var
+            ^^ oper
+               ^^ num
+|
+| Color :: enum u8 {
+  ^^^^^ type
+        ^^ oper
+           ^^^^ kwd
+                ^^ type
+                   ^ punct
+|     Red,
+      ^^^ var
+         ^ punct
+|     Green,
+      ^^^^^ var
+           ^ punct
+|     Blue,
+      ^^^^ var
+          ^ punct
+| }
+  ^ punct
+|
+| Flags :: bit_set[Color; u8]
+  ^^^^^ type
+        ^^ oper
+           ^^^^^^^ kwd
+                  ^ punct
+                   ^^^^^ var
+                        ^ punct
+                          ^^ type
+                            ^ punct
+|
+| Header :: bit_field u32 {
+  ^^^^^^ type
+         ^^ oper
+            ^^^^^^^^^ kwd
+                      ^^^ type
+                          ^ punct
+|     version: u8 | 4,
+      ^^^^^^^ var
+             ^ punct
+               ^^ type
+                  ^ oper
+                    ^ num
+                     ^ punct
+|     length:  u16 | 12,
+      ^^^^^^ var
+            ^ punct
+               ^^^ type
+                   ^ oper
+                     ^^ num
+                       ^ punct
+|     tag:     u16 | 16,
+      ^^^ var
+         ^ punct
+               ^^^ type
+                   ^ oper
+                     ^^ num
+                       ^ punct
+| }
+  ^ punct
+|
+| Node :: struct #packed {
+  ^^^^ type
+       ^^ oper
+          ^^^^^^ kwd
+                 ^^^^^^^ kwd
+                         ^ punct
+|     id:    u64le,
+      ^^ var
+        ^ punct
+             ^^^^^ type
+                  ^ punct
+|     value: f32,
+      ^^^^^ var
+           ^ punct
+             ^^^ type
+                ^ punct
+|     next:  ^Node,
+      ^^^^ var
+          ^ punct
+             ^ oper
+              ^^^^ var
+                  ^ punct
+| }
+  ^ punct
+|
+| Result :: union #no_nil {
+  ^^^^^^ type
+         ^^ oper
+            ^^^^^ kwd
+                  ^^^^^^^ kwd
+                          ^ punct
+|     int,
+      ^^^ type
+         ^ punct
+|     string,
+      ^^^^^^ type
+            ^ punct
+| }
+  ^ punct
+|
+| foreign import libc "system:c"
+  ^^^^^^^ kwd
+          ^^^^^^ kwd
+                 ^^^^ var
+                      ^^^^^^^^^^ str
+| @(default_calling_convention="c")
+  ^ var
+   ^ punct
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^ var
+                              ^ oper
+                               ^^^ str
+                                  ^ punct
+| foreign libc {
+  ^^^^^^^ kwd
+          ^^^^ var
+               ^ punct
+|     puts :: proc(s: cstring) -> i32 ---
+      ^^^^ func
+           ^^ oper
+              ^^^^ kwd
+                  ^ punct
+                   ^ var
+                    ^ punct
+                      ^^^^^^^ type
+                             ^ punct
+                               ^^ oper
+                                  ^^^ type
+                                      ^^^ oper
+| }
+  ^ punct
+|
+| @(require_results)
+  ^ var
+   ^ punct
+    ^^^^^^^^^^^^^^^ var
+                   ^ punct
+| sum_slice :: proc(items: []$T, loc := #caller_location) -> T where size_of(T) <= 8 {
+  ^^^^^^^^^ func
+            ^^ oper
+               ^^^^ kwd
+                   ^ punct
+                    ^^^^^ var
+                         ^ punct
+                           ^^ punct
+                             ^^ var
+                               ^ punct
+                                 ^^^ var
+                                     ^^ oper
+                                        ^^^^^^^^^^^^^^^^ kwd
+                                                        ^ punct
+                                                          ^^ oper
+                                                             ^ type
+                                                               ^^^^^ kwd
+                                                                     ^^^^^^^ kwd
+                                                                            ^ punct
+                                                                             ^ var
+                                                                              ^ punct
+                                                                                ^^ oper
+                                                                                   ^ num
+                                                                                     ^ punct
+|     total: T
+      ^^^^^ var
+           ^ punct
+             ^ var
+|     #no_bounds_check for i in 0..<len(items) {
+      ^^^^^^^^^^^^^^^^ kwd
+                       ^^^ kwd
+                           ^ var
+                             ^^ kwd
+                                ^ num
+                                 ^^^ oper
+                                    ^^^ func
+                                       ^ punct
+                                        ^^^^^ var
+                                             ^ punct
+                                               ^ punct
+|         total += items[i]
+          ^^^^^ var
+                ^^ oper
+                   ^^^^^ var
+                        ^ punct
+                         ^ var
+                          ^ punct
+|     }
+      ^ punct
+|     return total
+      ^^^^^^ kwd
+             ^^^^^ var
+| }
+  ^ punct
+|
+| @private
+  ^^^^^^^^ var
+| parse_first :: proc(m: map[string]int, key: string) -> (val: int, ok: bool) {
+  ^^^^^^^^^^^ func
+              ^^ oper
+                 ^^^^ kwd
+                     ^ punct
+                      ^ var
+                       ^ punct
+                         ^^^ kwd
+                            ^ punct
+                             ^^^^^^ type
+                                   ^ punct
+                                    ^^^ type
+                                       ^ punct
+                                         ^^^ var
+                                            ^ punct
+                                              ^^^^^^ type
+                                                    ^ punct
+                                                      ^^ oper
+                                                         ^ punct
+                                                          ^^^ var
+                                                             ^ punct
+                                                               ^^^ type
+                                                                  ^ punct
+                                                                    ^^ var
+                                                                      ^ punct
+                                                                        ^^^^ type
+                                                                            ^ punct
+                                                                              ^ punct
+|     v := m[key] or_return
+      ^ var
+        ^^ oper
+           ^ var
+            ^ punct
+             ^^^ var
+                ^ punct
+                  ^^^^^^^^^ kwd
+|     return v, true
+      ^^^^^^ kwd
+             ^ var
+              ^ punct
+                ^^^^ const
+| }
+  ^ punct
+|
+| main :: proc() {
+  ^^^^ func
+       ^^ oper
+          ^^^^ kwd
+              ^^ punct
+                 ^ punct
+|     arr := make([dynamic]int, 0, MAX_ITEMS)
+      ^^^ var
+          ^^ oper
+             ^^^^ func
+                 ^^ punct
+                   ^^^^^^^ kwd
+                          ^ punct
+                           ^^^ type
+                              ^ punct
+                                ^ num
+                                 ^ punct
+                                   ^^^^^^^^^ var
+                                            ^ punct
+|     defer delete(arr)
+      ^^^^^ kwd
+            ^^^^^^ func
+                  ^ punct
+                   ^^^ var
+                      ^ punct
+|
+|     for i in 0..=4 {
+      ^^^ kwd
+          ^ var
+            ^^ kwd
+               ^ num
+                ^^^ oper
+                   ^ num
+                     ^ punct
+|         append(&arr, i * 2)
+          ^^^^^^ func
+                ^ punct
+                 ^ oper
+                  ^^^ var
+                     ^ punct
+                       ^ var
+                         ^ oper
+                           ^ num
+                            ^ punct
+|     }
+      ^ punct
+|
+|     when ODIN_OS == .Linux {
+      ^^^^ kwd
+           ^^^^^^^ var
+                   ^^ oper
+                      ^ punct
+                       ^^^^^ prop
+                             ^ punct
+|         raw := `raw multiline
+          ^^^ var
+              ^^ oper
+                 ^^^^^^^^^^^^^^~ str
+| string with \n untouched`
+  ^^^^^^^^^^^^^^^^^^^^^^^^^ str
+|         triple_raw := ```triple raw with `backticks`
+          ^^^^^^^^^^ var
+                     ^^ oper
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ str
+| preserved```
+  ^^^^^^^^^^^^ str
+|         triple_esc := """triple quoted
+          ^^^^^^^^^^ var
+                     ^^ oper
+                        ^^^^^^^^^^^^^^^^~ str
+| with \n escape and "quotes" inside"""
+  ^^^^^ str
+       ^^ esc
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+|         ch := '\n'
+          ^^ var
+             ^^ oper
+                ^ str
+                 ^^ esc
+                   ^ str
+|         z := 1.5 + 2.0i
+          ^ var
+            ^^ oper
+               ^^^ num
+                   ^ oper
+                     ^^^^ num
+|         bits := 0h3f80_0000
+          ^^^^ var
+               ^^ oper
+                  ^^^^^^^^^^^ num
+|         fmt.println(raw, triple_raw, triple_esc, ch, z, bits, sum_slice(arr[:]))
+          ^^^ var
+             ^ punct
+              ^^^^^^^ func
+                     ^ punct
+                      ^^^ var
+                         ^ punct
+                           ^^^^^^^^^^ var
+                                     ^ punct
+                                       ^^^^^^^^^^ var
+                                                 ^ punct
+                                                   ^^ var
+                                                     ^ punct
+                                                       ^ var
+                                                        ^ punct
+                                                          ^^^^ var
+                                                              ^ punct
+                                                                ^^^^^^^^^ func
+                                                                         ^ punct
+                                                                          ^^^ var
+                                                                             ^^^^^ punct
+|     }
+      ^ punct
+|
+|     #partial switch Color.Red {
+      ^^^^^^^^ kwd
+               ^^^^^^ kwd
+                      ^^^^^ var
+                           ^ punct
+                            ^^^ prop
+                                ^ punct
+|     case .Red:
+      ^^^^ kwd
+           ^ punct
+            ^^^ prop
+               ^ punct
+|         x := auto_cast 42
+          ^ var
+            ^^ oper
+               ^^^^^^^^^ kwd
+                         ^^ num
+|         y := transmute(u32) f32(1.0)
+          ^ var
+            ^^ oper
+               ^^^^^^^^^ kwd
+                        ^ punct
+                         ^^^ type
+                            ^ punct
+                              ^^^ type
+                                 ^ punct
+                                  ^^^ num
+                                     ^ punct
+|         _ = cast(i64) x + i64(y)
+          ^ var
+            ^ oper
+              ^^^^ kwd
+                  ^ punct
+                   ^^^ type
+                      ^ punct
+                        ^ var
+                          ^ oper
+                            ^^^ type
+                               ^ punct
+                                ^ var
+                                 ^ punct
+|     }
+      ^ punct
+| }
+  ^ punct

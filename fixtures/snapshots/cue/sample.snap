@@ -1,0 +1,284 @@
+| // CUE schema and configuration sample
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| package deploy
+  ^^^^^^^ kwd
+          ^^^^^^ var
+|
+| import (
+  ^^^^^^ kwd
+         ^ punct
+| 	"strings"
+  	^^^^^^^^^ str
+| 	"net"
+  	^^^^^ str
+| )
+  ^ punct
+|
+| #Port: uint16 & >=1 & <=65535
+  ^^^^^ type
+       ^ punct
+         ^^^^^^ type
+                ^ oper
+                  ^^ oper
+                    ^ num
+                      ^ oper
+                        ^^ oper
+                          ^^^^^ num
+| #SemVer: string & =~"^v?[0-9]+\\.[0-9]+\\.[0-9]+$"
+  ^^^^^^^ type
+         ^ punct
+           ^^^^^^ type
+                  ^ oper
+                    ^^ oper
+                      ^^^^^^^^^^ str
+                                ^^ esc
+                                  ^^^^^^^ str
+                                         ^^ esc
+                                           ^^^^^^^^^ str
+| _#InternalTag: string & !~"^test-"
+  ^^^^^^^^^^^^^ type
+               ^ punct
+                 ^^^^^^ type
+                        ^ oper
+                          ^^ oper
+                            ^^^^^^^^ str
+|
+| #Service: {
+  ^^^^^^^^ type
+          ^ punct
+            ^ punct
+| 	name!:    string & != ""
+  	^^^^ prop
+  	    ^ oper
+  	     ^ punct
+  	          ^^^^^^ type
+  	                 ^ oper
+  	                   ^^ oper
+  	                      ^^ str
+| 	image:    string | *"ghcr.io/example/app:latest"
+  	^^^^^ prop
+  	     ^ punct
+  	          ^^^^^^ type
+  	                 ^ oper
+  	                   ^ oper
+  	                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+| 	port:     #Port | *8080
+  	^^^^ prop
+  	    ^ punct
+  	          ^^^^^ type
+  	                ^ oper
+  	                  ^ oper
+  	                   ^^^^ num
+| 	replicas: int & >=1 & <=32 | *2
+  	^^^^^^^^ prop
+  	        ^ punct
+  	          ^^^ type
+  	              ^ oper
+  	                ^^ oper
+  	                  ^ num
+  	                    ^ oper
+  	                      ^^ oper
+  	                        ^^ num
+  	                           ^ oper
+  	                             ^ oper
+  	                              ^ num
+| 	memory:   number & >=64Mi & <=3.5G | *512Mi
+  	^^^^^^ prop
+  	      ^ punct
+  	          ^^^^^^ type
+  	                 ^ oper
+  	                   ^^ oper
+  	                     ^^^^ num
+  	                          ^ oper
+  	                            ^^ oper
+  	                              ^^^^ num
+  	                                   ^ oper
+  	                                     ^ oper
+  	                                      ^^^^^ num
+| 	disk:     int & >=1K | *10Gi
+  	^^^^ prop
+  	    ^ punct
+  	          ^^^ type
+  	              ^ oper
+  	                ^^ oper
+  	                  ^^ num
+  	                     ^ oper
+  	                       ^ oper
+  	                        ^^^^ num
+| 	enabled?: bool
+  	^^^^^^^ prop
+  	       ^ oper
+  	        ^ punct
+  	          ^^^^ type
+| 	rawKey:   bytes | *'abc\x00\n'
+  	^^^^^^ prop
+  	      ^ punct
+  	          ^^^^^ type
+  	                ^ oper
+  	                  ^ oper
+  	                   ^^^^ str
+  	                       ^^^^^^ esc
+  	                             ^ str
+| 	pattern:  #"^https://\#(name)\.example\.com/(\w+)$"#
+  	^^^^^^^ prop
+  	       ^ punct
+  	          ^^^^^^^^^^^ str
+  	                     ^^^ kwd
+  	                        ^^^^ var
+  	                            ^ kwd
+  	                             ^^^^^^^^^^^^^^^^^^^^^^^ str
+| 	rawTwo:   ##"prefix \##"## \##(name) suffix"## // trailing comment
+  	^^^^^^ prop
+  	      ^ punct
+  	          ^^^^^^^^^^ str
+  	                    ^^^^ esc
+  	                        ^^^ str
+  	                           ^^^^ kwd
+  	                               ^^^^ var
+  	                                   ^ kwd
+  	                                    ^^^^^^^^^^ str
+  	                                               ^^^^^^^^^^^^^^^^^^^ cmnt
+| 	notes: """
+  	^^^^^ prop
+  	     ^ punct
+  	       ^^^~ str
+| 		Deploying \(name) on port \(port)
+  ^^^^^^^^^^^^ str
+  		          ^^ kwd
+  		            ^^^^ var
+  		                ^ kwd
+  		                 ^^^^^^^^^ str
+  		                          ^^ kwd
+  		                            ^^^^ var
+  		                                ^ kwd
+  		                                 ~ str
+| 		with \(replicas) replicas
+  ^^^^^^^ str
+  		     ^^ kwd
+  		       ^^^^^^^^ var
+  		               ^ kwd
+  		                ^^^^^^^^^~ str
+| 		"""
+  ^^^^^ str
+| 	...
+  	^^^ punct
+| }
+  ^ punct
+|
+| _env: string @tag(env)
+  ^^^^ prop
+      ^ punct
+        ^^^^^^ type
+               ^^^^ kwd
+                   ^ punct
+                    ^^^ var
+                       ^ punct
+| _defaults: {
+  ^^^^^^^^^ prop
+           ^ punct
+             ^ punct
+| 	timeout: 30
+  	^^^^^^^ prop
+  	       ^ punct
+  	         ^^ num
+| 	retries: 3
+  	^^^^^^^ prop
+  	       ^ punct
+  	         ^ num
+| 	invalid: _|_
+  	^^^^^^^ prop
+  	       ^ punct
+  	         ^^^ const
+| }
+  ^ punct
+|
+| let baseName = "api"
+  ^^^ kwd
+      ^^^^^^^^ var
+               ^ oper
+                 ^^^^^ str
+|
+| services: {
+  ^^^^^^^^ prop
+          ^ punct
+            ^ punct
+| 	for idx, role in ["frontend", "worker"] {
+  	^^^ kwd
+  	    ^^^ var
+  	       ^ punct
+  	         ^^^^ var
+  	              ^^ kwd
+  	                 ^ punct
+  	                  ^^^^^^^^^^ str
+  	                            ^ punct
+  	                              ^^^^^^^^ str
+  	                                      ^ punct
+  	                                        ^ punct
+| 		"\(baseName)-\(role)": #Service & {
+  		^ str
+  		 ^^ kwd
+  		   ^^^^^^^^ var
+  		           ^ kwd
+  		            ^ str
+  		             ^^ kwd
+  		               ^^^^ var
+  		                   ^ kwd
+  		                    ^ str
+  		                     ^ punct
+  		                       ^^^^^^^^ type
+  		                                ^ oper
+  		                                  ^ punct
+| 			name:     "\(baseName)-\(role)" @json(service_name)
+  			^^^^ prop
+  			    ^ punct
+  			          ^ str
+  			           ^^ kwd
+  			             ^^^^^^^^ var
+  			                     ^ kwd
+  			                      ^ str
+  			                       ^^ kwd
+  			                         ^^^^ var
+  			                             ^ kwd
+  			                              ^ str
+  			                                ^^^^^ kwd
+  			                                     ^ punct
+  			                                      ^^^^^^^^^^^^ var
+  			                                                  ^ punct
+| 			port:     8000 + idx
+  			^^^^ prop
+  			    ^ punct
+  			          ^^^^ num
+  			               ^ oper
+  			                 ^^^ var
+| 			enabled:  true
+  			^^^^^^^ prop
+  			       ^ punct
+  			          ^^^^ const
+| 			metadata: null
+  			^^^^^^^^ prop
+  			        ^ punct
+  			          ^^^^ const
+| 			if role == "worker" {
+  			^^ kwd
+  			   ^^^^ var
+  			        ^^ oper
+  			           ^^^^^^^^ str
+  			                    ^ punct
+| 				replicas: 4
+  				^^^^^^^^ prop
+  				        ^ punct
+  				          ^ num
+| 				memory:   2Mi * 256
+  				^^^^^^ prop
+  				      ^ punct
+  				          ^^^ num
+  				              ^ oper
+  				                ^^^ num
+| 			}
+  			^ punct
+| 		}
+  		^ punct
+| 	}
+  	^ punct
+| }
+  ^ punct

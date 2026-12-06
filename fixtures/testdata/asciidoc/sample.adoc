@@ -1,0 +1,105 @@
+= Limn AsciiDoc Guide
+:author: Jane Doe
+:revnumber: 2.0
+:toc: left
+:!sectids:
+:source-highlighter: rouge
+
+// Single-line comment about this guide
+
+////
+Multi-line comment block.
+Lines inside //// ... //// are ignored, including = headings and *bold*.
+////
+
+== Overview
+
+Welcome to *AsciiDoc* with _italic text_, `monospace`, +passthrough+, and \*escaped* text.
+Document version is {revnumber} by {author}.
+See xref:installation[Installation Guide], <<config-section,Configuration>>, or https://asciidoctor.org[Asciidoctor Docs].
+
+NOTE: Admonitions highlight important notes with `inline code` and {revnumber}.
+
+TIP: Use kbd:[Ctrl+Shift+P] or menu:File[Save] for inline UI macros.
+
+include::chapters/intro.adoc[leveloffset=+1]
+image::diagrams/pipeline.png[Pipeline Architecture, 640, 360]
+
+[[config-section]]
+== Code Examples
+
+.Rust token scanner
+[source,rust,linenums]
+----
+fn main() {
+    let count = 42; // <1>
+    println!("tokens: {count}");
+}
+----
+<1> Initial token count.
+
+.JavaScript snippet
+[,js]
+----
+export const greet = (name) => `Hello, ${name}!`;
+----
+
+.Swift snippet with 6-dash fence
+[source,swift]
+------
+// ---- not a closing fence
+let label = """
+----
+---- text
+"""
+let count = 42
+------
+
+.Plain listing block
+------
+plain verbatim line <1>
+----
+still inside 6-dash block
+------
+
+.Literal block
+....
+  preserved    spacing
+....
+
+====
+Example block with *bold*, _snake_case_ stays plain, and nested lists:
+
+* [x] Completed task
+* [ ] Pending task
+** Nested bullet
+- Dash list item
+. First ordered item
+.. Nested ordered item
+====
+
+****
+Sidebar block with description list:
+
+Lexer:: Scans source bytes into tokens.
+Parser:: Builds syntax structures.
+****
+
+____
+A quoted block of prose.
+____
+
+++++
+<div class="raw-pass">Raw HTML passthrough</div>
+++++
+
+[cols="1,2", options="header"]
+|===
+| Language | Extension
+
+| AsciiDoc | `.adoc`
+| MDX | `.mdx`
+|===
+
+'''
+<<<

@@ -22,7 +22,7 @@ const MD_HTML_SHORT_TAGS = words({ kwd: "a b i p q s u" });
 export default defineLang(
   {
     name: "md",
-    aliases: ["markdown", "mdx"],
+    aliases: ["markdown"],
     group: "docs",
     extensions: ["md", "markdown"],
   },

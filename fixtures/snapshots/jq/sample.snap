@@ -1,0 +1,444 @@
+| # jq transformation pipeline sample
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| module { name: "report", version: "1.0.0" };
+  ^^^^^^ kwd
+         ^ punct
+           ^^^^ prop
+               ^ punct
+                 ^^^^^^^^ str
+                         ^ punct
+                           ^^^^^^^ prop
+                                  ^ punct
+                                    ^^^^^^^ str
+                                            ^^ punct
+| import "lib/utils" as utils;
+  ^^^^^^ kwd
+         ^^^^^^^^^^^ str
+                     ^^ kwd
+                        ^^^^^ var
+                             ^ punct
+| include "lib/filters";
+  ^^^^^^^ kwd
+          ^^^^^^^^^^^^^ str
+                       ^ punct
+|
+| # Summarize active items grouped by category
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| def format_price($currency):
+  ^^^ kwd
+      ^^^^^^^^^^^^ func
+                  ^ punct
+                   ^^^^^^^^^ var
+                            ^^ punct
+|   "\($currency)\(. * 100 | round / 100 | tostring)";
+    ^ str
+     ^^ kwd
+       ^^^^^^^^^ var
+                ^^^ kwd
+                   ^ punct
+                     ^ oper
+                       ^^^ num
+                           ^ oper
+                             ^^^^^ func
+                                   ^ oper
+                                     ^^^ num
+                                         ^ oper
+                                           ^^^^^^^^ func
+                                                   ^ kwd
+                                                    ^ str
+                                                     ^ punct
+|
+| def summarize:
+  ^^^ kwd
+      ^^^^^^^^^ func
+               ^ punct
+|   map(select(.active and (.price // 0) > 0))
+    ^^^ func
+       ^ punct
+        ^^^^^^ func
+              ^^ punct
+                ^^^^^^ prop
+                       ^^^ kwd
+                           ^^ punct
+                             ^^^^^ prop
+                                   ^^ oper
+                                      ^ num
+                                       ^ punct
+                                         ^ oper
+                                           ^ num
+                                            ^^ punct
+|   | group_by(.category)
+    ^ oper
+      ^^^^^^^^ func
+              ^^ punct
+                ^^^^^^^^ prop
+                        ^ punct
+|   | map({
+    ^ oper
+      ^^^ func
+         ^^ punct
+|       category: .[0].category,
+        ^^^^^^^^ prop
+                ^ punct
+                  ^^ punct
+                    ^ num
+                     ^^ punct
+                       ^^^^^^^^ prop
+                               ^ punct
+|       count: length,
+        ^^^^^ prop
+             ^ punct
+               ^^^^^^ func
+                     ^ punct
+|       total: (map(.price) | add | format_price("$")),
+        ^^^^^ prop
+             ^ punct
+               ^ punct
+                ^^^ func
+                   ^^ punct
+                     ^^^^^ prop
+                          ^ punct
+                            ^ oper
+                              ^^^ func
+                                  ^ oper
+                                    ^^^^^^^^^^^^ func
+                                                ^ punct
+                                                 ^^^ str
+                                                    ^^^ punct
+|       tags: (map(.tags[]?) | unique | join(", ")),
+        ^^^^ prop
+            ^ punct
+              ^ punct
+               ^^^ func
+                  ^^ punct
+                    ^^^^ prop
+                        ^^ punct
+                          ^ oper
+                           ^ punct
+                             ^ oper
+                               ^^^^^^ func
+                                      ^ oper
+                                        ^^^^ func
+                                            ^ punct
+                                             ^^^^ str
+                                                 ^^^ punct
+|       csv_row: ([.[0].category, (length | tostring)] | @csv),
+        ^^^^^^^ prop
+               ^ punct
+                 ^^^^ punct
+                     ^ num
+                      ^^ punct
+                        ^^^^^^^^ prop
+                                ^ punct
+                                  ^ punct
+                                   ^^^^^^ func
+                                          ^ oper
+                                            ^^^^^^^^ func
+                                                    ^^ punct
+                                                       ^ oper
+                                                         ^^^^ kwd
+                                                             ^^ punct
+|       url: ("https://example.com/cat/" + (.[0].category | @uri)),
+        ^^^ prop
+           ^ punct
+             ^ punct
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                         ^ oper
+                                           ^^^ punct
+                                              ^ num
+                                               ^^ punct
+                                                 ^^^^^^^^ prop
+                                                          ^ oper
+                                                            ^^^^ kwd
+                                                                ^^^ punct
+|       encoded: (.[0].category | @base64),
+        ^^^^^^^ prop
+               ^ punct
+                 ^^^ punct
+                    ^ num
+                     ^^ punct
+                       ^^^^^^^^ prop
+                                ^ oper
+                                  ^^^^^^^ kwd
+                                         ^^ punct
+|       shell_arg: (.[0].category | @sh)
+        ^^^^^^^^^ prop
+                 ^ punct
+                   ^^^ punct
+                      ^ num
+                       ^^ punct
+                         ^^^^^^^^ prop
+                                  ^ oper
+                                    ^^^ kwd
+                                       ^ punct
+|     })
+      ^^ punct
+|   | sort_by(.count)
+    ^ oper
+      ^^^^^^^ func
+             ^^ punct
+               ^^^^^ prop
+                    ^ punct
+|   | reverse;
+    ^ oper
+      ^^^^^^^ func
+             ^ punct
+|
+| # Reduce & foreach with error handling and label/break
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| def running_totals:
+  ^^^ kwd
+      ^^^^^^^^^^^^^^ func
+                    ^ punct
+|   reduce .[] as $item (
+    ^^^^^^ kwd
+           ^^^ punct
+               ^^ kwd
+                  ^^^^^ var
+                        ^ punct
+|     { sum: 0, items: [] };
+      ^ punct
+        ^^^ prop
+           ^ punct
+             ^ num
+              ^ punct
+                ^^^^^ prop
+                     ^ punct
+                       ^^ punct
+                          ^^ punct
+|     .sum += ($item.amount // 0)
+      ^ punct
+       ^^^ prop
+           ^^ oper
+              ^ punct
+               ^^^^^ var
+                    ^ punct
+                     ^^^^^^ prop
+                            ^^ oper
+                               ^ num
+                                ^ punct
+|     | .items += [if $item.flag then .sum else empty end]
+      ^ oper
+        ^ punct
+         ^^^^^ prop
+               ^^ oper
+                  ^ punct
+                   ^^ kwd
+                      ^^^^^ var
+                           ^ punct
+                            ^^^^ prop
+                                 ^^^^ kwd
+                                      ^ punct
+                                       ^^^ prop
+                                           ^^^^ kwd
+                                                ^^^^^ kwd
+                                                      ^^^ kwd
+                                                         ^ punct
+|   );
+    ^^ punct
+|
+| def find_first_error:
+  ^^^ kwd
+      ^^^^^^^^^^^^^^^^ func
+                      ^ punct
+|   label $done
+    ^^^^^ kwd
+          ^^^^^ var
+|   | foreach .[] as $row (
+    ^ oper
+      ^^^^^^^ kwd
+              ^^^ punct
+                  ^^ kwd
+                     ^^^^ var
+                          ^ punct
+|       0;
+        ^ num
+         ^ punct
+|       . + 1;
+        ^ punct
+          ^ oper
+            ^ num
+             ^ punct
+|       try (
+        ^^^ kwd
+            ^ punct
+|         if ($row.status | test("^err"; "i")) then
+          ^^ kwd
+             ^ punct
+              ^^^^ var
+                  ^ punct
+                   ^^^^^^ prop
+                          ^ oper
+                            ^^^^ func
+                                ^ punct
+                                 ^^^^^^ str
+                                       ^ punct
+                                         ^^^ str
+                                            ^^ punct
+                                               ^^^^ kwd
+|           "Row \(.): \($row.message | gsub("\\s+"; " "))", break $done
+            ^^^^^ str
+                 ^^ kwd
+                   ^ punct
+                    ^ kwd
+                     ^^ str
+                       ^^ kwd
+                         ^^^^ var
+                             ^ punct
+                              ^^^^^^^ prop
+                                      ^ oper
+                                        ^^^^ func
+                                            ^ punct
+                                             ^ str
+                                              ^^ esc
+                                                ^^^ str
+                                                   ^ punct
+                                                     ^^^ str
+                                                        ^ punct
+                                                         ^ kwd
+                                                          ^ str
+                                                           ^ punct
+                                                             ^^^^^ kwd
+                                                                   ^^^^^ var
+|         elif $row.status == null then
+          ^^^^ kwd
+               ^^^^ var
+                   ^ punct
+                    ^^^^^^ prop
+                           ^^ oper
+                              ^^^^ const
+                                   ^^^^ kwd
+|           empty
+            ^^^^^ kwd
+|         else
+          ^^^^ kwd
+|           empty
+            ^^^^^ kwd
+|         end
+          ^^^ kwd
+|       ) catch "failed: \(.)"
+        ^ punct
+          ^^^^^ kwd
+                ^^^^^^^^^ str
+                         ^^ kwd
+                           ^ punct
+                            ^ kwd
+                             ^ str
+|     );
+      ^^ punct
+|
+| # Recursive descent & entries
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| .. | objects | select(has("secret")) | del(.secret)
+  ^^ oper
+     ^ oper
+       ^^^^^^^ func
+               ^ oper
+                 ^^^^^^ func
+                       ^ punct
+                        ^^^ func
+                           ^ punct
+                            ^^^^^^^^ str
+                                    ^^ punct
+                                       ^ oper
+                                         ^^^ func
+                                            ^^ punct
+                                              ^^^^^^ prop
+                                                    ^ punct
+| | to_entries | map(.value |= (. // "none")) | from_entries
+  ^ oper
+    ^^^^^^^^^^ func
+               ^ oper
+                 ^^^ func
+                    ^^ punct
+                      ^^^^^ prop
+                            ^^ oper
+                               ^^ punct
+                                  ^^ oper
+                                     ^^^^^^ str
+                                           ^^ punct
+                                              ^ oper
+                                                ^^^^^^^^^^^^ func
+| | {
+  ^ oper
+    ^ punct
+|     summary: summarize,
+      ^^^^^^^ prop
+             ^ punct
+               ^^^^^^^^^ var
+                        ^ punct
+|     keys: keys,
+      ^^^^ prop
+          ^ punct
+            ^^^^ func
+                ^ punct
+|     kind: type,
+      ^^^^ prop
+          ^ punct
+            ^^^^ func
+                ^ punct
+|     html: ("<b>\(.title // "N/A")</b>" | @html),
+      ^^^^ prop
+          ^ punct
+            ^ punct
+             ^^^^ str
+                 ^^ kwd
+                   ^ punct
+                    ^^^^^ prop
+                          ^^ oper
+                             ^^^^^ str
+                                  ^ kwd
+                                   ^^^^^ str
+                                         ^ oper
+                                           ^^^^^ kwd
+                                                ^^ punct
+|     json: (@json),
+      ^^^^ prop
+          ^ punct
+            ^ punct
+             ^^^^^ kwd
+                  ^^ punct
+|     text: (@text),
+      ^^^^ prop
+          ^ punct
+            ^ punct
+             ^^^^^ kwd
+                  ^^ punct
+|     tsv: (["a", "b"] | @tsv),
+      ^^^ prop
+         ^ punct
+           ^^ punct
+             ^^^ str
+                ^ punct
+                  ^^^ str
+                     ^ punct
+                       ^ oper
+                         ^^^^ kwd
+                             ^^ punct
+|     multiline: ("first line
+      ^^^^^^^^^ prop
+               ^ punct
+                 ^ punct
+                  ^^^^^^^^^^^~ str
+| # not a comment inside string
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ str
+| last line" | length),
+  ^^^^^^^^^^ str
+             ^ oper
+               ^^^^^^ func
+                     ^^ punct
+|     ok: (true or false and (null | not))
+      ^^ prop
+        ^ punct
+          ^ punct
+           ^^^^ const
+                ^^ kwd
+                   ^^^^^ const
+                         ^^^ kwd
+                             ^ punct
+                              ^^^^ const
+                                   ^ oper
+                                     ^^^ kwd
+                                        ^^ punct
+|   }
+    ^ punct

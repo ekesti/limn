@@ -4,9 +4,9 @@ const cppEsc = esc.backslash("hex2", "u4", "u8", "oct3");
 
 export default codeLang({
   name: "cpp",
-  aliases: ["c++", "cc", "cxx", "hpp"],
+  aliases: ["c++", "cc", "cxx", "hpp", "cu", "cuh", "ino", "hh", "hxx"],
   group: "systems",
-  extensions: ["cpp", "cc", "cxx", "hpp"],
+  extensions: ["cpp", "cc", "cxx", "hpp", "cu", "cuh", "ino", "hh", "hxx"],
   rules: (g, ctx) => [
     ...cPreproc(g, ctx),
     // Member call `p -> reset()` enters afterDot; trailing return `make()->Widget` enters typeExpect.

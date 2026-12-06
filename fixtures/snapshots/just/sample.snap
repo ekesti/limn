@@ -1,0 +1,264 @@
+| #!/usr/bin/env just --justfile
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| # Project automation recipes
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|
+| set shell := ["bash", "-euo", "pipefail", "-c"]
+  ^^^ kwd
+      ^^^^^ var
+            ^^ oper
+               ^ punct
+                ^^^^^^ str
+                      ^ punct
+                        ^^^^^^ str
+                              ^ punct
+                                ^^^^^^^^^^ str
+                                          ^ punct
+                                            ^^^^ str
+                                                ^ punct
+| set dotenv-load := true
+  ^^^ kwd
+      ^^^^^^^^^^^ var
+                  ^^ oper
+                     ^^^^ const
+| set positional-arguments
+  ^^^ kwd
+      ^^^^^^^^^^^^^^^^^^^^ var
+|
+| import? 'local.just'
+  ^^^^^^ kwd
+        ^ oper
+          ^^^^^^^^^^^^ str
+| mod utils "scripts/utils.just"
+  ^^^ kwd
+      ^^^^^ var
+            ^^^^^^^^^^^^^^^^^^^^ str
+|
+| alias b := build
+  ^^^^^ kwd
+        ^ var
+          ^^ oper
+             ^^^^^ var
+| alias t := test
+  ^^^^^ kwd
+        ^ var
+          ^^ oper
+             ^^^^ var
+|
+| export RUST_LOG := env_var_or_default("RUST_LOG", "info")
+  ^^^^^^ kwd
+         ^^^^^^^^ var
+                  ^^ oper
+                     ^^^^^^^^^^^^^^^^^^ func
+                                       ^ punct
+                                        ^^^^^^^^^^ str
+                                                  ^ punct
+                                                    ^^^^^^ str
+                                                          ^ punct
+| unexport DEBUG_TOKEN
+  ^^^^^^^^ kwd
+           ^^^^^^^^^^^ var
+|
+| version := `git describe --tags --always`
+  ^^^^^^^ var
+          ^^ oper
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+| build-dir := justfile_directory() / "dist"
+  ^^^^^^^^^ var
+            ^^ oper
+               ^^^^^^^^^^^^^^^^^^ func
+                                 ^^ punct
+                                    ^ oper
+                                      ^^^^^^ str
+| banner := """
+  ^^^^^^ var
+         ^^ oper
+            ^^^~ str
+|     Building v{{version}}
+  ^^^^^^^^^^^^^^^^^^^^^^^^^~ str
+|     escaped: \n \t \u{2728}
+  ^^^^^^^^^^^^^ str
+               ^^ esc
+                 ^ str
+                  ^^ esc
+                    ^ str
+                     ^^^^^^^^ esc
+                             ~ str
+| """
+  ^^^ str
+| raw-note := '''
+  ^^^^^^^^ var
+           ^^ oper
+              ^^^~ str
+|     literal \n backslashes stay untouched
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ str
+| '''
+  ^^^ str
+|
+| # Default recipe lists available commands
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| [private]
+  ^ punct
+   ^^^^^^^ kwd
+          ^ punct
+| default:
+  ^^^^^^^ func
+         ^ punct
+|     @just --list
+      ^ oper
+|
+| # Compile the project for the chosen profile
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| [linux, macos]
+  ^ punct
+   ^^^^^ kwd
+        ^ punct
+          ^^^^^ kwd
+               ^ punct
+| [doc("Build binary artifacts")]
+  ^ punct
+   ^^^ kwd
+      ^ punct
+       ^^^^^^^^^^^^^^^^^^^^^^^^ str
+                               ^^ punct
+| build profile="debug" $TARGET="x86_64" *args: clean (check profile) && report
+  ^^^^^ func
+        ^^^^^^^ var
+               ^ oper
+                ^^^^^^^ str
+                        ^^^^^^^ var
+                               ^ oper
+                                ^^^^^^^^ str
+                                         ^ oper
+                                          ^^^^ var
+                                              ^ punct
+                                                ^^^^^ func
+                                                      ^ punct
+                                                       ^^^^^ func
+                                                             ^^^^^^^ var
+                                                                    ^ punct
+                                                                      ^^ oper
+                                                                         ^^^^^^ func
+|     @echo "Building {{ profile }} for $TARGET ({{ arch() }})"
+      ^ oper
+            ^^^^^^^^^^ str
+                      ^^ kwd
+                         ^^^^^^^ var
+                                 ^^ kwd
+                                   ^^^^^ str
+                                        ^^^^^^^ var
+                                               ^^ str
+                                                 ^^ kwd
+                                                    ^^^^ func
+                                                        ^^ punct
+                                                           ^^ kwd
+                                                             ^^ str
+|     @-mkdir -p '{{ build-dir }}'
+      ^^ oper
+                 ^ str
+                  ^^ kwd
+                     ^^^^^^^^^ var
+                               ^^ kwd
+                                 ^ str
+|     echo "Literal braces: {{{{ not interpolated }}}}"
+           ^^^^^^^^^^^^^^^^^ str
+                            ^^^^ esc
+                                ^^^^^^^^^^^^^^^^^^^^^^^ str
+|     cargo build {{ if profile == "release" { "--release" } else { "" } }} \
+                  ^^ kwd
+                     ^^ kwd
+                        ^^^^^^^ var
+                                ^^ oper
+                                   ^^^^^^^^^ str
+                                             ^ punct
+                                               ^^^^^^^^^^^ str
+                                                           ^ punct
+                                                             ^^^^ kwd
+                                                                  ^ punct
+                                                                    ^^ str
+                                                                       ^ punct
+                                                                         ^^ kwd
+                                                                            ^~ esc
+|         --target "${TARGET}" {{ args }}
+                   ^ str
+                    ^^^^^^^^^ var
+                             ^ str
+                               ^^ kwd
+                                  ^^^^ var
+                                       ^^ kwd
+|
+| [confirm("Really delete all build artifacts?")]
+  ^ punct
+   ^^^^^^^ kwd
+          ^ punct
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                               ^^ punct
+| @clean:
+  ^ oper
+   ^^^^^ func
+        ^ punct
+|     rm -rf {{ build-dir }}
+             ^^ kwd
+                ^^^^^^^^^ var
+                          ^^ kwd
+|
+| test +filters="":
+  ^^^^ func
+       ^ oper
+        ^^^^^^^ var
+               ^ oper
+                ^^ str
+                  ^ punct
+|     #!/usr/bin/env bash
+      ^^^^^^^^^^^^^^^^^^^ cmnt
+|     set -euo pipefail
+|     for f in {{ filters }}; do
+               ^^ kwd
+                  ^^^^^^^ var
+                          ^^ kwd
+                            ^ oper
+|         echo "Running test: $f"
+               ^^^^^^^^^^^^^^^ str
+                              ^^ var
+                                ^ str
+|     done
+|
+| report:
+  ^^^^^^ func
+        ^ punct
+|     @echo 'Done: {{ version }}'
+      ^ oper
+            ^^^^^^^ str
+                   ^^ kwd
+                      ^^^^^^^ var
+                              ^^ kwd
+                                ^ str
+|
+| # Multiline single/double strings and escaped quotes in recipe body
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| multi-dbl := "first line
+  ^^^^^^^^^ var
+            ^^ oper
+               ^^^^^^^^^^^~ str
+| # not a comment inside string
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ str
+| last line"
+  ^^^^^^^^^^ str
+| multi-sgl := 'single line one
+  ^^^^^^^^^ var
+            ^^ oper
+               ^^^^^^^^^^^^^^^^~ str
+| single line two'
+  ^^^^^^^^^^^^^^^^ str
+|
+| escaped-recipe:
+  ^^^^^^^^^^^^^^ func
+                ^ punct
+|     echo \"quoted word without closing quote
+           ^^ esc
+| next-recipe:
+  ^^^^^^^^^^^ func
+             ^ punct
+|     @echo "recovered cleanly"
+      ^ oper
+            ^^^^^^^^^^^^^^^^^^^ str

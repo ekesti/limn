@@ -7,18 +7,23 @@ const grammars = @import("grammars.zig");
 
 pub const ada = grammars.ada;
 pub const antlr = grammars.antlr;
+pub const apache = grammars.apache;
 pub const arkts = grammars.arkts;
+pub const asciidoc = grammars.asciidoc;
 pub const @"asm" = grammars.@"asm";
 pub const astro = grammars.astro;
 pub const awk = grammars.awk;
 pub const bash = grammars.bash;
 pub const bat = grammars.bat;
 pub const c = grammars.c;
+pub const caddy = grammars.caddy;
 pub const clojure = grammars.clojure;
 pub const cmake = grammars.cmake;
+pub const codeowners = grammars.codeowners;
 pub const cpp = grammars.cpp;
 pub const cs = grammars.cs;
 pub const css = grammars.css;
+pub const cue = grammars.cue;
 pub const dart = grammars.dart;
 pub const diff = grammars.diff;
 pub const docker = grammars.docker;
@@ -31,40 +36,51 @@ pub const fish = grammars.fish;
 pub const fortran = grammars.fortran;
 pub const fsharp = grammars.fsharp;
 pub const gdscript = grammars.gdscript;
+pub const gitattributes = grammars.gitattributes;
 pub const gitignore = grammars.gitignore;
 pub const gleam = grammars.gleam;
 pub const glsl = grammars.glsl;
 pub const go = grammars.go;
 pub const graphql = grammars.graphql;
 pub const groovy = grammars.groovy;
+pub const handlebars = grammars.handlebars;
 pub const haskell = grammars.haskell;
 pub const hcl = grammars.hcl;
+pub const hlsl = grammars.hlsl;
 pub const html = grammars.html;
 pub const http = grammars.http;
 pub const ini = grammars.ini;
 pub const jai = grammars.jai;
 pub const java = grammars.java;
+pub const jinja = grammars.jinja;
+pub const jq = grammars.jq;
 pub const js = grammars.js;
 pub const json = grammars.json;
 pub const jsx = grammars.jsx;
 pub const julia = grammars.julia;
+pub const just = grammars.just;
+pub const kdl = grammars.kdl;
 pub const kt = grammars.kt;
 pub const lean = grammars.lean;
 pub const liquid = grammars.liquid;
 pub const lisp = grammars.lisp;
+pub const llvm = grammars.llvm;
 pub const log = grammars.log;
 pub const lua = grammars.lua;
 pub const make = grammars.make;
 pub const matlab = grammars.matlab;
 pub const md = grammars.md;
+pub const mdx = grammars.mdx;
 pub const mermaid = grammars.mermaid;
 pub const nginx = grammars.nginx;
+pub const nim = grammars.nim;
 pub const nix = grammars.nix;
 pub const nu = grammars.nu;
 pub const nunjucks = grammars.nunjucks;
 pub const objc = grammars.objc;
 pub const objcpp = grammars.objcpp;
 pub const ocaml = grammars.ocaml;
+pub const odin = grammars.odin;
 pub const pascal = grammars.pascal;
 pub const perl = grammars.perl;
 pub const php = grammars.php;
@@ -99,28 +115,35 @@ pub const typst = grammars.typst;
 pub const vb = grammars.vb;
 pub const verilog = grammars.verilog;
 pub const vhdl = grammars.vhdl;
+pub const vim = grammars.vim;
 pub const vue = grammars.vue;
+pub const wat = grammars.wat;
 pub const wgsl = grammars.wgsl;
 pub const wxml = grammars.wxml;
 pub const xml = grammars.xml;
 pub const yaml = grammars.yaml;
 pub const zig = grammars.zig;
 
-const all_grammars = [100]engine.Grammar{
+const all_grammars = [118]engine.Grammar{
     ada().*,
     antlr().*,
+    apache().*,
     arkts().*,
+    asciidoc().*,
     @"asm"().*,
     astro().*,
     awk().*,
     bash().*,
     bat().*,
     c().*,
+    caddy().*,
     clojure().*,
     cmake().*,
+    codeowners().*,
     cpp().*,
     cs().*,
     css().*,
+    cue().*,
     dart().*,
     diff().*,
     docker().*,
@@ -133,40 +156,51 @@ const all_grammars = [100]engine.Grammar{
     fortran().*,
     fsharp().*,
     gdscript().*,
+    gitattributes().*,
     gitignore().*,
     gleam().*,
     glsl().*,
     go().*,
     graphql().*,
     groovy().*,
+    handlebars().*,
     haskell().*,
     hcl().*,
+    hlsl().*,
     html().*,
     http().*,
     ini().*,
     jai().*,
     java().*,
+    jinja().*,
+    jq().*,
     js().*,
     json().*,
     jsx().*,
     julia().*,
+    just().*,
+    kdl().*,
     kt().*,
     lean().*,
     liquid().*,
     lisp().*,
+    llvm().*,
     log().*,
     lua().*,
     make().*,
     matlab().*,
     md().*,
+    mdx().*,
     mermaid().*,
     nginx().*,
+    nim().*,
     nix().*,
     nu().*,
     nunjucks().*,
     objc().*,
     objcpp().*,
     ocaml().*,
+    odin().*,
     pascal().*,
     perl().*,
     php().*,
@@ -201,7 +235,9 @@ const all_grammars = [100]engine.Grammar{
     vb().*,
     verilog().*,
     vhdl().*,
+    vim().*,
     vue().*,
+    wat().*,
     wgsl().*,
     wxml().*,
     xml().*,
@@ -220,18 +256,23 @@ pub fn all() *const engine.Registry {
 pub const names: []const [:0]const u8 = &.{
     "ada",
     "antlr",
+    "apache",
     "arkts",
+    "asciidoc",
     "asm",
     "astro",
     "awk",
     "bash",
     "bat",
     "c",
+    "caddy",
     "clojure",
     "cmake",
+    "codeowners",
     "cpp",
     "cs",
     "css",
+    "cue",
     "dart",
     "diff",
     "docker",
@@ -244,40 +285,51 @@ pub const names: []const [:0]const u8 = &.{
     "fortran",
     "fsharp",
     "gdscript",
+    "gitattributes",
     "gitignore",
     "gleam",
     "glsl",
     "go",
     "graphql",
     "groovy",
+    "handlebars",
     "haskell",
     "hcl",
+    "hlsl",
     "html",
     "http",
     "ini",
     "jai",
     "java",
+    "jinja",
+    "jq",
     "js",
     "json",
     "jsx",
     "julia",
+    "just",
+    "kdl",
     "kt",
     "lean",
     "liquid",
     "lisp",
+    "llvm",
     "log",
     "lua",
     "make",
     "matlab",
     "md",
+    "mdx",
     "mermaid",
     "nginx",
+    "nim",
     "nix",
     "nu",
     "nunjucks",
     "objc",
     "objcpp",
     "ocaml",
+    "odin",
     "pascal",
     "perl",
     "php",
@@ -312,7 +364,9 @@ pub const names: []const [:0]const u8 = &.{
     "vb",
     "verilog",
     "vhdl",
+    "vim",
     "vue",
+    "wat",
     "wgsl",
     "wxml",
     "xml",

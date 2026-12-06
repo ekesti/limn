@@ -1,0 +1,121 @@
+| # Global repository ownership rules
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| * @global-owner1 @global-owner2
+  ^ oper
+    ^^^^^^^^^^^^^^ var
+                   ^^^^^^^^^^^^^^ var
+|
+| # Language and path globs
+  ^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| *.js @js-owner
+  ^ oper
+       ^^^^^^^^^ var
+| *.go docs@example.com
+  ^ oper
+       ^^^^^^^^^^^^^^^^ var
+| *.ts @org/frontend-team # TypeScript sources
+  ^ oper
+       ^^^^^^^^^^^^^^^^^^ var
+                          ^^^^^^^^^^^^^^^^^^^^ cmnt
+| build/logs/ @doctocat
+       ^ punct
+            ^ punct
+              ^^^^^^^^^ var
+| docs/* docs@example.com
+      ^ punct
+       ^ oper
+         ^^^^^^^^^^^^^^^^ var
+| apps/** @org/app-team
+      ^ punct
+       ^^ oper
+          ^^^^^^^^^^^^^ var
+| src/lib/?.rs @rust-team
+     ^ punct
+         ^ punct
+          ^ oper
+               ^^^^^^^^^^ var
+|
+| # Character classes (not section headers) and escaped spaces
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| [a-z]*.md @docs-team
+  ^^^^^^ oper
+            ^^^^^^^^^^ var
+| [!0-9]*.txt @text-team
+  ^^^^^^^ oper
+              ^^^^^^^^^^ var
+| docs/getting\ started.md @org/docs-team
+      ^ punct
+              ^^ esc
+                           ^^^^^^^^^^^^^^ var
+| path/with\#hash.txt @octocat
+      ^ punct
+           ^^ esc
+                      ^^^^^^^^ var
+|
+| # Negated and unassigned paths
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| !docs/generated/**
+  ^ oper
+       ^ punct
+                 ^ punct
+                  ^^ oper
+| vendor/**
+        ^ punct
+         ^^ oper
+|
+| # GitLab section headers with optional approval counts and default owners
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| [Documentation]
+  ^ punct
+   ^^^^^^^^^^^^^ section
+                ^ punct
+| README.md @org/docs-team
+            ^^^^^^^^^^^^^^ var
+|
+| [Backend][2] @org/backend-leads backend@example.com
+  ^ punct
+   ^^^^^^^ section
+          ^^ punct
+            ^ num
+             ^ punct
+               ^^^^^^^^^^^^^^^^^^ var
+                                  ^^^^^^^^^^^^^^^^^^^ var
+| /services/api/** @org/api-team
+  ^ punct
+           ^ punct
+               ^ punct
+                ^^ oper
+                   ^^^^^^^^^^^^^ var
+|
+| ^[Optional QA][1] @qa-team qa.bot+ci@sub.example.co.uk
+  ^ oper
+   ^ punct
+    ^^^^^^^^^^^ section
+               ^^ punct
+                 ^ num
+                  ^ punct
+                    ^^^^^^^^ var
+                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^ var
+| tests/e2e/** @qa-team
+       ^ punct
+           ^ punct
+            ^^ oper
+               ^^^^^^^^ var
+|
+| ^[Frontend / UI] @org/web/ui-team
+  ^ oper
+   ^ punct
+    ^^^^^^^^^^^^^ section
+                 ^ punct
+                   ^^^^^^^^^^^^^^^^ var
+| web/components/** @jane.doe
+     ^ punct
+                ^ punct
+                 ^^ oper
+                    ^^^^^^^^^ var
+| /deploy/** @@maintainer @@developer
+  ^ punct
+         ^ punct
+          ^^ oper
+             ^^^^^^^^^^^^ var
+                          ^^^^^^^^^^^ var

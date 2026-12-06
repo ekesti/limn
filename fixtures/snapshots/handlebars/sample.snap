@@ -1,0 +1,338 @@
+| {{!-- Multi-line Handlebars comment
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|      can safely contain {{braces}} and -- dashes --}}
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| {{! Short comment }}
+  ^^^^^^^^^^^^^^^^^^^^ cmnt
+| {{~! Trimmed comment ~}}
+  ^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|
+| {{#> layouts/page title="Dashboard" showNav=true}}
+  ^^ punct
+    ^^ oper
+       ^^^^^^^^^^^^ func
+                    ^^^^^ prop
+                         ^ oper
+                          ^^^^^^^^^^^ str
+                                      ^^^^^^^ prop
+                                             ^ oper
+                                              ^^^^ const
+                                                  ^^ punct
+|   {{#*inline "sidebar"}}
+    ^^ punct
+      ^^ oper
+        ^^^^^^ kwd
+               ^^^^^^^^^ str
+                        ^^ punct
+|     <aside class="sidebar">
+      ^ punct
+       ^^^^^ kwd
+             ^^^^^ prop
+                  ^ oper
+                   ^^^^^^^^^ str
+                            ^ punct
+|       {{> partials/nav active=@root.route}}
+        ^^ punct
+          ^ oper
+            ^^^^^^^^^^^^ func
+                         ^^^^^^ prop
+                               ^ oper
+                                ^^^^^ var
+                                     ^ punct
+                                      ^^^^^ prop
+                                           ^^ punct
+|     </aside>
+      ^^ punct
+        ^^^^^ kwd
+             ^ punct
+|   {{/inline}}
+    ^^ punct
+      ^ oper
+       ^^^^^^ kwd
+             ^^ punct
+|
+|   <main data-user="{{user.name}}" class="{{#if isAdmin}}admin{{else}}guest{{/if}}">
+    ^ punct
+     ^^^^ kwd
+          ^^^^^^^^^ prop
+                   ^ oper
+                    ^ str
+                     ^^ punct
+                       ^^^^ var
+                           ^ punct
+                            ^^^^ prop
+                                ^^ punct
+                                  ^ str
+                                    ^^^^^ prop
+                                         ^ oper
+                                          ^ str
+                                           ^^ punct
+                                             ^ oper
+                                              ^^ kwd
+                                                 ^^^^^^^ var
+                                                        ^^ punct
+                                                          ^^^^^ str
+                                                               ^^ punct
+                                                                 ^^^^ kwd
+                                                                     ^^ punct
+                                                                       ^^^^^ str
+                                                                            ^^ punct
+                                                                              ^ oper
+                                                                               ^^ kwd
+                                                                                 ^^ punct
+                                                                                   ^ str
+                                                                                    ^ punct
+|     <h1>{{{rawHtmlTitle}}}</h1>
+      ^ punct
+       ^^ kwd
+         ^^^^ punct
+             ^^^^^^^^^^^^ var
+                         ^^^^^ punct
+                              ^^ kwd
+                                ^ punct
+|     <p>{{& legacyUnescaped}}</p>
+      ^ punct
+       ^ kwd
+        ^^^ punct
+           ^ oper
+             ^^^^^^^^^^^^^^^ var
+                            ^^^^ punct
+                                ^ kwd
+                                 ^ punct
+|     <p>Escaped literal: \{{notHelper}}</p>
+      ^ punct
+       ^ kwd
+        ^ punct
+                          ^^^ esc
+                                        ^^ punct
+                                          ^ kwd
+                                           ^ punct
+|
+|     {{~#if (and user.active (gt items.length 0))~}}
+      ^^^ punct
+         ^ oper
+          ^^ kwd
+             ^ punct
+              ^^^ func
+                  ^^^^ var
+                      ^ punct
+                       ^^^^^^ prop
+                              ^ punct
+                               ^^ func
+                                  ^^^^^ var
+                                       ^ punct
+                                        ^^^^^^ prop
+                                               ^ num
+                                                ^^^^^ punct
+|       <ul>
+        ^ punct
+         ^^ kwd
+           ^ punct
+|         {{#each items as |item idx|}}
+          ^^ punct
+            ^ oper
+             ^^^^ kwd
+                  ^^^^^ var
+                        ^^ kwd
+                           ^ punct
+                            ^^^^ var
+                                 ^^^ var
+                                    ^^^ punct
+|           <li data-index="{{@index}}" data-first="{{@first}}" data-last="{{@last}}">
+            ^ punct
+             ^^ kwd
+                ^^^^^^^^^^ prop
+                          ^ oper
+                           ^ str
+                            ^^ punct
+                              ^^^^^^ var
+                                    ^^ punct
+                                      ^ str
+                                        ^^^^^^^^^^ prop
+                                                  ^ oper
+                                                   ^ str
+                                                    ^^ punct
+                                                      ^^^^^^ var
+                                                            ^^ punct
+                                                              ^ str
+                                                                ^^^^^^^^^ prop
+                                                                         ^ oper
+                                                                          ^ str
+                                                                           ^^ punct
+                                                                             ^^^^^ var
+                                                                                  ^^ punct
+                                                                                    ^ str
+                                                                                     ^ punct
+|             {{#with item}}
+              ^^ punct
+                ^ oper
+                 ^^^^ kwd
+                      ^^^^ var
+                          ^^ punct
+|               <strong>{{idx}}: {{this.label}}</strong>
+                ^ punct
+                 ^^^^^^ kwd
+                       ^^^ punct
+                          ^^^ var
+                             ^^ punct
+                                 ^^ punct
+                                   ^^^^ kwd
+                                       ^ punct
+                                        ^^^^^ prop
+                                             ^^^^ punct
+                                                 ^^^^^^ kwd
+                                                       ^ punct
+|               <span>{{../sectionTitle}} ({{@root.locale}})</span>
+                ^ punct
+                 ^^^^ kwd
+                     ^^^ punct
+                        ^^ oper
+                          ^ punct
+                           ^^^^^^^^^^^^ var
+                                       ^^ punct
+                                           ^^ punct
+                                             ^^^^^ var
+                                                  ^ punct
+                                                   ^^^^^^ prop
+                                                         ^^ punct
+                                                            ^^ punct
+                                                              ^^^^ kwd
+                                                                  ^ punct
+|             {{/with}}
+              ^^ punct
+                ^ oper
+                 ^^^^ kwd
+                     ^^ punct
+|           </li>
+            ^^ punct
+              ^^ kwd
+                ^ punct
+|         {{else}}
+          ^^ punct
+            ^^^^ kwd
+                ^^ punct
+|           <li>No items available.</li>
+            ^ punct
+             ^^ kwd
+               ^ punct
+                                   ^^ punct
+                                     ^^ kwd
+                                       ^ punct
+|         {{/each}}
+          ^^ punct
+            ^ oper
+             ^^^^ kwd
+                 ^^ punct
+|       </ul>
+        ^^ punct
+          ^^ kwd
+            ^ punct
+|     {{else if fallback}}
+      ^^ punct
+        ^^^^ kwd
+             ^^ kwd
+                ^^^^^^^^ var
+                        ^^ punct
+|       <p>{{fallback}}</p>
+        ^ punct
+         ^ kwd
+          ^^^ punct
+             ^^^^^^^^ var
+                     ^^^^ punct
+                         ^ kwd
+                          ^ punct
+|     {{else}}
+      ^^ punct
+        ^^^^ kwd
+            ^^ punct
+|       {{#unless hidden}}
+        ^^ punct
+          ^ oper
+           ^^^^^^ kwd
+                  ^^^^^^ var
+                        ^^ punct
+|         {{> (lookup . "emptyPartial") count=0 label='Nothing yet'}}
+          ^^ punct
+            ^ oper
+              ^ punct
+               ^^^^^^ kwd
+                      ^ punct
+                        ^^^^^^^^^^^^^^ str
+                                      ^ punct
+                                        ^^^^^ prop
+                                             ^ oper
+                                              ^ num
+                                                ^^^^^ prop
+                                                     ^ oper
+                                                      ^^^^^^^^^^^^^ str
+                                                                   ^^ punct
+|       {{/unless}}
+        ^^ punct
+          ^ oper
+           ^^^^^^ kwd
+                 ^^ punct
+|     {{/if}}
+      ^^ punct
+        ^ oper
+         ^^ kwd
+           ^^ punct
+|
+|     {{^legacyItems}}
+      ^^ punct
+        ^ oper
+         ^^^^^^^^^^^ func
+                    ^^ punct
+|       <p>Inverted Mustache section.</p>
+        ^ punct
+         ^ kwd
+          ^ punct
+                                     ^^ punct
+                                       ^ kwd
+                                        ^ punct
+|     {{/legacyItems}}
+      ^^ punct
+        ^ oper
+         ^^^^^^^^^^^ func
+                    ^^ punct
+|
+|     <a href={{url}} class="link">Profile</a>
+      ^ punct
+       ^ kwd
+         ^^^^ prop
+             ^ oper
+              ^^ punct
+                ^^^ var
+                   ^^ punct
+                      ^^^^^ prop
+                           ^ oper
+                            ^^^^^^ str
+                                  ^ punct
+                                          ^^ punct
+                                            ^ kwd
+                                             ^ punct
+|
+|     {{{{raw}}}}
+      ^^^^ punct
+          ^^^ kwd
+             ^^^^ punct
+|       Literal {{not_evaluated}} and {{#if ignored}}{{/if}}
+|     {{{{/raw}}}}
+      ^^^^ punct
+          ^ oper
+           ^^^ kwd
+              ^^^^ punct
+|   </main>
+    ^^ punct
+      ^^^^ kwd
+          ^ punct
+|
+|   {{> @partial-block}}
+    ^^ punct
+      ^ oper
+        ^^^^^^^^^^^^^^ func
+                      ^^ punct
+| {{/layouts/page}}
+  ^^ punct
+    ^ oper
+     ^^^^^^^^^^^^ func
+                 ^^ punct

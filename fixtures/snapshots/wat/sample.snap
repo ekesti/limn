@@ -1,0 +1,349 @@
+| ;; WebAssembly Text Format sample
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| (; Outer block comment
+  ^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|    (; nested block comment ;)
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|    still inside outer ;)
+  ^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| (module
+  ^ punct
+   ^^^^^^ kwd
+|   (type $binop (func (param i32 i32) (result i32)))
+    ^ punct
+     ^^^^ kwd
+          ^^^^^^ var
+                 ^ punct
+                  ^^^^ kwd
+                       ^ punct
+                        ^^^^^ kwd
+                              ^^^ type
+                                  ^^^ type
+                                     ^ punct
+                                       ^ punct
+                                        ^^^^^^ kwd
+                                               ^^^ type
+                                                  ^^^ punct
+|   (import "env" "log" (func $log (param i32)))
+    ^ punct
+     ^^^^^^ kwd
+            ^^^^^ str
+                  ^^^^^ str
+                        ^ punct
+                         ^^^^ kwd
+                              ^^^^ func
+                                   ^ punct
+                                    ^^^^^ kwd
+                                          ^^^ type
+                                             ^^^ punct
+|   (memory $mem 1 4)
+    ^ punct
+     ^^^^^^ kwd
+            ^^^^ var
+                 ^ num
+                   ^ num
+                    ^ punct
+|   (table $tbl 2 funcref)
+    ^ punct
+     ^^^^^ kwd
+           ^^^^ var
+                ^ num
+                  ^^^^^^^ type
+                         ^ punct
+|   (global $counter (mut i32) (i32.const 0))
+    ^ punct
+     ^^^^^^ kwd
+            ^^^^^^^^ var
+                     ^ punct
+                      ^^^ kwd
+                          ^^^ type
+                             ^ punct
+                               ^ punct
+                                ^^^^^^^^^ kwd
+                                          ^ num
+                                           ^^ punct
+|
+|   (data (i32.const 0) "hello\00\0a\u{1F600}\t\"world\"")
+    ^ punct
+     ^^^^ kwd
+          ^ punct
+           ^^^^^^^^^ kwd
+                     ^ num
+                      ^ punct
+                        ^^^^^^ str
+                              ^^^^^^^^^^^^^^^^^^^ esc
+                                                 ^^^^^ str
+                                                      ^^ esc
+                                                        ^ str
+                                                         ^ punct
+|   (elem (i32.const 0) func $add)
+    ^ punct
+     ^^^^ kwd
+          ^ punct
+           ^^^^^^^^^ kwd
+                     ^ num
+                      ^ punct
+                        ^^^^ kwd
+                             ^^^^ func
+                                 ^ punct
+|
+|   (func $add (export "add") (type $binop)
+    ^ punct
+     ^^^^ kwd
+          ^^^^ func
+               ^ punct
+                ^^^^^^ kwd
+                       ^^^^^ str
+                            ^ punct
+                              ^ punct
+                               ^^^^ kwd
+                                    ^^^^^^ var
+                                          ^ punct
+|     (param $a i32) (param $b i32) (result i32)
+      ^ punct
+       ^^^^^ kwd
+             ^^ var
+                ^^^ type
+                   ^ punct
+                     ^ punct
+                      ^^^^^ kwd
+                            ^^ var
+                               ^^^ type
+                                  ^ punct
+                                    ^ punct
+                                     ^^^^^^ kwd
+                                            ^^^ type
+                                               ^ punct
+|     (local $sum i32)
+      ^ punct
+       ^^^^^ kwd
+             ^^^^ var
+                  ^^^ type
+                     ^ punct
+|     (local.set $sum
+      ^ punct
+       ^^^^^^^^^ kwd
+                 ^^^^ var
+|       (i32.add (local.get $a) (local.get $b)))
+        ^ punct
+         ^^^^^^^ kwd
+                 ^ punct
+                  ^^^^^^^^^ kwd
+                            ^^ var
+                              ^ punct
+                                ^ punct
+                                 ^^^^^^^^^ kwd
+                                           ^^ var
+                                             ^^^ punct
+|     (global.set $counter
+      ^ punct
+       ^^^^^^^^^^ kwd
+                  ^^^^^^^^ var
+|       (i32.add (global.get $counter) (i32.const 1)))
+        ^ punct
+         ^^^^^^^ kwd
+                 ^ punct
+                  ^^^^^^^^^^ kwd
+                             ^^^^^^^^ var
+                                     ^ punct
+                                       ^ punct
+                                        ^^^^^^^^^ kwd
+                                                  ^ num
+                                                   ^^^ punct
+|     (local.get $sum))
+      ^ punct
+       ^^^^^^^^^ kwd
+                 ^^^^ var
+                     ^^ punct
+|
+|   (func $compute (param $ptr i32) (result f64)
+    ^ punct
+     ^^^^ kwd
+          ^^^^^^^^ func
+                   ^ punct
+                    ^^^^^ kwd
+                          ^^^^ var
+                               ^^^ type
+                                  ^ punct
+                                    ^ punct
+                                     ^^^^^^ kwd
+                                            ^^^ type
+                                               ^ punct
+|     (local $n i64)
+      ^ punct
+       ^^^^^ kwd
+             ^^ var
+                ^^^ type
+                   ^ punct
+|     (local $v v128)
+      ^ punct
+       ^^^^^ kwd
+             ^^ var
+                ^^^^ type
+                    ^ punct
+|     (local.set $n (i64.load offset=16 align=8 (local.get $ptr)))
+      ^ punct
+       ^^^^^^^^^ kwd
+                 ^^ var
+                    ^ punct
+                     ^^^^^^^^ kwd
+                              ^^^^^^ prop
+                                    ^ oper
+                                     ^^ num
+                                        ^^^^^ prop
+                                             ^ oper
+                                              ^ num
+                                                ^ punct
+                                                 ^^^^^^^^^ kwd
+                                                           ^^^^ var
+                                                               ^^^ punct
+|     (local.set $v (v128.load offset=32 align=16 (local.get $ptr)))
+      ^ punct
+       ^^^^^^^^^ kwd
+                 ^^ var
+                    ^ punct
+                     ^^^^^^^^^ kwd
+                               ^^^^^^ prop
+                                     ^ oper
+                                      ^^ num
+                                         ^^^^^ prop
+                                              ^ oper
+                                               ^^ num
+                                                  ^ punct
+                                                   ^^^^^^^^^ kwd
+                                                             ^^^^ var
+                                                                 ^^^ punct
+|     (drop (memory.grow (i32.const 1)))
+      ^ punct
+       ^^^^ kwd
+            ^ punct
+             ^^^^^^^^^^^ kwd
+                         ^ punct
+                          ^^^^^^^^^ kwd
+                                    ^ num
+                                     ^^^ punct
+|     (block $done
+      ^ punct
+       ^^^^^ kwd
+             ^^^^^ var
+|       (loop $again
+        ^ punct
+         ^^^^ kwd
+              ^^^^^^ var
+|         (br_if $done (i32.eqz (memory.size)))
+          ^ punct
+           ^^^^^ kwd
+                 ^^^^^ var
+                       ^ punct
+                        ^^^^^^^ kwd
+                                ^ punct
+                                 ^^^^^^^^^^^ kwd
+                                            ^^^ punct
+|         (call $log (call $add (i32.const 0x10_ff) (i32.const -42)))
+          ^ punct
+           ^^^^ kwd
+                ^^^^ func
+                     ^ punct
+                      ^^^^ kwd
+                           ^^^^ func
+                                ^ punct
+                                 ^^^^^^^^^ kwd
+                                           ^^^^^^^ num
+                                                  ^ punct
+                                                    ^ punct
+                                                     ^^^^^^^^^ kwd
+                                                               ^^^ num
+                                                                  ^^^ punct
+|         (br $done)))
+          ^ punct
+           ^^ kwd
+              ^^^^^ var
+                   ^^^ punct
+|     (if (result f64) (i32.const 1)
+      ^ punct
+       ^^ kwd
+          ^ punct
+           ^^^^^^ kwd
+                  ^^^ type
+                     ^ punct
+                       ^ punct
+                        ^^^^^^^^^ kwd
+                                  ^ num
+                                   ^ punct
+|       (then (f64.add (f64.convert_i32_s (i32.wrap_i64 (local.get $n))) (f64.const 0x1.8p+2)))
+        ^ punct
+         ^^^^ kwd
+              ^ punct
+               ^^^^^^^ kwd
+                       ^ punct
+                        ^^^^^^^^^^^^^^^^^ kwd
+                                          ^ punct
+                                           ^^^^^^^^^^^^ kwd
+                                                        ^ punct
+                                                         ^^^^^^^^^ kwd
+                                                                   ^^ var
+                                                                     ^^^ punct
+                                                                         ^ punct
+                                                                          ^^^^^^^^^ kwd
+                                                                                    ^^^^^^^^ num
+                                                                                            ^^^ punct
+|       (else (select (f64.const -inf) (f64.const nan:0x200000) (i32.const 0)))))
+        ^ punct
+         ^^^^ kwd
+              ^ punct
+               ^^^^^^ kwd
+                      ^ punct
+                       ^^^^^^^^^ kwd
+                                 ^^^^ num
+                                     ^ punct
+                                       ^ punct
+                                        ^^^^^^^^^ kwd
+                                                  ^^^^^^^^^^^^ num
+                                                              ^ punct
+                                                                ^ punct
+                                                                 ^^^^^^^^^ kwd
+                                                                           ^ num
+                                                                            ^^^^^ punct
+|
+|   (start $init)
+    ^ punct
+     ^^^^^ kwd
+           ^^^^^ var
+                ^ punct
+|   (func $init
+    ^ punct
+     ^^^^ kwd
+          ^^^^^ func
+|     (call
+      ^ punct
+       ^^^^ kwd
+|       $"my func" (i32.const 7))
+        ^^^^^^^^^^ func
+                   ^ punct
+                    ^^^^^^^^^ kwd
+                              ^ num
+                               ^^ punct
+|     (drop))
+      ^ punct
+       ^^^^ kwd
+           ^^ punct
+|   (func $"my func" (param $"a b" i32) (result i32)
+    ^ punct
+     ^^^^ kwd
+          ^^^^^^^^^^ func
+                     ^ punct
+                      ^^^^^ kwd
+                            ^^^^^^ var
+                                   ^^^ type
+                                      ^ punct
+                                        ^ punct
+                                         ^^^^^^ kwd
+                                                ^^^ type
+                                                   ^ punct
+|     (local.get $"a b"))
+      ^ punct
+       ^^^^^^^^^ kwd
+                 ^^^^^^ var
+                       ^^ punct
+| )
+  ^ punct

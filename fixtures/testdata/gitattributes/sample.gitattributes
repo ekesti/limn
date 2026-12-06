@@ -1,0 +1,30 @@
+# Git attributes configuration
+[attr]binary -diff -merge -text
+[attr]generated -diff linguist-generated=true
+
+# Default line-ending normalization
+* text=auto
+*.sh text eol=lf
+*.bat text eol=crlf
+
+# Binary files, unset, and unspecified attributes
+*.png binary
+*.jpg -text -diff
+*.lock !eol -diff merge=ours
+
+# Git LFS tracking
+*.psd filter=lfs diff=lfs merge=lfs -text
+assets/**/*.bin filter=lfs diff=lfs merge=lfs -text
+
+# Language diff drivers and merge strategies
+*.rs text eol=lf diff=rust
+src/[a-z]*.c diff=cpp
+CHANGELOG.md merge=union conflict-marker-size=7
+
+# Glob patterns, quoted paths with octal escapes, and export rules
+docs/**/*.md text linguist-documentation=true
+"path with spaces/*.txt" text eol=lf
+"caf\303\251/*.md" text eol=lf
+"quoted path/*.json" generated
+tests/** export-ignore
+*.utf16 working-tree-encoding=UTF-16LE-BOM

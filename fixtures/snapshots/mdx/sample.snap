@@ -1,0 +1,330 @@
+| ---
+  ^^^ section
+| title: Getting Started with MDX
+  ^^^^^ prop
+       ^ punct
+         ^^^^^^^^^^^^^^^^^^^^^^^^ str
+| author: Ada Lovelace
+  ^^^^^^ prop
+        ^ punct
+          ^^^^^^^^^^^^ str
+| draft: false
+  ^^^^^ prop
+       ^ punct
+         ^^^^^ const
+| tags:
+  ^^^^ prop
+      ^ punct
+|   - mdx
+    ^ oper
+      ^^^ str
+|   - docs
+    ^ oper
+      ^^^^ str
+| ---
+  ^^^ section
+|
+| import Callout from "./components/Callout.tsx"
+  ^^^^^^ kwd
+         ^^^^^^^ var
+                 ^^^^ kwd
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+| import {
+  ^^^^^^ kwd
+         ^ punct
+|   Tabs,
+    ^^^^ prop
+        ^ punct
+|   Tab,
+    ^^^ prop
+       ^ punct
+| } from "@/components/Tabs"
+  ^ punct
+    ^^^^ kwd
+         ^^^^^^^^^^^^^^^^^^^ str
+| import * as Icons from "lucide-react"
+  ^^^^^^ kwd
+         ^ oper
+           ^^ kwd
+              ^^^^^ type
+                    ^^^^ kwd
+                         ^^^^^^^^^^^^^^ str
+|
+| export const meta = {
+  ^^^^^^ kwd
+         ^^^^^ kwd
+               ^^^^ var
+                    ^ oper
+                      ^ punct
+|   version: "3.1",
+    ^^^^^^^ prop
+           ^ punct
+             ^^^^^ str
+                  ^ punct
+|   updated: 2026,
+    ^^^^^^^ prop
+           ^ punct
+             ^^^^ num
+                 ^ punct
+| }
+  ^ punct
+|
+| export function Badge({ label, active = true }: { label: string; active?: boolean }) {
+  ^^^^^^ kwd
+         ^^^^^^^^ kwd
+                  ^^^^^ func
+                       ^^ punct
+                          ^^^^^ var
+                               ^ punct
+                                 ^^^^^^ var
+                                        ^ oper
+                                          ^^^^ const
+                                               ^^ punct
+                                                  ^ punct
+                                                    ^^^^^ prop
+                                                         ^ punct
+                                                           ^^^^^^ type
+                                                                 ^ punct
+                                                                   ^^^^^^ prop
+                                                                         ^ oper
+                                                                          ^ punct
+                                                                            ^^^^^^^ type
+                                                                                    ^^ punct
+                                                                                       ^ punct
+|   return <span className={active ? "badge-on" : "badge-off"}>{label}</span>
+    ^^^^^^ kwd
+           ^ punct
+            ^^^^ kwd
+                 ^^^^^^^^^ prop
+                          ^ oper
+                           ^ punct
+                            ^^^^^^ var
+                                   ^ oper
+                                     ^^^^^^^^^^ str
+                                                ^ punct
+                                                  ^^^^^^^^^^^ str
+                                                             ^^^ punct
+                                                                ^^^^^ var
+                                                                     ^^^ punct
+                                                                        ^^^^ kwd
+                                                                            ^ punct
+| }
+  ^ punct
+|
+| export const title =
+  ^^^^^^ kwd
+         ^^^^^ kwd
+               ^^^^^ var
+                     ^ oper
+|   "Getting Started"
+    ^^^^^^^^^^^^^^^^^ str
+|
+| export default Layout
+  ^^^^^^ kwd
+         ^^^^^^^ kwd
+                 ^^^^^^ var
+|
+| # Getting Started ({meta.version})
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ section
+|
+| {/* MDX comment: explain installation steps */}
+  ^ punct
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+                                                ^ punct
+|
+| Regex check: { /[{]/.test(title) }
+               ^ punct
+                 ^ punct
+                  ^^^ type
+                     ^^ punct
+                       ^^^^ func
+                           ^ punct
+                            ^^^^^ var
+                                 ^ punct
+                                   ^ punct
+|
+| ## Inline & Components
+  ^^^^^^^^^^^^^^^^^^^^^^ section
+|
+| Welcome to **MDX** with *inline emphasis*, ~~deprecated~~ notes, and `inline code`.
+             ^^^^^^^ kwd
+                          ^^^^^^^^^^^^^^^^^ type
+                                             ^^^^^^^^^^^^^^ del
+                                                                       ^^^^^^^^^^^^^ str
+| Read more at [MDX Docs](https://mdxjs.com/docs/) or <https://example.com>.
+               ^^^^^^^^^^ func
+                         ^ punct
+                          ^^^^^^^^^^^^^^^^^^^^^^^ str
+                                                 ^ punct
+                                                      ^ punct
+                                                       ^^^^^^^^^^^^^^^^^^^ str
+                                                                          ^ punct
+| Note that generics like `Vec<T>` and comparisons like 1 < 2 stay plain, Hello<Badge /> works after a word, and \*escaped\* chars work.
+                          ^^^^^^^^ str
+                                                                               ^ punct
+                                                                                ^^^^^ type
+                                                                                      ^^ punct
+                                                                                                                 ^^ esc
+                                                                                                                          ^^ esc
+|
+| <Callout type="info" title={`Release ${meta.version}`} collapsible>
+  ^ punct
+   ^^^^^^^ type
+           ^^^^ prop
+               ^ oper
+                ^^^^^^ str
+                       ^^^^^ prop
+                            ^ oper
+                             ^ punct
+                              ^^^^^^^^^ str
+                                       ^^ kwd
+                                         ^^^^ var
+                                             ^ punct
+                                              ^^^^^^^ prop
+                                                     ^ kwd
+                                                      ^ str
+                                                       ^ punct
+                                                         ^^^^^^^^^^^ prop
+                                                                    ^ punct
+|   Inside a component you can still write **Markdown**, _italics_, and {1 + 2} expressions!
+                                           ^^^^^^^^^^^^ kwd
+                                                         ^^^^^^^^^ type
+                                                                        ^ punct
+                                                                         ^ num
+                                                                           ^ oper
+                                                                             ^ num
+                                                                              ^ punct
+|
+|   - [x] Supports YAML frontmatter
+    ^ oper
+      ^^^ const
+|   - [ ] Supports nested <Badge label="beta" /> components
+    ^ oper
+      ^^^ const
+                          ^ punct
+                           ^^^^^ type
+                                 ^^^^^ prop
+                                      ^ oper
+                                       ^^^^^^ str
+                                              ^^ punct
+|   1. Ordered list item with [reference][ref]
+    ^^ oper
+                              ^^^^^^^^^^^ func
+                                         ^^^^^ type
+| </Callout>
+  ^^ punct
+    ^^^^^^^ type
+           ^ punct
+|
+| <Tabs
+  ^ punct
+   ^^^^ type
+|   defaultValue="ts"
+    ^^^^^^^^^^^^ prop
+                ^ oper
+                 ^^^^ str
+|   items={["ts", "rs"]}
+    ^^^^^ prop
+         ^ oper
+          ^^ punct
+            ^^^^ str
+                ^ punct
+                  ^^^^ str
+                      ^^ punct
+|   {...extraProps}
+    ^^^^ punct
+        ^^^^^^^^^^ var
+                  ^ punct
+| >
+  ^ punct
+|   <Tab value="ts">
+    ^ punct
+     ^^^ type
+         ^^^^^ prop
+              ^ oper
+               ^^^^ str
+                   ^ punct
+|     ```ts
+  ^^^^^^^ kwd
+         ^^ type
+|     const greeting: string = "Hello, MDX!";
+      ^^^^^ kwd
+            ^^^^^^^^ var
+                    ^ punct
+                      ^^^^^^ type
+                             ^ oper
+                               ^^^^^^^^^^^^^ str
+                                            ^ punct
+|     console.log(greeting);
+      ^^^^^^^ var
+             ^ punct
+              ^^^ func
+                 ^ punct
+                  ^^^^^^^^ var
+                          ^^ punct
+|     ```
+  ^^^^^^^ kwd
+|   </Tab>
+    ^^ punct
+      ^^^ type
+         ^ punct
+|   <Tab value="rs">
+    ^ punct
+     ^^^ type
+         ^^^^^ prop
+              ^ oper
+               ^^^^ str
+                   ^ punct
+|     ```rust
+  ^^^^^^^ kwd
+         ^^^^ type
+|     fn main() {
+      ^^ kwd
+         ^^^^ func
+             ^^ punct
+                ^ punct
+|         println!("Hello, MDX!");
+          ^^^^^^^^ func
+                  ^ punct
+                   ^^^^^^^^^^^^^ str
+                                ^^ punct
+|     }
+      ^ punct
+|     ```
+  ^^^^^^^ kwd
+|   </Tab>
+    ^^ punct
+      ^^^ type
+         ^ punct
+| </Tabs>
+  ^^ punct
+    ^^^^ type
+        ^ punct
+|
+| <>
+  ^^ punct
+|   > Blockquotes and fragments work seamlessly.
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| </>
+  ^^^ punct
+|
+| ---
+  ^^^ cmnt
+|
+| | Feature | Status |
+  ^ punct
+            ^ punct
+                     ^ punct
+| | --- | --- |
+  ^ punct
+        ^ punct
+              ^ punct
+| | JSX | Ready |
+  ^ punct
+        ^ punct
+                ^ punct
+|
+| [ref]: https://mdxjs.com
+  ^^^^^ func
+       ^ punct
+         ^^^^^^^^^^^^^^^^^ str

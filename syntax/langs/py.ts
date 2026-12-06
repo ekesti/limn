@@ -24,9 +24,10 @@ const pyStmtKwds = p.choice(
 
 export default codeLang({
   name: "py",
-  aliases: ["python", "python3", "py3"],
+  aliases: ["python", "python3", "py3", "starlark", "bzl", "bazel"],
   group: "scripting",
-  extensions: ["py"],
+  filenames: ["build", "build.bazel", "workspace", "workspace.bazel"],
+  extensions: ["py", "bzl", "bazel"],
   afterDot: "noSpace",
   rules: (g, ctx) => {
     const pyTypeAliasTail = g

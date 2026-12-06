@@ -1,0 +1,175 @@
+| // KDL v2 & v1 configuration sample
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| /* Top-level block comment
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|    /* nested block comment */
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|    still inside comment */
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|
+| (config)service "api-gateway" version="2.1.0" enabled=#true {
+  ^ punct
+   ^^^^^^ type
+         ^ punct
+          ^^^^^^^ kwd
+                  ^^^^^^^^^^^^^ str
+                                ^^^^^^^ prop
+                                       ^ oper
+                                        ^^^^^^^ str
+                                                ^^^^^^^ prop
+                                                       ^ oper
+                                                        ^^^^^ const
+                                                              ^ punct
+|     listen host="0.0.0.0" port=(u16)8443 \ // line continuation with comment
+      ^^^^^^ kwd
+             ^^^^ prop
+                 ^ oper
+                  ^^^^^^^^^ str
+                            ^^^^ prop
+                                ^ oper
+                                 ^ punct
+                                  ^^^ type
+                                     ^ punct
+                                      ^^^^ num
+                                           ^ esc
+                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|         backlog=1_024 tls=#true
+          ^^^^^^^ prop
+                 ^ oper
+                  ^^^^^ num
+                        ^^^ prop
+                           ^ oper
+                            ^^^^^ const
+|
+|     limits {
+      ^^^^^^ kwd
+             ^ punct
+|         max-hex 0xdead_beef
+          ^^^^^^^ kwd
+                  ^^^^^^^^^^^ num
+|         permissions 0o755
+          ^^^^^^^^^^^ kwd
+                      ^^^^^ num
+|         mask 0b1010_0101
+          ^^^^ kwd
+               ^^^^^^^^^^^ num
+|         ratio -3.14159e+02
+          ^^^^^ kwd
+                ^^^^^^^^^^^^ num
+|         thresholds #inf #-inf #nan #null #false
+          ^^^^^^^^^^ kwd
+                     ^^^^ num
+                          ^^^^^ num
+                                ^^^^ num
+                                     ^^^^^ const
+                                           ^^^^^^ const
+|         legacy-v1 true false null
+          ^^^^^^^^^ kwd
+                    ^^^^ const
+                         ^^^^^ const
+                               ^^^^ const
+|     }
+      ^ punct
+|
+|     paths bare-value "quoted\nwith\t\u{1F680}" \
+      ^^^^^ kwd
+            ^^^^^^^^^^ str
+                       ^^^^^^^ str
+                              ^^ esc
+                                ^^^^ str
+                                    ^^^^^^^^^^^ esc
+                                               ^ str
+                                                 ^ esc
+|         #"raw "string" with \n escapes"# \
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                           ^ esc
+|         ##"nested #"raw"# string"## \
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                      ^ esc
+|         r#"v1 raw string"#
+          ^^^^^^^^^^^^^^^^^^ str
+|
+|     banner """
+      ^^^^^^ kwd
+             ^^^~ str
+|         Welcome to KDL v2
+  ^^^^^^^^^^^^^^^^^^^^^^^^^~ str
+|         Line two with \u{2713}
+  ^^^^^^^^^^^^^^^^^^^^^^ str
+                        ^^^^^^^^ esc
+                                ~ str
+|         """
+  ^^^^^^^^^^^ str
+|
+|     raw-template #"""
+      ^^^^^^^^^^^^ kwd
+                   ^^^^~ str
+|         verbatim "quotes" and \slashes
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ str
+|         """#
+  ^^^^^^^^^^^^ str
+|
+|     headers "content-type"="application/json" x-env=prod /-x-debug=#true {
+      ^^^^^^^ kwd
+              ^^^^^^^^^^^^^^ prop
+                            ^ oper
+                             ^^^^^^^^^^^^^^^^^^ str
+                                                ^^^^^ prop
+                                                     ^ oper
+                                                      ^^^^ str
+                                                           ^^^^^^^^^^^^^^^ cmnt
+                                                                           ^ punct
+|         /-disabled-child "ignored" {
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|             nested "also ignored"
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|         }
+  ^^^^^^^^^ cmnt
+|         active-child (date)"2026-04-12" /- "skipped arg" ok
+          ^^^^^^^^^^^^ kwd
+                       ^ punct
+                        ^^^^ type
+                            ^ punct
+                             ^^^^^^^^^^^^ str
+                                          ^^^^^^^^^^^^^^^^ cmnt
+                                                           ^^ str
+|     }
+      ^ punct
+|
+|     node-a 1 2; node-b key=val
+      ^^^^^^ kwd
+             ^ num
+               ^ num
+                ^ punct
+                  ^^^^^^ kwd
+                         ^^^ prop
+                            ^ oper
+                             ^^^ str
+| }
+  ^ punct
+|
+| /- deprecated-service "old" {
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|     port 8080
+  ^^^^^^^^^^^^^~ cmnt
+| }
+  ^ cmnt
+|
+| /-
+  ^^ cmnt
+| multiline-slashdash {
+  ^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|     child 1
+  ^^^^^^^^^^^~ cmnt
+| }
+  ^ cmnt
+|
+| spaced-props key = 1 /- "quoted-key"="dropped" active=#true
+  ^^^^^^^^^^^^ kwd
+               ^^^ prop
+                   ^ oper
+                     ^ num
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+                                                 ^^^^^^ prop
+                                                       ^ oper
+                                                        ^^^^^ const

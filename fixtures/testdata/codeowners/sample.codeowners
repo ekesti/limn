@@ -1,0 +1,35 @@
+# Global repository ownership rules
+* @global-owner1 @global-owner2
+
+# Language and path globs
+*.js @js-owner
+*.go docs@example.com
+*.ts @org/frontend-team # TypeScript sources
+build/logs/ @doctocat
+docs/* docs@example.com
+apps/** @org/app-team
+src/lib/?.rs @rust-team
+
+# Character classes (not section headers) and escaped spaces
+[a-z]*.md @docs-team
+[!0-9]*.txt @text-team
+docs/getting\ started.md @org/docs-team
+path/with\#hash.txt @octocat
+
+# Negated and unassigned paths
+!docs/generated/**
+vendor/**
+
+# GitLab section headers with optional approval counts and default owners
+[Documentation]
+README.md @org/docs-team
+
+[Backend][2] @org/backend-leads backend@example.com
+/services/api/** @org/api-team
+
+^[Optional QA][1] @qa-team qa.bot+ci@sub.example.co.uk
+tests/e2e/** @qa-team
+
+^[Frontend / UI] @org/web/ui-team
+web/components/** @jane.doe
+/deploy/** @@maintainer @@developer

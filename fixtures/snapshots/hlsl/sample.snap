@@ -1,0 +1,486 @@
+| #include "common.hlsli"
+  ^^^^^^^^ kwd
+           ^^^^^^^^^^^^^^ str
+| #define MAX_LIGHTS 4
+  ^^^^^^^ kwd
+          ^^^^^^^^^^ var
+                     ^ num
+| #pragma warning(disable: 3571)
+  ^^^^^^^ kwd
+          ^^^^^^^ func
+                 ^ punct
+                  ^^^^^^^ var
+                         ^ punct
+                           ^^^^ num
+                               ^ punct
+|
+| /* Multi-line PBR compute & pixel shader sample */
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| cbuffer FrameData : register(b0, space1) {
+  ^^^^^^^ kwd
+          ^^^^^^^^^ type
+                    ^ punct
+                      ^^^^^^^^ kwd
+                              ^ punct
+                               ^^ var
+                                 ^ punct
+                                   ^^^^^^ var
+                                         ^ punct
+                                           ^ punct
+|     row_major float4x4 g_ViewProj : packoffset(c0);
+      ^^^^^^^^^ kwd
+                ^^^^^^^^ type
+                         ^^^^^^^^^^ var
+                                    ^ punct
+                                      ^^^^^^^^^^ kwd
+                                                ^ punct
+                                                 ^^ var
+                                                   ^^ punct
+|     float3 g_CameraPos : packoffset(c4);
+      ^^^^^^ type
+             ^^^^^^^^^^^ var
+                         ^ punct
+                           ^^^^^^^^^^ kwd
+                                     ^ punct
+                                      ^^ var
+                                        ^^ punct
+|     float g_Time : packoffset(c4.w);
+      ^^^^^ type
+            ^^^^^^ var
+                   ^ punct
+                     ^^^^^^^^^^ kwd
+                               ^ punct
+                                ^^ var
+                                  ^ punct
+                                   ^ prop
+                                    ^^ punct
+| };
+  ^^ punct
+|
+| struct Particle {
+  ^^^^^^ kwd
+         ^^^^^^^^ type
+                  ^ punct
+|     float4 position : SV_Position;
+      ^^^^^^ type
+             ^^^^^^^^ var
+                      ^ punct
+                        ^^^^^^^^^^^ const
+                                   ^ punct
+|     nointerpolation uint id : TEXCOORD0;
+      ^^^^^^^^^^^^^^^ kwd
+                      ^^^^ type
+                           ^^ var
+                              ^ punct
+                                ^^^^^^^^^ const
+                                         ^ punct
+|     centroid float2 uv : TEXCOORD1;
+      ^^^^^^^^ kwd
+               ^^^^^^ type
+                      ^^ var
+                         ^ punct
+                           ^^^^^^^^^ const
+                                    ^ punct
+|     snorm float4 tint : COLOR0;
+      ^^^^^ kwd
+            ^^^^^^ type
+                   ^^^^ var
+                        ^ punct
+                          ^^^^^^ const
+                                ^ punct
+| };
+  ^^ punct
+|
+| ConstantBuffer<FrameData> g_Frame : register(b1, space0);
+  ^^^^^^^^^^^^^^ type
+                ^ oper
+                 ^^^^^^^^^ type
+                          ^ oper
+                            ^^^^^^^ var
+                                    ^ punct
+                                      ^^^^^^^^ kwd
+                                              ^ punct
+                                               ^^ var
+                                                 ^ punct
+                                                   ^^^^^^ var
+                                                         ^^ punct
+| StructuredBuffer<Particle> g_Input : register(t0);
+  ^^^^^^^^^^^^^^^^ type
+                  ^ oper
+                   ^^^^^^^^ type
+                           ^ oper
+                             ^^^^^^^ var
+                                     ^ punct
+                                       ^^^^^^^^ kwd
+                                               ^ punct
+                                                ^^ var
+                                                  ^^ punct
+| RWStructuredBuffer<Particle> g_Output : register(u0);
+  ^^^^^^^^^^^^^^^^^^ type
+                    ^ oper
+                     ^^^^^^^^ type
+                             ^ oper
+                               ^^^^^^^^ var
+                                        ^ punct
+                                          ^^^^^^^^ kwd
+                                                  ^ punct
+                                                   ^^ var
+                                                     ^^ punct
+| Texture2D<float4> g_Albedo : register(t1);
+  ^^^^^^^^^ type
+           ^ oper
+            ^^^^^^ type
+                  ^ oper
+                    ^^^^^^^^ var
+                             ^ punct
+                               ^^^^^^^^ kwd
+                                       ^ punct
+                                        ^^ var
+                                          ^^ punct
+| RWTexture2D<unorm float4> g_Target : register(u1);
+  ^^^^^^^^^^^ type
+             ^ oper
+              ^^^^^ kwd
+                    ^^^^^^ type
+                          ^ oper
+                            ^^^^^^^^ var
+                                     ^ punct
+                                       ^^^^^^^^ kwd
+                                               ^ punct
+                                                ^^ var
+                                                  ^^ punct
+| SamplerState g_LinearSampler : register(s0);
+  ^^^^^^^^^^^^ type
+               ^^^^^^^^^^^^^^^ var
+                               ^ punct
+                                 ^^^^^^^^ kwd
+                                         ^ punct
+                                          ^^ var
+                                            ^^ punct
+| ByteAddressBuffer g_Meta : register(t2);
+  ^^^^^^^^^^^^^^^^^ type
+                    ^^^^^^ var
+                           ^ punct
+                             ^^^^^^^^ kwd
+                                     ^ punct
+                                      ^^ var
+                                        ^^ punct
+|
+| groupshared min16float4 s_TileColor[64];
+  ^^^^^^^^^^^ kwd
+              ^^^^^^^^^^^ type
+                          ^^^^^^^^^^^ var
+                                     ^ punct
+                                      ^^ num
+                                        ^^ punct
+|
+| [numthreads(8, 8, 1)]
+  ^ punct
+   ^^^^^^^^^^ var
+             ^ punct
+              ^ num
+               ^ punct
+                 ^ num
+                  ^ punct
+                    ^ num
+                     ^^ punct
+| void CSMain(uint3 tid : SV_DispatchThreadID, uint gidx : SV_GroupIndex) {
+  ^^^^ type
+       ^^^^^^ func
+             ^ punct
+              ^^^^^ type
+                    ^^^ var
+                        ^ punct
+                          ^^^^^^^^^^^^^^^^^^^ const
+                                             ^ punct
+                                               ^^^^ type
+                                                    ^^^^ var
+                                                         ^ punct
+                                                           ^^^^^^^^^^^^^ const
+                                                                        ^ punct
+                                                                          ^ punct
+|     Particle p = g_Input[tid.x];
+      ^^^^^^^^ var
+               ^ var
+                 ^ oper
+                   ^^^^^^^ var
+                          ^ punct
+                           ^^^ var
+                              ^ punct
+                               ^ prop
+                                ^^ punct
+|     float3 dir = normalize(p.position.xyz - g_CameraPos);
+      ^^^^^^ type
+             ^^^ var
+                 ^ oper
+                   ^^^^^^^^^ func
+                            ^ punct
+                             ^ var
+                              ^ punct
+                               ^^^^^^^^ prop
+                                       ^ punct
+                                        ^^^ prop
+                                            ^ oper
+                                              ^^^^^^^^^^^ var
+                                                         ^^ punct
+|     float ndotl = saturate(dot(dir, float3(0.0f, 1.0f, 0.0f)));
+      ^^^^^ type
+            ^^^^^ var
+                  ^ oper
+                    ^^^^^^^^ func
+                            ^ punct
+                             ^^^ func
+                                ^ punct
+                                 ^^^ var
+                                    ^ punct
+                                      ^^^^^^ type
+                                            ^ punct
+                                             ^^^^ num
+                                                 ^ punct
+                                                   ^^^^ num
+                                                       ^ punct
+                                                         ^^^^ num
+                                                             ^^^^ punct
+|     half weight = clamp(half(ndotl), 0.0h, 1.0h);
+      ^^^^ type
+           ^^^^^^ var
+                  ^ oper
+                    ^^^^^ func
+                         ^ punct
+                          ^^^^ type
+                              ^ punct
+                               ^^^^^ var
+                                    ^^ punct
+                                       ^^^^ num
+                                           ^ punct
+                                             ^^^^ num
+                                                 ^^ punct
+|
+|     s_TileColor[gidx] = min16float4(lerp(p.tint.rgb, float3(1.0f, 0.5f, 0.25f), weight), 1.0h);
+      ^^^^^^^^^^^ var
+                 ^ punct
+                  ^^^^ var
+                      ^ punct
+                        ^ oper
+                          ^^^^^^^^^^^ type
+                                     ^ punct
+                                      ^^^^ func
+                                          ^ punct
+                                           ^ var
+                                            ^ punct
+                                             ^^^^ prop
+                                                 ^ punct
+                                                  ^^^ prop
+                                                     ^ punct
+                                                       ^^^^^^ type
+                                                             ^ punct
+                                                              ^^^^ num
+                                                                  ^ punct
+                                                                    ^^^^ num
+                                                                        ^ punct
+                                                                          ^^^^^ num
+                                                                               ^^ punct
+                                                                                  ^^^^^^ var
+                                                                                        ^^ punct
+                                                                                           ^^^^ num
+                                                                                               ^^ punct
+|     AllMemoryBarrierWithGroupSync();
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ func
+                                   ^^^ punct
+|
+|     [unroll]
+      ^ punct
+       ^^^^^^ var
+             ^ punct
+|     for (uint i = 0u; i < MAX_LIGHTS; ++i) {
+      ^^^ kwd
+          ^ punct
+           ^^^^ type
+                ^ var
+                  ^ oper
+                    ^^ num
+                      ^ punct
+                        ^ var
+                          ^ oper
+                            ^^^^^^^^^^ var
+                                      ^ punct
+                                        ^^ oper
+                                          ^ var
+                                           ^ punct
+                                             ^ punct
+|         p.position = mul(g_ViewProj, p.position);
+          ^ var
+           ^ punct
+            ^^^^^^^^ prop
+                     ^ oper
+                       ^^^ func
+                          ^ punct
+                           ^^^^^^^^^^ var
+                                     ^ punct
+                                       ^ var
+                                        ^ punct
+                                         ^^^^^^^^ prop
+                                                 ^^ punct
+|     }
+      ^ punct
+|
+|     uint prev = 0u;
+      ^^^^ type
+           ^^^^ var
+                ^ oper
+                  ^^ num
+                    ^ punct
+|     InterlockedAdd(g_Output[tid.x].id, 1u, prev);
+      ^^^^^^^^^^^^^^ func
+                    ^ punct
+                     ^^^^^^^^ var
+                             ^ punct
+                              ^^^ var
+                                 ^ punct
+                                  ^ prop
+                                   ^^ punct
+                                     ^^ prop
+                                       ^ punct
+                                         ^^ num
+                                           ^ punct
+                                             ^^^^ var
+                                                 ^^ punct
+|
+|     [branch]
+      ^ punct
+       ^^^^^^ var
+             ^ punct
+|     if (prev > 0u) {
+      ^^ kwd
+         ^ punct
+          ^^^^ var
+               ^ oper
+                 ^^ num
+                   ^ punct
+                     ^ punct
+|         g_Target[tid.xy] = g_Albedo.SampleLevel(g_LinearSampler, p.uv, 0.0f);
+          ^^^^^^^^ var
+                  ^ punct
+                   ^^^ var
+                      ^ punct
+                       ^^ prop
+                         ^ punct
+                           ^ oper
+                             ^^^^^^^^ var
+                                     ^ punct
+                                      ^^^^^^^^^^^ func
+                                                 ^ punct
+                                                  ^^^^^^^^^^^^^^^ var
+                                                                 ^ punct
+                                                                   ^ var
+                                                                    ^ punct
+                                                                     ^^ prop
+                                                                       ^ punct
+                                                                         ^^^^ num
+                                                                             ^^ punct
+|     }
+      ^ punct
+| }
+  ^ punct
+|
+| [earlydepthstencil]
+  ^ punct
+   ^^^^^^^^^^^^^^^^^ var
+                    ^ punct
+| float4 PSMain(in Particle input, out float depth : SV_Depth) : SV_Target0 {
+  ^^^^^^ type
+         ^^^^^^ func
+               ^ punct
+                ^^ kwd
+                   ^^^^^^^^ var
+                            ^^^^^ var
+                                 ^ punct
+                                   ^^^ kwd
+                                       ^^^^^ type
+                                             ^^^^^ var
+                                                   ^ punct
+                                                     ^^^^^^^^ const
+                                                             ^ punct
+                                                               ^ punct
+                                                                 ^^^^^^^^^^ const
+                                                                            ^ punct
+|     const float4 RIGHT = float4(1.0f, 1.0f, 1.0f, 1.0f);
+      ^^^^^ kwd
+            ^^^^^^ type
+                   ^^^^^ var
+                         ^ oper
+                           ^^^^^^ type
+                                 ^ punct
+                                  ^^^^ num
+                                      ^ punct
+                                        ^^^^ num
+                                            ^ punct
+                                              ^^^^ num
+                                                  ^ punct
+                                                    ^^^^ num
+                                                        ^^ punct
+|     float4 base = tex2D(g_LinearSampler, input.uv);
+      ^^^^^^ type
+             ^^^^ var
+                  ^ oper
+                    ^^^^^ func
+                         ^ punct
+                          ^^^^^^^^^^^^^^^ var
+                                         ^ punct
+                                           ^^^^^ var
+                                                ^ punct
+                                                 ^^ prop
+                                                   ^^ punct
+|     float3 up = cross(float3(1.0f, 0.0f, 0.0f), float3(0.0f, 0.0f, 1.0f));
+      ^^^^^^ type
+             ^^ var
+                ^ oper
+                  ^^^^^ func
+                       ^ punct
+                        ^^^^^^ type
+                              ^ punct
+                               ^^^^ num
+                                   ^ punct
+                                     ^^^^ num
+                                         ^ punct
+                                           ^^^^ num
+                                               ^^ punct
+                                                  ^^^^^^ type
+                                                        ^ punct
+                                                         ^^^^ num
+                                                             ^ punct
+                                                               ^^^^ num
+                                                                   ^ punct
+                                                                     ^^^^ num
+                                                                         ^^^ punct
+|     depth = input.position.z;
+      ^^^^^ var
+            ^ oper
+              ^^^^^ var
+                   ^ punct
+                    ^^^^^^^^ prop
+                            ^ punct
+                             ^ prop
+                              ^ punct
+|     return (depth > 0.0f) ? (base * float4(up, 1.0f)) : RIGHT;
+      ^^^^^^ kwd
+             ^ punct
+              ^^^^^ var
+                    ^ oper
+                      ^^^^ num
+                          ^ punct
+                            ^ oper
+                              ^ punct
+                               ^^^^ var
+                                    ^ oper
+                                      ^^^^^^ type
+                                            ^ punct
+                                             ^^ var
+                                               ^ punct
+                                                 ^^^^ num
+                                                     ^^ punct
+                                                        ^ punct
+                                                          ^^^^^ var
+                                                               ^ punct
+| }
+  ^ punct

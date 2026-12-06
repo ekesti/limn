@@ -1,0 +1,414 @@
+| ; ModuleID = 'demo.c'
+  ^^^^^^^^^^^^^^^^^^^^^ cmnt
+| /* Block comment in LLVM IR
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|    spanning multiple lines */
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| source_filename = "demo.c"
+  ^^^^^^^^^^^^^^^ kwd
+                  ^ oper
+                    ^^^^^^^^ str
+| target datalayout = "e-m:e-p270:32:32-p271:32:32-i64:64-f80:128-n8:16:32:64-S128"
+  ^^^^^^ kwd
+         ^^^^^^^^^^ kwd
+                    ^ oper
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+| target triple = "x86_64-unknown-linux-gnu"
+  ^^^^^^ kwd
+         ^^^^^^ kwd
+                ^ oper
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+|
+| %struct.Node = type { i32, ptr, double }
+  ^^^^^^^^^^^^ var
+               ^ oper
+                 ^^^^ kwd
+                      ^ punct
+                        ^^^ type
+                           ^ punct
+                             ^^^ type
+                                ^ punct
+                                  ^^^^^^ type
+                                         ^ punct
+| %opaque.Handle = type opaque
+  ^^^^^^^^^^^^^^ var
+                 ^ oper
+                   ^^^^ kwd
+                        ^^^^^^ kwd
+|
+| @.str = private unnamed_addr constant [13 x i8] c"sum = %d\0A\00", align 1
+  ^^^^^ var
+        ^ oper
+          ^^^^^^^ kwd
+                  ^^^^^^^^^^^^ kwd
+                               ^^^^^^^^ kwd
+                                        ^ punct
+                                         ^^ num
+                                            ^ oper
+                                              ^^ type
+                                                ^ punct
+                                                  ^^^^^^^^^^ str
+                                                            ^^^^^^ esc
+                                                                  ^ str
+                                                                   ^ punct
+                                                                     ^^^^^ kwd
+                                                                           ^ num
+| @.multi = private constant [7 x i8] c"ab
+  ^^^^^^^ var
+          ^ oper
+            ^^^^^^^ kwd
+                    ^^^^^^^^ kwd
+                             ^ punct
+                              ^ num
+                                ^ oper
+                                  ^^ type
+                                    ^ punct
+                                      ^^^^~ str
+| cd\00" ; trailing comment after multiline string
+  ^^ str
+    ^^^ esc
+       ^ str
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| @g_counter = dso_local global i64 0, align 8
+  ^^^^^^^^^^ var
+             ^ oper
+               ^^^^^^^^^ kwd
+                         ^^^^^^ kwd
+                                ^^^ type
+                                    ^ num
+                                     ^ punct
+                                       ^^^^^ kwd
+                                             ^ num
+|
+| declare i32 @printf(ptr noundef, ...) #1
+  ^^^^^^^ kwd
+          ^^^ type
+              ^^^^^^^ func
+                     ^ punct
+                      ^^^ type
+                          ^^^^^^^ kwd
+                                 ^ punct
+                                   ^^^^ punct
+                                        ^^ const
+| declare void @llvm.memcpy.p0.p0.i64(ptr noalias nocapture writeonly, ptr noalias nocapture readonly, i64, i1 immarg) #2
+  ^^^^^^^ kwd
+          ^^^^ type
+               ^^^^^^^^^^^^^^^^^^^^^^ func
+                                     ^ punct
+                                      ^^^ type
+                                          ^^^^^^^ kwd
+                                                  ^^^^^^^^^ kwd
+                                                            ^^^^^^^^^ kwd
+                                                                     ^ punct
+                                                                       ^^^ type
+                                                                           ^^^^^^^ kwd
+                                                                                   ^^^^^^^^^ kwd
+                                                                                             ^^^^^^^^ kwd
+                                                                                                     ^ punct
+                                                                                                       ^^^ type
+                                                                                                          ^ punct
+                                                                                                            ^^ type
+                                                                                                               ^^^^^^ kwd
+                                                                                                                     ^ punct
+                                                                                                                       ^^ const
+|
+| define dso_local i32 @sum_array(ptr noundef readonly %arr, i32 noundef %n) local_unnamed_addr #0 !dbg !4 {
+  ^^^^^^ kwd
+         ^^^^^^^^^ kwd
+                   ^^^ type
+                       ^^^^^^^^^^ func
+                                 ^ punct
+                                  ^^^ type
+                                      ^^^^^^^ kwd
+                                              ^^^^^^^^ kwd
+                                                       ^^^^ var
+                                                           ^ punct
+                                                             ^^^ type
+                                                                 ^^^^^^^ kwd
+                                                                         ^^ var
+                                                                           ^ punct
+                                                                             ^^^^^^^^^^^^^^^^^^ kwd
+                                                                                                ^^ const
+                                                                                                   ^^^^ prop
+                                                                                                        ^^ prop
+                                                                                                           ^ punct
+| entry:
+  ^^^^^^ section
+|   %cmp0 = icmp sgt i32 %n, 0
+    ^^^^^ var
+          ^ oper
+            ^^^^ kwd
+                 ^^^ kwd
+                     ^^^ type
+                         ^^ var
+                           ^ punct
+                             ^ num
+|   br i1 %cmp0, label %loop.header, label %exit
+    ^^ kwd
+       ^^ type
+          ^^^^^ var
+               ^ punct
+                 ^^^^^ type
+                       ^^^^^^^^^^^^ var
+                                   ^ punct
+                                     ^^^^^ type
+                                           ^^^^^ var
+|
+| loop.header:                                      ; preds = %entry, %loop.body
+  ^^^^^^^^^^^^ section
+                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|   %i = phi i32 [ 0, %entry ], [ %next, %loop.body ]
+    ^^ var
+       ^ oper
+         ^^^ kwd
+             ^^^ type
+                 ^ punct
+                   ^ num
+                    ^ punct
+                      ^^^^^^ var
+                             ^^ punct
+                                ^ punct
+                                  ^^^^^ var
+                                       ^ punct
+                                         ^^^^^^^^^^ var
+                                                    ^ punct
+|   %acc = phi i32 [ 0, %entry ], [ %acc.next, %loop.body ]
+    ^^^^ var
+         ^ oper
+           ^^^ kwd
+               ^^^ type
+                   ^ punct
+                     ^ num
+                      ^ punct
+                        ^^^^^^ var
+                               ^^ punct
+                                  ^ punct
+                                    ^^^^^^^^^ var
+                                             ^ punct
+                                               ^^^^^^^^^^ var
+                                                          ^ punct
+|   %idx = sext i32 %i to i64
+    ^^^^ var
+         ^ oper
+           ^^^^ kwd
+                ^^^ type
+                    ^^ var
+                       ^^ kwd
+                          ^^^ type
+|   %elem.ptr = getelementptr inbounds i32, ptr %arr, i64 %idx
+    ^^^^^^^^^ var
+              ^ oper
+                ^^^^^^^^^^^^^ kwd
+                              ^^^^^^^^ kwd
+                                       ^^^ type
+                                          ^ punct
+                                            ^^^ type
+                                                ^^^^ var
+                                                    ^ punct
+                                                      ^^^ type
+                                                          ^^^^ var
+|   %val = load i32, ptr %elem.ptr, align 4
+    ^^^^ var
+         ^ oper
+           ^^^^ kwd
+                ^^^ type
+                   ^ punct
+                     ^^^ type
+                         ^^^^^^^^^ var
+                                  ^ punct
+                                    ^^^^^ kwd
+                                          ^ num
+|   %acc.next = add nsw i32 %acc, %val
+    ^^^^^^^^^ var
+              ^ oper
+                ^^^ kwd
+                    ^^^ kwd
+                        ^^^ type
+                            ^^^^ var
+                                ^ punct
+                                  ^^^^ var
+|   %next = add nuw nsw i32 %i, 1
+    ^^^^^ var
+          ^ oper
+            ^^^ kwd
+                ^^^ kwd
+                    ^^^ kwd
+                        ^^^ type
+                            ^^ var
+                              ^ punct
+                                ^ num
+|   %done = icmp eq i32 %next, %n
+    ^^^^^ var
+          ^ oper
+            ^^^^ kwd
+                 ^^ kwd
+                    ^^^ type
+                        ^^^^^ var
+                             ^ punct
+                               ^^ var
+|   br i1 %done, label %exit, label %loop.header
+    ^^ kwd
+       ^^ type
+          ^^^^^ var
+               ^ punct
+                 ^^^^^ type
+                       ^^^^^ var
+                            ^ punct
+                              ^^^^^ type
+                                    ^^^^^^^^^^^^ var
+|
+| exit:                                             ; preds = %loop.header, %entry
+  ^^^^^ section
+                                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|   %res = phi i32 [ 0, %entry ], [ %acc.next, %loop.header ]
+    ^^^^ var
+         ^ oper
+           ^^^ kwd
+               ^^^ type
+                   ^ punct
+                     ^ num
+                      ^ punct
+                        ^^^^^^ var
+                               ^^ punct
+                                  ^ punct
+                                    ^^^^^^^^^ var
+                                             ^ punct
+                                               ^^^^^^^^^^^^ var
+                                                            ^ punct
+|   %fp = fadd fast double 0x3FF0000000000000, 1.5e+01
+    ^^^ var
+        ^ oper
+          ^^^^ kwd
+               ^^^^ kwd
+                    ^^^^^^ type
+                           ^^^^^^^^^^^^^^^^^^ num
+                                             ^ punct
+                                               ^^^^^^^ num
+|   %old = atomicrmw add ptr @g_counter, i64 1 seq_cst, align 8
+    ^^^^ var
+         ^ oper
+           ^^^^^^^^^ kwd
+                     ^^^ kwd
+                         ^^^ type
+                             ^^^^^^^^^^ var
+                                       ^ punct
+                                         ^^^ type
+                                             ^ num
+                                               ^^^^^^^ kwd
+                                                      ^ punct
+                                                        ^^^^^ kwd
+                                                              ^ num
+|   %printed = tail call i32 (ptr, ...) @printf(ptr noundef @.str, i32 noundef %res)
+    ^^^^^^^^ var
+             ^ oper
+               ^^^^ kwd
+                    ^^^^ kwd
+                         ^^^ type
+                             ^ punct
+                              ^^^ type
+                                 ^ punct
+                                   ^^^^ punct
+                                        ^^^^^^^ func
+                                               ^ punct
+                                                ^^^ type
+                                                    ^^^^^^^ kwd
+                                                            ^^^^^ var
+                                                                 ^ punct
+                                                                   ^^^ type
+                                                                       ^^^^^^^ kwd
+                                                                               ^^^^ var
+                                                                                   ^ punct
+|   ret i32 %res
+    ^^^ kwd
+        ^^^ type
+            ^^^^ var
+| }
+  ^ punct
+|
+| attributes #0 = { nounwind readonly willreturn "target-cpu"="x86-64" }
+  ^^^^^^^^^^ kwd
+             ^^ const
+                ^ oper
+                  ^ punct
+                    ^^^^^^^^ kwd
+                             ^^^^^^^^ kwd
+                                      ^^^^^^^^^^ kwd
+                                                 ^^^^^^^^^^^^ str
+                                                             ^ oper
+                                                              ^^^^^^^^ str
+                                                                       ^ punct
+| attributes #1 = { nounwind }
+  ^^^^^^^^^^ kwd
+             ^^ const
+                ^ oper
+                  ^ punct
+                    ^^^^^^^^ kwd
+                             ^ punct
+| attributes #2 = { nocallback nofree nounwind willreturn }
+  ^^^^^^^^^^ kwd
+             ^^ const
+                ^ oper
+                  ^ punct
+                    ^^^^^^^^^^ kwd
+                               ^^^^^^ kwd
+                                      ^^^^^^^^ kwd
+                                               ^^^^^^^^^^ kwd
+                                                          ^ punct
+|
+| !llvm.module.flags = !{!0, !1}
+  ^^^^^^^^^^^^^^^^^^ prop
+                     ^ oper
+                       ^^ punct
+                         ^^ prop
+                           ^ punct
+                             ^^ prop
+                               ^ punct
+| !0 = !{i32 7, !"Dwarf Version", !"x\00", i32 5}
+  ^^ prop
+     ^ oper
+       ^^ punct
+         ^^^ type
+             ^ num
+              ^ punct
+                ^ prop
+                 ^^^^^^^^^^^^^^^ str
+                                ^ punct
+                                  ^ prop
+                                   ^^ str
+                                     ^^^ esc
+                                        ^ str
+                                         ^ punct
+                                           ^^^ type
+                                               ^ num
+                                                ^ punct
+| !1 = !DIFile(filename: "demo.c", directory: "/src")
+  ^^ prop
+     ^ oper
+       ^^^^^^^ prop
+              ^ punct
+               ^^^^^^^^ prop
+                       ^ punct
+                         ^^^^^^^^ str
+                                 ^ punct
+                                   ^^^^^^^^^ prop
+                                            ^ punct
+                                              ^^^^^^ str
+                                                    ^ punct
+| !4 = distinct !DISubprogram(name: "sum_array", file: !1, line: 10)
+  ^^ prop
+     ^ oper
+       ^^^^^^^^ kwd
+                ^^^^^^^^^^^^^ prop
+                             ^ punct
+                              ^^^^ prop
+                                  ^ punct
+                                    ^^^^^^^^^^^ str
+                                               ^ punct
+                                                 ^^^^ prop
+                                                     ^ punct
+                                                       ^^ prop
+                                                         ^ punct
+                                                           ^^^^ prop
+                                                               ^ punct
+                                                                 ^^ num
+                                                                   ^ punct

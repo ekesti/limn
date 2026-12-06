@@ -2,9 +2,9 @@ import { codeLang, cs, esc, heredoc, interp, lit, p } from "../dsl/index.ts";
 
 export default codeLang({
   name: "hcl",
-  aliases: ["terraform", "tf"],
+  aliases: ["terraform", "tf", "tfvars", "tofu"],
   group: "data",
-  extensions: ["hcl", "tf"],
+  extensions: ["hcl", "tf", "tfvars", "tofu"],
   rules: (g, ctx) => {
     const heredocStr = g.mode("heredocStr");
     heredocStr

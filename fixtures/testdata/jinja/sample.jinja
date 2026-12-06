@@ -1,0 +1,56 @@
+{# Jinja2 base layout with whitespace control -#}
+{% extends "layouts/base.html.j2" %}
+{% from "macros/ui.j2" import render_badge, alert as show_alert with context %}
+{% include "partials/banner.j2" ignore missing %}
+
+{% macro card(title, count=0) -%}
+  <section class="card" data-count="{{ count }}">
+    <h2>{{ title | trim | title }}</h2>
+    {{ caller() }}
+  </section>
+{%- endmacro %}
+
+{% block content scoped %}
+  {% set greeting = "Hello, \"World\"" %}
+  {% set total = (items | length) * 2 + 1 %}
+  {% set enabled = True and not False or None is defined %}
+
+  {#- Main list loop with recursive & filter blocks -#}
+  {% with theme = user.theme | default('light') %}
+  <ul class="list {{ theme }}" {% if disabled %}aria-disabled="true"{% endif %}>
+    {% for item in items recursive %}
+      {% if item.active and item.score >= 10 %}
+        <li data-idx="{{ loop.index }}">
+          {{- greeting ~ ": " ~ item.name | escape | replace("_", " ") -}}
+        </li>
+      {% elif item.fallback is defined and item.fallback is not none %}
+        <li>{{ item.fallback }}</li>
+      {% else %}
+        <li>{{ show_alert('Empty', level=1) }}</li>
+      {% endif %}
+      {% if item.children %}
+        <ul>{{ loop(item.children) }}</ul>
+      {% endif %}
+    {% else %}
+      <li>No items found.</li>
+    {% endfor %}
+  </ul>
+  {% endwith %}
+
+  {% call card("Summary", count=total) %}
+    {% filter upper %}
+      {% autoescape false %}
+        <p>{{ super() }} — {{ summary.text }}</p>
+      {% endautoescape %}
+    {% endfilter %}
+  {% endcall %}
+
+  {% do seen.append(user.id) %}
+
+  <a href={{ url }} class="link">{{ {"a": {"b": 1}} | tojson }}</a>
+
+  {% raw %}
+    Literal {{ not_evaluated }} and {% if ignored %}{% endif %}
+  {% endraw
+  %}
+{% endblock content %}

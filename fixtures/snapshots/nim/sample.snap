@@ -1,0 +1,421 @@
+| ## Module documentation comment
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| ##[
+  ^^^~ cmnt
+|   Nested doc block comment
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|   ##[ inner doc ]##
+  ^^^^^^^^^^^^^^^^^^^~ cmnt
+| ]##
+  ^^^ cmnt
+| import std/[strformat, tables]
+  ^^^^^^ kwd
+         ^^^ var
+            ^ oper
+             ^ punct
+              ^^^^^^^^^ var
+                       ^ punct
+                         ^^^^^^ var
+                               ^ punct
+|
+| #[ Regular nested
+  ^^^^^^^^^^^^^^^^^~ cmnt
+|    #[ inner block ]#
+  ^^^^^^^^^^^^^^^^^^^^~ cmnt
+|    comment ]#
+  ^^^^^^^^^^^^^ cmnt
+|
+| type
+  ^^^^ kwd
+|   Vec2* = object
+    ^^^^ var
+        ^ oper
+          ^ oper
+            ^^^^^^ kwd
+|     x*, y*: float64
+      ^ var
+       ^ oper
+        ^ punct
+          ^ var
+           ^ oper
+            ^ punct
+              ^^^^^^^ type
+|
+|   NodeRef = ref object
+    ^^^^^^^ var
+            ^ oper
+              ^^^ kwd
+                  ^^^^^^ kwd
+|     label: string
+      ^^^^^ var
+           ^ punct
+             ^^^^^^ type
+|     children: seq[NodeRef]
+      ^^^^^^^^ var
+              ^ punct
+                ^^^ type
+                   ^ punct
+                    ^^^^^^^ var
+                           ^ punct
+|
+|   Color = enum
+    ^^^^^ var
+          ^ oper
+            ^^^^ kwd
+|     colRed, colGreen, colBlue
+      ^^^^^^ var
+            ^ punct
+              ^^^^^^^^ var
+                      ^ punct
+                        ^^^^^^^ var
+|
+| proc `+`*(a, b: Vec2): Vec2 {.inline, noSideEffect.} =
+  ^^^^ kwd
+       ^^^ func
+          ^ oper
+           ^ punct
+            ^ var
+             ^ punct
+               ^ var
+                ^ punct
+                  ^^^^ type
+                      ^^ punct
+                         ^^^^ type
+                              ^^ punct
+                                ^^^^^^ var
+                                      ^ punct
+                                        ^^^^^^^^^^^^ var
+                                                    ^^ punct
+                                                       ^ oper
+|   ## Vector addition using backtick operator identifier
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|   Vec2(x: a.x + b.x, y: a.y + b.y)
+    ^^^^ func
+        ^ punct
+         ^ var
+          ^ punct
+            ^ var
+             ^ punct
+              ^ prop
+                ^ oper
+                  ^ var
+                   ^ punct
+                    ^ prop
+                     ^ punct
+                       ^ var
+                        ^ punct
+                          ^ var
+                           ^ punct
+                            ^ prop
+                              ^ oper
+                                ^ var
+                                 ^ punct
+                                  ^ prop
+                                   ^ punct
+|
+| func clampVal[T: Ordinal](val, lo, hi: T): T =
+  ^^^^ kwd
+       ^^^^^^^^ func
+               ^ punct
+                ^ type
+                 ^ punct
+                   ^^^^^^^ type
+                          ^^ punct
+                            ^^^ var
+                               ^ punct
+                                 ^^ var
+                                   ^ punct
+                                     ^^ var
+                                       ^ punct
+                                         ^ type
+                                          ^^ punct
+                                             ^ type
+                                               ^ oper
+|   if val < lo: lo
+    ^^ kwd
+       ^^^ var
+           ^ oper
+             ^^ var
+               ^ punct
+                 ^^ var
+|   elif val > hi: hi
+    ^^^^ kwd
+         ^^^ var
+             ^ oper
+               ^^ var
+                 ^ punct
+                   ^^ var
+|   else: val
+    ^^^^ kwd
+        ^ punct
+          ^^^ var
+|
+| iterator countDown(n: Natural): int =
+  ^^^^^^^^ kwd
+           ^^^^^^^^^ func
+                    ^ punct
+                     ^ var
+                      ^ punct
+                        ^^^^^^^ type
+                               ^^ punct
+                                  ^^^ type
+                                      ^ oper
+|   var i: int = n
+    ^^^ kwd
+        ^ var
+         ^ punct
+           ^^^ type
+               ^ oper
+                 ^ var
+|   while i > 0:
+    ^^^^^ kwd
+          ^ var
+            ^ oper
+              ^ num
+               ^ punct
+|     yield i
+      ^^^^^ kwd
+            ^ var
+|     dec i
+      ^^^ var
+          ^ var
+|
+| template withGuard(body: untyped) =
+  ^^^^^^^^ kwd
+           ^^^^^^^^^ func
+                    ^ punct
+                     ^^^^ var
+                         ^ punct
+                           ^^^^^^^ type
+                                  ^ punct
+                                    ^ oper
+|   defer:
+    ^^^^^ kwd
+         ^ punct
+|     echo "cleanup"
+      ^^^^ var
+           ^^^^^^^^^ str
+|   body
+    ^^^^ var
+|
+| proc main() =
+  ^^^^ kwd
+       ^^^^ func
+           ^^ punct
+              ^ oper
+|   let a = 0'u32
+    ^^^ kwd
+        ^ var
+          ^ oper
+            ^^^^^ num
+|   let b = 1.5'f64
+    ^^^ kwd
+        ^ var
+          ^ oper
+            ^^^^^^^ num
+|   let c = 0xff'i64
+    ^^^ kwd
+        ^ var
+          ^ oper
+            ^^^^^^^^ num
+|   let ch = '\n'
+    ^^^ kwd
+        ^^ var
+           ^ oper
+             ^ str
+              ^^ esc
+                ^ str
+|   let raw = r"C:\Users\demo""quoted"""
+    ^^^ kwd
+        ^^^ var
+            ^ oper
+              ^^^^^^^^^^^^^^^ str
+                             ^^ esc
+                               ^^^^^^ str
+                                     ^^ esc
+                                       ^ str
+|   let rawUpper = R"C:\" # trailing comment after uppercase raw
+    ^^^ kwd
+        ^^^^^^^^ var
+                 ^ oper
+                   ^^^^^^ str
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|   let cstr = cstring"C:\" # trailing comment after generalized raw
+    ^^^ kwd
+        ^^^^ var
+             ^ oper
+               ^^^^^^^ type
+                      ^^^^^ str
+                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|   let pat = re"\d+\s+"
+    ^^^ kwd
+        ^^^ var
+            ^ oper
+              ^^ func
+                ^^^^^^^^ str
+|   let query = sql"SELECT ""id"" FROM items"
+    ^^^ kwd
+        ^^^^^ var
+              ^ oper
+                ^^^ func
+                   ^^^^^^^^ str
+                           ^^ esc
+                             ^^ str
+                               ^^ esc
+                                 ^^^^^^^^^^^^ str
+|   let multi = """
+    ^^^ kwd
+        ^^^^^ var
+              ^ oper
+                ^^^~ str
+| Triple-quoted raw string
+  ^^^^^^^^^^^^^^^^^^^^^^^^~ str
+| with \n preserved literally
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^~ str
+| """
+  ^^^ str
+|   let trailingQuote = """ends with "quote""""
+    ^^^ kwd
+        ^^^^^^^^^^^^^ var
+                      ^ oper
+                        ^^^^^^^^^^^^^^^^^^^^^^^ str
+|   let msg = fmt"values: a={a}, b={b:.2f}, {{escaped}}"
+    ^^^ kwd
+        ^^^ var
+            ^ oper
+              ^^^^^^^^^^^^^^ str
+                            ^ kwd
+                             ^ var
+                              ^ kwd
+                               ^^^^ str
+                                   ^ kwd
+                                    ^ var
+                                     ^ punct
+                                      ^^^ esc
+                                         ^ kwd
+                                          ^^ str
+                                            ^^ esc
+                                              ^^^^^^^ str
+                                                     ^^ esc
+                                                       ^ str
+|   var `type` = "backtick ident"
+    ^^^ kwd
+        ^^^^^^ var
+               ^ oper
+                 ^^^^^^^^^^^^^^^^ str
+|   var tbl = initTable[string, int]()
+    ^^^ kwd
+        ^^^ var
+            ^ oper
+              ^^^^^^^^^ func
+                       ^ punct
+                        ^^^^^^ type
+                              ^ punct
+                                ^^^ type
+                                   ^^^ punct
+|   tbl[`type`] = clampVal[int](int(c), 0, 100)
+    ^^^ var
+       ^ punct
+        ^^^^^^ var
+              ^ punct
+                ^ oper
+                  ^^^^^^^^ func
+                          ^ punct
+                           ^^^ type
+                              ^^ punct
+                                ^^^ type
+                                   ^ punct
+                                    ^ var
+                                     ^^ punct
+                                        ^ num
+                                         ^ punct
+                                           ^^^ num
+                                              ^ punct
+|
+|   withGuard:
+    ^^^^^^^^^ var
+             ^ punct
+|     for idx in 0 ..< 3:
+      ^^^ kwd
+          ^^^ var
+              ^^ kwd
+                 ^ num
+                   ^^^ oper
+                       ^ num
+                        ^ punct
+|       case idx
+        ^^^^ kwd
+             ^^^ var
+|       of 0: discard a
+        ^^ kwd
+           ^ num
+            ^ punct
+              ^^^^^^^ kwd
+                      ^ var
+|       of 1: echo msg, ch, raw, multi
+        ^^ kwd
+           ^ num
+            ^ punct
+              ^^^^ var
+                   ^^^ var
+                      ^ punct
+                        ^^ var
+                          ^ punct
+                            ^^^ var
+                               ^ punct
+                                 ^^^^^ var
+|       else:
+        ^^^^ kwd
+            ^ punct
+|         try:
+          ^^^ kwd
+             ^ punct
+|           if idx notin [0, 1]:
+            ^^ kwd
+               ^^^ var
+                   ^^^^^ kwd
+                         ^ punct
+                          ^ num
+                           ^ punct
+                             ^ num
+                              ^^ punct
+|             echo Vec2(x: b, y: 2.0) + Vec2(x: 1.0, y: 3.0)
+              ^^^^ var
+                   ^^^^ func
+                       ^ punct
+                        ^ var
+                         ^ punct
+                           ^ var
+                            ^ punct
+                              ^ var
+                               ^ punct
+                                 ^^^ num
+                                    ^ punct
+                                      ^ oper
+                                        ^^^^ func
+                                            ^ punct
+                                             ^ var
+                                              ^ punct
+                                                ^^^ num
+                                                   ^ punct
+                                                     ^ var
+                                                      ^ punct
+                                                        ^^^ num
+                                                           ^ punct
+|         except ValueError as e:
+          ^^^^^^ kwd
+                 ^^^^^^^^^^ type
+                            ^^ kwd
+                               ^ var
+                                ^ punct
+|           raise e
+            ^^^^^ kwd
+                  ^ var
+|
+| when isMainModule:
+  ^^^^ kwd
+       ^^^^^^^^^^^^ var
+                   ^ punct
+|   main()
+    ^^^^ func
+        ^^ punct

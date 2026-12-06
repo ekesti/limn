@@ -1,0 +1,159 @@
+| # Git attributes configuration
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| [attr]binary -diff -merge -text
+  ^ punct
+   ^^^^ kwd
+       ^ punct
+        ^^^^^^ section
+               ^ oper
+                ^^^^ prop
+                     ^ oper
+                      ^^^^^ prop
+                            ^ oper
+                             ^^^^ prop
+| [attr]generated -diff linguist-generated=true
+  ^ punct
+   ^^^^ kwd
+       ^ punct
+        ^^^^^^^^^ section
+                  ^ oper
+                   ^^^^ prop
+                        ^^^^^^^^^^^^^^^^^^ prop
+                                          ^ oper
+                                           ^^^^ const
+|
+| # Default line-ending normalization
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| * text=auto
+  ^ oper
+    ^^^^ prop
+        ^ oper
+         ^^^^ const
+| *.sh text eol=lf
+  ^ oper
+       ^^^^ prop
+            ^^^ prop
+               ^ oper
+                ^^ const
+| *.bat text eol=crlf
+  ^ oper
+        ^^^^ prop
+             ^^^ prop
+                ^ oper
+                 ^^^^ const
+|
+| # Binary files, unset, and unspecified attributes
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| *.png binary
+  ^ oper
+        ^^^^^^ prop
+| *.jpg -text -diff
+  ^ oper
+        ^ oper
+         ^^^^ prop
+              ^ oper
+               ^^^^ prop
+| *.lock !eol -diff merge=ours
+  ^ oper
+         ^ oper
+          ^^^ prop
+              ^ oper
+               ^^^^ prop
+                    ^^^^^ prop
+                         ^ oper
+                          ^^^^ str
+|
+| # Git LFS tracking
+  ^^^^^^^^^^^^^^^^^^ cmnt
+| *.psd filter=lfs diff=lfs merge=lfs -text
+  ^ oper
+        ^^^^^^ prop
+              ^ oper
+               ^^^ str
+                   ^^^^ prop
+                       ^ oper
+                        ^^^ str
+                            ^^^^^ prop
+                                 ^ oper
+                                  ^^^ str
+                                      ^ oper
+                                       ^^^^ prop
+| assets/**/*.bin filter=lfs diff=lfs merge=lfs -text
+        ^ punct
+         ^^ oper
+           ^ punct
+            ^ oper
+                  ^^^^^^ prop
+                        ^ oper
+                         ^^^ str
+                             ^^^^ prop
+                                 ^ oper
+                                  ^^^ str
+                                      ^^^^^ prop
+                                           ^ oper
+                                            ^^^ str
+                                                ^ oper
+                                                 ^^^^ prop
+|
+| # Language diff drivers and merge strategies
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| *.rs text eol=lf diff=rust
+  ^ oper
+       ^^^^ prop
+            ^^^ prop
+               ^ oper
+                ^^ const
+                   ^^^^ prop
+                       ^ oper
+                        ^^^^ str
+| src/[a-z]*.c diff=cpp
+     ^ punct
+      ^^^^^^ oper
+               ^^^^ prop
+                   ^ oper
+                    ^^^ str
+| CHANGELOG.md merge=union conflict-marker-size=7
+               ^^^^^ prop
+                    ^ oper
+                     ^^^^^ str
+                           ^^^^^^^^^^^^^^^^^^^^ prop
+                                               ^ oper
+                                                ^ num
+|
+| # Glob patterns, quoted paths with octal escapes, and export rules
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| docs/**/*.md text linguist-documentation=true
+      ^ punct
+       ^^ oper
+         ^ punct
+          ^ oper
+               ^^^^ prop
+                    ^^^^^^^^^^^^^^^^^^^^^^ prop
+                                          ^ oper
+                                           ^^^^ const
+| "path with spaces/*.txt" text eol=lf
+  ^^^^^^^^^^^^^^^^^^^^^^^^ str
+                           ^^^^ prop
+                                ^^^ prop
+                                   ^ oper
+                                    ^^ const
+| "caf\303\251/*.md" text eol=lf
+  ^^^^ str
+      ^^^^^^^^ esc
+              ^^^^^^ str
+                     ^^^^ prop
+                          ^^^ prop
+                             ^ oper
+                              ^^ const
+| "quoted path/*.json" generated
+  ^^^^^^^^^^^^^^^^^^^^ str
+                       ^^^^^^^^^ prop
+| tests/** export-ignore
+       ^ punct
+        ^^ oper
+           ^^^^^^^^^^^^^ prop
+| *.utf16 working-tree-encoding=UTF-16LE-BOM
+  ^ oper
+          ^^^^^^^^^^^^^^^^^^^^^ prop
+                               ^ oper
+                                ^^^^^^^^^^^^ str

@@ -1,0 +1,52 @@
+// KDL v2 & v1 configuration sample
+/* Top-level block comment
+   /* nested block comment */
+   still inside comment */
+
+(config)service "api-gateway" version="2.1.0" enabled=#true {
+    listen host="0.0.0.0" port=(u16)8443 \ // line continuation with comment
+        backlog=1_024 tls=#true
+
+    limits {
+        max-hex 0xdead_beef
+        permissions 0o755
+        mask 0b1010_0101
+        ratio -3.14159e+02
+        thresholds #inf #-inf #nan #null #false
+        legacy-v1 true false null
+    }
+
+    paths bare-value "quoted\nwith\t\u{1F680}" \
+        #"raw "string" with \n escapes"# \
+        ##"nested #"raw"# string"## \
+        r#"v1 raw string"#
+
+    banner """
+        Welcome to KDL v2
+        Line two with \u{2713}
+        """
+
+    raw-template #"""
+        verbatim "quotes" and \slashes
+        """#
+
+    headers "content-type"="application/json" x-env=prod /-x-debug=#true {
+        /-disabled-child "ignored" {
+            nested "also ignored"
+        }
+        active-child (date)"2026-04-12" /- "skipped arg" ok
+    }
+
+    node-a 1 2; node-b key=val
+}
+
+/- deprecated-service "old" {
+    port 8080
+}
+
+/-
+multiline-slashdash {
+    child 1
+}
+
+spaced-props key = 1 /- "quoted-key"="dropped" active=#true

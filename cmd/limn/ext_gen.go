@@ -10,14 +10,32 @@ import (
 func langFromFilename(name string) string {
 	base := strings.ToLower(filepath.Base(name))
 	switch base {
+	case ".htaccess", "httpd.conf", "apache2.conf":
+		return "apache"
+	case "caddyfile":
+		return "caddy"
 	case "cmakelists.txt":
 		return "cmake"
+	case "codeowners":
+		return "codeowners"
 	case "dockerfile":
 		return "docker"
+	case ".gitattributes":
+		return "gitattributes"
 	case ".gitignore", ".dockerignore", ".npmignore", ".prettierignore", ".eslintignore", ".stylelintignore", ".containerignore", ".hgignore":
 		return "gitignore"
+	case "jenkinsfile":
+		return "groovy"
+	case ".editorconfig", ".gitconfig", ".gitmodules":
+		return "ini"
+	case "justfile", ".justfile":
+		return "just"
 	case "makefile", "gnumakefile":
 		return "make"
+	case "build", "build.bazel", "workspace", "workspace.bazel":
+		return "py"
+	case ".vimrc", "_vimrc", "vimrc", ".gvimrc":
+		return "vim"
 	}
 	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(base)), ".")
 	switch ext {
@@ -25,8 +43,12 @@ func langFromFilename(name string) string {
 		return "ada"
 	case "g4":
 		return "antlr"
+	case "htaccess":
+		return "apache"
 	case "ets":
 		return "arkts"
+	case "adoc", "asciidoc", "asc":
+		return "asciidoc"
 	case "asm", "s", "nasm":
 		return "asm"
 	case "astro":
@@ -39,16 +61,20 @@ func langFromFilename(name string) string {
 		return "bat"
 	case "c", "h":
 		return "c"
+	case "caddy", "caddyfile":
+		return "caddy"
 	case "clj", "cljs", "cljc", "edn":
 		return "clojure"
 	case "cmake":
 		return "cmake"
-	case "cpp", "cc", "cxx", "hpp":
+	case "cpp", "cc", "cxx", "hpp", "cu", "cuh", "ino", "hh", "hxx":
 		return "cpp"
 	case "cs":
 		return "cs"
 	case "css", "wxss":
 		return "css"
+	case "cue":
+		return "cue"
 	case "dart":
 		return "dart"
 	case "diff", "patch":
@@ -71,6 +97,8 @@ func langFromFilename(name string) string {
 		return "fsharp"
 	case "gd":
 		return "gdscript"
+	case "gitattributes":
+		return "gitattributes"
 	case "gitignore", "dockerignore", "npmignore", "hgignore":
 		return "gitignore"
 	case "gleam":
@@ -83,20 +111,28 @@ func langFromFilename(name string) string {
 		return "graphql"
 	case "groovy", "gradle":
 		return "groovy"
+	case "hbs", "handlebars", "mustache":
+		return "handlebars"
 	case "hs", "lhs":
 		return "haskell"
-	case "hcl", "tf":
+	case "hcl", "tf", "tfvars", "tofu":
 		return "hcl"
+	case "hlsl", "hlsli", "fx", "fxh":
+		return "hlsl"
 	case "html", "htm":
 		return "html"
 	case "http":
 		return "http"
-	case "ini", "conf":
+	case "ini", "conf", "cfg", "properties", "service", "timer", "socket":
 		return "ini"
 	case "jai":
 		return "jai"
 	case "java":
 		return "java"
+	case "j2", "jinja", "jinja2":
+		return "jinja"
+	case "jq":
+		return "jq"
 	case "js", "mjs", "cjs":
 		return "js"
 	case "json", "jsonc", "json5":
@@ -105,6 +141,10 @@ func langFromFilename(name string) string {
 		return "jsx"
 	case "jl":
 		return "julia"
+	case "just":
+		return "just"
+	case "kdl":
+		return "kdl"
 	case "kt", "kts":
 		return "kt"
 	case "lean":
@@ -113,6 +153,8 @@ func langFromFilename(name string) string {
 		return "liquid"
 	case "lisp", "lsp", "cl", "el":
 		return "lisp"
+	case "ll":
+		return "llvm"
 	case "log":
 		return "log"
 	case "lua":
@@ -121,10 +163,14 @@ func langFromFilename(name string) string {
 		return "matlab"
 	case "md", "markdown":
 		return "md"
+	case "mdx":
+		return "mdx"
 	case "mermaid", "mmd":
 		return "mermaid"
 	case "nginx":
 		return "nginx"
+	case "nim", "nims", "nimble":
+		return "nim"
 	case "nix":
 		return "nix"
 	case "nu":
@@ -137,6 +183,8 @@ func langFromFilename(name string) string {
 		return "objcpp"
 	case "ml", "mli":
 		return "ocaml"
+	case "odin":
+		return "odin"
 	case "pas", "pp", "dpr", "inc":
 		return "pascal"
 	case "pl", "pm", "t":
@@ -151,7 +199,7 @@ func langFromFilename(name string) string {
 		return "prolog"
 	case "proto":
 		return "proto"
-	case "py":
+	case "py", "bzl", "bazel":
 		return "py"
 	case "r":
 		return "r"
@@ -201,13 +249,17 @@ func langFromFilename(name string) string {
 		return "verilog"
 	case "vhd", "vhdl":
 		return "vhdl"
+	case "vim":
+		return "vim"
 	case "vue":
 		return "vue"
+	case "wat", "wast":
+		return "wat"
 	case "wgsl":
 		return "wgsl"
 	case "wxml":
 		return "wxml"
-	case "xml":
+	case "xml", "xaml", "csproj", "xsl", "xslt":
 		return "xml"
 	case "yaml", "yml":
 		return "yaml"

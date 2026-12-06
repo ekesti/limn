@@ -2,7 +2,7 @@ import { codeLang, cs, esc, lineComment, lit, p, rule, string, strSpec } from ".
 
 export default codeLang({
   name: "sql",
-  aliases: ["postgres", "postgresql", "psql", "plsql", "tsql", "sqlite", "mysql"],
+  aliases: ["postgres", "postgresql", "pgsql", "psql", "plsql", "tsql", "sqlite", "mysql"],
   group: "data",
   extensions: ["sql"],
   rules: [

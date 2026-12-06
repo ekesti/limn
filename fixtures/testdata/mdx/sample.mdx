@@ -1,0 +1,81 @@
+---
+title: Getting Started with MDX
+author: Ada Lovelace
+draft: false
+tags:
+  - mdx
+  - docs
+---
+
+import Callout from "./components/Callout.tsx"
+import {
+  Tabs,
+  Tab,
+} from "@/components/Tabs"
+import * as Icons from "lucide-react"
+
+export const meta = {
+  version: "3.1",
+  updated: 2026,
+}
+
+export function Badge({ label, active = true }: { label: string; active?: boolean }) {
+  return <span className={active ? "badge-on" : "badge-off"}>{label}</span>
+}
+
+export const title =
+  "Getting Started"
+
+export default Layout
+
+# Getting Started ({meta.version})
+
+{/* MDX comment: explain installation steps */}
+
+Regex check: { /[{]/.test(title) }
+
+## Inline & Components
+
+Welcome to **MDX** with *inline emphasis*, ~~deprecated~~ notes, and `inline code`.
+Read more at [MDX Docs](https://mdxjs.com/docs/) or <https://example.com>.
+Note that generics like `Vec<T>` and comparisons like 1 < 2 stay plain, Hello<Badge /> works after a word, and \*escaped\* chars work.
+
+<Callout type="info" title={`Release ${meta.version}`} collapsible>
+  Inside a component you can still write **Markdown**, _italics_, and {1 + 2} expressions!
+
+  - [x] Supports YAML frontmatter
+  - [ ] Supports nested <Badge label="beta" /> components
+  1. Ordered list item with [reference][ref]
+</Callout>
+
+<Tabs
+  defaultValue="ts"
+  items={["ts", "rs"]}
+  {...extraProps}
+>
+  <Tab value="ts">
+    ```ts
+    const greeting: string = "Hello, MDX!";
+    console.log(greeting);
+    ```
+  </Tab>
+  <Tab value="rs">
+    ```rust
+    fn main() {
+        println!("Hello, MDX!");
+    }
+    ```
+  </Tab>
+</Tabs>
+
+<>
+  > Blockquotes and fragments work seamlessly.
+</>
+
+---
+
+| Feature | Status |
+| --- | --- |
+| JSX | Ready |
+
+[ref]: https://mdxjs.com

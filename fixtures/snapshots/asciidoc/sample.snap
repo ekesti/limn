@@ -1,0 +1,318 @@
+| = Limn AsciiDoc Guide
+  ^^^^^^^^^^^^^^^^^^^^^ section
+| :author: Jane Doe
+  ^ punct
+   ^^^^^^ prop
+         ^ punct
+           ^^^^^^^^ str
+| :revnumber: 2.0
+  ^ punct
+   ^^^^^^^^^ prop
+            ^ punct
+              ^^^ str
+| :toc: left
+  ^ punct
+   ^^^ prop
+      ^ punct
+        ^^^^ str
+| :!sectids:
+  ^ punct
+   ^ oper
+    ^^^^^^^ prop
+           ^ punct
+| :source-highlighter: rouge
+  ^ punct
+   ^^^^^^^^^^^^^^^^^^ prop
+                     ^ punct
+                       ^^^^^ str
+|
+| // Single-line comment about this guide
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|
+| ////
+  ^^^^ cmnt
+| Multi-line comment block.
+  ^^^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+| Lines inside //// ... //// are ignored, including = headings and *bold*.
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+| ////
+  ^^^^ cmnt
+|
+| == Overview
+  ^^^^^^^^^^^ section
+|
+| Welcome to *AsciiDoc* with _italic text_, `monospace`, +passthrough+, and \*escaped* text.
+             ^^^^^^^^^^ kwd
+                             ^^^^^^^^^^^^^ type
+                                            ^^^^^^^^^^^ str
+                                                         ^^^^^^^^^^^^^ str
+                                                                            ^^ esc
+| Document version is {revnumber} by {author}.
+                      ^ punct
+                       ^^^^^^^^^ var
+                                ^ punct
+                                     ^ punct
+                                      ^^^^^^ var
+                                            ^ punct
+| See xref:installation[Installation Guide], <<config-section,Configuration>>, or https://asciidoctor.org[Asciidoctor Docs].
+      ^^^^ func
+          ^ punct
+           ^^^^^^^^^^^^ str
+                       ^ punct
+                        ^^^^^^^^^^^^^^^^^^ prop
+                                          ^ punct
+                                             ^^ punct
+                                               ^^^^^^^^^^^^^^ func
+                                                             ^ punct
+                                                              ^^^^^^^^^^^^^ str
+                                                                           ^^ punct
+                                                                                  ^^^^^^^^^^^^^^^^^^^^^^^ str
+                                                                                                         ^ punct
+                                                                                                          ^^^^^^^^^^^^^^^^ func
+                                                                                                                          ^ punct
+|
+| NOTE: Admonitions highlight important notes with `inline code` and {revnumber}.
+  ^^^^ kwd
+      ^ punct
+                                                   ^^^^^^^^^^^^^ str
+                                                                     ^ punct
+                                                                      ^^^^^^^^^ var
+                                                                               ^ punct
+|
+| TIP: Use kbd:[Ctrl+Shift+P] or menu:File[Save] for inline UI macros.
+  ^^^ kwd
+     ^ punct
+           ^^^ func
+              ^^ punct
+                ^^^^^^^^^^^^ prop
+                            ^ punct
+                                 ^^^^ func
+                                     ^ punct
+                                      ^^^^ str
+                                          ^ punct
+                                           ^^^^ prop
+                                               ^ punct
+|
+| include::chapters/intro.adoc[leveloffset=+1]
+  ^^^^^^^ kwd
+         ^^ punct
+           ^^^^^^^^^^^^^^^^^^^ str
+                              ^ punct
+                               ^^^^^^^^^^^^^^ prop
+                                             ^ punct
+| image::diagrams/pipeline.png[Pipeline Architecture, 640, 360]
+  ^^^^^ kwd
+       ^^ punct
+         ^^^^^^^^^^^^^^^^^^^^^ str
+                              ^ punct
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ prop
+                                                              ^ punct
+|
+| [[config-section]]
+  ^^ punct
+    ^^^^^^^^^^^^^^ func
+                  ^^ punct
+| == Code Examples
+  ^^^^^^^^^^^^^^^^ section
+|
+| .Rust token scanner
+  ^ punct
+   ^^^^^^^^^^^^^^^^^^ section
+| [source,rust,linenums]
+  ^ punct
+   ^^^^^^ kwd
+         ^ punct
+          ^^^^ type
+              ^ punct
+               ^^^^^^^^ prop
+                       ^ punct
+| ----
+  ^^^^ kwd
+| fn main() {
+  ^^ kwd
+     ^^^^ func
+         ^^ punct
+            ^ punct
+|     let count = 42; // <1>
+      ^^^ kwd
+          ^^^^^ var
+                ^ oper
+                  ^^ num
+                    ^ punct
+                      ^^^^^^ cmnt
+|     println!("tokens: {count}");
+      ^^^^^^^^ func
+              ^ punct
+               ^^^^^^^^^^^^^^^^^ str
+                                ^^ punct
+| }
+  ^ punct
+| ----
+  ^^^^ kwd
+| <1> Initial token count.
+  ^^^ const
+|
+| .JavaScript snippet
+  ^ punct
+   ^^^^^^^^^^^^^^^^^^ section
+| [,js]
+  ^^ punct
+    ^^ type
+      ^ punct
+| ----
+  ^^^^ kwd
+| export const greet = (name) => `Hello, ${name}!`;
+  ^^^^^^ kwd
+         ^^^^^ kwd
+               ^^^^^ func
+                     ^ oper
+                       ^ punct
+                        ^^^^ var
+                            ^ punct
+                              ^^ kwd
+                                 ^^^^^^^^ str
+                                         ^^ kwd
+                                           ^^^^ var
+                                               ^ kwd
+                                                ^^ str
+                                                  ^ punct
+| ----
+  ^^^^ kwd
+|
+| .Swift snippet with 6-dash fence
+  ^ punct
+   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ section
+| [source,swift]
+  ^ punct
+   ^^^^^^ kwd
+         ^ punct
+          ^^^^^ type
+               ^ punct
+| ------
+  ^^^^^^ kwd
+| // ---- not a closing fence
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| let label = """
+  ^^^ kwd
+      ^^^^^ var
+            ^ oper
+              ^^^~ str
+| ----
+  ^^^^~ str
+| ---- text
+  ^^^^^^^^^~ str
+| """
+  ^^^ str
+| let count = 42
+  ^^^ kwd
+      ^^^^^ var
+            ^ oper
+              ^^ num
+| ------
+  ^^^^^^ kwd
+|
+| .Plain listing block
+  ^ punct
+   ^^^^^^^^^^^^^^^^^^^ section
+| ------
+  ^^^^^^ kwd
+| plain verbatim line <1>
+  ^^^^^^^^^^^^^^^^^^^^ str
+                      ^^^ const
+                         ~ str
+| ----
+  ^^^^~ str
+| still inside 6-dash block
+  ^^^^^^^^^^^^^^^^^^^^^^^^^~ str
+| ------
+  ^^^^^^ kwd
+|
+| .Literal block
+  ^ punct
+   ^^^^^^^^^^^^^ section
+| ....
+  ^^^^ kwd
+|   preserved    spacing
+  ^^^^^^^^^^^^^^^^^^^^^^~ str
+| ....
+  ^^^^ kwd
+|
+| ====
+  ^^^^ kwd
+| Example block with *bold*, _snake_case_ stays plain, and nested lists:
+                     ^^^^^^ kwd
+|
+| * [x] Completed task
+  ^ oper
+    ^^^ const
+| * [ ] Pending task
+  ^ oper
+    ^^^ const
+| ** Nested bullet
+  ^^ oper
+| - Dash list item
+  ^ oper
+| . First ordered item
+  ^ oper
+| .. Nested ordered item
+  ^^ oper
+| ====
+  ^^^^ kwd
+|
+| ****
+  ^^^^ kwd
+| Sidebar block with description list:
+|
+| Lexer:: Scans source bytes into tokens.
+  ^^^^^ prop
+       ^^ punct
+| Parser:: Builds syntax structures.
+  ^^^^^^ prop
+        ^^ punct
+| ****
+  ^^^^ kwd
+|
+| ____
+  ^^^^ kwd
+| A quoted block of prose.
+| ____
+  ^^^^ kwd
+|
+| ++++
+  ^^^^ kwd
+| <div class="raw-pass">Raw HTML passthrough</div>
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ str
+| ++++
+  ^^^^ kwd
+|
+| [cols="1,2", options="header"]
+  ^ punct
+   ^^^^ prop
+       ^ oper
+        ^^^^^ str
+             ^ punct
+               ^^^^^^^ prop
+                      ^ oper
+                       ^^^^^^^^ str
+                               ^ punct
+| |===
+  ^^^^ kwd
+| | Language | Extension
+  ^ punct
+             ^ punct
+|
+| | AsciiDoc | `.adoc`
+  ^ punct
+             ^ punct
+               ^^^^^^^ str
+| | MDX | `.mdx`
+  ^ punct
+        ^ punct
+          ^^^^^^ str
+| |===
+  ^^^^ kwd
+|
+| '''
+  ^^^ cmnt
+| <<<
+  ^^^ cmnt

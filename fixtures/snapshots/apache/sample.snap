@@ -1,0 +1,196 @@
+| # Apache HTTP Server virtual host & .htaccess configuration
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| LoadModule rewrite_module modules/mod_rewrite.so
+  ^^^^^^^^^^ kwd
+| LoadModule ssl_module modules/mod_ssl.so
+  ^^^^^^^^^^ kwd
+| Listen 443
+  ^^^^^^ kwd
+         ^^^ num
+| IncludeOptional conf.d/*.conf
+  ^^^^^^^^^^^^^^^ kwd
+| Define APP_ENV production
+  ^^^^^^ kwd
+|
+| <VirtualHost *:443>
+  ^ punct
+   ^^^^^^^^^^^ section
+               ^ oper
+                ^ punct
+                 ^^^ num
+                    ^ punct
+|     # TLS and host configuration
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|     ServerName example.com
+      ^^^^^^^^^^ kwd
+|     ServerAlias www.example.com
+      ^^^^^^^^^^^ kwd
+|     DocumentRoot "/var/www/html"
+      ^^^^^^^^^^^^ kwd
+                   ^^^^^^^^^^^^^^^ str
+|     KeepAlive On
+      ^^^^^^^^^ kwd
+                ^^ const
+|     KeepAliveTimeout 5
+      ^^^^^^^^^^^^^^^^ kwd
+                       ^ num
+|     SetEnv APP_MODE "production"
+      ^^^^^^ kwd
+                      ^^^^^^^^^^^^ str
+|
+|     SSLEngine On
+      ^^^^^^^^^ kwd
+                ^^ const
+|     SSLProtocol all -SSLv3 -TLSv1 -TLSv1.1
+      ^^^^^^^^^^^ kwd
+                  ^^^ const
+                      ^ oper
+                             ^ oper
+                                    ^ oper
+|     SSLCertificateFile /etc/ssl/certs/example.crt
+      ^^^^^^^^^^^^^^^^^^ kwd
+|     SSLCertificateKeyFile /etc/ssl/private/example.key
+      ^^^^^^^^^^^^^^^^^^^^^ kwd
+|
+|     <Directory "/var/www/html">
+      ^ punct
+       ^^^^^^^^^ section
+                 ^^^^^^^^^^^^^^^ str
+                                ^ punct
+|         Options -Indexes +FollowSymLinks -MultiViews
+          ^^^^^^^ kwd
+                  ^ oper
+                           ^ oper
+                                           ^ oper
+|         AllowOverride All
+          ^^^^^^^^^^^^^ kwd
+                        ^^^ const
+|         DirectoryIndex index.html index.php
+          ^^^^^^^^^^^^^^ kwd
+|         Require all granted
+          ^^^^^^^ kwd
+                  ^^^ const
+                      ^^^^^^^ const
+|     </Directory>
+      ^^ punct
+        ^^^^^^^^^ section
+                 ^ punct
+|
+|     <LocationMatch "^/api/v[0-9]+/">
+      ^ punct
+       ^^^^^^^^^^^^^ section
+                     ^^^^^^^^^^^^^^^^ str
+                                     ^ punct
+|         ProxyPreserveHost On
+          ^^^^^^^^^^^^^^^^^ kwd
+                            ^^ const
+|         ProxyPass http://127.0.0.1:8080/api/
+          ^^^^^^^^^ kwd
+|         ProxyPassReverse http://127.0.0.1:8080/api/
+          ^^^^^^^^^^^^^^^^ kwd
+|         RequestHeader set X-Forwarded-Proto "https"
+          ^^^^^^^^^^^^^ kwd
+                                              ^^^^^^^ str
+|     </LocationMatch>
+      ^^ punct
+        ^^^^^^^^^^^^^ section
+                     ^ punct
+|
+|     <IfModule mod_rewrite.c>
+      ^ punct
+       ^^^^^^^^ section
+                             ^ punct
+|         RewriteEngine On
+          ^^^^^^^^^^^^^ kwd
+                        ^^ const
+|         RewriteBase /
+          ^^^^^^^^^^^ kwd
+|         RewriteCond %{HTTPS} !=on [NC]
+          ^^^^^^^^^^^ kwd
+                      ^^^^^^^^ var
+                               ^^ oper
+                                 ^^ const
+                                    ^ punct
+                                     ^^ prop
+                                       ^ punct
+|         RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+          ^^^^^^^^^^^ kwd
+                      ^^^^^^^^^^^^ var
+                                               ^ punct
+                                                ^^ prop
+                                                  ^ punct
+|         RewriteRule ^/old/([a-z0-9-]+)$ /new/$1?host=%{HTTP_HOST}&sub=%1&sp=%20 [L,R=301,NC,QSA]
+          ^^^^^^^^^^^ kwd
+                                               ^^ var
+                                                       ^^^^^^^^^^^^ var
+                                                                        ^^ var
+                                                                                  ^ punct
+                                                                                   ^ prop
+                                                                                    ^ punct
+                                                                                     ^ prop
+                                                                                      ^ oper
+                                                                                       ^^^ num
+                                                                                          ^ punct
+                                                                                           ^^ prop
+                                                                                             ^ punct
+                                                                                              ^^^ prop
+                                                                                                 ^ punct
+|     </IfModule>
+      ^^ punct
+        ^^^^^^^^ section
+                ^ punct
+|
+|     <If "%{HTTP_HOST} == 'example.com' && %{HTTPS} == 'on'">
+      ^ punct
+       ^^ section
+          ^ str
+           ^^^^^^^^^^^^ var
+                       ^^^^^^^^^^^^^^^^^^^^^ str
+                                            ^^^^^^^^ var
+                                                    ^^^^^^^^^ str
+                                                             ^ punct
+|         Header always set Strict-Transport-Security \
+          ^^^^^^ kwd
+                                                      ^~ esc
+|             "max-age=31536000; includeSubDomains; env=${APP_ENV}"
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                                        ^^^^^^^^^^ var
+                                                                  ^ str
+|         Header set X-Request-Uri "%{REQUEST_URI}"
+          ^^^^^^ kwd
+                                   ^ str
+                                    ^^^^^^^^^^^^^^ var
+                                                  ^ str
+|     </If>
+      ^^ punct
+        ^^ section
+          ^ punct
+|
+|     <IfVersion >= 2.4>
+      ^ punct
+       ^^^^^^^^^ section
+                 ^^ oper
+                    ^^^ num
+                       ^ punct
+|         AllowOverride None
+          ^^^^^^^^^^^^^ kwd
+                        ^^^^ const
+|         Require all denied
+          ^^^^^^^ kwd
+                  ^^^ const
+                      ^^^^^^ const
+|     </IfVersion>
+      ^^ punct
+        ^^^^^^^^^ section
+                 ^ punct
+|
+|     ErrorLog ${APACHE_LOG_DIR}/error.log
+      ^^^^^^^^ kwd
+               ^^^^^^^^^^^^^^^^^ var
+|     CustomLog ${APACHE_LOG_DIR}/access.log combined
+      ^^^^^^^^^ kwd
+                ^^^^^^^^^^^^^^^^^ var
+| </VirtualHost>
+  ^^ punct
+    ^^^^^^^^^^^ section
+               ^ punct

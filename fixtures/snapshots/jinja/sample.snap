@@ -1,0 +1,420 @@
+| {# Jinja2 base layout with whitespace control -#}
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| {% extends "layouts/base.html.j2" %}
+  ^^ punct
+     ^^^^^^^ kwd
+             ^^^^^^^^^^^^^^^^^^^^^^ str
+                                    ^^ punct
+| {% from "macros/ui.j2" import render_badge, alert as show_alert with context %}
+  ^^ punct
+     ^^^^ kwd
+          ^^^^^^^^^^^^^^ str
+                         ^^^^^^ kwd
+                                ^^^^^^^^^^^^ var
+                                            ^ punct
+                                              ^^^^^ var
+                                                    ^^ kwd
+                                                       ^^^^^^^^^^ var
+                                                                  ^^^^ kwd
+                                                                       ^^^^^^^ kwd
+                                                                               ^^ punct
+| {% include "partials/banner.j2" ignore missing %}
+  ^^ punct
+     ^^^^^^^ kwd
+             ^^^^^^^^^^^^^^^^^^^^ str
+                                  ^^^^^^ kwd
+                                         ^^^^^^^ kwd
+                                                 ^^ punct
+|
+| {% macro card(title, count=0) -%}
+  ^^ punct
+     ^^^^^ kwd
+           ^^^^ func
+               ^ punct
+                ^^^^^ var
+                     ^ punct
+                       ^^^^^ var
+                            ^ oper
+                             ^ num
+                              ^ punct
+                                ^^^ punct
+|   <section class="card" data-count="{{ count }}">
+    ^ punct
+     ^^^^^^^ kwd
+             ^^^^^ prop
+                  ^ oper
+                   ^^^^^^ str
+                          ^^^^^^^^^^ prop
+                                    ^ oper
+                                     ^ str
+                                      ^^ punct
+                                         ^^^^^ var
+                                               ^^ punct
+                                                 ^ str
+                                                  ^ punct
+|     <h2>{{ title | trim | title }}</h2>
+      ^ punct
+       ^^ kwd
+         ^^^ punct
+             ^^^^^ var
+                   ^ oper
+                     ^^^^ func
+                          ^ oper
+                            ^^^^^ func
+                                  ^^^^ punct
+                                      ^^ kwd
+                                        ^ punct
+|     {{ caller() }}
+      ^^ punct
+         ^^^^^^ func
+               ^^ punct
+                  ^^ punct
+|   </section>
+    ^^ punct
+      ^^^^^^^ kwd
+             ^ punct
+| {%- endmacro %}
+  ^^^ punct
+      ^^^^^^^^ kwd
+               ^^ punct
+|
+| {% block content scoped %}
+  ^^ punct
+     ^^^^^ kwd
+           ^^^^^^^ var
+                   ^^^^^^ kwd
+                          ^^ punct
+|   {% set greeting = "Hello, \"World\"" %}
+    ^^ punct
+       ^^^ kwd
+           ^^^^^^^^ var
+                    ^ oper
+                      ^^^^^^^^ str
+                              ^^ esc
+                                ^^^^^ str
+                                     ^^ esc
+                                       ^ str
+                                         ^^ punct
+|   {% set total = (items | length) * 2 + 1 %}
+    ^^ punct
+       ^^^ kwd
+           ^^^^^ var
+                 ^ oper
+                   ^ punct
+                    ^^^^^ var
+                          ^ oper
+                            ^^^^^^ func
+                                  ^ punct
+                                    ^ oper
+                                      ^ num
+                                        ^ oper
+                                          ^ num
+                                            ^^ punct
+|   {% set enabled = True and not False or None is defined %}
+    ^^ punct
+       ^^^ kwd
+           ^^^^^^^ var
+                   ^ oper
+                     ^^^^ const
+                          ^^^ kwd
+                              ^^^ kwd
+                                  ^^^^^ const
+                                        ^^ kwd
+                                           ^^^^ const
+                                                ^^ kwd
+                                                   ^^^^^^^ kwd
+                                                           ^^ punct
+|
+|   {#- Main list loop with recursive & filter blocks -#}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|   {% with theme = user.theme | default('light') %}
+    ^^ punct
+       ^^^^ kwd
+            ^^^^^ var
+                  ^ oper
+                    ^^^^ var
+                        ^ punct
+                         ^^^^^ prop
+                               ^ oper
+                                 ^^^^^^^ func
+                                        ^ punct
+                                         ^^^^^^^ str
+                                                ^ punct
+                                                  ^^ punct
+|   <ul class="list {{ theme }}" {% if disabled %}aria-disabled="true"{% endif %}>
+    ^ punct
+     ^^ kwd
+        ^^^^^ prop
+             ^ oper
+              ^^^^^^ str
+                    ^^ punct
+                       ^^^^^ var
+                             ^^ punct
+                               ^ str
+                                 ^^ punct
+                                    ^^ kwd
+                                       ^^^^^^^^ var
+                                                ^^ punct
+                                                  ^^^^^^^^^^^^^ prop
+                                                               ^ oper
+                                                                ^^^^^^ str
+                                                                      ^^ punct
+                                                                         ^^^^^ kwd
+                                                                               ^^^ punct
+|     {% for item in items recursive %}
+      ^^ punct
+         ^^^ kwd
+             ^^^^ var
+                  ^^ kwd
+                     ^^^^^ var
+                           ^^^^^^^^^ kwd
+                                     ^^ punct
+|       {% if item.active and item.score >= 10 %}
+        ^^ punct
+           ^^ kwd
+              ^^^^ var
+                  ^ punct
+                   ^^^^^^ prop
+                          ^^^ kwd
+                              ^^^^ var
+                                  ^ punct
+                                   ^^^^^ prop
+                                         ^^ oper
+                                            ^^ num
+                                               ^^ punct
+|         <li data-idx="{{ loop.index }}">
+          ^ punct
+           ^^ kwd
+              ^^^^^^^^ prop
+                      ^ oper
+                       ^ str
+                        ^^ punct
+                           ^^^^ kwd
+                               ^ punct
+                                ^^^^^ prop
+                                      ^^ punct
+                                        ^ str
+                                         ^ punct
+|           {{- greeting ~ ": " ~ item.name | escape | replace("_", " ") -}}
+            ^^^ punct
+                ^^^^^^^^ var
+                         ^ oper
+                           ^^^^ str
+                                ^ oper
+                                  ^^^^ var
+                                      ^ punct
+                                       ^^^^ prop
+                                            ^ oper
+                                              ^^^^^^ func
+                                                     ^ oper
+                                                       ^^^^^^^ func
+                                                              ^ punct
+                                                               ^^^ str
+                                                                  ^ punct
+                                                                    ^^^ str
+                                                                       ^ punct
+                                                                         ^^^ punct
+|         </li>
+          ^^ punct
+            ^^ kwd
+              ^ punct
+|       {% elif item.fallback is defined and item.fallback is not none %}
+        ^^ punct
+           ^^^^ kwd
+                ^^^^ var
+                    ^ punct
+                     ^^^^^^^^ prop
+                              ^^ kwd
+                                 ^^^^^^^ kwd
+                                         ^^^ kwd
+                                             ^^^^ var
+                                                 ^ punct
+                                                  ^^^^^^^^ prop
+                                                           ^^ kwd
+                                                              ^^^ kwd
+                                                                  ^^^^ const
+                                                                       ^^ punct
+|         <li>{{ item.fallback }}</li>
+          ^ punct
+           ^^ kwd
+             ^^^ punct
+                 ^^^^ var
+                     ^ punct
+                      ^^^^^^^^ prop
+                               ^^^^ punct
+                                   ^^ kwd
+                                     ^ punct
+|       {% else %}
+        ^^ punct
+           ^^^^ kwd
+                ^^ punct
+|         <li>{{ show_alert('Empty', level=1) }}</li>
+          ^ punct
+           ^^ kwd
+             ^^^ punct
+                 ^^^^^^^^^^ func
+                           ^ punct
+                            ^^^^^^^ str
+                                   ^ punct
+                                     ^^^^^ var
+                                          ^ oper
+                                           ^ num
+                                            ^ punct
+                                              ^^^^ punct
+                                                  ^^ kwd
+                                                    ^ punct
+|       {% endif %}
+        ^^ punct
+           ^^^^^ kwd
+                 ^^ punct
+|       {% if item.children %}
+        ^^ punct
+           ^^ kwd
+              ^^^^ var
+                  ^ punct
+                   ^^^^^^^^ prop
+                            ^^ punct
+|         <ul>{{ loop(item.children) }}</ul>
+          ^ punct
+           ^^ kwd
+             ^^^ punct
+                 ^^^^ kwd
+                     ^ punct
+                      ^^^^ var
+                          ^ punct
+                           ^^^^^^^^ prop
+                                   ^ punct
+                                     ^^^^ punct
+                                         ^^ kwd
+                                           ^ punct
+|       {% endif %}
+        ^^ punct
+           ^^^^^ kwd
+                 ^^ punct
+|     {% else %}
+      ^^ punct
+         ^^^^ kwd
+              ^^ punct
+|       <li>No items found.</li>
+        ^ punct
+         ^^ kwd
+           ^ punct
+                           ^^ punct
+                             ^^ kwd
+                               ^ punct
+|     {% endfor %}
+      ^^ punct
+         ^^^^^^ kwd
+                ^^ punct
+|   </ul>
+    ^^ punct
+      ^^ kwd
+        ^ punct
+|   {% endwith %}
+    ^^ punct
+       ^^^^^^^ kwd
+               ^^ punct
+|
+|   {% call card("Summary", count=total) %}
+    ^^ punct
+       ^^^^ kwd
+            ^^^^ func
+                ^ punct
+                 ^^^^^^^^^ str
+                          ^ punct
+                            ^^^^^ var
+                                 ^ oper
+                                  ^^^^^ var
+                                       ^ punct
+                                         ^^ punct
+|     {% filter upper %}
+      ^^ punct
+         ^^^^^^ kwd
+                ^^^^^ var
+                      ^^ punct
+|       {% autoescape false %}
+        ^^ punct
+           ^^^^^^^^^^ kwd
+                      ^^^^^ const
+                            ^^ punct
+|         <p>{{ super() }} — {{ summary.text }}</p>
+          ^ punct
+           ^ kwd
+            ^^^ punct
+                ^^^^^ kwd
+                     ^^ punct
+                        ^^ punct
+                             ^^ punct
+                                ^^^^^^^ var
+                                       ^ punct
+                                        ^^^^ prop
+                                             ^^^^ punct
+                                                 ^ kwd
+                                                  ^ punct
+|       {% endautoescape %}
+        ^^ punct
+           ^^^^^^^^^^^^^ kwd
+                         ^^ punct
+|     {% endfilter %}
+      ^^ punct
+         ^^^^^^^^^ kwd
+                   ^^ punct
+|   {% endcall %}
+    ^^ punct
+       ^^^^^^^ kwd
+               ^^ punct
+|
+|   {% do seen.append(user.id) %}
+    ^^ punct
+       ^^ kwd
+          ^^^^ var
+              ^ punct
+               ^^^^^^ func
+                     ^ punct
+                      ^^^^ var
+                          ^ punct
+                           ^^ prop
+                             ^ punct
+                               ^^ punct
+|
+|   <a href={{ url }} class="link">{{ {"a": {"b": 1}} | tojson }}</a>
+    ^ punct
+     ^ kwd
+       ^^^^ prop
+           ^ oper
+            ^^ punct
+               ^^^ var
+                   ^^ punct
+                      ^^^^^ prop
+                           ^ oper
+                            ^^^^^^ str
+                                  ^^^ punct
+                                      ^ punct
+                                       ^^^ str
+                                          ^ punct
+                                            ^ punct
+                                             ^^^ str
+                                                ^ punct
+                                                  ^ num
+                                                   ^^ punct
+                                                      ^ oper
+                                                        ^^^^^^ func
+                                                               ^^^^ punct
+                                                                   ^ kwd
+                                                                    ^ punct
+|
+|   {% raw %}
+    ^^ punct
+       ^^^ kwd
+           ^^ punct
+|     Literal {{ not_evaluated }} and {% if ignored %}{% endif %}
+|   {% endraw
+    ^^ punct
+       ^^^^^^ kwd
+|   %}
+    ^^ punct
+| {% endblock content %}
+  ^^ punct
+     ^^^^^^^^ kwd
+              ^^^^^^^ var
+                      ^^ punct

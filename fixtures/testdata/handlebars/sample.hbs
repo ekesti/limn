@@ -1,0 +1,51 @@
+{{!-- Multi-line Handlebars comment
+     can safely contain {{braces}} and -- dashes --}}
+{{! Short comment }}
+{{~! Trimmed comment ~}}
+
+{{#> layouts/page title="Dashboard" showNav=true}}
+  {{#*inline "sidebar"}}
+    <aside class="sidebar">
+      {{> partials/nav active=@root.route}}
+    </aside>
+  {{/inline}}
+
+  <main data-user="{{user.name}}" class="{{#if isAdmin}}admin{{else}}guest{{/if}}">
+    <h1>{{{rawHtmlTitle}}}</h1>
+    <p>{{& legacyUnescaped}}</p>
+    <p>Escaped literal: \{{notHelper}}</p>
+
+    {{~#if (and user.active (gt items.length 0))~}}
+      <ul>
+        {{#each items as |item idx|}}
+          <li data-index="{{@index}}" data-first="{{@first}}" data-last="{{@last}}">
+            {{#with item}}
+              <strong>{{idx}}: {{this.label}}</strong>
+              <span>{{../sectionTitle}} ({{@root.locale}})</span>
+            {{/with}}
+          </li>
+        {{else}}
+          <li>No items available.</li>
+        {{/each}}
+      </ul>
+    {{else if fallback}}
+      <p>{{fallback}}</p>
+    {{else}}
+      {{#unless hidden}}
+        {{> (lookup . "emptyPartial") count=0 label='Nothing yet'}}
+      {{/unless}}
+    {{/if}}
+
+    {{^legacyItems}}
+      <p>Inverted Mustache section.</p>
+    {{/legacyItems}}
+
+    <a href={{url}} class="link">Profile</a>
+
+    {{{{raw}}}}
+      Literal {{not_evaluated}} and {{#if ignored}}{{/if}}
+    {{{{/raw}}}}
+  </main>
+
+  {{> @partial-block}}
+{{/layouts/page}}

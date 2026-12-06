@@ -16,9 +16,19 @@ const iniConsts = words({ const: "true false yes no on off" });
 export default defineLang(
   {
     name: "ini",
-    aliases: ["conf", "cfg", "properties"],
+    aliases: [
+      "conf",
+      "cfg",
+      "properties",
+      "editorconfig",
+      "gitconfig",
+      "gitmodules",
+      "dosini",
+      "systemd",
+    ],
     group: "data",
-    extensions: ["ini", "conf"],
+    filenames: [".editorconfig", ".gitconfig", ".gitmodules"],
+    extensions: ["ini", "conf", "cfg", "properties", "service", "timer", "socket"],
   },
   (g) => {
     const key = g.mode("key");

@@ -9,8 +9,9 @@ const groovyBraceSkip = skip()
 
 export default codeLang({
   name: "groovy",
-  aliases: ["gradle"],
+  aliases: ["gradle", "jenkinsfile"],
   group: "app",
+  filenames: ["jenkinsfile"],
   extensions: ["groovy", "gradle"],
   rules: [
     // Groovy slashy regex pattern (`~/^release-\d+$/`) before `$/.../$` so trailing `$/` doesn't open dollar-slashy.

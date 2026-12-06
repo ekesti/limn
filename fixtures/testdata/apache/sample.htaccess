@@ -1,0 +1,57 @@
+# Apache HTTP Server virtual host & .htaccess configuration
+LoadModule rewrite_module modules/mod_rewrite.so
+LoadModule ssl_module modules/mod_ssl.so
+Listen 443
+IncludeOptional conf.d/*.conf
+Define APP_ENV production
+
+<VirtualHost *:443>
+    # TLS and host configuration
+    ServerName example.com
+    ServerAlias www.example.com
+    DocumentRoot "/var/www/html"
+    KeepAlive On
+    KeepAliveTimeout 5
+    SetEnv APP_MODE "production"
+
+    SSLEngine On
+    SSLProtocol all -SSLv3 -TLSv1 -TLSv1.1
+    SSLCertificateFile /etc/ssl/certs/example.crt
+    SSLCertificateKeyFile /etc/ssl/private/example.key
+
+    <Directory "/var/www/html">
+        Options -Indexes +FollowSymLinks -MultiViews
+        AllowOverride All
+        DirectoryIndex index.html index.php
+        Require all granted
+    </Directory>
+
+    <LocationMatch "^/api/v[0-9]+/">
+        ProxyPreserveHost On
+        ProxyPass http://127.0.0.1:8080/api/
+        ProxyPassReverse http://127.0.0.1:8080/api/
+        RequestHeader set X-Forwarded-Proto "https"
+    </LocationMatch>
+
+    <IfModule mod_rewrite.c>
+        RewriteEngine On
+        RewriteBase /
+        RewriteCond %{HTTPS} !=on [NC]
+        RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+        RewriteRule ^/old/([a-z0-9-]+)$ /new/$1?host=%{HTTP_HOST}&sub=%1&sp=%20 [L,R=301,NC,QSA]
+    </IfModule>
+
+    <If "%{HTTP_HOST} == 'example.com' && %{HTTPS} == 'on'">
+        Header always set Strict-Transport-Security \
+            "max-age=31536000; includeSubDomains; env=${APP_ENV}"
+        Header set X-Request-Uri "%{REQUEST_URI}"
+    </If>
+
+    <IfVersion >= 2.4>
+        AllowOverride None
+        Require all denied
+    </IfVersion>
+
+    ErrorLog ${APACHE_LOG_DIR}/error.log
+    CustomLog ${APACHE_LOG_DIR}/access.log combined
+</VirtualHost>

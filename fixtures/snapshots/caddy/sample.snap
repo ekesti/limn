@@ -1,0 +1,219 @@
+| # Caddyfile reverse proxy & static site configuration
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| {
+  ^ punct
+| 	email {$ADMIN_EMAIL:admin@example.com}
+  	^^^^^ kwd
+  	      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ var
+| 	acme_ca https://acme-v02.api.letsencrypt.org/directory
+  	^^^^^^^ kwd
+| 	servers :443 {
+  	^^^^^^^ kwd
+  	             ^ punct
+| 		timeouts {
+  		^^^^^^^^ kwd
+  		         ^ punct
+| 			read_body 10s
+  			^^^^^^^^^ prop
+  			          ^^^ num
+| 			read_header 5s
+  			^^^^^^^^^^^ prop
+  			            ^^ num
+| 			idle 5m
+  			^^^^ prop
+  			     ^^ num
+| 		}
+  		^ punct
+| 		max_header_size 10MB
+  		^^^^^^^^^^^^^^^ kwd
+  		                ^^^^ num
+| 	}
+  	^ punct
+| }
+  ^ punct
+|
+| # Reusable security headers snippet
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| (security_headers) {
+  ^ punct
+   ^^^^^^^^^^^^^^^^ section
+                   ^ punct
+                     ^ punct
+| 	header {
+  	^^^^^^ kwd
+  	       ^ punct
+| 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+  		^^^^^^^^^^^^^^^^^^^^^^^^^ prop
+  		                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+| 		X-Content-Type-Options "nosniff"
+  		^^^^^^^^^^^^^^^^^^^^^^ prop
+  		                       ^^^^^^^^^ str
+| 		-Server
+  		^^^^^^^ prop
+| 	}
+  	^ punct
+| }
+  ^ punct
+|
+| import snippets/*.caddy
+  ^^^^^^ kwd
+|
+| https://example.com:8443, :80 {
+  ^^^^^^^^^^^^^^^^^^^^^^^^ section
+                          ^ punct
+                            ^^^ section
+                                ^ punct
+| 	import security_headers
+  	^^^^^^ kwd
+|
+| 	tls /etc/ssl/cert.pem /etc/ssl/key.pem
+  	^^^ kwd
+|
+| 	log {
+  	^^^ kwd
+  	    ^ punct
+| 		output file /var/log/caddy/access.log {
+  		^^^^^^ kwd
+  		                                      ^ punct
+| 			roll_size 64MiB
+  			^^^^^^^^^ kwd
+  			          ^^^^^ num
+| 			roll_keep 5
+  			^^^^^^^^^ kwd
+  			          ^ num
+| 		}
+  		^ punct
+| 		format json
+  		^^^^^^ kwd
+| 	}
+  	^ punct
+|
+| 	@api {
+  	^^^^ var
+  	     ^ punct
+| 		path /api/*
+  		^^^^ kwd
+| 		method GET POST
+  		^^^^^^ kwd
+| 	}
+  	^ punct
+| 	@static path *.css *.js *.woff2
+  	^^^^^^^ var
+  	        ^^^^ kwd
+|
+| 	encode zstd gzip
+  	^^^^^^ kwd
+| 	root * /srv/www
+  	^^^^ kwd
+  	     ^ oper
+|
+| 	rate_limit {
+  	^^^^^^^^^^ kwd
+  	           ^ punct
+| 		zone api_zone {
+  		^^^^ prop
+  		              ^ punct
+| 			key {http.request.remote.host}
+  			^^^ prop
+  			    ^^^^^^^^^^^^^^^^^^^^^^^^^^ var
+| 			window 1m
+  			^^^^^^ prop
+  			       ^^ num
+| 		}
+  		^ punct
+| 	}
+  	^ punct
+|
+| 	handle @api {
+  	^^^^^^ kwd
+  	       ^^^^ var
+  	            ^ punct
+| 		reverse_proxy localhost:8080 127.0.0.1:8081 {
+  		^^^^^^^^^^^^^ kwd
+  		                                            ^ punct
+| 			lb_policy round_robin
+  			^^^^^^^^^ kwd
+| 			health_uri /healthz
+  			^^^^^^^^^^ kwd
+| 			health_interval 30s
+  			^^^^^^^^^^^^^^^ kwd
+  			                ^^^ num
+| 			header_up X-Real-IP {http.request.remote.host}
+  			^^^^^^^^^ kwd
+  			                    ^^^^^^^^^^^^^^^^^^^^^^^^^^ var
+| 		}
+  		^ punct
+| 	}
+  	^ punct
+|
+| 	handle_path /legacy/* {
+  	^^^^^^^^^^^ kwd
+  	                      ^ punct
+| 		redir https://example.com{http.request.uri} 301
+  		^^^^^ kwd
+  		                         ^^^^^^^^^^^^^^^^^^ var
+  		                                            ^^^ num
+| 	}
+  	^ punct
+|
+| 	handle /admin/* {
+  	^^^^^^ kwd
+  	                ^ punct
+| 		basic_auth {
+  		^^^^^^^^^^ kwd
+  		           ^ punct
+| 			admin $2a$14$examplehashvaluehere
+  			^^^^^ kwd
+| 		}
+  		^ punct
+| 		php_fastcgi unix//run/php/php-fpm.sock
+  		^^^^^^^^^^^ kwd
+| 	}
+  	^ punct
+|
+| 	respond /health <<HTML
+  	^^^^^^^ kwd
+  	                ^^ oper
+  	                  ^^^^ kwd
+| 		<!doctype html>
+  ^^^^^^^^^^^^^^^^^~ str
+| 		<h1>OK</h1>
+  ^^^^^^^^^^^^^~ str
+| 		HTML 200
+  ^^^^^^ kwd
+  		     ^^^ num
+|
+| 	respond /multiline "line one
+  	^^^^^^^ kwd
+  	                   ^^^^^^^^^~ str
+| 		} still inside quoted string" 200
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+  		                              ^^^ num
+|
+| 	respond /banner `Raw backtick string with "quotes" and \slashes` 200
+  	^^^^^^^ kwd
+  	                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+  	                                                                 ^^^ num
+|
+| 	handle {
+  	^^^^^^ kwd
+  	       ^ punct
+| 		try_files {path} /index.html
+  		^^^^^^^^^ kwd
+  		          ^^^^^^ var
+| 		file_server browse
+  		^^^^^^^^^^^ kwd
+| 	}
+  	^ punct
+| }
+  ^ punct
+|
+| log.example.com {
+  ^^^^^^^^^^^^^^^ section
+                  ^ punct
+| 	respond "ok" 200
+  	^^^^^^^ kwd
+  	        ^^^^ str
+  	             ^^^ num
+| }
+  ^ punct
