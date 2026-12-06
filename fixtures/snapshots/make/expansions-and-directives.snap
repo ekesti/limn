@@ -1,0 +1,62 @@
+| SRC := $(wildcard *.c)
+  ^^^ var
+      ^^ oper
+         ^^ punct
+           ^^^^^^^^ func
+                       ^ punct
+| OBJ = $(patsubst %.c,%.o,$(SRC))
+  ^^^ var
+      ^ oper
+        ^^ punct
+          ^^^^^^^^ func
+                   ^ oper
+                      ^ punct
+                       ^ oper
+                          ^^^ punct
+                             ^^^ var
+                                ^^ punct
+| ALT = ${filter-out %.h,${SRC}}
+  ^^^ var
+      ^ oper
+        ^^ punct
+          ^^^^^^^^^^ func
+                     ^ oper
+                        ^^^ punct
+                           ^^^ var
+                              ^^ punct
+| SUB = $(SRC:.c=.o)
+  ^^^ var
+      ^ oper
+        ^^ punct
+          ^^^ var
+             ^ punct
+                ^ oper
+                   ^ punct
+| VAR_DIR = $(dir) $(dir src/a.c)
+  ^^^^^^^ var
+          ^ oper
+            ^^ punct
+              ^^^ var
+                 ^ punct
+                   ^^ punct
+                     ^^^ func
+                                ^ punct
+| define HELP
+  ^^^^^^ kwd
+         ^^^^ var
+| text $(X)
+       ^^ punct
+         ^ var
+          ^ punct
+| endef
+  ^^^^^ kwd
+| export PATH
+  ^^^^^^ kwd
+         ^^^^ var
+| unexport FOO
+  ^^^^^^^^ kwd
+           ^^^ var
+| override CFLAGS += -O2
+  ^^^^^^^^ kwd
+           ^^^^^^ var
+                  ^^ oper

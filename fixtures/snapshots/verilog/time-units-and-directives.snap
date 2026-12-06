@@ -1,0 +1,40 @@
+| `timescale 10ns / 100ps
+  ^^^^^^^^^^ kwd
+             ^^^^ num
+                  ^ oper
+                    ^^^^^ num
+| `define W 8
+  ^^^^^^^ kwd
+          ^ var
+            ^ num
+| `ifdef W
+  ^^^^^^ kwd
+         ^ var
+| #10ns a = 1;
+   ^^^^ num
+        ^ var
+          ^ oper
+            ^ num
+             ^ punct
+| #1.5us b = `W;
+   ^^^^^ num
+         ^ var
+           ^ oper
+             ^^ const
+               ^ punct
+| #1s c = 100ps;
+   ^^ num
+      ^ var
+        ^ oper
+          ^^^^^ num
+               ^ punct
+| `else
+  ^^^^^ kwd
+| #5fs a = 0;
+   ^^^ num
+       ^ var
+         ^ oper
+           ^ num
+            ^ punct
+| `endif
+  ^^^^^^ kwd

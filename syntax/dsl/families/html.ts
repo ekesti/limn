@@ -60,13 +60,6 @@ function braceEmbedRule(lang: string, svelteBlocks: boolean, tr?: Trans): Syntax
   );
 }
 
-/** XML `<![CDATA[...]]>` section rule and mode. */
-export function cdataRule(g: GrammarBuilder): SyntaxRule {
-  const cdata = g.mode("cdata");
-  cdata.rules(lit("]]>", "kwd", { trans: g.pop() }));
-  return lit("<![CDATA[", "kwd", { trans: g.push(cdata) });
-}
-
 /** Vue-style `{{ expr }}` interpolation rule (stops before `</` outside strings if unclosed). */
 export function mustacheRule(lang: string): SyntaxRule {
   return rule(
@@ -151,6 +144,10 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
     { name, aliases, group: "web", extensions },
     (g) => {
       const root = g.mode("root");
+      const cdata = g.mode("cdata");
+      const decl = g.mode("decl");
+      const declBracket = g.mode("declBracket");
+      const pi = g.mode("pi");
       const closeTagName = g.mode("closeTagName");
       const openTagName = g.mode("openTagName");
       const tagAttrs = g.mode("tagAttrs");
@@ -176,22 +173,21 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
           trans: g.push(closeTagName),
         }),
         blockComment("<!--", "-->"),
-        rule(
-          p
-            .seq(
-              "<!",
-              p.repeat(
-                p.choice(
-                  p.span(cs.not(">["), { min: 1 }),
-                  p.seq("[", p.balanced("[", "]", { requireClose: true })),
-                ),
-              ),
-              p.opt(">"),
-            )
-            .emit("section"),
-        ),
-        rule(p.seq("<?", p.span(cs.not(">")), p.opt(">")).emit("section")),
+        lit("<![CDATA[", "kwd", { trans: g.push(cdata) }),
+        lit("<!", "section", { trans: g.push(decl) }),
+        lit("<?", "section", { trans: g.push(pi) }),
       );
+
+      cdata.rules(lit("]]>", "kwd", { trans: g.pop() }));
+      decl.defaultKind("section").rules(
+        lit("[", "section", { trans: g.push(declBracket) }),
+        lit(">", "section", { trans: g.pop() }),
+      );
+      declBracket.defaultKind("section").rules(
+        lit("[", "section", { trans: g.push(declBracket) }),
+        lit("]", "section", { trans: g.pop() }),
+      );
+      pi.defaultKind("section").rules(lit(">", "section", { trans: g.pop() }));
 
       const attrRules: SyntaxRule[] = [
         ...(ext?.attrs ?? []),

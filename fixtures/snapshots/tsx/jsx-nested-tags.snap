@@ -3,16 +3,16 @@
         ^^ var
            ^ oper
              ^^^ punct
-                ^^^ var
+                ^^^ kwd
                    ^^ punct
-                     ^^^^ var
+                     ^^^^ kwd
                          ^ punct
                                     ^^ punct
-                                      ^^^^ var
+                                      ^^^^ kwd
                                           ^^ punct
                                             ^^^^ type
                                                  ^^^^ punct
-                                                     ^^^ var
+                                                     ^^^ kwd
                                                         ^^ punct
                                                           ^^^^^^ type
                                                                  ^^^^^^ punct

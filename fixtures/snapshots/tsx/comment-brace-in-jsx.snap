@@ -3,23 +3,23 @@
         ^^ var
            ^ oper
              ^ punct
-              ^^^ var
+              ^^^ kwd
                  ^^ punct
                    ^^^^^^^^^^^^^^^ cmnt
                                   ^^ punct
-                                    ^^^^ var
+                                    ^^^^ kwd
                                         ^ punct
                                            ^^ punct
-                                             ^^^^ var
+                                             ^^^^ kwd
                                                  ^^^ punct
-                                                    ^^^ var
+                                                    ^^^ kwd
                                                        ^^ punct
 | const b = <div>{
   ^^^^^ kwd
         ^ var
           ^ oper
             ^ punct
-             ^^^ var
+             ^^^ kwd
                 ^^ punct
 |   // }
     ^^^^ cmnt
@@ -27,5 +27,5 @@
     ^^^^ var
 | }</div>;
   ^^^ punct
-     ^^^ var
+     ^^^ kwd
         ^^ punct

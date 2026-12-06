@@ -62,7 +62,7 @@ export function addJsxModes(
     ident({
       start: JSX_TAG_LOWER,
       cont: JSX_TAG_CONT,
-      fallback: "var",
+      fallback: "kwd",
       trans: g.to(jsxCloseEnd),
     }),
   );
@@ -82,7 +82,7 @@ export function addJsxModes(
     ident({
       start: JSX_TAG_LOWER,
       cont: JSX_TAG_CONT,
-      fallback: "var",
+      fallback: "kwd",
       trans: g.to(jsxAttrs),
     }),
   );

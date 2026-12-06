@@ -69,7 +69,7 @@
         ^^ var
            ^ oper
              ^ punct
-              ^^^^^^^ var
+              ^^^^^^^ kwd
                      ^^ punct
                        ^^^^^^ type
                               ^^^ punct
@@ -83,5 +83,5 @@
                                                       ^^^^ var
                                                           ^ punct
                                                             ^^^^ punct
-                                                                ^^^^^^^ var
+                                                                ^^^^^^^ kwd
                                                                        ^^ punct

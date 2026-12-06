@@ -1,6 +1,6 @@
 | <div className="a
   ^ punct
-   ^^^ var
+   ^^^ kwd
        ^^^^^^^^^ prop
                 ^ oper
                  ^^~ str

@@ -11,13 +11,13 @@
                  ^^ punct
                     ^^ kwd
                        ^ punct
-                        ^^^ var
+                        ^^^ kwd
                             ^^^^^ prop
                                  ^ oper
                                   ^^^ str
                                      ^ punct
                                         ^^ punct
-                                          ^^^ var
+                                          ^^^ kwd
                                              ^^ punct
 | </script>
   ^^ punct

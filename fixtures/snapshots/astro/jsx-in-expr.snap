@@ -10,14 +10,14 @@
                    ^ punct
                      ^^ kwd
                         ^ punct
-                         ^^ var
+                         ^^ kwd
                             ^^^^^ prop
                                  ^ oper
                                   ^^^^^^ str
                                         ^^ punct
                                           ^ var
                                            ^^^ punct
-                                              ^^ var
+                                              ^^ kwd
                                                 ^^^^^ punct
                                                      ^^ kwd
                                                        ^ punct

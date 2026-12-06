@@ -1,4 +1,8 @@
-import { esc, codeLang, cs, p, rule, sigilIdent } from "../dsl/index.ts";
+import { codeLang, cs, esc, ident, lit, p, rule, sigilIdent, words } from "../dsl/index.ts";
+
+const verilogDirectives = words({
+  kwd: "`begin_keywords `celldefine `default_nettype `define `else `elsif `end_keywords `endcelldefine `endprotect `endif `ifdef `ifndef `include `line `nounconnected_drive `pragma `protect `resetall `timescale `unconnected_drive `undef `undefineall",
+});
 
 export default codeLang({
   name: "verilog",
@@ -15,6 +19,10 @@ export default codeLang({
   },
   comments: { line: "//", block: ["/*", "*/"] },
   strings: [{ quote: '"', escape: esc.backslash("hex2", "oct3") }],
+  numberSuffix: p.seq(
+    p.choice("step", "ms", "us", "ns", "ps", "fs", "s"),
+    p.notLook(p.char(cs.identCont)),
+  ),
   rules: [
     // Escaped identifiers (`\data[0] `) extend to whitespace.
     rule(p.seq("\\", p.span(cs.not(cs.allWs), { min: 1 })).emit("var")),
@@ -36,8 +44,14 @@ export default codeLang({
         )
         .emit("num"),
     ),
-    // Preprocessor directive (`define, `include, `ifdef, `timescale)
-    sigilIdent("`", { emit: "var" }),
+    // Compiler directives (`define, `include, `ifdef, `timescale) vs macro uses (`WIDTH).
+    lit("`", "plain", { nextIn: cs.not(cs.identStart) }),
+    ident({
+      start: cs.of("`"),
+      cont: cs.identCont,
+      table: verilogDirectives,
+      fallback: "const",
+    }),
     // System task/function ($display, $finish, $clog2)
     sigilIdent("$", { emit: "func" }),
   ],

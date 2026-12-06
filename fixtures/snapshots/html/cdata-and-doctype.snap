@@ -1,0 +1,19 @@
+| <!DOCTYPE html [
+  ^^^^^^^^^^^^^^^^~ section
+|   <!ENTITY copy "&#169;">
+  ^^^^^^^^^^^^^^^^^^^^^^^^^~ section
+| ]>
+  ^^ section
+| <svg>
+  ^ punct
+   ^^^ kwd
+      ^ punct
+| <![CDATA[
+  ^^^^^^^^^ kwd
+| <p>text</p>
+| ]]>
+  ^^^ kwd
+| </svg>
+  ^^ punct
+    ^^^ kwd
+       ^ punct

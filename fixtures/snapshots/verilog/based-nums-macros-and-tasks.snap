@@ -1,12 +1,10 @@
 | `timescale 1ns/1ps
-  ^^^^^^^^^^ var
-             ^ num
-              ^^ var
+  ^^^^^^^^^^ kwd
+             ^^^ num
                 ^ oper
-                 ^ num
-                  ^^ var
+                 ^^^ num
 | `define WIDTH 32
-  ^^^^^^^ var
+  ^^^^^^^ kwd
           ^^^^^ var
                 ^^ num
 |
@@ -18,7 +16,7 @@
                              ^^^ type
                                  ^ var
                                    ^ oper
-                                     ^^^^^^ var
+                                     ^^^^^^ const
                                            ^ punct
                                              ^ punct
 |     input  logic         clk,
