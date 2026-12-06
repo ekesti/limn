@@ -14,6 +14,8 @@ func langFromFilename(name string) string {
 		return "cmake"
 	case "dockerfile":
 		return "docker"
+	case ".gitignore", ".dockerignore", ".npmignore", ".prettierignore", ".eslintignore", ".stylelintignore", ".containerignore", ".hgignore":
+		return "gitignore"
 	case "makefile", "gnumakefile":
 		return "make"
 	}
@@ -69,6 +71,8 @@ func langFromFilename(name string) string {
 		return "fsharp"
 	case "gd":
 		return "gdscript"
+	case "gitignore", "dockerignore", "npmignore", "hgignore":
+		return "gitignore"
 	case "gleam":
 		return "gleam"
 	case "glsl", "vert", "frag":

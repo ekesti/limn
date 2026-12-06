@@ -107,6 +107,7 @@ var languageSamples = map[string]string{
 	"sass":       "$c: #fff\n=box\n  color: $c\n.a\n  +box\n",
 	"svg":        "<svg><style>.a { fill: red; }</style><script>const x = 1;</script></svg>\n",
 	"dotenv":     "BIN=$HOME/bin:${PATH}\nGREETING=\"hi $USER\"\nLITERAL='hi $USER'\n",
+	"gitignore":  "# build\n/target/\n*.log\n!keep.log\ndocs/**/*.md\n\\#literal\nfile[0-9].txt\n",
 	"wxml":       "<view wx:if=\"{{ok}}\"><text>{{msg}}</text></view>\n",
 }
 

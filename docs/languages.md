@@ -11,7 +11,7 @@
 | JavaScript and TypeScript | `lang-js` | arkts, js, jsx, ts, tsx |
 | Web Markup and Styles | `lang-web` | astro, css, html, liquid, nunjucks, sass, scss, svelte, svg, vue, wxml, xml |
 | Docs and Diagrams | `lang-docs` | md, mermaid, rst, tex, typst |
-| Data, Config, and Query | `lang-data` | antlr, cmake, dotenv, graphql, hcl, ini, json, nginx, prisma, proto, sparql, sql, thrift, toml, yaml |
+| Data, Config, and Query | `lang-data` | antlr, cmake, dotenv, gitignore, graphql, hcl, ini, json, nginx, prisma, proto, sparql, sql, thrift, toml, yaml |
 | Shell, Build, and Formats | `lang-shell` | awk, bash, bat, diff, docker, fish, http, log, make, nu, plain, powershell, regex |
 
 ### Canonical Names and Aliases
@@ -44,6 +44,7 @@
 | `fortran` | `f90`, `f95`, `f03`, `f77` | Systems and Hardware |
 | `fsharp` | `fs`, `fsx`, `fsi` | Functional and Logic |
 | `gdscript` | `gd` | Scripting and Scientific |
+| `gitignore` | `ignore`, `dockerignore`, `npmignore`, `prettierignore`, `eslintignore`, `stylelintignore`, `containerignore`, `hgignore` | Data, Config, and Query |
 | `gleam` | - | Functional and Logic |
 | `glsl` | `vert`, `frag` | Systems and Hardware |
 | `go` | `golang` | Systems and Hardware |

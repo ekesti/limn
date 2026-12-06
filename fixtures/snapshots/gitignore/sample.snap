@@ -1,0 +1,31 @@
+| # build output
+  ^^^^^^^^^^^^^^ cmnt
+| /target/
+  ^ punct
+         ^ punct
+| *.log
+  ^ oper
+| !keep.log
+  ^ oper
+| docs/**/*.md
+      ^ punct
+       ^^ oper
+         ^ punct
+          ^ oper
+| \#not-a-comment
+  ^^ esc
+| \!important.txt
+  ^^ esc
+| file[0-9].txt
+      ^^^^^ oper
+| img_[!a-z]?.png
+      ^^^^^^^ oper
+| log_[[:digit:]]_[]a].txt
+      ^^^^^^^^^^^ oper
+                  ^^^^ oper
+| escaped[a\]b].txt
+         ^^^^^^ oper
+| foo#bar!baz
+| trailing\ 
+          ^^ esc
+| unclosed[bracket.txt

@@ -1,0 +1,14 @@
+# build output
+/target/
+*.log
+!keep.log
+docs/**/*.md
+\#not-a-comment
+\!important.txt
+file[0-9].txt
+img_[!a-z]?.png
+log_[[:digit:]]_[]a].txt
+escaped[a\]b].txt
+foo#bar!baz
+trailing\ 
+unclosed[bracket.txt
