@@ -12,12 +12,6 @@ export interface EncodedPool {
   readonly strings: readonly string[];
   readonly masks: readonly RangeMask[];
   readonly patCode: readonly number[];
-  readonly ruleCode: readonly number[];
-}
-
-export interface SharedRuleCandidate {
-  readonly matcherKey: string;
-  readonly matcherBytes: readonly number[];
 }
 
 export interface PoolBuilder {
@@ -26,7 +20,6 @@ export interface PoolBuilder {
   readonly strings: string[];
   readonly masks: RangeMask[];
   readonly patCode: number[];
-  readonly ruleCode: number[];
   strIdx(s: string): number;
   maskIdx(m: RangeMask): number;
   patOff(
@@ -34,26 +27,18 @@ export interface PoolBuilder {
     embedIdx: (name: string) => number,
     resolveModeIdx: (name: string) => number,
   ): number;
-  clone(): PoolBuilder;
 }
 
 export function createPoolBuilder(
   id: string,
   featureGroups: readonly LangGroup[],
-  seed?: {
-    readonly strings: readonly string[];
-    readonly masks: readonly RangeMask[];
-    readonly patCode: readonly number[];
-    readonly patMap: ReadonlyMap<string, number>;
-  },
 ): PoolBuilder {
-  const strings: string[] = seed ? [...seed.strings] : [];
-  const strMap = new Map<string, number>(strings.map((s, i) => [s, i]));
-  const masks: RangeMask[] = seed ? [...seed.masks] : [];
-  const maskMap = new Map<RangeMask, number>(masks.map((m, i) => [m, i]));
-  const patCode: number[] = seed ? [...seed.patCode] : [];
-  const patMap = new Map<string, number>(seed?.patMap);
-  const ruleCode: number[] = [];
+  const strings: string[] = [];
+  const strMap = new Map<string, number>();
+  const masks: RangeMask[] = [];
+  const maskMap = new Map<RangeMask, number>();
+  const patCode: number[] = [];
+  const patMap = new Map<string, number>();
 
   const strIdx = (s: string): number => {
     let idx = strMap.get(s);
@@ -110,48 +95,10 @@ export function createPoolBuilder(
     strings,
     masks,
     patCode,
-    ruleCode,
     strIdx,
     maskIdx,
     patOff,
-    clone: () =>
-      createPoolBuilder(id, featureGroups, {
-        strings,
-        masks,
-        patCode,
-        patMap,
-      }),
   };
-}
-
-/**
- * Interns rule matchers that repeat across languages in the same pool when
- * sharing (`SharedRef`, 3 bytes per ref) saves net bytecode bytes.
- */
-export function internSharedRules(
-  pool: PoolBuilder,
-  ruleLists: ReadonlyArray<readonly SharedRuleCandidate[]>,
-): Map<string, number> {
-  const counts = new Map<string, { count: number; bytes: readonly number[] }>();
-  for (const rules of ruleLists) {
-    for (const r of rules) {
-      const cur = counts.get(r.matcherKey);
-      if (cur) cur.count++;
-      else counts.set(r.matcherKey, { count: 1, bytes: r.matcherBytes });
-    }
-  }
-
-  const sharedOff = new Map<string, number>();
-  for (const [key, { count, bytes }] of counts) {
-    // Sharing saves bytes when count * bytes.length > bytes.length + count * 3.
-    if (count >= 2 && bytes.length * (count - 1) > count * 3) {
-      const off = pool.ruleCode.length;
-      if (off > 0xffff) throw new Error(`pool ${pool.id}: ruleCode offset > 65535`);
-      sharedOff.set(key, off);
-      pool.ruleCode.push(...bytes);
-    }
-  }
-  return sharedOff;
 }
 
 export function toEncodedPool(pool: PoolBuilder): EncodedPool {
@@ -161,6 +108,5 @@ export function toEncodedPool(pool: PoolBuilder): EncodedPool {
     strings: pool.strings,
     masks: pool.masks,
     patCode: pool.patCode,
-    ruleCode: pool.ruleCode,
   };
 }

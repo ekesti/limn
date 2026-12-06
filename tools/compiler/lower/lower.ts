@@ -18,7 +18,7 @@ import type {
   WordCheckDef,
   WordTableDef,
 } from "../ir.ts";
-import { VMEscFlag, VMOp, VMQuotedEsc, VMWordCheckWhen } from "../vm-format.ts";
+import { PatLineCloseFlag, VMEscFlag, VMOp, VMQuotedEsc, VMWordCheckWhen } from "../vm-format.ts";
 import { inferFirstMask } from "./first.ts";
 
 const ESC_FEATURE_BIT: Readonly<Record<EscapeFeature, number>> = {
@@ -427,9 +427,10 @@ function lowerPatternNode(
         lowerPatternNode(ctx, st, ast.newline),
         { p: "mark", slot: bodyStart },
         {
-          p: "scanFenceClose",
+          p: "scanLineClose",
           capA: capStart,
           capB: fenceEnd,
+          flags: PatLineCloseFlag.FenceRepeat,
           maxLead: ast.maxLead,
           bodyEndSlot: bodyEnd,
           closeEndSlot: closeEnd,
@@ -505,6 +506,7 @@ function lowerPatternNode(
           capA: delimStart,
           capB: delimEnd,
           flags: closeFlags,
+          maxLead: 0,
           bodyEndSlot: bodyEnd,
           closeEndSlot: closeEnd,
         },

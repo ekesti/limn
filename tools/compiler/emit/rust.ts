@@ -5,6 +5,7 @@ import { LANG_GROUPS, type LangGroup, type LangMeta, TOKEN_KIND_ID } from "../ir
 import {
   chunkNums,
   type CompileInput,
+  encodeByteChunks,
   encodeEntryChunks,
   escapeByteStr,
   escapeRustStr,
@@ -120,6 +121,17 @@ function renderRustGrammars(bundle: EncodedBundle): string {
     "use crate::vm;",
   ];
 
+  const rustByteLines = (bytes: readonly number[], prefix: string, suffix: string): string[] => {
+    const chunks = encodeByteChunks(bytes, 96);
+    if (chunks.length === 0) return [`${prefix}b""${suffix}`];
+    if (chunks.length === 1) return [`${prefix}b"${chunks[0]!}"${suffix}`];
+    return [
+      `${prefix}b"\\`,
+      ...chunks.map((c) => `${c}\\`),
+      `"${suffix}`,
+    ];
+  };
+
   for (const pool of pools) {
     const cfg = rustCfgAttr(pool.featureGroups);
     const id = `POOL_${screamingSnake(pool.id)}`;
@@ -129,18 +141,13 @@ function renderRustGrammars(bundle: EncodedBundle): string {
       `static ${id}: vm::Pool = vm::Pool::new(`,
       `    &[${pool.strings.map((s) => escapeRustStr(s)).join(", ")}],`,
       `    &[${pool.masks.map((m) => `b${escapeByteStr(m)}`).join(", ")}],`,
-      "    &[",
-      ...chunkNums(pool.patCode, 24, "        "),
-      "    ],",
-      "    &[",
-      ...chunkNums(pool.ruleCode, 24, "        "),
-      "    ],",
+      ...rustByteLines(pool.patCode, "    ", ","),
       ");",
     );
   }
 
   for (const enc of encodedLangs) {
-    const { spec, tables, poolId, featureGroups, baseLang, parentLang, startMode, embeds, code } = enc;
+    const { spec, tables, poolId, featureGroups, baseLang, startMode, embeds, code } = enc;
     const cfg = rustCfgAttr(featureGroups);
     const id = `SPEC_${screamingSnake(spec.name)}`;
     const fnName = snakeCase(spec.name);
@@ -156,7 +163,6 @@ function renderRustGrammars(bundle: EncodedBundle): string {
         `    pool: ${baseId}.pool,`,
         `    tables: ${baseId}.tables,`,
         `    embeds: ${baseId}.embeds,`,
-        `    parent_code: ${baseId}.parent_code,`,
         `    code: ${baseId}.code,`,
         "};",
       );
@@ -186,10 +192,7 @@ function renderRustGrammars(bundle: EncodedBundle): string {
       }
       lines.push(
         `    embeds: &[${embeds.map((n) => snakeCase(n)).join(", ")}],`,
-        `    parent_code: ${parentLang ? `SPEC_${screamingSnake(parentLang)}.code` : "&[]"},`,
-        "    code: &[",
-        ...chunkNums(code, 24, "        "),
-        "    ],",
+        ...rustByteLines(code, "    code: ", ","),
         "};",
       );
     }

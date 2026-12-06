@@ -172,14 +172,7 @@ function renderTSGrammars(bundle: EncodedBundle): string {
     const patB64 = pool.patCode.length
       ? JSON.stringify(Buffer.from(pool.patCode).toString("base64"))
       : undefined;
-    const ruleB64 = pool.ruleCode.length
-      ? JSON.stringify(Buffer.from(pool.ruleCode).toString("base64"))
-      : undefined;
-    if (ruleB64 !== undefined) {
-      args.push(patB64 ?? '""', ruleB64);
-    } else if (patB64 !== undefined) {
-      args.push(patB64);
-    }
+    if (patB64 !== undefined) args.push(patB64);
     lines.push("", `const ${id} = /*@__PURE__*/ P(${args.join(",")});`);
   }
 
@@ -194,7 +187,7 @@ function renderTSGrammars(bundle: EncodedBundle): string {
   >();
 
   for (const enc of encodedLangs) {
-    const { spec, tables, poolId, baseLang, parentLang, startMode, embeds, code } = enc;
+    const { spec, tables, poolId, baseLang, startMode, embeds, code } = enc;
     const fnName = camelCase(spec.name);
     const vis = spec.internal ? "const" : "export const";
     if (baseLang) {
@@ -233,7 +226,6 @@ function renderTSGrammars(bundle: EncodedBundle): string {
     const embedsLit = embeds.length
       ? `() => [${embeds.map((n) => camelCase(n)).join(",")}]`
       : undefined;
-    const parentCodeVar = parentLang ? baseInfo.get(parentLang)!.codeVar : undefined;
 
     let codeArg = codeLit;
     let tablesArg = tablesLit;
@@ -258,8 +250,6 @@ function renderTSGrammars(bundle: EncodedBundle): string {
       tablesArg,
       aliasesLit,
       embedsArg,
-      parentCodeVar !== undefined ? "0" : undefined,
-      parentCodeVar,
     ];
     while (args.length > 3 && args[args.length - 1] === undefined) args.pop();
     lines.push(

@@ -10,6 +10,7 @@ import {
   camelCase,
   chunkNums,
   type CompileInput,
+  encodeByteChunks,
   encodeEntryChunks,
   escapeByteStr,
   escapeUtf8ByteStr,
@@ -190,10 +191,29 @@ function renderGoGrammars(bundle: EncodedBundle): string {
     internalNames.has(name) ? camelCase(name) : goFuncName(name);
 
   const pushAligned = (fields: ReadonlyArray<readonly [string, string]>): void => {
-    const col = Math.max(...fields.map(([k]) => k.length)) + 1;
-    for (const [k, v] of fields) {
-      lines.push(`	${(k + ":").padEnd(col)} ${v}`);
+    // gofmt aligns consecutive single-line fields, breaking alignment groups on multi-line values.
+    let i = 0;
+    while (i < fields.length) {
+      if (fields[i]![1].includes("\n")) {
+        lines.push(`	${fields[i]![0]}: ${fields[i]![1]}`);
+        i++;
+        continue;
+      }
+      let j = i;
+      while (j < fields.length && !fields[j]![1].includes("\n")) j++;
+      const col = Math.max(...fields.slice(i, j).map(([k]) => k.length)) + 1;
+      for (let k = i; k < j; k++) {
+        lines.push(`	${(fields[k]![0] + ":").padEnd(col)} ${fields[k]![1]}`);
+      }
+      i = j;
     }
+  };
+
+  const goByteStr = (bytes: readonly number[]): string => {
+    const chunks = encodeByteChunks(bytes, 96);
+    if (chunks.length === 0) return '""';
+    if (chunks.length === 1) return `"${chunks[0]!}"`;
+    return chunks.map((c) => `"${c}"`).join(" +\n\t\t");
   };
 
   for (const pool of pools) {
@@ -213,10 +233,7 @@ function renderGoGrammars(bundle: EncodedBundle): string {
       ]);
     }
     if (pool.patCode.length) {
-      fields.push(["PatCode", `[]byte{${pool.patCode.join(", ")}},`]);
-    }
-    if (pool.ruleCode.length) {
-      fields.push(["RuleCode", `[]byte{${pool.ruleCode.join(", ")}},`]);
+      fields.push(["PatCode", `${goByteStr(pool.patCode)},`]);
     }
     if (fields.length) pushAligned(fields);
     lines.push("}");
@@ -224,7 +241,7 @@ function renderGoGrammars(bundle: EncodedBundle): string {
 
   for (const enc of encodedLangs) {
     if (enc.baseLang) continue;
-    const { spec, tables, poolId, parentLang, code } = enc;
+    const { spec, tables, poolId, code } = enc;
     const id = `spec${pascalCase(spec.name)}`;
     lines.push("", `var ${id} = vm.Spec{`);
     const pre: Array<readonly [string, string]> = [
@@ -238,10 +255,7 @@ function renderGoGrammars(bundle: EncodedBundle): string {
     }
     pre.push(["Pool", `&pool${pascalCase(poolId)},`]);
     const post: Array<readonly [string, string]> = [
-      ...(parentLang
-        ? [["ParentCode", `spec${pascalCase(parentLang)}.Code,`] as const]
-        : []),
-      ["Code", `[]byte{${code.join(", ")}},`],
+      ["Code", `${goByteStr(code)},`],
     ];
 
     if (tables.length) {

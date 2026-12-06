@@ -17,7 +17,16 @@ import { generateGo } from "../emit/go.ts";
 import { generateRust } from "../emit/rust.ts";
 import { generateTS } from "../emit/ts.ts";
 import { generateZig } from "../emit/zig.ts";
-import { VMEscFlag, VMOp, VMQuotedEsc, VMWordCheckWhen } from "../vm-format.ts";
+import {
+  PatEmbedFlag,
+  PatLineCloseFlag,
+  PatOp,
+  VMEscFlag,
+  VMLitFlag,
+  VMOp,
+  VMQuotedEsc,
+  VMWordCheckWhen,
+} from "../vm-format.ts";
 import { inferFirstMask, lintLangs, lowerLang } from "./index.ts";
 
 function maskStr(mask: string): string {
@@ -617,5 +626,213 @@ describe("compiler structural validation and codegen invariants", () => {
     expect(escapeUtf8ByteStr("a→b")).toBe('"a\\xe2\\x86\\x92b"');
     expect(escapeRustStr("a→b")).toBe('"a\\u{2192}b"');
     expect(escapeRustStr('a\n\t"\\')).toBe('"a\\n\\t\\"\\\\"');
+  });
+});
+
+describe("V2 bytecode and PatCode invariants", () => {
+  test("encodes inline ASCII single-byte literals, PatOp.Byte, EmitCur, inline Look, and merged ScanLineClose", () => {
+    const ir = lowerLang(
+      defineLang({ name: "v2-ops-test", group: "data" }, (g) => {
+        g.mode("root").rules(
+          lit(["{", "}"], "punct"),
+          rule(p.seq(p.lit("@").emit("kwd"), p.look("x"), p.span(cs.alpha, { min: 1 }))),
+          rule(
+            p.fenced({
+              fence: p.span(cs.of("`"), { min: 3 }),
+              info: (lang) => lang(p.span(cs.alpha)),
+              maxLead: 3,
+              fenceKind: "kwd",
+              trailingNewline: true,
+            }),
+            { atLineStart: true },
+          ),
+        );
+      }),
+    );
+    const enc = encodeLang(ir);
+    // Rule 0 is Lit with InlineBytes flag (1 << 3) and raw ASCII bytes '{', '}' (not in string pool).
+    expect(enc.code[0]).toBe(3); // 3 rules
+    expect(enc.code[2]).toBe(VMOp.Lit);
+    expect(enc.code[5]! & VMLitFlag.InlineBytes).not.toBe(0);
+    expect(enc.code[7]).toBe("{".charCodeAt(0));
+    expect(enc.code[8]).toBe("}".charCodeAt(0));
+    expect(enc.pool.strings).not.toContain("{");
+    expect(enc.pool.strings).not.toContain("@");
+
+    // PatCode contains Byte, EmitCur, Look, Span1, ScanLineClose (with FenceRepeat), and tracked Embed.
+    const pat = enc.pool.patCode;
+    expect(pat).toContain(PatOp.Byte);
+    expect(pat).toContain(PatOp.EmitCur);
+    expect(pat).toContain(PatOp.Look);
+    expect(pat).toContain(PatOp.Span1);
+    expect(pat).toContain(PatOp.ScanLineClose);
+    const slcIdx = pat.indexOf(PatOp.ScanLineClose);
+    expect(pat[slcIdx + 3]! & PatLineCloseFlag.FenceRepeat).not.toBe(0);
+    expect(pat[slcIdx + 4]).toBe(3); // maxLead = 3
+  });
+
+  test("sets PatEmbedFlag.Tracked ONLY for unconditional tail embeds (keeps SVG CDATA & Astro frontmatter untracked)", () => {
+    const findEmbedFlags = (code: readonly number[]): number[] => {
+      const out: number[] = [];
+      let i = 0;
+      while (i < code.length) {
+        const op = code[i++]!;
+        switch (op) {
+          case PatOp.Ret:
+          case PatOp.AnyUtf8:
+          case PatOp.StdNum:
+            break;
+          case PatOp.Byte:
+          case PatOp.Lit:
+          case PatOp.LitFold:
+          case PatOp.Class:
+          case PatOp.Span0:
+          case PatOp.Span1:
+          case PatOp.Assert:
+          case PatOp.Choice8:
+          case PatOp.Commit8:
+          case PatOp.Mark:
+          case PatOp.ScanEscape:
+            i += 1;
+            break;
+          case PatOp.Choice16:
+          case PatOp.Commit16:
+          case PatOp.EmitCur:
+          case PatOp.SetLimit:
+            i += 2;
+            break;
+          case PatOp.Look: {
+            const hdr = code[i++]!;
+            i += hdr & 2 ? 2 : 1;
+            break;
+          }
+          case PatOp.SpanRange:
+          case PatOp.EmitSpan:
+            i += 3;
+            break;
+          case PatOp.Embed:
+            out.push(code[i + 2]!);
+            i += 5;
+            break;
+          case PatOp.ScanLineClose:
+          case PatOp.ScanIndentBlock:
+            i += 6;
+            break;
+          case PatOp.EmitTable:
+          case PatOp.ScanDelimClose:
+            i += 7;
+            break;
+          case PatOp.Until:
+            i += 3 + (code[i + 1]! & 2 ? 1 : 0);
+            break;
+          case PatOp.Balanced:
+            i += 5 + (code[i + 2]! & 2 ? 1 : 0) + (code[i + 2]! & 4 ? 3 : 0);
+            break;
+        }
+      }
+      return out;
+    };
+
+    // 1. Tail until-embed (HTML script) -> tracked, closeKind = 0
+    const tailUntil = encodeLang(
+      lowerLang(
+        defineLang({ name: "tail-until", group: "web" }, (g) => {
+          g.mode("root").rules(
+            rule(p.seq(p.lit(">").emit("punct"), p.until("</script", { fold: true, body: { embedLookup: "js" } }))),
+          );
+        }),
+      ),
+    );
+    const tailFlags = findEmbedFlags(tailUntil.pool.patCode);
+    expect(tailFlags.length).toBe(1);
+    expect(tailFlags[0]! & PatEmbedFlag.Tracked).not.toBe(0);
+    expect(tailFlags[0]! >>> PatEmbedFlag.CloseKindShift).toBe(0);
+
+    // 2. Astro-style frontmatter (trailing opt closing ---) -> UNTRACKED
+    const astroFm = encodeLang(
+      lowerLang(
+        defineLang({ name: "astro-fm", group: "web" }, (g) => {
+          g.mode("root").rules(
+            rule(
+              p.seq(
+                p.atStart(),
+                p.lit("---").emit("section"),
+                p.newline(),
+                p.until("\n---", { body: { embedLookup: "ts" } }),
+                p.opt(p.seq("\n", p.lit("---").emit("section"))),
+              ),
+            ),
+          );
+        }),
+      ),
+    );
+    const astroFlags = findEmbedFlags(astroFm.pool.patCode);
+    expect(astroFlags.length).toBe(1);
+    expect(astroFlags[0]! & PatEmbedFlag.Tracked).toBe(0);
+
+    // 3. SVG-style CDATA choice: branch 1 (CDATA with trailing until) UNTRACKED, branch 2 (tail until) TRACKED
+    const svgCdata = encodeLang(
+      lowerLang(
+        defineLang({ name: "svg-cdata", group: "web" }, (g) => {
+          g.mode("root").rules(
+            rule(
+              p.seq(
+                p.lit(">").emit("punct"),
+                p.choice(
+                  p.seq(
+                    p.lit("<![CDATA[").emit("kwd"),
+                    p.until("]]>", { body: { embedLookup: "js" } }),
+                    p.opt(p.lit("]]>").emit("kwd")),
+                    p.until("</script", { fold: true }),
+                  ),
+                  p.until("</script", { fold: true, body: { embedLookup: "js" } }),
+                ),
+              ),
+            ),
+          );
+        }),
+      ),
+    );
+    const svgFlags = findEmbedFlags(svgCdata.pool.patCode);
+    expect(svgFlags.length).toBe(2);
+    expect(svgFlags[0]! & PatEmbedFlag.Tracked).toBe(0);
+    expect(svgFlags[1]! & PatEmbedFlag.Tracked).not.toBe(0);
+
+    // 4. Heredoc with bodyMode -> TRACKED with closeKind = kwd (1)
+    const hd = encodeLang(
+      lowerLang(
+        defineLang({ name: "hd-track", group: "shell" }, (g) => {
+          const root = g.mode("root");
+          const body = g.mode("body");
+          root.rules(
+            rule(
+              p.heredoc({
+                open: "<<",
+                openKind: "oper",
+                delim: (cap) => cap(p.span(cs.alpha, { min: 1 })),
+                delimKind: "kwd",
+                bodyKind: "str",
+                bodyMode: body,
+              }),
+            ),
+          );
+          body.defaultKind("str").rules(lit("$", "var"));
+        }),
+      ),
+    );
+    const hdFlags = findEmbedFlags(hd.pool.patCode);
+    expect(hdFlags.length).toBe(1);
+    expect(hdFlags[0]! & PatEmbedFlag.Tracked).not.toBe(0);
+    expect(hdFlags[0]! >>> PatEmbedFlag.CloseKindShift).toBe(1); // kwd = 1
+  });
+
+  test("rejects languages exceeding 255 unique rules", () => {
+    const ir = lowerLang(
+      defineLang({ name: "too-many-rules", group: "data" }, (g) => {
+        const rules = Array.from({ length: 256 }, (_, i) => lit(`tok_${i}`, "kwd"));
+        g.mode("root").rules(...rules);
+      }),
+    );
+    expect(() => encodeLang(ir)).toThrow(/exceeds 255/);
   });
 });

@@ -5,6 +5,7 @@ import { type LangMeta, TOKEN_KIND_ID } from "../ir.ts";
 import {
   chunkNums,
   type CompileInput,
+  encodeByteChunks,
   encodeEntryChunks,
   escapeByteStr,
   escapeUtf8ByteStr,
@@ -116,6 +117,16 @@ function renderZigGrammars(bundle: EncodedBundle): string {
     'const vm = @import("../vm.zig");',
   ];
 
+  const zigByteLines = (bytes: readonly number[], fieldPrefix: string): string[] => {
+    const chunks = encodeByteChunks(bytes, 96);
+    if (chunks.length === 0) return [`${fieldPrefix}"",`];
+    if (chunks.length === 1) return [`${fieldPrefix}"${chunks[0]!}",`];
+    return [
+      `${fieldPrefix}""`,
+      ...chunks.map((c, idx) => `        ++ "${c}"${idx + 1 === chunks.length ? "," : ""}`),
+    ];
+  };
+
   for (const pool of pools) {
     const id = `pool_${snakeCase(pool.id)}`;
     lines.push(
@@ -128,10 +139,7 @@ function renderZigGrammars(bundle: EncodedBundle): string {
         ? [`    .masks = &.{ ${pool.masks.map((m) => escapeByteStr(m)).join(", ")} },`]
         : []),
       ...(pool.patCode.length
-        ? [`    .pat_code = &.{ ${pool.patCode.join(", ")} },`]
-        : []),
-      ...(pool.ruleCode.length
-        ? [`    .rule_code = &.{ ${pool.ruleCode.join(", ")} },`]
+        ? zigByteLines(pool.patCode, "    .pat_code = ")
         : []),
       "});",
     );
@@ -140,7 +148,7 @@ function renderZigGrammars(bundle: EncodedBundle): string {
   const referencedBases = referencedBaseLangs(encodedLangs);
 
   for (const enc of encodedLangs) {
-    const { spec, tables, poolId, baseLang, parentLang, startMode, embeds, code } = enc;
+    const { spec, tables, poolId, baseLang, startMode, embeds, code } = enc;
     const zVar = snakeCase(spec.name);
     const zId = zigIdent(spec.name);
     if (baseLang) {
@@ -153,7 +161,6 @@ function renderZigGrammars(bundle: EncodedBundle): string {
         `    .pool = ${baseVar}_spec.pool,`,
         `    .tables = ${baseVar}_spec.tables,`,
         `    .embeds = ${baseVar}_spec.embeds,`,
-        `    .parent_code = ${baseVar}_spec.parent_code,`,
         `    .code = ${baseVar}_spec.code,`,
         "});",
       );
@@ -193,11 +200,8 @@ function renderZigGrammars(bundle: EncodedBundle): string {
           `    .embeds = &.{ ${embeds.map((n) => zigIdent(n)).join(", ")} },`,
         );
       }
-      if (parentLang) {
-        lines.push(`    .parent_code = ${snakeCase(parentLang)}_spec.code,`);
-      }
       lines.push(
-        `    .code = &.{ ${code.join(", ")} },`,
+        ...zigByteLines(code, "    .code = "),
         isBase ? "};" : "});",
         ...(isBase
           ? [`const ${zVar}_grammar: engine.Grammar = vm.makeVMGrammar(${zVar}_spec);`]

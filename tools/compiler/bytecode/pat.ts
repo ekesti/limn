@@ -4,7 +4,7 @@ import {
   TOKEN_KIND_ID,
   walkPat,
 } from "../ir.ts";
-import { MAX_MARK_SLOTS, PatOp } from "../vm-format.ts";
+import { MAX_MARK_SLOTS, PatEmbedFlag, PatOp } from "../vm-format.ts";
 
 export interface PatCompileCtx {
   readonly strIdx: (s: string) => number;
@@ -52,7 +52,6 @@ function buildSlotAlloc(root: PatNode): SlotAlloc {
         case "until":
           if (node.endSlot !== undefined) write(node.endSlot);
           break;
-        case "scanFenceClose":
         case "scanDelimClose":
         case "scanLineClose":
           reads.add(node.capA);
@@ -132,10 +131,81 @@ function resolveOutSlot(
   return allocTemp(alloc);
 }
 
-function patchU16(buf: number[], at: number, target: number): void {
-  if (target > 0xffff) throw new Error(`pat bytecode offset ${target} > 65535`);
-  buf[at] = target & 0xff;
-  buf[at + 1] = (target >>> 8) & 0xff;
+function isOptTrailingNewline(node: PatNode): boolean {
+  return node.p === "opt" && node.item.p === "lit" && !node.item.fold && node.item.s === "\n";
+}
+
+function flattenSeqItems(items: readonly PatNode[]): PatNode[] {
+  const out: PatNode[] = [];
+  for (const it of items) {
+    if (it.p === "seq") out.push(...flattenSeqItems(it.items));
+    else out.push(it);
+  }
+  return out;
+}
+
+/**
+ * Marks `embed` nodes eligible for `PatEmbedFlag.Tracked` (and their closing `TokenKind`).
+ * Soundness rule: an embed is tracked ONLY when immediately preceded by `until(!consumeClose)`
+ * or `scanLineClose` AND sitting in unconditional tail position (no fallible op or extra emit
+ * after it, except the closing line `emit` + optional trailing `\n` for `scanLineClose`).
+ */
+function collectTrackedEmbeds(root: PatNode): Map<PatNode, number> {
+  const tracked = new Map<PatNode, number>();
+
+  const walk = (node: PatNode, tail: readonly PatNode[]): void => {
+    if (node.p === "seq") {
+      const items = flattenSeqItems(node.items);
+      for (let i = 0; i < items.length; i++) {
+        const cur = items[i]!;
+        const rest = [...items.slice(i + 1), ...tail];
+        if (cur.p === "embed" && i > 0) {
+          const prev = items[i - 1]!;
+          if (
+            prev.p === "until" &&
+            !prev.consumeClose &&
+            prev.endSlot === cur.b &&
+            rest.length === 0
+          ) {
+            tracked.set(cur, 0);
+          } else if (
+            prev.p === "scanLineClose" &&
+            prev.bodyEndSlot === cur.b &&
+            rest.length >= 1 &&
+            rest.length <= 2
+          ) {
+            const closeEmit = rest[0]!;
+            const tailOk = rest.length === 1 || isOptTrailingNewline(rest[1]!);
+            if (
+              tailOk &&
+              closeEmit.p === "emit" &&
+              !closeEmit.trimRight &&
+              closeEmit.a === prev.bodyEndSlot &&
+              closeEmit.b === prev.closeEndSlot
+            ) {
+              tracked.set(cur, TOKEN_KIND_ID[closeEmit.kind]);
+            }
+          }
+        }
+        walk(cur, rest);
+      }
+    } else if (node.p === "choice") {
+      for (const alt of node.alts) walk(alt, tail);
+    }
+  };
+
+  walk(root, []);
+  return tracked;
+}
+
+function pushRelOp(buf: number[], op8: PatOp, op16: PatOp, delta: number): void {
+  if (delta >= -128 && delta <= 127) {
+    buf.push(op8, delta & 0xff);
+  } else if (delta >= -32768 && delta <= 32767) {
+    buf.push(op16, delta & 0xff, (delta >> 8) & 0xff);
+  } else {
+    throw new Error(`pat relative jump offset ${delta} out of i16 range`);
+  }
 }
 
 function emitEmbedOp(
@@ -149,26 +219,31 @@ function emitEmbedOp(
     readonly fallback?: keyof typeof TOKEN_KIND_ID;
     readonly captureSlots?: readonly [string, string];
   },
+  trackedCloseKind: number | undefined,
   ctx: PatCompileCtx,
   alloc: SlotAlloc,
 ): void {
+  const trackBits =
+    trackedCloseKind !== undefined
+      ? PatEmbedFlag.Tracked | ((trackedCloseKind & 0x1f) << PatEmbedFlag.CloseKindShift)
+      : 0;
   if (node.direct) {
     buf.push(
       PatOp.Embed,
       slotA,
       slotB,
-      0,
+      0 | trackBits,
       ctx.embedIdx(node.direct),
       TOKEN_KIND_ID[node.fallback ?? "plain"],
     );
   } else if (node.lookup) {
-    buf.push(PatOp.Embed, slotA, slotB, 1, ctx.strIdx(node.lookup), 0);
+    buf.push(PatOp.Embed, slotA, slotB, 1 | trackBits, ctx.strIdx(node.lookup), 0);
   } else if (node.captureSlots) {
     buf.push(
       PatOp.Embed,
       slotA,
       slotB,
-      2,
+      2 | trackBits,
       getSlot(alloc, node.captureSlots[0]),
       getSlot(alloc, node.captureSlots[1]),
     );
@@ -177,7 +252,7 @@ function emitEmbedOp(
       PatOp.Embed,
       slotA,
       slotB,
-      3,
+      3 | trackBits,
       ctx.modeIdx(node.selfMode),
       TOKEN_KIND_ID[node.fallback ?? "plain"],
     );
@@ -186,120 +261,141 @@ function emitEmbedOp(
   }
 }
 
-function emitNode(
-  node: PatNode,
-  ctx: PatCompileCtx,
-  alloc: SlotAlloc,
-  skipOffsets: ReadonlyMap<PatNode, number>,
-): void {
-  const { buf } = ctx;
+interface EmitEnv {
+  readonly ctx: PatCompileCtx;
+  readonly alloc: SlotAlloc;
+  readonly skipOffsets: ReadonlyMap<PatNode, number>;
+  readonly trackedEmbeds: ReadonlyMap<PatNode, number>;
+}
+
+function emitNode(node: PatNode, out: number[], env: EmitEnv): void {
+  const { ctx, alloc, skipOffsets, trackedEmbeds } = env;
   switch (node.p) {
     case "lit":
-      buf.push(node.fold ? PatOp.LitFold : PatOp.Lit, ctx.strIdx(node.s));
+      if (!node.fold && node.s.length === 1 && node.s.charCodeAt(0) < 0x80) {
+        out.push(PatOp.Byte, node.s.charCodeAt(0));
+      } else {
+        out.push(node.fold ? PatOp.LitFold : PatOp.Lit, ctx.strIdx(node.s));
+      }
       break;
     case "cls":
-      buf.push(PatOp.Class, ctx.maskIdx(node.mask));
+      out.push(PatOp.Class, ctx.maskIdx(node.mask));
       break;
-    case "span":
-      buf.push(
-        PatOp.Span,
-        ctx.maskIdx(node.mask),
-        node.min ?? 0,
-        node.max ?? 0,
-      );
+    case "span": {
+      const min = node.min ?? 0;
+      const max = node.max ?? 0;
+      const mIdx = ctx.maskIdx(node.mask);
+      if (max === 0 && min === 0) out.push(PatOp.Span0, mIdx);
+      else if (max === 0 && min === 1) out.push(PatOp.Span1, mIdx);
+      else out.push(PatOp.SpanRange, mIdx, min, max);
       break;
+    }
     case "anyUtf8":
-      buf.push(PatOp.AnyUtf8);
+      out.push(PatOp.AnyUtf8);
       break;
     case "assert":
-      buf.push(PatOp.Assert, node.kind);
+      out.push(PatOp.Assert, node.kind);
       break;
     case "seq":
-      for (const it of node.items) emitNode(it, ctx, alloc, skipOffsets);
+      for (const it of node.items) emitNode(it, out, env);
       break;
     case "choice": {
       if (node.alts.length === 0) {
         throw new Error("pat.choice() requires at least one alternative");
       }
-      const endPatches: number[] = [];
-      for (let i = 0; i < node.alts.length - 1; i++) {
-        buf.push(PatOp.Choice, 0, 0);
-        const failPatch = buf.length - 2;
-        emitNode(node.alts[i]!, ctx, alloc, skipOffsets);
-        buf.push(PatOp.Commit, 0, 0);
-        endPatches.push(buf.length - 2);
-        patchU16(buf, failPatch, buf.length);
+      const subs = node.alts.map((alt) => {
+        const sub: number[] = [];
+        emitNode(alt, sub, env);
+        return sub;
+      });
+      // Build backwards so every Commit/Choice knows its exact minimal relative offset.
+      const segments: number[][] = [subs[subs.length - 1]!];
+      let tailLen = segments[0]!.length;
+      for (let i = subs.length - 2; i >= 0; i--) {
+        const sub = subs[i]!;
+        const commitSize = tailLen <= 127 ? 2 : 3;
+        const choiceDelta = sub.length + commitSize;
+        const choiceSize = choiceDelta <= 127 ? 2 : 3;
+        const seg: number[] = [];
+        pushRelOp(seg, PatOp.Choice8, PatOp.Choice16, choiceDelta);
+        seg.push(...sub);
+        pushRelOp(seg, PatOp.Commit8, PatOp.Commit16, tailLen);
+        segments.push(seg);
+        tailLen += choiceSize + sub.length + commitSize;
       }
-      emitNode(node.alts[node.alts.length - 1]!, ctx, alloc, skipOffsets);
-      for (const p of endPatches) patchU16(buf, p, buf.length);
+      for (let i = segments.length - 1; i >= 0; i--) {
+        out.push(...segments[i]!);
+      }
       break;
     }
     case "opt": {
-      buf.push(PatOp.Choice, 0, 0);
-      const failPatch = buf.length - 2;
-      emitNode(node.item, ctx, alloc, skipOffsets);
-      buf.push(PatOp.Commit, 0, 0);
-      const endPatch = buf.length - 2;
-      patchU16(buf, failPatch, buf.length);
-      patchU16(buf, endPatch, buf.length);
+      const sub: number[] = [];
+      emitNode(node.item, sub, env);
+      // Commit8(0) is always 2 bytes and jumps straight to the next op.
+      pushRelOp(out, PatOp.Choice8, PatOp.Choice16, sub.length + 2);
+      out.push(...sub, PatOp.Commit8, 0);
       break;
     }
     case "repeat": {
       const min = node.min ?? 0;
-      for (let i = 0; i < min; i++) emitNode(node.item, ctx, alloc, skipOffsets);
-      const loopStart = buf.length;
-      buf.push(PatOp.Choice, 0, 0);
-      const failPatch = buf.length - 2;
-      emitNode(node.item, ctx, alloc, skipOffsets);
-      buf.push(PatOp.Commit, loopStart & 0xff, (loopStart >>> 8) & 0xff);
-      patchU16(buf, failPatch, buf.length);
+      for (let i = 0; i < min; i++) emitNode(node.item, out, env);
+      const sub: number[] = [];
+      emitNode(node.item, sub, env);
+      let choiceSize = 2;
+      let commitSize = 2;
+      for (let iter = 0; iter < 2; iter++) {
+        const fwd = sub.length + commitSize;
+        const back = -(choiceSize + sub.length + commitSize);
+        choiceSize = fwd <= 127 ? 2 : 3;
+        commitSize = back >= -128 ? 2 : 3;
+      }
+      pushRelOp(out, PatOp.Choice8, PatOp.Choice16, sub.length + commitSize);
+      out.push(...sub);
+      pushRelOp(out, PatOp.Commit8, PatOp.Commit16, -(choiceSize + sub.length + commitSize));
       break;
     }
     case "look": {
-      buf.push(PatOp.Jump, 0, 0);
-      const skipPatch = buf.length - 2;
-      const subStart = buf.length;
-      emitNode(node.item, ctx, alloc, skipOffsets);
-      buf.push(PatOp.Ret);
-      patchU16(buf, skipPatch, buf.length);
-      buf.push(
-        PatOp.Look,
-        node.neg ? 1 : 0,
-        subStart & 0xff,
-        (subStart >>> 8) & 0xff,
-      );
+      const sub: number[] = [];
+      emitNode(node.item, sub, env);
+      sub.push(PatOp.Ret);
+      if (sub.length > 0xffff) {
+        throw new Error(`pat inline lookahead length ${sub.length} > 65535`);
+      }
+      const is16 = sub.length > 0xff;
+      const hdr = (node.neg ? 1 : 0) | (is16 ? 2 : 0);
+      out.push(PatOp.Look, hdr);
+      if (is16) out.push(sub.length & 0xff, (sub.length >>> 8) & 0xff);
+      else out.push(sub.length);
+      out.push(...sub);
       break;
     }
     case "mark":
-      buf.push(PatOp.Mark, getSlot(alloc, node.slot));
+      out.push(PatOp.Mark, getSlot(alloc, node.slot));
       break;
     case "emit": {
-      const flags = node.trimRight ? 1 : 0;
-      buf.push(
-        PatOp.Emit,
+      const kindFlags = TOKEN_KIND_ID[node.kind] | (node.trimRight ? 0x80 : 0);
+      out.push(
+        PatOp.EmitSpan,
         getSlot(alloc, node.a),
         getSlot(alloc, node.b),
-        TOKEN_KIND_ID[node.kind],
-        flags,
+        kindFlags,
       );
       break;
     }
     case "token": {
       const s0 = allocTemp(alloc);
-      const s1 = allocTemp(alloc);
-      buf.push(PatOp.Mark, s0);
-      emitNode(node.body, ctx, alloc, skipOffsets);
-      buf.push(PatOp.Mark, s1);
-      const flags = node.trimRight ? 1 : 0;
-      buf.push(PatOp.Emit, s0, s1, TOKEN_KIND_ID[node.kind], flags);
-      alloc.tempDepth -= 2;
+      out.push(PatOp.Mark, s0);
+      emitNode(node.body, out, env);
+      const kindFlags = TOKEN_KIND_ID[node.kind] | (node.trimRight ? 0x80 : 0);
+      out.push(PatOp.EmitCur, s0, kindFlags);
+      alloc.tempDepth -= 1;
       break;
     }
     case "emitTable": {
       let flags = 0;
       if (node.trimRight) flags |= 1;
       if (node.requireHit) flags |= 2;
-      buf.push(
+      out.push(
         PatOp.EmitTable,
         getSlot(alloc, node.a),
         getSlot(alloc, node.b),
@@ -312,15 +408,23 @@ function emitNode(
       break;
     }
     case "embed":
-      emitEmbedOp(buf, getSlot(alloc, node.a), getSlot(alloc, node.b), node, ctx, alloc);
+      emitEmbedOp(
+        out,
+        getSlot(alloc, node.a),
+        getSlot(alloc, node.b),
+        node,
+        trackedEmbeds.get(node),
+        ctx,
+        alloc,
+      );
       break;
     case "embedBody": {
       const s0 = allocTemp(alloc);
       const s1 = allocTemp(alloc);
-      buf.push(PatOp.Mark, s0);
-      emitNode(node.body, ctx, alloc, skipOffsets);
-      buf.push(PatOp.Mark, s1);
-      emitEmbedOp(buf, s0, s1, node, ctx, alloc);
+      out.push(PatOp.Mark, s0);
+      emitNode(node.body, out, env);
+      out.push(PatOp.Mark, s1);
+      emitEmbedOp(out, s0, s1, node, undefined, ctx, alloc);
       alloc.tempDepth -= 2;
       break;
     }
@@ -329,16 +433,16 @@ function emitNode(
       if (node.requireClose) flags |= 1;
       if (node.stopMask) flags |= 2;
       if (node.skip && node.skipGuardMask) flags |= 4;
-      buf.push(
+      out.push(
         PatOp.Balanced,
         node.open.charCodeAt(0) & 0xff,
         node.close.charCodeAt(0) & 0xff,
         flags,
       );
-      if (node.stopMask) buf.push(ctx.maskIdx(node.stopMask));
+      if (node.stopMask) out.push(ctx.maskIdx(node.stopMask));
       if (node.skip && node.skipGuardMask) {
         const skipOff = skipOffsets.get(node.skip)!;
-        buf.push(
+        out.push(
           ctx.maskIdx(node.skipGuardMask),
           skipOff & 0xff,
           (skipOff >>> 8) & 0xff,
@@ -347,7 +451,7 @@ function emitNode(
       let temps = 0;
       const inner = resolveOutSlot(alloc, node.innerEndSlot, () => temps++);
       const outer = resolveOutSlot(alloc, node.outerEndSlot, () => temps++);
-      buf.push(inner, outer);
+      out.push(inner, outer);
       alloc.tempDepth -= temps;
       break;
     }
@@ -356,25 +460,10 @@ function emitNode(
       if (node.fold) flags |= 1;
       if (node.afterMask) flags |= 2;
       if (node.consumeClose) flags |= 4;
-      buf.push(PatOp.Until, ctx.strIdx(node.close), flags);
-      if (node.afterMask) buf.push(ctx.maskIdx(node.afterMask));
+      out.push(PatOp.Until, ctx.strIdx(node.close), flags);
+      if (node.afterMask) out.push(ctx.maskIdx(node.afterMask));
       let temps = 0;
-      buf.push(resolveOutSlot(alloc, node.endSlot, () => temps++));
-      alloc.tempDepth -= temps;
-      break;
-    }
-    case "scanFenceClose": {
-      let temps = 0;
-      const bodyEnd = resolveOutSlot(alloc, node.bodyEndSlot, () => temps++);
-      const closeEnd = resolveOutSlot(alloc, node.closeEndSlot, () => temps++);
-      buf.push(
-        PatOp.ScanFenceClose,
-        getSlot(alloc, node.capA),
-        getSlot(alloc, node.capB),
-        node.maxLead,
-        bodyEnd,
-        closeEnd,
-      );
+      out.push(resolveOutSlot(alloc, node.endSlot, () => temps++));
       alloc.tempDepth -= temps;
       break;
     }
@@ -383,7 +472,7 @@ function emitNode(
       const bodyEnd = resolveOutSlot(alloc, node.bodyEndSlot, () => temps++);
       const closeEnd = resolveOutSlot(alloc, node.closeEndSlot, () => temps++);
       const flags = node.singleLine ? 1 : 0;
-      buf.push(
+      out.push(
         PatOp.ScanDelimClose,
         getSlot(alloc, node.capA),
         getSlot(alloc, node.capB),
@@ -400,11 +489,12 @@ function emitNode(
       let temps = 0;
       const bodyEnd = resolveOutSlot(alloc, node.bodyEndSlot, () => temps++);
       const closeEnd = resolveOutSlot(alloc, node.closeEndSlot, () => temps++);
-      buf.push(
+      out.push(
         PatOp.ScanLineClose,
         getSlot(alloc, node.capA),
         getSlot(alloc, node.capB),
         node.flags,
+        node.maxLead,
         bodyEnd,
         closeEnd,
       );
@@ -414,7 +504,7 @@ function emitNode(
     case "scanIndentBlock": {
       const idA = node.indentA !== undefined ? getSlot(alloc, node.indentA) : 0xff;
       const idB = node.indentB !== undefined ? getSlot(alloc, node.indentB) : 0xff;
-      buf.push(
+      out.push(
         PatOp.ScanIndentBlock,
         getSlot(alloc, node.blockStartSlot),
         idA,
@@ -426,17 +516,17 @@ function emitNode(
       break;
     }
     case "setLimit":
-      buf.push(
+      out.push(
         PatOp.SetLimit,
         node.maxBytes & 0xff,
         (node.maxBytes >>> 8) & 0xff,
       );
       break;
     case "stdNum":
-      buf.push(PatOp.StdNum);
+      out.push(PatOp.StdNum);
       break;
     case "scanEscape":
-      buf.push(PatOp.ScanEscape, node.flags ?? 0);
+      out.push(PatOp.ScanEscape, node.flags ?? 0);
       break;
   }
 }
@@ -462,7 +552,8 @@ export function compilePat(node: PatNode, ctx: PatCompileCtx): number {
   precompileSkipPats(node, ctx, skipOffsets);
   const start = ctx.buf.length;
   const alloc = buildSlotAlloc(node);
-  emitNode(node, ctx, alloc, skipOffsets);
+  const trackedEmbeds = collectTrackedEmbeds(node);
+  emitNode(node, ctx.buf, { ctx, alloc, skipOffsets, trackedEmbeds });
   ctx.buf.push(PatOp.Ret);
   return start;
 }

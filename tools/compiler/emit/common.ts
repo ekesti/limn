@@ -148,9 +148,34 @@ export function referencedBaseLangs(
   const out = new Set<string>();
   for (const enc of langs) {
     if (enc.baseLang) out.add(enc.baseLang);
-    if (enc.parentLang) out.add(enc.parentLang);
   }
   return out;
+}
+
+/**
+ * Encodes a raw byte array into printable-ASCII + `\xNN` string chunks (never
+ * emitting unescaped space `0x20`, so Rust multi-line `\` continuations cannot
+ * strip leading spaces).
+ */
+export function encodeByteChunks(
+  bytes: readonly number[],
+  bytesPerLine = 96,
+): string[] {
+  const chunks: string[] = [];
+  for (let i = 0; i < bytes.length; i += bytesPerLine) {
+    const end = Math.min(i + bytesPerLine, bytes.length);
+    let s = "";
+    for (let j = i; j < end; j++) {
+      const b = bytes[j]! & 0xff;
+      if (b >= 33 && b <= 126 && b !== 34 && b !== 92) {
+        s += String.fromCharCode(b);
+      } else {
+        s += `\\x${b.toString(16).padStart(2, "0")}`;
+      }
+    }
+    chunks.push(s);
+  }
+  return chunks;
 }
 
 export function encodeEntryChunks(

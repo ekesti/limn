@@ -106,7 +106,6 @@ export function analyzeFirst(node: PatNode): FirstInfo {
     }
     case "balanced":
     case "until":
-    case "scanFenceClose":
     case "scanDelimClose":
     case "scanLineClose":
     case "scanIndentBlock":

@@ -1,5 +1,5 @@
 /**
- * Binary VM wire-protocol opcodes, flags, and limits.
+ * Binary VM V2 wire-protocol opcodes, flags, and limits.
  * Must stay 1:1 with `internal/vm/format.go`, `rust/src/vm/format.rs`,
  * `js/src/vm/format.ts`, and `zig/src/vm/format.zig`.
  */
@@ -11,8 +11,6 @@ export enum VMOp {
   Quoted = 3,
   Comment = 4,
   Pat = 5,
-  SharedRef = 6,
-  SharedRefTrans = 7,
 }
 
 export enum VMHdrFlag {
@@ -26,6 +24,8 @@ export enum VMLitFlag {
   CaseInsensitive = 1 << 0,
   RequireSpaceAfter = 1 << 1,
   HasNextMask = 1 << 2,
+  /** When set, each literal entry is a raw single ASCII byte instead of a string-pool index. */
+  InlineBytes = 1 << 3,
 }
 
 export enum VMWordFlag {
@@ -79,14 +79,10 @@ export enum VMCommentFlag {
 }
 
 export enum VMModeFlag {
-  HasLitGuard = 1 << 0,
+  SkipSpaces = 1 << 0,
   HasDefaultKind = 1 << 1,
   HasNewlineTrans = 1 << 2,
   HasDefaultTrans = 1 << 3,
-  HasFastIdent = 1 << 4,
-  HasIdentGuard = 1 << 5,
-  HasFastQuoted = 1 << 6,
-  HasFastNum = 1 << 7,
 }
 
 export enum VMTransOp {
@@ -100,54 +96,53 @@ export enum VMTransOp {
   SetReconsume = 7,
 }
 
-export enum VMAct {
-  SkipWS = 0,
-  SkipWSNL = 1,
-  DefaultRun = 2,
-  Newline = 3,
-  IdentSimple = 4,
-  IdentFast = 5,
-  IdentGuard = 6,
-  NumberFast = 7,
-  PopReconsume = 8,
-  QuotedFast0 = 9,
-  QuotedFast1 = 10,
-  LitGuard = 11,
-  EmitSingleBase = 12, // 12..28 (17 TokenKinds)
-  EmitTransBase = 29, // 29..44 (16 single-byte literals with trans)
-  DirectBase = 45, // 45..159 (direct rule index 0..114)
-  ChainBase = 160, // 160..255 (candidate chain index 0..95)
+export enum PatLineCloseFlag {
+  StripSpace = 1 << 0,
+  StripTab = 1 << 1,
+  AllowTrail = 1 << 2,
+  /** Fence mode: strip <= maxLead spaces (' ' only), match >= cap.len repeats of cap[0], trailing hspace only. */
+  FenceRepeat = 1 << 3,
 }
 
-export const MAX_EMIT_TRANS_SLOTS = 16;
-export const MAX_DIRECT_RULES = VMAct.ChainBase - VMAct.DirectBase;
+export enum PatEmbedFlag {
+  ModeMask = 3,
+  /** Tail-only Tier-2 embed tracked across `scanFrom` checkpoints via `last_close`. */
+  Tracked = 1 << 2,
+  /** Bits 3..7 hold closing-line `TokenKind` (0..16) for `ScanLineClose` embeds. */
+  CloseKindShift = 3,
+}
+
 export const MAX_WORD_CHECKS = 3;
 export const MAX_MARK_SLOTS = 16;
 
-/** Language-agnostic pattern micro-opcodes executed by VMOp.Pat. */
+/** Language-agnostic V2 pattern micro-opcodes executed by `VMOp.Pat`. */
 export enum PatOp {
   Ret = 0,
-  Lit = 1, // strIdx
-  LitFold = 2, // strIdx
-  Class = 3, // maskIdx
-  Span = 4, // maskIdx, min, max
-  AnyUtf8 = 5,
-  Assert = 6, // 0=atLimit, 1=atEol, 2=atByte0, 3=spaceOrEof
-  Choice = 7, // u16 failOff
-  Commit = 8, // u16 jumpOff
-  Jump = 9, // u16 off
-  Look = 10, // neg(0/1), u16 subOff
-  Mark = 11, // slot(0..15)
-  Emit = 12, // slotA, slotB, kind, flags(1=trimRight)
-  EmitTable = 13, // slotA, slotB, lookupA, lookupB, tableIdx, fallbackKind, flags(1=trimRight, 2=requireHit)
-  Embed = 14, // slotA, slotB, mode(0=direct,1=lookup,2=captureSlice,3=selfMode), arg1, arg2
-  Balanced = 15, // openB, closeB, flags(1=requireClose,2=stopMask,4=hasSkip), stopMaskIdx?, skipGuardMaskIdx?, skipOff(u16)?, innerEndSlot, outerEndSlot
-  Until = 16, // closeStrIdx, flags(1=fold,2=afterMask,4=consumeClose), afterMaskIdx?, endSlot
-  ScanFenceClose = 17, // capA, capB, maxLead, bodyEndSlot, closeEndSlot
-  ScanDelimClose = 18, // capA, capB, preStrIdx(0xff=inline), postByte, flags(1=singleLine), bodyEndSlot, closeEndSlot
-  ScanLineClose = 19, // capA, capB, flags(1=stripSpace,2=stripTab,4=allowTrail), bodyEndSlot, closeEndSlot
-  ScanIndentBlock = 20, // blockStartSlot, indentA(0xff=none), indentB, prefixByte(0=none), bodyStartSlot, bodyEndSlot
-  SetLimit = 21, // maxBytes (u16)
-  StdNum = 22,
-  ScanEscape = 23,
+  Byte = 1, // rawByte (ASCII 1-byte literal)
+  Lit = 2, // strIdx
+  LitFold = 3, // strIdx
+  Class = 4, // maskIdx
+  Span0 = 5, // maskIdx (min=0, max=inf)
+  Span1 = 6, // maskIdx (min=1, max=inf)
+  SpanRange = 7, // maskIdx, min, max
+  AnyUtf8 = 8,
+  Assert = 9, // 0=atLimit, 1=atEol, 2=atByte0, 3=spaceOrEof
+  Choice8 = 10, // relFail (i8)
+  Choice16 = 11, // relFail (i16le)
+  Commit8 = 12, // relJump (i8)
+  Commit16 = 13, // relJump (i16le)
+  Look = 14, // hdr(bit0=neg, bit1=is16), len(u8|u16le), inline subpat..., Ret
+  Mark = 15, // slot(0..15)
+  EmitCur = 16, // slotA, kindFlags(bits0..6=kind, bit7=trimRight) — emits marks[slotA]..cur
+  EmitSpan = 17, // slotA, slotB, kindFlags(bits0..6=kind, bit7=trimRight) — emits marks[slotA]..marks[slotB]
+  EmitTable = 18, // slotA, slotB, lookupA, lookupB, tableIdx, fallbackKind, flags(1=trimRight, 2=requireHit)
+  Embed = 19, // slotA, slotB, modeFlags(bits0..1=mode, bit2=tracked, bits3..7=closeKind), arg1, arg2
+  Balanced = 20, // openB, closeB, flags(1=requireClose,2=stopMask,4=hasSkip), stopMask?, (skipGuardMask, skipOff:u16le)?, innerEndSlot, outerEndSlot
+  Until = 21, // closeStrIdx, flags(1=fold,2=afterMask,4=consumeClose), afterMask?, endSlot
+  ScanDelimClose = 22, // capA, capB, preStrIdx(0xff=singleLine), postByte, flags(1=singleLine), bodyEndSlot, closeEndSlot
+  ScanLineClose = 23, // capA, capB, flags(PatLineCloseFlag), maxLead, bodyEndSlot, closeEndSlot
+  ScanIndentBlock = 24, // blockStartSlot, indentA(0xff=none), indentB, prefixByte(0=none), bodyStartSlot, bodyEndSlot
+  SetLimit = 25, // maxBytes (u16le)
+  StdNum = 26,
+  ScanEscape = 27, // escFlags
 }

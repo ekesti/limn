@@ -208,14 +208,6 @@ export type PatNode =
       readonly endSlot?: string;
     }
   | {
-      readonly p: "scanFenceClose";
-      readonly capA: string;
-      readonly capB: string;
-      readonly maxLead: number;
-      readonly bodyEndSlot?: string;
-      readonly closeEndSlot?: string;
-    }
-  | {
       readonly p: "scanDelimClose";
       readonly capA: string;
       readonly capB: string;
@@ -230,6 +222,7 @@ export type PatNode =
       readonly capA: string;
       readonly capB: string;
       readonly flags: number;
+      readonly maxLead: number;
       readonly bodyEndSlot?: string;
       readonly closeEndSlot?: string;
     }

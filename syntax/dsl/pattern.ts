@@ -282,6 +282,11 @@ export const p = {
   atEol: (): Pattern => new Pattern({ k: "assert", kind: 1 }),
   /** Matches a line break (`\r\n` or `\n`). */
   newline: (): Pattern => p.seq(p.opt("\r"), "\n"),
+  /** Matches an identifier (`start` byte followed by 0+ `cont` bytes). */
+  ident: (start: CharSet = cs.identStart, cont: CharSet = cs.identCont): Pattern =>
+    p.seq(p.char(start), p.span(cont)),
+  /** Zero-width assertion that the next byte is not an identifier continuation byte. */
+  wordEnd: (cont: CharSet = cs.identCont): Pattern => p.notLook(p.char(cont)),
   atStart: (): Pattern => new Pattern({ k: "assert", kind: 2 }),
   spaceOrEof: (): Pattern => new Pattern({ k: "assert", kind: 3 }),
   stdNum: (): Pattern => new Pattern({ k: "stdNum" }),

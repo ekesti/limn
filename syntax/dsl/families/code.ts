@@ -1,4 +1,4 @@
-import type { TokenKey } from "../../../tools/compiler/ir.ts";
+import type { TokenKey } from "../../schema.ts";
 import { defineLang, type GrammarBuilder, type ModeBuilder } from "../builder.ts";
 import { type CharSet, cs } from "../charset.ts";
 import { type CodeContext, softDemoteCheck } from "../constructs.ts";
