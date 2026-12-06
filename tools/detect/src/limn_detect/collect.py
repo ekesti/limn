@@ -270,14 +270,16 @@ def _scan_dir_for_lang(
     exts: set[str],
     max_files: int,
     source: str,
+    filenames: set[str] | None = None,
 ) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
+    fnames = filenames or set()
     for p in root.rglob("*"):
         if len(rows) >= max_files:
             break
         if not p.is_file() or (SKIP_DIRS & set(p.parts)):
             continue
-        if p.suffix.lower() not in exts:
+        if p.suffix.lower() not in exts and p.name.lower() not in fnames:
             continue
         try:
             sz = p.stat().st_size
@@ -306,12 +308,14 @@ def collect_from_github_repos(
     repos: list[str],
     extensions: list[str],
     *,
+    filenames: list[str] | None = None,
     max_per_repo: int = 80,
     workers: int = 6,
     out_path: Path | None = None,
 ) -> list[dict[str, Any]]:
     """Shallow-clone GitHub repos into a temp directory, extract matching files, and clean up."""
     exts = {e.lower() if e.startswith(".") else f".{e.lower()}" for e in extensions}
+    fnames = {fn.lower() for fn in (filenames or [])}
     env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
     all_rows: list[dict[str, Any]] = []
     seen: set[str] = set()
@@ -336,7 +340,7 @@ def collect_from_github_repos(
                     return []
             except Exception:
                 return []
-            return _scan_dir_for_lang(dest, lang, f"gh:{repo}", exts, max_per_repo, "github")
+            return _scan_dir_for_lang(dest, lang, f"gh:{repo}", exts, max_per_repo, "github", filenames=fnames)
 
         with ThreadPoolExecutor(max_workers=workers) as ex:
             for fut in as_completed([ex.submit(fetch_one, rp) for rp in repos]):
@@ -358,11 +362,13 @@ def collect_from_local_dir(
     directory: Path,
     extensions: list[str],
     *,
+    filenames: list[str] | None = None,
     max_files: int = 500,
     out_path: Path | None = None,
 ) -> list[dict[str, Any]]:
     """Collect matching files from a local directory (grouping top-level subdirs as distinct repos)."""
     exts = {e.lower() if e.startswith(".") else f".{e.lower()}" for e in extensions}
+    fnames = {fn.lower() for fn in (filenames or [])}
     rows: list[dict[str, Any]] = []
     seen: set[str] = set()
 
@@ -370,13 +376,13 @@ def collect_from_local_dir(
     if len(subdirs) >= 3:
         per_sub = max(20, max_files // len(subdirs))
         for sd in subdirs:
-            for row in _scan_dir_for_lang(sd, lang, f"local:{sd.name}", exts, per_sub, "local"):
+            for row in _scan_dir_for_lang(sd, lang, f"local:{sd.name}", exts, per_sub, "local", filenames=fnames):
                 h = _hash_prefix(row["text"])
                 if h not in seen:
                     seen.add(h)
                     rows.append(row)
     else:
-        for row in _scan_dir_for_lang(directory, lang, f"local:{directory.name}", exts, max_files, "local"):
+        for row in _scan_dir_for_lang(directory, lang, f"local:{directory.name}", exts, max_files, "local", filenames=fnames):
             h = _hash_prefix(row["text"])
             if h not in seen:
                 seen.add(h)

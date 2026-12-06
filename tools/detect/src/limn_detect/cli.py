@@ -64,19 +64,21 @@ def cmd_add_lang(args: argparse.Namespace) -> None:
     lang = args.lang.strip().lower()
     repos = _csv(args.repos)
     exts = _csv(args.ext)
+    filenames = _csv(args.filenames)
 
     if not any((args.hf_stack, args.hf_dataset, repos, args.local_dir)):
         raise SystemExit(
-            "Error: specify at least one data source: --hf-stack, --hf-dataset, --repos (+ --ext), or --local-dir (+ --ext)."
+            "Error: specify at least one data source: --hf-stack, --hf-dataset, --repos (+ --ext/--filenames), or --local-dir (+ --ext/--filenames)."
         )
-    if (repos or args.local_dir) and not exts:
-        raise SystemExit("Error: --ext (e.g. --ext .ex,.exs) is required when using --repos or --local-dir.")
+    if (repos or args.local_dir) and not (exts or filenames):
+        raise SystemExit("Error: --ext or --filenames is required when using --repos or --local-dir.")
 
     added = register_language(
         lang,
         hf_stack_dir=args.hf_stack,
         github_repos=repos or None,
         extensions=exts or None,
+        filenames=filenames or None,
     )
     print(f"[1/6] Language '{lang}' {'registered' if added else 'updated'} in configs/languages.json ({len(load_languages())} langs total).")
 
@@ -97,13 +99,13 @@ def cmd_add_lang(args: argparse.Namespace) -> None:
         total_rows += len(rows)
     if repos:
         rows = collect_from_github_repos(
-            lang, repos, exts, max_per_repo=args.max_per_repo,
+            lang, repos, exts, filenames=filenames or None, max_per_repo=args.max_per_repo,
             out_path=RAW_DIR / f"gh_{lang}.jsonl",
         )
         total_rows += len(rows)
     if args.local_dir:
         rows = collect_from_local_dir(
-            lang, Path(args.local_dir), exts, max_files=args.target,
+            lang, Path(args.local_dir), exts, filenames=filenames or None, max_files=args.target,
             out_path=RAW_DIR / f"local_{lang}.jsonl",
         )
         total_rows += len(rows)
@@ -221,6 +223,7 @@ def build_parser() -> argparse.ArgumentParser:
     al.add_argument("--repos", help="Comma-separated GitHub owner/repo list")
     al.add_argument("--local-dir", help="Local directory of sample source files")
     al.add_argument("--ext", help="Comma-separated file extensions (e.g. .ex,.exs)")
+    al.add_argument("--filenames", help="Comma-separated exact filenames (case-insensitive, e.g. Justfile,.gitignore)")
     al.add_argument("--target", type=int, default=1200, help="Target raw files to collect")
     al.add_argument("--max-per-repo", type=int, default=40, help="Max files per repository")
     al.add_argument("--max-per-lang", type=int, default=1200, help="Max raw files per language when building splits")

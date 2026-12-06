@@ -45,6 +45,7 @@ def register_language(
     hf_stack_dir: str | None = None,
     github_repos: list[str] | None = None,
     extensions: list[str] | None = None,
+    filenames: list[str] | None = None,
 ) -> bool:
     """Register a language in configs/languages.json. Returns True if newly added."""
     cfg = load_config()
@@ -53,7 +54,7 @@ def register_language(
         cfg["languages"].append(lang)
     if hf_stack_dir:
         cfg.setdefault("stack_smol_xl", {})[lang] = hf_stack_dir
-    if github_repos or extensions:
+    if github_repos or extensions or filenames:
         custom = cfg.setdefault("custom_sources", {})
         entry = custom.get(lang, {})
         if github_repos:
@@ -61,6 +62,8 @@ def register_language(
         if extensions:
             norm_exts = [e if e.startswith(".") else f".{e}" for e in extensions]
             entry["extensions"] = sorted(set(entry.get("extensions", [])) | set(norm_exts))
+        if filenames:
+            entry["filenames"] = sorted(set(entry.get("filenames", [])) | set(filenames))
         custom[lang] = entry
     save_config(cfg)
     return added

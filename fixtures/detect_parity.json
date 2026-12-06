@@ -2,76 +2,76 @@
   {
     "name": "go-tabs",
     "src": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"hi\")\n\tfor i := 0; i < 3; i++ {\n\t\t_ = i\n\t}\n}\n",
-    "hits": 31,
+    "hits": 29,
     "top": [
       {
         "lang": "go",
-        "score": 529
+        "score": 394
       },
       {
-        "lang": "scala",
-        "score": 148
+        "lang": "odin",
+        "score": 225
       },
       {
-        "lang": "swift",
-        "score": 130
+        "lang": "jsx",
+        "score": 81
       }
     ]
   },
   {
     "name": "json-nested",
     "src": "{\"a\": {\"b\": {\"c\": 1}}, \"d\": \"2026-12-01 12:34:56\", \"ip\": \"127.0.0.1\"}\n",
-    "hits": 15,
+    "hits": 14,
     "top": [
       {
         "lang": "json",
-        "score": 194
-      },
-      {
-        "lang": "julia",
-        "score": 123
+        "score": 212
       },
       {
         "lang": "liquid",
-        "score": 76
+        "score": 97
+      },
+      {
+        "lang": "js",
+        "score": 46
       }
     ]
   },
   {
     "name": "json-array-crlf",
     "src": "[\r\n  {\"k\": \"v\\\"1\"},\r\n  {\"k\": \"v2\"},\r\n  {\"k\": \"v3\"}\r\n]\r\n",
-    "hits": 15,
+    "hits": 14,
     "top": [
       {
         "lang": "json",
-        "score": 174
+        "score": 172
       },
       {
-        "lang": "clojure",
-        "score": 79
+        "lang": "cue",
+        "score": 119
       },
       {
-        "lang": "nu",
-        "score": 57
+        "lang": "toml",
+        "score": 105
       }
     ]
   },
   {
     "name": "md-frontmatter-utf8",
     "src": "---\ntitle: Hello World\nauthor: Ray\n---\n# Heading\n\nSome prose with, punctuation. And 中文字符测试内容!\n",
-    "hits": 21,
+    "hits": 20,
     "top": [
       {
         "lang": "md",
-        "score": 268
+        "score": 246
       },
       {
-        "lang": "astro",
-        "score": 93
+        "lang": "mdx",
+        "score": 118
       },
       {
         "lang": "typst",
-        "score": 88
+        "score": 69
       }
     ]
   },
@@ -82,15 +82,15 @@
     "top": [
       {
         "lang": "diff",
-        "score": 654
+        "score": 681
       },
       {
         "lang": "fortran",
-        "score": 166
+        "score": 168
       },
       {
         "lang": "matlab",
-        "score": 142
+        "score": 175
       }
     ]
   },
@@ -101,34 +101,34 @@
     "top": [
       {
         "lang": "toml",
-        "score": 292
+        "score": 288
       },
       {
         "lang": "ini",
-        "score": 168
+        "score": 164
       },
       {
-        "lang": "docker",
-        "score": 70
+        "lang": "groovy",
+        "score": 72
       }
     ]
   },
   {
     "name": "log-ts-quad",
     "src": "2026-12-01 10:00:01 INFO 10.0.0.1 GET /ok\n2026-12-01 10:00:02 WARN 10.0.0.2 POST /x\n2026-12-01 10:00:03 ERROR 10.0.0.3 timeout\n",
-    "hits": 18,
+    "hits": 16,
     "top": [
       {
         "lang": "log",
-        "score": 510
+        "score": 411
       },
       {
         "lang": "perl",
-        "score": 107
+        "score": 108
       },
       {
-        "lang": "http",
-        "score": 96
+        "lang": "yaml",
+        "score": 112
       }
     ]
   },
@@ -139,15 +139,15 @@
     "top": [
       {
         "lang": "tsx",
-        "score": 438
+        "score": 417
       },
       {
         "lang": "ts",
-        "score": 340
+        "score": 326
       },
       {
         "lang": "jsx",
-        "score": 346
+        "score": 330
       }
     ]
   },
@@ -158,34 +158,34 @@
     "top": [
       {
         "lang": "plain",
-        "score": 137
+        "score": 117
       },
       {
         "lang": "md",
-        "score": 59
+        "score": 52
       },
       {
         "lang": "haskell",
-        "score": 59
+        "score": 56
       }
     ]
   },
   {
     "name": "c-snake-upper",
     "src": "#define MAX_BUF_SIZE 1024\nint compute_total_sum(int first_val, int second_val) {\n  return first_val + second_val;\n}\n",
-    "hits": 19,
+    "hits": 18,
     "top": [
       {
         "lang": "c",
-        "score": 208
+        "score": 193
       },
       {
         "lang": "cpp",
-        "score": 165
+        "score": 169
       },
       {
         "lang": "objc",
-        "score": 138
+        "score": 154
       }
     ]
   },
@@ -196,72 +196,72 @@
     "top": [
       {
         "lang": "sql",
-        "score": 267
+        "score": 271
       },
       {
-        "lang": "perl",
-        "score": 29
+        "lang": "php",
+        "score": 71
       },
       {
-        "lang": "antlr",
-        "score": 74
+        "lang": "c",
+        "score": 51
       }
     ]
   },
   {
     "name": "rust-sigils",
     "src": "#[derive(Debug)]\npub fn run_all() -> Result<(), String> {\n    let items = vec![1, 2, 3];\n    println!(\"{:?}\", items);\n    Ok(())\n}\n",
-    "hits": 39,
+    "hits": 42,
     "top": [
       {
         "lang": "rs",
-        "score": 805
+        "score": 853
       },
       {
         "lang": "gleam",
-        "score": 279
+        "score": 323
       },
       {
-        "lang": "diff",
-        "score": 218
+        "lang": "jsx",
+        "score": 144
       }
     ]
   },
   {
     "name": "rust-soft-keyword-comment",
     "src": "union /* doc */ Data {\n    x: i32,\n}\nlet union = 1;\nlet y = union /* doc */ + 2;\n",
-    "hits": 21,
+    "hits": 19,
     "top": [
       {
         "lang": "rs",
-        "score": 136
+        "score": 143
       },
       {
         "lang": "js",
-        "score": 95
+        "score": 116
       },
       {
-        "lang": "css",
-        "score": 99
+        "lang": "ts",
+        "score": 104
       }
     ]
   },
   {
     "name": "c-union-partial",
     "src": "union Data {\n    int a\n};\n",
-    "hits": 12,
+    "hits": 11,
     "top": [
       {
-        "lang": "c",
-        "score": 89
-      },
-      {
         "lang": "cpp",
-        "score": 87
+        "score": 68
       },
       {
-        "lang": "nix",
-        "score": 98
+        "lang": "zig",
+        "score": 80
+      },
+      {
+        "lang": "c",
+        "score": 63
       }
     ]
   }

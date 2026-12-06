@@ -57,7 +57,7 @@ def _is_license_boilerplate(chunk: str, *, short: bool = False) -> bool:
 def _starts_inside_embed(lines: list[str], start: int, lang: str) -> bool:
     if start <= 0:
         return False
-    if lang in ("md", "typst"):
+    if lang in ("md", "mdx", "typst"):
         in_fence = False
         fence_ch = ""
         fence_len = 0
@@ -66,7 +66,7 @@ def _starts_inside_embed(lines: list[str], start: int, lang: str) -> bool:
             if not s:
                 continue
             ch = s[0]
-            if ch == "`" or (lang == "md" and ch == "~"):
+            if ch == "`" or (lang in ("md", "mdx") and ch == "~"):
                 run = 0
                 while run < len(s) and s[run] == ch:
                     run += 1
@@ -80,7 +80,17 @@ def _starts_inside_embed(lines: list[str], start: int, lang: str) -> bool:
                     elif ch == fence_ch and run >= fence_len and rest.strip() == "":
                         in_fence = False
         return in_fence
-    if lang in ("vue", "svelte", "astro", "html", "svg", "nunjucks", "liquid", "wxml"):
+    if lang == "asciidoc":
+        in_delim: str | None = None
+        for ln in lines[:start]:
+            s = ln.strip()
+            if len(s) >= 4 and s[0] in ("-", ".", "+") and set(s) == {s[0]}:
+                if in_delim is None:
+                    in_delim = s
+                elif in_delim == s:
+                    in_delim = None
+        return in_delim is not None
+    if lang in ("vue", "svelte", "astro", "html", "svg", "nunjucks", "liquid", "wxml", "jinja", "handlebars"):
         in_script = False
         in_style = False
         in_wxs = False
@@ -125,6 +135,23 @@ def _valid_slice_for_lang(chunk: str, lang: str) -> bool:
         return "{{" in chunk or "{%" in chunk or "{#" in chunk or "<" in chunk
     if lang == "liquid":
         return "{{" in chunk or "{%" in chunk or "<" in chunk
+    if lang == "jinja":
+        return "{{" in chunk or "{%" in chunk or "{#" in chunk
+    if lang == "handlebars":
+        return "{{" in chunk
+    if lang == "mdx":
+        return "<" in chunk or "import " in chunk or "export " in chunk
+    if lang == "codeowners":
+        return "@" in chunk
+    if lang == "just":
+        return any(
+            (":" in ln and not ln.lstrip().startswith("#"))
+            or "{{" in ln
+            or ln.lstrip().startswith(("@", "set ", "alias ", "export ", "import ", "mod "))
+            for ln in chunk.splitlines()
+        )
+    if lang in ("gitignore", "gitattributes", "apache", "caddy"):
+        return any(ln.strip() and not ln.strip().startswith("#") for ln in chunk.splitlines())
     return True
 
 

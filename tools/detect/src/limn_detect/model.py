@@ -180,7 +180,7 @@ def build_vocab(
     specificity = (p_c_given_f * np.sqrt(p_f_given_c)).max(axis=1)
     if langs is not None:
         lang_to_id = {l: i for i, l in enumerate(langs)}
-        sibling_pairs = (("ts", "js"), ("tsx", "jsx"), ("cpp", "c"), ("scss", "css"))
+        sibling_pairs = (("ts", "js"), ("ts", "arkts"), ("tsx", "jsx"), ("cpp", "c"), ("scss", "css"))
         pair_boost = np.zeros(n_f, dtype=np.float64)
         for a, b in sibling_pairs:
             ia, ib = lang_to_id.get(a), lang_to_id.get(b)
@@ -348,6 +348,8 @@ def prune_weights(
     sub_W *= mask
     if pos_mult is not None:
         sub_W = np.where(pos_mult[keep] > 0.0, sub_W, np.minimum(sub_W, 0.0))
+    if neg_mult is not None:
+        sub_W = np.where(neg_mult[keep] > 0.0, sub_W, np.maximum(sub_W, 0.0))
     nonzero_rows = np.where(mask.sum(axis=1) > 0)[0]
     kept_orig = keep[nonzero_rows]
     return [sub_vocab[i] for i in nonzero_rows], sub_W[nonzero_rows], mask[nonzero_rows], diff_mult, kept_orig
@@ -428,6 +430,11 @@ def _qat_finetune(
     if plain_id >= 0:
         eq_lin[:, plain_id] = 0.0
         eq_lin[y_tr == plain_id] = 0.0
+    core_set, niche_set, _ = load_popularity_tiers()
+    core_mask_tr = np.array([langs[c] in core_set for c in y_tr], dtype=bool)
+    niche_cols = np.array([l in niche_set for l in langs], dtype=bool)
+    if core_mask_tr.any() and niche_cols.any():
+        eq_lin[np.ix_(core_mask_tr, niche_cols)] = 0.0
     eq_lin[np.arange(n), y_tr] = 1.0
     equiv_w = eq_lin ** gamma
     equiv_w[np.arange(n), y_tr] = 1.0
@@ -449,6 +456,7 @@ def _qat_finetune(
     rigl_s = rigl_schedule or {}
     last_rigl = max(rigl_s.keys()) if rigl_s else 0
     pos_allow = (rigl_pos_mult > 0.0) if rigl_pos_mult is not None else None
+    neg_allow = (rigl_neg_mult > 0.0) if rigl_neg_mult is not None else None
 
     for ep in range(1, epochs + 1):
         if ep % 5 == 1 and ep > 1:
@@ -508,6 +516,8 @@ def _qat_finetune(
             W *= mask_W
             if pos_allow is not None:
                 W = np.where(pos_allow, W, np.minimum(W, 0.0))
+            if neg_allow is not None:
+                W = np.where(neg_allow, W, np.maximum(W, 0.0))
             if tab_feat_idx >= 0:
                 W[tab_feat_idx] = np.clip(W[tab_feat_idx], -12.0 / qat_scale, 28.0 / qat_scale)
             ema_W = ema_decay * ema_W + (1.0 - ema_decay) * W
@@ -631,7 +641,7 @@ def _calibrate_plain_bias(
         m = evaluate_arrays(predict_quantized_l2(X_va_bin, Wq, cand), y_va, equiv_va, regimes_va, langs, fast_va)
         if m["false_plain_rate"] > 0.008:
             continue
-        obj = 0.45 * m["macro_f1"] + 0.35 * m["equiv"] + 0.20 * m["exact_acc"] + (0.008 if m["plain_acc"] >= 0.985 else 0.0)
+        obj = 0.45 * m["macro_f1"] + 0.35 * m["equiv"] + 0.20 * m["exact_acc"] + (0.008 if m["plain_acc"] >= 0.988 else 0.0)
         if obj > best_obj:
             best_obj, best_delta, best_bq, best_m = obj, delta, cand, m
     return best_bq, best_m, best_delta
@@ -722,6 +732,12 @@ def train_tiers(
     clf.fit(X_tr_l2, y_tr, sample_weight=sw_s1)
     W_full = clf.coef_.T.astype(np.float32)
     b_full = clf.intercept_.astype(np.float32)
+    # Prevent subset languages from holding negative weights on features that identify
+    # their superset so DetectIn(..., subset_registry) falls back cleanly (e.g. ts -> js).
+    for sub_l, sup_l in (("js", "ts"), ("c", "cpp"), ("css", "scss")):
+        isub, isup = lang_to_id.get(sub_l), lang_to_id.get(sup_l)
+        if isub is not None and isup is not None:
+            neg_mult_all[W_full[:, isup] > 0.75, isub] = 0.0
     m_full = evaluate_arrays((X_va_l2 @ W_full + b_full).argmax(axis=1), y_va, equiv_va, regimes_va, langs, fast_va)
     print(
         f"Stage 1 L-BFGS ({time.time()-t1:.1f}s) | val exact={m_full['exact_acc']*100:.2f}% "

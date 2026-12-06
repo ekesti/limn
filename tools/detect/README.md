@@ -6,10 +6,10 @@ This is not a general-purpose exact language classifier. It is optimized for syn
 
 ## Results
 
-Evaluated on a strictly repo-disjoint held-out test set (29,865 samples across 85 languages including `plain`, sliced into `full <= 4 KB`, `med 10-32L`, and `short 1-8L`; 282,991 samples total):
+Evaluated on a strictly repo-disjoint held-out test set (34,384 samples across 118 languages including `plain`, sliced into `full <= 4 KB`, `med 10-32L`, and `short 1-8L`; 339,222 samples total):
 
-- **`detect_41kb` (shipped, auto-scaled for 85 languages)**: 56.1 KB native `.rodata` (64.0 KB JS ESM / 43.5 KB gz), **88.6% exact**, **87.6% macro-F1**, **96.7% highlight-equiv** (`full` 95.2% / 98.3%, `med` 91.5% / 97.6%, `short` 70.6% / 91.8%, `plain` 97.3%).
-- **Parity**: 100% bit-exact across Python, Go, Rust, TypeScript, and Zig (19,971 / 19,971 on `val`), **0 B/op, 0 allocs/op** in Go.
+- **`detect_41kb` (shipped, auto-scaled for 118 languages)**: 82.3 KB native `.rodata` (93.7 KB JS minified / 62.5 KB gz), **87.9% exact**, **86.1% macro-F1**, **96.8% highlight-equiv** (`full` 93.7% / 98.2%, `med` 90.3% / 97.4%, `short` 71.7% / 92.7%, `plain` 98.1%).
+- **Parity**: 100% bit-exact across Python, Go, Rust, TypeScript, and Zig (23,003 / 23,003 on `val`), **0 B/op, 0 allocs/op** in Go.
 
 ## Usage
 
