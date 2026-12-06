@@ -1,43 +1,9 @@
-import { scanNumber } from "../cursor.js";
+import { findByte2, findByte3 } from "../cursor.js";
 import type { Checkpoint, Emitter } from "../engine.js";
 import { TokenKind } from "../token.js";
 import { execRule, execWord } from "./exec.js";
-import { execPatMatchEnd, findUntil, scanFenceClose, scanLineClose } from "./pat.js";
-import {
-  ACT_CHAIN_BASE,
-  ACT_DEFAULT_RUN,
-  ACT_DIRECT_BASE,
-  ACT_EMIT_SINGLE_BASE,
-  ACT_EMIT_TRANS_BASE,
-  ACT_IDENT_FAST,
-  ACT_IDENT_GUARD,
-  ACT_IDENT_SIMPLE,
-  ACT_LIT_GUARD,
-  ACT_NEWLINE,
-  ACT_NUMBER_FAST,
-  ACT_POP_RECONSUME,
-  ACT_QUOTED_FAST0,
-  ACT_QUOTED_FAST1,
-  ACT_SKIP_WS,
-  ACT_SKIP_WS_NL,
-  type CompiledVM,
-  execRes,
-  hasMask,
-  lookupWordTransSpan,
-  skipCodePoint,
-  skipHSpace,
-  TR_POP,
-  TR_POP_RECONSUME,
-  TR_PUSH,
-  TR_RESET,
-  TR_SET,
-  TR_SET_RECONSUME,
-  TR_STAY,
-  type VMTrans,
-  WF_CALL_PAREN,
-  wtTag,
-} from "./format.js";
-import { scanFastQuoted } from "./quoted.js";
+import * as F from "./format.js";
+import { dispatchEmbed, findUntil, scanLineClose } from "./pat.js";
 
 const SCAN_STACK_SLOTS = 64;
 const SCAN_MAX_DEPTH = 32;
@@ -49,24 +15,24 @@ function applyTransPacked(
   stack: Uint8Array,
   stackBase: number,
   sp: number,
-  tr: VMTrans,
+  tr: F.VMTrans,
 ): number {
   switch (tr.op) {
-    case TR_SET:
+    case F.TR_SET:
       return (sp << 8) | tr.mode;
-    case TR_PUSH:
-      if (sp < 64) {
+    case F.TR_PUSH:
+      if (sp < SCAN_STACK_SLOTS) {
         stack[stackBase + sp] = tr.retMode === 0xff ? mode : tr.retMode;
         sp++;
       }
       return (sp << 8) | tr.mode;
-    case TR_POP:
+    case F.TR_POP:
       if (sp > 0) {
         sp--;
         return (sp << 8) | stack[stackBase + sp]!;
       }
       return (sp << 8) | tr.mode;
-    case TR_RESET:
+    case F.TR_RESET:
       return tr.mode;
     default:
       return (sp << 8) | mode;
@@ -77,9 +43,9 @@ function applyReconsumePacked(
   stack: Uint8Array,
   stackBase: number,
   sp: number,
-  tr: VMTrans,
+  tr: F.VMTrans,
 ): number {
-  if (tr.op !== TR_SET_RECONSUME && sp > 0) {
+  if (tr.op !== F.TR_SET_RECONSUME && sp > 0) {
     sp--;
     return (sp << 8) | stack[stackBase + sp]!;
   }
@@ -91,39 +57,13 @@ export function applyTransSlice(
   stack: Uint8Array,
   stackBase: number,
   sp: number,
-  tr: VMTrans,
+  tr: F.VMTrans,
 ): { mode: number; stack: Uint8Array } {
-  const out = new Uint8Array(Math.min(sp + 1, SCAN_STACK_SLOTS));
-  for (let k = 0; k < sp && k < SCAN_STACK_SLOTS; k++) {
-    out[k] = stack[stackBase + k]!;
-  }
-  let nsp = Math.min(sp, SCAN_STACK_SLOTS);
-  let nextMode = mode;
-  switch (tr.op) {
-    case TR_SET:
-      nextMode = tr.mode;
-      break;
-    case TR_PUSH:
-      if (nsp < SCAN_STACK_SLOTS) {
-        out[nsp] = tr.retMode === 0xff ? mode : tr.retMode;
-        nsp++;
-      }
-      nextMode = tr.mode;
-      break;
-    case TR_POP:
-      if (nsp > 0) {
-        nsp--;
-        nextMode = out[nsp]!;
-      } else {
-        nextMode = tr.mode;
-      }
-      break;
-    case TR_RESET:
-      nsp = 0;
-      nextMode = tr.mode;
-      break;
-  }
-  return { mode: nextMode, stack: out.subarray(0, nsp) };
+  const nsp0 = Math.min(sp, SCAN_STACK_SLOTS);
+  const out = new Uint8Array(Math.min(nsp0 + 1, SCAN_STACK_SLOTS));
+  for (let k = 0; k < nsp0; k++) out[k] = stack[stackBase + k]!;
+  const packed = applyTransPacked(mode, out, 0, nsp0, tr);
+  return { mode: packed & 0xff, stack: out.subarray(0, packed >>> 8) };
 }
 
 function tryRuleChain(
@@ -131,7 +71,7 @@ function tryRuleChain(
   pos: number,
   lineStart: boolean,
   chain: Uint8Array,
-  cm: CompiledVM,
+  cm: F.CompiledVM,
   e: Emitter,
   outerMode: number,
   outerStack: Uint8Array,
@@ -139,53 +79,36 @@ function tryRuleChain(
   outerSp: number,
 ): boolean {
   for (let ci = 0; ci < chain.length; ci++) {
-    if (
-      execRule(
-        src,
-        pos,
-        lineStart,
-        chain[ci]!,
-        outerMode,
-        outerStack,
-        outerStackBase,
-        outerSp,
-        cm,
-        e,
-      )
-    ) {
+    if (execRule(src, pos, lineStart, chain[ci]!, outerMode, outerStack, outerStackBase, outerSp, cm, e)) {
       return true;
     }
+    if (e.stopped()) return false;
   }
   return false;
 }
 
-export function scanVM(src: string, cm: CompiledVM, e: Emitter): void {
+export function scanVM(src: string, cm: F.CompiledVM, e: Emitter): void {
   scanVMMode(src, cm, cm.startMode, e);
 }
 
-export function scanVMMode(src: string, cm: CompiledVM, startMode: number, e: Emitter): void {
-  const n = src.length;
-  if (n === 0) return;
+export function scanVMMode(src: string, cm: F.CompiledVM, startMode: number, e: Emitter): void {
+  if (src.length === 0) return;
   const res = e.takeResume();
   if (res !== undefined) {
     if (res.frameIdx < res.cp._embeds.length) {
       resumeEmbedded(src, cm, res.cp, res.frameIdx, e);
       return;
     }
-    if (res.cp._mode < 0) {
-      scanVMRange(src, 0, cm, startMode, startMode, undefined, true, false, e);
-      return;
-    }
-    const safeMode = res.cp._mode < cm.modes.length ? res.cp._mode : startMode;
-    scanVMRange(src, 0, cm, startMode, safeMode, res.cp._stack, true, false, e);
+    const safeMode = res.cp._mode >= 0 && res.cp._mode < cm.modes.length ? res.cp._mode : startMode;
+    scanVMRange(src, 0, cm, startMode, safeMode, res.cp._mode >= 0 ? res.cp._stack : undefined, true, false, e);
     return;
   }
-  scanVMRange(src, 0, cm, startMode, startMode, undefined, true, false, e);
+  scanVMRange(src, 0, cm, startMode, startMode, undefined, true, e.embedAtLineStart(), e);
 }
 
 function resumeEmbedded(
   src: string,
-  cm: CompiledVM,
+  cm: F.CompiledVM,
   cp: Checkpoint,
   frameIdx: number,
   e: Emitter,
@@ -193,6 +116,7 @@ function resumeEmbedded(
   const n = src.length;
   const frame = cp._embeds[frameIdx]!;
   let bodyEnd = n;
+  let closeStart = n;
   let closeEnd = n;
   let closeKind: TokenKind = TokenKind.Plain;
 
@@ -203,82 +127,40 @@ function resumeEmbedded(
       scanVMRange(src, 0, cm, cm.startMode, cm.startMode, undefined, true, false, e);
       return;
     }
-    const afterMask =
-      frame.close.afterMaskIdx !== 0xff ? cm.masks[frame.close.afterMaskIdx] : undefined;
+    const afterMask = frame.close.afterMaskIdx !== 0xff ? cm.masks[frame.close.afterMaskIdx] : undefined;
     const fold = (frame.close.flags & 1) !== 0;
-    let idx = -1;
-    if (closeStr.length > 1 && closeStr.charCodeAt(0) === 10) {
-      const tail = closeStr.slice(1);
-      if (!fold && afterMask === undefined) {
-        if (src.startsWith(tail)) idx = 0;
-      } else if (
-        findUntil(src, 0, Math.min(n, closeStr.length), tail, closeLower.slice(1), fold, afterMask) === 0
-      ) {
-        idx = 0;
-      }
+    const atZero =
+      closeStr.length > 1 &&
+      closeStr.charCodeAt(0) === 10 &&
+      (!fold && afterMask === undefined
+        ? src.startsWith(closeStr.slice(1))
+        : findUntil(src, 0, Math.min(n, closeStr.length), closeStr.slice(1), closeLower.slice(1), fold, afterMask) === 0);
+    if (atZero) {
+      bodyEnd = closeStart = closeEnd = 0;
+    } else {
+      const idx = findUntil(src, 0, n, closeStr, closeLower, fold, afterMask);
+      if (idx >= 0) bodyEnd = closeStart = closeEnd = idx;
     }
-    if (idx < 0) {
-      idx = findUntil(src, 0, n, closeStr, closeLower, fold, afterMask);
-    }
-    bodyEnd = idx >= 0 ? idx : n;
-    closeEnd = bodyEnd;
-  } else if (frame.close.tag === 2) {
-    [bodyEnd, closeEnd] = scanFenceClose(
-      src,
-      0,
-      n,
-      frame.close.ch,
-      frame.close.minLen,
-      frame.close.maxLead,
-    );
-    closeKind = frame.close.closeKind;
   } else {
-    [bodyEnd, closeEnd] = scanLineClose(src, 0, n, frame.close.delim, frame.close.flags);
+    [bodyEnd, closeEnd] = scanLineClose(src, 0, n, frame.close.delim, frame.close.flags, frame.close.maxLead);
+    closeStart = bodyEnd;
     closeKind = frame.close.closeKind;
   }
 
   if (bodyEnd > 0) {
     e.setResume(cp, frameIdx + 1);
-    if (frame.target.tag === 1) {
-      const loader = cm.embeds[frame.target.embedIdx];
-      const scan = loader !== undefined ? loader()?.scan : undefined;
-      e.embedOpt(src, 0, bodyEnd, scan, frame.target.fallback, true, frame);
-    } else if (frame.target.tag === 2) {
-      const scan = e.lookup(frame.target.lang)?.scan;
-      e.embedOpt(src, 0, bodyEnd, scan, frame.target.fallback, true, frame);
-    } else {
-      const targetMode = frame.target.startMode;
-      e.embedOpt(
-        src,
-        0,
-        bodyEnd,
-        (sub, child) => scanVMMode(sub, cm, targetMode, child),
-        frame.target.fallback,
-        true,
-        frame,
-      );
-    }
+    dispatchEmbed(src, 0, bodyEnd, frame.target, cm, e, true, frame);
   }
-
   if (e.stopped()) return;
 
-  if (closeEnd > bodyEnd && closeKind !== TokenKind.Plain) {
-    e.emit(bodyEnd, closeEnd, closeKind);
+  if (closeEnd > closeStart && closeKind !== TokenKind.Plain) {
+    e.emitVM(closeStart, closeEnd, closeKind);
   }
-
   if (closeEnd < n) {
     const outerMode = frame.outerMode < cm.modes.length ? frame.outerMode : cm.startMode;
-    const lineStart = closeEnd === 0 || src.charCodeAt(closeEnd - 1) === 10;
     scanVMRange(
-      src,
-      closeEnd,
-      cm,
-      cm.startMode,
-      outerMode,
-      frame.outerStack,
-      lineStart,
-      closeEnd > 0,
-      e,
+      src, closeEnd, cm, cm.startMode, outerMode, frame.outerStack,
+      closeEnd === 0 || src.charCodeAt(closeEnd - 1) === 10, closeEnd > 0, e,
     );
   }
 }
@@ -286,7 +168,7 @@ function resumeEmbedded(
 function scanVMRange(
   src: string,
   startPos: number,
-  cm: CompiledVM,
+  cm: F.CompiledVM,
   startMode: number,
   initMode: number,
   initStack: Uint8Array | undefined,
@@ -300,88 +182,210 @@ function scanVMRange(
   const stackBase = usePool ? scanDepth * SCAN_STACK_SLOTS : 0;
   if (usePool) scanDepth++;
   try {
-  const stack = usePool ? scanStackPool : new Uint8Array(SCAN_STACK_SLOTS);
-  const modes = cm.modes;
-  let sp = initStack !== undefined ? Math.min(initStack.length, SCAN_STACK_SLOTS) : 0;
-  for (let k = 0; k < sp; k++) {
-    const mId = initStack![k]!;
-    stack[stackBase + k] = mId < modes.length ? mId : startMode;
-  }
-  let mode = initMode;
-  let m = modes[mode]!;
-  let i = startPos;
-  let lineStart = initLineStart;
-  const hasCP = e.checkpointsActive();
-  let lastCP = emitCpAtStart ? -1 : startPos;
-
-  while (i < n && !e.stopped()) {
-    if (hasCP && i !== lastCP && i > 0 && src.charCodeAt(i - 1) === 10 && lineStart) {
-      lastCP = i;
-      if (!e.emitCheckpoint(i, startMode, mode, stack, stackBase, sp)) {
-        break;
-      }
+    const stack = usePool ? scanStackPool : new Uint8Array(SCAN_STACK_SLOTS);
+    const modes = cm.modes;
+    let sp = initStack !== undefined ? Math.min(initStack.length, SCAN_STACK_SLOTS) : 0;
+    for (let k = 0; k < sp; k++) {
+      const mId = initStack![k]!;
+      stack[stackBase + k] = mId < modes.length ? mId : startMode;
     }
-    const b = src.charCodeAt(i);
-    const act = b < 0x80 ? m.action[b]! : m.action[0x80]!;
+    let mode = initMode;
+    let m = modes[mode]!;
+    let i = startPos;
+    let lineStart = initLineStart;
+    const hasCP = e.checkpointsActive();
+    let lastCP = emitCpAtStart ? -1 : startPos;
 
-    switch (act) {
-      case ACT_SKIP_WS:
-        i++;
-        while (i < n) {
-          const c = src.charCodeAt(i);
-          if (c > 32 || (c !== 32 && c !== 9 && c !== 13)) break;
-          i++;
-        }
-        continue;
+    while (i < n && !e.stopped()) {
+      if (hasCP && lineStart && i !== lastCP && (i > 0 ? src.charCodeAt(i - 1) === 10 : emitCpAtStart)) {
+        lastCP = i;
+        if (!e.emitCheckpoint(i, startMode, mode, stack, stackBase, sp)) break;
+      }
+      const b = src.charCodeAt(i);
+      let act = b < 0x80 ? m.action[b]! : m.action[0x80]!;
 
-      case ACT_SKIP_WS_NL:
-        if (b === 10) {
-          lineStart = true;
-          i++;
-          if (hasCP) continue;
-        } else {
-          i++;
-        }
-        while (i < n) {
-          const c = src.charCodeAt(i);
-          if (c > 32) break;
-          if (c === 32 || c === 9 || c === 13) {
-            i++;
-          } else if (c === 10) {
-            lineStart = true;
-            i++;
-            if (hasCP) break;
-          } else {
-            break;
-          }
-        }
-        continue;
-
-      case ACT_DEFAULT_RUN: {
-        const start = i;
-        i++;
-        if (hasCP) {
-          if (b !== 10) {
-            while (i < n) {
-              const c = src.charCodeAt(i);
-              const a = c < 0x80 ? m.action[c]! : m.action[0x80]!;
-              if (a !== ACT_DEFAULT_RUN) break;
-              i++;
-              if (c === 10) break;
+      if (((act - F.ACT_GUARD_BASE) >>> 0) < 16) {
+        const g = m.guards[act - F.ACT_GUARD_BASE]!;
+        if ((g.atLineStart && lineStart) || (i + 1 < n && F.hasMask(g.mask, src.charCodeAt(i + 1)))) {
+          if (tryRuleChain(src, i, lineStart, m.chains[g.chainIdx]!, cm, e, mode, stack, stackBase, sp)) {
+            if (F.execRes.end > i) {
+              i = F.execRes.end;
+              lineStart = src.charCodeAt(F.execRes.end - 1) === 10;
             }
+            if (F.execRes.tr.op !== F.TR_STAY) {
+              const p = applyTransPacked(mode, stack, stackBase, sp, F.execRes.tr);
+              mode = p & 0xff;
+              sp = p >>> 8;
+              m = modes[mode]!;
+            }
+            continue;
           }
+          if (e.stopped()) break;
+        }
+        if (g.fallbackEmit === F.GUARD_FALLBACK_IDENT) {
+          act = F.ACT_IDENT;
         } else {
+          if (g.fallbackEmit !== TokenKind.Plain) e.emitVM(i, i + 1, g.fallbackEmit as TokenKind);
+          i++;
+          lineStart = false;
+          if (g.fallbackTrans.op !== F.TR_STAY) {
+            const p = applyTransPacked(mode, stack, stackBase, sp, g.fallbackTrans);
+            mode = p & 0xff;
+            sp = p >>> 8;
+            m = modes[mode]!;
+          }
+          continue;
+        }
+      }
+
+      switch (act) {
+        case F.ACT_SKIP_WS:
+          i++;
           while (i < n) {
             const c = src.charCodeAt(i);
-            const a = c < 0x80 ? m.action[c]! : m.action[0x80]!;
-            if (a !== ACT_DEFAULT_RUN) break;
+            if (c > 32 || (c !== 32 && c !== 9 && c !== 13)) break;
             i++;
           }
+          continue;
+
+        case F.ACT_SKIP_WS_NL:
+          if (b === 10) {
+            lineStart = true;
+            i++;
+            if (hasCP) continue;
+          } else {
+            i++;
+          }
+          while (i < n) {
+            const c = src.charCodeAt(i);
+            if (c > 32) break;
+            if (c === 32 || c === 9 || c === 13) i++;
+            else if (c === 10) {
+              lineStart = true;
+              i++;
+              if (hasCP) break;
+            } else break;
+          }
+          continue;
+
+        case F.ACT_DEFAULT_RUN: {
+          const start = i;
+          i++;
+          const sc = m.defaultStopCnt;
+          if (!hasCP || m.action[10] !== F.ACT_DEFAULT_RUN) {
+            if (sc === 0) i = n;
+            else if (sc === 1) {
+              const idx = src.indexOf(m.defaultStop0Str, i);
+              i = idx >= 0 ? idx : n;
+            } else if (sc === 2) i = findByte2(src, i, m.defaultStop0, m.defaultStop1);
+            else if (sc === 3) i = findByte3(src, i, m.defaultStop0, m.defaultStop1, m.defaultStop2);
+            else {
+              while (i < n) {
+                const c = src.charCodeAt(i);
+                if ((c < 0x80 ? m.action[c]! : m.action[0x80]!) !== F.ACT_DEFAULT_RUN) break;
+                i++;
+              }
+            }
+          } else if (b !== 10) {
+            if (sc === 0) {
+              const nl = src.indexOf("\n", i);
+              i = nl >= 0 ? nl + 1 : n;
+            } else if (sc === 1) {
+              i = findByte2(src, i, m.defaultStop0, 10);
+              if (i < n && src.charCodeAt(i) === 10) i++;
+            } else if (sc === 2) {
+              i = findByte3(src, i, m.defaultStop0, m.defaultStop1, 10);
+              if (i < n && src.charCodeAt(i) === 10) i++;
+            } else {
+              while (i < n) {
+                const c = src.charCodeAt(i);
+                if ((c < 0x80 ? m.action[c]! : m.action[0x80]!) !== F.ACT_DEFAULT_RUN) break;
+                i++;
+                if (c === 10) break;
+              }
+            }
+          }
+          if (m.defaultKind !== TokenKind.Plain) e.emitVM(start, i, m.defaultKind);
+          lineStart = src.charCodeAt(i - 1) === 10;
+          if (m.defaultTr.op !== F.TR_STAY) {
+            const p = applyTransPacked(mode, stack, stackBase, sp, m.defaultTr);
+            mode = p & 0xff;
+            sp = p >>> 8;
+            m = modes[mode]!;
+          }
+          continue;
         }
-        if (m.defaultKind !== TokenKind.Plain) e.emit(start, i, m.defaultKind);
-        lineStart = src.charCodeAt(i - 1) === 10;
-        if (m.defaultTr.op !== TR_STAY) {
-          const p = applyTransPacked(mode, stack, stackBase, sp, m.defaultTr);
+
+        case F.ACT_NEWLINE:
+          i++;
+          lineStart = true;
+          if (m.newlineTr.op !== F.TR_STAY) {
+            const p = applyTransPacked(mode, stack, stackBase, sp, m.newlineTr);
+            mode = p & 0xff;
+            sp = p >>> 8;
+            m = modes[mode]!;
+          }
+          continue;
+
+        case F.ACT_POP_RECONSUME: {
+          const p = applyReconsumePacked(stack, stackBase, sp, m.defaultTr);
+          mode = p & 0xff;
+          sp = p >>> 8;
+          m = modes[mode]!;
+          continue;
+        }
+
+        case F.ACT_IDENT:
+          execWord(src, i, m.fastIdent!, cm, e);
+          i = F.execRes.end;
+          lineStart = false;
+          if (F.execRes.tr.op !== F.TR_STAY) {
+            const p = applyTransPacked(mode, stack, stackBase, sp, F.execRes.tr);
+            mode = p & 0xff;
+            sp = p >>> 8;
+            m = modes[mode]!;
+          }
+          continue;
+      }
+
+      if (act < F.ACT_DIRECT_BASE) {
+        if (act >= F.ACT_EMIT_TRANS_BASE) {
+          const slEnt = m.fastSingle[act - F.ACT_EMIT_TRANS_BASE]!;
+          if (slEnt.emit !== TokenKind.Plain) e.emitVM(i, i + 1, slEnt.emit);
+          i++;
+          lineStart = false;
+          if (slEnt.trans.op !== F.TR_STAY) {
+            const p = applyTransPacked(mode, stack, stackBase, sp, slEnt.trans);
+            mode = p & 0xff;
+            sp = p >>> 8;
+            m = modes[mode]!;
+          }
+          continue;
+        }
+        const start = i;
+        i++;
+        while (i < n) {
+          const c = src.charCodeAt(i);
+          if ((c < 0x80 ? m.action[c]! : m.action[0x80]!) !== act) break;
+          i++;
+        }
+        e.emitVM(start, i, (act - F.ACT_EMIT_SINGLE_BASE) as TokenKind);
+        lineStart = false;
+        continue;
+      }
+
+      const matched =
+        act < F.ACT_CHAIN_BASE
+          ? execRule(src, i, lineStart, act - F.ACT_DIRECT_BASE, mode, stack, stackBase, sp, cm, e)
+          : tryRuleChain(src, i, lineStart, m.chains[act - F.ACT_CHAIN_BASE]!, cm, e, mode, stack, stackBase, sp);
+      if (e.stopped()) break;
+      if (matched) {
+        if (F.execRes.end > i) {
+          i = F.execRes.end;
+          lineStart = src.charCodeAt(F.execRes.end - 1) === 10;
+        }
+        if (F.execRes.tr.op !== F.TR_STAY) {
+          const p = applyTransPacked(mode, stack, stackBase, sp, F.execRes.tr);
           mode = p & 0xff;
           sp = p >>> 8;
           m = modes[mode]!;
@@ -389,18 +393,7 @@ function scanVMRange(
         continue;
       }
 
-      case ACT_NEWLINE:
-        i++;
-        lineStart = true;
-        if (m.newlineTr.op !== TR_STAY) {
-          const p = applyTransPacked(mode, stack, stackBase, sp, m.newlineTr);
-          mode = p & 0xff;
-          sp = p >>> 8;
-          m = modes[mode]!;
-        }
-        continue;
-
-      case ACT_POP_RECONSUME: {
+      if (m.defaultTr.op === F.TR_POP_RECONSUME || m.defaultTr.op === F.TR_SET_RECONSUME) {
         const p = applyReconsumePacked(stack, stackBase, sp, m.defaultTr);
         mode = p & 0xff;
         sp = p >>> 8;
@@ -408,220 +401,30 @@ function scanVMRange(
         continue;
       }
 
-      case ACT_IDENT_SIMPLE: {
-        const wr = m.fastIdent!;
-        const cont = wr.contMask;
-        let end = i + 1;
-        while (end < n) {
-          const c = src.charCodeAt(end);
-          if (cont[c < 0x80 ? c : 0x80]! === 0) break;
-          end++;
-        }
-        if (wr.tableIdx >= 0) {
-          const k = cm.tables[wr.tableIdx]!.lookupSpan(src, i, end);
-          if (k !== TokenKind.Plain) {
-            e.emit(i, end, k);
-            if (
-              wr.wordTrans.length > 0 &&
-              wr.wtFirstMask[
-                wtTag(b & 0xff, src.charCodeAt(end - 1) & 0xff, end - i, wr.wordTransFold)
-              ]! !== 0
-            ) {
-              const wt = lookupWordTransSpan(src, i, end, wr.wordTrans, wr.wordTransFold);
-              if (wt !== undefined) {
-                const p = applyTransPacked(mode, stack, stackBase, sp, wt.trans);
-                mode = p & 0xff;
-                sp = p >>> 8;
-                m = modes[mode]!;
-              }
-            }
-            i = end;
-            lineStart = false;
-            continue;
-          }
-        }
-        if (wr.flags & WF_CALL_PAREN) {
-          const p = skipHSpace(src, end);
-          if (p < n && src.charCodeAt(p) === 40) e.emit(i, end, TokenKind.Func);
-        }
-        i = end;
-        lineStart = false;
-        continue;
-      }
-
-      case ACT_IDENT_GUARD:
-        if (
-          i + 1 < n &&
-          hasMask(m.identGuardMask, src.charCodeAt(i + 1)) &&
-          tryRuleChain(src, i, lineStart, m.chains[m.guardChain[b]!]!, cm, e, mode, stack, stackBase, sp)
-        ) {
-          if (execRes.end > i) {
-            i = execRes.end;
-            lineStart = src.charCodeAt(execRes.end - 1) === 10;
-          }
-          if (execRes.tr.op !== TR_STAY) {
-            const p = applyTransPacked(mode, stack, stackBase, sp, execRes.tr);
-            mode = p & 0xff;
-            sp = p >>> 8;
-            m = modes[mode]!;
-          }
-          continue;
-        }
-      // falls through to ACT_IDENT_FAST
-      case ACT_IDENT_FAST: {
-        execWord(src, i, m.fastIdent!, cm, e);
-        i = execRes.end;
-        lineStart = false;
-        if (execRes.tr.op !== TR_STAY) {
-          const p = applyTransPacked(mode, stack, stackBase, sp, execRes.tr);
-          mode = p & 0xff;
-          sp = p >>> 8;
-          m = modes[mode]!;
-        }
-        continue;
-      }
-
-      case ACT_NUMBER_FAST: {
-        let end = scanNumber(src, i);
-        if (m.numSuffixGuard.length > 0 && end < n && hasMask(m.numSuffixGuard, src.charCodeAt(end))) {
-          const patEnd = execPatMatchEnd(src, end, cm, m.numSuffixPat);
-          if (patEnd >= 0) end = patEnd;
-        }
-        e.emit(i, end, TokenKind.Number);
-        i = end;
-        lineStart = false;
-        if (m.numTrans.op !== TR_STAY) {
-          const p = applyTransPacked(mode, stack, stackBase, sp, m.numTrans);
-          mode = p & 0xff;
-          sp = p >>> 8;
-          m = modes[mode]!;
-        }
-        continue;
-      }
-
-      case ACT_QUOTED_FAST0:
-      case ACT_QUOTED_FAST1: {
-        const fq = (act === ACT_QUOTED_FAST0 ? m.fastQuoted0 : m.fastQuoted1)!;
-        i = scanFastQuoted(src, i, fq, e);
-        lineStart = false;
-        if (fq.trans.op !== TR_STAY) {
-          const p = applyTransPacked(mode, stack, stackBase, sp, fq.trans);
-          mode = p & 0xff;
-          sp = p >>> 8;
-          m = modes[mode]!;
-        }
-        continue;
-      }
-
-      case ACT_LIT_GUARD: {
-        const lg = m.litGuards[m.guardChain[b]!]!;
-        if (
-          i + 1 < n &&
-          hasMask(lg.mask, src.charCodeAt(i + 1)) &&
-          tryRuleChain(src, i, lineStart, m.chains[lg.chainIdx]!, cm, e, mode, stack, stackBase, sp)
-        ) {
-          if (execRes.end > i) {
-            i = execRes.end;
-            lineStart = src.charCodeAt(execRes.end - 1) === 10;
-          }
-          if (execRes.tr.op !== TR_STAY) {
-            const p = applyTransPacked(mode, stack, stackBase, sp, execRes.tr);
-            mode = p & 0xff;
-            sp = p >>> 8;
-            m = modes[mode]!;
-          }
-          continue;
-        }
-        if (lg.emit !== TokenKind.Plain) e.emit(i, i + 1, lg.emit);
+      if (b === 10) {
+        if (m.defaultKind !== TokenKind.Plain) e.emitVM(i, i + 1, m.defaultKind);
         i++;
-        lineStart = false;
-        if (lg.trans.op !== TR_STAY) {
-          const p = applyTransPacked(mode, stack, stackBase, sp, lg.trans);
+        lineStart = true;
+        if (m.newlineTr.op !== F.TR_STAY) {
+          const p = applyTransPacked(mode, stack, stackBase, sp, m.newlineTr);
           mode = p & 0xff;
           sp = p >>> 8;
           m = modes[mode]!;
         }
         continue;
       }
-    }
 
-    if (act < ACT_DIRECT_BASE) {
-      if (act >= ACT_EMIT_TRANS_BASE) {
-        const sl = m.fastSingle[act - ACT_EMIT_TRANS_BASE]!;
-        if (sl.emit !== TokenKind.Plain) e.emit(i, i + 1, sl.emit);
-        i++;
-        lineStart = false;
-        if (sl.trans.op !== TR_STAY) {
-          const p = applyTransPacked(mode, stack, stackBase, sp, sl.trans);
-          mode = p & 0xff;
-          sp = p >>> 8;
-          m = modes[mode]!;
-        }
-        continue;
-      }
-      const start = i;
-      i++;
-      while (i < n) {
-        const c = src.charCodeAt(i);
-        const a = c < 0x80 ? m.action[c]! : m.action[0x80]!;
-        if (a !== act) break;
-        i++;
-      }
-      e.emit(start, i, (act - ACT_EMIT_SINGLE_BASE) as TokenKind);
+      const next = b >= 0x80 ? F.skipCodePoint(src, i) : i + 1;
+      if (m.defaultKind !== TokenKind.Plain) e.emitVM(i, next, m.defaultKind);
+      i = next;
       lineStart = false;
-      continue;
-    }
-
-    const matched =
-      act < ACT_CHAIN_BASE
-        ? execRule(src, i, lineStart, act - ACT_DIRECT_BASE, mode, stack, stackBase, sp, cm, e)
-        : tryRuleChain(src, i, lineStart, m.chains[act - ACT_CHAIN_BASE]!, cm, e, mode, stack, stackBase, sp);
-    if (matched) {
-      if (execRes.end > i) {
-        i = execRes.end;
-        lineStart = src.charCodeAt(execRes.end - 1) === 10;
-      }
-      if (execRes.tr.op !== TR_STAY) {
-        const p = applyTransPacked(mode, stack, stackBase, sp, execRes.tr);
+      if (m.defaultTr.op !== F.TR_STAY) {
+        const p = applyTransPacked(mode, stack, stackBase, sp, m.defaultTr);
         mode = p & 0xff;
         sp = p >>> 8;
         m = modes[mode]!;
       }
-      continue;
     }
-
-    if (m.defaultTr.op === TR_POP_RECONSUME || m.defaultTr.op === TR_SET_RECONSUME) {
-      const p = applyReconsumePacked(stack, stackBase, sp, m.defaultTr);
-      mode = p & 0xff;
-      sp = p >>> 8;
-      m = modes[mode]!;
-      continue;
-    }
-
-    if (b === 10) {
-      if (m.defaultKind !== TokenKind.Plain) e.emit(i, i + 1, m.defaultKind);
-      i++;
-      lineStart = true;
-      if (m.newlineTr.op !== TR_STAY) {
-        const p = applyTransPacked(mode, stack, stackBase, sp, m.newlineTr);
-        mode = p & 0xff;
-        sp = p >>> 8;
-        m = modes[mode]!;
-      }
-      continue;
-    }
-
-    const next = b >= 0x80 ? skipCodePoint(src, i) : i + 1;
-    if (m.defaultKind !== TokenKind.Plain) e.emit(i, next, m.defaultKind);
-    i = next;
-    lineStart = false;
-    if (m.defaultTr.op !== TR_STAY) {
-      const p = applyTransPacked(mode, stack, stackBase, sp, m.defaultTr);
-      mode = p & 0xff;
-      sp = p >>> 8;
-      m = modes[mode]!;
-    }
-  }
   } finally {
     if (usePool) scanDepth--;
   }

@@ -1,39 +1,14 @@
 import { isDigit, scanEscape, scanNumber } from "../cursor.js";
-import { buildEmbedFrame, type CloseCond, type Emitter } from "../engine.js";
-import { TokenKind } from "../token.js";
-import { applyTransSlice, scanVMMode } from "./scan.js";
 import {
-  type CompiledVM,
-  type VMTrans,
-  hasMask,
-  isWordSpace,
-  matchPrefixFold,
-  PAT_OP_ANY_UTF8,
-  PAT_OP_ASSERT,
-  PAT_OP_BALANCED,
-  PAT_OP_CHOICE,
-  PAT_OP_CLASS,
-  PAT_OP_COMMIT,
-  PAT_OP_EMBED,
-  PAT_OP_EMIT,
-  PAT_OP_EMIT_TABLE,
-  PAT_OP_JUMP,
-  PAT_OP_LIT,
-  PAT_OP_LIT_FOLD,
-  PAT_OP_LOOK,
-  PAT_OP_MARK,
-  PAT_OP_RET,
-  PAT_OP_SCAN_DELIM_CLOSE,
-  PAT_OP_SCAN_ESCAPE,
-  PAT_OP_SCAN_FENCE_CLOSE,
-  PAT_OP_SCAN_INDENT_BLOCK,
-  PAT_OP_SCAN_LINE_CLOSE,
-  PAT_OP_SET_LIMIT,
-  PAT_OP_SPAN,
-  PAT_OP_STD_NUM,
-  PAT_OP_UNTIL,
-  skipCodePoint,
-} from "./format.js";
+  buildEmbedFrame,
+  type CloseCond,
+  type EmbedFrame,
+  type EmbedTarget,
+  type Emitter,
+} from "../engine.js";
+import { TokenKind } from "../token.js";
+import * as F from "./format.js";
+import { applyTransSlice, scanVMMode } from "./scan.js";
 
 export function findUntil(
   src: string,
@@ -60,13 +35,8 @@ export function findUntil(
       const idx = src.indexOf(firstCh, i);
       if (idx < 0 || idx > end) return -1;
       i = idx;
-      const ok = fold ? matchPrefixFold(src, i, closeLower) : src.startsWith(closeStr, i);
-      if (
-        ok &&
-        (afterMask === undefined ||
-          i + clen >= limit ||
-          hasMask(afterMask, src.charCodeAt(i + clen)))
-      ) {
+      const ok = fold ? F.matchPrefixFold(src, i, closeLower) : src.startsWith(closeStr, i);
+      if (ok && (afterMask === undefined || i + clen >= limit || F.hasMask(afterMask, src.charCodeAt(i + clen)))) {
         return i;
       }
       i++;
@@ -75,17 +45,39 @@ export function findUntil(
   }
   const c0lo = c0 | 32;
   for (let i = cur; i <= end; i++) {
-    if ((src.charCodeAt(i) | 32) !== c0lo) continue;
-    if (!matchPrefixFold(src, i, closeLower)) continue;
-    if (
-      afterMask === undefined ||
-      i + clen >= limit ||
-      hasMask(afterMask, src.charCodeAt(i + clen))
-    ) {
+    if ((src.charCodeAt(i) | 32) !== c0lo || !F.matchPrefixFold(src, i, closeLower)) continue;
+    if (afterMask === undefined || i + clen >= limit || F.hasMask(afterMask, src.charCodeAt(i + clen))) {
       return i;
     }
   }
   return -1;
+}
+
+/** Shared embed dispatcher used by both PAT_OP_RET and resumeEmbedded. */
+export function dispatchEmbed(
+  src: string,
+  a: number,
+  b: number,
+  target: EmbedTarget,
+  cm: F.CompiledVM,
+  e: Emitter,
+  resumed: boolean,
+  frame: EmbedFrame | undefined,
+): void {
+  if (target.tag === 1) {
+    const loader = cm.embeds[target.embedIdx];
+    e.embedOpt(src, a, b, loader !== undefined ? loader()?.scan : undefined, target.fallback, resumed, frame);
+  } else if (target.tag === 2) {
+    if (target.lang.length === 0) {
+      e.emitVM(a, b, target.fallback);
+      return;
+    }
+    const g = e.lookup(target.lang);
+    e.embedOpt(src, a, b, g?.scan, target.fallback, resumed, g !== undefined ? frame : undefined);
+  } else {
+    const targetMode = target.startMode;
+    e.embedOpt(src, a, b, (sub, child) => scanVMMode(sub, cm, targetMode, child), target.fallback, resumed, frame);
+  }
 }
 
 function trimRightHSpace(src: string, a: number, b: number): number {
@@ -99,70 +91,129 @@ function trimRightHSpace(src: string, a: number, b: number): number {
 
 const PAT_SLOTS = 16;
 const PAT_MAX_DEPTH = 32;
-const PAT_POOL = PAT_SLOTS * PAT_MAX_DEPTH;
 
-const poolMarks = new Int32Array(PAT_POOL);
-const poolActA = new Int32Array(PAT_POOL);
-const poolActB = new Int32Array(PAT_POOL);
-const poolActKind = new Uint8Array(PAT_POOL);
-const poolActMode = new Uint8Array(PAT_POOL);
-const poolActArg1 = new Uint8Array(PAT_POOL);
-const poolActArg2 = new Uint8Array(PAT_POOL);
-const poolActFlags = new Uint8Array(PAT_POOL);
-const poolBtCur = new Int32Array(PAT_POOL);
-const poolBtLim = new Int32Array(PAT_POOL);
-const poolBtPC = new Uint16Array(PAT_POOL);
-const poolBtNA = new Uint8Array(PAT_POOL);
+interface PatFrame {
+  readonly marks: Int32Array;
+  readonly actA: Int32Array;
+  readonly actB: Int32Array;
+  readonly actKind: Uint8Array;
+  readonly actMode: Uint8Array;
+  readonly actArg1: Uint8Array;
+  readonly actArg2: Uint8Array;
+  readonly actFlags: Uint8Array;
+  readonly btCur: Int32Array;
+  readonly btLim: Int32Array;
+  readonly btPC: Uint16Array;
+  readonly btNA: Uint8Array;
+}
+
+function makePatFrame(): PatFrame {
+  return {
+    marks: new Int32Array(PAT_SLOTS),
+    actA: new Int32Array(PAT_SLOTS),
+    actB: new Int32Array(PAT_SLOTS),
+    actKind: new Uint8Array(PAT_SLOTS),
+    actMode: new Uint8Array(PAT_SLOTS),
+    actArg1: new Uint8Array(PAT_SLOTS),
+    actArg2: new Uint8Array(PAT_SLOTS),
+    actFlags: new Uint8Array(PAT_SLOTS),
+    btCur: new Int32Array(PAT_SLOTS),
+    btLim: new Int32Array(PAT_SLOTS),
+    btPC: new Uint16Array(PAT_SLOTS),
+    btNA: new Uint8Array(PAT_SLOTS),
+  };
+}
+
+const patPool: PatFrame[] = [];
 let patDepth = 0;
 
-export function execPatMatchEnd(src: string, pos: number, cm: CompiledVM, off: number): number {
+export function execPatMatchEnd(src: string, pos: number, cm: F.CompiledVM, off: number): number {
   return runPat(src, pos, src.length, off, cm, undefined);
 }
 
-type PendingClose =
-  | { readonly tag: 1; readonly bodyEnd: number; readonly strIdx: number; readonly flags: number; readonly afterMaskIdx: number }
-  | { readonly tag: 2; readonly bodyEnd: number; readonly closeEnd: number; readonly ch: number; readonly minLen: number; readonly maxLead: number }
-  | { readonly tag: 3; readonly bodyEnd: number; readonly closeEnd: number; readonly flags: number; readonly delimStart: number; readonly delimEnd: number };
-
-function matchPendingClose(
-  pc: PendingClose,
-  actIdx: number,
-  nActs: number,
-  base: number,
-  actA: Int32Array,
-  actB: Int32Array,
-  actKind: Uint8Array,
-  actFlags: Uint8Array,
-  b: number,
-  cur: number,
+function flushPatActs(
   src: string,
-): CloseCond | undefined {
-  if (pc.tag === 1) {
-    if ((pc.flags & 4) === 0 && b === pc.bodyEnd && actIdx + 1 === nActs && cur === pc.bodyEnd) {
-      return { tag: 1, strIdx: pc.strIdx, flags: pc.flags, afterMaskIdx: pc.afterMaskIdx };
+  nActs: number,
+  f: PatFrame,
+  lastClose: CloseCond | undefined,
+  cm: F.CompiledVM,
+  e: Emitter,
+  outerMode: number,
+  outerStack: Uint8Array | undefined,
+  outerStackBase: number,
+  outerSp: number,
+  outerTrans: F.VMTrans | undefined,
+): void {
+  const { marks, actA, actB, actKind, actMode, actArg1, actArg2, actFlags } = f;
+  for (let i = 1; i < nActs; i++) {
+    const a = actA[i]!;
+    if (actA[i - 1]! <= a) continue;
+    const b = actB[i]!;
+    const k = actKind[i]!;
+    const mo = actMode[i]!;
+    const a1 = actArg1[i]!;
+    const a2 = actArg2[i]!;
+    const fl = actFlags[i]!;
+    let j = i - 1;
+    while (j >= 0 && actA[j]! > a) {
+      actA[j + 1] = actA[j]!;
+      actB[j + 1] = actB[j]!;
+      actKind[j + 1] = actKind[j]!;
+      actMode[j + 1] = actMode[j]!;
+      actArg1[j + 1] = actArg1[j]!;
+      actArg2[j + 1] = actArg2[j]!;
+      actFlags[j + 1] = actFlags[j]!;
+      j--;
     }
-    return undefined;
+    actA[j + 1] = a;
+    actB[j + 1] = b;
+    actKind[j + 1] = k;
+    actMode[j + 1] = mo;
+    actArg1[j + 1] = a1;
+    actArg2[j + 1] = a2;
+    actFlags[j + 1] = fl;
   }
-  if (b !== pc.bodyEnd || actIdx + 2 !== nActs) return undefined;
-  const nIdx = base + actIdx + 1;
-  if ((actFlags[nIdx]! & 2) !== 0 || actA[nIdx] !== pc.bodyEnd || actB[nIdx] !== pc.closeEnd) {
-    return undefined;
-  }
-  if (pc.tag === 2) {
-    if (cur === pc.closeEnd || (cur === pc.closeEnd + 1 && src.charCodeAt(pc.closeEnd) === 10)) {
-      return { tag: 2, ch: pc.ch, minLen: pc.minLen, maxLead: pc.maxLead, closeKind: actKind[nIdx]! as TokenKind };
+
+  for (let i = 0; i < nActs; i++) {
+    if (e.stopped()) break;
+    const a = actA[i]!;
+    const b = actB[i]!;
+    if (b <= a) continue;
+    if (actFlags[i]! & 2) {
+      const modeFlags = actMode[i]!;
+      const mode = modeFlags & F.PEMB_MODE_MASK;
+      const arg1 = actArg1[i]!;
+      const arg2 = actArg2[i]!;
+      const target: EmbedTarget =
+        mode === 0
+          ? { tag: 1, embedIdx: arg1, fallback: arg2 as TokenKind }
+          : mode === 1
+            ? { tag: 2, lang: cm.strings[arg1]!, fallback: TokenKind.Plain }
+            : mode === 2
+              ? { tag: 2, lang: src.slice(marks[arg1]!, marks[arg2]!), fallback: TokenKind.Plain }
+              : { tag: 3, startMode: arg1, fallback: arg2 as TokenKind };
+      let frame: EmbedFrame | undefined;
+      if (
+        (modeFlags & F.PEMB_TRACKED) !== 0 &&
+        lastClose !== undefined &&
+        e.checkpointsActive() &&
+        outerMode >= 0 &&
+        outerStack !== undefined &&
+        outerTrans !== undefined
+      ) {
+        const post = applyTransSlice(outerMode, outerStack, outerStackBase, outerSp, outerTrans);
+        const close: CloseCond =
+          lastClose.tag === 2
+            ? { ...lastClose, closeKind: (modeFlags >>> F.PEMB_CLOSE_KIND_SHIFT) as TokenKind }
+            : lastClose;
+        frame = buildEmbedFrame(post.mode, post.stack, close, target);
+      }
+      dispatchEmbed(src, a, b, target, cm, e, false, frame);
+    } else {
+      const k = actKind[i]! as TokenKind;
+      if (k !== TokenKind.Plain) e.emitVM(a, b, k);
     }
-    return undefined;
   }
-  if (cur !== pc.closeEnd) return undefined;
-  const dLen = pc.delimEnd - pc.delimStart;
-  if (dLen <= 0 || dLen > 64) return undefined;
-  return {
-    tag: 3,
-    delim: src.slice(pc.delimStart, pc.delimEnd),
-    flags: pc.flags,
-    closeKind: actKind[nIdx]! as TokenKind,
-  };
 }
 
 export function runPat(
@@ -170,585 +221,399 @@ export function runPat(
   startPos: number,
   limit: number,
   startOff: number,
-  cm: CompiledVM,
+  cm: F.CompiledVM,
   e: Emitter | undefined,
   outerMode = -1,
   outerStack?: Uint8Array,
   outerStackBase = 0,
   outerSp = 0,
-  outerTrans?: VMTrans,
+  outerTrans?: F.VMTrans,
 ): number {
   const code = cm.patCode;
   let pc = startOff;
   let cur = startPos;
   const usePool = patDepth < PAT_MAX_DEPTH;
-  const base = usePool ? patDepth * PAT_SLOTS : 0;
-  if (usePool) patDepth++;
+  let f: PatFrame;
+  if (usePool) {
+    f = patPool[patDepth] ?? (patPool[patDepth] = makePatFrame());
+    patDepth++;
+  } else {
+    f = makePatFrame();
+  }
   try {
-  const marks = usePool ? poolMarks : new Int32Array(PAT_SLOTS);
-  const actA = e !== undefined ? (usePool ? poolActA : new Int32Array(PAT_SLOTS)) : undefined;
-  const actB = e !== undefined ? (usePool ? poolActB : new Int32Array(PAT_SLOTS)) : undefined;
-  const actKind = e !== undefined ? (usePool ? poolActKind : new Uint8Array(PAT_SLOTS)) : undefined;
-  const actMode = e !== undefined ? (usePool ? poolActMode : new Uint8Array(PAT_SLOTS)) : undefined;
-  const actArg1 = e !== undefined ? (usePool ? poolActArg1 : new Uint8Array(PAT_SLOTS)) : undefined;
-  const actArg2 = e !== undefined ? (usePool ? poolActArg2 : new Uint8Array(PAT_SLOTS)) : undefined;
-  const actFlags = e !== undefined ? (usePool ? poolActFlags : new Uint8Array(PAT_SLOTS)) : undefined;
-  let nActs = 0;
+    const { marks, actA, actB, actKind, actMode, actArg1, actArg2, actFlags, btCur, btLim, btPC, btNA } = f;
+    let nActs = 0;
+    let sp = 0;
+    let lastClose: CloseCond | undefined;
+    const trackCP = e !== undefined && e.checkpointsActive();
 
-  const btCur = usePool ? poolBtCur : new Int32Array(PAT_SLOTS);
-  const btLim = usePool ? poolBtLim : new Int32Array(PAT_SLOTS);
-  const btPC = usePool ? poolBtPC : new Uint16Array(PAT_SLOTS);
-  const btNA = usePool ? poolBtNA : new Uint8Array(PAT_SLOTS);
-  let sp = 0;
-  let pending: PendingClose | undefined = undefined;
+    while (true) {
+      const op = code[pc++]!;
+      let failed = false;
 
-  while (true) {
-    const op = code[pc++]!;
-    let failed = false;
-
-    switch (op) {
-      case PAT_OP_RET:
-        if (e !== undefined && actA !== undefined) {
-          for (let i = 1; i < nActs; i++) {
-            const bi = base + i;
-            const a = actA[bi]!;
-            if (actA[bi - 1]! <= a) continue;
-            const b = actB![bi]!;
-            const k = actKind![bi]!;
-            const mo = actMode![bi]!;
-            const a1 = actArg1![bi]!;
-            const a2 = actArg2![bi]!;
-            const fl = actFlags![bi]!;
-            let j = i - 1;
-            while (j >= 0 && actA[base + j]! > a) {
-              const dst = base + j + 1;
-              const srcIdx = base + j;
-              actA[dst] = actA[srcIdx]!;
-              actB![dst] = actB![srcIdx]!;
-              actKind![dst] = actKind![srcIdx]!;
-              actMode![dst] = actMode![srcIdx]!;
-              actArg1![dst] = actArg1![srcIdx]!;
-              actArg2![dst] = actArg2![srcIdx]!;
-              actFlags![dst] = actFlags![srcIdx]!;
-              j--;
-            }
-            const dst = base + j + 1;
-            actA[dst] = a;
-            actB![dst] = b;
-            actKind![dst] = k;
-            actMode![dst] = mo;
-            actArg1![dst] = a1;
-            actArg2![dst] = a2;
-            actFlags![dst] = fl;
+      switch (op) {
+        case F.PAT_OP_RET:
+          if (e !== undefined && nActs > 0) {
+            flushPatActs(src, nActs, f, lastClose, cm, e, outerMode, outerStack, outerStackBase, outerSp, outerTrans);
           }
-          for (let i = 0; i < nActs; i++) {
-            if (e.stopped()) break;
-            const idx = base + i;
-            const a = actA[idx]!;
-            const b = actB![idx]!;
-            if (b <= a) continue;
-            const fl = actFlags![idx]!;
-            if (fl & 2) {
-              const mode = actMode![idx]!;
-              let close: CloseCond | undefined = undefined;
-              if (
-                pending !== undefined &&
-                e.checkpointsActive() &&
-                outerMode >= 0 &&
-                outerStack !== undefined &&
-                outerTrans !== undefined
-              ) {
-                close = matchPendingClose(
-                  pending,
-                  i,
-                  nActs,
-                  base,
-                  actA,
-                  actB!,
-                  actKind!,
-                  actFlags!,
-                  b,
-                  cur,
-                  src,
-                );
-              }
-              const post =
-                close !== undefined && outerStack !== undefined && outerTrans !== undefined
-                  ? applyTransSlice(outerMode, outerStack, outerStackBase, outerSp, outerTrans)
-                  : undefined;
-              if (mode === 0) {
-                const embIdx = actArg1![idx]!;
-                const fb = actArg2![idx]! as TokenKind;
-                const frame =
-                  post !== undefined
-                    ? buildEmbedFrame(post.mode, post.stack, close!, { tag: 1, embedIdx: embIdx, fallback: fb })
-                    : undefined;
-                e.embedOpt(src, a, b, cm.embeds[embIdx]!()?.scan, fb, false, frame);
-              } else if (mode === 1 || mode === 2) {
-                const lang =
-                  mode === 1
-                    ? cm.strings[actArg1![idx]!]!
-                    : src.slice(marks[base + actArg1![idx]!]!, marks[base + actArg2![idx]!]!);
-                if (lang.length === 0) {
-                  e.emit(a, b, TokenKind.Plain);
-                } else {
-                  const frame =
-                    post !== undefined
-                      ? buildEmbedFrame(post.mode, post.stack, close!, { tag: 2, lang, fallback: TokenKind.Plain })
-                      : undefined;
-                  e.embedOpt(src, a, b, e.lookup(lang)?.scan, TokenKind.Plain, false, frame);
-                }
-              } else if (mode === 3) {
-                const targetMode = actArg1![idx]!;
-                const fb = actArg2![idx]! as TokenKind;
-                const frame =
-                  post !== undefined
-                    ? buildEmbedFrame(post.mode, post.stack, close!, { tag: 3, startMode: targetMode, fallback: fb })
-                    : undefined;
-                e.embedOpt(src, a, b, (sub, child) => scanVMMode(sub, cm, targetMode, child), fb, false, frame);
-              }
-            } else {
-              const k = actKind![idx]! as TokenKind;
-              if (k !== TokenKind.Plain) e.emit(a, b, k);
-            }
-          }
-        }
-        return cur;
+          return cur;
 
-      case PAT_OP_LIT: {
-        const s = cm.strings[code[pc++]!]!;
-        const slen = s.length;
-        if (
-          limit - cur < slen ||
-          (slen === 1 ? src.charCodeAt(cur) !== s.charCodeAt(0) : !src.startsWith(s, cur))
-        ) {
-          failed = true;
-        } else {
-          cur += slen;
+        case F.PAT_OP_BYTE: {
+          const b = code[pc++]!;
+          if (cur >= limit || src.charCodeAt(cur) !== b) failed = true;
+          else cur++;
+          break;
         }
-        break;
-      }
 
-      case PAT_OP_LIT_FOLD: {
-        const sIdx = code[pc++]!;
-        const s = cm.strings[sIdx]!;
-        if (limit - cur < s.length || !matchPrefixFold(src, cur, cm.stringsLower[sIdx]!)) {
-          failed = true;
-        } else {
-          cur += s.length;
-        }
-        break;
-      }
-
-      case PAT_OP_CLASS: {
-        const m = cm.masks[code[pc++]!]!;
-        if (cur >= limit) {
-          failed = true;
-        } else {
-          const c = src.charCodeAt(cur);
-          if (!hasMask(m, c)) {
+        case F.PAT_OP_LIT: {
+          const s = cm.strings[code[pc++]!]!;
+          const slen = s.length;
+          if (limit - cur < slen || (slen === 1 ? src.charCodeAt(cur) !== s.charCodeAt(0) : !src.startsWith(s, cur))) {
             failed = true;
           } else {
-            cur = c >= 0x80 ? Math.min(skipCodePoint(src, cur), limit) : cur + 1;
+            cur += slen;
           }
+          break;
         }
-        break;
-      }
 
-      case PAT_OP_SPAN: {
-        const m = cm.masks[code[pc++]!]!;
-        const minLen = code[pc++]!;
-        const maxLen = code[pc++]!;
-        if (maxLen === 0 && minLen <= 1) {
+        case F.PAT_OP_LIT_FOLD: {
+          const sIdx = code[pc++]!;
+          const slen = cm.strings[sIdx]!.length;
+          if (limit - cur < slen || !F.matchPrefixFold(src, cur, cm.stringsLower[sIdx]!)) failed = true;
+          else cur += slen;
+          break;
+        }
+
+        case F.PAT_OP_CLASS: {
+          const m = cm.masks[code[pc++]!]!;
+          if (cur >= limit) {
+            failed = true;
+          } else {
+            const c = src.charCodeAt(cur);
+            if (!F.hasMask(m, c)) failed = true;
+            else cur = c >= 0x80 ? Math.min(F.skipCodePoint(src, cur), limit) : cur + 1;
+          }
+          break;
+        }
+
+        case F.PAT_OP_SPAN0:
+        case F.PAT_OP_SPAN1: {
+          const m = cm.masks[code[pc++]!]!;
           const start = cur;
-          while (cur < limit && hasMask(m, src.charCodeAt(cur))) cur++;
-          if (cur - start < minLen) failed = true;
-        } else {
+          while (cur < limit && F.hasMask(m, src.charCodeAt(cur))) cur++;
+          if (op === F.PAT_OP_SPAN1 && cur === start) failed = true;
+          break;
+        }
+
+        case F.PAT_OP_SPAN_RANGE: {
+          const m = cm.masks[code[pc++]!]!;
+          const minLen = code[pc++]!;
+          const maxLen = code[pc++]!;
           let count = 0;
           while (cur < limit && (maxLen === 0 || count < maxLen)) {
             const c = src.charCodeAt(cur);
-            if (!hasMask(m, c)) break;
-            cur = c >= 0x80 ? Math.min(skipCodePoint(src, cur), limit) : cur + 1;
+            if (!F.hasMask(m, c)) break;
+            cur = c >= 0x80 ? Math.min(F.skipCodePoint(src, cur), limit) : cur + 1;
             count++;
           }
           if (count < minLen) failed = true;
+          break;
         }
-        break;
-      }
 
-      case PAT_OP_ANY_UTF8:
-        if (cur >= limit) {
-          failed = true;
-        } else {
-          cur = skipCodePoint(src, cur);
-          if (cur > limit) cur = limit;
+        case F.PAT_OP_ANY_UTF8:
+          if (cur >= limit) failed = true;
+          else cur = Math.min(F.skipCodePoint(src, cur), limit);
+          break;
+
+        case F.PAT_OP_ASSERT: {
+          const kind = code[pc++]!;
+          const ok =
+            kind === 0
+              ? cur >= limit
+              : kind === 1
+                ? cur >= limit ||
+                  src.charCodeAt(cur) === 10 ||
+                  (src.charCodeAt(cur) === 13 && cur + 1 < limit && src.charCodeAt(cur + 1) === 10)
+                : kind === 2
+                  ? cur === 0 && (e === undefined || !e.isResumed())
+                  : kind === 3 && (cur >= limit || F.isWordSpace(src.charCodeAt(cur)));
+          if (!ok) failed = true;
+          break;
         }
-        break;
 
-      case PAT_OP_ASSERT: {
-        const kind = code[pc++]!;
-        let ok = false;
-        if (kind === 0) ok = cur >= limit;
-        else if (kind === 1) {
-          ok =
-            cur >= limit ||
-            src.charCodeAt(cur) === 10 ||
-            (src.charCodeAt(cur) === 13 && cur + 1 < limit && src.charCodeAt(cur + 1) === 10);
-        } else if (kind === 2) ok = cur === 0 && (e === undefined || !e.isResumed());
-        else if (kind === 3) ok = cur >= limit || isWordSpace(src.charCodeAt(cur));
-        if (!ok) failed = true;
-        break;
-      }
-
-      case PAT_OP_CHOICE: {
-        const failOff = code[pc++]! | (code[pc++]! << 8);
-        if (code[pc] === PAT_OP_LIT) {
-          const s = cm.strings[code[pc + 1]!]!;
-          if (limit - cur < s.length || (s.length > 0 && src.charCodeAt(cur) !== s.charCodeAt(0))) {
-            pc = failOff;
-            break;
-          }
-        }
-        if (sp < PAT_SLOTS) {
-          const idx = base + sp;
-          btCur[idx] = cur;
-          btLim[idx] = limit;
-          btPC[idx] = failOff;
-          btNA[idx] = nActs;
-          sp++;
-        }
-        break;
-      }
-
-      case PAT_OP_COMMIT: {
-        const jumpOff = code[pc++]! | (code[pc++]! << 8);
-        if (sp > 0) sp--;
-        pc = jumpOff;
-        break;
-      }
-
-      case PAT_OP_JUMP:
-        pc = code[pc++]! | (code[pc++]! << 8);
-        break;
-
-      case PAT_OP_LOOK: {
-        const neg = code[pc++]! !== 0;
-        const subOff = code[pc++]! | (code[pc++]! << 8);
-        const subOp = code[subOff]!;
-        let matched: boolean;
-        if (subOp === PAT_OP_CLASS && code[subOff + 2] === PAT_OP_RET) {
-          matched = cur < limit && hasMask(cm.masks[code[subOff + 1]!]!, src.charCodeAt(cur));
-        } else if (subOp === PAT_OP_LIT && code[subOff + 2] === PAT_OP_RET) {
-          const s = cm.strings[code[subOff + 1]!]!;
-          matched = limit - cur >= s.length && src.startsWith(s, cur);
-        } else {
-          matched = runPat(src, cur, limit, subOff, cm, undefined) >= 0;
-        }
-        if (matched === neg) failed = true;
-        break;
-      }
-
-      case PAT_OP_MARK:
-        marks[base + code[pc++]!] = cur;
-        break;
-
-      case PAT_OP_EMIT: {
-        const a = marks[base + code[pc++]!]!;
-        let b = marks[base + code[pc++]!]!;
-        const kind = code[pc++]!;
-        const flags = code[pc++]!;
-        if (flags & 1) {
-          b = trimRightHSpace(src, a, b);
-          if (b <= a) failed = true;
-        }
-        if (!failed && actA !== undefined && nActs < PAT_SLOTS) {
-          const idx = base + nActs;
-          actA[idx] = a;
-          actB![idx] = b;
-          actKind![idx] = kind;
-          actArg1![idx] = 0;
-          actFlags![idx] = 0;
-          nActs++;
-        }
-        break;
-      }
-
-      case PAT_OP_EMIT_TABLE: {
-        const a = marks[base + code[pc++]!]!;
-        let b = marks[base + code[pc++]!]!;
-        const la = marks[base + code[pc++]!]!;
-        let lb = marks[base + code[pc++]!]!;
-        const tIdx = code[pc++]!;
-        const fb = code[pc++]!;
-        const flags = code[pc++]!;
-        if (flags & 1) {
-          b = trimRightHSpace(src, a, b);
-          lb = trimRightHSpace(src, la, lb);
-          if (b <= a) failed = true;
-        }
-        if (!failed) {
-          let k = cm.tables[tIdx]!.lookupSpan(src, la, lb);
-          if (k === TokenKind.Plain) {
-            if (flags & 2) failed = true;
-            else k = fb as TokenKind;
-          }
-          if (!failed && actA !== undefined && nActs < PAT_SLOTS) {
-            const idx = base + nActs;
-            actA[idx] = a;
-            actB![idx] = b;
-            actKind![idx] = k;
-            actFlags![idx] = 0;
-            nActs++;
-          }
-        }
-        break;
-      }
-
-      case PAT_OP_EMBED: {
-        const a = marks[base + code[pc++]!]!;
-        const b = marks[base + code[pc++]!]!;
-        const mode = code[pc++]!;
-        const arg1 = code[pc++]!;
-        const arg2 = code[pc++]!;
-        if (actA !== undefined && nActs < PAT_SLOTS) {
-          const idx = base + nActs;
-          actA[idx] = a;
-          actB![idx] = b;
-          actMode![idx] = mode;
-          actArg1![idx] = arg1;
-          actArg2![idx] = arg2;
-          actFlags![idx] = 2;
-          nActs++;
-        }
-        break;
-      }
-
-      case PAT_OP_BALANCED: {
-        const openB = code[pc++]!;
-        const closeB = code[pc++]!;
-        const flags = code[pc++]!;
-        const requireClose = (flags & 1) !== 0;
-        const stopMask = flags & 2 ? cm.masks[code[pc++]!]! : undefined;
-        let skipGuard: Uint8Array | undefined;
-        let skipOff = 0;
-        if (flags & 4) {
-          skipGuard = cm.masks[code[pc++]!]!;
-          skipOff = code[pc++]! | (code[pc++]! << 8);
-        }
-        const innerSlot = code[pc++]!;
-        const outerSlot = code[pc++]!;
-        let depth = 1;
-        let hitStop = false;
-        while (cur < limit && depth > 0) {
-          const ch = src.charCodeAt(cur);
-          if (skipGuard !== undefined && hasMask(skipGuard, ch)) {
-            const next = runPat(src, cur, limit, skipOff, cm, undefined);
-            if (next > cur) {
-              cur = next;
-              continue;
+        case F.PAT_OP_CHOICE8:
+        case F.PAT_OP_CHOICE16: {
+          const rel =
+            op === F.PAT_OP_CHOICE8
+              ? (code[pc++]! << 24) >> 24
+              : ((code[pc++]! | (code[pc++]! << 8)) << 16) >> 16;
+          const failOff = pc + rel;
+          const nextOp = code[pc];
+          if (nextOp === F.PAT_OP_BYTE) {
+            if (cur >= limit || src.charCodeAt(cur) !== code[pc + 1]!) {
+              pc = failOff;
+              break;
+            }
+          } else if (nextOp === F.PAT_OP_LIT) {
+            const s = cm.strings[code[pc + 1]!]!;
+            if (limit - cur < s.length || (s.length > 0 && src.charCodeAt(cur) !== s.charCodeAt(0))) {
+              pc = failOff;
+              break;
             }
           }
-          if (stopMask !== undefined && hasMask(stopMask, ch)) {
-            hitStop = true;
-            break;
+          if (sp < PAT_SLOTS) {
+            btCur[sp] = cur;
+            btLim[sp] = limit;
+            btPC[sp] = failOff;
+            btNA[sp] = nActs;
+            sp++;
           }
-          if (ch === openB) depth++;
-          else if (ch === closeB) depth--;
-          cur++;
+          break;
         }
-        if (depth === 0) {
-          marks[base + innerSlot] = cur - 1;
-          marks[base + outerSlot] = cur;
-        } else if (requireClose || hitStop) {
-          failed = true;
-        } else {
-          marks[base + innerSlot] = cur;
-          marks[base + outerSlot] = cur;
-        }
-        break;
-      }
 
-      case PAT_OP_UNTIL: {
-        const closeIdx = code[pc++]!;
-        const closeStr = cm.strings[closeIdx]!;
-        const closeLower = cm.stringsLower[closeIdx]!;
-        const flags = code[pc++]!;
-        let afterMaskIdx = 0xff;
-        let afterMask: Uint8Array | undefined = undefined;
-        if (flags & 2) {
-          afterMaskIdx = code[pc++]!;
-          afterMask = cm.masks[afterMaskIdx]!;
+        case F.PAT_OP_COMMIT8:
+        case F.PAT_OP_COMMIT16: {
+          const rel =
+            op === F.PAT_OP_COMMIT8
+              ? (code[pc++]! << 24) >> 24
+              : ((code[pc++]! | (code[pc++]! << 8)) << 16) >> 16;
+          if (sp > 0) sp--;
+          pc += rel;
+          break;
         }
-        const endSlot = code[pc++]!;
-        let idx = findUntil(src, cur, limit, closeStr, closeLower, (flags & 1) !== 0, afterMask);
-        if (idx >= 0) {
-          if (flags & 4) idx += closeStr.length;
-          marks[base + endSlot] = idx;
-          cur = idx;
-        } else {
-          marks[base + endSlot] = limit;
-          cur = limit;
-        }
-        if ((flags & 4) === 0 && e !== undefined && e.checkpointsActive()) {
-          pending = { tag: 1, bodyEnd: cur, strIdx: closeIdx, flags, afterMaskIdx };
-        }
-        break;
-      }
 
-      case PAT_OP_SCAN_FENCE_CLOSE: {
-        const capStart = marks[base + code[pc++]!]!;
-        const capEnd = marks[base + code[pc++]!]!;
-        const maxLead = code[pc++]!;
-        const bodyEndSlot = code[pc++]!;
-        const closeEndSlot = code[pc++]!;
-        const [bodyEnd, closeEnd] = scanFenceClose(
-          src,
-          cur,
-          limit,
-          src.charCodeAt(capStart),
-          capEnd - capStart,
-          maxLead,
-        );
-        marks[base + bodyEndSlot] = bodyEnd;
-        marks[base + closeEndSlot] = closeEnd;
-        cur = closeEnd;
-        if (e !== undefined && e.checkpointsActive() && capEnd > capStart) {
-          pending = { tag: 2, bodyEnd, closeEnd, ch: src.charCodeAt(capStart), minLen: capEnd - capStart, maxLead };
-        }
-        break;
-      }
-
-      case PAT_OP_SCAN_DELIM_CLOSE: {
-        const capStart = marks[base + code[pc++]!]!;
-        const capEnd = marks[base + code[pc++]!]!;
-        const preIdx = code[pc++]!;
-        const postB = code[pc++]!;
-        const flags = code[pc++]!;
-        const bodyEndSlot = code[pc++]!;
-        const closeEndSlot = code[pc++]!;
-        cur = scanDelimClose(
-          src,
-          cur,
-          limit,
-          capStart,
-          capEnd,
-          preIdx,
-          postB,
-          flags,
-          cm,
-          marks,
-          base,
-          bodyEndSlot,
-          closeEndSlot,
-        );
-        break;
-      }
-
-      case PAT_OP_SCAN_LINE_CLOSE: {
-        const capStart = marks[base + code[pc++]!]!;
-        const capEnd = marks[base + code[pc++]!]!;
-        const flags = code[pc++]!;
-        const bodyEndSlot = code[pc++]!;
-        const closeEndSlot = code[pc++]!;
-        const [bodyEnd, closeEnd] = scanLineClose(
-          src,
-          cur,
-          limit,
-          src.slice(capStart, capEnd),
-          flags,
-        );
-        marks[base + bodyEndSlot] = bodyEnd;
-        marks[base + closeEndSlot] = closeEnd;
-        cur = closeEnd;
-        if (e !== undefined && e.checkpointsActive() && capEnd > capStart) {
-          pending = { tag: 3, bodyEnd, closeEnd, flags, delimStart: capStart, delimEnd: capEnd };
-        }
-        break;
-      }
-
-      case PAT_OP_SCAN_INDENT_BLOCK: {
-        const blockStart = marks[base + code[pc++]!]!;
-        const idA = code[pc++]!;
-        const idB = code[pc++]!;
-        const prefixB = code[pc++]!;
-        const startSlot = code[pc++]!;
-        const endSlot = code[pc++]!;
-        cur = scanIndentBlock(
-          src,
-          cur,
-          limit,
-          blockStart,
-          idA,
-          idB,
-          prefixB,
-          marks,
-          base,
-          startSlot,
-          endSlot,
-        );
-        break;
-      }
-
-      case PAT_OP_SET_LIMIT: {
-        const maxCp = code[pc++]! | (code[pc++]! << 8);
-        if (limit - cur > maxCp) {
-          let p = cur;
-          let rem = maxCp;
-          while (p < limit && rem > 0) {
-            const c = src.charCodeAt(p);
-            p = c >= 0x80 ? Math.min(skipCodePoint(src, p), limit) : p + 1;
-            rem--;
+        case F.PAT_OP_LOOK: {
+          const hdr = code[pc++]!;
+          const neg = (hdr & 1) !== 0;
+          const len = hdr & 2 ? code[pc++]! | (code[pc++]! << 8) : code[pc++]!;
+          const subOff = pc;
+          pc += len;
+          const subOp = code[subOff]!;
+          let matched: boolean;
+          if (subOp === F.PAT_OP_BYTE && code[subOff + 2] === F.PAT_OP_RET) {
+            matched = cur < limit && src.charCodeAt(cur) === code[subOff + 1]!;
+          } else if (subOp === F.PAT_OP_CLASS && code[subOff + 2] === F.PAT_OP_RET) {
+            matched = cur < limit && F.hasMask(cm.masks[code[subOff + 1]!]!, src.charCodeAt(cur));
+          } else if (subOp === F.PAT_OP_LIT && code[subOff + 2] === F.PAT_OP_RET) {
+            const s = cm.strings[code[subOff + 1]!]!;
+            matched = limit - cur >= s.length && src.startsWith(s, cur);
+          } else {
+            matched = runPat(src, cur, limit, subOff, cm, undefined) >= 0;
           }
-          limit = p;
+          if (matched === neg) failed = true;
+          break;
         }
-        break;
+
+        case F.PAT_OP_MARK:
+          marks[code[pc++]!] = cur;
+          break;
+
+        case F.PAT_OP_EMIT_CUR:
+        case F.PAT_OP_EMIT_SPAN: {
+          const a = marks[code[pc++]!]!;
+          let b = op === F.PAT_OP_EMIT_CUR ? cur : marks[code[pc++]!]!;
+          const kf = code[pc++]!;
+          if (kf & 0x80) {
+            b = trimRightHSpace(src, a, b);
+            if (b <= a) failed = true;
+          }
+          if (!failed && e !== undefined && nActs < PAT_SLOTS) {
+            actA[nActs] = a;
+            actB[nActs] = b;
+            actKind[nActs] = kf & 0x7f;
+            actFlags[nActs] = 0;
+            nActs++;
+          }
+          break;
+        }
+
+        case F.PAT_OP_EMIT_TABLE: {
+          const a = marks[code[pc++]!]!;
+          let b = marks[code[pc++]!]!;
+          const la = marks[code[pc++]!]!;
+          let lb = marks[code[pc++]!]!;
+          const tIdx = code[pc++]!;
+          const fb = code[pc++]!;
+          const flags = code[pc++]!;
+          if (flags & 1) {
+            b = trimRightHSpace(src, a, b);
+            lb = trimRightHSpace(src, la, lb);
+            if (b <= a) failed = true;
+          }
+          if (!failed) {
+            let k = cm.tables[tIdx]!.lookupSpan(src, la, lb);
+            if (k === TokenKind.Plain) {
+              if (flags & 2) failed = true;
+              else k = fb as TokenKind;
+            }
+            if (!failed && e !== undefined && nActs < PAT_SLOTS) {
+              actA[nActs] = a;
+              actB[nActs] = b;
+              actKind[nActs] = k;
+              actFlags[nActs] = 0;
+              nActs++;
+            }
+          }
+          break;
+        }
+
+        case F.PAT_OP_EMBED: {
+          const a = marks[code[pc++]!]!;
+          const b = marks[code[pc++]!]!;
+          const modeFlags = code[pc++]!;
+          const arg1 = code[pc++]!;
+          const arg2 = code[pc++]!;
+          if (e !== undefined && nActs < PAT_SLOTS) {
+            actA[nActs] = a;
+            actB[nActs] = b;
+            actMode[nActs] = modeFlags;
+            actArg1[nActs] = arg1;
+            actArg2[nActs] = arg2;
+            actFlags[nActs] = 2;
+            nActs++;
+          }
+          break;
+        }
+
+        case F.PAT_OP_BALANCED: {
+          const openB = code[pc++]!;
+          const closeB = code[pc++]!;
+          const flags = code[pc++]!;
+          const stopMask = flags & 2 ? cm.masks[code[pc++]!]! : undefined;
+          const skipGuard = flags & 4 ? cm.masks[code[pc++]!]! : undefined;
+          const skipOff = flags & 4 ? code[pc++]! | (code[pc++]! << 8) : 0;
+          const res = scanBalanced(
+            src, cur, limit, openB, closeB, (flags & 1) !== 0, stopMask, skipGuard, skipOff,
+            cm, marks, code[pc++]!, code[pc++]!,
+          );
+          if (res < 0) failed = true;
+          else cur = res;
+          break;
+        }
+
+        case F.PAT_OP_UNTIL: {
+          const closeIdx = code[pc++]!;
+          const flags = code[pc++]!;
+          const afterMaskIdx = flags & 2 ? code[pc++]! : 0xff;
+          const afterMask = afterMaskIdx !== 0xff ? cm.masks[afterMaskIdx]! : undefined;
+          const endSlot = code[pc++]!;
+          const closeStr = cm.strings[closeIdx]!;
+          let idx = findUntil(src, cur, limit, closeStr, cm.stringsLower[closeIdx]!, (flags & 1) !== 0, afterMask);
+          cur = idx >= 0 ? (flags & 4 ? idx + closeStr.length : idx) : limit;
+          marks[endSlot] = cur;
+          if ((flags & 4) === 0 && trackCP) lastClose = { tag: 1, strIdx: closeIdx, flags, afterMaskIdx };
+          break;
+        }
+
+        case F.PAT_OP_SCAN_DELIM_CLOSE:
+          cur = scanDelimClose(
+            src, cur, limit, marks[code[pc++]!]!, marks[code[pc++]!]!,
+            code[pc++]!, code[pc++]!, code[pc++]!, cm, marks, code[pc++]!, code[pc++]!,
+          );
+          break;
+
+        case F.PAT_OP_SCAN_LINE_CLOSE: {
+          const capStart = marks[code[pc++]!]!;
+          const capEnd = marks[code[pc++]!]!;
+          const flags = code[pc++]!;
+          const maxLead = code[pc++]!;
+          const bodyEndSlot = code[pc++]!;
+          const closeEndSlot = code[pc++]!;
+          const delim = src.slice(capStart, capEnd);
+          const [bodyEnd, closeEnd] = scanLineClose(src, cur, limit, delim, flags, maxLead);
+          marks[bodyEndSlot] = bodyEnd;
+          marks[closeEndSlot] = closeEnd;
+          cur = closeEnd;
+          if (trackCP && capEnd > capStart && capEnd - capStart <= 64) {
+            lastClose = { tag: 2, delim, flags, maxLead, closeKind: TokenKind.Plain };
+          }
+          break;
+        }
+
+        case F.PAT_OP_SCAN_INDENT_BLOCK:
+          cur = scanIndentBlock(
+            src, cur, limit, marks[code[pc++]!]!, code[pc++]!, code[pc++]!,
+            code[pc++]!, marks, code[pc++]!, code[pc++]!,
+          );
+          break;
+
+        case F.PAT_OP_SET_LIMIT: {
+          const maxBytes = code[pc++]! | (code[pc++]! << 8);
+          if (limit - cur > maxBytes) limit = cur + maxBytes;
+          break;
+        }
+
+        case F.PAT_OP_STD_NUM:
+          if (
+            cur >= limit ||
+            (!isDigit(src.charCodeAt(cur)) &&
+              (src.charCodeAt(cur) !== 46 || cur + 1 >= limit || !isDigit(src.charCodeAt(cur + 1))))
+          ) {
+            failed = true;
+          } else {
+            cur = Math.min(scanNumber(src, cur), limit);
+          }
+          break;
+
+        case F.PAT_OP_SCAN_ESCAPE: {
+          const escFlags = code[pc++]!;
+          if (cur >= limit) failed = true;
+          else cur = Math.min(scanEscape(src, cur, escFlags), limit);
+          break;
+        }
+
+        default:
+          return -1;
       }
 
-      case PAT_OP_STD_NUM: {
-        if (
-          cur >= limit ||
-          (!isDigit(src.charCodeAt(cur)) &&
-            (src.charCodeAt(cur) !== 46 || cur + 1 >= limit || !isDigit(src.charCodeAt(cur + 1))))
-        ) {
-          failed = true;
-        } else {
-          const end = scanNumber(src, cur);
-          cur = end > limit ? limit : end;
-        }
-        break;
+      if (failed) {
+        if (sp === 0) return -1;
+        sp--;
+        cur = btCur[sp]!;
+        limit = btLim[sp]!;
+        pc = btPC[sp]!;
+        nActs = btNA[sp]!;
+        lastClose = undefined;
       }
-
-      case PAT_OP_SCAN_ESCAPE: {
-        const escFlags = code[pc++]!;
-        if (cur >= limit) {
-          failed = true;
-        } else {
-          const end = scanEscape(src, cur, escFlags);
-          cur = end > limit ? limit : end;
-        }
-        break;
-      }
-
-      default:
-        return -1;
     }
-
-    if (failed) {
-      if (sp === 0) {
-        return -1;
-      }
-      sp--;
-      const idx = base + sp;
-      cur = btCur[idx]!;
-      limit = btLim[idx]!;
-      pc = btPC[idx]!;
-      nActs = btNA[idx]!;
-      pending = undefined;
-    }
-  }
   } finally {
     if (usePool) patDepth--;
   }
+}
+
+function scanBalanced(
+  src: string, cur: number, limit: number, openB: number, closeB: number,
+  requireClose: boolean, stopMask: Uint8Array | undefined, skipGuard: Uint8Array | undefined,
+  skipOff: number, cm: F.CompiledVM, marks: Int32Array, innerSlot: number, outerSlot: number,
+): number {
+  let depth = 1;
+  let hitStop = false;
+  while (cur < limit && depth > 0) {
+    const ch = src.charCodeAt(cur);
+    if (skipGuard !== undefined && F.hasMask(skipGuard, ch)) {
+      const next = runPat(src, cur, limit, skipOff, cm, undefined);
+      if (next > cur) {
+        cur = next;
+        continue;
+      }
+    }
+    if (stopMask !== undefined && F.hasMask(stopMask, ch)) {
+      hitStop = true;
+      break;
+    }
+    if (ch === openB) depth++;
+    else if (ch === closeB) depth--;
+    cur++;
+  }
+  if (depth === 0) {
+    marks[innerSlot] = cur - 1;
+    marks[outerSlot] = cur;
+    return cur;
+  }
+  if (requireClose || hitStop) return -1;
+  marks[innerSlot] = cur;
+  marks[outerSlot] = cur;
+  return cur;
 }
 
 function findNL(src: string, pos: number, limit: number): number {
@@ -756,75 +621,24 @@ function findNL(src: string, pos: number, limit: number): number {
   return nl >= 0 && nl < limit ? nl : limit;
 }
 
-export function scanFenceClose(
-  src: string,
-  cur: number,
-  limit: number,
-  capCh: number,
-  capLen: number,
-  maxLead: number,
-): [number, number] {
-  let pos = cur;
-  let bodyEnd = limit;
-  let closeEnd = limit;
-  while (pos < limit) {
-    const le = findNL(src, pos, limit);
-    let j = pos;
-    while (j < le && j < pos + maxLead && src.charCodeAt(j) === 32) j++;
-    let cnt = 0;
-    while (j + cnt < le && src.charCodeAt(j + cnt) === capCh) cnt++;
-    if (cnt >= capLen) {
-      let rest = j + cnt;
-      while (rest < le) {
-        const rc = src.charCodeAt(rest);
-        if (rc !== 32 && rc !== 9 && rc !== 13) break;
-        rest++;
-      }
-      if (rest === le) {
-        bodyEnd = pos;
-        closeEnd = le;
-        break;
-      }
-    }
-    if (le === limit) break;
-    pos = le + 1;
-  }
-  return [bodyEnd, closeEnd];
-}
-
 function scanDelimClose(
-  src: string,
-  cur: number,
-  limit: number,
-  capStart: number,
-  capEnd: number,
-  preIdx: number,
-  postB: number,
-  flags: number,
-  cm: CompiledVM,
-  marks: Int32Array,
-  base: number,
-  bodyEndSlot: number,
-  closeEndSlot: number,
+  src: string, cur: number, limit: number, capStart: number, capEnd: number,
+  preIdx: number, postB: number, flags: number, cm: F.CompiledVM,
+  marks: Int32Array, bodyEndSlot: number, closeEndSlot: number,
 ): number {
   const capStr = src.slice(capStart, capEnd);
   const capLen = capEnd - capStart;
   if (flags & 1) {
     const le = findNL(src, cur, limit);
     const idx = src.indexOf(capStr, cur);
-    if (idx >= 0 && idx + capLen <= le) {
-      const end = idx + capLen;
-      marks[base + bodyEndSlot] = end;
-      marks[base + closeEndSlot] = end;
+    const end = idx >= 0 && idx + capLen <= le ? idx + capLen : cur < le ? le : -1;
+    if (end >= 0) {
+      marks[bodyEndSlot] = end;
+      marks[closeEndSlot] = end;
       return end;
     }
-    if (cur < le) {
-      marks[base + bodyEndSlot] = le;
-      marks[base + closeEndSlot] = le;
-      return le;
-    }
-    marks[base + bodyEndSlot] = capStart;
-    marks[base + closeEndSlot] = cur;
+    marks[bodyEndSlot] = capStart;
+    marks[closeEndSlot] = cur;
     return cur;
   }
   const preStr = cm.strings[preIdx]!;
@@ -832,8 +646,7 @@ function scanDelimClose(
   const needPost = postB !== 0 ? 1 : 0;
   let bodyEnd = limit;
   let closeEnd = limit;
-  let pos = cur;
-  while (pos < limit) {
+  for (let pos = cur; pos < limit; ) {
     const rel = src.indexOf(preStr, pos);
     if (rel < 0 || rel + preLen > limit) break;
     const qPos = rel + preLen;
@@ -848,8 +661,8 @@ function scanDelimClose(
     }
     pos = rel + 1;
   }
-  marks[base + bodyEndSlot] = bodyEnd;
-  marks[base + closeEndSlot] = closeEnd;
+  marks[bodyEndSlot] = bodyEnd;
+  marks[closeEndSlot] = closeEnd;
   return closeEnd;
 }
 
@@ -859,15 +672,38 @@ export function scanLineClose(
   limit: number,
   capStr: string,
   flags: number,
+  maxLead: number,
 ): [number, number] {
   const capLen = capStr.length;
-  const stripSpace = (flags & 1) !== 0;
-  const stripTab = (flags & 2) !== 0;
-  const allowTrail = (flags & 4) !== 0;
-  let bodyEnd = limit;
-  let closeEnd = limit;
-  let pos = cur;
-  while (pos < limit) {
+  if ((flags & F.PLC_FENCE_REPEAT) !== 0) {
+    if (capLen === 0) return [limit, limit];
+    const capCh = capStr.charCodeAt(0);
+    for (let pos = cur; pos < limit; ) {
+      const le = findNL(src, pos, limit);
+      let j = pos;
+      const leadLim = pos + maxLead < le ? pos + maxLead : le;
+      while (j < leadLim && src.charCodeAt(j) === 32) j++;
+      let cnt = 0;
+      while (j + cnt < le && src.charCodeAt(j + cnt) === capCh) cnt++;
+      if (cnt >= capLen) {
+        let rest = j + cnt;
+        while (rest < le) {
+          const rc = src.charCodeAt(rest);
+          if (rc !== 32 && rc !== 9 && rc !== 13) break;
+          rest++;
+        }
+        if (rest === le) return [pos, le];
+      }
+      if (le === limit) break;
+      pos = le + 1;
+    }
+    return [limit, limit];
+  }
+
+  const stripSpace = (flags & F.PLC_STRIP_SPACE) !== 0;
+  const stripTab = (flags & F.PLC_STRIP_TAB) !== 0;
+  const allowTrail = (flags & F.PLC_ALLOW_TRAIL) !== 0;
+  for (let pos = cur; pos < limit; ) {
     const le = findNL(src, pos, limit);
     let j = pos;
     if (stripSpace || stripTab) {
@@ -877,50 +713,30 @@ export function scanLineClose(
         else break;
       }
     }
-    let contentEnd = le;
-    if (contentEnd > j && src.charCodeAt(contentEnd - 1) === 13) contentEnd--;
+    const contentEnd = le > j && src.charCodeAt(le - 1) === 13 ? le - 1 : le;
     if (allowTrail) {
       if (contentEnd - j >= capLen && src.startsWith(capStr, j)) {
         const after = j + capLen;
         const b = after < contentEnd ? src.charCodeAt(after) : 0;
         const isWord =
-          (b >= 97 && b <= 122) ||
-          (b >= 65 && b <= 90) ||
-          (b >= 48 && b <= 57) ||
-          b === 95 ||
-          b >= 128;
-        if (after === contentEnd || !isWord) {
-          bodyEnd = pos;
-          closeEnd = after === contentEnd ? le : after;
-          break;
-        }
+          (b >= 97 && b <= 122) || (b >= 65 && b <= 90) || (b >= 48 && b <= 57) || b === 95 || b >= 128;
+        if (after === contentEnd || !isWord) return [pos, after === contentEnd ? le : after];
       }
     } else if (contentEnd - j === capLen && src.startsWith(capStr, j)) {
-      bodyEnd = pos;
-      closeEnd = le;
-      break;
+      return [pos, le];
     }
     if (le === limit) break;
     pos = le + 1;
   }
-  return [bodyEnd, closeEnd];
+  return [limit, limit];
 }
 
 function scanIndentBlock(
-  src: string,
-  cur: number,
-  limit: number,
-  blockStart: number,
-  idA: number,
-  idB: number,
-  prefixB: number,
-  marks: Int32Array,
-  base: number,
-  startSlot: number,
-  endSlot: number,
+  src: string, cur: number, limit: number, blockStart: number,
+  idA: number, idB: number, prefixB: number,
+  marks: Int32Array, startSlot: number, endSlot: number,
 ): number {
-  let hdrEnd = cur;
-  if (hdrEnd > 0 && src.charCodeAt(hdrEnd - 1) === 10) hdrEnd--;
+  let hdrEnd = cur > 0 && src.charCodeAt(cur - 1) === 10 ? cur - 1 : cur;
   let hdrStart = hdrEnd;
   while (hdrStart > 0 && src.charCodeAt(hdrStart - 1) !== 10) hdrStart--;
   const allowTab = prefixB === 0;
@@ -938,27 +754,19 @@ function scanIndentBlock(
     ) {
       let q = hdrStart + parentIndent + 1;
       while (q < blockStart && src.charCodeAt(q) === 32) q++;
-      if (q < blockStart) {
-        parentIndent = q - hdrStart;
-      } else {
-        break;
-      }
+      if (q < blockStart) parentIndent = q - hdrStart;
+      else break;
     }
   }
   let minIndent = -1;
-  if (idA !== 0xff) {
-    const capStart = marks[base + idA]!;
-    const capEnd = marks[base + idB]!;
-    if (capEnd === capStart + 1) {
-      const d = src.charCodeAt(capStart);
-      if (d >= 49 && d <= 57) minIndent = parentIndent + (d - 48);
-    }
+  if (idA !== 0xff && marks[idB]! === marks[idA]! + 1) {
+    const d = src.charCodeAt(marks[idA]!);
+    if (d >= 49 && d <= 57) minIndent = parentIndent + (d - 48);
   }
   if (minIndent < 0 && allowTab) minIndent = parentIndent + 1;
   let firstStart = -1;
   let lastContentEnd = cur;
-  let pos = cur;
-  while (pos < limit) {
+  for (let pos = cur; pos < limit; ) {
     const le = findNL(src, pos, limit);
     let indent = 0;
     while (pos + indent < le) {
@@ -967,11 +775,7 @@ function scanIndentBlock(
       indent++;
     }
     let k = pos + indent;
-    while (k < le) {
-      const ch = src.charCodeAt(k);
-      if (ch !== 32 && ch !== 9 && ch !== 13) break;
-      k++;
-    }
+    while (k < le && (src.charCodeAt(k) === 32 || src.charCodeAt(k) === 9 || src.charCodeAt(k) === 13)) k++;
     if (k === le) {
       if (le === limit) break;
       pos = le + 1;
@@ -983,19 +787,13 @@ function scanIndentBlock(
     } else if (indent < minIndent) {
       break;
     }
-    let contentEnd = le;
-    if (contentEnd > pos && src.charCodeAt(contentEnd - 1) === 13) contentEnd--;
+    const contentEnd = le > pos && src.charCodeAt(le - 1) === 13 ? le - 1 : le;
     if (firstStart < 0) firstStart = pos + indent;
     lastContentEnd = contentEnd;
     if (le === limit) break;
     pos = le + 1;
   }
-  if (firstStart < 0) {
-    marks[base + startSlot] = cur;
-    marks[base + endSlot] = cur;
-    return cur;
-  }
-  marks[base + startSlot] = firstStart;
-  marks[base + endSlot] = lastContentEnd;
-  return lastContentEnd;
+  marks[startSlot] = firstStart < 0 ? cur : firstStart;
+  marks[endSlot] = firstStart < 0 ? cur : lastContentEnd;
+  return firstStart < 0 ? cur : lastContentEnd;
 }

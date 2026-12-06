@@ -1,21 +1,69 @@
 package vm
 
 import (
+	"math/bits"
 	"strings"
 	"unicode/utf8"
 )
 
-func isDigit(c byte) bool {
-	return c >= '0' && c <= '9'
+const (
+	swarLoBits uint64 = 0x0101010101010101
+	swarHiBits uint64 = 0x8080808080808080
+)
+
+func loadU64(s string, i int) uint64 {
+	return uint64(s[i]) | uint64(s[i+1])<<8 | uint64(s[i+2])<<16 | uint64(s[i+3])<<24 |
+		uint64(s[i+4])<<32 | uint64(s[i+5])<<40 | uint64(s[i+6])<<48 | uint64(s[i+7])<<56
 }
 
-func isHexDigit(c byte) bool {
-	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+func swarHasByte(w, pat uint64) uint64 {
+	x := w ^ pat
+	return (x - swarLoBits) &^ x
 }
+
+// findByte2 returns the index of the first occurrence of a or b in s, or len(s) if absent.
+func findByte2(s string, a, b byte) int {
+	n := len(s)
+	pa, pb := uint64(a)*swarLoBits, uint64(b)*swarLoBits
+	i := 0
+	for ; i+8 <= n; i += 8 {
+		w := loadU64(s, i)
+		if m := (swarHasByte(w, pa) | swarHasByte(w, pb)) & swarHiBits; m != 0 {
+			return i + bits.TrailingZeros64(m)>>3
+		}
+	}
+	for ; i < n; i++ {
+		if s[i] == a || s[i] == b {
+			return i
+		}
+	}
+	return n
+}
+
+// findByte3 returns the index of the first occurrence of a, b, or c in s, or len(s) if absent.
+func findByte3(s string, a, b, c byte) int {
+	n := len(s)
+	pa, pb, pc := uint64(a)*swarLoBits, uint64(b)*swarLoBits, uint64(c)*swarLoBits
+	i := 0
+	for ; i+8 <= n; i += 8 {
+		w := loadU64(s, i)
+		if m := (swarHasByte(w, pa) | swarHasByte(w, pb) | swarHasByte(w, pc)) & swarHiBits; m != 0 {
+			return i + bits.TrailingZeros64(m)>>3
+		}
+	}
+	for ; i < n; i++ {
+		if ch := s[i]; ch == a || ch == b || ch == c {
+			return i
+		}
+	}
+	return n
+}
+
+func isDigit(c byte) bool    { return c >= '0' && c <= '9' }
+func isHexDigit(c byte) bool { return isDigit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F') }
 
 func scanNestedComment(src string, pos int, open, close string) int {
-	depth := 1
-	for pos < len(src) && depth > 0 {
+	for depth := 1; pos < len(src) && depth > 0; {
 		closeIdx := strings.Index(src[pos:], close)
 		if closeIdx < 0 {
 			return len(src)
@@ -32,35 +80,26 @@ func scanNestedComment(src string, pos int, open, close string) int {
 }
 
 func scanNumber(src string, pos int) int {
-	n := len(src)
-	i := pos
+	n, i := len(src), pos
 	if i+1 < n && src[i] == '0' {
 		switch src[i+1] {
 		case 'x', 'X':
-			i += 2
-			for i < n && (isHexDigit(src[i]) || src[i] == '_') {
-				i++
+			for i += 2; i < n && (isHexDigit(src[i]) || src[i] == '_'); i++ {
 			}
 			return i
 		case 'b', 'B':
-			i += 2
-			for i < n && (src[i] == '0' || src[i] == '1' || src[i] == '_') {
-				i++
+			for i += 2; i < n && (src[i] == '0' || src[i] == '1' || src[i] == '_'); i++ {
 			}
 			return i
 		case 'o', 'O':
-			i += 2
-			for i < n && ((src[i] >= '0' && src[i] <= '7') || src[i] == '_') {
-				i++
+			for i += 2; i < n && ((src[i] >= '0' && src[i] <= '7') || src[i] == '_'); i++ {
 			}
 			return i
 		}
 	}
 
 	if i < n && src[i] == '.' {
-		i++
-		for i < n && (isDigit(src[i]) || src[i] == '_') {
-			i++
+		for i++; i < n && (isDigit(src[i]) || src[i] == '_'); i++ {
 		}
 	} else {
 		for i < n && (isDigit(src[i]) || src[i] == '_') {
@@ -68,9 +107,7 @@ func scanNumber(src string, pos int) int {
 		}
 		if i+1 < n && src[i] == '.' {
 			if isDigit(src[i+1]) {
-				i++
-				for i < n && (isDigit(src[i]) || src[i] == '_') {
-					i++
+				for i++; i < n && (isDigit(src[i]) || src[i] == '_'); i++ {
 				}
 			} else if src[i+1] == 'e' || src[i+1] == 'E' {
 				j := i + 2
@@ -90,13 +127,10 @@ func scanNumber(src string, pos int) int {
 			j++
 		}
 		if j < n && isDigit(src[j]) {
-			i = j
-			for i < n && (isDigit(src[i]) || src[i] == '_') {
-				i++
+			for i = j; i < n && (isDigit(src[i]) || src[i] == '_'); i++ {
 			}
 		}
 	}
-
 	return i
 }
 
@@ -119,14 +153,12 @@ func scanEscape(src string, pos int, flags uint8) int {
 		case 'u':
 			end0 := pos + 2
 			if flags&escUBrace != 0 && end0 < n && src[end0] == '{' {
-				j := end0 + 1
-				hasHex := false
+				j, hasHex := end0+1, false
 				for j < n {
-					c := src[j]
-					if isHexDigit(c) {
+					if isHexDigit(src[j]) {
 						hasHex = true
 						j++
-					} else if c == '_' || c == ' ' {
+					} else if src[j] == '_' || src[j] == ' ' {
 						j++
 					} else {
 						break
@@ -170,11 +202,4 @@ func scanEscape(src string, pos int, flags uint8) int {
 	}
 	_, size := utf8.DecodeRuneInString(src[pos+1:])
 	return pos + 1 + size
-}
-
-func hasCallParen(src string, pos int) bool {
-	for pos < len(src) && (src[pos] == ' ' || src[pos] == '\t') {
-		pos++
-	}
-	return pos < len(src) && src[pos] == '('
 }

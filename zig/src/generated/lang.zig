@@ -31,6 +31,7 @@ pub const fish = grammars.fish;
 pub const fortran = grammars.fortran;
 pub const fsharp = grammars.fsharp;
 pub const gdscript = grammars.gdscript;
+pub const gitignore = grammars.gitignore;
 pub const gleam = grammars.gleam;
 pub const glsl = grammars.glsl;
 pub const go = grammars.go;
@@ -105,7 +106,7 @@ pub const xml = grammars.xml;
 pub const yaml = grammars.yaml;
 pub const zig = grammars.zig;
 
-const all_grammars = [99]engine.Grammar{
+const all_grammars = [100]engine.Grammar{
     ada().*,
     antlr().*,
     arkts().*,
@@ -132,6 +133,7 @@ const all_grammars = [99]engine.Grammar{
     fortran().*,
     fsharp().*,
     gdscript().*,
+    gitignore().*,
     gleam().*,
     glsl().*,
     go().*,
@@ -242,6 +244,7 @@ pub const names: []const [:0]const u8 = &.{
     "fortran",
     "fsharp",
     "gdscript",
+    "gitignore",
     "gleam",
     "glsl",
     "go",

@@ -1,30 +1,9 @@
 use super::{
     Q_ESC_BACKSLASH, Q_ESC_DOUBLED, Q_ESC_NONE, QF_ESC_MASK, QF_HAS_PREFIX, QF_MULTILINE,
-    QF_PREFIX_FOLD, QF_TRIPLE, QuotedRule, VMTrans, find_nl, match_prefix,
+    QF_PREFIX_FOLD, QF_TRIPLE, QuotedRule, VMTrans, match_prefix,
 };
-use crate::cursor::{find_byte, find_bytes, scan_escape};
+use crate::cursor::{find_byte, find_byte2, find_byte3, find_bytes, scan_escape};
 use crate::{Emitter, TokenKind};
-
-const QUOTE_CLASS: [u8; 256] = {
-    let mut t = [0u8; 256];
-    t[b'\n' as usize] = 1 << 0;
-    t[b'\\' as usize] = 1 << 1;
-    t[b'"' as usize] = 1 << 2;
-    t[b'\'' as usize] = 1 << 3;
-    t[b'`' as usize] = 1 << 4;
-    t
-};
-
-#[inline]
-pub(super) const fn quote_stop_mask(q: u8, multiline: bool) -> u8 {
-    let base = (1 << 1) | if multiline { 0 } else { 1 << 0 };
-    match q {
-        b'"' => base | (1 << 2),
-        b'\'' => base | (1 << 3),
-        b'`' => base | (1 << 4),
-        _ => 0,
-    }
-}
 
 pub(super) fn exec_quoted(
     src_str: &str,
@@ -60,65 +39,55 @@ pub(super) fn exec_quoted(
         return Some((end, r.trans));
     }
 
-    if esc_mode == Q_ESC_DOUBLED {
-        let end = scan_doubled_quoted(src, pos, body_pos, q, multiline, r.emit, e);
-        return Some((end, r.trans));
-    }
-
-    if esc_mode == Q_ESC_NONE {
-        let end = scan_raw_quoted(src, body_pos, q, multiline);
-        e.emit(pos, end, r.emit);
-        return Some((end, r.trans));
-    }
-
-    let end = scan_fast_backslash_quoted(src_str, pos, body_pos, r, e);
+    let end = match esc_mode {
+        Q_ESC_NONE => {
+            let end = scan_raw_quoted(src, body_pos, q, multiline);
+            e.emit_vm(pos, end, r.emit);
+            end
+        }
+        Q_ESC_DOUBLED => scan_doubled_quoted(src, pos, body_pos, q, multiline, r.emit, e),
+        _ => scan_backslash_quoted(src_str, pos, body_pos, r, e),
+    };
     Some((end, r.trans))
 }
 
 #[inline]
-pub(super) fn scan_fast_quoted(
-    src_str: &str,
-    start: usize,
-    fq: &QuotedRule,
-    e: &mut Emitter<'_>,
-) -> usize {
-    let esc_mode = fq.flags & QF_ESC_MASK;
-    let multiline = fq.flags & QF_MULTILINE != 0;
-    if esc_mode == Q_ESC_NONE {
-        let end = scan_raw_quoted(src_str.as_bytes(), start + 1, fq.quote_byte, multiline);
-        e.emit(start, end, fq.emit);
-        return end;
+fn scan_raw_quoted(src: &[u8], body_pos: usize, q: u8, multiline: bool) -> usize {
+    let n = src.len();
+    if multiline {
+        find_byte(&src[body_pos..], q)
+            .map(|idx| body_pos + idx + 1)
+            .unwrap_or(n)
+    } else if let Some(idx) = find_byte2(&src[body_pos..], q, b'\n') {
+        let p = body_pos + idx;
+        if src[p] == q { p + 1 } else { p }
+    } else {
+        n
     }
-    scan_fast_backslash_quoted(src_str, start, start + 1, fq, e)
 }
 
 #[inline]
-fn scan_fast_backslash_quoted(
-    src_str: &str,
-    start: usize,
-    body_pos: usize,
-    r: &QuotedRule,
+fn emit_escape_seg(
     e: &mut Emitter<'_>,
+    seg_start: usize,
+    esc_start: usize,
+    esc_end: usize,
+    kind: TokenKind,
 ) -> usize {
-    let src = src_str.as_bytes();
-    let n = src.len();
-    if r.stop_mask != 0 {
-        let mut j = body_pos;
-        while j < n && QUOTE_CLASS[src[j] as usize] & r.stop_mask == 0 {
-            j += 1;
-        }
-        if j < n && src[j] == b'\\' {
-            return scan_quoted_backslash(src_str, start, j, r, e);
-        }
-        let end = if j < n && src[j] == r.quote_byte {
-            j + 1
-        } else {
-            j
-        };
-        e.emit(start, end, r.emit);
-        return end;
+    if esc_start > seg_start {
+        e.emit_vm(seg_start, esc_start, kind);
     }
-    scan_quoted_backslash(src_str, start, body_pos, r, e)
+    e.emit_vm(esc_start, esc_end, TokenKind::Escape);
+    esc_end
+}
+
+#[inline]
+fn trailing_quotes(src: &[u8], mut end: usize, q: u8) -> usize {
+    let stop = (end + 2).min(src.len());
+    while end < stop && src[end] == q {
+        end += 1;
+    }
+    end
 }
 
 fn scan_doubled_quoted(
@@ -134,101 +103,83 @@ fn scan_doubled_quoted(
     let mut seg_start = start;
     let mut i = body_pos;
     while i < n {
-        let c = src[i];
-        if c == q {
+        let hit = if multiline {
+            find_byte(&src[i..], q)
+        } else {
+            find_byte2(&src[i..], q, b'\n')
+        };
+        let Some(rel) = hit else { break };
+        i += rel;
+        if src[i] == q {
             if i + 1 < n && src[i + 1] == q {
-                if i > seg_start {
-                    e.emit(seg_start, i, kind);
-                }
-                e.emit(i, i + 2, TokenKind::Escape);
-                i += 2;
+                i = emit_escape_seg(e, seg_start, i, i + 2, kind);
                 seg_start = i;
                 continue;
             }
-            e.emit(seg_start, i + 1, kind);
+            e.emit_vm(seg_start, i + 1, kind);
             return i + 1;
         }
-        if c == b'\n' && !multiline {
-            if i > seg_start {
-                e.emit(seg_start, i, kind);
-            }
-            return i;
+        if i > seg_start {
+            e.emit_vm(seg_start, i, kind);
         }
-        i += 1;
+        return i;
     }
     if n > seg_start {
-        e.emit(seg_start, n, kind);
+        e.emit_vm(seg_start, n, kind);
     }
     n
 }
 
-#[inline]
-fn scan_raw_quoted(src: &[u8], body_pos: usize, q: u8, multiline: bool) -> usize {
-    let n = src.len();
-    if let Some(idx) = find_byte(&src[body_pos..], q) {
-        if multiline {
-            body_pos + idx + 1
-        } else {
-            find_byte(&src[body_pos..body_pos + idx], b'\n')
-                .map(|nl| body_pos + nl)
-                .unwrap_or(body_pos + idx + 1)
-        }
-    } else if !multiline {
-        find_nl(src, body_pos, n)
-    } else {
-        n
-    }
-}
-
-fn scan_quoted_backslash(
+fn scan_backslash_quoted(
     src_str: &str,
     start: usize,
-    scan_start: usize,
+    body_pos: usize,
     r: &QuotedRule,
     e: &mut Emitter<'_>,
 ) -> usize {
     let src = src_str.as_bytes();
     let n = src.len();
-    let q = r.quote_byte;
+    let (q, kind) = (r.quote_byte, r.emit);
     let multiline = r.flags & QF_MULTILINE != 0;
     let emit_esc = (r.flags & QF_ESC_MASK) == Q_ESC_BACKSLASH;
-    let kind = r.emit;
     let mut seg_start = start;
-    let mut j = scan_start;
+    let mut j = body_pos;
     while j < n {
+        let hit = if multiline {
+            find_byte2(&src[j..], q, b'\\')
+        } else {
+            find_byte3(&src[j..], q, b'\\', b'\n')
+        };
+        let Some(rel) = hit else { break };
+        j += rel;
         let c = src[j];
         if c == q {
-            e.emit(seg_start, j + 1, kind);
+            e.emit_vm(seg_start, j + 1, kind);
             return j + 1;
         }
-        if c == b'\n' && !multiline {
+        if c == b'\n' {
             if j > seg_start {
-                e.emit(seg_start, j, kind);
+                e.emit_vm(seg_start, j, kind);
             }
             return j;
         }
-        if c == b'\\' && j + 1 < n {
-            if emit_esc {
-                if j > seg_start {
-                    e.emit(seg_start, j, kind);
-                }
-                let esc_end = scan_escape(src_str, j, r.esc_flags);
-                e.emit(j, esc_end, TokenKind::Escape);
-                j = esc_end;
-                seg_start = j;
-                continue;
-            }
-            if !multiline && src[j + 1] == b'\n' {
-                j += 1;
-                continue;
-            }
-            j += 2;
-            continue;
+        if j + 1 >= n {
+            break;
         }
-        j += 1;
+        if emit_esc {
+            let esc_end = scan_escape(src_str, j, r.esc_flags);
+            j = emit_escape_seg(e, seg_start, j, esc_end, kind);
+            seg_start = j;
+        } else {
+            j += if !multiline && src[j + 1] == b'\n' {
+                1
+            } else {
+                2
+            };
+        }
     }
     if n > seg_start {
-        e.emit(seg_start, n, kind);
+        e.emit_vm(seg_start, n, kind);
     }
     n
 }
@@ -243,20 +194,14 @@ fn scan_triple_quoted(
 ) -> usize {
     let src = src_str.as_bytes();
     let n = src.len();
-    let c0 = close_delim[0];
-    let clen = close_delim.len();
+    let (c0, clen) = (close_delim[0], close_delim.len());
     let esc_mode = r.flags & QF_ESC_MASK;
     let kind = r.emit;
     if esc_mode == Q_ESC_NONE {
-        let mut end = find_bytes(&src[body_pos..], close_delim)
-            .map(|idx| body_pos + idx + clen)
+        let end = find_bytes(&src[body_pos..], close_delim)
+            .map(|idx| trailing_quotes(src, body_pos + idx + clen, c0))
             .unwrap_or(n);
-        let mut extra = 0;
-        while extra < 2 && end < n && src[end] == c0 {
-            end += 1;
-            extra += 1;
-        }
-        e.emit(start, end, kind);
+        e.emit_vm(start, end, kind);
         return end;
     }
 
@@ -264,35 +209,32 @@ fn scan_triple_quoted(
     let mut seg_start = start;
     let mut i = body_pos;
     while i < n {
-        let c = src[i];
-        if c == c0 && src[i..].starts_with(close_delim) {
-            let mut end = i + clen;
-            let mut extra = 0;
-            while extra < 2 && end < n && src[end] == c0 {
-                end += 1;
-                extra += 1;
+        let Some(rel) = find_byte2(&src[i..], c0, b'\\') else {
+            break;
+        };
+        i += rel;
+        if src[i] == c0 {
+            if src[i..].starts_with(close_delim) {
+                let end = trailing_quotes(src, i + clen, c0);
+                e.emit_vm(seg_start, end, kind);
+                return end;
             }
-            e.emit(seg_start, end, kind);
-            return end;
-        }
-        if c == b'\\' && i + 1 < n {
-            if escapes {
-                if i > seg_start {
-                    e.emit(seg_start, i, kind);
-                }
-                let esc_end = scan_escape(src_str, i, r.esc_flags);
-                e.emit(i, esc_end, TokenKind::Escape);
-                i = esc_end;
-                seg_start = i;
-                continue;
-            }
-            i += 2;
+            i += 1;
             continue;
         }
-        i += 1;
+        if i + 1 >= n {
+            break;
+        }
+        if escapes {
+            let esc_end = scan_escape(src_str, i, r.esc_flags);
+            i = emit_escape_seg(e, seg_start, i, esc_end, kind);
+            seg_start = i;
+        } else {
+            i += 2;
+        }
     }
     if n > seg_start {
-        e.emit(seg_start, n, kind);
+        e.emit_vm(seg_start, n, kind);
     }
     n
 }

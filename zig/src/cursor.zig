@@ -135,8 +135,41 @@ pub fn scanEscape(src: []const u8, pos: usize, flags: u8) usize {
     return pos + 2;
 }
 
-pub inline fn hasCallParen(src: []const u8, pos_in: usize) bool {
-    var pos = pos_in;
-    while (pos < src.len and (src[pos] == ' ' or src[pos] == '\t')) pos += 1;
-    return pos < src.len and src[pos] == '(';
+pub inline fn findByte2(s: []const u8, a: u8, b: u8) ?usize {
+    const vec_len = 16;
+    const Vec = @Vector(vec_len, u8);
+    const va: Vec = @splat(a);
+    const vb: Vec = @splat(b);
+    var i: usize = 0;
+    while (i + vec_len <= s.len) : (i += vec_len) {
+        const chunk: Vec = s[i..][0..vec_len].*;
+        const m: u16 = @as(u16, @bitCast(chunk == va)) | @as(u16, @bitCast(chunk == vb));
+        if (m != 0) return i + @ctz(m);
+    }
+    while (i < s.len) : (i += 1) {
+        const ch = s[i];
+        if (ch == a or ch == b) return i;
+    }
+    return null;
+}
+
+pub inline fn findByte3(s: []const u8, a: u8, b: u8, c: u8) ?usize {
+    const vec_len = 16;
+    const Vec = @Vector(vec_len, u8);
+    const va: Vec = @splat(a);
+    const vb: Vec = @splat(b);
+    const vc: Vec = @splat(c);
+    var i: usize = 0;
+    while (i + vec_len <= s.len) : (i += vec_len) {
+        const chunk: Vec = s[i..][0..vec_len].*;
+        const m: u16 = @as(u16, @bitCast(chunk == va)) |
+            @as(u16, @bitCast(chunk == vb)) |
+            @as(u16, @bitCast(chunk == vc));
+        if (m != 0) return i + @ctz(m);
+    }
+    while (i < s.len) : (i += 1) {
+        const ch = s[i];
+        if (ch == a or ch == b or ch == c) return i;
+    }
+    return null;
 }

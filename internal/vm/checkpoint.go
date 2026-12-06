@@ -4,8 +4,7 @@ import "github.com/ekesti/limn"
 
 const (
 	closeKindUntil     uint8 = 1
-	closeKindFence     uint8 = 2
-	closeKindLineDelim uint8 = 3
+	closeKindLineDelim uint8 = 2
 
 	targetKindDirect   uint8 = 1
 	targetKindLookup   uint8 = 2
@@ -17,8 +16,6 @@ type closeCond struct {
 	strIdx       uint8
 	flags        uint8
 	afterMaskIdx uint8
-	ch           byte
-	minLen       uint8
 	maxLead      uint8
 	closeKind    limn.TokenKind
 	delim        string
@@ -46,10 +43,8 @@ func encodeEmbedFrame(f embedFrame) string {
 	switch f.close.tag {
 	case closeKindUntil:
 		b = append(b, f.close.strIdx, f.close.flags, f.close.afterMaskIdx)
-	case closeKindFence:
-		b = append(b, f.close.ch, f.close.minLen, f.close.maxLead, uint8(f.close.closeKind))
 	case closeKindLineDelim:
-		b = append(b, f.close.flags, uint8(f.close.closeKind), uint8(len(f.close.delim)))
+		b = append(b, f.close.flags, f.close.maxLead, uint8(f.close.closeKind), uint8(len(f.close.delim)))
 		b = append(b, f.close.delim...)
 	}
 	b = append(b, f.target.tag, uint8(f.target.fallback))
@@ -77,13 +72,10 @@ func decodeEmbedFrame(s string) embedFrame {
 	case closeKindUntil:
 		f.close.strIdx, f.close.flags, f.close.afterMaskIdx = s[p], s[p+1], s[p+2]
 		p += 3
-	case closeKindFence:
-		f.close.ch, f.close.minLen, f.close.maxLead, f.close.closeKind = s[p], s[p+1], s[p+2], limn.TokenKind(s[p+3])
-		p += 4
 	case closeKindLineDelim:
-		f.close.flags, f.close.closeKind = s[p], limn.TokenKind(s[p+1])
-		dLen := int(s[p+2])
-		p += 3
+		f.close.flags, f.close.maxLead, f.close.closeKind = s[p], s[p+1], limn.TokenKind(s[p+2])
+		dLen := int(s[p+3])
+		p += 4
 		f.close.delim = s[p : p+dLen]
 		p += dLen
 	}

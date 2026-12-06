@@ -1,27 +1,91 @@
+const SWAR_LO: u64 = 0x0101_0101_0101_0101;
+const SWAR_HI: u64 = 0x8080_8080_8080_8080;
+
+#[inline(always)]
+const fn has_zero_byte(x: u64) -> u64 {
+    x.wrapping_sub(SWAR_LO) & !x & SWAR_HI
+}
+
+#[inline(always)]
+const fn first_match_byte(mask: u64) -> usize {
+    #[cfg(target_endian = "little")]
+    {
+        (mask.trailing_zeros() >> 3) as usize
+    }
+    #[cfg(target_endian = "big")]
+    {
+        (mask.leading_zeros() >> 3) as usize
+    }
+}
+
 /// Searches `haystack` for the first occurrence of byte `needle`.
 #[inline]
 #[must_use]
 pub(crate) fn find_byte(haystack: &[u8], needle: u8) -> Option<usize> {
-    const LO: u64 = 0x0101_0101_0101_0101;
-    const HI: u64 = 0x8080_8080_8080_8080;
-    let splat = u64::from(needle) * LO;
+    let splat = u64::from(needle) * SWAR_LO;
     let (chunks, rem) = haystack.as_chunks::<8>();
     let mut offset = 0usize;
     for chunk in chunks {
         let word = u64::from_ne_bytes(*chunk);
-        let x = word ^ splat;
-        let mask = x.wrapping_sub(LO) & !x & HI;
+        let mask = has_zero_byte(word ^ splat);
         if mask != 0 {
-            #[cfg(target_endian = "little")]
-            let byte_idx = (mask.trailing_zeros() >> 3) as usize;
-            #[cfg(target_endian = "big")]
-            let byte_idx = (mask.leading_zeros() >> 3) as usize;
-            return Some(offset + byte_idx);
+            return Some(offset + first_match_byte(mask));
         }
         offset += 8;
     }
     for (idx, &b) in rem.iter().enumerate() {
         if b == needle {
+            return Some(offset + idx);
+        }
+    }
+    None
+}
+
+/// Searches `haystack` for the first occurrence of byte `a` or `b`.
+#[cfg(feature = "__lang")]
+#[inline]
+#[must_use]
+pub(crate) fn find_byte2(haystack: &[u8], a: u8, b: u8) -> Option<usize> {
+    let sa = u64::from(a) * SWAR_LO;
+    let sb = u64::from(b) * SWAR_LO;
+    let (chunks, rem) = haystack.as_chunks::<8>();
+    let mut offset = 0usize;
+    for chunk in chunks {
+        let word = u64::from_ne_bytes(*chunk);
+        let mask = has_zero_byte(word ^ sa) | has_zero_byte(word ^ sb);
+        if mask != 0 {
+            return Some(offset + first_match_byte(mask));
+        }
+        offset += 8;
+    }
+    for (idx, &ch) in rem.iter().enumerate() {
+        if ch == a || ch == b {
+            return Some(offset + idx);
+        }
+    }
+    None
+}
+
+/// Searches `haystack` for the first occurrence of byte `a`, `b`, or `c`.
+#[cfg(feature = "__lang")]
+#[inline]
+#[must_use]
+pub(crate) fn find_byte3(haystack: &[u8], a: u8, b: u8, c: u8) -> Option<usize> {
+    let sa = u64::from(a) * SWAR_LO;
+    let sb = u64::from(b) * SWAR_LO;
+    let sc = u64::from(c) * SWAR_LO;
+    let (chunks, rem) = haystack.as_chunks::<8>();
+    let mut offset = 0usize;
+    for chunk in chunks {
+        let word = u64::from_ne_bytes(*chunk);
+        let mask = has_zero_byte(word ^ sa) | has_zero_byte(word ^ sb) | has_zero_byte(word ^ sc);
+        if mask != 0 {
+            return Some(offset + first_match_byte(mask));
+        }
+        offset += 8;
+    }
+    for (idx, &ch) in rem.iter().enumerate() {
+        if ch == a || ch == b || ch == c {
             return Some(offset + idx);
         }
     }
@@ -257,17 +321,6 @@ mod vm_scan {
         } else {
             pos + 2
         }
-    }
-
-    /// Returns `true` if the next non-horizontal-whitespace byte at `pos` is
-    /// `'('`.
-    #[must_use]
-    pub(crate) const fn has_call_paren(src: &str, mut pos: usize) -> bool {
-        let bytes = src.as_bytes();
-        while pos < bytes.len() && matches!(bytes[pos], b' ' | b'\t') {
-            pos += 1;
-        }
-        pos < bytes.len() && bytes[pos] == b'('
     }
 }
 

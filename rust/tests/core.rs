@@ -961,3 +961,8 @@ fn custom_checkpoint_isolation_and_http_embed_resume() {
     );
     assert_eq!(cps_a, cps_b);
 }
+
+#[test]
+fn checkpoint_size_is_16_bytes() {
+    assert_eq!(std::mem::size_of::<limn::Checkpoint>(), 16);
+}

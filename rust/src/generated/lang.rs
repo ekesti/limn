@@ -12,7 +12,7 @@ use crate::Registry;
 #[cfg(feature = "lang-app")]
 pub use super::grammars::{cs, dart, groovy, java, kt, php, scala, solidity, swift, vb};
 #[cfg(feature = "lang-data")]
-pub use super::grammars::{antlr, cmake, dotenv, graphql, hcl, ini, json, nginx, prisma, proto, sparql, sql, thrift, toml, yaml};
+pub use super::grammars::{antlr, cmake, dotenv, gitignore, graphql, hcl, ini, json, nginx, prisma, proto, sparql, sql, thrift, toml, yaml};
 #[cfg(feature = "lang-docs")]
 pub use super::grammars::{md, mermaid, rst, tex, typst};
 #[cfg(feature = "lang-functional")]
@@ -36,7 +36,7 @@ static ALL_REG: OnceLock<Registry> = OnceLock::new();
 pub fn all() -> &'static Registry {
     ALL_REG.get_or_init(|| {
         #[allow(unused_mut)]
-        let mut grammars = Vec::with_capacity(99);
+        let mut grammars = Vec::with_capacity(100);
 
         #[cfg(feature = "lang-app")]
         {
@@ -56,6 +56,7 @@ pub fn all() -> &'static Registry {
             grammars.push(antlr().clone());
             grammars.push(cmake().clone());
             grammars.push(dotenv().clone());
+            grammars.push(gitignore().clone());
             grammars.push(graphql().clone());
             grammars.push(hcl().clone());
             grammars.push(ini().clone());

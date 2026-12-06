@@ -200,6 +200,7 @@ const INITIAL_MODE: u8 = 0xff;
 const CUSTOM_MODE: u8 = 0xfe;
 
 const INLINE_STACK_CAP: usize = 6;
+const INLINE_LEN_SPILL: u8 = 0xff;
 
 #[cfg(feature = "__lang")]
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -209,15 +210,10 @@ pub(crate) enum CloseCond {
         flags: u8,
         after_mask_idx: u8,
     },
-    Fence {
-        ch: u8,
-        min_len: u8,
-        max_lead: u8,
-        close_kind: TokenKind,
-    },
     LineDelim {
         delim: Box<[u8]>,
         flags: u8,
+        max_lead: u8,
         close_kind: TokenKind,
     },
 }
@@ -285,37 +281,50 @@ impl Checkpoint {
         self.mode == INITIAL_MODE && self.extra.is_none()
     }
 
+    fn pack(mode: u8, stack: &[u8], #[cfg(feature = "__lang")] embeds: &[EmbedFrame]) -> Self {
+        let mut inline_stack = [0u8; INLINE_STACK_CAP];
+        let (inline_len, extra_stack) = if stack.len() <= INLINE_STACK_CAP {
+            inline_stack[..stack.len()].copy_from_slice(stack);
+            (stack.len() as u8, Box::<[u8]>::default())
+        } else {
+            (INLINE_LEN_SPILL, stack.to_vec().into_boxed_slice())
+        };
+        #[cfg(feature = "__lang")]
+        let need_extra = !embeds.is_empty() || inline_len == INLINE_LEN_SPILL;
+        #[cfg(not(feature = "__lang"))]
+        let need_extra = inline_len == INLINE_LEN_SPILL;
+        let extra = need_extra.then(|| {
+            Box::new(CheckpointExtra {
+                stack: extra_stack,
+                #[cfg(feature = "__lang")]
+                embeds: embeds.to_vec().into_boxed_slice(),
+            })
+        });
+        Self {
+            mode,
+            inline_len,
+            inline_stack,
+            extra,
+        }
+    }
+
     pub(crate) fn from_custom(state: &[u8]) -> Self {
         if state.is_empty() {
             return Self::initial();
         }
-        let mut inline_stack = [0u8; INLINE_STACK_CAP];
-        if state.len() <= INLINE_STACK_CAP {
-            inline_stack[..state.len()].copy_from_slice(state);
-            return Self {
-                mode: CUSTOM_MODE,
-                inline_len: state.len() as u8,
-                inline_stack,
-                extra: None,
-            };
-        }
-        Self {
-            mode: CUSTOM_MODE,
-            inline_len: 0xff,
-            inline_stack,
-            extra: Some(Box::new(CheckpointExtra {
-                stack: state.to_vec().into_boxed_slice(),
-                #[cfg(feature = "__lang")]
-                embeds: Box::default(),
-            })),
-        }
+        Self::pack(
+            CUSTOM_MODE,
+            state,
+            #[cfg(feature = "__lang")]
+            &[],
+        )
     }
 
     pub(crate) fn custom_state(&self) -> &[u8] {
         if self.mode != CUSTOM_MODE {
             return &[];
         }
-        if self.inline_len == 0xff {
+        if self.inline_len == INLINE_LEN_SPILL {
             self.extra
                 .as_deref()
                 .map(|ex| ex.stack.as_ref())
@@ -330,25 +339,7 @@ impl Checkpoint {
         if embeds.is_empty() && stack.is_empty() && mode == start_mode {
             return Self::initial();
         }
-        let mut inline_stack = [0u8; INLINE_STACK_CAP];
-        let (inline_len, extra_stack) = if stack.len() <= INLINE_STACK_CAP {
-            inline_stack[..stack.len()].copy_from_slice(stack);
-            (stack.len() as u8, Box::<[u8]>::default())
-        } else {
-            (0xff, stack.to_vec().into_boxed_slice())
-        };
-        let extra = (!embeds.is_empty() || inline_len == 0xff).then(|| {
-            Box::new(CheckpointExtra {
-                stack: extra_stack,
-                embeds: embeds.to_vec().into_boxed_slice(),
-            })
-        });
-        Self {
-            mode,
-            inline_len,
-            inline_stack,
-            extra,
-        }
+        Self::pack(mode, stack, embeds)
     }
 
     #[cfg(feature = "__lang")]
@@ -356,7 +347,7 @@ impl Checkpoint {
         if self.mode == INITIAL_MODE || self.mode == CUSTOM_MODE {
             return (start_mode, &[]);
         }
-        let stack = if self.inline_len == 0xff {
+        let stack = if self.inline_len == INLINE_LEN_SPILL {
             &self.extra.as_deref().unwrap().stack
         } else {
             &self.inline_stack[..self.inline_len as usize]
@@ -437,7 +428,6 @@ impl<FT: FnMut(Token), FC: FnMut(usize, &Checkpoint) -> bool> SinkOps for ScanFr
     }
 }
 
-#[derive(Default)]
 struct CheckpointCore {
     resume: Option<Checkpoint>,
     #[cfg(feature = "__lang")]
@@ -445,6 +435,8 @@ struct CheckpointCore {
     #[cfg(feature = "__lang")]
     active_embeds: Vec<EmbedFrame>,
     suppress_depth: usize,
+    #[cfg(feature = "__lang")]
+    last_cp_abs: u32,
 }
 
 struct SinkCore {
@@ -472,25 +464,8 @@ impl SinkCore {
         }
     }
 
-    #[inline]
-    fn emit_bound(
-        &mut self,
-        ops: &mut dyn SinkOps,
-        base: u32,
-        limit: u32,
-        start: usize,
-        end: usize,
-        kind: TokenKind,
-    ) {
-        if self.stop {
-            return;
-        }
-        let abs_start = (base + start as u32).max(self.last_end);
-        let abs_end = (base + end as u32).min(limit);
-        if abs_start >= abs_end {
-            return;
-        }
-
+    #[inline(always)]
+    fn push_span(&mut self, ops: &mut dyn SinkOps, abs_start: u32, abs_end: u32, kind: TokenKind) {
         let mut n = self.n;
         if n >= SINK_BUF_SIZE - 1 {
             if self.flush_keep_last(ops) {
@@ -498,7 +473,6 @@ impl SinkCore {
             }
             n = 1;
         }
-
         if abs_start > self.last_end {
             let def = self.default_kind;
             if kind == def {
@@ -526,6 +500,27 @@ impl SinkCore {
         }
         self.n = n;
         self.last_end = abs_end;
+    }
+
+    #[inline]
+    fn emit_bound(
+        &mut self,
+        ops: &mut dyn SinkOps,
+        base: u32,
+        limit: u32,
+        start: usize,
+        end: usize,
+        kind: TokenKind,
+    ) {
+        if self.stop {
+            return;
+        }
+        let abs_start = (base + start as u32).max(self.last_end);
+        let abs_end = (base + end as u32).min(limit);
+        if abs_start >= abs_end {
+            return;
+        }
+        self.push_span(ops, abs_start, abs_end, kind);
     }
 
     fn fill_gap(&mut self, ops: &mut dyn SinkOps, up_to: u32) {
@@ -598,6 +593,8 @@ pub struct Emitter<'a> {
     base: u32,
     limit: u32,
     resumed: bool,
+    #[cfg(feature = "__lang")]
+    embed_line_start: bool,
 }
 
 impl<'a> Emitter<'a> {
@@ -709,6 +706,12 @@ impl<'a> Emitter<'a> {
     }
 
     #[cfg(feature = "__lang")]
+    #[inline]
+    pub(crate) const fn embed_at_line_start(&self) -> bool {
+        self.embed_line_start
+    }
+
+    #[cfg(feature = "__lang")]
     pub(crate) fn emit_checkpoint(
         &mut self,
         rel_pos: usize,
@@ -717,18 +720,27 @@ impl<'a> Emitter<'a> {
         stack: &[u8],
     ) -> bool {
         let abs_pos = self.base + rel_pos as u32;
+        if self
+            .core
+            .cp
+            .as_deref()
+            .is_some_and(|c| c.last_cp_abs == abs_pos)
+        {
+            return true;
+        }
         self.core.fill_gap(self.ops, abs_pos);
         self.core.flush_all(self.ops);
         if self.core.stop {
             return false;
         }
         let cp = {
-            let Some(cp_core) = self.core.cp.as_deref() else {
+            let Some(cp_core) = self.core.cp.as_deref_mut() else {
                 return true;
             };
             if cp_core.suppress_depth > 0 {
                 return true;
             }
+            cp_core.last_cp_abs = abs_pos;
             Checkpoint::from_vm(start_mode, mode, stack, &cp_core.active_embeds)
         };
         if !self.ops.checkpoint(abs_pos as usize, &cp) {
@@ -745,6 +757,21 @@ impl<'a> Emitter<'a> {
         if start < end {
             self.core
                 .emit_bound(self.ops, self.base, self.limit, start, end, kind);
+        }
+    }
+
+    /// Internal fast-path emit for VM scanners whose emitted spans are
+    /// monotonically non-overlapping and within `[0, limit - base]`.
+    #[cfg(feature = "__lang")]
+    #[inline(always)]
+    pub(crate) fn emit_vm(&mut self, start: usize, end: usize, kind: TokenKind) {
+        let abs_start = self.base + start as u32;
+        let abs_end = self.base + end as u32;
+        debug_assert!(abs_start < abs_end);
+        debug_assert!(abs_start >= self.core.last_end);
+        debug_assert!(abs_end <= self.limit);
+        if !self.core.stop {
+            self.core.push_span(self.ops, abs_start, abs_end, kind);
         }
     }
 
@@ -823,6 +850,8 @@ impl<'a> Emitter<'a> {
             if let Some(cp) = self.core.cp.as_deref_mut() {
                 cp.suppress_depth += 1;
             }
+            #[cfg(feature = "__lang")]
+            let embed_line_start = !resumed && start > 0 && src.as_bytes()[start - 1] == b'\n';
             {
                 let mut child = Emitter {
                     core: self.core,
@@ -831,6 +860,8 @@ impl<'a> Emitter<'a> {
                     base: abs_start,
                     limit: abs_end,
                     resumed,
+                    #[cfg(feature = "__lang")]
+                    embed_line_start,
                 };
                 f(&src[start..end], &mut child);
             }
@@ -881,6 +912,8 @@ fn run_scan_at<O: SinkOps>(
             base,
             limit,
             resumed: base_offset > 0,
+            #[cfg(feature = "__lang")]
+            embed_line_start: false,
         };
         if let Some(g) = grammar {
             g.scan_into(src, &mut root);
@@ -961,6 +994,8 @@ pub fn scan_from(
         #[cfg(feature = "__lang")]
         active_embeds: Vec::new(),
         suppress_depth: 0,
+        #[cfg(feature = "__lang")]
+        last_cp_abs: u32::MAX,
     });
     let host = ScanFromHost {
         on_token,

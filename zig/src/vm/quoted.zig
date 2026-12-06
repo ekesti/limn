@@ -8,26 +8,6 @@ const ExecResult = fmt.ExecResult;
 const QuotedRule = fmt.QuotedRule;
 const TokenKind = fmt.TokenKind;
 
-const quote_class: [256]u8 = blk: {
-    var t: [256]u8 = @splat(0);
-    t['\n'] = 1 << 0;
-    t['\\'] = 1 << 1;
-    t['"'] = 1 << 2;
-    t['\''] = 1 << 3;
-    t['`'] = 1 << 4;
-    break :blk t;
-};
-
-pub fn quoteStopMask(q: u8, multiline: bool) u8 {
-    const base: u8 = (1 << 1) | if (multiline) @as(u8, 0) else @as(u8, 1 << 0);
-    return switch (q) {
-        '"' => base | (1 << 2),
-        '\'' => base | (1 << 3),
-        '`' => base | (1 << 4),
-        else => 0,
-    };
-}
-
 pub fn execQuoted(src: []const u8, pos: usize, r: *const QuotedRule, cm: *const CompiledVM, e: *Emitter) ?ExecResult {
     const n = src.len;
     const flags = r.flags;
@@ -35,7 +15,8 @@ pub fn execQuoted(src: []const u8, pos: usize, r: *const QuotedRule, cm: *const 
     var body_pos = pos + 1;
     if ((flags & fmt.qf_has_prefix) != 0) {
         const prefix = cm.str(r.prefix_idx);
-        if (!fmt.matchPrefix(src, pos, prefix, (flags & fmt.qf_prefix_fold) != 0)) return null;
+        const fold = (flags & fmt.qf_prefix_fold) != 0;
+        if (!fmt.matchPrefix(src, pos, prefix, fold)) return null;
         const q_pos = pos + prefix.len;
         if (q_pos >= n or src[q_pos] != q) return null;
         body_pos = q_pos + 1;
@@ -51,56 +32,60 @@ pub fn execQuoted(src: []const u8, pos: usize, r: *const QuotedRule, cm: *const 
         return .{ .end = end, .tr = r.trans };
     }
 
-    if (esc_mode == fmt.qesc_doubled) {
-        const end = scanDoubledQuoted(src, pos, body_pos, q, multiline, r.emit, e);
-        return .{ .end = end, .tr = r.trans };
-    }
-
-    if (esc_mode == fmt.qesc_none) {
-        const end = scanRawQuoted(src, body_pos, q, multiline);
-        e.emit(pos, end, r.emit);
-        return .{ .end = end, .tr = r.trans };
-    }
-
-    const end = scanFastBackslashQuoted(src, pos, body_pos, q, multiline, r.stop_mask, esc_mode == fmt.qesc_backslash, r.esc_flags, r.emit, e);
+    const end = if (esc_mode == fmt.qesc_doubled)
+        scanDoubledQuoted(src, pos, body_pos, q, multiline, r.emit, e)
+    else
+        scanSimpleQuoted(src, pos, body_pos, r, e);
     return .{ .end = end, .tr = r.trans };
 }
 
-pub inline fn scanFastQuoted(src: []const u8, pos: usize, r: *const QuotedRule, e: *Emitter) usize {
-    const esc_mode = r.flags & fmt.qf_esc_mask;
-    const multiline = (r.flags & fmt.qf_multiline) != 0;
-    if (esc_mode == fmt.qesc_none) {
-        const end = scanRawQuoted(src, pos + 1, r.quote_byte, multiline);
-        e.emit(pos, end, r.emit);
-        return end;
-    }
-    return scanFastBackslashQuoted(src, pos, pos + 1, r.quote_byte, multiline, r.stop_mask, esc_mode == fmt.qesc_backslash, r.esc_flags, r.emit, e);
-}
-
-inline fn scanFastBackslashQuoted(
+pub inline fn scanSimpleQuoted(
     src: []const u8,
     start: usize,
     body_pos: usize,
-    q: u8,
-    multiline: bool,
-    stop_mask: u8,
-    emit_esc: bool,
-    esc_flags: u8,
-    kind: TokenKind,
+    r: *const QuotedRule,
     e: *Emitter,
 ) usize {
-    if (stop_mask != 0) {
-        const n = src.len;
-        var j = body_pos;
-        while (j < n and (quote_class[src[j]] & stop_mask) == 0) j += 1;
-        if (j < n and src[j] == '\\') {
-            return scanQuotedBackslash(src, start, j, q, multiline, emit_esc, esc_flags, kind, e);
-        }
-        const end = if (j < n and src[j] == q) j + 1 else j;
-        e.emit(start, end, kind);
+    const n = src.len;
+    const q = r.quote_byte;
+    const esc_mode = r.flags & fmt.qf_esc_mask;
+    const multiline = (r.flags & fmt.qf_multiline) != 0;
+    if (esc_mode == fmt.qesc_none) {
+        const end = scanRawQuoted(src, body_pos, q, multiline);
+        e.emitVM(start, end, r.emit);
         return end;
     }
-    return scanQuotedBackslash(src, start, body_pos, q, multiline, emit_esc, esc_flags, kind, e);
+    const rel = if (multiline)
+        cursor.findByte2(src[body_pos..], q, '\\')
+    else
+        cursor.findByte3(src[body_pos..], q, '\\', '\n');
+    const idx = rel orelse {
+        e.emitVM(start, n, r.emit);
+        return n;
+    };
+    const hit = body_pos + idx;
+    const c = src[hit];
+    if (c == q) {
+        e.emitVM(start, hit + 1, r.emit);
+        return hit + 1;
+    }
+    if (c == '\n') {
+        e.emitVM(start, hit, r.emit);
+        return hit;
+    }
+    return scanQuotedBackslashFrom(src, start, hit, q, multiline, esc_mode == fmt.qesc_backslash, r.esc_flags, r.emit, e);
+}
+
+inline fn scanRawQuoted(src: []const u8, body_pos: usize, q: u8, multiline: bool) usize {
+    const n = src.len;
+    if (multiline) {
+        return if (std.mem.indexOfScalar(u8, src[body_pos..], q)) |idx| body_pos + idx + 1 else n;
+    }
+    if (cursor.findByte2(src[body_pos..], q, '\n')) |idx| {
+        const hit = body_pos + idx;
+        return if (src[hit] == q) hit + 1 else hit;
+    }
+    return n;
 }
 
 fn scanDoubledQuoted(
@@ -116,45 +101,34 @@ fn scanDoubledQuoted(
     var seg_start = start;
     var i = body_pos;
     while (i < n) {
-        const c = src[i];
-        if (c == q) {
+        const rel = if (multiline)
+            std.mem.indexOfScalar(u8, src[i..], q)
+        else
+            cursor.findByte2(src[i..], q, '\n');
+        const idx = rel orelse break;
+        i += idx;
+        if (src[i] == q) {
             if (i + 1 < n and src[i + 1] == q) {
-                if (i > seg_start) e.emit(seg_start, i, kind);
-                e.emit(i, i + 2, .escape);
+                if (i > seg_start) e.emitVM(seg_start, i, kind);
+                e.emitVM(i, i + 2, .escape);
                 i += 2;
                 seg_start = i;
                 continue;
             }
-            e.emit(seg_start, i + 1, kind);
+            e.emitVM(seg_start, i + 1, kind);
             return i + 1;
         }
-        if (c == '\n' and !multiline) {
-            if (i > seg_start) e.emit(seg_start, i, kind);
-            return i;
-        }
-        i += 1;
+        if (i > seg_start) e.emitVM(seg_start, i, kind);
+        return i;
     }
-    if (n > seg_start) e.emit(seg_start, n, kind);
+    if (n > seg_start) e.emitVM(seg_start, n, kind);
     return n;
 }
 
-inline fn scanRawQuoted(src: []const u8, body_pos: usize, q: u8, multiline: bool) usize {
-    const n = src.len;
-    if (std.mem.indexOfScalar(u8, src[body_pos..], q)) |idx| {
-        if (multiline) return body_pos + idx + 1;
-        if (std.mem.indexOfScalar(u8, src[body_pos .. body_pos + idx], '\n')) |nl| {
-            return body_pos + nl;
-        }
-        return body_pos + idx + 1;
-    }
-    if (!multiline) return fmt.findNL(src, body_pos, n);
-    return n;
-}
-
-fn scanQuotedBackslash(
+noinline fn scanQuotedBackslashFrom(
     src: []const u8,
     start: usize,
-    scan_start: usize,
+    first_bs: usize,
     q: u8,
     multiline: bool,
     emit_esc: bool,
@@ -162,38 +136,42 @@ fn scanQuotedBackslash(
     kind: TokenKind,
     e: *Emitter,
 ) usize {
+    @branchHint(.cold);
     const n = src.len;
     var seg_start = start;
-    var j = scan_start;
+    var j = first_bs;
     while (j < n) {
         const c = src[j];
         if (c == q) {
-            e.emit(seg_start, j + 1, kind);
+            e.emitVM(seg_start, j + 1, kind);
             return j + 1;
         }
-        if (c == '\n' and !multiline) {
-            if (j > seg_start) e.emit(seg_start, j, kind);
+        if (c == '\n') {
+            if (j > seg_start) e.emitVM(seg_start, j, kind);
             return j;
         }
-        if (c == '\\' and j + 1 < n) {
+        if (c == '\\') {
+            if (j + 1 >= n) break;
             if (emit_esc) {
-                if (j > seg_start) e.emit(seg_start, j, kind);
+                if (j > seg_start) e.emitVM(seg_start, j, kind);
                 const esc_end = cursor.scanEscape(src, j, esc_flags);
-                e.emit(j, esc_end, .escape);
+                e.emitVM(j, esc_end, .escape);
                 j = esc_end;
                 seg_start = j;
-                continue;
-            }
-            if (!multiline and src[j + 1] == '\n') {
+            } else if (!multiline and src[j + 1] == '\n') {
                 j += 1;
-                continue;
+            } else {
+                j += 2;
             }
-            j += 2;
-            continue;
+            if (j >= n) break;
         }
-        j += 1;
+        const rel = if (multiline)
+            cursor.findByte2(src[j..], q, '\\')
+        else
+            cursor.findByte3(src[j..], q, '\\', '\n');
+        j += rel orelse break;
     }
-    if (n > seg_start) e.emit(seg_start, n, kind);
+    if (n > seg_start) e.emitVM(seg_start, n, kind);
     return n;
 }
 
@@ -219,7 +197,7 @@ fn scanTripleQuoted(
         while (extra < 2 and end < n and src[end] == c0) : (extra += 1) {
             end += 1;
         }
-        e.emit(start, end, kind);
+        e.emitVM(start, end, kind);
         return end;
     }
 
@@ -227,30 +205,32 @@ fn scanTripleQuoted(
     var seg_start = start;
     var i = body_pos;
     while (i < n) {
-        const c = src[i];
-        if (c == c0 and std.mem.startsWith(u8, src[i..], close_delim)) {
-            var end = i + clen;
-            var extra: usize = 0;
-            while (extra < 2 and end < n and src[end] == c0) : (extra += 1) {
-                end += 1;
+        const rel = cursor.findByte2(src[i..], c0, '\\') orelse break;
+        i += rel;
+        if (src[i] == c0) {
+            if (std.mem.startsWith(u8, src[i..], close_delim)) {
+                var end = i + clen;
+                var extra: usize = 0;
+                while (extra < 2 and end < n and src[end] == c0) : (extra += 1) {
+                    end += 1;
+                }
+                e.emitVM(seg_start, end, kind);
+                return end;
             }
-            e.emit(seg_start, end, kind);
-            return end;
-        }
-        if (c == '\\' and i + 1 < n) {
-            if (emit_esc) {
-                if (i > seg_start) e.emit(seg_start, i, kind);
-                const esc_end = cursor.scanEscape(src, i, esc_flags);
-                e.emit(i, esc_end, .escape);
-                i = esc_end;
-                seg_start = i;
-                continue;
-            }
-            i += 2;
+            i += 1;
             continue;
         }
-        i += 1;
+        if (i + 1 >= n) break;
+        if (emit_esc) {
+            if (i > seg_start) e.emitVM(seg_start, i, kind);
+            const esc_end = cursor.scanEscape(src, i, esc_flags);
+            e.emitVM(i, esc_end, .escape);
+            i = esc_end;
+            seg_start = i;
+            continue;
+        }
+        i += 2;
     }
-    if (n > seg_start) e.emit(seg_start, n, kind);
+    if (n > seg_start) e.emitVM(seg_start, n, kind);
     return n;
 }

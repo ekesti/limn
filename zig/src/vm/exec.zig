@@ -10,6 +10,7 @@ const ExecResult = fmt.ExecResult;
 const TokenKind = fmt.TokenKind;
 const VMWordCheck = fmt.VMWordCheck;
 const WordRule = fmt.WordRule;
+const byteOrNL = fmt.byteOrNL;
 const hasBit = fmt.hasBit;
 
 const WordCheckMatch = struct {
@@ -17,33 +18,49 @@ const WordCheckMatch = struct {
     end: usize,
 };
 
-fn matchWordChecks(
+inline fn getWsEnd(src: []const u8, end: usize, ws_end_p: *usize) usize {
+    if (ws_end_p.* == std.math.maxInt(usize)) {
+        ws_end_p.* = fmt.skipHSpace(src, end);
+    }
+    return ws_end_p.*;
+}
+
+inline fn couldHitCheck(
+    src: []const u8,
+    end: usize,
+    ws_end_p: *usize,
+    r: *const WordRule,
+    cm: *const CompiledVM,
+) bool {
+    if (r.check_adj_mask_idx != fmt.no_off) {
+        if (hasBit(cm.guard_masks[r.check_adj_mask_idx], byteOrNL(src, end))) return true;
+    }
+    if (r.check_ws_mask_idx != fmt.no_off) {
+        const ws = getWsEnd(src, end, ws_end_p);
+        if (hasBit(cm.guard_masks[r.check_ws_mask_idx], byteOrNL(src, ws))) return true;
+    }
+    return false;
+}
+
+noinline fn matchWordChecks(
     src: []const u8,
     w: []const u8,
     end: usize,
+    ws_end_p: *usize,
     checks: []const VMWordCheck,
     when: u8,
+    resumed: bool,
     cm: *const CompiledVM,
 ) ?WordCheckMatch {
-    const n = src.len;
-    var ws_opt: ?usize = null;
+    @branchHint(.cold);
     for (checks) |chk| {
         if (chk.when != when) continue;
-        const p = if (chk.consume or chk.no_space) end else (ws_opt orelse blk: {
-            const sp = fmt.skipHSpace(src, end);
-            ws_opt = sp;
-            break :blk sp;
-        });
-        const guard = cm.masks[chk.guard_mask];
-        if (p < n) {
-            if (!hasBit(guard, src[p])) continue;
-        } else if (!hasBit(guard, '\n')) {
-            continue;
-        }
+        const p = if (chk.consume or chk.no_space) end else getWsEnd(src, end, ws_end_p);
+        if (!hasBit(cm.masks[chk.guard_mask], byteOrNL(src, p))) continue;
         if (chk.skip_table != fmt.no_table and cm.tableLookup(chk.skip_table, w) != .plain) {
             continue;
         }
-        if (pat.execPatMatchEnd(src, p, cm, chk.pat_off)) |pat_end| {
+        if (pat.execPatMatchEnd(src, p, resumed, cm, chk.pat_off)) |pat_end| {
             return .{ .kind = chk.kind, .end = if (chk.consume) pat_end else end };
         }
     }
@@ -68,13 +85,14 @@ inline fn checkRuleHdr(
     return true;
 }
 
-pub fn execWord(
+pub inline fn execWord(
+    comptime is_fast_ident: bool,
     src: []const u8,
     pos: usize,
     r: *const WordRule,
     cm: *const CompiledVM,
     e: *Emitter,
-) ?ExecResult {
+) if (is_fast_ident) ExecResult else ?ExecResult {
     const n = src.len;
     const flags = r.flags;
     const cont = cm.masks[r.cont_mask];
@@ -83,23 +101,26 @@ pub fn execWord(
 
     const w = src[pos..end];
     var tr = r.trans;
-    const checks = r.checks[0..r.n_checks];
-    if (checks.len > 0) {
-        if (matchWordChecks(src, w, end, checks, fmt.wc_before_table, cm)) |ck| {
+    var ws_end: usize = std.math.maxInt(usize);
+    const phases = r.check_phases;
+
+    if ((phases & (1 << fmt.wc_before_table)) != 0 and couldHitCheck(src, end, &ws_end, r, cm)) {
+        if (matchWordChecks(src, w, end, &ws_end, cm.wordChecks(r.checks), fmt.wc_before_table, e.isResumed(), cm)) |ck| {
             end = ck.end;
-            if (ck.kind != .plain) e.emit(pos, end, ck.kind);
+            if (ck.kind != .plain) e.emitVM(pos, end, ck.kind);
             return .{ .end = end, .tr = tr };
         }
     }
+
     var demoted = false;
     if (r.table_idx != fmt.no_table) {
         const k = cm.tableLookup(r.table_idx, w);
         if (k != .plain) {
-            if (checks.len > 0) {
-                if (matchWordChecks(src, w, end, checks, fmt.wc_on_table_hit, cm)) |ck| {
+            if ((phases & (1 << fmt.wc_on_table_hit)) != 0 and couldHitCheck(src, end, &ws_end, r, cm)) {
+                if (matchWordChecks(src, w, end, &ws_end, cm.wordChecks(r.checks), fmt.wc_on_table_hit, e.isResumed(), cm)) |ck| {
                     end = ck.end;
                     if (ck.kind != .plain) {
-                        e.emit(pos, end, ck.kind);
+                        e.emitVM(pos, end, ck.kind);
                         return .{ .end = end, .tr = tr };
                     }
                     demoted = true;
@@ -107,31 +128,35 @@ pub fn execWord(
             }
             if (!demoted) {
                 if (k == r.kind_trans_kind and r.kind_trans.op != fmt.tr_stay) tr = r.kind_trans;
-                if (r.word_trans.len > 0 and hasBit(r.wt_first_mask, fmt.wtTag(src[pos], src[end - 1], w.len, r.word_trans_fold))) {
+                if (r.word_trans.len > 0 and hasBit(cm.guard_masks[r.wt_mask_idx], fmt.wtTag(src[pos], src[end - 1], w.len, r.word_trans_fold))) {
                     if (fmt.lookupWordTrans(cm, w, r.word_trans, r.word_trans_fold)) |wt| tr = wt.trans;
                 }
-                e.emit(pos, end, k);
+                e.emitVM(pos, end, k);
                 return .{ .end = end, .tr = tr };
             }
         }
     }
-    if ((flags & fmt.wf_require_table_hit) != 0) return null;
+
+    if (!is_fast_ident and (flags & fmt.wf_require_table_hit) != 0) return null;
+
     var kind: TokenKind = .plain;
-    if (checks.len > 0) {
-        if (matchWordChecks(src, w, end, checks, fmt.wc_on_fallback, cm)) |ck| {
+    if ((phases & (1 << fmt.wc_on_fallback)) != 0 and couldHitCheck(src, end, &ws_end, r, cm)) {
+        if (matchWordChecks(src, w, end, &ws_end, cm.wordChecks(r.checks), fmt.wc_on_fallback, e.isResumed(), cm)) |ck| {
             end = ck.end;
             kind = ck.kind;
         }
     }
-    if (kind == .plain and (flags & fmt.wf_call_paren) != 0 and cursor.hasCallParen(src, end)) {
-        kind = .func;
+    if (kind == .plain and (flags & fmt.wf_call_paren) != 0) {
+        const ws = getWsEnd(src, end, &ws_end);
+        if (ws < n and src[ws] == '(') kind = .func;
     }
     if (kind == .plain) kind = r.fallback_kind;
-    if (kind != .plain) e.emit(pos, end, kind);
+    if (kind != .plain) e.emitVM(pos, end, kind);
     return .{ .end = end, .tr = tr };
 }
 
 pub fn execRule(
+    comptime has_cp: bool,
     src: []const u8,
     pos: usize,
     line_start: bool,
@@ -152,13 +177,28 @@ pub fn execRule(
             const fold = (r.flags & fmt.lf_case_insensitive) != 0;
             const req_space = (r.flags & fmt.lf_require_space_after) != 0;
             const has_next = r.next_mask != fmt.no_mask;
-            for (cm.str_idx_pool[r.lits.off .. @as(usize, r.lits.off) + r.lits.len]) |s_idx| {
+            const entries = cm.str_idx_pool[r.lits.off .. @as(usize, r.lits.off) + r.lits.len];
+            if ((r.flags & fmt.lf_inline_bytes) != 0) {
+                const c = src[pos];
+                const c_lo = if (fold) std.ascii.toLower(c) else c;
+                for (entries) |lit_b| {
+                    const matched = if (fold) c_lo == std.ascii.toLower(lit_b) else c == lit_b;
+                    if (!matched) continue;
+                    const end = pos + 1;
+                    if (req_space and end < n and !fmt.isWordSpace(src[end])) continue;
+                    if (has_next and (end >= n or !hasBit(cm.masks[r.next_mask], src[end]))) continue;
+                    if (r.emit != .plain) e.emitVM(pos, end, r.emit);
+                    return .{ .end = end, .tr = r.trans };
+                }
+                return null;
+            }
+            for (entries) |s_idx| {
                 const lit = cm.str(s_idx);
                 if (fmt.matchPrefix(src, pos, lit, fold)) {
                     const end = pos + lit.len;
                     if (req_space and end < n and !fmt.isWordSpace(src[end])) continue;
                     if (has_next and (end >= n or !hasBit(cm.masks[r.next_mask], src[end]))) continue;
-                    if (r.emit != .plain) e.emit(pos, end, r.emit);
+                    if (r.emit != .plain) e.emitVM(pos, end, r.emit);
                     return .{ .end = end, .tr = r.trans };
                 }
             }
@@ -168,20 +208,22 @@ pub fn execRule(
         fmt.op_word => {
             const r = &cm.words[ref.sub];
             if (!checkRuleHdr(src, pos, line_start, resumed, r.hdr, r.prev_mask, cm)) return null;
-            return execWord(src, pos, r, cm, e);
+            return execWord(false, src, pos, r, cm, e);
         },
 
         fmt.op_number => {
             const r = &cm.nums[ref.sub];
             if (!checkRuleHdr(src, pos, line_start, resumed, r.hdr, r.prev_mask, cm)) return null;
-            if ((r.flags & fmt.nf_dot_leading) != 0 and (pos + 1 >= n or !cursor.isDigit(src[pos + 1]))) return null;
+            if ((r.flags & fmt.nf_dot_leading) != 0) {
+                if (pos + 1 >= n or !cursor.isDigit(src[pos + 1])) return null;
+            }
             var end = cursor.scanNumber(src, pos);
             if (r.suffix_mask != fmt.no_mask and end < n and hasBit(cm.masks[r.suffix_mask], src[end])) {
-                if (pat.execPatMatchEnd(src, end, cm, r.suffix_pat)) |pat_end| {
+                if (pat.execPatMatchEnd(src, end, resumed, cm, r.suffix_pat)) |pat_end| {
                     end = pat_end;
                 }
             }
-            e.emit(pos, end, .number);
+            e.emitVM(pos, end, .number);
             return .{ .end = end, .tr = r.trans };
         },
 
@@ -207,14 +249,14 @@ pub fn execRule(
                         end = after + idx + close_str.len;
                     }
                 }
-                e.emit(pos, end, .comment);
+                e.emitVM(pos, end, .comment);
                 return .{ .end = end, .tr = r.trans };
             }
             for (cm.str_idx_pool[r.lits.off .. @as(usize, r.lits.off) + r.lits.len]) |s_idx| {
                 const lit = cm.str(s_idx);
                 if (std.mem.startsWith(u8, src[pos..], lit)) {
                     const end = fmt.findNL(src, pos + lit.len, n);
-                    e.emit(pos, end, .comment);
+                    e.emitVM(pos, end, .comment);
                     return .{ .end = end, .tr = r.trans };
                 }
             }
@@ -224,13 +266,12 @@ pub fn execRule(
         fmt.op_pat => {
             const r = &cm.pats[ref.sub];
             if (!checkRuleHdr(src, pos, line_start, resumed, r.hdr, r.prev_mask, cm)) return null;
-            var acts: [16]pat.PatAction = undefined;
-            const outer: ?pat.OuterState = if (e.checkpointsActive()) .{
+            const outer: ?pat.OuterState = if (has_cp) .{
                 .mode = outer_mode,
                 .stack = outer_stack,
                 .trans = r.trans,
             } else null;
-            if (pat.runPat(src, pos, n, r.pat_off, cm, e, &acts, outer)) |end| {
+            if (pat.runPat(true, src, pos, n, r.pat_off, resumed, cm, e, outer)) |end| {
                 return .{ .end = end, .tr = r.trans };
             }
             return null;

@@ -1,482 +1,452 @@
 package vm
 
-import "github.com/ekesti/limn"
+import (
+	"math/bits"
+	"slices"
 
-func readTrans(code []byte, p *int) vmTrans {
-	op := code[*p]
-	*p++
+	"github.com/ekesti/limn"
+)
+
+type byteReader struct {
+	s string
+	p int
+}
+
+func (r *byteReader) u8() byte    { b := r.s[r.p]; r.p++; return b }
+func (r *byteReader) u16() uint16 { v := u16le(r.s, r.p); r.p += 2; return v }
+func (r *byteReader) trans() vmTrans {
+	op := r.u8()
 	if op == trStay || op == trPopReconsume {
 		return vmTrans{op: op}
 	}
-	mode := code[*p]
-	*p++
-	retMode := uint8(0xff)
+	mode, retMode := r.u8(), uint8(0xff)
 	if op == trPushRet {
-		retMode = code[*p]
-		*p++
-		op = trPush
+		op, retMode = trPush, r.u8()
 	}
 	return vmTrans{op: op, mode: mode, retMode: retMode}
 }
 
-func readWordTrans(code []byte, p *int, strs []string) []vmWordTrans {
-	cnt := int(code[*p])
-	*p++
-	wt := make([]vmWordTrans, cnt)
-	for i := 0; i < cnt; i++ {
-		w := strs[code[*p]]
-		*p++
-		wt[i] = vmWordTrans{word: w, trans: readTrans(code, p)}
+func internItem[T comparable](dst *[]T, v T, maxLen int) (uint8, bool) {
+	if i := slices.Index(*dst, v); i >= 0 {
+		return uint8(i), true
 	}
-	return wt
+	if len(*dst) >= maxLen {
+		return 0, false
+	}
+	*dst = append(*dst, v)
+	return uint8(len(*dst) - 1), true
 }
 
-func storeRule[T any](refs []ruleRef, arr *[]T, i int, op uint8, overwrite bool, r T) {
-	if overwrite && refs[i].op == op {
-		(*arr)[refs[i].sub] = r
-		return
-	}
-	refs[i] = ruleRef{op: op, sub: uint8(len(*arr))}
-	*arr = append(*arr, r)
+func isSimpleLit(r *litRule) bool {
+	return r.hdr&(hdrAtLineStart|hdrPrevMask) == 0 && r.flags&lfRequireSpaceAfter == 0 && r.nextMask == noMask
 }
 
-// BuildGrammar decodes a precompiled Spec into a reusable Grammar.
+func (cm *compiledVM) isUncondSingleByte(rIdx uint8, b byte) bool {
+	if ref := cm.ruleRefs[rIdx]; ref.op == opLit {
+		if r := &cm.lits[ref.sub]; isSimpleLit(r) {
+			fold := r.flags&lfCaseInsensitive != 0
+			for _, s := range r.lits {
+				if len(s) == 1 && sameByte(s[0], b, fold) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+func canEmitSingle(r *litRule, b byte) bool {
+	if !isSimpleLit(r) || r.flags&lfCaseInsensitive != 0 {
+		return false
+	}
+	for _, s := range r.lits {
+		if len(s) > 1 && s[0] == b {
+			return false
+		}
+	}
+	return true
+}
+
+func (cm *compiledVM) isFastIdent(rIdx uint8) bool {
+	ref := cm.ruleRefs[rIdx]
+	return ref.op == opWord && ref.hdr&(hdrAtLineStart|hdrPrevMask) == 0 && cm.words[ref.sub].flags&wfRequireTableHit == 0
+}
+
+func (cm *compiledVM) ruleSecondBytes(rIdx uint8, b byte) (bitMask, bool) {
+	ref := cm.ruleRefs[rIdx]
+	var out bitMask
+	switch ref.op {
+	case opLit:
+		r := &cm.lits[ref.sub]
+		if r.flags&lfRequireSpaceAfter != 0 {
+			return out, false
+		}
+		fold := r.flags&lfCaseInsensitive != 0
+		for _, s := range r.lits {
+			if len(s) == 0 || !sameByte(s[0], b, fold) {
+				continue
+			}
+			if len(s) >= 2 {
+				out.setFold(s[1], fold)
+			} else if r.nextMask != noMask {
+				out.or(&cm.masks[r.nextMask])
+			} else {
+				return out, false
+			}
+		}
+	case opNumber:
+		if cm.nums[ref.sub].flags&nfDotLeading != 0 && b == '.' {
+			for d := byte('0'); d <= '9'; d++ {
+				out.set(d)
+			}
+		}
+	case opQuoted:
+		r := &cm.quoted[ref.sub]
+		fold := r.flags&qfPrefixFold != 0
+		if len(r.prefix) == 0 || !sameByte(r.prefix[0], b, fold) {
+			return out, false
+		}
+		if len(r.prefix) >= 2 {
+			out.setFold(r.prefix[1], fold)
+		} else {
+			out.set(r.quoteByte)
+		}
+	case opComment:
+		r := &cm.comments[ref.sub]
+		if r.flags&cfBlock != 0 {
+			if len(r.open) >= 2 && r.open[0] == b {
+				out.set(r.open[1])
+			}
+		} else {
+			for _, s := range r.lits {
+				if len(s) == 0 || s[0] != b {
+					continue
+				}
+				if len(s) < 2 {
+					return out, false
+				}
+				out.set(s[1])
+			}
+		}
+	}
+	return out, !out.empty()
+}
+
+func (cm *compiledVM) tryBuildGuard(b byte, cs []uint8, fastIdentID int, guards *[]fastGuard, internChain func([]uint8) uint8) (uint8, bool) {
+	last := cs[len(cs)-1]
+	var g fastGuard
+	if int(last) == fastIdentID {
+		g.fallbackEm = sentinelIdent
+	} else if ref := cm.ruleRefs[last]; ref.op == opLit && canEmitSingle(&cm.lits[ref.sub], b) {
+		lr := &cm.lits[ref.sub]
+		g.fallbackEm, g.fallbackTr = lr.emit, lr.trans
+	} else {
+		return 0, false
+	}
+	prefix := cs[:len(cs)-1]
+	for _, pIdx := range prefix {
+		ph := cm.ruleRefs[pIdx].hdr
+		if ph&hdrAtLineStart != 0 {
+			g.lineStart = true
+			continue
+		}
+		if ph&hdrPrevMask != 0 {
+			return 0, false
+		}
+		sub, ok := cm.ruleSecondBytes(pIdx, b)
+		if !ok {
+			return 0, false
+		}
+		g.mask.or(&sub)
+	}
+	g.chainIdx = internChain(prefix)
+	return internItem(guards, g, maxGuardSlots)
+}
+
+func (cm *compiledVM) buildMode(rd *byteReader, ruleTriggers []bitMask) compiledMode {
+	m := compiledMode{fastIdentIdx: noRule, defaultStopCnt: noStopFast}
+	mflags := rd.u8()
+	skipSpaces := mflags&mfSkipSpaces != 0
+	if mflags&mfHasDefaultKind != 0 {
+		m.defaultKind = limn.TokenKind(rd.u8())
+	}
+	if mflags&mfHasNewlineTrans != 0 {
+		m.newlineTr = rd.trans()
+	}
+	if mflags&mfHasDefaultTrans != 0 {
+		m.defaultTr = rd.trans()
+	}
+	nRules := int(rd.u8())
+	modeRules := rd.s[rd.p : rd.p+nRules]
+	rd.p += nRules
+
+	var cands [256][]uint8
+	for k := 0; k < nRules; k++ {
+		rIdx := modeRules[k]
+		tm := ruleTriggers[rIdx]
+		for w := 0; w < 4; w++ {
+			for bits64 := tm[w]; bits64 != 0; bits64 &= bits64 - 1 {
+				b := w*64 + bits.TrailingZeros64(bits64)
+				if cs := cands[b]; len(cs) == 0 || (cs[len(cs)-1] != rIdx && !cm.isUncondSingleByte(cs[len(cs)-1], byte(b))) {
+					cands[b] = append(cs, rIdx)
+				}
+			}
+		}
+	}
+
+	fastIdentID := -1
+	for b := 0; b < 256; b++ {
+		if cs := cands[b]; len(cs) == 1 && cm.isFastIdent(cs[0]) {
+			fastIdentID = int(cs[0])
+			break
+		} else if fastIdentID < 0 && len(cs) >= 2 && cm.isFastIdent(cs[len(cs)-1]) {
+			fastIdentID = int(cs[len(cs)-1])
+		}
+	}
+	if fastIdentID >= 0 {
+		m.fastIdentIdx = cm.ruleRefs[fastIdentID].sub
+	}
+
+	mergeWSNL := skipSpaces && len(cands['\n']) == 0 && m.newlineTr.op == trStay
+	defAct := actDefaultRun
+	if m.defaultTr.op == trPopReconsume || m.defaultTr.op == trSetReconsume {
+		defAct = actPopReconsume
+	}
+	for b := range m.action {
+		m.action[b] = defAct
+	}
+	if skipSpaces {
+		wsAct := actSkipWS
+		if mergeWSNL {
+			wsAct = actSkipWSNL
+		}
+		m.action[' '], m.action['\t'], m.action['\r'] = wsAct, wsAct, wsAct
+	}
+	if mergeWSNL {
+		m.action['\n'] = actSkipWSNL
+	} else if m.newlineTr.op != trStay || m.defaultKind == limn.Plain || m.defaultTr.op != trStay {
+		m.action['\n'] = actNewline
+	}
+
+	internChain := func(cs []uint8) uint8 {
+		for idx, ex := range m.chains {
+			if slices.Equal(ex, cs) {
+				return uint8(idx)
+			}
+		}
+		m.chains = append(m.chains, slices.Clone(cs))
+		return uint8(len(m.chains) - 1)
+	}
+	directOrChain := func(rIdx uint8, cs []uint8) uint8 {
+		if int(rIdx) < maxDirectRules {
+			return actDirectBase + rIdx
+		}
+		return actChainBase + internChain(cs)
+	}
+
+	stopCnt := 0
+	for b := 0; b < 256; b++ {
+		if cs := cands[b]; len(cs) == 1 {
+			rIdx := cs[0]
+			if int(rIdx) == fastIdentID {
+				m.action[b] = actIdent
+			} else if ref := cm.ruleRefs[rIdx]; ref.op == opLit && canEmitSingle(&cm.lits[ref.sub], byte(b)) {
+				lr := &cm.lits[ref.sub]
+				if lr.trans.op == trStay && lr.emit != limn.Plain {
+					m.action[b] = actEmitSingleBase + uint8(lr.emit)
+				} else if slot, ok := internItem(&m.fastSingle, fastSingleLit{lr.emit, lr.trans}, maxEmitTransSlots); ok {
+					m.action[b] = actEmitTransBase + slot
+				} else {
+					m.action[b] = directOrChain(rIdx, cs)
+				}
+			} else {
+				m.action[b] = directOrChain(rIdx, cs)
+			}
+		} else if len(cs) >= 2 {
+			if slot, ok := cm.tryBuildGuard(byte(b), cs, fastIdentID, &m.guards, internChain); ok {
+				m.action[b] = actGuardBase + slot
+			} else {
+				m.action[b] = actChainBase + internChain(cs)
+			}
+		}
+		if m.action[b] != actDefaultRun {
+			if stopCnt < 3 {
+				m.defaultStops[stopCnt] = byte(b)
+			}
+			stopCnt++
+		}
+	}
+	if stopCnt <= 3 {
+		m.defaultStopCnt = uint8(stopCnt)
+	}
+	return m
+}
+
+// BuildGrammar decodes a precompiled V2 Spec into a reusable Grammar.
 func BuildGrammar(spec Spec) *limn.Grammar {
 	tables := make([]wordTable, len(spec.Tables))
-	var collectGroups func(i int) []WordGroupSpec
+	var collectGroups func(int) []WordGroupSpec
 	collectGroups = func(i int) []WordGroupSpec {
-		ts := spec.Tables[i]
-		if ts.Base == 0 {
+		if ts := spec.Tables[i]; ts.Base == 0 {
 			return ts.Groups
+		} else {
+			return append(slices.Clone(collectGroups(int(ts.Base)-1)), ts.Groups...)
 		}
-		base := collectGroups(int(ts.Base) - 1)
-		out := make([]WordGroupSpec, 0, len(base)+len(ts.Groups))
-		out = append(out, base...)
-		return append(out, ts.Groups...)
 	}
 	for i, ts := range spec.Tables {
 		tables[i] = newWordTable(ts.FoldCase, collectGroups(i)...)
 	}
 
-	pool := spec.Pool
-	compiledMasks := pool.compiledMasks()
-
-	pCode := spec.ParentCode
-	code := spec.Code
-	pp, p := 0, 0
-	parentNumRules, parentNumModes := 0, 0
-	if len(pCode) > 0 {
-		parentNumRules = int(pCode[pp])
-		parentNumModes = int(pCode[pp+1])
-		pp += 2
+	pool, rd := spec.Pool, byteReader{s: spec.Code}
+	numRules, numModes := int(rd.u8()), int(rd.u8())
+	cm := &compiledVM{
+		tables: tables, strings: pool.Strings, masks: pool.compiledMasks(), patCode: pool.PatCode,
+		ruleRefs: make([]ruleRef, numRules), modes: make([]compiledMode, numModes),
+		embeds: spec.Embeds, startMode: spec.StartMode,
 	}
-	numRules := int(code[p])
-	numModes := int(code[p+1])
-	p += 2
 
-	ruleRefs := make([]ruleRef, numRules)
-	var (
-		lits     []litRule
-		words    []wordRule
-		nums     []numRule
-		quoted   []quotedRule
-		comments []commentRule
-		pats     []patRule
-	)
-
-	decodeRule := func(rCode []byte, rp *int, i int, overwrite bool) {
-		op := rCode[*rp]
-		*rp++
-		srcCode := rCode
-		sp := *rp
-		var trans vmTrans
-		hasTransOverride := false
-		if op == opSharedRef || op == opSharedRefTrans {
-			sp = int(uint16(rCode[*rp]) | (uint16(rCode[*rp+1]) << 8))
-			*rp += 2
-			if op == opSharedRefTrans {
-				trans = readTrans(rCode, rp)
-			}
-			hasTransOverride = true
-			srcCode = pool.RuleCode
-			op = srcCode[sp]
-			sp++
-		}
-		hdr := srcCode[sp]
-		sp++
-
+	ruleTriggers := make([]bitMask, numRules)
+	for i := 0; i < numRules; i++ {
+		op, hdr := rd.u8(), rd.u8()
 		prevMask := noMask
 		if hdr&hdrPrevMask != 0 {
-			prevMask = srcCode[sp]
-			sp++
+			prevMask = rd.u8()
 		}
-		if !hasTransOverride && hdr&hdrTrans != 0 {
-			trans = readTrans(srcCode, &sp)
+		var trans vmTrans
+		if hdr&hdrTrans != 0 {
+			trans = rd.trans()
 		}
 
+		var trig bitMask
 		switch op {
 		case opLit:
-			emit := limn.TokenKind(srcCode[sp])
-			flags := srcCode[sp+1]
-			cnt := int(srcCode[sp+2])
-			sp += 3
-			ruleLits := make([]string, cnt)
-			for j := 0; j < cnt; j++ {
-				ruleLits[j] = pool.Strings[srcCode[sp]]
-				sp++
+			emit, flags, cnt := limn.TokenKind(rd.u8()), rd.u8(), int(rd.u8())
+			fold, inline := flags&lfCaseInsensitive != 0, flags&lfInlineBytes != 0
+			lits := make([]string, cnt)
+			for j := range lits {
+				if inline {
+					lits[j] = rd.s[rd.p : rd.p+1]
+					rd.p++
+				} else {
+					lits[j] = pool.Strings[rd.u8()]
+				}
+				if len(lits[j]) > 0 {
+					trig.setFold(lits[j][0], fold)
+				}
 			}
 			nextMask := noMask
 			if flags&lfHasNextMask != 0 {
-				nextMask = srcCode[sp]
-				sp++
+				nextMask = rd.u8()
 			}
-			storeRule(ruleRefs, &lits, i, opLit, overwrite, litRule{
-				hdr:      hdr,
-				prevMask: prevMask,
-				emit:     emit,
-				flags:    flags,
-				nextMask: nextMask,
-				trans:    trans,
-				lits:     ruleLits,
-			})
+			cm.ruleRefs[i] = ruleRef{opLit, uint8(len(cm.lits)), hdr}
+			cm.lits = append(cm.lits, litRule{hdr, prevMask, flags, nextMask, emit, trans, lits})
 
 		case opWord:
-			tIdx := srcCode[sp+2]
+			flags, startMask, contMask, tIdx := rd.u8(), rd.u8(), rd.u8(), rd.u8()
+			trig = cm.masks[startMask]
 			r := wordRule{
-				hdr:           hdr,
-				prevMask:      prevMask,
-				flags:         srcCode[sp],
-				contMask:      srcCode[sp+1],
-				tableIdx:      tIdx,
+				hdr: hdr, prevMask: prevMask, flags: flags, contMask: contMask, tableIdx: tIdx,
 				wordTransFold: tIdx != noTable && int(tIdx) < len(spec.Tables) && spec.Tables[tIdx].FoldCase,
 				trans:         trans,
 			}
-			sp += 3
-			if r.flags&wfHasFallback != 0 {
-				r.fallbackKind = limn.TokenKind(srcCode[sp])
-				sp++
+			if flags&wfHasFallback != 0 {
+				r.fallbackKind = limn.TokenKind(rd.u8())
 			}
-			if r.flags&wfHasWordTrans != 0 {
-				r.wordTrans = readWordTrans(srcCode, &sp, pool.Strings)
-				for _, wt := range r.wordTrans {
-					if n := len(wt.word); n > 0 {
-						tag := wtTag(wt.word[0], wt.word[n-1], n, r.wordTransFold)
-						r.wtFirstMask[tag>>6] |= uint64(1) << (tag & 63)
+			if flags&wfHasWordTrans != 0 {
+				r.wordTrans = make([]vmWordTrans, int(rd.u8()))
+				for j := range r.wordTrans {
+					w := pool.Strings[rd.u8()]
+					r.wordTrans[j] = vmWordTrans{w, rd.trans()}
+					if len(w) > 0 {
+						r.wtFirstMask.set(wtTag(w[0], w[len(w)-1], len(w), r.wordTransFold))
 					}
 				}
 			}
-			if r.flags&wfHasKindTrans != 0 {
-				r.kindTransKind = limn.TokenKind(srcCode[sp])
-				sp++
-				r.kindTrans = readTrans(srcCode, &sp)
+			if flags&wfHasKindTrans != 0 {
+				r.kindTransKind, r.kindTrans = limn.TokenKind(rd.u8()), rd.trans()
 			}
-			r.nChecks = (r.flags >> 6) & 3
-			for ci := uint8(0); ci < r.nChecks; ci++ {
-				chkHdr := srcCode[sp]
-				r.checks[ci] = vmWordCheck{
-					when:      chkHdr & 3,
-					kind:      limn.TokenKind(srcCode[sp+1]),
-					consume:   chkHdr&4 != 0,
-					noSpace:   chkHdr&8 != 0,
-					skipTable: srcCode[sp+2],
-					guardMask: srcCode[sp+3],
-					patOff:    uint16(srcCode[sp+4]) | (uint16(srcCode[sp+5]) << 8),
+			r.checkStart, r.checkLen = uint16(len(cm.wordChecks)), (flags>>6)&3
+			for ci := uint8(0); ci < r.checkLen; ci++ {
+				ch := rd.u8()
+				chk := vmWordCheck{
+					when: ch & 3, kind: limn.TokenKind(rd.u8()),
+					consume: ch&4 != 0, noSpace: ch&8 != 0,
+					skipTable: rd.u8(), guardMask: rd.u8(), patOff: rd.u16(),
 				}
-				sp += 6
+				cm.wordChecks = append(cm.wordChecks, chk)
+				r.checkPhases |= 1 << chk.when
+				if chk.consume || chk.noSpace {
+					r.hasAdjCheck = true
+					r.checkAdjMask.or(&cm.masks[chk.guardMask])
+				} else {
+					r.hasWSCheck = true
+					r.checkWSMask.or(&cm.masks[chk.guardMask])
+				}
 			}
-			storeRule(ruleRefs, &words, i, opWord, overwrite, r)
+			cm.ruleRefs[i] = ruleRef{opWord, uint8(len(cm.words)), hdr}
+			cm.words = append(cm.words, r)
 
 		case opNumber:
-			r := numRule{
-				hdr:        hdr,
-				prevMask:   prevMask,
-				flags:      srcCode[sp],
-				suffixMask: noMask,
-				trans:      trans,
+			flags := rd.u8()
+			if flags&nfDotLeading != 0 {
+				trig.set('.')
+			} else {
+				for b := byte('0'); b <= '9'; b++ {
+					trig.set(b)
+				}
 			}
-			sp++
-			if r.flags&nfHasSuffix != 0 {
-				r.suffixMask = srcCode[sp]
-				r.suffixPat = uint16(srcCode[sp+1]) | (uint16(srcCode[sp+2]) << 8)
-				sp += 3
+			r := numRule{hdr: hdr, prevMask: prevMask, flags: flags, suffixMask: noMask, trans: trans}
+			if flags&nfHasSuffix != 0 {
+				r.suffixMask, r.suffixPat = rd.u8(), rd.u16()
 			}
-			storeRule(ruleRefs, &nums, i, opNumber, overwrite, r)
+			cm.ruleRefs[i] = ruleRef{opNumber, uint8(len(cm.nums)), hdr}
+			cm.nums = append(cm.nums, r)
 
 		case opQuoted:
-			qByte := srcCode[sp]
-			qFlags := srcCode[sp+2]
-			r := quotedRule{
-				hdr:       hdr,
-				prevMask:  prevMask,
-				quoteByte: qByte,
-				emit:      limn.TokenKind(srcCode[sp+1]),
-				flags:     qFlags,
-				stopMask:  quoteStopMask(qByte, qFlags&qfMultiline != 0),
-				trans:     trans,
-			}
-			sp += 3
+			r := quotedRule{hdr: hdr, prevMask: prevMask, quoteByte: rd.u8(), emit: limn.TokenKind(rd.u8()), flags: rd.u8(), trans: trans}
 			if r.flags&qfHasPrefix != 0 {
-				r.prefix = pool.Strings[srcCode[sp]]
-				sp++
+				r.prefix = pool.Strings[rd.u8()]
 			}
 			if r.flags&qfHasEscFlags != 0 {
-				r.escFlags = srcCode[sp]
-				sp++
+				r.escFlags = rd.u8()
 			}
-			storeRule(ruleRefs, &quoted, i, opQuoted, overwrite, r)
+			if len(r.prefix) > 0 {
+				trig.setFold(r.prefix[0], r.flags&qfPrefixFold != 0)
+			} else {
+				trig.set(r.quoteByte)
+			}
+			cm.ruleRefs[i] = ruleRef{opQuoted, uint8(len(cm.quoted)), hdr}
+			cm.quoted = append(cm.quoted, r)
 
 		case opComment:
-			r := commentRule{
-				hdr:      hdr,
-				prevMask: prevMask,
-				flags:    srcCode[sp],
-				trans:    trans,
-			}
-			sp++
+			r := commentRule{hdr: hdr, prevMask: prevMask, flags: rd.u8(), trans: trans}
 			if r.flags&cfBlock != 0 {
-				r.open = pool.Strings[srcCode[sp]]
-				r.closeStr = pool.Strings[srcCode[sp+1]]
-				sp += 2
-			} else {
-				cnt := int(srcCode[sp])
-				sp++
-				r.lits = make([]string, cnt)
-				for j := 0; j < cnt; j++ {
-					r.lits[j] = pool.Strings[srcCode[sp]]
-					sp++
+				r.open, r.closeStr = pool.Strings[rd.u8()], pool.Strings[rd.u8()]
+				if len(r.open) > 0 {
+					trig.set(r.open[0])
 				}
-			}
-			storeRule(ruleRefs, &comments, i, opComment, overwrite, r)
-
-		case opPat:
-			patOff := uint16(srcCode[sp]) | (uint16(srcCode[sp+1]) << 8)
-			sp += 2
-			storeRule(ruleRefs, &pats, i, opPat, overwrite, patRule{
-				hdr:      hdr,
-				prevMask: prevMask,
-				trans:    trans,
-				patOff:   patOff,
-			})
-		}
-		if !hasTransOverride {
-			*rp = sp
-		}
-	}
-
-	if len(pCode) > 0 {
-		for i := 0; i < parentNumRules; i++ {
-			decodeRule(pCode, &pp, i, false)
-		}
-		nRulePatches := int(code[p])
-		p++
-		for k := 0; k < nRulePatches; k++ {
-			idx := int(code[p])
-			p++
-			decodeRule(code, &p, idx, idx < parentNumRules)
-		}
-	} else {
-		for i := 0; i < numRules; i++ {
-			decodeRule(code, &p, i, false)
-		}
-	}
-
-	modes := make([]compiledMode, numModes)
-	decodeMode := func(mCode []byte, mp *int) compiledMode {
-		var m compiledMode
-		m.numSuffixMask = noMask
-		m.fastIdentIdx = noRule
-		m.fastQuotedIdx = [2]uint8{noRule, noRule}
-		m.identGuardMask = noMask
-		mflags := mCode[*mp]
-		*mp++
-		if mflags&mfHasDefaultKind != 0 {
-			m.defaultKind = limn.TokenKind(mCode[*mp])
-			*mp++
-		}
-		if mflags&mfHasNewlineTrans != 0 {
-			m.newlineTr = readTrans(mCode, mp)
-		}
-		if mflags&mfHasDefaultTrans != 0 {
-			m.defaultTr = readTrans(mCode, mp)
-		}
-		if mflags&mfHasFastIdent != 0 {
-			m.fastIdentIdx = ruleRefs[mCode[*mp]].sub
-			*mp++
-		}
-		if mflags&mfHasIdentGuard != 0 {
-			m.identGuardMask = mCode[*mp]
-			cnt := mCode[*mp+1]
-			*mp += 2
-			if cnt&0x80 != 0 {
-				m.guardChain = modes[cnt&0x7f].guardChain
 			} else {
-				m.guardChain = make([]uint8, 256)
-				for j := 0; j < int(cnt); j++ {
-					m.guardChain[mCode[*mp]] = mCode[*mp+1]
-					*mp += 2
-				}
-			}
-		}
-		if mflags&mfHasLitGuard != 0 {
-			cnt := mCode[*mp]
-			*mp++
-			if cnt&0x80 != 0 {
-				base := &modes[cnt&0x7f]
-				m.guardChain = base.guardChain
-				m.litGuards = base.litGuards
-			} else {
-				if m.guardChain == nil {
-					m.guardChain = make([]uint8, 256)
-				}
-				m.litGuards = make([]fastLitGuard, int(cnt))
-				for j := 0; j < int(cnt); j++ {
-					b := mCode[*mp]
-					maskIdx := mCode[*mp+1]
-					chainIdx := mCode[*mp+2]
-					emit := limn.TokenKind(mCode[*mp+3])
-					*mp += 4
-					m.guardChain[b] = uint8(j)
-					m.litGuards[j] = fastLitGuard{
-						maskIdx:  maskIdx,
-						chainIdx: chainIdx,
-						emit:     emit,
-						trans:    readTrans(mCode, mp),
+				r.lits = make([]string, int(rd.u8()))
+				for j := range r.lits {
+					r.lits[j] = pool.Strings[rd.u8()]
+					if len(r.lits[j]) > 0 {
+						trig.set(r.lits[j][0])
 					}
 				}
 			}
-		}
-		if mflags&mfHasFastQuoted != 0 {
-			cnt := int(mCode[*mp])
-			*mp++
-			for j := 0; j < cnt; j++ {
-				m.fastQuotedIdx[j] = ruleRefs[mCode[*mp]].sub
-				*mp++
-			}
-		}
-		if mflags&mfHasFastNum != 0 {
-			nflags := mCode[*mp]
-			*mp++
-			if nflags&1 != 0 {
-				m.numTrans = readTrans(mCode, mp)
-			}
-			if nflags&2 != 0 {
-				m.numSuffixMask = mCode[*mp]
-				m.numSuffixPat = uint16(mCode[*mp+1]) | (uint16(mCode[*mp+2]) << 8)
-				*mp += 3
-			}
-		}
+			cm.ruleRefs[i] = ruleRef{opComment, uint8(len(cm.comments)), hdr}
+			cm.comments = append(cm.comments, r)
 
-		slByte := mCode[*mp]
-		*mp++
-		if slByte&0xc0 == 0xc0 {
-			base := modes[slByte&0x3f].fastSingle
-			newLen := int(mCode[*mp])
-			nPatches := int(mCode[*mp+1])
-			*mp += 2
-			m.fastSingle = make([]fastSingleLit, newLen)
-			copy(m.fastSingle, base)
-			for j := 0; j < nPatches; j++ {
-				idx := int(mCode[*mp])
-				emit := limn.TokenKind(mCode[*mp+1])
-				*mp += 2
-				m.fastSingle[idx] = fastSingleLit{emit: emit, trans: readTrans(mCode, mp)}
-			}
-		} else if slByte&0x80 != 0 {
-			m.fastSingle = modes[slByte&0x3f].fastSingle
-		} else if slByte > 0 {
-			m.fastSingle = make([]fastSingleLit, int(slByte))
-			for j := 0; j < int(slByte); j++ {
-				emit := limn.TokenKind(mCode[*mp])
-				*mp++
-				m.fastSingle[j] = fastSingleLit{emit: emit, trans: readTrans(mCode, mp)}
-			}
+		case opPat:
+			trig = cm.masks[rd.u8()]
+			cm.ruleRefs[i] = ruleRef{opPat, uint8(len(cm.pats)), hdr}
+			cm.pats = append(cm.pats, patRule{hdr, prevMask, trans, rd.u16()})
 		}
-
-		chByte := mCode[*mp]
-		*mp++
-		if chByte&0xc0 == 0xc0 {
-			base := modes[chByte&0x3f].chains
-			newLen := int(mCode[*mp])
-			nPatches := int(mCode[*mp+1])
-			*mp += 2
-			m.chains = make([][]uint8, newLen)
-			copy(m.chains, base)
-			for j := 0; j < nPatches; j++ {
-				idx := int(mCode[*mp])
-				clen := int(mCode[*mp+1])
-				*mp += 2
-				m.chains[idx] = mCode[*mp : *mp+clen]
-				*mp += clen
-			}
-		} else if chByte&0x80 != 0 {
-			m.chains = modes[chByte&0x3f].chains
-		} else if chByte > 0 {
-			m.chains = make([][]uint8, int(chByte))
-			for j := 0; j < int(chByte); j++ {
-				clen := int(mCode[*mp])
-				*mp++
-				m.chains[j] = mCode[*mp : *mp+clen]
-				*mp += clen
-			}
-		}
-
-		if mCode[*mp] == 0 {
-			baseIdx := mCode[*mp+1]
-			nPatches := int(mCode[*mp+2])
-			*mp += 3
-			m.action = modes[baseIdx].action
-			for j := 0; j < nPatches; j++ {
-				m.action[mCode[*mp]] = mCode[*mp+1]
-				*mp += 2
-			}
-		} else {
-			for b := 0; b < 256; {
-				cnt := int(mCode[*mp])
-				val := mCode[*mp+1]
-				*mp += 2
-				for k := 0; k < cnt; k++ {
-					m.action[b] = val
-					b++
-				}
-			}
-		}
-		return m
+		ruleTriggers[i] = trig
 	}
 
-	if len(pCode) > 0 {
-		for mi := 0; mi < parentNumModes; mi++ {
-			modes[mi] = decodeMode(pCode, &pp)
-		}
-		nModePatches := int(code[p])
-		p++
-		for k := 0; k < nModePatches; k++ {
-			idx := int(code[p])
-			p++
-			modes[idx] = decodeMode(code, &p)
-		}
-	} else {
-		for mi := 0; mi < numModes; mi++ {
-			modes[mi] = decodeMode(code, &p)
-		}
+	for mi := range cm.modes {
+		cm.modes[mi] = cm.buildMode(&rd, ruleTriggers)
 	}
-
-	cm := &compiledVM{
-		tables:    tables,
-		strings:   pool.Strings,
-		masks:     compiledMasks,
-		patCode:   pool.PatCode,
-		ruleRefs:  ruleRefs,
-		lits:      lits,
-		words:     words,
-		nums:      nums,
-		quoted:    quoted,
-		comments:  comments,
-		pats:      pats,
-		modes:     modes,
-		embeds:    spec.Embeds,
-		startMode: spec.StartMode,
-	}
-	return limn.NewGrammar(spec.Name, func(src string, e *limn.Emitter) {
-		scanVM(src, cm, e)
-	}, spec.Aliases...)
+	return limn.NewGrammar(spec.Name, func(src string, e *limn.Emitter) { scanVM(src, cm, e) }, spec.Aliases...)
 }

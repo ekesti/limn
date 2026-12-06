@@ -18,17 +18,17 @@ pub const PatAction = struct {
     a: u32 = 0,
     b: u32 = 0,
     kind: TokenKind = .plain,
-    mode: u8 = 0,
+    mode_flags: u8 = 0,
     arg1: u8 = 0,
     arg2: u8 = 0,
     flags: u8 = 0,
 };
 
 const PatBT = struct {
-    cur: u32 = 0,
-    limit: u32 = 0,
-    fail_pc: u16 = 0,
-    n_acts: u8 = 0,
+    cur: u32,
+    limit: u32,
+    fail_pc: u16,
+    n_acts: u8,
 };
 
 pub const OuterState = struct {
@@ -37,74 +37,14 @@ pub const OuterState = struct {
     trans: fmt.VMTrans,
 };
 
-const PendingClose = struct {
-    tag: u8 = 0, // 0=none, 1=until, 2=fence, 3=line_delim
-    body_end: usize = 0,
-    close_end: usize = 0,
-    a: u8 = 0,
-    b: u8 = 0,
-    c: u8 = 0,
-    flags: u8 = 0,
-    delim_start: usize = 0,
-    delim_end: usize = 0,
-};
-
-fn matchPendingClose(
-    p: PendingClose,
-    act_idx: usize,
-    acts: []const PatAction,
-    b: usize,
-    cur: usize,
+pub inline fn execPatMatchEnd(
     src: []const u8,
-) ?engine.CloseCond {
-    switch (p.tag) {
-        1 => {
-            if ((p.flags & 4) == 0 and b == p.body_end and act_idx + 1 == acts.len and cur == p.body_end) {
-                return .{
-                    .tag = 1,
-                    .a = p.a,
-                    .b = p.b,
-                    .flags = p.flags,
-                };
-            }
-            return null;
-        },
-        2 => {
-            if (b != p.body_end or act_idx + 2 != acts.len) return null;
-            const next = acts[act_idx + 1];
-            if ((next.flags & act_flag_embed) != 0 or next.a != p.body_end or next.b != p.close_end) return null;
-            if (cur == p.close_end or (cur == p.close_end + 1 and p.close_end < src.len and src[p.close_end] == '\n')) {
-                return .{
-                    .tag = 2,
-                    .a = p.a,
-                    .b = p.b,
-                    .c = p.c,
-                    .close_kind = next.kind,
-                };
-            }
-            return null;
-        },
-        3 => {
-            if (b != p.body_end or act_idx + 2 != acts.len or cur != p.close_end) return null;
-            const next = acts[act_idx + 1];
-            if ((next.flags & act_flag_embed) != 0 or next.a != p.body_end or next.b != p.close_end) return null;
-            const dlen = p.delim_end - p.delim_start;
-            if (dlen == 0 or dlen > engine.max_close_delim) return null;
-            var cond: engine.CloseCond = .{
-                .tag = 3,
-                .flags = p.flags,
-                .close_kind = next.kind,
-                .delim_len = @intCast(dlen),
-            };
-            @memcpy(cond.delim[0..dlen], src[p.delim_start..p.delim_end]);
-            return cond;
-        },
-        else => return null,
-    }
-}
-
-pub inline fn execPatMatchEnd(src: []const u8, pos: usize, cm: *const CompiledVM, off: u16) ?usize {
-    return runPat(src, pos, src.len, off, cm, null, null, null);
+    pos: usize,
+    resumed: bool,
+    cm: *const CompiledVM,
+    off: u16,
+) ?usize {
+    return runPat(false, src, pos, src.len, off, resumed, cm, {}, {});
 }
 
 pub fn findUntil(
@@ -153,25 +93,114 @@ inline fn trimRightHSpace(src: []const u8, a: usize, b_in: usize) usize {
     return b;
 }
 
+inline fn readRelTarget(code: []const u8, pc_p: *usize, is8: bool) usize {
+    const pc = pc_p.*;
+    const rel: isize = if (is8) blk: {
+        pc_p.* = pc + 1;
+        break :blk @as(i8, @bitCast(code[pc]));
+    } else blk: {
+        pc_p.* = pc + 2;
+        break :blk @as(i16, @bitCast(@as(u16, code[pc]) | (@as(u16, code[pc + 1]) << 8)));
+    };
+    return @intCast(@as(isize, @intCast(pc_p.*)) + rel);
+}
+
+noinline fn flushPatActs(
+    src: []const u8,
+    ab: []PatAction,
+    marks: *const [16]u32,
+    last_close: engine.CloseCond,
+    outer: ?OuterState,
+    cm: *const CompiledVM,
+    em: *Emitter,
+) void {
+    var si: usize = 1;
+    while (si < ab.len) : (si += 1) {
+        if (ab[si - 1].a <= ab[si].a) continue;
+        const act = ab[si];
+        var sj = si;
+        while (sj > 0 and ab[sj - 1].a > act.a) : (sj -= 1) {
+            ab[sj] = ab[sj - 1];
+        }
+        ab[sj] = act;
+    }
+
+    for (ab) |act| {
+        if (em.stopped()) break;
+        const a: usize = act.a;
+        const b: usize = act.b;
+        if (b <= a) continue;
+        if ((act.flags & act_flag_embed) != 0) {
+            const mode = act.mode_flags & fmt.pef_mode_mask;
+            const tracked = (act.mode_flags & fmt.pef_tracked) != 0;
+            const base_frame: ?engine.EmbedFrame = if (tracked and last_close.tag != 0 and outer != null and em.checkpointsActive() and em.canPushEmbedFrame()) blk: {
+                var cc = last_close;
+                if (cc.tag == 2) {
+                    cc.close_kind = @fromBackingInt(@intCast(act.mode_flags >> fmt.pef_close_kind_shift));
+                }
+                const os = outer.?;
+                break :blk scan.buildPostFrame(os.mode, os.stack, os.trans, cc);
+            } else null;
+
+            switch (mode) {
+                0 => {
+                    const fb: TokenKind = @fromBackingInt(@intCast(act.arg2));
+                    var frame = base_frame;
+                    if (frame) |*fr| fr.target = .{ .tag = 1, .idx = act.arg1, .fallback = fb };
+                    scan.dispatchEmbed(src, a, b, 1, act.arg1, "", fb, frame, false, cm, em);
+                },
+                1, 2 => {
+                    const lang = if (mode == 1) cm.str(act.arg1) else src[marks[act.arg1]..marks[act.arg2]];
+                    if (lang.len == 0) {
+                        em.emitVM(a, b, .plain);
+                        continue;
+                    }
+                    var frame: ?engine.EmbedFrame = null;
+                    if (base_frame) |bf| {
+                        if (lang.len <= engine.max_embed_lang) {
+                            var fr = bf;
+                            fr.target = .{ .tag = 2, .fallback = .plain, .lang_len = @intCast(lang.len) };
+                            @memcpy(fr.target.lang[0..lang.len], lang);
+                            frame = fr;
+                        }
+                    }
+                    scan.dispatchEmbed(src, a, b, 2, 0, lang, .plain, frame, false, cm, em);
+                },
+                3 => {
+                    const fb: TokenKind = @fromBackingInt(@intCast(act.arg2));
+                    var frame = base_frame;
+                    if (frame) |*fr| fr.target = .{ .tag = 3, .idx = act.arg1, .fallback = fb };
+                    scan.dispatchEmbed(src, a, b, 3, act.arg1, "", fb, frame, false, cm, em);
+                },
+                else => {},
+            }
+        } else if (act.kind != .plain) {
+            em.emitVM(a, b, act.kind);
+        }
+    }
+}
+
 pub fn runPat(
+    comptime emit_mode: bool,
     src: []const u8,
     start_pos: usize,
     limit_in: usize,
     start_off: u16,
+    resumed: bool,
     cm: *const CompiledVM,
-    e: ?*Emitter,
-    acts: ?*[16]PatAction,
-    outer: ?OuterState,
+    em: if (emit_mode) *Emitter else void,
+    outer: if (emit_mode) ?OuterState else void,
 ) ?usize {
     const code = cm.pat_code;
     var pc: usize = start_off;
     var cur = start_pos;
     var limit = limit_in;
-    var marks: [16]usize = @splat(0);
+    var marks: [16]u32 = undefined;
+    var acts: if (emit_mode) [16]PatAction else void = undefined;
     var n_acts: usize = 0;
     var bt: [16]PatBT = undefined;
     var sp: usize = 0;
-    var pending: PendingClose = .{};
+    var last_close: if (emit_mode) engine.CloseCond else void = if (emit_mode) .{} else {};
 
     while (true) {
         const op = code[pc];
@@ -180,102 +209,26 @@ pub fn runPat(
 
         switch (op) {
             fmt.pat_op_ret => {
-                if (e) |em| {
-                    if (acts) |ab| {
-                        var si: usize = 1;
-                        while (si < n_acts) : (si += 1) {
-                            if (ab[si - 1].a <= ab[si].a) continue;
-                            const act = ab[si];
-                            var sj = si;
-                            while (sj > 0 and ab[sj - 1].a > act.a) : (sj -= 1) {
-                                ab[sj] = ab[sj - 1];
-                            }
-                            ab[sj] = act;
-                        }
-                        for (ab[0..n_acts], 0..) |*act, act_idx| {
-                            if (em.stopped()) break;
-                            const a: usize = act.a;
-                            const b: usize = act.b;
-                            if (b <= a) continue;
-                            if ((act.flags & act_flag_embed) != 0) {
-                                const base_frame: ?engine.EmbedFrame = if (pending.tag != 0 and outer != null and em.checkpointsActive() and em.canPushEmbedFrame()) blk: {
-                                    const close_cond = matchPendingClose(pending, act_idx, ab[0..n_acts], b, cur, src) orelse break :blk null;
-                                    const os = outer.?;
-                                    break :blk scan.buildPostFrame(os.mode, os.stack, os.trans, close_cond);
-                                } else null;
-                                switch (act.mode) {
-                                    0 => {
-                                        const fb: TokenKind = @fromBackingInt(@intCast(act.arg2));
-                                        var frame = base_frame;
-                                        if (frame) |*fr| fr.target = .{ .tag = 1, .idx = act.arg1, .fallback = fb };
-                                        em.embedGrammarOpt(src, a, b, cm.embeds[act.arg1](), fb, false, frame);
-                                    },
-                                    1, 2 => {
-                                        const lang = if (act.mode == 1) cm.str(act.arg1) else src[marks[act.arg1]..marks[act.arg2]];
-                                        if (lang.len == 0) {
-                                            em.emit(a, b, .plain);
-                                            continue;
-                                        }
-                                        var frame: ?engine.EmbedFrame = null;
-                                        if (base_frame) |bf| {
-                                            if (lang.len <= engine.max_embed_lang) {
-                                                var fr = bf;
-                                                fr.target = .{ .tag = 2, .fallback = .plain, .lang_len = @intCast(lang.len) };
-                                                @memcpy(fr.target.lang[0..lang.len], lang);
-                                                frame = fr;
-                                            }
-                                        }
-                                        em.embedGrammarOpt(src, a, b, em.lookup(lang), .plain, false, frame);
-                                    },
-                                    3 => {
-                                        const fb: TokenKind = @fromBackingInt(@intCast(act.arg2));
-                                        var frame = base_frame;
-                                        if (frame) |*fr| fr.target = .{ .tag = 3, .idx = act.arg1, .fallback = fb };
-                                        const Ctx = struct { vm: *const CompiledVM, start_mode: u8 };
-                                        em.embedOpt(
-                                            src,
-                                            a,
-                                            b,
-                                            fb,
-                                            false,
-                                            frame,
-                                            Ctx{ .vm = cm, .start_mode = act.arg1 },
-                                            struct {
-                                                fn run(ctx: Ctx, sub: []const u8, child: *Emitter) void {
-                                                    scan.scanVMMode(sub, ctx.vm, ctx.start_mode, child);
-                                                }
-                                            }.run,
-                                        );
-                                    },
-                                    else => {},
-                                }
-                            } else if (act.kind != .plain) {
-                                em.emit(a, b, act.kind);
-                            }
-                        }
-                    }
+                if (emit_mode and n_acts > 0) {
+                    flushPatActs(src, acts[0..n_acts], &marks, last_close, outer, cm, em);
                 }
                 return cur;
             },
 
-            fmt.pat_op_lit => {
-                const s = cm.str(code[pc]);
+            fmt.pat_op_byte => {
+                const b = code[pc];
                 pc += 1;
-                const slen = s.len;
-                if (limit - cur < slen or
-                    (slen == 1 and src[cur] != s[0]) or
-                    (slen > 1 and !std.mem.eql(u8, src[cur .. cur + slen], s)))
-                {
+                if (cur >= limit or src[cur] != b) {
                     failed = true;
                 } else {
-                    cur += slen;
+                    cur += 1;
                 }
             },
 
-            fmt.pat_op_lit_fold => {
+            fmt.pat_op_lit, fmt.pat_op_lit_fold => {
                 const s = cm.str(code[pc]);
                 pc += 1;
-                if (limit - cur < s.len or !matchPrefix(src, cur, s, true)) {
+                if (limit - cur < s.len or !matchPrefix(src, cur, s, op == fmt.pat_op_lit_fold)) {
                     failed = true;
                 } else {
                     cur += s.len;
@@ -292,25 +245,27 @@ pub fn runPat(
                 }
             },
 
-            fmt.pat_op_span => {
+            fmt.pat_op_span0, fmt.pat_op_span1 => {
+                const m = cm.masks[code[pc]];
+                pc += 1;
+                const start = cur;
+                while (cur < limit and hasBit(m, src[cur])) cur += 1;
+                if (op == fmt.pat_op_span1 and cur == start) failed = true;
+            },
+
+            fmt.pat_op_span_range => {
                 const m = cm.masks[code[pc]];
                 const min_len: usize = code[pc + 1];
                 const max_len: usize = code[pc + 2];
                 pc += 3;
-                if (max_len == 0 and min_len <= 1) {
-                    const start = cur;
-                    while (cur < limit and hasBit(m, src[cur])) cur += 1;
-                    if (cur - start < min_len) failed = true;
-                } else {
-                    var count: usize = 0;
-                    while (cur < limit and (max_len == 0 or count < max_len)) {
-                        const b = src[cur];
-                        if (!hasBit(m, b)) break;
-                        cur = if (b >= 0x80) @min(fmt.skipUTF8Char(src, cur), limit) else cur + 1;
-                        count += 1;
-                    }
-                    if (count < min_len) failed = true;
+                var count: usize = 0;
+                while (cur < limit and (max_len == 0 or count < max_len)) {
+                    const b = src[cur];
+                    if (!hasBit(m, b)) break;
+                    cur = if (b >= 0x80) @min(fmt.skipUTF8Char(src, cur), limit) else cur + 1;
+                    count += 1;
                 }
+                if (count < min_len) failed = true;
             },
 
             fmt.pat_op_any_utf8 => {
@@ -327,20 +282,25 @@ pub fn runPat(
                 const ok = switch (kind) {
                     0 => cur >= limit,
                     1 => cur >= limit or src[cur] == '\n' or (src[cur] == '\r' and cur + 1 < limit and src[cur + 1] == '\n'),
-                    2 => cur == 0 and (e == null or !e.?.isResumed()),
+                    2 => cur == 0 and !resumed,
                     3 => cur >= limit or fmt.isWordSpace(src[cur]),
                     else => false,
                 };
                 if (!ok) failed = true;
             },
 
-            fmt.pat_op_choice => {
-                const fail_off = @as(u16, code[pc]) | (@as(u16, code[pc + 1]) << 8);
-                pc += 2;
-                if (code[pc] == fmt.pat_op_lit) {
+            fmt.pat_op_choice8, fmt.pat_op_choice16 => {
+                const fail_pc = readRelTarget(code, &pc, op == fmt.pat_op_choice8);
+                const next_op = code[pc];
+                if (next_op == fmt.pat_op_byte) {
+                    if (cur >= limit or src[cur] != code[pc + 1]) {
+                        pc = fail_pc;
+                        continue;
+                    }
+                } else if (next_op == fmt.pat_op_lit) {
                     const s = cm.str(code[pc + 1]);
                     if (limit - cur < s.len or (s.len > 0 and src[cur] != s[0])) {
-                        pc = fail_off;
+                        pc = fail_pc;
                         continue;
                     }
                 }
@@ -348,72 +308,75 @@ pub fn runPat(
                     bt[sp] = .{
                         .cur = @intCast(cur),
                         .limit = @intCast(limit),
-                        .fail_pc = fail_off,
+                        .fail_pc = @intCast(fail_pc),
                         .n_acts = @intCast(n_acts),
                     };
                     sp += 1;
                 }
             },
 
-            fmt.pat_op_commit => {
-                const jump_off: usize = @as(u16, code[pc]) | (@as(u16, code[pc + 1]) << 8);
+            fmt.pat_op_commit8, fmt.pat_op_commit16 => {
+                const target = readRelTarget(code, &pc, op == fmt.pat_op_commit8);
                 if (sp > 0) sp -= 1;
-                pc = jump_off;
-            },
-
-            fmt.pat_op_jump => {
-                pc = @as(u16, code[pc]) | (@as(u16, code[pc + 1]) << 8);
+                pc = target;
             },
 
             fmt.pat_op_look => {
-                const neg = code[pc] != 0;
-                const sub_off = @as(u16, code[pc + 1]) | (@as(u16, code[pc + 2]) << 8);
-                pc += 3;
-                const so: usize = sub_off;
-                const sub_op = code[so];
-                const matched = if (sub_op == fmt.pat_op_class and code[so + 2] == fmt.pat_op_ret)
-                    cur < limit and hasBit(cm.masks[code[so + 1]], src[cur])
-                else if (sub_op == fmt.pat_op_lit and code[so + 2] == fmt.pat_op_ret) blk: {
-                    const s = cm.str(code[so + 1]);
-                    break :blk limit - cur >= s.len and std.mem.eql(u8, src[cur .. cur + s.len], s);
-                } else runPat(src, cur, limit, sub_off, cm, null, null, null) != null;
+                const hdr = code[pc];
+                pc += 1;
+                const neg = (hdr & 1) != 0;
+                const sub_len: usize = if ((hdr & 2) != 0) blk: {
+                    const l = @as(u16, code[pc]) | (@as(u16, code[pc + 1]) << 8);
+                    pc += 2;
+                    break :blk l;
+                } else blk: {
+                    const l = code[pc];
+                    pc += 1;
+                    break :blk l;
+                };
+                const sub_start = pc;
+                pc = sub_start + sub_len;
+                const matched = if (sub_len == 3) switch (code[sub_start]) {
+                    fmt.pat_op_byte => cur < limit and src[cur] == code[sub_start + 1],
+                    fmt.pat_op_class => cur < limit and hasBit(cm.masks[code[sub_start + 1]], src[cur]),
+                    fmt.pat_op_lit => blk: {
+                        const s = cm.str(code[sub_start + 1]);
+                        break :blk limit - cur >= s.len and std.mem.eql(u8, src[cur .. cur + s.len], s);
+                    },
+                    else => runPat(false, src, cur, limit, @intCast(sub_start), resumed, cm, {}, {}) != null,
+                } else runPat(false, src, cur, limit, @intCast(sub_start), resumed, cm, {}, {}) != null;
                 if (matched == neg) failed = true;
             },
 
             fmt.pat_op_mark => {
-                marks[code[pc]] = cur;
+                marks[code[pc]] = @intCast(cur);
                 pc += 1;
             },
 
-            fmt.pat_op_emit => {
-                const a = marks[code[pc]];
-                var b = marks[code[pc + 1]];
-                const kind: TokenKind = @fromBackingInt(@intCast(code[pc + 2]));
-                const flags = code[pc + 3];
-                pc += 4;
-                if ((flags & 1) != 0) {
+            fmt.pat_op_emit_cur, fmt.pat_op_emit_span => {
+                const a: usize = marks[code[pc]];
+                var b: usize = if (op == fmt.pat_op_emit_cur) cur else marks[code[pc + 1]];
+                const kf = if (op == fmt.pat_op_emit_cur) code[pc + 1] else code[pc + 2];
+                pc += if (op == fmt.pat_op_emit_cur) 2 else 3;
+                if ((kf & 0x80) != 0) {
                     b = trimRightHSpace(src, a, b);
                     if (b <= a) failed = true;
                 }
-                if (!failed) {
-                    if (acts) |ab| {
-                        if (n_acts < ab.len) {
-                            ab[n_acts] = .{
-                                .a = @intCast(a),
-                                .b = @intCast(b),
-                                .kind = kind,
-                            };
-                            n_acts += 1;
-                        }
-                    }
+                if (emit_mode and !failed and n_acts < acts.len) {
+                    acts[n_acts] = .{
+                        .a = @intCast(a),
+                        .b = @intCast(b),
+                        .kind = @fromBackingInt(@intCast(kf & 0x7f)),
+                    };
+                    n_acts += 1;
                 }
             },
 
             fmt.pat_op_emit_table => {
-                const a = marks[code[pc]];
-                var b = marks[code[pc + 1]];
-                const la = marks[code[pc + 2]];
-                var lb = marks[code[pc + 3]];
+                const a: usize = marks[code[pc]];
+                var b: usize = marks[code[pc + 1]];
+                const la: usize = marks[code[pc + 2]];
+                var lb: usize = marks[code[pc + 3]];
                 const t_idx = code[pc + 4];
                 const fb: TokenKind = @fromBackingInt(@intCast(code[pc + 5]));
                 const flags = code[pc + 6];
@@ -432,30 +395,25 @@ pub fn runPat(
                             k = fb;
                         }
                     }
-                    if (!failed) {
-                        if (acts) |ab| {
-                            if (n_acts < ab.len) {
-                                ab[n_acts] = .{ .a = @intCast(a), .b = @intCast(b), .kind = k };
-                                n_acts += 1;
-                            }
-                        }
+                    if (emit_mode and !failed and n_acts < acts.len) {
+                        acts[n_acts] = .{ .a = @intCast(a), .b = @intCast(b), .kind = k };
+                        n_acts += 1;
                     }
                 }
             },
 
             fmt.pat_op_embed => {
-                const a = marks[code[pc]];
-                const b = marks[code[pc + 1]];
-                const mode = code[pc + 2];
-                const arg1 = code[pc + 3];
-                const arg2 = code[pc + 4];
-                pc += 5;
-                if (acts) |ab| {
-                    if (n_acts < ab.len) {
-                        ab[n_acts] = .{
-                            .a = @intCast(a),
-                            .b = @intCast(b),
-                            .mode = mode,
+                if (emit_mode) {
+                    const a = marks[code[pc]];
+                    const b = marks[code[pc + 1]];
+                    const mode_flags = code[pc + 2];
+                    const arg1 = code[pc + 3];
+                    const arg2 = code[pc + 4];
+                    if (n_acts < acts.len) {
+                        acts[n_acts] = .{
+                            .a = a,
+                            .b = b,
+                            .mode_flags = mode_flags,
                             .arg1 = arg1,
                             .arg2 = arg2,
                             .flags = act_flag_embed,
@@ -463,70 +421,19 @@ pub fn runPat(
                         n_acts += 1;
                     }
                 }
+                pc += 5;
             },
 
             fmt.pat_op_balanced => {
-                const open_b = code[pc];
-                const close_b = code[pc + 1];
-                const flags = code[pc + 2];
-                pc += 3;
-                const require_close = (flags & 1) != 0;
-                var stop_mask: ?BitMask = null;
-                if ((flags & 2) != 0) {
-                    stop_mask = cm.masks[code[pc]];
-                    pc += 1;
-                }
-                var skip_guard: ?BitMask = null;
-                var skip_off: u16 = 0;
-                if ((flags & 4) != 0) {
-                    skip_guard = cm.masks[code[pc]];
-                    skip_off = @as(u16, code[pc + 1]) | (@as(u16, code[pc + 2]) << 8);
-                    pc += 3;
-                }
-                const inner_slot = code[pc];
-                const outer_slot = code[pc + 1];
-                pc += 2;
-                var depth: usize = 1;
-                var hit_stop = false;
-                while (cur < limit and depth > 0) {
-                    const ch = src[cur];
-                    if (skip_guard) |sg| {
-                        if (hasBit(sg, ch)) {
-                            if (runPat(src, cur, limit, skip_off, cm, null, null, null)) |next| {
-                                if (next > cur) {
-                                    cur = next;
-                                    continue;
-                                }
-                            }
-                        }
-                    }
-                    if (stop_mask) |sm| {
-                        if (hasBit(sm, ch)) {
-                            hit_stop = true;
-                            break;
-                        }
-                    }
-                    if (ch == open_b) {
-                        depth += 1;
-                    } else if (ch == close_b) {
-                        depth -= 1;
-                    }
-                    cur += 1;
-                }
-                if (depth == 0) {
-                    marks[inner_slot] = cur - 1;
-                    marks[outer_slot] = cur;
-                } else if (require_close or hit_stop) {
+                @branchHint(.cold);
+                if (!execBalanced(src, &cur, limit, code, &pc, &marks, resumed, cm)) {
                     failed = true;
-                } else {
-                    marks[inner_slot] = cur;
-                    marks[outer_slot] = cur;
                 }
             },
 
             fmt.pat_op_until => {
+                @branchHint(.cold);
                 const close_idx = code[pc];
-                const close_str = cm.str(close_idx);
                 const flags = code[pc + 1];
                 pc += 2;
                 var after_mask_idx: u8 = fmt.no_mask;
@@ -538,19 +445,16 @@ pub fn runPat(
                 }
                 const end_slot = code[pc];
                 pc += 1;
-                if (findUntil(src, cur, limit, close_str, (flags & 1) != 0, after_mask)) |idx_in| {
-                    const idx = if ((flags & 4) != 0) idx_in + close_str.len else idx_in;
-                    marks[end_slot] = idx;
-                    cur = idx;
-                } else {
-                    marks[end_slot] = limit;
-                    cur = limit;
-                }
-                if ((flags & 4) == 0 and e != null and e.?.checkpointsActive()) {
-                    pending = .{
+                const close_str = cm.str(close_idx);
+                const end_pos: usize = if (findUntil(src, cur, limit, close_str, (flags & 1) != 0, after_mask)) |idx|
+                    if ((flags & 4) != 0) idx + close_str.len else idx
+                else
+                    limit;
+                marks[end_slot] = @intCast(end_pos);
+                cur = end_pos;
+                if (emit_mode and (flags & 4) == 0 and outer != null) {
+                    last_close = .{
                         .tag = 1,
-                        .body_end = cur,
-                        .close_end = cur,
                         .a = close_idx,
                         .b = after_mask_idx,
                         .flags = flags,
@@ -558,32 +462,10 @@ pub fn runPat(
                 }
             },
 
-            fmt.pat_op_scan_fence_close => {
-                const cap_start = marks[code[pc]];
-                const cap_end = marks[code[pc + 1]];
-                const max_lead: usize = code[pc + 2];
-                const body_end_slot = code[pc + 3];
-                const close_end_slot = code[pc + 4];
-                pc += 5;
-                const r = scanFenceClose(src, cur, limit, src[cap_start], cap_end - cap_start, max_lead);
-                marks[body_end_slot] = r[0];
-                marks[close_end_slot] = r[1];
-                cur = r[1];
-                if (e != null and e.?.checkpointsActive() and cap_end > cap_start and cap_end - cap_start <= 255) {
-                    pending = .{
-                        .tag = 2,
-                        .body_end = r[0],
-                        .close_end = r[1],
-                        .a = src[cap_start],
-                        .b = @intCast(cap_end - cap_start),
-                        .c = @intCast(max_lead),
-                    };
-                }
-            },
-
             fmt.pat_op_scan_delim_close => {
-                const cap_start = marks[code[pc]];
-                const cap_end = marks[code[pc + 1]];
+                @branchHint(.cold);
+                const cap_start: usize = marks[code[pc]];
+                const cap_end: usize = marks[code[pc + 1]];
                 const pre_idx = code[pc + 2];
                 const post_b = code[pc + 3];
                 const flags = code[pc + 4];
@@ -591,36 +473,54 @@ pub fn runPat(
                 const close_end_slot = code[pc + 6];
                 pc += 7;
                 const r = scanDelimClose(src, cur, limit, cap_start, cap_end, pre_idx, post_b, flags, cm);
-                marks[body_end_slot] = r[0];
-                marks[close_end_slot] = r[1];
+                marks[body_end_slot] = @intCast(r[0]);
+                marks[close_end_slot] = @intCast(r[1]);
                 cur = r[1];
             },
 
             fmt.pat_op_scan_line_close => {
-                const cap_start = marks[code[pc]];
-                const cap_end = marks[code[pc + 1]];
+                @branchHint(.cold);
+                const cap_start: usize = marks[code[pc]];
+                const cap_end: usize = marks[code[pc + 1]];
                 const flags = code[pc + 2];
-                const body_end_slot = code[pc + 3];
-                const close_end_slot = code[pc + 4];
-                pc += 5;
-                const r = scanLineClose(src, cur, limit, src[cap_start..cap_end], flags);
-                marks[body_end_slot] = r[0];
-                marks[close_end_slot] = r[1];
+                const max_lead = code[pc + 3];
+                const body_end_slot = code[pc + 4];
+                const close_end_slot = code[pc + 5];
+                pc += 6;
+                const r = scanLineClose(src, cur, limit, src[cap_start..cap_end], flags, max_lead);
+                marks[body_end_slot] = @intCast(r[0]);
+                marks[close_end_slot] = @intCast(r[1]);
                 cur = r[1];
-                if (e != null and e.?.checkpointsActive() and cap_end > cap_start) {
-                    pending = .{
-                        .tag = 3,
-                        .body_end = r[0],
-                        .close_end = r[1],
-                        .flags = flags,
-                        .delim_start = cap_start,
-                        .delim_end = cap_end,
-                    };
+                if (emit_mode and outer != null) {
+                    const cap_len = cap_end - cap_start;
+                    if ((flags & fmt.plc_fence_repeat) != 0) {
+                        if (cap_len > 0 and cap_len <= 255) {
+                            last_close = .{
+                                .tag = 2,
+                                .a = src[cap_start],
+                                .b = @intCast(cap_len),
+                                .max_lead = max_lead,
+                                .flags = flags,
+                            };
+                        } else {
+                            last_close = .{};
+                        }
+                    } else if (cap_len > 0 and cap_len <= engine.max_close_delim) {
+                        last_close = .{
+                            .tag = 2,
+                            .flags = flags,
+                            .delim_len = @intCast(cap_len),
+                        };
+                        @memcpy(last_close.delim[0..cap_len], src[cap_start..cap_end]);
+                    } else {
+                        last_close = .{};
+                    }
                 }
             },
 
             fmt.pat_op_scan_indent_block => {
-                const block_start = marks[code[pc]];
+                @branchHint(.cold);
+                const block_start: usize = marks[code[pc]];
                 const id_a = code[pc + 1];
                 const id_b = code[pc + 2];
                 const prefix_b = code[pc + 3];
@@ -628,21 +528,18 @@ pub fn runPat(
                 const end_slot = code[pc + 5];
                 pc += 6;
                 const r = scanIndentBlock(src, cur, limit, block_start, id_a, id_b, prefix_b, &marks);
-                marks[start_slot] = r[0];
-                marks[end_slot] = r[1];
+                marks[start_slot] = @intCast(r[0]);
+                marks[end_slot] = @intCast(r[1]);
                 cur = r[1];
             },
 
             fmt.pat_op_set_limit => {
-                const max_cp: usize = @as(u16, code[pc]) | (@as(u16, code[pc + 1]) << 8);
+                const max_bytes: usize = @as(u16, code[pc]) | (@as(u16, code[pc + 1]) << 8);
                 pc += 2;
-                if (limit - cur > max_cp) {
-                    var p = cur;
-                    var rem = max_cp;
-                    while (p < limit and rem > 0) : (rem -= 1) {
-                        p = if (src[p] >= 0x80) @min(fmt.skipUTF8Char(src, p), limit) else p + 1;
-                    }
-                    limit = p;
+                if (limit - cur > max_bytes) {
+                    var cap = cur + max_bytes;
+                    while (cap > cur and (src[cap] & 0xc0) == 0x80) cap -= 1;
+                    limit = cap;
                 }
             },
 
@@ -675,9 +572,82 @@ pub fn runPat(
             limit = f.limit;
             pc = f.fail_pc;
             n_acts = f.n_acts;
-            pending = .{};
+            if (emit_mode) last_close = .{};
         }
     }
+}
+
+noinline fn execBalanced(
+    src: []const u8,
+    cur_p: *usize,
+    limit: usize,
+    code: []const u8,
+    pc_p: *usize,
+    marks: *[16]u32,
+    resumed: bool,
+    cm: *const CompiledVM,
+) bool {
+    var pc = pc_p.*;
+    const open_b = code[pc];
+    const close_b = code[pc + 1];
+    const flags = code[pc + 2];
+    pc += 3;
+    const require_close = (flags & 1) != 0;
+    var stop_mask: ?BitMask = null;
+    if ((flags & 2) != 0) {
+        stop_mask = cm.masks[code[pc]];
+        pc += 1;
+    }
+    var skip_guard: ?BitMask = null;
+    var skip_off: u16 = 0;
+    if ((flags & 4) != 0) {
+        skip_guard = cm.masks[code[pc]];
+        skip_off = @as(u16, code[pc + 1]) | (@as(u16, code[pc + 2]) << 8);
+        pc += 3;
+    }
+    const inner_slot = code[pc];
+    const outer_slot = code[pc + 1];
+    pc += 2;
+    pc_p.* = pc;
+
+    var cur = cur_p.*;
+    var depth: usize = 1;
+    var hit_stop = false;
+    while (cur < limit and depth > 0) {
+        const ch = src[cur];
+        if (skip_guard) |sg| {
+            if (hasBit(sg, ch)) {
+                if (runPat(false, src, cur, limit, skip_off, resumed, cm, {}, {})) |next| {
+                    if (next > cur) {
+                        cur = next;
+                        continue;
+                    }
+                }
+            }
+        }
+        if (stop_mask) |sm| {
+            if (hasBit(sm, ch)) {
+                hit_stop = true;
+                break;
+            }
+        }
+        if (ch == open_b) {
+            depth += 1;
+        } else if (ch == close_b) {
+            depth -= 1;
+        }
+        cur += 1;
+    }
+    cur_p.* = cur;
+    if (depth == 0) {
+        marks[inner_slot] = @intCast(cur - 1);
+        marks[outer_slot] = @intCast(cur);
+        return true;
+    }
+    if (require_close or hit_stop) return false;
+    marks[inner_slot] = @intCast(cur);
+    marks[outer_slot] = @intCast(cur);
+    return true;
 }
 
 pub fn scanFenceClose(
@@ -695,18 +665,14 @@ pub fn scanFenceClose(
         while (j < le and j < pos + max_lead and src[j] == ' ') j += 1;
         var cnt: usize = 0;
         while (j + cnt < le and src[j + cnt] == cap_ch) cnt += 1;
-        if (cnt >= cap_len) {
-            var rest = j + cnt;
-            while (rest < le and (src[rest] == ' ' or src[rest] == '\t' or src[rest] == '\r')) rest += 1;
-            if (rest == le) return .{ pos, le };
-        }
+        if (cnt >= cap_len and trimRightHSpace(src, j + cnt, le) == j + cnt) return .{ pos, le };
         if (le == limit) break;
         pos = le + 1;
     }
     return .{ limit, limit };
 }
 
-fn scanDelimClose(
+noinline fn scanDelimClose(
     src: []const u8,
     cur: usize,
     limit: usize,
@@ -749,17 +715,22 @@ fn scanDelimClose(
     return .{ limit, limit };
 }
 
-pub fn scanLineClose(
+pub noinline fn scanLineClose(
     src: []const u8,
     cur: usize,
     limit: usize,
     cap_str: []const u8,
     flags: u8,
+    max_lead: usize,
 ) struct { usize, usize } {
+    if ((flags & fmt.plc_fence_repeat) != 0) {
+        if (cap_str.len == 0) return .{ limit, limit };
+        return scanFenceClose(src, cur, limit, cap_str[0], cap_str.len, max_lead);
+    }
     const cap_len = cap_str.len;
-    const strip_space = (flags & 1) != 0;
-    const strip_tab = (flags & 2) != 0;
-    const allow_trail = (flags & 4) != 0;
+    const strip_space = (flags & fmt.plc_strip_space) != 0;
+    const strip_tab = (flags & fmt.plc_strip_tab) != 0;
+    const allow_trail = (flags & fmt.plc_allow_trail) != 0;
     var pos = cur;
     while (pos < limit) {
         const le = findNL(src, pos, limit);
@@ -789,7 +760,7 @@ pub fn scanLineClose(
     return .{ limit, limit };
 }
 
-fn scanIndentBlock(
+noinline fn scanIndentBlock(
     src: []const u8,
     cur: usize,
     limit: usize,
@@ -797,7 +768,7 @@ fn scanIndentBlock(
     id_a: u8,
     id_b: u8,
     prefix_b: u8,
-    marks: *const [16]usize,
+    marks: *const [16]u32,
 ) struct { usize, usize } {
     var hdr_end = cur;
     if (hdr_end > 0 and src[hdr_end - 1] == '\n') hdr_end -= 1;
@@ -826,8 +797,8 @@ fn scanIndentBlock(
     }
     var min_indent: ?usize = null;
     if (id_a != 0xff) {
-        const cap_start = marks[id_a];
-        const cap_end = marks[id_b];
+        const cap_start: usize = marks[id_a];
+        const cap_end: usize = marks[id_b];
         if (cap_end == cap_start + 1 and src[cap_start] >= '1' and src[cap_start] <= '9') {
             min_indent = parent_indent + (src[cap_start] - '0');
         }

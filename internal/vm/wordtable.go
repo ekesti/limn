@@ -15,12 +15,13 @@ type wordSlot struct {
 // wordTable is a compact, pointer-free (noscan) open-addressed lookup table for
 // language keywords, types, and constants.
 type wordTable struct {
-	blob     string
-	slots    []wordSlot
-	mask     uint32
-	lenMask  [256]uint32
-	maxLen   uint
-	foldCase bool
+	blob        string
+	slots       []wordSlot
+	mask        uint32
+	lenMask     [128]uint32
+	maxLen      uint
+	foldCase    bool
+	hasNonASCII bool
 }
 
 func newWordTable(foldCase bool, groups ...WordGroupSpec) wordTable {
@@ -61,8 +62,9 @@ func newWordTable(foldCase bool, groups ...WordGroupSpec) wordTable {
 	var sb strings.Builder
 	slots := make([]wordSlot, size)
 	mask := uint32(size - 1)
-	var lenMask [256]uint32
+	var lenMask [128]uint32
 	maxLen := uint(0)
+	hasNonASCII := false
 
 	for _, e := range entries {
 		if len(e.word) > 255 || sb.Len()+len(e.word) > 65535 {
@@ -75,13 +77,17 @@ func newWordTable(foldCase bool, groups ...WordGroupSpec) wordTable {
 			maxLen = uint(n)
 		}
 		c0 := e.word[0]
-		bit := uint32(1)
-		if n < 32 {
-			bit = 1 << uint(n)
-		}
-		lenMask[c0] |= bit
-		if foldCase && c0 >= 'a' && c0 <= 'z' {
-			lenMask[c0-('a'-'A')] |= bit
+		if c0 < 128 {
+			bit := uint32(1)
+			if n < 32 {
+				bit = 1 << uint(n)
+			}
+			lenMask[c0] |= bit
+			if foldCase && c0 >= 'a' && c0 <= 'z' {
+				lenMask[c0-('a'-'A')] |= bit
+			}
+		} else {
+			hasNonASCII = true
 		}
 
 		tag := wordTag(e.word, false)
@@ -97,18 +103,27 @@ func newWordTable(foldCase bool, groups ...WordGroupSpec) wordTable {
 	}
 
 	return wordTable{
-		blob:     sb.String(),
-		slots:    slots,
-		mask:     mask,
-		lenMask:  lenMask,
-		maxLen:   maxLen,
-		foldCase: foldCase,
+		blob:        sb.String(),
+		slots:       slots,
+		mask:        mask,
+		lenMask:     lenMask,
+		maxLen:      maxLen,
+		foldCase:    foldCase,
+		hasNonASCII: hasNonASCII,
 	}
 }
 
 func (t *wordTable) lookup(w string) limn.TokenKind {
 	n := len(w)
-	if uint(n-1) >= t.maxLen || (n < 32 && t.lenMask[w[0]]&(1<<uint(n)) == 0) {
+	if uint(n-1) >= t.maxLen {
+		return limn.Plain
+	}
+	c0 := w[0]
+	if c0 < 128 {
+		if n < 32 && t.lenMask[c0]&(1<<uint(n)) == 0 {
+			return limn.Plain
+		}
+	} else if !t.hasNonASCII {
 		return limn.Plain
 	}
 	return t.lookupSlow(w)

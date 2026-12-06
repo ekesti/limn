@@ -101,8 +101,7 @@ export class Registry {
 /** @internal */
 export type CloseCond =
   | { readonly tag: 1; readonly strIdx: number; readonly flags: number; readonly afterMaskIdx: number }
-  | { readonly tag: 2; readonly ch: number; readonly minLen: number; readonly maxLead: number; readonly closeKind: TokenKind }
-  | { readonly tag: 3; readonly delim: string; readonly flags: number; readonly closeKind: TokenKind };
+  | { readonly tag: 2; readonly delim: string; readonly flags: number; readonly maxLead: number; readonly closeKind: TokenKind };
 
 /** @internal */
 export type EmbedTarget =
@@ -136,22 +135,16 @@ export function buildEmbedFrame(
   close: CloseCond,
   target: EmbedTarget,
 ): EmbedFrame {
-  let ck: string;
-  if (close.tag === 1) {
-    ck = `u:${close.strIdx},${close.flags},${close.afterMaskIdx}`;
-  } else if (close.tag === 2) {
-    ck = `f:${close.ch},${close.minLen},${close.maxLead},${close.closeKind}`;
-  } else {
-    ck = `l:${close.flags},${close.closeKind},${close.delim.length}:${close.delim}`;
-  }
-  let tk: string;
-  if (target.tag === 1) {
-    tk = `d:${target.embedIdx},${target.fallback}`;
-  } else if (target.tag === 2) {
-    tk = `k:${target.fallback},${target.lang.length}:${target.lang}`;
-  } else {
-    tk = `s:${target.startMode},${target.fallback}`;
-  }
+  const ck =
+    close.tag === 1
+      ? `u:${close.strIdx},${close.flags},${close.afterMaskIdx}`
+      : `l:${close.flags},${close.maxLead},${close.closeKind},${close.delim.length}:${close.delim}`;
+  const tk =
+    target.tag === 1
+      ? `d:${target.embedIdx},${target.fallback}`
+      : target.tag === 2
+        ? `k:${target.fallback},${target.lang.length}:${target.lang}`
+        : `s:${target.startMode},${target.fallback}`;
   const key = `${outerMode}|${outerStack.length}:${stackKey(outerStack)}|${ck}|${tk}`;
   return { outerMode, outerStack, close, target, key };
 }
@@ -203,9 +196,7 @@ export class Checkpoint {
     const stack = sp > 0 ? stackBuf.slice(stackBase, stackBase + sp) : EMPTY_U8;
     const emCopy = embeds.length > 0 ? embeds.slice() : EMPTY_EMBEDS;
     let key = `${mode}|${sp}:${stackKey(stack)}`;
-    if (emCopy.length > 0) {
-      for (let i = 0; i < emCopy.length; i++) key += `;${emCopy[i]!.key}`;
-    }
+    for (let i = 0; i < emCopy.length; i++) key += `;${emCopy[i]!.key}`;
     return new Checkpoint(mode, stack, emCopy, key);
   }
 
@@ -237,6 +228,7 @@ class Sink {
   stop = false;
   cpActive = false;
   cpSuppress = 0;
+  lastCpAbs = -1;
   resumeCP: Checkpoint | undefined = undefined;
   resumeFrameIdx = 0;
   readonly activeEmbeds: EmbedFrame[] = [];
@@ -276,6 +268,22 @@ class Sink {
     }
   }
 
+  emitVM(base: number, start: number, end: number, kind: TokenKind): void {
+    if (this.stop) {
+      return;
+    }
+    const absStart = base + start;
+    const absEnd = base + end;
+    if (absStart > this.lastEnd) {
+      this.pushToken(this.lastEnd, absStart, this.defaultKind);
+      if (this.stop) {
+        return;
+      }
+    }
+    this.pushToken(absStart, absEnd, kind);
+    this.lastEnd = absEnd;
+  }
+
   emitBound(
     base: number,
     limit: number,
@@ -298,59 +306,12 @@ class Sink {
     if (absStart >= absEnd) {
       return;
     }
-
-    const dst = this.dst;
-    if (dst !== undefined) {
-      if (absStart > this.lastEnd) {
-        const def = this.defaultKind;
-        if (kind === def) {
-          if (this.hasPending && this.pendingKind === def) {
-            this.pendingEnd = absEnd;
-          } else {
-            if (this.hasPending) {
-              dst.push({ start: this.pendingStart, end: this.pendingEnd, kind: this.pendingKind });
-            }
-            this.pendingStart = this.lastEnd;
-            this.pendingEnd = absEnd;
-            this.pendingKind = def;
-            this.hasPending = true;
-          }
-        } else {
-          if (this.hasPending && this.pendingKind === def) {
-            dst.push({ start: this.pendingStart, end: absStart, kind: def });
-          } else {
-            if (this.hasPending) {
-              dst.push({ start: this.pendingStart, end: this.pendingEnd, kind: this.pendingKind });
-            }
-            dst.push({ start: this.lastEnd, end: absStart, kind: def });
-          }
-          this.pendingStart = absStart;
-          this.pendingEnd = absEnd;
-          this.pendingKind = kind;
-          this.hasPending = true;
-        }
-      } else if (this.hasPending && this.pendingKind === kind) {
-        this.pendingEnd = absEnd;
-      } else {
-        if (this.hasPending) {
-          dst.push({ start: this.pendingStart, end: this.pendingEnd, kind: this.pendingKind });
-        }
-        this.pendingStart = absStart;
-        this.pendingEnd = absEnd;
-        this.pendingKind = kind;
-        this.hasPending = true;
-      }
-      this.lastEnd = absEnd;
-      return;
-    }
-
     if (absStart > this.lastEnd) {
       this.pushToken(this.lastEnd, absStart, this.defaultKind);
       if (this.stop) {
         return;
       }
     }
-
     this.pushToken(absStart, absEnd, kind);
     this.lastEnd = absEnd;
   }
@@ -432,13 +393,17 @@ export class Emitter {
   private readonly base: number;
   private readonly limit: number;
   private readonly resumed: boolean;
+  private readonly embedLineStart: boolean;
+  /** @internal */ _bsPos = -2;
+  /** @internal */ _nlPos = -2;
 
   /** @internal */
-  constructor(s: Sink, base: number, limit: number, resumed = false) {
+  constructor(s: Sink, base: number, limit: number, resumed = false, embedLineStart = false) {
     this.s = s;
     this.base = base;
     this.limit = limit;
     this.resumed = resumed;
+    this.embedLineStart = embedLineStart;
   }
 
   /** Reports whether the consumer requested early termination (from eachTokenWhile or scanFrom). */
@@ -509,6 +474,11 @@ export class Emitter {
   }
 
   /** @internal */
+  embedAtLineStart(): boolean {
+    return this.embedLineStart;
+  }
+
+  /** @internal */
   emitCheckpoint(
     relPos: number,
     startMode: number,
@@ -519,16 +489,23 @@ export class Emitter {
   ): boolean {
     const s = this.s;
     const absPos = this.base + relPos;
+    if (s.lastCpAbs === absPos) return true;
     s.fillGap(absPos);
     s.flushAll();
     if (s.stop) return false;
     if (!s.cpActive || s.cpSuppress > 0) return true;
+    s.lastCpAbs = absPos;
     const cp = Checkpoint._fromVM(startMode, mode, stackBuf, stackBase, sp, s.activeEmbeds);
     if (s.fnCP !== undefined && s.fnCP(absPos, cp) === false) {
       s.stop = true;
       return false;
     }
     return true;
+  }
+
+  /** @internal Fast emit for VM rules (caller guarantees 0 <= start < end <= sliceLen, non-overlapping). */
+  emitVM(start: number, end: number, kind: TokenKind): void {
+    this.s.emitVM(this.base, start, end, kind);
   }
 
   /** Emits a token for range [start, end) relative to the current scanner slice. */
@@ -603,8 +580,9 @@ export class Emitter {
     } else {
       s.cpSuppress++;
     }
+    const embedLineStart = !resumed && clampedStart > 0 && src.charCodeAt(clampedStart - 1) === 10;
     try {
-      const child = new Emitter(s, absStart, absEnd, resumed);
+      const child = new Emitter(s, absStart, absEnd, resumed, embedLineStart);
       scan(src.slice(clampedStart, clampedEnd), child);
     } finally {
       if (frame !== undefined) {
@@ -725,7 +703,17 @@ export function scanFrom(
     return;
   }
   const limit = baseOffset + tail.length;
-  const s = new Sink(reg, limit, undefined, onToken, undefined, undefined, baseOffset, onCheckpoint, checkpoint);
+  const s = new Sink(
+    reg,
+    limit,
+    undefined,
+    onToken,
+    undefined,
+    undefined,
+    baseOffset,
+    onCheckpoint,
+    checkpoint,
+  );
   if (grammar !== undefined) {
     const root = new Emitter(s, baseOffset, limit, baseOffset > 0);
     grammar.scan(tail, root);

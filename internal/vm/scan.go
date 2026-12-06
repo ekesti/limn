@@ -1,15 +1,15 @@
 package vm
 
-import "github.com/ekesti/limn"
+import (
+	"strings"
+
+	"github.com/ekesti/limn"
+)
 
 func applyTrans(mode uint8, stack *[64]uint8, sp *int, tr vmTrans) uint8 {
 	if tr.op == trSet {
 		return tr.mode
 	}
-	return applyTransSlow(mode, stack, sp, tr)
-}
-
-func applyTransSlow(mode uint8, stack *[64]uint8, sp *int, tr vmTrans) uint8 {
 	switch tr.op {
 	case trPush:
 		if *sp < len(stack) {
@@ -51,15 +51,38 @@ func applyTransSlice(mode uint8, stackIn []byte, tr vmTrans) (uint8, []byte) {
 	if sp == 0 {
 		return next, nil
 	}
-	out := make([]byte, sp)
-	copy(out, stack[:sp])
-	return next, out
+	return next, append([]byte(nil), stack[:sp]...)
 }
 
-func tryRuleChain(src string, i int, lineStart bool, chain []uint8, outerMode uint8, outerStack []byte, cm *compiledVM, e *limn.Emitter, ps *patScratch) (int, vmTrans, bool) {
+func dispatchEmbed(src string, a, b int, target embedTarget, cm *compiledVM, e *limn.Emitter, resumed bool, frame string) {
+	switch target.tag {
+	case targetKindDirect:
+		var g *limn.Grammar
+		if int(target.idx) < len(cm.embeds) {
+			g = cm.embeds[target.idx]()
+		}
+		e.EmbedTracked(src, a, b, g, nil, target.fallback, resumed, frame)
+	case targetKindLookup:
+		if target.lang == "" {
+			e.EmitVM(a, b, target.fallback)
+			return
+		}
+		e.EmbedTracked(src, a, b, e.Lookup(target.lang), nil, target.fallback, resumed, frame)
+	case targetKindSelfMode:
+		sm := target.idx
+		e.EmbedTracked(src, a, b, nil, func(sub string, child *limn.Emitter) {
+			scanVMMode(sub, cm, sm, child)
+		}, target.fallback, resumed, frame)
+	}
+}
+
+func tryRuleChain(src string, i int, lineStart bool, chain []uint8, outerMode uint8, outerStack []byte, cm *compiledVM, e *limn.Emitter, ps **patScratch) (int, vmTrans, bool) {
 	for _, rIdx := range chain {
 		if end, tr, ok := execRule(src, i, lineStart, rIdx, outerMode, outerStack, cm, e, ps); ok {
 			return end, tr, true
+		}
+		if e.Stopped() {
+			return 0, vmTrans{}, false
 		}
 	}
 	return 0, vmTrans{}, false
@@ -82,14 +105,13 @@ func scanVMMode(src string, cm *compiledVM, startMode uint8, e *limn.Emitter) {
 		scanVMRange(src, 0, cm, startMode, initMode, initStack, true, false, e)
 		return
 	}
-	scanVMRange(src, 0, cm, startMode, startMode, nil, true, false, e)
+	scanVMRange(src, 0, cm, startMode, startMode, nil, true, e.EmbedAtLineStart(), e)
 }
 
 func resumeEmbedded(src string, cm *compiledVM, cp limn.Checkpoint, rawFrame string, frameIdx int, e *limn.Emitter) {
 	n := len(src)
 	f := decodeEmbedFrame(rawFrame)
-	bodyEnd, closeEnd := n, n
-	closeKind := limn.Plain
+	bodyEnd, closeStart, closeEnd, closeKind := n, n, n, limn.Plain
 	switch f.close.tag {
 	case closeKindUntil:
 		if int(f.close.strIdx) >= len(cm.strings) {
@@ -100,58 +122,34 @@ func resumeEmbedded(src string, cm *compiledVM, cp limn.Checkpoint, rawFrame str
 		if f.close.afterMaskIdx != noMask && int(f.close.afterMaskIdx) < len(cm.masks) {
 			afterMask = &cm.masks[f.close.afterMaskIdx]
 		}
-		closeStr := cm.strings[f.close.strIdx]
-		fold := f.close.flags&1 != 0
+		closeStr, fold := cm.strings[f.close.strIdx], f.close.flags&1 != 0
 		if len(closeStr) > 1 && closeStr[0] == '\n' &&
 			findUntil(src, 0, min(n, len(closeStr)), closeStr[1:], fold, afterMask) == 0 {
-			bodyEnd = 0
-			closeEnd = 0
+			bodyEnd, closeStart, closeEnd = 0, 0, 0
 		} else if idx := findUntil(src, 0, n, closeStr, fold, afterMask); idx >= 0 {
-			bodyEnd = idx
-			closeEnd = idx
+			bodyEnd, closeStart, closeEnd = idx, idx, idx
 		}
-	case closeKindFence:
-		bodyEnd, closeEnd = scanFenceClose(src, 0, n, f.close.ch, int(f.close.minLen), int(f.close.maxLead))
-		closeKind = f.close.closeKind
 	case closeKindLineDelim:
-		bodyEnd, closeEnd = scanLineClose(src, 0, n, f.close.delim, f.close.flags)
-		closeKind = f.close.closeKind
+		be, ce := scanLineClose(src, 0, n, f.close.delim, f.close.flags, f.close.maxLead)
+		bodyEnd, closeStart, closeEnd, closeKind = be, be, ce, f.close.closeKind
 	}
 
 	if bodyEnd > 0 {
 		e.SetResume(cp, frameIdx+1)
-		switch f.target.tag {
-		case targetKindDirect:
-			var g *limn.Grammar
-			if int(f.target.idx) < len(cm.embeds) {
-				g = cm.embeds[f.target.idx]()
-			}
-			e.EmbedTracked(src, 0, bodyEnd, g, nil, f.target.fallback, true, rawFrame)
-		case targetKindLookup:
-			e.EmbedTracked(src, 0, bodyEnd, e.Lookup(f.target.lang), nil, f.target.fallback, true, rawFrame)
-		case targetKindSelfMode:
-			sm := f.target.idx
-			e.EmbedTracked(src, 0, bodyEnd, nil, func(sub string, child *limn.Emitter) {
-				scanVMMode(sub, cm, sm, child)
-			}, f.target.fallback, true, rawFrame)
-		}
+		dispatchEmbed(src, 0, bodyEnd, f.target, cm, e, true, rawFrame)
 	}
-
 	if e.Stopped() {
 		return
 	}
-
-	if closeEnd > bodyEnd && closeKind != limn.Plain {
-		e.Emit(bodyEnd, closeEnd, closeKind)
+	if closeEnd > closeStart && closeKind != limn.Plain {
+		e.EmitVM(closeStart, closeEnd, closeKind)
 	}
-
 	if closeEnd < n {
 		outerMode := f.outerMode
 		if int(outerMode) >= len(cm.modes) {
 			outerMode = cm.startMode
 		}
-		lineStart := closeEnd == 0 || src[closeEnd-1] == '\n'
-		scanVMRange(src, closeEnd, cm, cm.startMode, outerMode, f.outerStack, lineStart, closeEnd > 0, e)
+		scanVMRange(src, closeEnd, cm, cm.startMode, outerMode, f.outerStack, closeEnd == 0 || src[closeEnd-1] == '\n', closeEnd > 0, e)
 	}
 }
 
@@ -161,27 +159,25 @@ func scanVMRange(src string, startPos int, cm *compiledVM, startMode, initMode u
 		return
 	}
 	var stack [64]uint8
-	var ps patScratch
+	var ps *patScratch
 	sp := min(len(initStack), 64)
 	for idx := 0; idx < sp; idx++ {
-		mID := initStack[idx]
-		if int(mID) >= len(cm.modes) {
-			mID = startMode
+		if int(initStack[idx]) < len(cm.modes) {
+			stack[idx] = initStack[idx]
+		} else {
+			stack[idx] = startMode
 		}
-		stack[idx] = mID
 	}
 	mode := initMode
 	m := &cm.modes[mode]
-	i := startPos
-	lineStart := initLineStart
-	hasCP := e.CheckpointsActive()
+	i, lineStart, hasCP := startPos, initLineStart, e.CheckpointsActive()
 	lastCP := startPos
 	if emitCPAtStart {
 		lastCP = -1
 	}
 
 	for i < n && !e.Stopped() {
-		if hasCP && i != lastCP && i > 0 && src[i-1] == '\n' && lineStart {
+		if hasCP && lineStart && i != lastCP && ((i == 0 && emitCPAtStart) || (i > 0 && src[i-1] == '\n')) {
 			lastCP = i
 			if !e.EmitCheckpoint(i, startMode, mode, stack[:sp]) {
 				break
@@ -192,18 +188,18 @@ func scanVMRange(src string, startPos int, cm *compiledVM, startMode, initMode u
 
 		switch act {
 		case actSkipWS:
-			i++
-			for i < n {
-				c := src[i]
-				if c > ' ' || (c != ' ' && c != '\t' && c != '\r') {
-					break
-				}
-				i++
+			for i++; i < n && src[i] <= ' ' && (src[i] == ' ' || src[i] == '\t' || src[i] == '\r'); i++ {
 			}
 			continue
 
 		case actSkipWSNL:
-			if b == '\n' {
+			if b == ' ' {
+				for i++; i < n && src[i] == ' '; i++ {
+				}
+				if i < n && src[i] > ' ' {
+					continue
+				}
+			} else if b == '\n' {
 				lineStart = true
 				i++
 				if hasCP {
@@ -212,25 +208,20 @@ func scanVMRange(src string, startPos int, cm *compiledVM, startMode, initMode u
 			} else {
 				i++
 			}
-			for i < n {
+			for i < n && src[i] <= ' ' {
 				c := src[i]
-				if c > ' ' {
-					break
-				}
-				switch c {
-				case ' ', '\t', '\r':
+				if c == ' ' || c == '\t' || c == '\r' {
 					i++
-				case '\n':
+				} else if c == '\n' {
 					lineStart = true
 					i++
 					if hasCP {
-						goto doneWSNL
+						break
 					}
-				default:
-					goto doneWSNL
+				} else {
+					break
 				}
 			}
-		doneWSNL:
 			continue
 
 		case actDefaultRun:
@@ -247,12 +238,27 @@ func scanVMRange(src string, startPos int, cm *compiledVM, startMode, initMode u
 					}
 				}
 			} else {
-				for i < n && m.action[src[i]] == actDefaultRun {
-					i++
+				switch m.defaultStopCnt {
+				case 0:
+					i = n
+				case 1:
+					if idx := strings.IndexByte(src[i:], m.defaultStops[0]); idx >= 0 {
+						i += idx
+					} else {
+						i = n
+					}
+				case 2:
+					i += findByte2(src[i:], m.defaultStops[0], m.defaultStops[1])
+				case 3:
+					i += findByte3(src[i:], m.defaultStops[0], m.defaultStops[1], m.defaultStops[2])
+				default:
+					for i < n && m.action[src[i]] == actDefaultRun {
+						i++
+					}
 				}
 			}
 			if m.defaultKind != limn.Plain {
-				e.Emit(start, i, m.defaultKind)
+				e.EmitVM(start, i, m.defaultKind)
 			}
 			lineStart = src[i-1] == '\n'
 			if m.defaultTr.op != trStay {
@@ -274,160 +280,146 @@ func scanVMRange(src string, startPos int, cm *compiledVM, startMode, initMode u
 			mode = applyReconsume(m.defaultTr, &stack, &sp)
 			m = &cm.modes[mode]
 			continue
+		}
 
-		case actIdentSimple:
+		var tr vmTrans
+		if act >= actGuardBase && act < actDirectBase {
+			g := &m.guards[act-actGuardBase]
+			if (g.lineStart && lineStart) || (i+1 < n && g.mask.has(src[i+1])) {
+				if end, rtr, ok := tryRuleChain(src, i, lineStart, m.chains[g.chainIdx], mode, stack[:sp], cm, e, &ps); ok {
+					if end > i {
+						i, lineStart = end, src[end-1] == '\n'
+					}
+					if rtr.op != trStay {
+						mode = applyTrans(mode, &stack, &sp, rtr)
+						m = &cm.modes[mode]
+					}
+					continue
+				}
+				if e.Stopped() {
+					break
+				}
+			}
+			if g.fallbackEm != sentinelIdent {
+				if g.fallbackEm != limn.Plain {
+					e.EmitVM(i, i+1, g.fallbackEm)
+				}
+				i, lineStart, tr = i+1, false, g.fallbackTr
+				goto applyTr
+			}
+			act = actIdent
+		}
+
+		if act == actIdent {
 			wRule := &cm.words[m.fastIdentIdx]
 			cont := &cm.masks[wRule.contMask]
 			end := i + 1
-			for end < n && hasBit(cont, src[end]) {
+			for end < n && cont.has(src[end]) {
 				end++
+			}
+			wsEnd := -1
+			if wRule.checkLen > 0 && canHitWordCheck(src, end, &wsEnd, wRule) {
+				if newEnd, rtr, ok := execWordEnd(src, i, end, wsEnd, true, wRule, cm, e, &ps); ok {
+					i, lineStart, tr = newEnd, false, rtr
+					goto applyTr
+				}
+				continue
 			}
 			w := src[i:end]
 			if wRule.tableIdx != noTable {
 				if k := cm.tables[wRule.tableIdx].lookup(w); k != limn.Plain {
-					e.Emit(i, end, k)
-					i = end
-					lineStart = false
-					if len(wRule.wordTrans) > 0 && hasBit(&wRule.wtFirstMask, wtTag(b, src[end-1], len(w), wRule.wordTransFold)) {
-						if wt, ok := lookupWordTrans(w, wRule.wordTrans, wRule.wordTransFold); ok {
-							mode = applyTrans(mode, &stack, &sp, wt.trans)
-							m = &cm.modes[mode]
-						}
-					}
-					continue
+					e.EmitVM(i, end, k)
+					i, lineStart, tr = end, false, resolveWordTrans(w, k, wRule)
+					goto applyTr
 				}
 			}
+			kind := limn.Plain
 			if wRule.flags&wfCallParen != 0 {
-				p := skipHSpace(src, end)
-				if p < n && src[p] == '(' {
-					e.Emit(i, end, limn.Func)
+				if wsEnd < 0 {
+					wsEnd = skipHSpace(src, end)
+				}
+				if wsEnd < n && src[wsEnd] == '(' {
+					kind = limn.Func
 				}
 			}
-			i = end
-			lineStart = false
-			continue
-
-		case actIdentGuard:
-			if i+1 < n && hasBit(&cm.masks[m.identGuardMask], src[i+1]) {
-				if end, tr, ok := tryRuleChain(src, i, lineStart, m.chains[m.guardChain[b]], mode, stack[:sp], cm, e, &ps); ok {
-					i = end
-					lineStart = end > 0 && src[end-1] == '\n'
-					if tr.op != trStay {
-						mode = applyTrans(mode, &stack, &sp, tr)
-						m = &cm.modes[mode]
-					}
-					continue
-				}
+			if kind == limn.Plain {
+				kind = wRule.fallbackKind
 			}
-			fallthrough
-
-		case actIdentFast:
-			end, tr, _ := execWord(src, i, &cm.words[m.fastIdentIdx], cm, e, &ps)
-			i = end
-			lineStart = false
-			if tr.op != trStay {
-				mode = applyTrans(mode, &stack, &sp, tr)
-				m = &cm.modes[mode]
+			if kind != limn.Plain {
+				e.EmitVM(i, end, kind)
 			}
-			continue
-
-		case actNumberFast:
-			end := scanNumber(src, i)
-			if m.numSuffixMask != noMask && end < n && hasBit(&cm.masks[m.numSuffixMask], src[end]) {
-				if patEnd, ok := runPat(src, end, n, m.numSuffixPat, cm, nil, nil, &ps, 0); ok {
-					end = patEnd
-				}
-			}
-			e.Emit(i, end, limn.Number)
-			i = end
-			lineStart = false
-			if m.numTrans.op != trStay {
-				mode = applyTrans(mode, &stack, &sp, m.numTrans)
-				m = &cm.modes[mode]
-			}
-			continue
-
-		case actQuotedFast0, actQuotedFast1:
-			fq := &cm.quoted[m.fastQuotedIdx[act-actQuotedFast0]]
-			i = scanFastQuoted(src, i, fq, e)
-			lineStart = false
-			if fq.trans.op != trStay {
-				mode = applyTrans(mode, &stack, &sp, fq.trans)
-				m = &cm.modes[mode]
-			}
-			continue
-
-		case actLitGuard:
-			lg := &m.litGuards[m.guardChain[b]]
-			if i+1 < n && hasBit(&cm.masks[lg.maskIdx], src[i+1]) {
-				if end, tr, ok := tryRuleChain(src, i, lineStart, m.chains[lg.chainIdx], mode, stack[:sp], cm, e, &ps); ok {
-					if end > i {
-						i = end
-						lineStart = src[end-1] == '\n'
-					}
-					if tr.op != trStay {
-						mode = applyTrans(mode, &stack, &sp, tr)
-						m = &cm.modes[mode]
-					}
-					continue
-				}
-			}
-			if lg.emit != limn.Plain {
-				e.Emit(i, i+1, lg.emit)
-			}
-			i++
-			lineStart = false
-			if lg.trans.op != trStay {
-				mode = applyTrans(mode, &stack, &sp, lg.trans)
-				m = &cm.modes[mode]
-			}
-			continue
+			i, lineStart, tr = end, false, wRule.trans
+			goto applyTr
 		}
 
-		if act < actDirectBase {
+		if act < actGuardBase {
 			if act >= actEmitTransBase {
 				sl := m.fastSingle[act-actEmitTransBase]
 				if sl.emit != limn.Plain {
-					e.Emit(i, i+1, sl.emit)
+					e.EmitVM(i, i+1, sl.emit)
 				}
-				i++
-				lineStart = false
-				if sl.trans.op != trStay {
-					mode = applyTrans(mode, &stack, &sp, sl.trans)
-					m = &cm.modes[mode]
-				}
-				continue
+				i, lineStart, tr = i+1, false, sl.trans
+				goto applyTr
 			}
 			start := i
-			i++
-			for i < n && m.action[src[i]] == act {
-				i++
+			for i++; i < n && m.action[src[i]] == act; i++ {
 			}
-			e.Emit(start, i, limn.TokenKind(act-actEmitSingleBase))
+			e.EmitVM(start, i, limn.TokenKind(act-actEmitSingleBase))
 			lineStart = false
 			continue
 		}
 
-		var (
-			end int
-			tr  vmTrans
-			ok  bool
-		)
-		if act < actChainBase {
-			end, tr, ok = execRule(src, i, lineStart, act-actDirectBase, mode, stack[:sp], cm, e, &ps)
-		} else {
-			end, tr, ok = tryRuleChain(src, i, lineStart, m.chains[act-actChainBase], mode, stack[:sp], cm, e, &ps)
-		}
-		if ok {
-			if end > i {
-				i = end
-				lineStart = src[end-1] == '\n'
+		{
+			var end int
+			var ok bool
+			if act < actChainBase {
+				rIdx := act - actDirectBase
+				ref := cm.ruleRefs[rIdx]
+				if ref.hdr&(hdrAtLineStart|hdrPrevMask) == 0 {
+					switch ref.op {
+					case opQuoted:
+						r := &cm.quoted[ref.sub]
+						if r.flags&(qfHasPrefix|qfTriple) == 0 && r.flags&qfEscMask != qEscDoubled {
+							if r.flags&qfEscMask == qEscNone {
+								end = scanRawQuoted(src, i+1, r.quoteByte, r.flags&qfMultiline != 0)
+								e.EmitVM(i, end, r.emit)
+							} else {
+								end = scanQuotedBackslash(src, i, i+1, r.quoteByte, r.flags&qfMultiline != 0, r.flags&qfEscMask == qEscBackslash, r.escFlags, r.emit, e)
+							}
+							i, lineStart, tr = end, false, r.trans
+							goto applyTr
+						}
+					case opNumber:
+						r := &cm.nums[ref.sub]
+						if r.flags&nfDotLeading == 0 {
+							end = scanNumber(src, i)
+							if r.suffixMask != noMask && end < n && cm.masks[r.suffixMask].has(src[end]) {
+								if ps == nil {
+									ps = getPatScratch()
+								}
+								if patEnd, patOK := runPat(src, end, n, r.suffixPat, cm, nil, nil, ps, 0); patOK {
+									end = patEnd
+								}
+							}
+							e.EmitVM(i, end, limn.Number)
+							i, lineStart, tr = end, false, r.trans
+							goto applyTr
+						}
+					}
+				}
+				end, tr, ok = execRule(src, i, lineStart, rIdx, mode, stack[:sp], cm, e, &ps)
+			} else {
+				end, tr, ok = tryRuleChain(src, i, lineStart, m.chains[act-actChainBase], mode, stack[:sp], cm, e, &ps)
 			}
-			if tr.op != trStay {
-				mode = applyTrans(mode, &stack, &sp, tr)
-				m = &cm.modes[mode]
+			if e.Stopped() {
+				break
 			}
-			continue
+			if ok {
+				if end > i {
+					i, lineStart = end, src[end-1] == '\n'
+				}
+				goto applyTr
+			}
 		}
 
 		if m.defaultTr.op == trPopReconsume || m.defaultTr.op == trSetReconsume {
@@ -435,32 +427,32 @@ func scanVMRange(src string, startPos int, cm *compiledVM, startMode, initMode u
 			m = &cm.modes[mode]
 			continue
 		}
-
 		if b == '\n' {
 			if m.defaultKind != limn.Plain {
-				e.Emit(i, i+1, m.defaultKind)
+				e.EmitVM(i, i+1, m.defaultKind)
 			}
-			i++
-			lineStart = true
-			if m.newlineTr.op != trStay {
-				mode = applyTrans(mode, &stack, &sp, m.newlineTr)
-				m = &cm.modes[mode]
+			i, lineStart, tr = i+1, true, m.newlineTr
+			goto applyTr
+		}
+		{
+			next := i + 1
+			if b >= 0x80 {
+				next = skipUTF8Char(src, i)
 			}
-			continue
+			if m.defaultKind != limn.Plain {
+				e.EmitVM(i, next, m.defaultKind)
+			}
+			i, lineStart, tr = next, false, m.defaultTr
 		}
 
-		next := i + 1
-		if b >= 0x80 {
-			next = skipUTF8Char(src, i)
-		}
-		if m.defaultKind != limn.Plain {
-			e.Emit(i, next, m.defaultKind)
-		}
-		i = next
-		lineStart = false
-		if m.defaultTr.op != trStay {
-			mode = applyTrans(mode, &stack, &sp, m.defaultTr)
+	applyTr:
+		if tr.op != trStay {
+			mode = applyTrans(mode, &stack, &sp, tr)
 			m = &cm.modes[mode]
 		}
+	}
+
+	if ps != nil {
+		patScratchPool.Put(ps)
 	}
 }

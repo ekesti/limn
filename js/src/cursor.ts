@@ -203,11 +203,24 @@ export function scanEscape(src: string, pos: number, flags = 0): number {
   return pos + 2;
 }
 
-/** Reports whether the next non-horizontal-whitespace char at pos is '('. */
-export function hasCallParen(src: string, pos: number): boolean {
+/** Finds the first index >= pos where src.charCodeAt(i) is a or b, or src.length if absent. */
+export function findByte2(src: string, pos: number, a: number, b: number): number {
   const n = src.length;
-  while (pos < n && (src.charCodeAt(pos) === 32 || src.charCodeAt(pos) === 9)) {
+  while (pos < n) {
+    const c = src.charCodeAt(pos);
+    if (c === a || c === b) return pos;
     pos++;
   }
-  return pos < n && src.charCodeAt(pos) === 40;
+  return n;
+}
+
+/** Finds the first index >= pos where src.charCodeAt(i) is a, b, or c3, or src.length if absent. */
+export function findByte3(src: string, pos: number, a: number, b: number, c3: number): number {
+  const n = src.length;
+  while (pos < n) {
+    const c = src.charCodeAt(pos);
+    if (c === a || c === b || c === c3) return pos;
+    pos++;
+  }
+  return n;
 }

@@ -19,9 +19,10 @@ struct WordSlot {
 pub(crate) struct WordTable {
     blob: Box<str>,
     slots: Box<[WordSlot]>,
-    len_mask: [u32; 256],
+    len_mask: [u32; 128],
     max_len: usize,
     fold_case: bool,
+    has_non_ascii: bool,
 }
 
 impl WordTable {
@@ -53,9 +54,10 @@ impl WordTable {
             return Self {
                 blob: Box::from(""),
                 slots: Box::default(),
-                len_mask: [0; 256],
+                len_mask: [0; 128],
                 max_len: 0,
                 fold_case,
+                has_non_ascii: false,
             };
         }
 
@@ -67,8 +69,9 @@ impl WordTable {
         let mut sb = String::new();
         let mut slots = vec![WordSlot::default(); size];
         let mask = (size - 1) as u32;
-        let mut len_mask = [0u32; 256];
+        let mut len_mask = [0u32; 128];
         let mut max_len = 0usize;
+        let mut has_non_ascii = false;
 
         for (word, kind) in &entries {
             let bytes = word.as_bytes();
@@ -82,10 +85,14 @@ impl WordTable {
                 max_len = n;
             }
             let c0 = bytes[0];
-            let bit = if n < 32 { 1u32 << n } else { 1u32 };
-            len_mask[c0 as usize] |= bit;
-            if fold_case && c0.is_ascii_lowercase() {
-                len_mask[c0.to_ascii_uppercase() as usize] |= bit;
+            if c0 < 128 {
+                let bit = if n < 32 { 1u32 << n } else { 1u32 };
+                len_mask[c0 as usize] |= bit;
+                if fold_case && c0.is_ascii_lowercase() {
+                    len_mask[c0.to_ascii_uppercase() as usize] |= bit;
+                }
+            } else {
+                has_non_ascii = true;
             }
 
             let tag = word_tag(bytes, false);
@@ -106,6 +113,7 @@ impl WordTable {
             len_mask,
             max_len,
             fold_case,
+            has_non_ascii,
         }
     }
 
@@ -114,10 +122,15 @@ impl WordTable {
     #[must_use]
     pub(crate) fn lookup_bytes(&self, bytes: &[u8]) -> TokenKind {
         let n = bytes.len();
-        if n == 0
-            || n > self.max_len
-            || (n < 32 && (self.len_mask[bytes[0] as usize] & (1u32 << n)) == 0)
-        {
+        if n == 0 || n > self.max_len {
+            return TokenKind::Plain;
+        }
+        let b0 = bytes[0];
+        if b0 < 128 {
+            if n < 32 && (self.len_mask[b0 as usize] & (1u32 << n)) == 0 {
+                return TokenKind::Plain;
+            }
+        } else if !self.has_non_ascii {
             return TokenKind::Plain;
         }
         self.lookup_slow(bytes)

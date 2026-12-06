@@ -6,35 +6,8 @@ import (
 	"github.com/ekesti/limn"
 )
 
-var quoteClass = [256]uint8{
-	'\n': 1 << 0,
-	'\\': 1 << 1,
-	'"':  1 << 2,
-	'\'': 1 << 3,
-	'`':  1 << 4,
-}
-
-func quoteStopMask(q byte, multiline bool) uint8 {
-	var m uint8 = 1 << 1
-	if !multiline {
-		m |= 1 << 0
-	}
-	switch q {
-	case '"':
-		return m | (1 << 2)
-	case '\'':
-		return m | (1 << 3)
-	case '`':
-		return m | (1 << 4)
-	default:
-		return 0
-	}
-}
-
 func execQuoted(src string, pos int, r *quotedRule, e *limn.Emitter) (int, vmTrans, bool) {
-	n := len(src)
-	flags := r.flags
-	q := r.quoteByte
+	n, flags, q := len(src), r.flags, r.quoteByte
 	bodyPos := pos + 1
 	if flags&qfHasPrefix != 0 {
 		if !matchPrefix(src, pos, r.prefix, flags&qfPrefixFold != 0) {
@@ -47,205 +20,186 @@ func execQuoted(src string, pos int, r *quotedRule, e *limn.Emitter) (int, vmTra
 		bodyPos = qPos + 1
 	}
 
-	escMode := flags & qfEscMask
-	multiline := flags&qfMultiline != 0
-
+	escMode, multiline := flags&qfEscMask, flags&qfMultiline != 0
 	if flags&qfTriple != 0 {
 		if bodyPos+1 >= n || src[bodyPos] != q || src[bodyPos+1] != q {
 			return 0, vmTrans{}, false
 		}
-		closeSeq := src[bodyPos-1 : bodyPos+2]
-		end := scanTripleQuoted(src, pos, bodyPos+2, closeSeq, escMode, r.escFlags, r.emit, e)
+		end := scanTripleQuoted(src, pos, bodyPos+2, src[bodyPos-1:bodyPos+2], escMode, r.escFlags, r.emit, e)
 		return end, r.trans, true
 	}
 
-	if escMode == qEscDoubled {
-		end := scanDoubledQuoted(src, pos, bodyPos, q, multiline, r.emit, e)
-		return end, r.trans, true
+	var end int
+	switch escMode {
+	case qEscDoubled:
+		end = scanDoubledQuoted(src, pos, bodyPos, q, multiline, r.emit, e)
+	case qEscNone:
+		end = scanRawQuoted(src, bodyPos, q, multiline)
+		e.EmitVM(pos, end, r.emit)
+	default:
+		end = scanQuotedBackslash(src, pos, bodyPos, q, multiline, escMode == qEscBackslash, r.escFlags, r.emit, e)
 	}
-
-	if escMode == qEscNone {
-		end := scanRawQuoted(src, bodyPos, q, multiline)
-		e.Emit(pos, end, r.emit)
-		return end, r.trans, true
-	}
-
-	end := scanFastBackslashQuoted(src, pos, bodyPos, q, multiline, escMode == qEscBackslash, r.escFlags, r.stopMask, r.emit, e)
 	return end, r.trans, true
 }
 
-func scanFastQuoted(src string, start int, fq *quotedRule, e *limn.Emitter) int {
-	escMode := fq.flags & qfEscMask
-	multiline := fq.flags&qfMultiline != 0
-	if escMode == qEscNone {
-		end := scanRawQuoted(src, start+1, fq.quoteByte, multiline)
-		e.Emit(start, end, fq.emit)
-		return end
+func emitEscapeSeg(src string, segStart, pos int, escFlags uint8, kind limn.TokenKind, e *limn.Emitter) int {
+	if pos > segStart {
+		e.EmitVM(segStart, pos, kind)
 	}
-	return scanFastBackslashQuoted(src, start, start+1, fq.quoteByte, multiline, escMode == qEscBackslash, fq.escFlags, fq.stopMask, fq.emit, e)
-}
-
-func scanFastBackslashQuoted(src string, start, bodyPos int, q byte, multiline, emitEsc bool, escFlags, stopMask uint8, kind limn.TokenKind, e *limn.Emitter) int {
-	n := len(src)
-	j := bodyPos
-	if stopMask != 0 {
-		for j < n && quoteClass[src[j]]&stopMask == 0 {
-			j++
-		}
-		if j < n && src[j] == '\\' {
-			return scanQuotedBackslash(src, start, j, q, multiline, emitEsc, escFlags, kind, e)
-		}
-		end := j
-		if j < n && src[j] == q {
-			end = j + 1
-		}
-		e.Emit(start, end, kind)
-		return end
-	}
-	return scanQuotedBackslash(src, start, bodyPos, q, multiline, emitEsc, escFlags, kind, e)
+	escEnd := scanEscape(src, pos, escFlags)
+	e.EmitVM(pos, escEnd, limn.Escape)
+	return escEnd
 }
 
 func scanDoubledQuoted(src string, start, bodyPos int, q byte, multiline bool, kind limn.TokenKind, e *limn.Emitter) int {
-	n := len(src)
-	segStart := start
-	i := bodyPos
+	n, segStart, i := len(src), start, bodyPos
 	for i < n {
-		c := src[i]
-		if c == q {
+		if multiline {
+			idx := strings.IndexByte(src[i:], q)
+			if idx < 0 {
+				break
+			}
+			i += idx
+		} else {
+			i += findByte2(src[i:], q, '\n')
+			if i >= n {
+				break
+			}
+		}
+		if src[i] == q {
 			if i+1 < n && src[i+1] == q {
 				if i > segStart {
-					e.Emit(segStart, i, kind)
+					e.EmitVM(segStart, i, kind)
 				}
-				e.Emit(i, i+2, limn.Escape)
+				e.EmitVM(i, i+2, limn.Escape)
 				i += 2
 				segStart = i
 				continue
 			}
-			e.Emit(segStart, i+1, kind)
+			e.EmitVM(segStart, i+1, kind)
 			return i + 1
 		}
-		if c == '\n' && !multiline {
-			if i > segStart {
-				e.Emit(segStart, i, kind)
-			}
-			return i
+		if i > segStart {
+			e.EmitVM(segStart, i, kind)
 		}
-		i++
+		return i
 	}
 	if n > segStart {
-		e.Emit(segStart, n, kind)
+		e.EmitVM(segStart, n, kind)
 	}
 	return n
 }
 
 func scanRawQuoted(src string, bodyPos int, q byte, multiline bool) int {
 	n := len(src)
-	if idx := strings.IndexByte(src[bodyPos:], q); idx >= 0 {
-		if multiline {
+	if multiline {
+		if idx := strings.IndexByte(src[bodyPos:], q); idx >= 0 {
 			return bodyPos + idx + 1
 		}
-		if nl := strings.IndexByte(src[bodyPos:bodyPos+idx], '\n'); nl >= 0 {
-			return bodyPos + nl
-		}
-		return bodyPos + idx + 1
+		return n
 	}
-	if !multiline {
-		if nl := strings.IndexByte(src[bodyPos:], '\n'); nl >= 0 {
-			return bodyPos + nl
-		}
+	if j := bodyPos + findByte2(src[bodyPos:], q, '\n'); j < n && src[j] == q {
+		return j + 1
+	} else {
+		return j
 	}
-	return n
 }
 
-func scanQuotedBackslash(src string, start, scanStart int, q byte, multiline, emitEsc bool, escFlags uint8, kind limn.TokenKind, e *limn.Emitter) int {
-	n := len(src)
-	segStart := start
-	j := scanStart
-	for j < n {
-		c := src[j]
-		if c == q {
-			e.Emit(segStart, j+1, kind)
-			return j + 1
+func scanQuotedBackslash(src string, start, bodyPos int, q byte, multiline, emitEsc bool, escFlags uint8, kind limn.TokenKind, e *limn.Emitter) int {
+	n, segStart, j := len(src), start, bodyPos
+	// Fast scalar prefix avoids SWAR setup overhead on short strings (e.g. JSON keys).
+	if !multiline {
+		end := min(j+8, n)
+		for j < end {
+			if c := src[j]; c == q {
+				e.EmitVM(segStart, j+1, kind)
+				return j + 1
+			} else if c == '\\' || c == '\n' {
+				break
+			}
+			j++
 		}
-		if c == '\n' && !multiline {
+	}
+	for j < n {
+		if multiline {
+			j += findByte2(src[j:], q, '\\')
+		} else {
+			j += findByte3(src[j:], q, '\\', '\n')
+		}
+		if j >= n {
+			break
+		}
+		switch src[j] {
+		case q:
+			e.EmitVM(segStart, j+1, kind)
+			return j + 1
+		case '\\':
+			if j+1 >= n {
+				j++
+			} else if emitEsc {
+				j = emitEscapeSeg(src, segStart, j, escFlags, kind, e)
+				segStart = j
+			} else if !multiline && src[j+1] == '\n' {
+				j++
+			} else {
+				j += 2
+			}
+		default:
 			if j > segStart {
-				e.Emit(segStart, j, kind)
+				e.EmitVM(segStart, j, kind)
 			}
 			return j
 		}
-		if c == '\\' && j+1 < n {
-			if emitEsc {
-				if j > segStart {
-					e.Emit(segStart, j, kind)
-				}
-				escEnd := scanEscape(src, j, escFlags)
-				e.Emit(j, escEnd, limn.Escape)
-				j = escEnd
-				segStart = j
-				continue
-			}
-			if !multiline && src[j+1] == '\n' {
-				j++
-				continue
-			}
-			j += 2
-			continue
-		}
-		j++
 	}
 	if n > segStart {
-		e.Emit(segStart, n, kind)
+		e.EmitVM(segStart, n, kind)
 	}
 	return n
 }
 
 func scanTripleQuoted(src string, start, bodyPos int, closeDelim string, escMode, escFlags uint8, kind limn.TokenKind, e *limn.Emitter) int {
-	n := len(src)
-	c0 := closeDelim[0]
-	clen := len(closeDelim)
+	n, c0 := len(src), closeDelim[0]
 	if escMode == qEscNone {
 		end := n
 		if idx := strings.Index(src[bodyPos:], closeDelim); idx >= 0 {
-			end = bodyPos + idx + clen
+			end = bodyPos + idx + 3
 			for extra := 0; extra < 2 && end < n && src[end] == c0; extra++ {
 				end++
 			}
 		}
-		e.Emit(start, end, kind)
+		e.EmitVM(start, end, kind)
 		return end
 	}
 
-	escapes := escMode == qEscBackslash
-	segStart := start
-	i := bodyPos
+	escapes, segStart, i := escMode == qEscBackslash, start, bodyPos
 	for i < n {
-		c := src[i]
-		if c == c0 && strings.HasPrefix(src[i:], closeDelim) {
-			end := i + clen
-			for extra := 0; extra < 2 && end < n && src[end] == c0; extra++ {
-				end++
-			}
-			e.Emit(segStart, end, kind)
-			return end
+		i += findByte2(src[i:], c0, '\\')
+		if i >= n {
+			break
 		}
-		if c == '\\' && i+1 < n {
-			if escapes {
-				if i > segStart {
-					e.Emit(segStart, i, kind)
+		if src[i] == c0 {
+			if i+2 < n && src[i+1] == c0 && src[i+2] == c0 {
+				end := i + 3
+				for extra := 0; extra < 2 && end < n && src[end] == c0; extra++ {
+					end++
 				}
-				escEnd := scanEscape(src, i, escFlags)
-				e.Emit(i, escEnd, limn.Escape)
-				i = escEnd
-				segStart = i
-				continue
+				e.EmitVM(segStart, end, kind)
+				return end
 			}
-			i += 2
-			continue
+			i++
+		} else if i+1 < n {
+			if escapes {
+				i = emitEscapeSeg(src, segStart, i, escFlags, kind, e)
+				segStart = i
+			} else {
+				i += 2
+			}
+		} else {
+			i++
 		}
-		i++
 	}
 	if n > segStart {
-		e.Emit(segStart, n, kind)
+		e.EmitVM(segStart, n, kind)
 	}
 	return n
 }

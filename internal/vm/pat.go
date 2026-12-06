@@ -2,33 +2,33 @@ package vm
 
 import (
 	"strings"
+	"sync"
 
 	"github.com/ekesti/limn"
 )
 
-const actFlagEmbed uint8 = 1 << 0
+const actKindEmbed limn.TokenKind = 0x80
 
 type patAction struct {
-	a     uint32
-	b     uint32
-	kind  limn.TokenKind
-	mode  uint8
-	arg1  uint8
-	arg2  uint8
-	flags uint8
+	a, b             uint32
+	kind             limn.TokenKind
+	mode, arg1, arg2 uint8
 }
 
 type patBT struct {
-	cur    uint32
-	limit  uint32
-	failPC uint16
-	nActs  uint8
+	cur, limit uint32
+	failPC     uint16
+	nActs      uint8
 }
 
 type patScratch struct {
 	bt   [32]patBT
 	acts [16]patAction
 }
+
+var patScratchPool = sync.Pool{New: func() any { return new(patScratch) }}
+
+func getPatScratch() *patScratch { return patScratchPool.Get().(*patScratch) }
 
 func findNL(src string, start, limit int) int {
 	if nl := strings.IndexByte(src[start:limit], '\n'); nl >= 0 {
@@ -48,34 +48,19 @@ func findUntil(src string, cur, limit int, closeStr string, fold bool, afterMask
 		}
 		return -1
 	}
-	end := limit - clen
-	c0 := closeStr[0]
+	end, c0 := limit-clen, closeStr[0]
 	foldFirst := fold && ((c0 >= 'A' && c0 <= 'Z') || (c0 >= 'a' && c0 <= 'z'))
-	if !foldFirst {
-		for i := cur; i <= end; {
+	for i := cur; i <= end; i++ {
+		if !foldFirst {
 			idx := strings.IndexByte(src[i:end+1], c0)
 			if idx < 0 {
 				return -1
 			}
 			i += idx
-			if matchPrefix(src, i, closeStr, fold) {
-				if afterMask == nil || i+clen >= limit || hasBit(afterMask, src[i+clen]) {
-					return i
-				}
-			}
-			i++
-		}
-		return -1
-	}
-	c0lo := c0 | 0x20
-	for i := cur; i <= end; i++ {
-		if (src[i] | 0x20) != c0lo {
+		} else if (src[i] | 0x20) != (c0 | 0x20) {
 			continue
 		}
-		if !matchPrefix(src, i, closeStr, true) {
-			continue
-		}
-		if afterMask == nil || i+clen >= limit || hasBit(afterMask, src[i+clen]) {
+		if matchPrefix(src, i, closeStr, fold) && (afterMask == nil || i+clen >= limit || afterMask.has(src[i+clen])) {
 			return i
 		}
 	}
@@ -95,65 +80,74 @@ type patOuter struct {
 	trans vmTrans
 }
 
-type pendingClose struct {
-	tag          uint8
-	bodyEnd      int
-	closeEnd     int
-	strIdx       uint8
-	flags        uint8
-	afterMaskIdx uint8
-	ch           byte
-	minLen       uint8
-	maxLead      uint8
-	delimStart   int
-	delimEnd     int
-}
-
-func matchPendingClose(pc pendingClose, actIdx int, acts []patAction, b, cur int, src string) (closeCond, bool) {
-	switch pc.tag {
-	case closeKindUntil:
-		if pc.flags&4 == 0 && b == pc.bodyEnd && actIdx+1 == len(acts) && cur == pc.bodyEnd {
-			return closeCond{tag: closeKindUntil, strIdx: pc.strIdx, flags: pc.flags, afterMaskIdx: pc.afterMaskIdx}, true
+func flushPatActs(src string, acts []patAction, marks *[16]uint32, lastClose closeCond, outer *patOuter, cm *compiledVM, e *limn.Emitter) {
+	for i := 1; i < len(acts); i++ {
+		act := acts[i]
+		j := i - 1
+		for j >= 0 && acts[j].a > act.a {
+			acts[j+1] = acts[j]
+			j--
 		}
-	case closeKindFence:
-		if b != pc.bodyEnd || actIdx+2 != len(acts) {
-			return closeCond{}, false
-		}
-		next := acts[actIdx+1]
-		if next.flags&actFlagEmbed != 0 || int(next.a) != pc.bodyEnd || int(next.b) != pc.closeEnd {
-			return closeCond{}, false
-		}
-		if cur == pc.closeEnd || (cur == pc.closeEnd+1 && pc.closeEnd < len(src) && src[pc.closeEnd] == '\n') {
-			return closeCond{tag: closeKindFence, ch: pc.ch, minLen: pc.minLen, maxLead: pc.maxLead, closeKind: next.kind}, true
-		}
-	case closeKindLineDelim:
-		if b != pc.bodyEnd || actIdx+2 != len(acts) || cur != pc.closeEnd {
-			return closeCond{}, false
-		}
-		next := acts[actIdx+1]
-		if next.flags&actFlagEmbed != 0 || int(next.a) != pc.bodyEnd || int(next.b) != pc.closeEnd {
-			return closeCond{}, false
-		}
-		dLen := pc.delimEnd - pc.delimStart
-		if dLen <= 0 || dLen > 64 {
-			return closeCond{}, false
-		}
-		return closeCond{tag: closeKindLineDelim, flags: pc.flags, closeKind: next.kind, delim: src[pc.delimStart:pc.delimEnd]}, true
+		acts[j+1] = act
 	}
-	return closeCond{}, false
+	for i := range acts {
+		if e.Stopped() {
+			break
+		}
+		act := &acts[i]
+		a, b := int(act.a), int(act.b)
+		if b <= a {
+			continue
+		}
+		if act.kind != actKindEmbed {
+			if act.kind != limn.Plain {
+				e.EmitVM(a, b, act.kind)
+			}
+			continue
+		}
+		trackOK := act.mode&4 != 0 && outer != nil && lastClose.tag != 0
+		var target embedTarget
+		switch act.mode & 3 {
+		case 0:
+			target = embedTarget{tag: targetKindDirect, idx: act.arg1, fallback: limn.TokenKind(act.arg2)}
+		case 1, 2:
+			lang := cm.strings[act.arg1]
+			if act.mode&3 == 2 {
+				lang = src[marks[act.arg1]:marks[act.arg2]]
+			}
+			target = embedTarget{tag: targetKindLookup, fallback: limn.Plain, lang: lang}
+			if trackOK && (lang == "" || len(lang) > 255 || e.Lookup(lang) == nil) {
+				trackOK = false
+			}
+		case 3:
+			target = embedTarget{tag: targetKindSelfMode, idx: act.arg1, fallback: limn.TokenKind(act.arg2)}
+		}
+		var fr string
+		if trackOK {
+			cc := lastClose
+			if cc.tag == closeKindLineDelim {
+				if len(cc.delim) == 0 || len(cc.delim) > 255 {
+					trackOK = false
+				} else {
+					cc.closeKind = limn.TokenKind(act.mode >> 3)
+				}
+			}
+			if trackOK {
+				afterMode, afterStack := applyTransSlice(outer.mode, outer.stack, outer.trans)
+				fr = encodeEmbedFrame(embedFrame{outerMode: afterMode, outerStack: afterStack, close: cc, target: target})
+			}
+		}
+		dispatchEmbed(src, a, b, target, cm, e, false, fr)
+	}
 }
 
 func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e *limn.Emitter, outer *patOuter, ps *patScratch, btBase int) (int, bool) {
 	code := cm.patCode
-	pc := int(startOff)
-	cur := startPos
-	var marks [16]int
-	nActs := 0
-	bt := &ps.bt
-	acts := &ps.acts
-	sp := btBase
+	pc, cur, nActs, sp := int(startOff), startPos, 0, btBase
+	var marks [16]uint32
+	bt, acts := &ps.bt, &ps.acts
 	hasCP := outer != nil
-	var pending pendingClose
+	var lastClose closeCond
 
 	for {
 		op := code[pc]
@@ -161,89 +155,25 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 		switch op {
 		case patOpRet:
 			if e != nil && nActs > 0 {
-				for i := 1; i < nActs; i++ {
-					if acts[i-1].a <= acts[i].a {
-						continue
-					}
-					act := acts[i]
-					j := i - 1
-					for j >= 0 && acts[j].a > act.a {
-						acts[j+1] = acts[j]
-						j--
-					}
-					acts[j+1] = act
-				}
-				for i := 0; i < nActs; i++ {
-					if e.Stopped() {
-						break
-					}
-					act := &acts[i]
-					a, b := int(act.a), int(act.b)
-					if b <= a {
-						continue
-					}
-					if act.flags&actFlagEmbed != 0 {
-						var trackedCC closeCond
-						var tracked bool
-						var afterMode uint8
-						var afterStack []byte
-						if outer != nil {
-							if cc, ok := matchPendingClose(pending, i, acts[:nActs], b, cur, src); ok {
-								trackedCC = cc
-								tracked = true
-								afterMode, afterStack = applyTransSlice(outer.mode, outer.stack, outer.trans)
-							}
-						}
-						var fr string
-						switch act.mode {
-						case 0:
-							fb := limn.TokenKind(act.arg2)
-							if tracked {
-								fr = encodeEmbedFrame(embedFrame{outerMode: afterMode, outerStack: afterStack, close: trackedCC, target: embedTarget{tag: targetKindDirect, idx: act.arg1, fallback: fb}})
-							}
-							e.EmbedTracked(src, a, b, cm.embeds[act.arg1](), nil, fb, false, fr)
-						case 1, 2:
-							var lang string
-							if act.mode == 1 {
-								lang = cm.strings[act.arg1]
-							} else {
-								lang = src[marks[act.arg1]:marks[act.arg2]]
-							}
-							if lang == "" {
-								e.Emit(a, b, limn.Plain)
-								continue
-							}
-							g := e.Lookup(lang)
-							if tracked && g != nil && len(lang) <= 255 {
-								fr = encodeEmbedFrame(embedFrame{outerMode: afterMode, outerStack: afterStack, close: trackedCC, target: embedTarget{tag: targetKindLookup, fallback: limn.Plain, lang: lang}})
-							}
-							e.EmbedTracked(src, a, b, g, nil, limn.Plain, false, fr)
-						case 3:
-							targetMode := act.arg1
-							fb := limn.TokenKind(act.arg2)
-							if tracked {
-								fr = encodeEmbedFrame(embedFrame{outerMode: afterMode, outerStack: afterStack, close: trackedCC, target: embedTarget{tag: targetKindSelfMode, idx: targetMode, fallback: fb}})
-							}
-							e.EmbedTracked(src, a, b, nil, func(sub string, child *limn.Emitter) {
-								scanVMMode(sub, cm, targetMode, child)
-							}, fb, false, fr)
-						}
-					} else if act.kind != limn.Plain {
-						e.Emit(a, b, act.kind)
-					}
-				}
+				flushPatActs(src, acts[:nActs], &marks, lastClose, outer, cm, e)
 			}
 			return cur, true
+
+		case patOpByte:
+			b := code[pc]
+			pc++
+			if cur >= limit || src[cur] != b {
+				goto doFail
+			}
+			cur++
 
 		case patOpLit:
 			s := cm.strings[code[pc]]
 			pc++
-			slen := len(s)
-			if limit-cur < slen || (slen == 1 && src[cur] != s[0]) || (slen > 1 && src[cur:cur+slen] != s) {
+			if limit-cur < len(s) || src[cur:cur+len(s)] != s {
 				goto doFail
 			}
-			cur += slen
-			continue
+			cur += len(s)
 
 		case patOpLitFold:
 			s := cm.strings[code[pc]]
@@ -252,12 +182,11 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 				goto doFail
 			}
 			cur += len(s)
-			continue
 
 		case patOpClass:
-			mIdx := code[pc]
+			m := &cm.masks[code[pc]]
 			pc++
-			if cur >= limit || !hasBit(&cm.masks[mIdx], src[cur]) {
+			if cur >= limit || !m.has(src[cur]) {
 				goto doFail
 			}
 			if src[cur] >= 0x80 {
@@ -265,58 +194,46 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			} else {
 				cur++
 			}
-			continue
 
-		case patOpSpan:
+		case patOpSpan0, patOpSpan1:
 			m := &cm.masks[code[pc]]
-			minLen := int(code[pc+1])
-			maxLen := int(code[pc+2])
-			pc += 3
-			if maxLen == 0 && minLen <= 1 {
-				start := cur
-				s := src[cur:limit]
-				k := 0
-				for k < len(s) && hasBit(m, s[k]) {
-					k++
-				}
-				cur += k
-				if cur-start < minLen {
+			pc++
+			if op == patOpSpan1 {
+				if cur >= limit || !m.has(src[cur]) {
 					goto doFail
 				}
-			} else {
-				count := 0
-				for cur < limit && (maxLen == 0 || count < maxLen) {
-					b := src[cur]
-					if !hasBit(m, b) {
-						break
-					}
-					if b >= 0x80 {
-						cur = min(skipUTF8Char(src, cur), limit)
-					} else {
-						cur++
-					}
-					count++
-				}
-				if count < minLen {
-					goto doFail
-				}
+				cur++
 			}
-			continue
+			for cur < limit && m.has(src[cur]) {
+				cur++
+			}
+
+		case patOpSpanRange:
+			m, minLen, maxLen := &cm.masks[code[pc]], int(code[pc+1]), int(code[pc+2])
+			pc += 3
+			count := 0
+			for cur < limit && (maxLen == 0 || count < maxLen) && m.has(src[cur]) {
+				if src[cur] >= 0x80 {
+					cur = min(skipUTF8Char(src, cur), limit)
+				} else {
+					cur++
+				}
+				count++
+			}
+			if count < minLen {
+				goto doFail
+			}
 
 		case patOpAnyUtf8:
 			if cur >= limit {
 				goto doFail
 			}
-			cur = skipUTF8Char(src, cur)
-			if cur > limit {
-				cur = limit
-			}
-			continue
+			cur = min(skipUTF8Char(src, cur), limit)
 
 		case patOpAssert:
 			kind := code[pc]
 			pc++
-			ok := false
+			var ok bool
 			switch kind {
 			case 0:
 				ok = cur >= limit
@@ -330,98 +247,113 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			if !ok {
 				goto doFail
 			}
-			continue
 
-		case patOpChoice:
-			failOff := uint16(code[pc]) | (uint16(code[pc+1]) << 8)
-			pc += 2
-			if code[pc] == patOpLit {
+		case patOpChoice8, patOpChoice16:
+			var rel int
+			if op == patOpChoice8 {
+				rel = int(int8(code[pc]))
+				pc++
+			} else {
+				rel = int(int16(u16le(code, pc)))
+				pc += 2
+			}
+			failPC := pc + rel
+			if code[pc] == patOpByte {
+				if cur >= limit || src[cur] != code[pc+1] {
+					pc = failPC
+					continue
+				}
+			} else if code[pc] == patOpLit {
 				s := cm.strings[code[pc+1]]
 				if limit-cur < len(s) || (len(s) > 0 && src[cur] != s[0]) {
-					pc = int(failOff)
+					pc = failPC
 					continue
 				}
 			}
 			if sp < len(bt) {
-				bt[sp] = patBT{
-					cur:    uint32(cur),
-					limit:  uint32(limit),
-					failPC: failOff,
-					nActs:  uint8(nActs),
-				}
+				bt[sp] = patBT{uint32(cur), uint32(limit), uint16(failPC), uint8(nActs)}
 				sp++
 			}
-			continue
 
-		case patOpCommit:
-			jumpOff := int(uint16(code[pc]) | (uint16(code[pc+1]) << 8))
+		case patOpCommit8, patOpCommit16:
+			var rel int
+			if op == patOpCommit8 {
+				rel = int(int8(code[pc]))
+				pc++
+			} else {
+				rel = int(int16(u16le(code, pc)))
+				pc += 2
+			}
 			if sp > btBase {
 				sp--
 			}
-			pc = jumpOff
-			continue
-
-		case patOpJump:
-			pc = int(uint16(code[pc]) | (uint16(code[pc+1]) << 8))
-			continue
+			pc += rel
 
 		case patOpLook:
-			neg := code[pc] != 0
-			subOff := uint16(code[pc+1]) | (uint16(code[pc+2]) << 8)
-			pc += 3
+			hdr := code[pc]
+			pc++
+			subLen := int(code[pc])
+			if hdr&2 != 0 {
+				subLen = int(u16le(code, pc))
+				pc += 2
+			} else {
+				pc++
+			}
+			subOff := uint16(pc)
+			pc += subLen
 			var matched bool
-			subOp := code[subOff]
-			if subOp == patOpClass && code[subOff+2] == patOpRet {
-				if cur < limit {
-					matched = hasBit(&cm.masks[code[subOff+1]], src[cur])
+			if subLen == 3 && code[subOff+2] == patOpRet {
+				switch code[subOff] {
+				case patOpByte:
+					matched = cur < limit && src[cur] == code[subOff+1]
+				case patOpClass:
+					matched = cur < limit && cm.masks[code[subOff+1]].has(src[cur])
+				case patOpLit:
+					s := cm.strings[code[subOff+1]]
+					matched = limit-cur >= len(s) && src[cur:cur+len(s)] == s
+				default:
+					_, matched = runPat(src, cur, limit, subOff, cm, nil, nil, ps, sp)
 				}
-			} else if subOp == patOpLit && code[subOff+2] == patOpRet {
-				s := cm.strings[code[subOff+1]]
-				slen := len(s)
-				matched = limit-cur >= slen && ((slen == 1 && src[cur] == s[0]) || (slen > 1 && src[cur:cur+slen] == s))
 			} else {
 				_, matched = runPat(src, cur, limit, subOff, cm, nil, nil, ps, sp)
 			}
-			if matched == neg {
+			if matched == (hdr&1 != 0) {
 				goto doFail
 			}
-			continue
 
 		case patOpMark:
-			marks[code[pc]] = cur
+			marks[code[pc]] = uint32(cur)
 			pc++
-			continue
 
-		case patOpEmit:
-			a := marks[code[pc]]
-			b := marks[code[pc+1]]
-			kind := limn.TokenKind(code[pc+2])
-			flags := code[pc+3]
-			pc += 4
-			if flags&1 != 0 {
+		case patOpEmitCur, patOpEmitSpan:
+			a := int(marks[code[pc]])
+			b := cur
+			var kf uint8
+			if op == patOpEmitCur {
+				kf = code[pc+1]
+				pc += 2
+			} else {
+				b, kf = int(marks[code[pc+1]]), code[pc+2]
+				pc += 3
+			}
+			if kf&0x80 != 0 {
 				b = trimRightHSpace(src, a, b)
 				if b <= a {
 					goto doFail
 				}
 			}
 			if e != nil && nActs < len(acts) {
-				acts[nActs] = patAction{a: uint32(a), b: uint32(b), kind: kind}
+				acts[nActs] = patAction{a: uint32(a), b: uint32(b), kind: limn.TokenKind(kf & 0x7f)}
 				nActs++
 			}
-			continue
 
 		case patOpEmitTable:
-			a := marks[code[pc]]
-			b := marks[code[pc+1]]
-			la := marks[code[pc+2]]
-			lb := marks[code[pc+3]]
-			tIdx := code[pc+4]
-			fb := limn.TokenKind(code[pc+5])
-			flags := code[pc+6]
+			a, b := int(marks[code[pc]]), int(marks[code[pc+1]])
+			la, lb := int(marks[code[pc+2]]), int(marks[code[pc+3]])
+			tIdx, fb, flags := code[pc+4], limn.TokenKind(code[pc+5]), code[pc+6]
 			pc += 7
 			if flags&1 != 0 {
-				b = trimRightHSpace(src, a, b)
-				lb = trimRightHSpace(src, la, lb)
+				b, lb = trimRightHSpace(src, a, b), trimRightHSpace(src, la, lb)
 				if b <= a {
 					goto doFail
 				}
@@ -437,81 +369,23 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 				acts[nActs] = patAction{a: uint32(a), b: uint32(b), kind: k}
 				nActs++
 			}
-			continue
 
 		case patOpEmbed:
-			a := marks[code[pc]]
-			b := marks[code[pc+1]]
-			mode := code[pc+2]
-			arg1 := code[pc+3]
-			arg2 := code[pc+4]
-			pc += 5
 			if e != nil && nActs < len(acts) {
-				acts[nActs] = patAction{a: uint32(a), b: uint32(b), mode: mode, arg1: arg1, arg2: arg2, flags: actFlagEmbed}
+				acts[nActs] = patAction{marks[code[pc]], marks[code[pc+1]], actKindEmbed, code[pc+2], code[pc+3], code[pc+4]}
 				nActs++
 			}
-			continue
+			pc += 5
 
 		case patOpBalanced:
-			openB := code[pc]
-			closeB := code[pc+1]
-			flags := code[pc+2]
-			pc += 3
-			requireClose := flags&1 != 0
-			hasStop := flags&2 != 0
-			hasSkip := flags&4 != 0
-			var stopMask bitMask
-			if hasStop {
-				stopMask = cm.masks[code[pc]]
-				pc++
-			}
-			var skipGuard bitMask
-			var skipOff uint16
-			if hasSkip {
-				skipGuard = cm.masks[code[pc]]
-				skipOff = uint16(code[pc+1]) | (uint16(code[pc+2]) << 8)
-				pc += 3
-			}
-			innerSlot := code[pc]
-			outerSlot := code[pc+1]
-			pc += 2
-			depth := 1
-			hitStop := false
-			for cur < limit && depth > 0 {
-				ch := src[cur]
-				if hasSkip && hasBit(&skipGuard, ch) {
-					if next, ok := runPat(src, cur, limit, skipOff, cm, nil, nil, ps, sp); ok && next > cur {
-						cur = next
-						continue
-					}
-				}
-				if hasStop && hasBit(&stopMask, ch) {
-					hitStop = true
-					break
-				}
-				switch ch {
-				case openB:
-					depth++
-				case closeB:
-					depth--
-				}
-				cur++
-			}
-			if depth == 0 {
-				marks[innerSlot] = cur - 1
-				marks[outerSlot] = cur
-			} else if requireClose || hitStop {
+			var ok bool
+			cur, pc, ok = runPatBalanced(src, cur, limit, code, pc, &marks, cm, ps, sp)
+			if !ok {
 				goto doFail
-			} else {
-				marks[innerSlot] = cur
-				marks[outerSlot] = cur
 			}
-			continue
 
 		case patOpUntil:
-			strIdx := code[pc]
-			closeStr := cm.strings[strIdx]
-			flags := code[pc+1]
+			strIdx, flags := code[pc], code[pc+1]
 			pc += 2
 			afterMaskIdx := noMask
 			var afterMask *bitMask
@@ -522,123 +396,60 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			}
 			endSlot := code[pc]
 			pc++
-			idx := findUntil(src, cur, limit, closeStr, flags&1 != 0, afterMask)
+			closeStr := cm.strings[strIdx]
 			endPos := limit
-			if idx >= 0 {
+			if idx := findUntil(src, cur, limit, closeStr, flags&1 != 0, afterMask); idx >= 0 {
 				if flags&4 != 0 {
 					idx += len(closeStr)
 				}
 				endPos = idx
 			}
-			marks[endSlot] = endPos
+			marks[endSlot] = uint32(endPos)
 			cur = endPos
 			if hasCP && flags&4 == 0 {
-				pending = pendingClose{
-					tag:          closeKindUntil,
-					bodyEnd:      endPos,
-					strIdx:       strIdx,
-					flags:        flags,
-					afterMaskIdx: afterMaskIdx,
-				}
+				lastClose = closeCond{tag: closeKindUntil, strIdx: strIdx, flags: flags, afterMaskIdx: afterMaskIdx}
 			}
-			continue
-
-		case patOpScanFenceClose:
-			capStart, capEnd := marks[code[pc]], marks[code[pc+1]]
-			maxLead := code[pc+2]
-			bodyEnd, closeEnd := scanFenceClose(src, cur, limit, src[capStart], capEnd-capStart, int(maxLead))
-			marks[code[pc+3]] = bodyEnd
-			marks[code[pc+4]] = closeEnd
-			cur = closeEnd
-			if hasCP && capEnd > capStart {
-				minLen := capEnd - capStart
-				if minLen > 255 {
-					minLen = 255
-				}
-				pending = pendingClose{
-					tag:      closeKindFence,
-					bodyEnd:  bodyEnd,
-					closeEnd: closeEnd,
-					ch:       src[capStart],
-					minLen:   uint8(minLen),
-					maxLead:  maxLead,
-				}
-			}
-			pc += 5
-			continue
 
 		case patOpScanDelimClose:
-			capStart := marks[code[pc]]
-			capEnd := marks[code[pc+1]]
-			preIdx := code[pc+2]
-			postB := code[pc+3]
-			flags := code[pc+4]
-			bodyEnd, closeEnd := scanDelimClose(src, cur, limit, capStart, capEnd, preIdx, postB, flags, cm)
-			marks[code[pc+5]] = bodyEnd
-			marks[code[pc+6]] = closeEnd
-			cur = closeEnd
+			be, ce := scanDelimClose(src, cur, limit, int(marks[code[pc]]), int(marks[code[pc+1]]), code[pc+2], code[pc+3], code[pc+4], cm)
+			marks[code[pc+5]], marks[code[pc+6]], cur = uint32(be), uint32(ce), ce
 			pc += 7
-			continue
 
 		case patOpScanLineClose:
-			delimStart, delimEnd := marks[code[pc]], marks[code[pc+1]]
-			flags := code[pc+2]
-			bodyEnd, closeEnd := scanLineClose(src, cur, limit, src[delimStart:delimEnd], flags)
-			marks[code[pc+3]] = bodyEnd
-			marks[code[pc+4]] = closeEnd
-			cur = closeEnd
+			delim := src[marks[code[pc]]:marks[code[pc+1]]]
+			flags, maxLead := code[pc+2], code[pc+3]
+			be, ce := scanLineClose(src, cur, limit, delim, flags, maxLead)
+			marks[code[pc+4]], marks[code[pc+5]], cur = uint32(be), uint32(ce), ce
 			if hasCP {
-				pending = pendingClose{
-					tag:        closeKindLineDelim,
-					bodyEnd:    bodyEnd,
-					closeEnd:   closeEnd,
-					delimStart: delimStart,
-					delimEnd:   delimEnd,
-					flags:      flags,
-				}
+				lastClose = closeCond{tag: closeKindLineDelim, flags: flags, maxLead: maxLead, delim: delim}
 			}
-			pc += 5
-			continue
+			pc += 6
 
 		case patOpScanIndentBlock:
 			idA, idB := code[pc+1], code[pc+2]
 			idStart, idEnd := -1, -1
 			if idA != 0xff && idB != 0xff {
-				idStart, idEnd = marks[idA], marks[idB]
+				idStart, idEnd = int(marks[idA]), int(marks[idB])
 			}
-			bodyStart, bodyEnd := scanIndentBlock(src, cur, limit, marks[code[pc]], idStart, idEnd, code[pc+3])
-			marks[code[pc+4]] = bodyStart
-			marks[code[pc+5]] = bodyEnd
-			cur = bodyEnd
+			bs, be := scanIndentBlock(src, cur, limit, int(marks[code[pc]]), idStart, idEnd, code[pc+3])
+			marks[code[pc+4]], marks[code[pc+5]], cur = uint32(bs), uint32(be), be
 			pc += 6
-			continue
 
 		case patOpSetLimit:
-			maxCp := int(uint16(code[pc]) | (uint16(code[pc+1]) << 8))
-			pc += 2
-			if limit-cur > maxCp {
-				p := cur
-				for rem := maxCp; p < limit && rem > 0; rem-- {
-					if src[p] >= 0x80 {
-						p = min(skipUTF8Char(src, p), limit)
-					} else {
-						p++
-					}
+			if maxBytes := int(u16le(code, pc)); limit-cur > maxBytes {
+				lim := cur + maxBytes
+				for lim > cur && lim < limit && src[lim]&0xc0 == 0x80 {
+					lim--
 				}
-				limit = p
+				limit = lim
 			}
-			continue
+			pc += 2
 
 		case patOpStdNum:
 			if cur >= limit || (!isDigit(src[cur]) && (src[cur] != '.' || cur+1 >= limit || !isDigit(src[cur+1]))) {
 				goto doFail
 			}
-			end := scanNumber(src, cur)
-			if end > limit {
-				end = limit
-			}
-			cur = end
-			continue
+			cur = min(scanNumber(src, cur), limit)
 
 		case patOpScanEscape:
 			escFlags := code[pc]
@@ -646,13 +457,9 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 			if cur >= limit {
 				goto doFail
 			}
-			end := scanEscape(src, cur, escFlags)
-			if end > limit {
-				end = limit
-			}
-			cur = end
-			continue
+			cur = min(scanEscape(src, cur, escFlags), limit)
 		}
+		continue
 
 	doFail:
 		if sp == btBase {
@@ -660,48 +467,64 @@ func runPat(src string, startPos, limit int, startOff uint16, cm *compiledVM, e 
 		}
 		sp--
 		f := bt[sp]
-		cur = int(f.cur)
-		limit = int(f.limit)
-		pc = int(f.failPC)
-		nActs = int(f.nActs)
+		cur, limit, pc, nActs = int(f.cur), int(f.limit), int(f.failPC), int(f.nActs)
 	}
 }
 
-func scanFenceClose(src string, cur, limit int, capCh byte, capLen, maxLead int) (int, int) {
-	for pos := cur; pos < limit; {
-		le := findNL(src, pos, limit)
-		j := pos
-		for j < le && j < pos+maxLead && src[j] == ' ' {
-			j++
-		}
-		cnt := 0
-		for j+cnt < le && src[j+cnt] == capCh {
-			cnt++
-		}
-		if cnt >= capLen {
-			rest := j + cnt
-			for rest < le && (src[rest] == ' ' || src[rest] == '\t' || src[rest] == '\r') {
-				rest++
+func runPatBalanced(src string, cur, limit int, code string, pc int, marks *[16]uint32, cm *compiledVM, ps *patScratch, sp int) (int, int, bool) {
+	openB, closeB, flags := code[pc], code[pc+1], code[pc+2]
+	pc += 3
+	var stopMask, skipGuard *bitMask
+	var skipOff uint16
+	if flags&2 != 0 {
+		stopMask = &cm.masks[code[pc]]
+		pc++
+	}
+	if flags&4 != 0 {
+		skipGuard = &cm.masks[code[pc]]
+		skipOff = u16le(code, pc+1)
+		pc += 3
+	}
+	innerSlot, outerSlot := code[pc], code[pc+1]
+	pc += 2
+	depth, hitStop := 1, false
+	for cur < limit && depth > 0 {
+		ch := src[cur]
+		if skipGuard != nil && skipGuard.has(ch) {
+			if next, ok := runPat(src, cur, limit, skipOff, cm, nil, nil, ps, sp); ok && next > cur {
+				cur = next
+				continue
 			}
-			if rest == le {
-				return pos, le
-			}
 		}
-		if le == limit {
+		if stopMask != nil && stopMask.has(ch) {
+			hitStop = true
 			break
 		}
-		pos = le + 1
+		switch ch {
+		case openB:
+			depth++
+		case closeB:
+			depth--
+		}
+		cur++
 	}
-	return limit, limit
+	if depth == 0 {
+		marks[innerSlot], marks[outerSlot] = uint32(cur-1), uint32(cur)
+		return cur, pc, true
+	}
+	if flags&1 != 0 || hitStop {
+		return cur, pc, false
+	}
+	marks[innerSlot], marks[outerSlot] = uint32(cur), uint32(cur)
+	return cur, pc, true
 }
 
 func scanDelimClose(src string, cur, limit, capStart, capEnd int, preIdx, postB, flags uint8, cm *compiledVM) (int, int) {
 	capStr := src[capStart:capEnd]
-	capLen := capEnd - capStart
 	if flags&1 != 0 {
 		le := findNL(src, cur, limit)
 		if idx := strings.Index(src[cur:le], capStr); idx >= 0 {
-			end := cur + idx + capLen
+			end := cur + idx + len(capStr)
 			return end, end
 		}
 		if cur < le {
@@ -710,14 +533,13 @@ func scanDelimClose(src string, cur, limit, capStart, capEnd int, preIdx, postB,
 		return capStart, cur
 	}
 	preStr := cm.strings[preIdx]
-	preLen := len(preStr)
 	needPost := 0
 	if postB != 0 {
 		needPost = 1
 	}
 	for pos := cur; pos < limit; {
 		var rel int
-		if preLen == 1 {
+		if len(preStr) == 1 {
 			rel = strings.IndexByte(src[pos:limit], preStr[0])
 		} else {
 			rel = strings.Index(src[pos:limit], preStr)
@@ -725,27 +547,49 @@ func scanDelimClose(src string, cur, limit, capStart, capEnd int, preIdx, postB,
 		if rel < 0 {
 			break
 		}
-		qPos := pos + rel + preLen
-		if qPos+capLen+needPost <= limit && src[qPos:qPos+capLen] == capStr && (needPost == 0 || src[qPos+capLen] == postB) {
-			return pos + rel, qPos + capLen + needPost
+		qPos := pos + rel + len(preStr)
+		if qPos+len(capStr)+needPost <= limit && src[qPos:qPos+len(capStr)] == capStr && (needPost == 0 || src[qPos+len(capStr)] == postB) {
+			return pos + rel, qPos + len(capStr) + needPost
 		}
 		pos += rel + 1
 	}
 	return limit, limit
 }
 
-func scanLineClose(src string, cur, limit int, capStr string, flags uint8) (int, int) {
+func scanLineClose(src string, cur, limit int, capStr string, flags, maxLead uint8) (int, int) {
 	capLen := len(capStr)
-	stripSpace := (flags & 1) != 0
-	stripTab := (flags & 2) != 0
-	allowTrail := (flags & 4) != 0
+	if flags&lcFenceRepeat != 0 {
+		if capLen == 0 {
+			return limit, limit
+		}
+		capCh, ml := capStr[0], int(maxLead)
+		for pos := cur; pos < limit; {
+			le := findNL(src, pos, limit)
+			j := pos
+			for j < le && j < pos+ml && src[j] == ' ' {
+				j++
+			}
+			cnt := 0
+			for j+cnt < le && src[j+cnt] == capCh {
+				cnt++
+			}
+			if cnt >= capLen && trimRightHSpace(src, j+cnt, le) == j+cnt {
+				return pos, le
+			}
+			if le == limit {
+				break
+			}
+			pos = le + 1
+		}
+		return limit, limit
+	}
+
+	stripSpace, stripTab, allowTrail := flags&lcStripSpace != 0, flags&lcStripTab != 0, flags&lcAllowTrail != 0
 	for pos := cur; pos < limit; {
 		le := findNL(src, pos, limit)
 		j := pos
-		if stripSpace || stripTab {
-			for j < le && ((stripSpace && src[j] == ' ') || (stripTab && src[j] == '\t')) {
-				j++
-			}
+		for j < le && ((stripSpace && src[j] == ' ') || (stripTab && src[j] == '\t')) {
+			j++
 		}
 		contentEnd := le
 		if contentEnd > j && src[contentEnd-1] == '\r' {
@@ -754,11 +598,7 @@ func scanLineClose(src string, cur, limit int, capStr string, flags uint8) (int,
 		if allowTrail {
 			if contentEnd-j >= capLen && src[j:j+capLen] == capStr {
 				after := j + capLen
-				isWord := false
-				if after < contentEnd {
-					b := src[after]
-					isWord = (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_' || b >= 0x80
-				}
+				isWord := after < contentEnd && (isDigit(src[after]) || (src[after] >= 'a' && src[after] <= 'z') || (src[after] >= 'A' && src[after] <= 'Z') || src[after] == '_' || src[after] >= 0x80)
 				if !isWord {
 					if after == contentEnd {
 						return pos, le
@@ -797,11 +637,10 @@ func scanIndentBlock(src string, cur, limit, blockStart, idStart, idEnd int, pre
 			for q < blockStart && src[q] == ' ' {
 				q++
 			}
-			if q < blockStart {
-				parentIndent = q - hdrStart
-			} else {
+			if q >= blockStart {
 				break
 			}
+			parentIndent = q - hdrStart
 		}
 	}
 	minIndent := -1
@@ -810,19 +649,14 @@ func scanIndentBlock(src string, cur, limit, blockStart, idStart, idEnd int, pre
 	} else if allowTab {
 		minIndent = parentIndent + 1
 	}
-	firstStart := -1
-	lastContentEnd := cur
+	firstStart, lastContentEnd := -1, cur
 	for pos := cur; pos < limit; {
 		le := findNL(src, pos, limit)
 		indent := 0
 		for pos+indent < le && (src[pos+indent] == ' ' || (allowTab && src[pos+indent] == '\t')) {
 			indent++
 		}
-		wsEnd := pos + indent
-		for wsEnd < le && (src[wsEnd] == ' ' || src[wsEnd] == '\t' || src[wsEnd] == '\r') {
-			wsEnd++
-		}
-		if wsEnd == le {
+		if trimRightHSpace(src, pos+indent, le) == pos+indent {
 			if le == limit {
 				break
 			}

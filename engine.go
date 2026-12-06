@@ -130,6 +130,7 @@ func (r *Registry) Names() []string {
 
 const (
 	inlineStackCap          = 6
+	inlineLenSpill    uint8 = 0x0f
 	customModePlusOne uint8 = 0xff
 )
 
@@ -161,14 +162,14 @@ func makeCheckpoint(startMode, mode uint8, stack []byte, frames []string) Checkp
 	if len(stack) <= inlineStackCap {
 		cp.inlineLen = uint8(len(stack))
 		copy(cp.inlineStack[:], stack)
-		if len(frames) == 0 {
-			return cp
-		}
 	} else {
-		cp.inlineLen = 0xff
+		cp.inlineLen = inlineLenSpill
+	}
+	if len(frames) == 0 && cp.inlineLen != inlineLenSpill {
+		return cp
 	}
 	var b []byte
-	if cp.inlineLen == 0xff {
+	if cp.inlineLen == inlineLenSpill {
 		b = append(b, uint8(len(stack)))
 		b = append(b, stack...)
 	} else {
@@ -193,7 +194,7 @@ func makeCustomCheckpoint(state []byte) Checkpoint {
 		copy(cp.inlineStack[:], state)
 		return cp
 	}
-	cp.inlineLen = 0xff
+	cp.inlineLen = inlineLenSpill
 	cp.extra = string(state)
 	return cp
 }
@@ -202,7 +203,7 @@ func (c Checkpoint) customState() []byte {
 	if c.modePlusOne != customModePlusOne {
 		return nil
 	}
-	if c.inlineLen == 0xff {
+	if c.inlineLen == inlineLenSpill {
 		return []byte(c.extra)
 	}
 	out := make([]byte, c.inlineLen)
@@ -215,8 +216,9 @@ func unpackCheckpoint(cp Checkpoint, startMode uint8) (mode uint8, stack []byte,
 		return startMode, nil, nil
 	}
 	mode = cp.modePlusOne - 1
-	if cp.inlineLen != 0xff && cp.inlineLen > 0 {
-		stack = cp.inlineStack[:cp.inlineLen]
+	l := cp.inlineLen
+	if l != inlineLenSpill && l > 0 {
+		stack = cp.inlineStack[:l]
 	}
 	if cp.extra == "" {
 		return mode, stack, nil
@@ -224,7 +226,7 @@ func unpackCheckpoint(cp Checkpoint, startMode uint8) (mode uint8, stack []byte,
 	ex := cp.extra
 	sLen := int(ex[0])
 	pos := 1
-	if cp.inlineLen == 0xff {
+	if l == inlineLenSpill {
 		stack = []byte(ex[pos : pos+sLen])
 		pos += sLen
 	}
@@ -245,10 +247,11 @@ func unpackCheckpoint(cp Checkpoint, startMode uint8) (mode uint8, stack []byte,
 
 // Emitter receives non-overlapping tokens from a ScanFunc and forwards them to the engine.
 type Emitter struct {
-	s       *sink
-	base    uint32
-	limit   uint32
-	resumed bool
+	s              *sink
+	base           uint32
+	limit          uint32
+	resumed        bool
+	embedLineStart bool
 }
 
 // Stopped reports whether the consumer requested early termination (e.g. from Tokens iterator or ScanFrom).
@@ -335,11 +338,19 @@ func UnpackCheckpoint(cp Checkpoint, startMode uint8) (mode uint8, stack []byte,
 	return unpackCheckpoint(cp, startMode)
 }
 
+// EmbedAtLineStart reports whether this child embed started immediately after '\n'.
+func (e *Emitter) EmbedAtLineStart() bool {
+	return e.embedLineStart
+}
+
 // EmitCheckpoint flushes tokens up to relPos and notifies the ScanFrom checkpoint callback.
 // Returns false if the consumer requested early termination.
 func (e *Emitter) EmitCheckpoint(relPos int, startMode, mode uint8, stack []byte) bool {
 	s := e.s
 	absPos := e.base + uint32(relPos)
+	if s.hasLastCP && s.lastCPAbs == absPos {
+		return true
+	}
 	s.fillGap(absPos)
 	s.flushAll()
 	if s.stop {
@@ -348,6 +359,8 @@ func (e *Emitter) EmitCheckpoint(relPos int, startMode, mode uint8, stack []byte
 	if !s.cpActive || s.cpSuppress > 0 {
 		return true
 	}
+	s.hasLastCP = true
+	s.lastCPAbs = absPos
 	cp := makeCheckpoint(startMode, mode, stack, s.activeFrames)
 	if s.fnCP != nil && !s.fnCP(int(absPos), cp) {
 		s.stop = true
@@ -361,6 +374,16 @@ func (e *Emitter) Emit(start, end int, kind TokenKind) {
 	if start < end {
 		e.s.emitBound(e.base, e.limit, start, end, kind)
 	}
+}
+
+// EmitVM emits a non-overlapping, in-bounds token produced by the internal VM.
+// Callers must guarantee 0 <= start < end <= len(src) and base+start >= lastEnd.
+func (e *Emitter) EmitVM(start, end int, kind TokenKind) {
+	s := e.s
+	if s.stop {
+		return
+	}
+	s.emitFast(e.base+uint32(start), e.base+uint32(end), kind)
 }
 
 // Lookup finds a Grammar by canonical name or alias in the active Registry.
@@ -385,7 +408,7 @@ func (e *Emitter) EmbedFunc(src string, start, end int, scan ScanFunc, fallbackK
 // EmbedTracked delegates src[start:end] to g (or scan if g is nil). When frame is non-empty,
 // it is pushed onto the active checkpoint stack so checkpoints inside the child scan can be resumed.
 func (e *Emitter) EmbedTracked(src string, start, end int, g *Grammar, scan ScanFunc, fallbackKind TokenKind, resumed bool, frame string) {
-	if scan == nil && g != nil {
+	if g != nil && scan == nil {
 		scan = g.scan
 	}
 	e.embedInner(src, start, end, scan, fallbackKind, resumed, frame)
@@ -423,6 +446,7 @@ func (e *Emitter) embedInner(src string, start, end int, scan ScanFunc, fallback
 	child.base = absStart
 	child.limit = absEnd
 	child.resumed = resumed
+	child.embedLineStart = !resumed && start > 0 && src[start-1] == '\n'
 	scan(src[start:end], child)
 	if frame != "" {
 		s.activeFrames = s.activeFrames[:len(s.activeFrames)-1]
@@ -453,6 +477,8 @@ type sink struct {
 	stop           bool
 	cpActive       bool
 	cpSuppress     int
+	hasLastCP      bool
+	lastCPAbs      uint32
 	hasResume      bool
 	resumeCP       Checkpoint
 	resumeFrameIdx int
@@ -487,7 +513,10 @@ func (s *sink) emitBound(base, limit uint32, start, end int, kind TokenKind) {
 	if absStart >= absEnd {
 		return
 	}
+	s.emitFast(absStart, absEnd, kind)
+}
 
+func (s *sink) emitFast(absStart, absEnd uint32, kind TokenKind) {
 	n := s.n
 	if n >= sinkBufSize-1 {
 		if s.flushKeepLast() {
@@ -495,23 +524,19 @@ func (s *sink) emitBound(base, limit uint32, start, end int, kind TokenKind) {
 		}
 		n = 1
 	}
-
 	if absStart > s.lastEnd {
 		def := s.defaultKind
+		end := absStart
 		if kind == def {
-			if n > 0 && s.buf[n-1].Kind == def {
-				s.buf[n-1].End = absEnd
-			} else {
-				s.buf[n] = Token{Start: s.lastEnd, End: absEnd, Kind: def}
-				n++
-			}
+			end = absEnd
+		}
+		if n > 0 && s.buf[n-1].Kind == def {
+			s.buf[n-1].End = end
 		} else {
-			if n > 0 && s.buf[n-1].Kind == def {
-				s.buf[n-1].End = absStart
-			} else {
-				s.buf[n] = Token{Start: s.lastEnd, End: absStart, Kind: def}
-				n++
-			}
+			s.buf[n] = Token{Start: s.lastEnd, End: end, Kind: def}
+			n++
+		}
+		if kind != def {
 			s.buf[n] = Token{Start: absStart, End: absEnd, Kind: kind}
 			n++
 		}
@@ -599,17 +624,31 @@ func (s *sink) finish() {
 	s.flushAll()
 }
 
-func runScan(src string, g *Grammar, reg *Registry, hasDst bool, dst []Token, fnEach func(Token), fnSeq func(Token) bool) []Token {
-	if len(src) == 0 || uint64(len(src)) > math.MaxUint32 {
+func runScan(
+	src string,
+	baseOffset int,
+	cp Checkpoint,
+	g *Grammar,
+	reg *Registry,
+	hasDst bool,
+	dst []Token,
+	fnEach func(Token),
+	fnSeq func(Token) bool,
+	fnCP func(int, Checkpoint) bool,
+) []Token {
+	if len(src) == 0 || baseOffset < 0 || uint64(baseOffset)+uint64(len(src)) > math.MaxUint32 {
 		return dst
 	}
+	base := uint32(baseOffset)
+	limit := uint32(baseOffset + len(src))
 	s := sinkPool.Get().(*sink)
-	s.frames[0].base = 0
-	s.frames[0].limit = uint32(len(src))
-	s.frames[0].resumed = false
+	s.frames[0].base = base
+	s.frames[0].limit = limit
+	s.frames[0].resumed = baseOffset > 0
+	s.frames[0].embedLineStart = false
 	s.reg = reg
-	s.srcLen = uint32(len(src))
-	s.lastEnd = 0
+	s.srcLen = limit
+	s.lastEnd = base
 	s.depth = 0
 	s.defaultKind = Plain
 	s.n = 0
@@ -617,12 +656,13 @@ func runScan(src string, g *Grammar, reg *Registry, hasDst bool, dst []Token, fn
 	s.dst = dst
 	s.fnEach = fnEach
 	s.fnSeq = fnSeq
-	s.fnCP = nil
+	s.fnCP = fnCP
 	s.stop = false
-	s.cpActive = false
+	s.cpActive = fnCP != nil
 	s.cpSuppress = 0
-	s.hasResume = false
-	s.resumeCP = Checkpoint{}
+	s.hasLastCP = false
+	s.hasResume = !cp.IsInitial()
+	s.resumeCP = cp
 	s.resumeFrameIdx = 0
 	s.activeFrames = s.activeFrames[:0]
 
@@ -638,6 +678,14 @@ func runScan(src string, g *Grammar, reg *Registry, hasDst bool, dst []Token, fn
 	s.dst = nil
 	s.fnEach = nil
 	s.fnSeq = nil
+	s.fnCP = nil
+	s.cpActive = false
+	s.hasResume = false
+	s.resumeCP = Checkpoint{}
+	if len(s.activeFrames) > 0 {
+		clear(s.activeFrames)
+		s.activeFrames = s.activeFrames[:0]
+	}
 	sinkPool.Put(s)
 	return out
 }
@@ -648,20 +696,20 @@ func EachToken(src string, g *Grammar, reg *Registry, fn func(Token)) {
 	if fn == nil {
 		return
 	}
-	runScan(src, g, reg, false, nil, fn, nil)
+	runScan(src, 0, Checkpoint{}, g, reg, false, nil, fn, nil, nil)
 }
 
 // Tokens returns a Go 1.23+ iterator yielding tokens for src.
 func Tokens(src string, g *Grammar, reg *Registry) iter.Seq[Token] {
 	return func(yield func(Token) bool) {
-		runScan(src, g, reg, false, nil, nil, yield)
+		runScan(src, 0, Checkpoint{}, g, reg, false, nil, nil, yield, nil)
 	}
 }
 
 // TokenizeAppend appends tokens for src onto dst and returns the resulting slice.
 // Reusing dst across calls yields zero heap allocations.
 func TokenizeAppend(dst []Token, src string, g *Grammar, reg *Registry) []Token {
-	return runScan(src, g, reg, true, dst, nil, nil)
+	return runScan(src, 0, Checkpoint{}, g, reg, true, dst, nil, nil, nil)
 }
 
 // Tokenize tokenizes src into a newly allocated slice of tokens.
@@ -710,48 +758,7 @@ func ScanFrom(
 	onToken func(Token),
 	onCheckpoint func(offset int, cp Checkpoint) bool,
 ) {
-	if len(tail) == 0 || baseOffset < 0 || uint64(baseOffset)+uint64(len(tail)) > math.MaxUint32 {
-		return
-	}
-	base := uint32(baseOffset)
-	limit := uint32(baseOffset + len(tail))
-	s := sinkPool.Get().(*sink)
-	s.frames[0].base = base
-	s.frames[0].limit = limit
-	s.frames[0].resumed = baseOffset > 0
-	s.reg = reg
-	s.srcLen = limit
-	s.lastEnd = base
-	s.depth = 0
-	s.defaultKind = Plain
-	s.n = 0
-	s.hasDst = false
-	s.dst = nil
-	s.fnEach = onToken
-	s.fnSeq = nil
-	s.fnCP = onCheckpoint
-	s.stop = false
-	s.cpActive = onCheckpoint != nil
-	s.cpSuppress = 0
-	s.hasResume = !cp.IsInitial()
-	s.resumeCP = cp
-	s.resumeFrameIdx = 0
-	s.activeFrames = s.activeFrames[:0]
-
-	if g != nil && g.scan != nil {
-		g.scan(tail, &s.frames[0])
-	}
-	s.finish()
-
-	s.reg = nil
-	s.fnEach = nil
-	s.fnCP = nil
-	s.cpActive = false
-	s.hasResume = false
-	s.resumeCP = Checkpoint{}
-	clear(s.activeFrames)
-	s.activeFrames = s.activeFrames[:0]
-	sinkPool.Put(s)
+	runScan(tail, baseOffset, cp, g, reg, false, nil, onToken, nil, onCheckpoint)
 }
 
 // ScanFrom incrementally scans tail for the named language in r.

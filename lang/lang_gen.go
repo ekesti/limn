@@ -48,6 +48,7 @@ func All() *limn.Registry {
 			Fortran(),
 			Fsharp(),
 			Gdscript(),
+			Gitignore(),
 			Gleam(),
 			GLSL(),
 			Go(),

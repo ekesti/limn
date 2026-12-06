@@ -15,18 +15,18 @@ pub const max_close_delim: usize = 32;
 pub const max_embed_lang: usize = 24;
 
 pub const CloseCond = struct {
-    tag: u8 = 0, // 0=none, 1=until, 2=fence, 3=line_delim
-    a: u8 = 0, // str_idx or ch
-    b: u8 = 0, // after_mask_idx or min_len
-    c: u8 = 0, // max_lead
-    flags: u8 = 0,
-    close_kind: TokenKind = .plain,
+    tag: u8 = 0, // 0=none, 1=until, 2=line_delim
+    a: u8 = 0, // until: close_str_idx; line_delim(fence): cap_ch
+    b: u8 = 0, // until: after_mask_idx; line_delim(fence): cap_len
+    max_lead: u8 = 0, // line_delim(fence): max_lead
+    flags: u8 = 0, // until: flags; line_delim: PatLineCloseFlag
+    close_kind: TokenKind = .plain, // line_delim: closing delimiter kind
     delim_len: u8 = 0,
     delim: [max_close_delim]u8 = @splat(0),
 
     pub fn eql(self: CloseCond, other: CloseCond) bool {
         if (self.tag != other.tag or self.a != other.a or self.b != other.b or
-            self.c != other.c or self.flags != other.flags or
+            self.max_lead != other.max_lead or self.flags != other.flags or
             self.close_kind != other.close_kind or self.delim_len != other.delim_len)
         {
             return false;
@@ -416,18 +416,15 @@ const SinkCore = struct {
     stop: bool = false,
     cp_active: bool = false,
     cp_suppress: u16 = 0,
+    has_last_cp: bool = false,
+    last_cp_abs: u32 = 0,
     has_resume: bool = false,
     resume_cp: Checkpoint = .initial,
     resume_frame_idx: u8 = 0,
     active_embed_len: u8 = 0,
     active_embeds: [max_cp_embeds]EmbedFrame = @splat(EmbedFrame{}),
 
-    inline fn emitBound(self: *SinkCore, host: SinkHost, base: u32, limit: u32, start: usize, end: usize, kind: TokenKind) void {
-        if (self.stop) return;
-        const abs_start: u32 = @max(base + @as(u32, @intCast(start)), self.last_end);
-        const abs_end: u32 = @min(base + @as(u32, @intCast(end)), limit);
-        if (abs_start >= abs_end) return;
-
+    inline fn emitAbs(self: *SinkCore, host: SinkHost, abs_start: u32, abs_end: u32, kind: TokenKind) void {
         var n = self.n;
         if (n >= sink_buf_size - 1) {
             if (self.flushKeepLast(host)) return;
@@ -461,6 +458,22 @@ const SinkCore = struct {
         }
         self.n = n;
         self.last_end = abs_end;
+    }
+
+    inline fn emitBound(self: *SinkCore, host: SinkHost, base: u32, limit: u32, start: usize, end: usize, kind: TokenKind) void {
+        if (self.stop) return;
+        const abs_start: u32 = @max(base + @as(u32, @intCast(start)), self.last_end);
+        const abs_end: u32 = @min(base + @as(u32, @intCast(end)), limit);
+        if (abs_start >= abs_end) return;
+        self.emitAbs(host, abs_start, abs_end, kind);
+    }
+
+    inline fn emitVM(self: *SinkCore, host: SinkHost, base: u32, limit: u32, start: usize, end: usize, kind: TokenKind) void {
+        if (self.stop) return;
+        const abs_start: u32 = base + @as(u32, @intCast(start));
+        const abs_end: u32 = base + @as(u32, @intCast(end));
+        std.debug.assert(abs_start >= self.last_end and abs_start < abs_end and abs_end <= limit);
+        self.emitAbs(host, abs_start, abs_end, kind);
     }
 
     fn fillGap(self: *SinkCore, host: SinkHost, up_to_raw: u32) void {
@@ -520,6 +533,7 @@ pub const Emitter = struct {
     base: u32,
     limit: u32,
     resumed: bool = false,
+    embed_line_start: bool = false,
 
     pub fn stopped(self: *const Emitter) bool {
         return self.core.stop;
@@ -585,13 +599,20 @@ pub const Emitter = struct {
         self.core.resume_frame_idx = frame_idx;
     }
 
+    pub fn embedAtLineStart(self: *const Emitter) bool {
+        return self.embed_line_start;
+    }
+
     pub fn emitCheckpoint(self: *Emitter, rel_pos: usize, start_mode: u8, mode: u8, stack: []const u8) bool {
         if (stack.len > max_cp_stack) return true;
         const abs_pos = self.base + @as(u32, @intCast(rel_pos));
+        if (self.core.has_last_cp and self.core.last_cp_abs == abs_pos) return true;
         self.core.fillGap(self.host, abs_pos);
         self.core.flushAll(self.host);
         if (self.core.stop) return false;
         if (!self.core.cp_active or self.core.cp_suppress > 0) return true;
+        self.core.has_last_cp = true;
+        self.core.last_cp_abs = abs_pos;
         const cp = Checkpoint.fromVM(start_mode, mode, stack, self.core.active_embeds[0..self.core.active_embed_len]);
         if (self.host.cp_fn) |cp_fn| {
             if (!cp_fn(self.host.ctx, abs_pos, cp)) {
@@ -606,6 +627,10 @@ pub const Emitter = struct {
         if (start < end) {
             self.core.emitBound(self.host, self.base, self.limit, start, end, kind);
         }
+    }
+
+    pub inline fn emitVM(self: *Emitter, start: usize, end: usize, kind: TokenKind) void {
+        self.core.emitVM(self.host, self.base, self.limit, start, end, kind);
     }
 
     pub fn lookup(self: *const Emitter, name: []const u8) ?*const Grammar {
@@ -680,6 +705,7 @@ pub const Emitter = struct {
                     self.core.cp_suppress += 1;
                     break :blk false;
                 };
+                const embed_line_start = !resumed and start > 0 and src[start - 1] == '\n';
                 var child: Emitter = .{
                     .core = self.core,
                     .host = self.host,
@@ -687,6 +713,7 @@ pub const Emitter = struct {
                     .base = abs_start,
                     .limit = abs_end,
                     .resumed = resumed,
+                    .embed_line_start = embed_line_start,
                 };
                 run(ctx, src[start..end], &child);
                 if (pushed) {

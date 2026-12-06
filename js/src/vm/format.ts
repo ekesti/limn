@@ -8,7 +8,6 @@ export interface CompiledPool {
   readonly stringsLower: readonly string[];
   readonly masks: readonly Uint8Array[];
   readonly patCode: Uint8Array;
-  readonly ruleCode: Uint8Array;
 }
 
 export const OP_LIT = 0;
@@ -17,33 +16,44 @@ export const OP_NUMBER = 2;
 export const OP_QUOTED = 3;
 export const OP_COMMENT = 4;
 export const OP_PAT = 5;
-export const OP_SHARED_REF = 6;
-export const OP_SHARED_REF_TRANS = 7;
 
 export const PAT_OP_RET = 0;
-export const PAT_OP_LIT = 1;
-export const PAT_OP_LIT_FOLD = 2;
-export const PAT_OP_CLASS = 3;
-export const PAT_OP_SPAN = 4;
-export const PAT_OP_ANY_UTF8 = 5;
-export const PAT_OP_ASSERT = 6;
-export const PAT_OP_CHOICE = 7;
-export const PAT_OP_COMMIT = 8;
-export const PAT_OP_JUMP = 9;
-export const PAT_OP_LOOK = 10;
-export const PAT_OP_MARK = 11;
-export const PAT_OP_EMIT = 12;
-export const PAT_OP_EMIT_TABLE = 13;
-export const PAT_OP_EMBED = 14;
-export const PAT_OP_BALANCED = 15;
-export const PAT_OP_UNTIL = 16;
-export const PAT_OP_SCAN_FENCE_CLOSE = 17;
-export const PAT_OP_SCAN_DELIM_CLOSE = 18;
-export const PAT_OP_SCAN_LINE_CLOSE = 19;
-export const PAT_OP_SCAN_INDENT_BLOCK = 20;
-export const PAT_OP_SET_LIMIT = 21;
-export const PAT_OP_STD_NUM = 22;
-export const PAT_OP_SCAN_ESCAPE = 23;
+export const PAT_OP_BYTE = 1;
+export const PAT_OP_LIT = 2;
+export const PAT_OP_LIT_FOLD = 3;
+export const PAT_OP_CLASS = 4;
+export const PAT_OP_SPAN0 = 5;
+export const PAT_OP_SPAN1 = 6;
+export const PAT_OP_SPAN_RANGE = 7;
+export const PAT_OP_ANY_UTF8 = 8;
+export const PAT_OP_ASSERT = 9;
+export const PAT_OP_CHOICE8 = 10;
+export const PAT_OP_CHOICE16 = 11;
+export const PAT_OP_COMMIT8 = 12;
+export const PAT_OP_COMMIT16 = 13;
+export const PAT_OP_LOOK = 14;
+export const PAT_OP_MARK = 15;
+export const PAT_OP_EMIT_CUR = 16;
+export const PAT_OP_EMIT_SPAN = 17;
+export const PAT_OP_EMIT_TABLE = 18;
+export const PAT_OP_EMBED = 19;
+export const PAT_OP_BALANCED = 20;
+export const PAT_OP_UNTIL = 21;
+export const PAT_OP_SCAN_DELIM_CLOSE = 22;
+export const PAT_OP_SCAN_LINE_CLOSE = 23;
+export const PAT_OP_SCAN_INDENT_BLOCK = 24;
+export const PAT_OP_SET_LIMIT = 25;
+export const PAT_OP_STD_NUM = 26;
+export const PAT_OP_SCAN_ESCAPE = 27;
+
+export const PLC_STRIP_SPACE = 1 << 0;
+export const PLC_STRIP_TAB = 1 << 1;
+export const PLC_ALLOW_TRAIL = 1 << 2;
+export const PLC_FENCE_REPEAT = 1 << 3;
+
+export const PEMB_MODE_MASK = 3;
+export const PEMB_TRACKED = 1 << 2;
+export const PEMB_CLOSE_KIND_SHIFT = 3;
 
 export const HDR_AT_LINE_START = 1 << 0;
 export const HDR_PREV_MASK = 1 << 1;
@@ -53,6 +63,7 @@ export const HDR_TRANS = 1 << 3;
 export const LF_CASE_INSENSITIVE = 1 << 0;
 export const LF_REQUIRE_SPACE_AFTER = 1 << 1;
 export const LF_HAS_NEXT_MASK = 1 << 2;
+export const LF_INLINE_BYTES = 1 << 3;
 
 export const WF_REQUIRE_TABLE_HIT = 1 << 0;
 export const WF_CALL_PAREN = 1 << 1;
@@ -82,14 +93,10 @@ export const QF_HAS_ESC_FLAGS = 1 << 6;
 export const CF_BLOCK = 1 << 0;
 export const CF_NESTED = 1 << 1;
 
-export const MF_HAS_LIT_GUARD = 1 << 0;
+export const MF_SKIP_SPACES = 1 << 0;
 export const MF_HAS_DEFAULT_KIND = 1 << 1;
 export const MF_HAS_NEWLINE_TRANS = 1 << 2;
 export const MF_HAS_DEFAULT_TRANS = 1 << 3;
-export const MF_HAS_FAST_IDENT = 1 << 4;
-export const MF_HAS_IDENT_GUARD = 1 << 5;
-export const MF_HAS_FAST_QUOTED = 1 << 6;
-export const MF_HAS_FAST_NUM = 1 << 7;
 
 export const TR_STAY = 0;
 export const TR_SET = 1;
@@ -104,28 +111,26 @@ export const ACT_SKIP_WS = 0;
 export const ACT_SKIP_WS_NL = 1;
 export const ACT_DEFAULT_RUN = 2;
 export const ACT_NEWLINE = 3;
-export const ACT_IDENT_SIMPLE = 4;
-export const ACT_IDENT_FAST = 5;
-export const ACT_IDENT_GUARD = 6;
-export const ACT_NUMBER_FAST = 7;
-export const ACT_POP_RECONSUME = 8;
-export const ACT_QUOTED_FAST0 = 9;
-export const ACT_QUOTED_FAST1 = 10;
-export const ACT_LIT_GUARD = 11;
-export const ACT_EMIT_SINGLE_BASE = 12;
-export const ACT_EMIT_TRANS_BASE = 29;
-export const ACT_DIRECT_BASE = 45;
-export const ACT_CHAIN_BASE = 160;
+export const ACT_POP_RECONSUME = 4;
+export const ACT_IDENT = 5;
+export const ACT_EMIT_SINGLE_BASE = 6; // 6..22 (17 kinds)
+export const ACT_EMIT_TRANS_BASE = 23; // 23..38 (16 slots)
+export const ACT_GUARD_BASE = 39; // 39..54 (16 slots)
+export const ACT_DIRECT_BASE = 55; // 55..223 (169 rules)
+export const ACT_CHAIN_BASE = 224; // 224..255 (32 chains)
 
+export const GUARD_FALLBACK_IDENT = 0xff;
 export const EMPTY_MASK = new Uint8Array(0);
 
-/** Decodes a range-encoded mask string ([lo0, hi0, lo1, hi1, ...]) into a 256-byte lookup table. */
+/** Decodes a range-encoded mask string ([lo0, hi0, lo1, hi1, ...]) into a 129-byte lookup table (0..127 + 128=non-ASCII). */
 export function makeMask(s: string): Uint8Array {
-  const m = new Uint8Array(256);
+  const m = new Uint8Array(129);
   for (let i = 0; i + 1 < s.length; i += 2) {
     const lo = s.charCodeAt(i) & 0xff;
     const hi = s.charCodeAt(i + 1) & 0xff;
-    for (let b = lo; b <= hi; b++) m[b] = 1;
+    const end = hi < 0x80 ? hi : 0x80;
+    for (let b = lo; b <= end; b++) m[b] = 1;
+    if (hi >= 0x80) m[0x80] = 1;
   }
   return m;
 }
@@ -182,6 +187,9 @@ export interface WordRule {
   readonly kindTransKind: TokenKind;
   readonly kindTrans: VMTrans;
   readonly checks: readonly VMWordCheck[];
+  readonly checkPhases: number;
+  readonly checkWsMask: Uint8Array;
+  readonly checkAdjMask: Uint8Array;
 }
 
 export interface NumRule {
@@ -198,10 +206,11 @@ export interface QuotedRule {
   readonly prevMask: Uint8Array;
   readonly trans: VMTrans;
   readonly quoteByte: number;
+  readonly quoteStr: string;
+  readonly tripleClose: string;
   readonly emit: TokenKind;
   readonly flags: number;
   readonly escFlags: number;
-  readonly stopMask: number;
   readonly prefix: string;
 }
 
@@ -227,29 +236,28 @@ export interface FastSingleLit {
   readonly trans: VMTrans;
 }
 
-export interface FastLitGuard {
+export interface FastGuard {
   readonly mask: Uint8Array;
+  readonly atLineStart: boolean;
   readonly chainIdx: number;
-  readonly emit: TokenKind;
-  readonly trans: VMTrans;
+  readonly fallbackEmit: number;
+  readonly fallbackTrans: VMTrans;
 }
 
 export interface CompiledMode {
   readonly action: Uint8Array;
-  readonly guardChain: Uint8Array;
-  readonly identGuardMask: Uint8Array;
-  readonly litGuards: readonly FastLitGuard[];
+  readonly guards: readonly FastGuard[];
   readonly chains: readonly Uint8Array[];
   readonly defaultKind: TokenKind;
   readonly newlineTr: VMTrans;
   readonly defaultTr: VMTrans;
-  readonly numTrans: VMTrans;
-  readonly numSuffixPat: number;
-  readonly numSuffixGuard: Uint8Array;
   readonly fastIdent: WordRule | undefined;
-  readonly fastQuoted0: QuotedRule | undefined;
-  readonly fastQuoted1: QuotedRule | undefined;
   readonly fastSingle: readonly FastSingleLit[];
+  readonly defaultStopCnt: number;
+  readonly defaultStop0: number;
+  readonly defaultStop1: number;
+  readonly defaultStop2: number;
+  readonly defaultStop0Str: string;
 }
 
 export interface CompiledVM {
