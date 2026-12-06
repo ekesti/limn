@@ -4,15 +4,15 @@
 
 | Group | Cargo Feature | Languages |
 | --- | --- | --- |
-| Systems and Hardware | `lang-systems` | ada, asm, c, cpp, dts, fortran, glsl, go, jai, objc, objcpp, pascal, rs, verilog, vhdl, wgsl, zig |
+| Systems and Hardware | `lang-systems` | ada, asm, c, cpp, dts, fortran, glsl, go, hlsl, jai, llvm, nim, objc, objcpp, odin, pascal, rs, verilog, vhdl, wat, wgsl, zig |
 | Application and Managed | `lang-app` | cs, dart, groovy, java, kt, php, scala, solidity, swift, vb |
 | Functional and Logic | `lang-functional` | clojure, elixir, elm, erlang, fsharp, gleam, haskell, lean, lisp, ocaml, prolog, scheme |
-| Scripting and Scientific | `lang-scripting` | gdscript, julia, lua, matlab, nix, perl, py, r, rb, tcl |
+| Scripting and Scientific | `lang-scripting` | gdscript, julia, lua, matlab, nix, perl, py, r, rb, tcl, vim |
 | JavaScript and TypeScript | `lang-js` | arkts, js, jsx, ts, tsx |
-| Web Markup and Styles | `lang-web` | astro, css, html, liquid, nunjucks, sass, scss, svelte, svg, vue, wxml, xml |
-| Docs and Diagrams | `lang-docs` | md, mermaid, rst, tex, typst |
-| Data, Config, and Query | `lang-data` | antlr, cmake, dotenv, gitignore, graphql, hcl, ini, json, nginx, prisma, proto, sparql, sql, thrift, toml, yaml |
-| Shell, Build, and Formats | `lang-shell` | awk, bash, bat, diff, docker, fish, http, log, make, nu, plain, powershell, regex |
+| Web Markup and Styles | `lang-web` | astro, css, handlebars, html, jinja, liquid, nunjucks, sass, scss, svelte, svg, vue, wxml, xml |
+| Docs and Diagrams | `lang-docs` | asciidoc, md, mdx, mermaid, rst, tex, typst |
+| Data, Config, and Query | `lang-data` | antlr, apache, caddy, cmake, codeowners, cue, dotenv, gitattributes, gitignore, graphql, hcl, ini, jq, json, kdl, nginx, prisma, proto, sparql, sql, thrift, toml, yaml |
+| Shell, Build, and Formats | `lang-shell` | awk, bash, bat, diff, docker, fish, http, just, log, make, nu, plain, powershell, regex |
 
 ### Canonical Names and Aliases
 
@@ -20,18 +20,23 @@
 | --- | --- | --- |
 | `ada` | `adb`, `ads` | Systems and Hardware |
 | `antlr` | `g4` | Data, Config, and Query |
+| `apache` | `htaccess`, `apacheconf`, `httpd` | Data, Config, and Query |
 | `arkts` | `ets` | JavaScript and TypeScript |
+| `asciidoc` | `adoc`, `asciidoctor` | Docs and Diagrams |
 | `asm` | `s`, `nasm`, `assembly` | Systems and Hardware |
 | `astro` | - | Web Markup and Styles |
 | `awk` | `gawk` | Shell, Build, and Formats |
 | `bash` | `sh`, `shell`, `zsh`, `console` | Shell, Build, and Formats |
-| `bat` | `cmd`, `batch` | Shell, Build, and Formats |
+| `bat` | `cmd`, `batch`, `dos` | Shell, Build, and Formats |
 | `c` | `h` | Systems and Hardware |
+| `caddy` | `caddyfile` | Data, Config, and Query |
 | `clojure` | `clj`, `cljs`, `cljc`, `edn` | Functional and Logic |
 | `cmake` | - | Data, Config, and Query |
-| `cpp` | `c++`, `cc`, `cxx`, `hpp` | Systems and Hardware |
+| `codeowners` | - | Data, Config, and Query |
+| `cpp` | `c++`, `cc`, `cxx`, `hpp`, `cu`, `cuh`, `ino`, `hh`, `hxx` | Systems and Hardware |
 | `cs` | `csharp`, `c#` | Application and Managed |
 | `css` | `wxss` | Web Markup and Styles |
+| `cue` | - | Data, Config, and Query |
 | `dart` | - | Application and Managed |
 | `diff` | `patch` | Shell, Build, and Formats |
 | `docker` | `dockerfile` | Shell, Build, and Formats |
@@ -44,49 +49,60 @@
 | `fortran` | `f90`, `f95`, `f03`, `f77` | Systems and Hardware |
 | `fsharp` | `fs`, `fsx`, `fsi` | Functional and Logic |
 | `gdscript` | `gd` | Scripting and Scientific |
+| `gitattributes` | `git-attributes` | Data, Config, and Query |
 | `gitignore` | `ignore`, `dockerignore`, `npmignore`, `prettierignore`, `eslintignore`, `stylelintignore`, `containerignore`, `hgignore` | Data, Config, and Query |
 | `gleam` | - | Functional and Logic |
 | `glsl` | `vert`, `frag` | Systems and Hardware |
 | `go` | `golang` | Systems and Hardware |
 | `graphql` | `gql` | Data, Config, and Query |
-| `groovy` | `gradle` | Application and Managed |
+| `groovy` | `gradle`, `jenkinsfile` | Application and Managed |
+| `handlebars` | `hbs`, `mustache` | Web Markup and Styles |
 | `haskell` | `hs` | Functional and Logic |
-| `hcl` | `terraform`, `tf` | Data, Config, and Query |
-| `html` | `htm` | Web Markup and Styles |
+| `hcl` | `terraform`, `tf`, `tfvars`, `tofu` | Data, Config, and Query |
+| `hlsl` | `fx`, `hlsli` | Systems and Hardware |
+| `html` | `htm`, `xhtml` | Web Markup and Styles |
 | `http` | - | Shell, Build, and Formats |
-| `ini` | `conf`, `cfg`, `properties` | Data, Config, and Query |
+| `ini` | `conf`, `cfg`, `properties`, `editorconfig`, `gitconfig`, `gitmodules`, `dosini`, `systemd` | Data, Config, and Query |
 | `jai` | - | Systems and Hardware |
 | `java` | - | Application and Managed |
+| `jinja` | `jinja2`, `j2` | Web Markup and Styles |
+| `jq` | - | Data, Config, and Query |
 | `js` | `javascript`, `mjs`, `cjs` | JavaScript and TypeScript |
 | `json` | `jsonc`, `json5`, `jsonl`, `ndjson` | Data, Config, and Query |
 | `jsx` | - | JavaScript and TypeScript |
 | `julia` | `jl` | Scripting and Scientific |
+| `just` | `justfile` | Shell, Build, and Formats |
+| `kdl` | - | Data, Config, and Query |
 | `kt` | `kotlin`, `kts` | Application and Managed |
 | `lean` | `lean4` | Functional and Logic |
 | `liquid` | - | Web Markup and Styles |
 | `lisp` | `common-lisp`, `cl`, `el`, `elisp` | Functional and Logic |
+| `llvm` | `ll`, `llvm-ir` | Systems and Hardware |
 | `log` | `logs` | Shell, Build, and Formats |
 | `lua` | - | Scripting and Scientific |
 | `make` | `makefile`, `mk` | Shell, Build, and Formats |
 | `matlab` | `octave` | Scripting and Scientific |
 | `md` | `markdown` | Docs and Diagrams |
+| `mdx` | - | Docs and Diagrams |
 | `mermaid` | `mmd` | Docs and Diagrams |
 | `nginx` | `nginxconf` | Data, Config, and Query |
+| `nim` | - | Systems and Hardware |
 | `nix` | - | Scripting and Scientific |
 | `nu` | `nushell` | Shell, Build, and Formats |
 | `nunjucks` | `njk` | Web Markup and Styles |
 | `objc` | `objective-c`, `obj-c` | Systems and Hardware |
 | `objcpp` | `objective-c++`, `obj-c++`, `mm` | Systems and Hardware |
 | `ocaml` | `ml`, `mli` | Functional and Logic |
+| `odin` | - | Systems and Hardware |
 | `pascal` | `pas`, `delphi`, `dpr` | Systems and Hardware |
 | `perl` | `pl`, `pm` | Scripting and Scientific |
 | `php` | - | Application and Managed |
-| `plain` | `text`, `txt` | Shell, Build, and Formats |
+| `plain` | `text`, `txt`, `plaintext` | Shell, Build, and Formats |
 | `powershell` | `ps1`, `pwsh` | Shell, Build, and Formats |
 | `prisma` | - | Data, Config, and Query |
 | `prolog` | `plg`, `pro` | Functional and Logic |
 | `proto` | `protobuf` | Data, Config, and Query |
-| `py` | `python`, `python3` | Scripting and Scientific |
+| `py` | `python`, `python3`, `py3`, `starlark`, `bzl`, `bazel` | Scripting and Scientific |
 | `r` | - | Scripting and Scientific |
 | `rb` | `ruby` | Scripting and Scientific |
 | `regex` | `regexp` | Shell, Build, and Formats |
@@ -98,7 +114,7 @@
 | `scss` | `less` | Web Markup and Styles |
 | `solidity` | `sol` | Application and Managed |
 | `sparql` | `rq` | Data, Config, and Query |
-| `sql` | `postgres`, `postgresql`, `sqlite`, `mysql` | Data, Config, and Query |
+| `sql` | `postgres`, `postgresql`, `pgsql`, `psql`, `plsql`, `tsql`, `sqlite`, `mysql` | Data, Config, and Query |
 | `svelte` | - | Web Markup and Styles |
 | `svg` | - | Web Markup and Styles |
 | `swift` | - | Application and Managed |
@@ -112,10 +128,12 @@
 | `vb` | `vbnet`, `vba`, `vbs` | Application and Managed |
 | `verilog` | `sv`, `systemverilog` | Systems and Hardware |
 | `vhdl` | `vhd` | Systems and Hardware |
+| `vim` | `viml`, `vimscript`, `vimrc` | Scripting and Scientific |
 | `vue` | - | Web Markup and Styles |
+| `wat` | `wast` | Systems and Hardware |
 | `wgsl` | - | Systems and Hardware |
 | `wxml` | - | Web Markup and Styles |
-| `xml` | `plist` | Web Markup and Styles |
+| `xml` | `plist`, `xaml`, `csproj`, `xsl`, `xslt` | Web Markup and Styles |
 | `yaml` | `yml` | Data, Config, and Query |
 | `zig` | - | Systems and Hardware |
 
