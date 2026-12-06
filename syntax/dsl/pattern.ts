@@ -54,13 +54,15 @@ export interface DelimitedOpts {
 }
 
 export interface FencedOpts {
+  readonly preFence?: (lang: (pat: PatInput) => Pattern) => PatInput;
   readonly indent?: PatInput;
   readonly fence: PatInput;
   readonly afterFence?: PatInput;
-  readonly info: (lang: (pat: PatInput) => Pattern) => PatInput;
+  readonly info?: (lang: (pat: PatInput) => Pattern) => PatInput;
   readonly infoKind?: TokenKey;
   readonly newline?: PatInput;
   readonly maxLead: number;
+  readonly exactClose?: boolean;
   readonly fenceKind: TokenKey;
   readonly trailingNewline?: boolean;
 }
@@ -170,13 +172,15 @@ export type PatternAST =
   | {
       readonly k: "fenced";
       readonly langTag: string;
+      readonly preFence?: Pattern;
       readonly indent?: Pattern;
       readonly fence: Pattern;
       readonly afterFence?: Pattern;
-      readonly info: Pattern;
+      readonly info?: Pattern;
       readonly infoKind?: TokenKey;
       readonly newline: Pattern;
       readonly maxLead: number;
+      readonly exactClose?: boolean;
       readonly fenceKind: TokenKey;
       readonly trailingNewline: boolean;
     }
@@ -389,7 +393,7 @@ export const p = {
       closePost: opts.closePost ?? "",
     }),
 
-  /** Matches a fenced code block (Markdown, Typst) with embedded language lookup from the info line. */
+  /** Matches a fenced code block (Markdown, Typst, AsciiDoc) with embedded language lookup. */
   fenced: (opts: FencedOpts): Pattern => {
     const langTag = freshTag("lang");
     const lang = (pat: PatInput): Pattern =>
@@ -397,13 +401,15 @@ export const p = {
     return new Pattern({
       k: "fenced",
       langTag,
+      preFence: opts.preFence !== undefined ? toPattern(opts.preFence(lang)) : undefined,
       indent: opts.indent !== undefined ? toPattern(opts.indent) : undefined,
       fence: toPattern(opts.fence),
       afterFence: opts.afterFence !== undefined ? toPattern(opts.afterFence) : undefined,
-      info: toPattern(opts.info(lang)),
+      info: opts.info !== undefined ? toPattern(opts.info(lang)) : undefined,
       infoKind: opts.infoKind,
       newline: opts.newline !== undefined ? toPattern(opts.newline) : p.opt("\n"),
       maxLead: opts.maxLead,
+      exactClose: opts.exactClose,
       fenceKind: opts.fenceKind,
       trailingNewline: opts.trailingNewline ?? false,
     });

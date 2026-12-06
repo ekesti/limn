@@ -31,10 +31,25 @@ function checkSpecs(
     }
   }
   assertUnique(publicLangs, "lang");
+  const seenNames = new Map<string, string>();
   const seenFilenames = new Map<string, string>();
   const seenExts = new Map<string, string>();
   for (const lang of publicLangs) {
+    seenNames.set(lang.name.toLowerCase(), lang.name);
+  }
+  for (const lang of publicLangs) {
+    for (const a of (lang as { readonly aliases?: readonly string[] }).aliases ?? []) {
+      const key = a.toLowerCase();
+      const prev = seenNames.get(key);
+      if (prev) {
+        throw new Error(`duplicate name/alias ${JSON.stringify(a)} in ${prev} and ${lang.name}`);
+      }
+      seenNames.set(key, lang.name);
+    }
     for (const f of lang.filenames ?? []) {
+      if (f !== f.toLowerCase()) {
+        throw new Error(`${lang.name}: filename ${JSON.stringify(f)} must be lowercase`);
+      }
       const prev = seenFilenames.get(f);
       if (prev) {
         throw new Error(`duplicate filename ${JSON.stringify(f)} in ${prev} and ${lang.name}`);
@@ -42,6 +57,9 @@ function checkSpecs(
       seenFilenames.set(f, lang.name);
     }
     for (const ext of lang.extensions ?? []) {
+      if (ext.startsWith(".") || ext !== ext.toLowerCase()) {
+        throw new Error(`${lang.name}: extension ${JSON.stringify(ext)} must be lowercase without leading dot`);
+      }
       const prev = seenExts.get(ext);
       if (prev) {
         throw new Error(`duplicate extension ${JSON.stringify(ext)} in ${prev} and ${lang.name}`);

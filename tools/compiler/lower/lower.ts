@@ -393,13 +393,16 @@ function lowerPatternNode(
 
       const langEntry = { start: langStart, end: langEnd, bound: false };
       st.tags.set(ast.langTag, langEntry);
-      const loweredInfo = lowerPatternNode(ctx, st, ast.info);
+      const loweredPreFence = ast.preFence ? lowerPatternNode(ctx, st, ast.preFence) : undefined;
+      const loweredInfo = ast.info ? lowerPatternNode(ctx, st, ast.info) : undefined;
       st.tags.delete(ast.langTag);
       if (!langEntry.bound) {
-        throw new Error(`${ctx.langName}: p.fenced info callback never called lang(...)`);
+        throw new Error(`${ctx.langName}: p.fenced preFence/info callback never called lang(...)`);
       }
 
-      const items: PatNode[] = [{ p: "mark", slot: fenceStart }];
+      const items: PatNode[] = [];
+      if (loweredPreFence) items.push(loweredPreFence);
+      items.push({ p: "mark", slot: fenceStart });
       if (ast.indent) {
         items.push(lowerPatternNode(ctx, st, ast.indent));
         items.push({ p: "mark", slot: capStart });
@@ -409,7 +412,7 @@ function lowerPatternNode(
         { p: "mark", slot: fenceEnd },
       );
       if (ast.afterFence) items.push(lowerPatternNode(ctx, st, ast.afterFence));
-      if (ast.infoKind) {
+      if (loweredInfo && ast.infoKind) {
         const infoEnd = allocSlot(st, "infoEnd");
         items.push(
           loweredInfo,
@@ -418,10 +421,8 @@ function lowerPatternNode(
           { p: "emit", a: fenceEnd, b: infoEnd, kind: ast.infoKind },
         );
       } else {
-        items.push(
-          { p: "emit", a: fenceStart, b: fenceEnd, kind: ast.fenceKind },
-          loweredInfo,
-        );
+        items.push({ p: "emit", a: fenceStart, b: fenceEnd, kind: ast.fenceKind });
+        if (loweredInfo) items.push(loweredInfo);
       }
       items.push(
         lowerPatternNode(ctx, st, ast.newline),
@@ -430,8 +431,8 @@ function lowerPatternNode(
           p: "scanLineClose",
           capA: capStart,
           capB: fenceEnd,
-          flags: PatLineCloseFlag.FenceRepeat,
-          maxLead: ast.maxLead,
+          flags: ast.exactClose ? 0 : PatLineCloseFlag.FenceRepeat,
+          maxLead: ast.exactClose ? 0 : ast.maxLead,
           bodyEndSlot: bodyEnd,
           closeEndSlot: closeEnd,
         },
