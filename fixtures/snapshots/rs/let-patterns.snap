@@ -1,0 +1,113 @@
+| let x = Some(1);
+  ^^^ kwd
+      ^ var
+        ^ oper
+          ^^^^ const
+              ^ punct
+               ^ num
+                ^^ punct
+| let mut count: usize = 0;
+  ^^^ kwd
+      ^^^ kwd
+          ^^^^^ var
+               ^ punct
+                 ^^^^^ type
+                       ^ oper
+                         ^ num
+                          ^ punct
+| let ref mut r = x;
+  ^^^ kwd
+      ^^^ kwd
+          ^^^ kwd
+              ^ var
+                ^ oper
+                  ^ var
+                   ^ punct
+| let Some(y) = x else { return };
+  ^^^ kwd
+      ^^^^ const
+          ^ punct
+           ^ var
+            ^ punct
+              ^ oper
+                ^ var
+                  ^^^^ kwd
+                       ^ punct
+                         ^^^^^^ kwd
+                                ^^ punct
+| if let Some(y) = x {}
+  ^^ kwd
+     ^^^ kwd
+         ^^^^ const
+             ^ punct
+              ^ var
+               ^ punct
+                 ^ oper
+                   ^ var
+                     ^^ punct
+| while let Ok(v) = rx.recv() {}
+  ^^^^^ kwd
+        ^^^ kwd
+            ^^ const
+              ^ punct
+               ^ var
+                ^ punct
+                  ^ oper
+                    ^^ var
+                      ^ punct
+                       ^^^^ func
+                           ^^ punct
+                              ^^ punct
+| if let Err(e) = res {}
+  ^^ kwd
+     ^^^ kwd
+         ^^^ const
+            ^ punct
+             ^ var
+              ^ punct
+                ^ oper
+                  ^^^ var
+                      ^^ punct
+| if let None = x {}
+  ^^ kwd
+     ^^^ kwd
+         ^^^^ const
+              ^ oper
+                ^ var
+                  ^^ punct
+| let Option::Some(z) = x;
+  ^^^ kwd
+      ^^^^^^ type
+            ^^ punct
+              ^^^^ const
+                  ^ punct
+                   ^ var
+                    ^ punct
+                      ^ oper
+                        ^ var
+                         ^ punct
+| let Point(a, b) = p;
+  ^^^ kwd
+      ^^^^^ func
+           ^ punct
+            ^ var
+             ^ punct
+               ^ var
+                ^ punct
+                  ^ oper
+                    ^ var
+                     ^ punct
+| match x { Some(y) => {} None => {} }
+  ^^^^^ kwd
+        ^ var
+          ^ punct
+            ^^^^ const
+                ^ punct
+                 ^ var
+                  ^ punct
+                    ^^ oper
+                       ^^ punct
+                          ^^^^ const
+                               ^^ oper
+                                  ^^ punct
+                                     ^ punct

@@ -133,7 +133,7 @@ export default codeLang({
     paramTypes: "colon",
     varAfter: "const let static",
     varTyped: true,
-    varModifiers: "mut",
+    varModifiers: "mut ref",
     rawIdent: p.seq("r#", p.char(cs.identStart), p.span(cs.identCont)),
     genericCall: "<>",
     checks: [

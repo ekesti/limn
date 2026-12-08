@@ -1,0 +1,66 @@
+| struct Node { int x; struct Node next; };
+  ^^^^^^ kwd
+         ^^^^ type
+              ^ punct
+                ^^^ type
+                    ^ prop
+                     ^ punct
+                       ^^^^^^ kwd
+                              ^^^^ type
+                                   ^^^^ prop
+                                       ^ punct
+                                         ^^ punct
+| typedef struct Node { int x; } Node;
+  ^^^^^^^ kwd
+          ^^^^^^ kwd
+                 ^^^^ type
+                      ^ punct
+                        ^^^ type
+                            ^ prop
+                             ^ punct
+                               ^ punct
+                                 ^^^^ var
+                                     ^ punct
+| typedef struct { int y; } Anon;
+  ^^^^^^^ kwd
+          ^^^^^^ kwd
+                 ^ punct
+                   ^^^ type
+                       ^ prop
+                        ^ punct
+                          ^ punct
+                            ^^^^ var
+                                ^ punct
+| typedef struct Node Node;
+  ^^^^^^^ kwd
+          ^^^^^^ kwd
+                 ^^^^ type
+                      ^^^^ var
+                          ^ punct
+| typedef union Data { int i; float f; } Data;
+  ^^^^^^^ kwd
+          ^^^^^ kwd
+                ^^^^ type
+                     ^ punct
+                       ^^^ type
+                           ^ prop
+                            ^ punct
+                              ^^^^^ type
+                                    ^ prop
+                                     ^ punct
+                                       ^ punct
+                                         ^^^^ var
+                                             ^ punct
+| typedef const struct Node *NodePtr;
+  ^^^^^^^ kwd
+          ^^^^^ kwd
+                ^^^^^^ kwd
+                       ^^^^ type
+                            ^ oper
+                             ^^^^^^^ var
+                                    ^ punct
+| struct Node item;
+  ^^^^^^ kwd
+         ^^^^ type
+              ^^^^ var
+                  ^ punct

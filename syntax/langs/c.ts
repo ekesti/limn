@@ -20,12 +20,40 @@ export default codeLang({
       rule(p.seq("/*", p.until("*/", { consumeClose: true })).emit("cmnt")),
     ] as const;
     const cStructBody = g.mode("cStructBody");
+    const cStructBrace = g
+      .mode("cStructBrace")
+      .skipSpaces()
+      .onNewline(g.stay())
+      .onDefault(g.popReconsume())
+      .rules(...cComments, lit("{", "punct", { trans: g.to(cStructBody) }));
     const cStructHead = g
       .mode("cStructHead")
       .skipSpaces()
       .onNewline(g.stay())
       .onDefault(g.popReconsume())
-      .rules(...cComments, lit("{", "punct", { trans: g.to(cStructBody) }), rule(cIdentPat.emit("type")));
+      .rules(
+        ...cComments,
+        lit("{", "punct", { trans: g.to(cStructBody) }),
+        rule(cIdentPat.emit("type"), { trans: g.to(cStructBrace) }),
+      );
+    const cTypedefHead = g
+      .mode("cTypedefHead")
+      .skipSpaces()
+      .onNewline(g.stay())
+      .onDefault(g.popReconsume())
+      .rules(
+        ...cComments,
+        rule(p.seq(p.choice("struct", "union").emit("kwd"), p.notLook(p.char(cs.identCont))), {
+          trans: g.to(cStructHead),
+        }),
+        identRule({ table: cTable, fallback: "type" })
+          .onWords(
+            ["const", "volatile", "unsigned", "signed", "short", "long", "enum", "restrict", "_Atomic"],
+            g.stay(),
+          )
+          .trans(g.pop())
+          .toRule(),
+      );
 
     cStructBody
       .skipSpaces()
@@ -51,6 +79,10 @@ export default codeLang({
         prevNot: cs.identCont,
         trans: g.push(cStructHead),
       }),
+      rule(p.seq(p.lit("typedef").emit("kwd"), p.notLook(p.char(cs.identCont))), {
+        prevNot: cs.identCont,
+        trans: g.push(cTypedefHead),
+      }),
       lit("->", "oper", { trans: g.push(ctx.afterDot!) }),
       sepNumber({ sep: "'", suffix: "uUlLfF" }),
     ];
@@ -59,7 +91,7 @@ export default codeLang({
     keywords: C_KEYWORDS,
     types: C_TYPES,
     constants: C_CONSTS,
-    typeAfter: "enum typedef",
+    typeAfter: "enum",
   },
   comments: { line: "//", block: ["/*", "*/"] },
   strings: [

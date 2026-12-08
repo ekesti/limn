@@ -594,6 +594,24 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
       }
       if (varExpect) {
         const varDone = varColon ? g.to(varColon) : g.pop();
+        const hasVarTable = varModifierWords.length > 0 || Boolean(spec.words.constants);
+        let varIdent = identRule({
+          start: startSet,
+          cont: contSet,
+          table: hasVarTable
+            ? words({
+                foldCase: spec.words.foldCase,
+                kwd: spec.words.varModifiers,
+                const: spec.words.constants,
+              })
+            : undefined,
+          callParen: true,
+          fallback: "var",
+        });
+        if (varModifierWords.length > 0) varIdent = varIdent.onWords(varModifierWords, g.stay());
+        if (spec.words.constants) varIdent = varIdent.onKind("const", g.pop());
+        varIdent = varIdent.trans(varDone);
+
         varExpect
           .skipSpaces()
           .onNewline(g.pop())
@@ -601,19 +619,20 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
           .rules(
             ...expectComments,
             ...(rawIdent ? [rule(rawIdent.emit("var"), { trans: varDone })] : []),
-            ...(varModifierWords.length > 0
+            ...(spec.words.typePathSep && spec.words.types
               ? [
-                  identRule({
-                    start: startSet,
-                    cont: contSet,
-                    table: words({ foldCase: spec.words.foldCase, kwd: spec.words.varModifiers }),
-                    fallback: "var",
-                  })
-                    .onWords(varModifierWords, g.stay())
-                    .trans(varDone)
-                    .toRule(),
+                  rule(
+                    p.seq(
+                      p.seq(p.char(startSet), p.span(contSet)).classify(mainTable, "plain", {
+                        requireHit: true,
+                      }),
+                      p.look(spec.words.typePathSep),
+                    ),
+                    { trans: g.pop() },
+                  ),
                 ]
-              : [ident({ start: startSet, cont: contSet, fallback: "var", trans: varDone })]),
+              : []),
+            varIdent.toRule(),
           );
       }
 
