@@ -8,4 +8,5 @@ if let Err(e) = res {}
 if let None = x {}
 let Option::Some(z) = x;
 let Point(a, b) = p;
+let Point { x, y } = p;
 match x { Some(y) => {} None => {} }

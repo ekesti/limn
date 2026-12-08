@@ -605,9 +605,8 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
                 const: spec.words.constants,
               })
             : undefined,
-          callParen: true,
           fallback: "var",
-        });
+        }).onFallback("(", "type");
         if (varModifierWords.length > 0) varIdent = varIdent.onWords(varModifierWords, g.stay());
         if (spec.words.constants) varIdent = varIdent.onKind("const", g.pop());
         varIdent = varIdent.trans(varDone);

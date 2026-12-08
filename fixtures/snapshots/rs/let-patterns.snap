@@ -88,7 +88,7 @@
                          ^ punct
 | let Point(a, b) = p;
   ^^^ kwd
-      ^^^^^ func
+      ^^^^^ type
            ^ punct
             ^ var
              ^ punct
@@ -97,6 +97,17 @@
                   ^ oper
                     ^ var
                      ^ punct
+| let Point { x, y } = p;
+  ^^^ kwd
+      ^^^^^ type
+            ^ punct
+              ^ var
+               ^ punct
+                 ^ var
+                   ^ punct
+                     ^ oper
+                       ^ var
+                        ^ punct
 | match x { Some(y) => {} None => {} }
   ^^^^^ kwd
         ^ var

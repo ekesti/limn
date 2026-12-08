@@ -95,6 +95,16 @@ export default codeLang({
         prevNot: cs.identCont,
         trans: g.push(rsStructHead),
       }),
+      // `let Point { x, y } = p` — struct pattern constructor after `let`.
+      rule(
+        p.seq(
+          p.lit("let").emit("kwd"),
+          p.span(cs.ws, { min: 1 }),
+          rsIdentPat.emit("type"),
+          p.look(p.seq(p.span(cs.ws), "{")),
+        ),
+        { prevNot: cs.identCont },
+      ),
       // Keep `const fn` / `const unsafe` / `const extern` out of `varExpect`.
       rule(
         p.seq(
