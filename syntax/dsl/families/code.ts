@@ -508,15 +508,17 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
             .onDefault(g.popReconsume())
             .rules(
               ...expectComments,
-              ...(typeParams && tpOpen ? [lit(tpOpen, tpKind, { trans: g.push(typeParams) })] : []),
-              ...(spec.words.typePathSep
-                ? [lit(spec.words.typePathSep, "punct", { trans: g.to(expectMode) })]
-                : []),
+              // Type operators run before the type-parameter opener so languages can
+              // share a lead byte with it (`typeBinOps: ["<:"]` next to `genericCall: "<>"`).
               ...(opts.listComma
                 ? [lit(",", "punct", { trans: g.to(expectMode) })]
                 : spec.words.typeBinOps?.length
                   ? [lit(spec.words.typeBinOps, "oper", { trans: g.to(expectMode) })]
                   : []),
+              ...(typeParams && tpOpen ? [lit(tpOpen, tpKind, { trans: g.push(typeParams) })] : []),
+              ...(spec.words.typePathSep
+                ? [lit(spec.words.typePathSep, "punct", { trans: g.to(expectMode) })]
+                : []),
             );
         }
         const done = afterMode ? g.to(afterMode) : g.pop();
