@@ -34,6 +34,20 @@ def load_languages() -> list[str]:
     return list(load_config()["languages"])
 
 
+def load_corpus_spec() -> dict[str, str]:
+    corpus = load_config().get("corpus", {})
+    return {str(k): str(v) for k, v in corpus.items()}
+
+
+def save_corpus_spec(version: str, url: str, sha256: str) -> None:
+    cfg = load_config()
+    updated: dict[str, Any] = {"corpus": {"version": version, "url": url, "sha256": sha256}}
+    for k, v in cfg.items():
+        if k != "corpus":
+            updated[k] = v
+    save_config(updated)
+
+
 def load_popularity_tiers() -> tuple[set[str], set[str], set[str]]:
     tiers = load_config().get("popularity_tiers", {})
     return set(tiers.get("core", ())), set(tiers.get("niche", ())), set(tiers.get("superset", ()))

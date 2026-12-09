@@ -1,4 +1,9 @@
 {
+  "corpus": {
+    "version": "detect-corpus-v1",
+    "url": "https://github.com/ekesti/limn/releases/download/detect-corpus-v1/limn-detect-corpus-v1.tar.xz",
+    "sha256": "a2fb299bc4e3f111f775d25a5b69b71b044bfd325bf799fa304383c03b030c66"
+  },
   "languages": [
     "ada",
     "antlr",

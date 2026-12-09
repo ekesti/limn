@@ -321,7 +321,14 @@ def build_splits(
     by_lang_repo: dict[str, dict[str, list[dict[str, Any]]]] = {l: defaultdict(list) for l in langs}
     seen_global: set[str] = set()
 
-    for p in sorted(RAW_DIR.glob("*.jsonl")):
+    raw_files = sorted(RAW_DIR.glob("*.jsonl"))
+    if not raw_files:
+        raise SystemExit(
+            f"Error: no raw corpus files found in {RAW_DIR}.\n"
+            "Run `uv run --project tools/detect limn-detect pull-corpus` first."
+        )
+
+    for p in raw_files:
         with p.open("r", encoding="utf-8") as f:
             for line in f:
                 if not line.strip():
