@@ -12,6 +12,7 @@
     "bat",
     "c",
     "caddy",
+    "cangjie",
     "clojure",
     "cmake",
     "codeowners",
@@ -868,6 +869,55 @@
         ".handlebars",
         ".hbs",
         ".mustache"
+      ]
+    },
+    "cangjie": {
+      "repos": [
+        "CangjiePL/CangjieMagic",
+        "Celading/Ignite",
+        "Elliot971/cangjie-tui",
+        "HapPub/Hap",
+        "PlayWithAndyJin/ModernMirror-Cangjie",
+        "SunriseSummer/CangjieGUI",
+        "SunriseSummer/CangjieSDL",
+        "SunriseSummer/CangjieSkills",
+        "SunriseSummer/PlotMore",
+        "TwoLonger22/cangjie",
+        "Zxilly/windows-cj",
+        "cangjielanguage/CangjieMagic-Examples",
+        "cangjielanguage/Exercises",
+        "cangjielanguage/HarmonyOS-Cangjie-Cases",
+        "cangjielanguage/Learning",
+        "cangjielanguage/cangjie_docs",
+        "cangjielanguage/cangjie_js_interop",
+        "cangjielanguage/cangjie_python_interop",
+        "cangjielanguage/cangjie_runtime",
+        "cangjielanguage/cangjie_stdx",
+        "cangjielanguage/cangjie_test",
+        "causerp/clibrary",
+        "chiyuki0325/termhelper",
+        "cjbind/cjbind",
+        "cjhCoder7/CangjieBench",
+        "copurxia/lanlu",
+        "dgcor/dgengine-cj",
+        "georgejkaye/circuit-cj",
+        "gtn1024/cjdotenv",
+        "jstzwj/bao",
+        "l3gi0nXXXX/Metis-agent",
+        "liluolinder/selineRead",
+        "lyx-0528/2026_buaa_cangjie_project_2FA",
+        "mpv-ohos/mpv-cj",
+        "mtpkiss/wen",
+        "yangyongzhen/cjh",
+        "ystyle/cjvs",
+        "ystyle/embed-cj",
+        "ystyle/mustache-cj",
+        "ystyle/refine",
+        "ystyle/tang",
+        "zhh2001/louke"
+      ],
+      "extensions": [
+        ".cj"
       ]
     }
   }
