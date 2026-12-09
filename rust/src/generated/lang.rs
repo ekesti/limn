@@ -16,7 +16,7 @@ pub use super::grammars::{antlr, apache, caddy, cmake, codeowners, cue, dotenv, 
 #[cfg(feature = "lang-docs")]
 pub use super::grammars::{asciidoc, md, mdx, mermaid, rst, tex, typst};
 #[cfg(feature = "lang-functional")]
-pub use super::grammars::{clojure, elixir, elm, erlang, fsharp, gleam, haskell, lean, lisp, ocaml, prolog, scheme};
+pub use super::grammars::{clojure, elixir, elm, erlang, fsharp, gleam, haskell, lean, lisp, moonbit, ocaml, prolog, scheme};
 #[cfg(feature = "lang-js")]
 pub use super::grammars::{arkts, js, jsx, ts, tsx};
 #[cfg(feature = "lang-scripting")]
@@ -36,7 +36,7 @@ static ALL_REG: OnceLock<Registry> = OnceLock::new();
 pub fn all() -> &'static Registry {
     ALL_REG.get_or_init(|| {
         #[allow(unused_mut)]
-        let mut grammars = Vec::with_capacity(118);
+        let mut grammars = Vec::with_capacity(119);
 
         #[cfg(feature = "lang-app")]
         {
@@ -98,6 +98,7 @@ pub fn all() -> &'static Registry {
             grammars.push(haskell().clone());
             grammars.push(lean().clone());
             grammars.push(lisp().clone());
+            grammars.push(moonbit().clone());
             grammars.push(ocaml().clone());
             grammars.push(prolog().clone());
             grammars.push(scheme().clone());

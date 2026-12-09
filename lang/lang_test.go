@@ -127,6 +127,7 @@ var languageSamples = map[string]string{
 	"odin":          "package main\nadd :: proc(a, b: int) -> int { return a + b }\n",
 	"vim":           "\" config\nset number expandtab\nlet g:ok = v:true\nnnoremap <Leader>w :w<CR>\n",
 	"wat":           "(; add ;)\n(module (func $add (param $a i32) (param $b i32) (result i32) (i32.add (local.get $a) (local.get $b))))\n",
+	"moonbit":       "///|\npub fn main {\n  let mut n = 0b1010\n  println(\"hi \\{n}\")\n}\n",
 }
 
 func assertValidPartition(t *testing.T, langName, src string, toks []limn.Token) {

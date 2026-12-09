@@ -72,6 +72,7 @@ pub const matlab = grammars.matlab;
 pub const md = grammars.md;
 pub const mdx = grammars.mdx;
 pub const mermaid = grammars.mermaid;
+pub const moonbit = grammars.moonbit;
 pub const nginx = grammars.nginx;
 pub const nim = grammars.nim;
 pub const nix = grammars.nix;
@@ -124,7 +125,7 @@ pub const xml = grammars.xml;
 pub const yaml = grammars.yaml;
 pub const zig = grammars.zig;
 
-const all_grammars = [118]engine.Grammar{
+const all_grammars = [119]engine.Grammar{
     ada().*,
     antlr().*,
     apache().*,
@@ -192,6 +193,7 @@ const all_grammars = [118]engine.Grammar{
     md().*,
     mdx().*,
     mermaid().*,
+    moonbit().*,
     nginx().*,
     nim().*,
     nix().*,
@@ -321,6 +323,7 @@ pub const names: []const [:0]const u8 = &.{
     "md",
     "mdx",
     "mermaid",
+    "moonbit",
     "nginx",
     "nim",
     "nix",

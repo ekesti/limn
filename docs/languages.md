@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Systems and Hardware | `lang-systems` | ada, asm, c, cpp, dts, fortran, glsl, go, hlsl, jai, llvm, nim, objc, objcpp, odin, pascal, rs, verilog, vhdl, wat, wgsl, zig |
 | Application and Managed | `lang-app` | cs, dart, groovy, java, kt, php, scala, solidity, swift, vb |
-| Functional and Logic | `lang-functional` | clojure, elixir, elm, erlang, fsharp, gleam, haskell, lean, lisp, ocaml, prolog, scheme |
+| Functional and Logic | `lang-functional` | clojure, elixir, elm, erlang, fsharp, gleam, haskell, lean, lisp, moonbit, ocaml, prolog, scheme |
 | Scripting and Scientific | `lang-scripting` | gdscript, julia, lua, matlab, nix, perl, py, r, rb, tcl, vim |
 | JavaScript and TypeScript | `lang-js` | arkts, js, jsx, ts, tsx |
 | Web Markup and Styles | `lang-web` | astro, css, handlebars, html, jinja, liquid, nunjucks, sass, scss, svelte, svg, vue, wxml, xml |
@@ -85,6 +85,7 @@
 | `md` | `markdown` | Docs and Diagrams |
 | `mdx` | - | Docs and Diagrams |
 | `mermaid` | `mmd` | Docs and Diagrams |
+| `moonbit` | `mbt` | Functional and Logic |
 | `nginx` | `nginxconf` | Data, Config, and Query |
 | `nim` | - | Systems and Hardware |
 | `nix` | - | Scripting and Scientific |

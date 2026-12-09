@@ -1,0 +1,321 @@
+| ///|
+  ^^^^ cmnt
+| /// Expression evaluator with pattern matching.
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|
+| pub(all) enum Expr {
+  ^^^ kwd
+     ^ punct
+      ^^^ kwd
+         ^ punct
+           ^^^^ kwd
+                ^^^^ type
+                     ^ punct
+|   Num(Int)
+    ^^^ func
+       ^ punct
+        ^^^ type
+           ^ punct
+|   Mul(Expr, Expr)
+    ^^^ func
+       ^ punct
+        ^^^^ var
+            ^ punct
+              ^^^^ var
+                  ^ punct
+| }
+  ^ punct
+|
+| pub struct Point {
+  ^^^ kwd
+      ^^^^^^ kwd
+             ^^^^^ type
+                   ^ punct
+|   x : Double
+    ^ var
+      ^ punct
+        ^^^^^^ type
+|   y : Double
+    ^ var
+      ^ punct
+        ^^^^^^ type
+| } derive(Show)
+  ^ punct
+    ^^^^^^ kwd
+          ^ punct
+           ^^^^ type
+               ^ punct
+|
+| pub trait Shape {
+  ^^^ kwd
+      ^^^^^ kwd
+            ^^^^^ type
+                  ^ punct
+|   area(Self) -> Double
+    ^^^^ func
+        ^ punct
+         ^^^^ type
+             ^ punct
+               ^^ oper
+                  ^^^^^^ type
+| }
+  ^ punct
+|
+| impl Shape for Point with area(self) {
+  ^^^^ kwd
+       ^^^^^ type
+             ^^^ kwd
+                 ^^^^^ type
+                       ^^^^ kwd
+                            ^^^^ func
+                                ^ punct
+                                 ^^^^ var
+                                     ^ punct
+                                       ^ punct
+|   self.x * self.y
+    ^^^^ var
+        ^ punct
+         ^ prop
+           ^ oper
+             ^^^^ var
+                 ^ punct
+                  ^ prop
+| }
+  ^ punct
+|
+| extend Point with Show::{to_repr}
+  ^^^^^^ kwd
+         ^^^^^ type
+               ^^^^ kwd
+                    ^^^^ type
+                        ^^^ punct
+                           ^^^^^^^ var
+                                  ^ punct
+|
+| #derive(Eq, Debug)
+  ^^^^^^^ kwd
+         ^ punct
+          ^^ type
+            ^ punct
+              ^^^^^ type
+                   ^ punct
+| pub enum Token {
+  ^^^ kwd
+      ^^^^ kwd
+           ^^^^^ type
+                 ^ punct
+|   Ident(String)
+    ^^^^^ func
+         ^ punct
+          ^^^^^^ type
+                ^ punct
+|   Number(Int64)
+    ^^^^^^ func
+          ^ punct
+           ^^^^^ type
+                ^ punct
+| }
+  ^ punct
+|
+| const MAX_ITEMS : Int = 64
+  ^^^^^ kwd
+        ^^^^^^^^^ var
+                  ^ punct
+                    ^^^ type
+                        ^ oper
+                          ^^ num
+|
+| pub fn eval(expr : Expr) -> Int {
+  ^^^ kwd
+      ^^ kwd
+         ^^^^ func
+             ^ punct
+              ^^^^ var
+                   ^ punct
+                     ^^^^ type
+                         ^ punct
+                           ^^ oper
+                              ^^^ type
+                                  ^ punct
+|   match expr {
+    ^^^^^ kwd
+          ^^^^ var
+               ^ punct
+|     Num(n) => n
+      ^^^ func
+         ^ punct
+          ^ var
+           ^ punct
+             ^^ oper
+                ^ var
+|     Mul(a, b) => eval(a) * eval(b)
+      ^^^ func
+         ^ punct
+          ^ var
+           ^ punct
+             ^ var
+              ^ punct
+                ^^ oper
+                   ^^^^ func
+                       ^ punct
+                        ^ var
+                         ^ punct
+                           ^ oper
+                             ^^^^ func
+                                 ^ punct
+                                  ^ var
+                                   ^ punct
+|   }
+    ^ punct
+| }
+  ^ punct
+|
+| fn Point::length(self : Point) -> Double {
+  ^^ kwd
+     ^^^^^ type
+          ^^ punct
+            ^^^^^^ func
+                  ^ punct
+                   ^^^^ var
+                        ^ punct
+                          ^^^^^ type
+                               ^ punct
+                                 ^^ oper
+                                    ^^^^^^ type
+                                           ^ punct
+|   (self.x * self.x + self.y * self.y).sqrt()
+    ^ punct
+     ^^^^ var
+         ^ punct
+          ^ prop
+            ^ oper
+              ^^^^ var
+                  ^ punct
+                   ^ prop
+                     ^ oper
+                       ^^^^ var
+                           ^ punct
+                            ^ prop
+                              ^ oper
+                                ^^^^ var
+                                    ^ punct
+                                     ^ prop
+                                      ^^ punct
+                                        ^^^^ func
+                                            ^^ punct
+| }
+  ^ punct
+|
+| pub fn main {
+  ^^^ kwd
+      ^^ kwd
+         ^^^^ func
+              ^ punct
+|   let mut total = 0
+    ^^^ kwd
+        ^^^ kwd
+            ^^^^^ var
+                  ^ oper
+                    ^ num
+|   let names = ["moon", "bit"]
+    ^^^ kwd
+        ^^^^^ var
+              ^ oper
+                ^ punct
+                 ^^^^^^ str
+                       ^ punct
+                         ^^^^^ str
+                              ^ punct
+|   let p = Point::{ x: 3.0, y: 4.0 }
+    ^^^ kwd
+        ^ var
+          ^ oper
+            ^^^^^ var
+                 ^^^ punct
+                     ^ var
+                      ^ punct
+                        ^^^ num
+                           ^ punct
+                             ^ var
+                              ^ punct
+                                ^^^ num
+                                    ^ punct
+|   for name in names {
+    ^^^ kwd
+        ^^^^ var
+             ^^ kwd
+                ^^^^^ var
+                      ^ punct
+|     println("hello \{name}")
+      ^^^^^^^ func
+             ^ punct
+              ^^^^^^^ str
+                     ^^ kwd
+                       ^^^^ var
+                           ^ kwd
+                            ^ str
+                             ^ punct
+|   }
+    ^ punct
+|   while total < MAX_ITEMS {
+    ^^^^^ kwd
+          ^^^^^ var
+                ^ oper
+                  ^^^^^^^^^ var
+                            ^ punct
+|     total += 1
+      ^^^^^ var
+            ^^ oper
+               ^ num
+|   }
+    ^ punct
+|   guard total > 0 else { return }
+    ^^^^^ kwd
+          ^^^^^ var
+                ^ oper
+                  ^ num
+                    ^^^^ kwd
+                         ^ punct
+                           ^^^^^^ kwd
+                                  ^ punct
+|   let result = try eval(Num(42)) catch { _ => 0 } noraise { n => n }
+    ^^^ kwd
+        ^^^^^^ var
+               ^ oper
+                 ^^^ kwd
+                     ^^^^ func
+                         ^ punct
+                          ^^^ func
+                             ^ punct
+                              ^^ num
+                                ^^ punct
+                                   ^^^^^ kwd
+                                         ^ punct
+                                           ^ var
+                                             ^^ oper
+                                                ^ num
+                                                  ^ punct
+                                                    ^^^^^^^ kwd
+                                                            ^ punct
+                                                              ^ var
+                                                                ^^ oper
+                                                                   ^ var
+                                                                     ^ punct
+|   println("result = \{result}, length = \{p.length()}")
+    ^^^^^^^ func
+           ^ punct
+            ^^^^^^^^^^ str
+                      ^^ kwd
+                        ^^^^^^ var
+                              ^ kwd
+                               ^^^^^^^^^^^ str
+                                          ^^ kwd
+                                            ^ var
+                                             ^ punct
+                                              ^^^^^^ func
+                                                    ^^ punct
+                                                      ^ kwd
+                                                       ^ str
+                                                        ^ punct
+| }
+  ^ punct

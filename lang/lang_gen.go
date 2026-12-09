@@ -89,6 +89,7 @@ func All() *limn.Registry {
 			MD(),
 			MDX(),
 			Mermaid(),
+			Moonbit(),
 			Nginx(),
 			Nim(),
 			Nix(),

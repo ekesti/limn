@@ -1,0 +1,323 @@
+| suberror ParseError {
+  ^^^^^^^^ kwd
+           ^^^^^^^^^^ type
+                      ^ punct
+|   InvalidChar(Char)
+    ^^^^^^^^^^^ func
+               ^ punct
+                ^^^^ type
+                    ^ punct
+|   UnexpectedEof
+    ^^^^^^^^^^^^^ var
+| }
+  ^ punct
+|
+| fn parse(input : String) -> Int raise ParseError {
+  ^^ kwd
+     ^^^^^ func
+          ^ punct
+           ^^^^^ var
+                 ^ punct
+                   ^^^^^^ type
+                         ^ punct
+                           ^^ oper
+                              ^^^ type
+                                  ^^^^^ kwd
+                                        ^^^^^^^^^^ var
+                                                   ^ punct
+|   for c in input {
+    ^^^ kwd
+        ^ var
+          ^^ kwd
+             ^^^^^ var
+                   ^ punct
+|     if c == 'x' {
+      ^^ kwd
+         ^ var
+           ^^ oper
+              ^^^ str
+                  ^ punct
+|       raise ParseError::InvalidChar(c)
+        ^^^^^ kwd
+              ^^^^^^^^^^ var
+                        ^^ punct
+                          ^^^^^^^^^^^ func
+                                     ^ punct
+                                      ^ var
+                                       ^ punct
+|     }
+      ^ punct
+|   }
+    ^ punct
+|   raise ParseError::UnexpectedEof
+    ^^^^^ kwd
+          ^^^^^^^^^^ var
+                    ^^ punct
+                      ^^^^^^^^^^^^^ var
+| }
+  ^ punct
+|
+| fn safe_parse(input : String) -> Int {
+  ^^ kwd
+     ^^^^^^^^^^ func
+               ^ punct
+                ^^^^^ var
+                      ^ punct
+                        ^^^^^^ type
+                              ^ punct
+                                ^^ oper
+                                   ^^^ type
+                                       ^ punct
+|   try parse(input) catch {
+    ^^^ kwd
+        ^^^^^ func
+             ^ punct
+              ^^^^^ var
+                   ^ punct
+                     ^^^^^ kwd
+                           ^ punct
+|     ParseError::InvalidChar(c) => {
+      ^^^^^^^^^^ var
+                ^^ punct
+                  ^^^^^^^^^^^ func
+                             ^ punct
+                              ^ var
+                               ^ punct
+                                 ^^ oper
+                                    ^ punct
+|       println("bad char \{c}")
+        ^^^^^^^ func
+               ^ punct
+                ^^^^^^^^^^ str
+                          ^^ kwd
+                            ^ var
+                             ^ kwd
+                              ^ str
+                               ^ punct
+|       0
+        ^ num
+|     }
+      ^ punct
+|     ParseError::UnexpectedEof => -1
+      ^^^^^^^^^^ var
+                ^^ punct
+                  ^^^^^^^^^^^^^ var
+                                ^^ oper
+                                   ^ oper
+                                    ^ num
+|   } noraise {
+    ^ punct
+      ^^^^^^^ kwd
+              ^ punct
+|     value => value
+      ^^^^^ var
+            ^^ oper
+               ^^^^^ var
+|   }
+    ^ punct
+| }
+  ^ punct
+|
+| test "safe_parse" {
+  ^^^^ kwd
+       ^^^^^^^^^^^^ str
+                    ^ punct
+|   inspect(safe_parse("12"), content="12")
+    ^^^^^^^ func
+           ^ punct
+            ^^^^^^^^^^ func
+                      ^ punct
+                       ^^^^ str
+                           ^^ punct
+                              ^^^^^^^ var
+                                     ^ oper
+                                      ^^^^ str
+                                          ^ punct
+| }
+  ^ punct
+|
+| fn ranges(n : Int) -> Unit {
+  ^^ kwd
+     ^^^^^^ func
+           ^ punct
+            ^ var
+              ^ punct
+                ^^^ type
+                   ^ punct
+                     ^^ oper
+                        ^^^^ type
+                             ^ punct
+|   for i in 0..<n {
+    ^^^ kwd
+        ^ var
+          ^^ kwd
+             ^ num
+              ^^^ oper
+                 ^ var
+                   ^ punct
+|     println(i)
+      ^^^^^^^ func
+             ^ punct
+              ^ var
+               ^ punct
+|   }
+    ^ punct
+|   for i in n>..0 {
+    ^^^ kwd
+        ^ var
+          ^^ kwd
+             ^ var
+              ^^^ oper
+                 ^ num
+                   ^ punct
+|     println(i)
+      ^^^^^^^ func
+             ^ punct
+              ^ var
+               ^ punct
+|   }
+    ^ punct
+|   for i in 1..<=n {
+    ^^^ kwd
+        ^ var
+          ^^ kwd
+             ^ num
+              ^^^^ oper
+                  ^ var
+                    ^ punct
+|     println(i)
+      ^^^^^^^ func
+             ^ punct
+              ^ var
+               ^ punct
+|   }
+    ^ punct
+| }
+  ^ punct
+|
+| fn pipeline() -> Unit {
+  ^^ kwd
+     ^^^^^^^^ func
+             ^^ punct
+                ^^ oper
+                   ^^^^ type
+                        ^ punct
+|   let xs = [1, 2, 3]
+    ^^^ kwd
+        ^^ var
+           ^ oper
+             ^ punct
+              ^ num
+               ^ punct
+                 ^ num
+                  ^ punct
+                    ^ num
+                     ^ punct
+|   xs |> Array::push(4) |> ignore
+    ^^ var
+       ^^ oper
+          ^^^^^ type
+               ^^ punct
+                 ^^^^ func
+                     ^ punct
+                      ^ num
+                       ^ punct
+                         ^^ oper
+                            ^^^^^^ var
+|   let doubled = double <| 21
+    ^^^ kwd
+        ^^^^^^^ var
+                ^ oper
+                  ^^^^^^ var
+                         ^^ oper
+                            ^^ num
+|   let ys = [..xs, 5]
+    ^^^ kwd
+        ^^ var
+           ^ oper
+             ^^^ punct
+                ^^ var
+                  ^ punct
+                    ^ num
+                     ^ punct
+|   let sum = xs..fold(0, fn(acc, x) { acc + x })
+    ^^^ kwd
+        ^^^ var
+            ^ oper
+              ^^ var
+                ^^ punct
+                  ^^^^ func
+                      ^ punct
+                       ^ num
+                        ^ punct
+                          ^^ kwd
+                            ^ punct
+                             ^^^ var
+                                ^ punct
+                                  ^ var
+                                   ^ punct
+                                     ^ punct
+                                       ^^^ var
+                                           ^ oper
+                                             ^ var
+                                               ^^ punct
+|   let label = fn(x~ : Int, y? : Int) -> Int { x + y.unwrap_or(0) }
+    ^^^ kwd
+        ^^^^^ var
+              ^ oper
+                ^^ kwd
+                  ^ punct
+                   ^ var
+                    ^ oper
+                      ^ punct
+                        ^^^ type
+                           ^ punct
+                             ^ var
+                              ^ oper
+                                ^ punct
+                                  ^^^ type
+                                     ^ punct
+                                       ^^ oper
+                                          ^^^ type
+                                              ^ punct
+                                                ^ var
+                                                  ^ oper
+                                                    ^ var
+                                                     ^ punct
+                                                      ^^^^^^^^^ func
+                                                               ^ punct
+                                                                ^ num
+                                                                 ^ punct
+                                                                   ^ punct
+| }
+  ^ punct
+|
+| async fn fetch(url : String) -> String {
+  ^^^^^ kwd
+        ^^ kwd
+           ^^^^^ func
+                ^ punct
+                 ^^^ var
+                     ^ punct
+                       ^^^^^^ type
+                             ^ punct
+                               ^^ oper
+                                  ^^^^^^ type
+                                         ^ punct
+|   defer println("done")
+    ^^^^^ kwd
+          ^^^^^^^ func
+                 ^ punct
+                  ^^^^^^ str
+                        ^ punct
+|   @http.get(url).text()
+    ^^^^^ type
+         ^ punct
+          ^^^ func
+             ^ punct
+              ^^^ var
+                 ^^ punct
+                   ^^^^ func
+                       ^^ punct
+| }
+  ^ punct
