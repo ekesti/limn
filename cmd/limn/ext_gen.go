@@ -63,6 +63,8 @@ func langFromFilename(name string) string {
 		return "c"
 	case "caddy", "caddyfile":
 		return "caddy"
+	case "cj":
+		return "cangjie"
 	case "clj", "cljs", "cljc", "edn":
 		return "clojure"
 	case "cmake":

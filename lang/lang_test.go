@@ -127,6 +127,7 @@ var languageSamples = map[string]string{
 	"odin":          "package main\nadd :: proc(a, b: int) -> int { return a + b }\n",
 	"vim":           "\" config\nset number expandtab\nlet g:ok = v:true\nnnoremap <Leader>w :w<CR>\n",
 	"wat":           "(; add ;)\n(module (func $add (param $a i32) (param $b i32) (result i32) (i32.add (local.get $a) (local.get $b))))\n",
+	"cangjie":       "/* nested /* c */ */\n@OverflowWrapping\npublic func add(a: Int64, b: Int64): Int64 { return a + b }\nmain(): Int64 { let n = 0b1010; println(\"sum = ${add(1, 2)}\"); return 0 }\n",
 }
 
 func assertValidPartition(t *testing.T, langName, src string, toks []limn.Token) {

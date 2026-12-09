@@ -1,0 +1,187 @@
+| package demo.literals
+  ^^^^^^^ kwd
+          ^^^^ var
+              ^ punct
+               ^^^^^^^^ prop
+|
+| // Numbers: four bases, `_` separators, and width suffixes
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| let dec = 1_000_000
+  ^^^ kwd
+      ^^^ var
+          ^ oper
+            ^^^^^^^^^ num
+| let bin = 0b1010_1010
+  ^^^ kwd
+      ^^^ var
+          ^ oper
+            ^^^^^^^^^^^ num
+| let oct = 0o755
+  ^^^ kwd
+      ^^^ var
+          ^ oper
+            ^^^^^ num
+| let hex = 0xDEAD_BEEF
+  ^^^ kwd
+      ^^^ var
+          ^ oper
+            ^^^^^^^^^^^ num
+| let i8: Int8 = 12i8
+  ^^^ kwd
+      ^^ var
+        ^ punct
+          ^^^^ type
+               ^ oper
+                 ^^^^ num
+| let u64 = 18_446_744_073_709_551_615u64
+  ^^^ kwd
+      ^^^ var
+          ^ oper
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ num
+| let f32 = 1.5f32
+  ^^^ kwd
+      ^^^ var
+          ^ oper
+            ^^^^^^ num
+| let f16 = 0.25f16
+  ^^^ kwd
+      ^^^ var
+          ^ oper
+            ^^^^^^^ num
+| let sci = 6.02e23
+  ^^^ kwd
+      ^^^ var
+          ^ oper
+            ^^^^^^^ num
+| let fraction = .5
+  ^^^ kwd
+      ^^^^^^^^ var
+               ^ oper
+                 ^^ num
+| let hexFloat = 0x1.8p+3
+  ^^^ kwd
+      ^^^^^^^^ var
+               ^ oper
+                 ^^^^^^^^ num
+|
+| // Runes and bytes
+  ^^^^^^^^^^^^^^^^^^ cmnt
+| let rune = '中'
+  ^^^ kwd
+      ^^^^ var
+           ^ oper
+             ^^^^ str
+| let escapedRune = '\n'
+  ^^^ kwd
+      ^^^^^^^^^^^ var
+                  ^ oper
+                    ^ str
+                     ^^ esc
+                       ^ str
+| let unicodeRune = '\u{4e2d}'
+  ^^^ kwd
+      ^^^^^^^^^^^ var
+                  ^ oper
+                    ^ str
+                     ^^^^^^^^ esc
+                             ^ str
+| let byte = b'A'
+  ^^^ kwd
+      ^^^^ var
+           ^ oper
+             ^^^^ str
+| let byteEscape = b'\u{41}'
+  ^^^ kwd
+      ^^^^^^^^^^ var
+                 ^ oper
+                   ^^ str
+                     ^^^^^^ esc
+                           ^ str
+| let bytes = b"\u{0}\u{1}"
+  ^^^ kwd
+      ^^^^^ var
+            ^ oper
+              ^^ str
+                ^^^^^^^^^^ esc
+                          ^ str
+|
+| // Line strings with escapes and ${} interpolation
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| let plain = "tab\t newline\n quote\" dollar\$"
+  ^^^ kwd
+      ^^^^^ var
+            ^ oper
+              ^^^^ str
+                  ^^ esc
+                    ^^^^^^^^ str
+                            ^^ esc
+                              ^^^^^^ str
+                                    ^^ esc
+                                      ^^^^^^^ str
+                                             ^^ esc
+                                               ^ str
+| let unicode = "\u{4e2d}文"
+  ^^^ kwd
+      ^^^^^^^ var
+              ^ oper
+                ^ str
+                 ^^^^^^^^ esc
+                         ^^^ str
+| let interpolated = "sum = ${1 + 2}, name = ${name}"
+  ^^^ kwd
+      ^^^^^^^^^^^^ var
+                   ^ oper
+                     ^^^^^^^ str
+                            ^^ kwd
+                              ^ num
+                                ^ oper
+                                  ^ num
+                                   ^ kwd
+                                    ^^^^^^^^^ str
+                                             ^^ kwd
+                                               ^^^^ var
+                                                   ^ kwd
+                                                    ^ str
+|
+| // Multi-line strings
+  ^^^^^^^^^^^^^^^^^^^^^ cmnt
+| let block = """
+  ^^^ kwd
+      ^^^^^ var
+            ^ oper
+              ^^^~ str
+|     first ${1 + 2}
+  ^^^^^^^^^^ str
+            ^^ kwd
+              ^ num
+                ^ oper
+                  ^ num
+                   ^ kwd
+                    ~ str
+|     second
+  ^^^^^^^^^^~ str
+|     """
+  ^^^^^^^ str
+|
+| // Raw strings keep quotes and backslashes
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| let raw = #"raw "quoted" text with \n"#
+  ^^^ kwd
+      ^^^ var
+          ^ oper
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+| let rawNested = ##"outer "inner" ## still raw"##
+  ^^^ kwd
+      ^^^^^^^^^ var
+                ^ oper
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+|
+| // JString literals for Java interop
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| let jstr = J"java \n string"
+  ^^^ kwd
+      ^^^^ var
+           ^ oper
+             ^^^^^^^ str
+                    ^^ esc
+                      ^^^^^^^^ str

@@ -1,0 +1,228 @@
+| package demo.contextual
+  ^^^^^^^ kwd
+          ^^^^ var
+              ^ punct
+               ^^^^^^^^^^ prop
+|
+| // Contextual keywords stay identifiers outside declarations
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| let open = 1
+  ^^^ kwd
+      ^^^^ var
+           ^ oper
+             ^ num
+| let sealed = open + 1
+  ^^^ kwd
+      ^^^^^^ var
+             ^ oper
+               ^^^^ var
+                    ^ oper
+                      ^ num
+| var abstract = sealed
+  ^^^ kwd
+      ^^^^^^^^ var
+               ^ oper
+                 ^^^^^^ var
+| let public = abstract
+  ^^^ kwd
+      ^^^^^^ var
+             ^ oper
+               ^^^^^^^^ var
+| let private = public
+  ^^^ kwd
+      ^^^^^^^ var
+              ^ oper
+                ^^^^^^ var
+| let protected = private
+  ^^^ kwd
+      ^^^^^^^^^ var
+                ^ oper
+                  ^^^^^^^ var
+| let override = protected
+  ^^^ kwd
+      ^^^^^^^^ var
+               ^ oper
+                 ^^^^^^^^^ var
+| let redef = override
+  ^^^ kwd
+      ^^^^^ var
+            ^ oper
+              ^^^^^^^^ var
+|
+| let values = [open, sealed, abstract]
+  ^^^ kwd
+      ^^^^^^ var
+             ^ oper
+               ^ punct
+                ^^^^ var
+                    ^ punct
+                      ^^^^^^ var
+                            ^ punct
+                              ^^^^^^^^ var
+                                      ^ punct
+| values.push(open)
+  ^^^^^^ var
+        ^ punct
+         ^^^^ func
+             ^ punct
+              ^^^^ var
+                  ^ punct
+| let total = open + sealed
+  ^^^ kwd
+      ^^^^^ var
+            ^ oper
+              ^^^^ var
+                   ^ oper
+                     ^^^^^^ var
+| let flag = open == sealed
+  ^^^ kwd
+      ^^^^ var
+           ^ oper
+             ^^^^ var
+                  ^^ oper
+                     ^^^^^^ var
+|
+| // The same words are keywords in declarations
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| public open class Widget {
+  ^^^^^^ kwd
+         ^^^^ kwd
+              ^^^^^ kwd
+                    ^^^^^^ type
+                           ^ punct
+|     protected var size: Int64 = 0
+      ^^^^^^^^^ kwd
+                ^^^ kwd
+                    ^^^^ var
+                        ^ punct
+                          ^^^^^ type
+                                ^ oper
+                                  ^ num
+|
+|     public open func grow(): Unit {
+      ^^^^^^ kwd
+             ^^^^ kwd
+                  ^^^^ kwd
+                       ^^^^ func
+                           ^^^ punct
+                               ^^^^ type
+                                    ^ punct
+|         size += 1
+          ^^^^ var
+               ^^ oper
+                  ^ num
+|     }
+      ^ punct
+| }
+  ^ punct
+|
+| public abstract class Base {
+  ^^^^^^ kwd
+         ^^^^^^^^ kwd
+                  ^^^^^ kwd
+                        ^^^^ type
+                             ^ punct
+|     public abstract func run(): Unit
+      ^^^^^^ kwd
+             ^^^^^^^^ kwd
+                      ^^^^ kwd
+                           ^^^ func
+                              ^^^ punct
+                                  ^^^^ type
+| }
+  ^ punct
+|
+| public sealed class Locked {}
+  ^^^^^^ kwd
+         ^^^^^^ kwd
+                ^^^^^ kwd
+                      ^^^^^^ type
+                             ^^ punct
+|
+| public class Derived <: Base {
+  ^^^^^^ kwd
+         ^^^^^ kwd
+               ^^^^^^^ type
+                       ^^ oper
+                          ^^^^ type
+                               ^ punct
+|     public override func run(): Unit {}
+      ^^^^^^ kwd
+             ^^^^^^^^ kwd
+                      ^^^^ kwd
+                           ^^^ func
+                              ^^^ punct
+                                  ^^^^ type
+                                       ^^ punct
+|     public redef func grow(): Unit {}
+      ^^^^^^ kwd
+             ^^^^^ kwd
+                   ^^^^ kwd
+                        ^^^^ func
+                            ^^^ punct
+                                ^^^^ type
+                                     ^^ punct
+| }
+  ^ punct
+|
+| public struct Holder {
+  ^^^^^^ kwd
+         ^^^^^^ kwd
+                ^^^^^^ type
+                       ^ punct
+|     private var count: Int64 = 0
+      ^^^^^^^ kwd
+              ^^^ kwd
+                  ^^^^^ var
+                       ^ punct
+                         ^^^^^ type
+                               ^ oper
+                                 ^ num
+|
+|     public prop value: Int64 {
+      ^^^^^^ kwd
+             ^^^^ kwd
+                  ^^^^^ prop
+                       ^ punct
+                         ^^^^^ type
+                               ^ punct
+|         get() {
+          ^^^ kwd
+             ^^ punct
+                ^ punct
+|             return count
+              ^^^^^^ kwd
+                     ^^^^^ var
+|         }
+          ^ punct
+|         set(v) {
+          ^^^ kwd
+             ^ punct
+              ^ var
+               ^ punct
+                 ^ punct
+|             count = v
+              ^^^^^ var
+                    ^ oper
+                      ^ var
+|         }
+          ^ punct
+|     }
+      ^ punct
+| }
+  ^ punct
+|
+| // Raw identifiers escape keywords
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| let `if` = 1
+  ^^^ kwd
+      ^^^^ var
+           ^ oper
+             ^ num
+| let `class` = `if` + 1
+  ^^^ kwd
+      ^^^^^^^ var
+              ^ oper
+                ^^^^ var
+                     ^ oper
+                       ^ num

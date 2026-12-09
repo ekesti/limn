@@ -34,6 +34,7 @@ func All() *limn.Registry {
 			Bat(),
 			C(),
 			Caddy(),
+			Cangjie(),
 			Clojure(),
 			CMake(),
 			Codeowners(),
