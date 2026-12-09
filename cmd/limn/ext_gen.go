@@ -169,6 +169,8 @@ func langFromFilename(name string) string {
 		return "mdx"
 	case "mermaid", "mmd":
 		return "mermaid"
+	case "mbt", "mbti":
+		return "moonbit"
 	case "nginx":
 		return "nginx"
 	case "nim", "nims", "nimble":

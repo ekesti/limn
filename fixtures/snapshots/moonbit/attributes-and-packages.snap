@@ -1,0 +1,160 @@
+| #deprecated("Use Bar2 instead")
+  ^^^^^^^^^^^ kwd
+             ^ punct
+              ^^^^^^^^^^^^^^^^^^ str
+                                ^ punct
+| pub(all) enum Bar {
+  ^^^ kwd
+     ^ punct
+      ^^^ kwd
+         ^ punct
+           ^^^^ kwd
+                ^^^ type
+                    ^ punct
+|   Ctor1
+    ^^^^^ var
+|   Ctor2
+    ^^^^^ var
+| }
+  ^ punct
+|
+| #derive(Show, Eq)
+  ^^^^^^^ kwd
+         ^ punct
+          ^^^^ type
+              ^ punct
+                ^^ type
+                  ^ punct
+| #alias(old_name, deprecated)
+  ^^^^^^ kwd
+        ^ punct
+         ^^^^^^^^ var
+                 ^ punct
+                   ^^^^^^^^^^ var
+                             ^ punct
+| pub fn new_name() -> Int32 {
+  ^^^ kwd
+      ^^ kwd
+         ^^^^^^^^ func
+                 ^^ punct
+                    ^^ oper
+                       ^^^^^ type
+                             ^ punct
+|   42
+    ^^ num
+| }
+  ^ punct
+|
+| #custom.attribute(key="value", flag=true)
+  ^^^^^^^^^^^^^^^^^ kwd
+                   ^ punct
+                    ^^^ var
+                       ^ oper
+                        ^^^^^^^ str
+                               ^ punct
+                                 ^^^^ var
+                                     ^ oper
+                                      ^^^^ const
+                                          ^ punct
+| #inline
+  ^^^^^^^ kwd
+| fn helper(x : Int) -> Int {
+  ^^ kwd
+     ^^^^^^ func
+           ^ punct
+            ^ var
+              ^ punct
+                ^^^ type
+                   ^ punct
+                     ^^ oper
+                        ^^^ type
+                            ^ punct
+|   x + 1
+    ^ var
+      ^ oper
+        ^ num
+| }
+  ^ punct
+|
+| ///|
+  ^^^^ cmnt
+| /// Package-qualified access.
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| fn use_packages() -> Unit {
+  ^^ kwd
+     ^^^^^^^^^^^^ func
+                 ^^ punct
+                    ^^ oper
+                       ^^^^ type
+                            ^ punct
+|   let buf = @buffer.Buffer()
+    ^^^ kwd
+        ^^^ var
+            ^ oper
+              ^^^^^^^ type
+                     ^ punct
+                      ^^^^^^ func
+                            ^^ punct
+|   let parsed = @string.parse_int("42")
+    ^^^ kwd
+        ^^^^^^ var
+               ^ oper
+                 ^^^^^^^ type
+                        ^ punct
+                         ^^^^^^^^^ func
+                                  ^ punct
+                                   ^^^^ str
+                                       ^ punct
+|   let items = @moonbitlang/core/array.Array::new()
+    ^^^ kwd
+        ^^^^^ var
+              ^ oper
+                ^^^^^^^^^^^^^^^^^^^^^^^ type
+                                       ^ punct
+                                        ^^^^^ type
+                                             ^^ punct
+                                               ^^^ func
+                                                  ^^ punct
+|   let map : @hashmap.HashMap[String, Int] = @hashmap.new()
+    ^^^ kwd
+        ^^^ var
+            ^ punct
+              ^^^^^^^^ type
+                      ^ punct
+                       ^^^^^^^ type
+                              ^ punct
+                               ^^^^^^ type
+                                     ^ punct
+                                       ^^^ type
+                                          ^ punct
+                                            ^ oper
+                                              ^^^^^^^^ type
+                                                      ^ punct
+                                                       ^^^ func
+                                                          ^^ punct
+|   let public_key = 1
+    ^^^ kwd
+        ^^^^^^^^^^ var
+                   ^ oper
+                     ^ num
+|   publish(public_key)
+    ^^^^^^^ func
+           ^ punct
+            ^^^^^^^^^^ var
+                      ^ punct
+|   open(public_key)
+    ^^^^ func
+        ^ punct
+         ^^^^^^^^^^ var
+                   ^ punct
+|   @test.assert_eq(parsed, 42)
+    ^^^^^ type
+         ^ punct
+          ^^^^^^^^^ func
+                   ^ punct
+                    ^^^^^^ var
+                          ^ punct
+                            ^^ num
+                              ^ punct
+| }
+  ^ punct

@@ -1,0 +1,207 @@
+| // Numbers: four bases, `_` separators, and width suffixes
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| let dec = 1_000_000
+  ^^^ kwd
+      ^^^ var
+          ^ oper
+            ^^^^^^^^^ num
+| let bin = 0b1010_1010
+  ^^^ kwd
+      ^^^ var
+          ^ oper
+            ^^^^^^^^^^^ num
+| let oct = 0o755
+  ^^^ kwd
+      ^^^ var
+          ^ oper
+            ^^^^^ num
+| let hex = 0xDEAD_BEEF
+  ^^^ kwd
+      ^^^ var
+          ^ oper
+            ^^^^^^^^^^^ num
+| let unsigned : UInt32 = 4_294_967_295U
+  ^^^ kwd
+      ^^^^^^^^ var
+               ^ punct
+                 ^^^^^^ type
+                        ^ oper
+                          ^^^^^^^^^^^^^^ num
+| let large : Int64 = 9_223_372_036_854_775_807L
+  ^^^ kwd
+      ^^^^^ var
+            ^ punct
+              ^^^^^ type
+                    ^ oper
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^ num
+| let huge : UInt64 = 18_446_744_073_709_551_615UL
+  ^^^ kwd
+      ^^^^ var
+           ^ punct
+             ^^^^^^ type
+                    ^ oper
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ num
+| let big = 1234N
+  ^^^ kwd
+      ^^^ var
+          ^ oper
+            ^^^^^ num
+| let pi = 3.14159
+  ^^^ kwd
+      ^^ var
+         ^ oper
+           ^^^^^^^ num
+| let exp = 6.02e23
+  ^^^ kwd
+      ^^^ var
+          ^ oper
+            ^^^^^^^ num
+| let single = 1.5F
+  ^^^ kwd
+      ^^^^^^ var
+             ^ oper
+               ^^^^ num
+|
+| // Chars and bytes
+  ^^^^^^^^^^^^^^^^^^ cmnt
+| let ch = 'A'
+  ^^^ kwd
+      ^^ var
+         ^ oper
+           ^^^ str
+| let cjk = '兔'
+  ^^^ kwd
+      ^^^ var
+          ^ oper
+            ^^^^ str
+| let unicode = '\u{30}'
+  ^^^ kwd
+      ^^^^^^^ var
+              ^ oper
+                ^ str
+                 ^^^^^^ esc
+                       ^ str
+| let short = '\u0030'
+  ^^^ kwd
+      ^^^^^ var
+            ^ oper
+              ^ str
+               ^^^^^^ esc
+                     ^ str
+| let byte = b'a'
+  ^^^ kwd
+      ^^^^ var
+           ^ oper
+             ^^^^ str
+| let byte_escape = b'\xff'
+  ^^^ kwd
+      ^^^^^^^^^^^ var
+                  ^ oper
+                    ^^ str
+                      ^^^^ esc
+                          ^ str
+| let byte_octal = b'\o101'
+  ^^^ kwd
+      ^^^^^^^^^^ var
+                 ^ oper
+                   ^^ str
+                     ^^^^^ esc
+                          ^ str
+| let bytes = b"abcd"
+  ^^^ kwd
+      ^^^^^ var
+            ^ oper
+              ^^^^^^^ str
+| let bytes_interp = b"value=\{dec}"
+  ^^^ kwd
+      ^^^^^^^^^^^^ var
+                   ^ oper
+                     ^^^^^^^^ str
+                             ^^ kwd
+                               ^^^ var
+                                  ^ kwd
+                                   ^ str
+|
+| // Strings with escapes and `\{}` interpolation
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| let plain = "tab\t newline\n quote\" backslash\\"
+  ^^^ kwd
+      ^^^^^ var
+            ^ oper
+              ^^^^ str
+                  ^^ esc
+                    ^^^^^^^^ str
+                            ^^ esc
+                              ^^^^^^ str
+                                    ^^ esc
+                                      ^^^^^^^^^^ str
+                                                ^^ esc
+                                                  ^ str
+| let unicode_str = "\u5154\u{1F600}"
+  ^^^ kwd
+      ^^^^^^^^^^^ var
+                  ^ oper
+                    ^ str
+                     ^^^^^^^^^^^^^^^ esc
+                                    ^ str
+| let interpolated = "sum = \{1 + 2}, name = \{name}"
+  ^^^ kwd
+      ^^^^^^^^^^^^ var
+                   ^ oper
+                     ^^^^^^^ str
+                            ^^ kwd
+                              ^ num
+                                ^ oper
+                                  ^ num
+                                   ^ kwd
+                                    ^^^^^^^^^ str
+                                             ^^ kwd
+                                               ^^^^ var
+                                                   ^ kwd
+                                                    ^ str
+|
+| // Raw and interpolated multi-line strings
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| let raw =
+  ^^^ kwd
+      ^^^ var
+          ^ oper
+|   #| Hello
+    ^^^^^^^^ str
+|   #| MoonBit\n
+    ^^^^^^^^^^^^ str
+|   #| \{not_interpolated}
+    ^^^^^^^^^^^^^^^^^^^^^^ str
+| let interp =
+  ^^^ kwd
+      ^^^^^^ var
+             ^ oper
+|   $| Hello
+    ^^^^^^^^ str
+|   $| MoonBit\n
+    ^^^^^^^^^^ str
+              ^^ esc
+|   $| \{interpolated}
+    ^^^ str
+       ^^ kwd
+         ^^^^^^^^^^^^ var
+                     ^ kwd
+|
+| // Regex literals keep single backslashes
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| let ident = re"[A-Za-z_][A-Za-z0-9_]*"
+  ^^^ kwd
+      ^^^^^ var
+            ^ oper
+              ^^^ str
+                 ^^^^^^^^^^^^^^^^^^^^^ type
+                                      ^ oper
+                                       ^ str
+| let byte_re = reb"\d+"
+  ^^^ kwd
+      ^^^^^^^ var
+              ^ oper
+                ^^^^ str
+                    ^^ esc
+                      ^ oper
+                       ^ str
