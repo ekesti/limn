@@ -40,6 +40,16 @@ fn Point::length(self : Point) -> Double {
   (self.x * self.x + self.y * self.y).sqrt()
 }
 
+fn[T] Array::push_pair(self : Array[T], a : T, b : T) -> Unit {
+  self.push(a)
+  self.push(b)
+}
+
+impl[T : Show] Show for Array[T] with output(self : Array[T], logger : Logger) {
+  ignore(self)
+  ignore(logger)
+}
+
 pub fn main {
   let mut total = 0
   let names = ["moon", "bit"]

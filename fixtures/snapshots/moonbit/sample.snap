@@ -206,6 +206,89 @@
 | }
   ^ punct
 |
+| fn[T] Array::push_pair(self : Array[T], a : T, b : T) -> Unit {
+  ^^ kwd
+    ^ punct
+     ^ type
+      ^ punct
+        ^^^^^ type
+             ^^ punct
+               ^^^^^^^^^ func
+                        ^ punct
+                         ^^^^ var
+                              ^ punct
+                                ^^^^^ type
+                                     ^ punct
+                                      ^ type
+                                       ^^ punct
+                                          ^ var
+                                            ^ punct
+                                              ^ type
+                                               ^ punct
+                                                 ^ var
+                                                   ^ punct
+                                                     ^ type
+                                                      ^ punct
+                                                        ^^ oper
+                                                           ^^^^ type
+                                                                ^ punct
+|   self.push(a)
+    ^^^^ var
+        ^ punct
+         ^^^^ func
+             ^ punct
+              ^ var
+               ^ punct
+|   self.push(b)
+    ^^^^ var
+        ^ punct
+         ^^^^ func
+             ^ punct
+              ^ var
+               ^ punct
+| }
+  ^ punct
+|
+| impl[T : Show] Show for Array[T] with output(self : Array[T], logger : Logger) {
+  ^^^^ kwd
+      ^ punct
+       ^ type
+         ^ punct
+           ^^^^ type
+               ^ punct
+                 ^^^^ type
+                      ^^^ kwd
+                          ^^^^^ type
+                               ^ punct
+                                ^ type
+                                 ^ punct
+                                   ^^^^ kwd
+                                        ^^^^^^ func
+                                              ^ punct
+                                               ^^^^ var
+                                                    ^ punct
+                                                      ^^^^^ type
+                                                           ^ punct
+                                                            ^ type
+                                                             ^^ punct
+                                                                ^^^^^^ var
+                                                                       ^ punct
+                                                                         ^^^^^^ type
+                                                                               ^ punct
+                                                                                 ^ punct
+|   ignore(self)
+    ^^^^^^ func
+          ^ punct
+           ^^^^ var
+               ^ punct
+|   ignore(logger)
+    ^^^^^^ func
+          ^ punct
+           ^^^^^^ var
+                 ^ punct
+| }
+  ^ punct
+|
 | pub fn main {
   ^^^ kwd
       ^^ kwd
@@ -230,7 +313,7 @@
     ^^^ kwd
         ^ var
           ^ oper
-            ^^^^^ var
+            ^^^^^ type
                  ^^^ punct
                      ^ var
                       ^ punct

@@ -18,6 +18,7 @@ let unicode = '\u{30}'
 let short = '\u0030'
 let byte = b'a'
 let byte_escape = b'\xff'
+let byte_octal = b'\o101'
 let bytes = b"abcd"
 let bytes_interp = b"value=\{dec}"
 

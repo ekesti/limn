@@ -23,7 +23,7 @@
                            ^^ oper
                               ^^^ type
                                   ^^^^^ kwd
-                                        ^^^^^^^^^^ var
+                                        ^^^^^^^^^^ type
                                                    ^ punct
 |   for c in input {
     ^^^ kwd
@@ -39,7 +39,7 @@
                   ^ punct
 |       raise ParseError::InvalidChar(c)
         ^^^^^ kwd
-              ^^^^^^^^^^ var
+              ^^^^^^^^^^ type
                         ^^ punct
                           ^^^^^^^^^^^ func
                                      ^ punct
@@ -51,7 +51,7 @@
     ^ punct
 |   raise ParseError::UnexpectedEof
     ^^^^^ kwd
-          ^^^^^^^^^^ var
+          ^^^^^^^^^^ type
                     ^^ punct
                       ^^^^^^^^^^^^^ var
 | }
@@ -77,7 +77,7 @@
                      ^^^^^ kwd
                            ^ punct
 |     ParseError::InvalidChar(c) => {
-      ^^^^^^^^^^ var
+      ^^^^^^^^^^ type
                 ^^ punct
                   ^^^^^^^^^^^ func
                              ^ punct
@@ -99,7 +99,7 @@
 |     }
       ^ punct
 |     ParseError::UnexpectedEof => -1
-      ^^^^^^^^^^ var
+      ^^^^^^^^^^ type
                 ^^ punct
                   ^^^^^^^^^^^^^ var
                                 ^^ oper

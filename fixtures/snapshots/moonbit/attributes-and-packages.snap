@@ -111,10 +111,42 @@
               ^ oper
                 ^^^^^^^^^^^^^^^^^^^^^^^ type
                                        ^ punct
-                                        ^^^^^ prop
+                                        ^^^^^ type
                                              ^^ punct
                                                ^^^ func
                                                   ^^ punct
+|   let map : @hashmap.HashMap[String, Int] = @hashmap.new()
+    ^^^ kwd
+        ^^^ var
+            ^ punct
+              ^^^^^^^^ type
+                      ^ punct
+                       ^^^^^^^ type
+                              ^ punct
+                               ^^^^^^ type
+                                     ^ punct
+                                       ^^^ type
+                                          ^ punct
+                                            ^ oper
+                                              ^^^^^^^^ type
+                                                      ^ punct
+                                                       ^^^ func
+                                                          ^^ punct
+|   let public_key = 1
+    ^^^ kwd
+        ^^^^^^^^^^ var
+                   ^ oper
+                     ^ num
+|   publish(public_key)
+    ^^^^^^^ func
+           ^ punct
+            ^^^^^^^^^^ var
+                      ^ punct
+|   open(public_key)
+    ^^^^ func
+        ^ punct
+         ^^^^^^^^^^ var
+                   ^ punct
 |   @test.assert_eq(parsed, 42)
     ^^^^^ type
          ^ punct

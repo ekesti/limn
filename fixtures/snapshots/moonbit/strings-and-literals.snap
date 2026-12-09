@@ -100,6 +100,13 @@
                     ^^ str
                       ^^^^ esc
                           ^ str
+| let byte_octal = b'\o101'
+  ^^^ kwd
+      ^^^^^^^^^^ var
+                 ^ oper
+                   ^^ str
+                     ^^^^^ esc
+                          ^ str
 | let bytes = b"abcd"
   ^^^ kwd
       ^^^^^ var

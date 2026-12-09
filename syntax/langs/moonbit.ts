@@ -7,7 +7,6 @@ import {
   lit,
   p,
   rule,
-  sigil,
 } from "../dsl/index.ts";
 
 const mbtEsc = esc.backslash("hex2", "u4", "uBrace");
@@ -16,12 +15,18 @@ const MBT_KEYWORDS =
   "as async break catch const continue declare defer else enum errdefer extend extern fn for guard if impl import in is let loop match mut noraise package priv pub raise return struct suberror test trait try type where while with";
 
 const MBT_SOFT_KEYWORDS =
-  "all and derive extenum first fnalias letrec lexmatch lexscan longest nobreak nocancel not open or proof_assert proof_let readonly traitalias typealias using";
+  "all and extenum first fnalias letrec lexmatch lexscan longest nobreak nocancel not open or proof_assert proof_let readonly traitalias typealias using";
 
 const MBT_TYPES =
   "Array BigInt Bool Byte Bytes BytesView Char Compare Debug Default Double Eq Error FixedArray Float Hash Int Int32 Int64 Iter Json Map Option Ref Result Self Show String StringView UInt UInt32 UInt64 Unit";
 
-const MBT_CONSTS = "true false";
+const MBT_CONSTS = "true false None Some Ok Err";
+
+const pkgPat = p.seq(
+  "@",
+  p.char(cs.identStart.union("/")),
+  p.span(cs.identCont.union("/")),
+);
 
 /** Digit run with `_` separators (`1_000`, `0xFF_FF`). */
 const mbtDigits = (set: CharSet) => p.seq(p.char(set), p.span(set.union("_")));
@@ -114,6 +119,43 @@ export default codeLang({
       p.repeat(p.seq(".", p.char(cs.identStart), p.span(cs.identCont))),
     );
     const identName = () => p.seq(p.char(cs.identStart), p.span(cs.identCont));
+    const upperIdent = () => p.seq(p.char(cs.upper), p.span(cs.identCont));
+
+    // Function and method headers (`fn eval`, `fn[T] Array::push`, `fn Point::length`, `fn(x : Int)`).
+    const mbtFnExpect = g.mode("mbtFnExpect");
+    mbtFnExpect
+      .skipSpaces()
+      .onNewline(g.pop())
+      .onDefault(g.popReconsume())
+      .rules(
+        lit("[", "punct", { trans: g.push(ctx.typeParams!) }),
+        lit("(", "punct", { trans: g.to(ctx.fnParams!) }),
+        rule(p.seq(pkgPat.emit("type"), p.lit(".").emit("punct"))),
+        rule(
+          p.seq(
+            identName().emit("type"),
+            p.lit("::").emit("punct"),
+            identName().emit("func"),
+          ),
+          { trans: g.to(ctx.funcAfterName!) },
+        ),
+        rule(identName().emit("func"), { trans: g.to(ctx.funcAfterName!) }),
+      );
+
+    // Trait impl headers (`impl Shape for Point`, `impl[T : Show] Show for Array[T]`).
+    const mbtImplExpect = g.mode("mbtImplExpect");
+    mbtImplExpect
+      .skipSpaces()
+      .onNewline(g.pop())
+      .onDefault(g.popReconsume())
+      .rules(
+        lit("[", "punct", { trans: g.push(ctx.typeParams!) }),
+        rule(p.seq(pkgPat.emit("type"), p.lit(".").emit("punct"))),
+        rule(p.seq(p.lit("for").emit("kwd"), p.notLook(p.char(cs.identCont))), {
+          trans: g.to(ctx.typeExpect!),
+        }),
+        rule(identName().emit("type")),
+      );
 
     return [
       mbtNumber,
@@ -121,7 +163,8 @@ export default codeLang({
       lit("#|", "str", { trans: g.push(mbtRawLine) }),
       lit("$|", "str", { trans: g.push(mbtInterpLine) }),
       // Strings and bytes literals (`"..."`, `b"..."`)
-      lit(['"', 'b"'], "str", { trans: g.push(mbtStr) }),
+      lit('"', "str", { trans: g.push(mbtStr) }),
+      lit('b"', "str", { prevNot: cs.identCont, trans: g.push(mbtStr) }),
       // Regex literals (`re"..."`, `reb"..."`)
       rule(
         p.seq(
@@ -143,51 +186,49 @@ export default codeLang({
         prevNot: cs.identCont,
         trans: g.push(mbtAttrArgs),
       }),
-      // Package references (`@pkg`, `@pkg/sub`, `@pkg.name`)
-      sigil("@", {
-        start: cs.identStart.union("/"),
-        cont: cs.identCont.union("/"),
-        emit: "type",
-      }),
+      // Package references (`@pkg`, `@pkg/sub`, `@pkg.Type::new()`)
+      rule(
+        p.seq(
+          pkgPat.emit("type"),
+          p.opt(
+            p.seq(
+              p.lit(".").emit("punct"),
+              upperIdent().emit("type"),
+              p.lit("::").emit("punct"),
+            ),
+          ),
+        ),
+      ),
       // Visibility modifiers (`pub`, `pub(all)`, `pub(readonly)`, `pub(open)`)
       rule(
         p.seq(
           p.lit("pub").emit("kwd"),
-          p.opt(
+          p.choice(
             p.seq(
               p.lit("(").emit("punct"),
               p.choice("readonly", "all", "open").emit("kwd"),
               p.lit(")").emit("punct"),
             ),
+            p.notLook(p.char(cs.identCont)),
           ),
         ),
         { prevNot: cs.identCont },
       ),
-      // Method declarations (`fn Type::method(self : Self) -> Int`)
+      // Trailing derive clause (`} derive(Show, Eq)`) without turning calls like `open(x)` into keywords
       rule(
-        p.seq(
-          p.lit("fn").emit("kwd"),
-          p.span(cs.ws, { min: 1 }),
-          p.seq(p.char(cs.upper), p.span(cs.identCont)).emit("type"),
-          p.lit("::").emit("punct"),
-          identName().emit("func"),
-          p.look(p.seq(p.span(cs.ws), p.choice("(", "["))),
-        ),
-        { prevNot: cs.identCont, trans: g.push(ctx.funcAfterName!) },
+        p.seq(p.lit("derive").emit("kwd"), p.look(p.seq(p.span(cs.ws), "("))),
+        { prevNot: cs.identCont, trans: g.push(ctx.typeExpect!) },
       ),
-      // `impl Trait for Type`
-      rule(
-        p.seq(
-          p.lit("impl").emit("kwd"),
-          p.span(cs.ws, { min: 1 }),
-          identName().emit("type"),
-          p.span(cs.ws, { min: 1 }),
-          p.lit("for").emit("kwd"),
-          p.span(cs.ws, { min: 1 }),
-          identName().emit("type"),
-        ),
-        { prevNot: cs.identCont },
-      ),
+      // Function and method declarations (`fn eval`, `fn[T] Array::push`, `fn Point::length`)
+      rule(p.seq(p.lit("fn").emit("kwd"), p.notLook(p.char(cs.identCont))), {
+        prevNot: cs.identCont,
+        trans: g.push(mbtFnExpect),
+      }),
+      // Trait implementations (`impl Shape for Point`, `impl[T : Show] Show for Array[T]`)
+      rule(p.seq(p.lit("impl").emit("kwd"), p.notLook(p.char(cs.identCont))), {
+        prevNot: cs.identCont,
+        trans: g.push(mbtImplExpect),
+      }),
       // `impl Trait for Type with method(self) { ... }`
       rule(
         p.seq(
@@ -197,11 +238,40 @@ export default codeLang({
           identName().emit("func"),
           p.look(p.seq(p.span(cs.ws), "(")),
         ),
+        { prevNot: cs.identCont, trans: g.push(ctx.funcAfterName!) },
+      ),
+      // Error type annotations (`-> Int raise ParseError`)
+      rule(
+        p.seq(
+          p.lit("raise").emit("kwd"),
+          p.span(cs.ws, { min: 1 }),
+          upperIdent().emit("type"),
+          p.notLook(p.seq(p.span(cs.ws), "(")),
+        ),
         { prevNot: cs.identCont },
       ),
-      // Char and byte literals (`'a'`, `'\\u{30}'`, `b'a'`, `b'\\xff'`)
+      // Type-qualified paths (`Point::{ ... }`, `ParseError::InvalidChar(c)`, `Array::push`)
+      rule(p.seq(upperIdent().emit("type"), p.lit("::").emit("punct")), {
+        prevNot: cs.identCont,
+      }),
+      // Char and byte literals (`'a'`, `'\\u{30}'`, `b'a'`, `b'\\xff'`, `b'\\o101'`)
       charLiteral({ escape: mbtEsc }),
-      charLiteral({ prefix: "b", escape: mbtEsc }),
+      rule(
+        p.choice(
+          p.seq(
+            p.lit("b'").emit("str"),
+            p
+              .choice(
+                p.seq("\\o", p.span(cs.range("0", "7"), { min: 1, max: 3 })),
+                p.seq(p.look("\\"), p.escape(mbtEsc)),
+              )
+              .emit("esc"),
+            p.lit("'").emit("str"),
+          ),
+          p.seq("b'", p.notLook(p.char(cs.of("'\n\\"))), p.anyUtf8(), "'").emit("str"),
+        ),
+        { prevNot: cs.identCont },
+      ),
       lit("::", "punct"),
       lit([">=..", ">..", "..<=", "..=", "..<", "|>", "<|", "=>"], "oper"),
     ];
@@ -209,14 +279,14 @@ export default codeLang({
   words: {
     keywords: MBT_KEYWORDS,
     softKeywords: MBT_SOFT_KEYWORDS,
-    softKeywordKeepBefore: "(",
     types: MBT_TYPES,
     constants: MBT_CONSTS,
-    typeAfter: "struct enum trait suberror impl extend with as is",
+    typeAfter: "struct enum trait suberror extend with as is",
     typeAliasAfter: "type typealias",
     typeAfterArrow: true,
     typePathSep: "::",
     typeGroupOpen: ["("],
+    typePrefixRules: [rule(p.seq(pkgPat.emit("type"), p.lit(".").emit("punct")))],
     funcAfter: "fn",
     paramTypes: "colon",
     varAfter: "let const",
