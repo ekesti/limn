@@ -2,19 +2,19 @@
   {
     "name": "go-tabs",
     "src": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"hi\")\n\tfor i := 0; i < 3; i++ {\n\t\t_ = i\n\t}\n}\n",
-    "hits": 29,
+    "hits": 32,
     "top": [
       {
         "lang": "go",
-        "score": 394
+        "score": 518
       },
       {
         "lang": "odin",
-        "score": 225
+        "score": 201
       },
       {
         "lang": "jsx",
-        "score": 81
+        "score": 78
       }
     ]
   },
@@ -25,15 +25,15 @@
     "top": [
       {
         "lang": "json",
-        "score": 212
+        "score": 221
       },
       {
         "lang": "liquid",
-        "score": 97
+        "score": 108
       },
       {
-        "lang": "js",
-        "score": 46
+        "lang": "http",
+        "score": 72
       }
     ]
   },
@@ -44,34 +44,34 @@
     "top": [
       {
         "lang": "json",
-        "score": 172
+        "score": 206
       },
       {
         "lang": "cue",
-        "score": 119
+        "score": 116
       },
       {
-        "lang": "toml",
-        "score": 105
+        "lang": "http",
+        "score": 88
       }
     ]
   },
   {
     "name": "md-frontmatter-utf8",
     "src": "---\ntitle: Hello World\nauthor: Ray\n---\n# Heading\n\nSome prose with, punctuation. And 中文字符测试内容!\n",
-    "hits": 20,
+    "hits": 22,
     "top": [
       {
         "lang": "md",
-        "score": 246
+        "score": 232
       },
       {
         "lang": "mdx",
-        "score": 118
+        "score": 131
       },
       {
-        "lang": "typst",
-        "score": 69
+        "lang": "graphql",
+        "score": 70
       }
     ]
   },
@@ -82,34 +82,34 @@
     "top": [
       {
         "lang": "diff",
-        "score": 681
+        "score": 650
+      },
+      {
+        "lang": "plain",
+        "score": 225
       },
       {
         "lang": "fortran",
-        "score": 168
-      },
-      {
-        "lang": "matlab",
-        "score": 175
+        "score": 163
       }
     ]
   },
   {
     "name": "toml-dot",
     "src": "[package]\nname = \"limn\"\nbuild.target = \"x86_64\"\nbuild.opt = 3\n",
-    "hits": 15,
+    "hits": 16,
     "top": [
       {
         "lang": "toml",
-        "score": 288
+        "score": 281
       },
       {
         "lang": "ini",
-        "score": 164
+        "score": 213
       },
       {
-        "lang": "groovy",
-        "score": 72
+        "lang": "docker",
+        "score": 86
       }
     ]
   },
@@ -120,15 +120,15 @@
     "top": [
       {
         "lang": "log",
-        "score": 411
+        "score": 442
       },
       {
         "lang": "perl",
-        "score": 108
+        "score": 149
       },
       {
         "lang": "yaml",
-        "score": 112
+        "score": 95
       }
     ]
   },
@@ -139,34 +139,34 @@
     "top": [
       {
         "lang": "tsx",
-        "score": 417
-      },
-      {
-        "lang": "ts",
-        "score": 326
+        "score": 442
       },
       {
         "lang": "jsx",
-        "score": 330
+        "score": 366
+      },
+      {
+        "lang": "ts",
+        "score": 344
       }
     ]
   },
   {
     "name": "prose-en",
     "src": "This is a normal English paragraph with lowercase words, commas, and periods. Nothing here looks like source code.\n",
-    "hits": 12,
+    "hits": 11,
     "top": [
       {
         "lang": "plain",
-        "score": 117
+        "score": 85
       },
       {
         "lang": "md",
-        "score": 52
+        "score": 56
       },
       {
         "lang": "haskell",
-        "score": 56
+        "score": 55
       }
     ]
   },
@@ -177,53 +177,53 @@
     "top": [
       {
         "lang": "c",
-        "score": 193
+        "score": 183
       },
       {
         "lang": "cpp",
-        "score": 169
+        "score": 159
       },
       {
         "lang": "objc",
-        "score": 154
+        "score": 156
       }
     ]
   },
   {
     "name": "sql-upper",
     "src": "SELECT USER_ID, FULL_NAME FROM ACTIVE_USERS WHERE STATUS = 'OK' ORDER BY CREATED_AT DESC;\n",
-    "hits": 15,
+    "hits": 16,
     "top": [
       {
         "lang": "sql",
-        "score": 271
-      },
-      {
-        "lang": "php",
-        "score": 71
+        "score": 318
       },
       {
         "lang": "c",
         "score": 51
+      },
+      {
+        "lang": "perl",
+        "score": 41
       }
     ]
   },
   {
     "name": "rust-sigils",
     "src": "#[derive(Debug)]\npub fn run_all() -> Result<(), String> {\n    let items = vec![1, 2, 3];\n    println!(\"{:?}\", items);\n    Ok(())\n}\n",
-    "hits": 42,
+    "hits": 38,
     "top": [
       {
         "lang": "rs",
-        "score": 853
+        "score": 661
       },
       {
         "lang": "gleam",
-        "score": 323
+        "score": 318
       },
       {
-        "lang": "jsx",
-        "score": 144
+        "lang": "moonbit",
+        "score": 221
       }
     ]
   },
@@ -234,15 +234,15 @@
     "top": [
       {
         "lang": "rs",
-        "score": 143
+        "score": 110
       },
       {
-        "lang": "js",
-        "score": 116
+        "lang": "css",
+        "score": 125
       },
       {
         "lang": "ts",
-        "score": 104
+        "score": 85
       }
     ]
   },
@@ -253,15 +253,15 @@
     "top": [
       {
         "lang": "cpp",
-        "score": 68
+        "score": 74
       },
       {
-        "lang": "zig",
-        "score": 80
+        "lang": "graphql",
+        "score": 83
       },
       {
         "lang": "c",
-        "score": 63
+        "score": 70
       }
     ]
   }
