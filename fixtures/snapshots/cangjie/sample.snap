@@ -56,7 +56,7 @@
                  ^ punct
                   ^^^^ var
                       ^ punct
-                        ^^^^^^ var
+                        ^^^^^^ type
                               ^ punct
                                 ^ punct
 |         this.name = name
@@ -450,6 +450,18 @@
                                    ^ punct
                                     ^^^^^ str
                                          ^ punct
+|         case other: Point => println(other.label())
+          ^^^^ kwd
+               ^^^^^ var
+                    ^ punct
+                      ^^^^^ type
+                            ^^ oper
+                               ^^^^^^^ func
+                                      ^ punct
+                                       ^^^^^ var
+                                            ^ punct
+                                             ^^^^^ func
+                                                  ^^^ punct
 |         case _ => println("unknown")
           ^^^^ kwd
                ^ var
@@ -476,7 +488,7 @@
               ^ punct
                ^ var
                 ^ punct
-                  ^^^^^^^^^ var
+                  ^^^^^^^^^ type
                            ^ punct
                              ^ punct
 |         println(e.message)
@@ -543,7 +555,7 @@
                    ^^^^^ var
                         ^ punct
                          ^ num
-                          ^^ punct
+                          ^^ oper
                             ^ num
                              ^ punct
 |     let piped = names |> map({ n => n }) ~> count()

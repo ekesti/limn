@@ -85,6 +85,7 @@ main(): Int64 {
     match (p) {
         case Point(x, y) => println("${x},${y}")
         case Color.Red => println("red")
+        case other: Point => println(other.label())
         case _ => println("unknown")
     }
 

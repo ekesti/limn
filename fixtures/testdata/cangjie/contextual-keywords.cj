@@ -14,6 +14,9 @@ let values = [open, sealed, abstract]
 values.push(open)
 let total = open + sealed
 let flag = open == sealed
+open(values)
+let current = get()
+set(1)
 
 // The same words are keywords in declarations
 public open class Widget {
@@ -44,6 +47,12 @@ public struct Holder {
         }
         set(v) {
             count = v
+        }
+    }
+
+    public prop label: String {
+        get() {
+            return "holder"
         }
     }
 }

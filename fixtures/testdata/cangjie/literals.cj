@@ -14,27 +14,33 @@ let fraction = .5
 let hexFloat = 0x1.8p+3
 
 // Runes and bytes
-let rune = '中'
-let escapedRune = '\n'
-let unicodeRune = '\u{4e2d}'
+let rune = r'中'
+let runeDouble = r"A"
+let escapedRune = r'\n'
+let unicodeRune = r'\u{4e2d}'
 let byte = b'A'
 let byteEscape = b'\u{41}'
 let bytes = b"\u{0}\u{1}"
 
-// Line strings with escapes and ${} interpolation
+// Single-quoted and double-quoted line strings with escapes and ${} interpolation
 let plain = "tab\t newline\n quote\" dollar\$"
+let singleQuoted = 'Hello, ${name}!'
 let unicode = "\u{4e2d}文"
 let interpolated = "sum = ${1 + 2}, name = ${name}"
 
-// Multi-line strings
+// Multi-line strings (double and single triple quotes)
 let block = """
     first ${1 + 2}
     second
     """
+let singleBlock = '''
+    line ${1 + 2}
+    '''
 
 // Raw strings keep quotes and backslashes
 let raw = #"raw "quoted" text with \n"#
 let rawNested = ##"outer "inner" ## still raw"##
+let rawSingle = #'raw 'quoted' \n'#
 
 // JString literals for Java interop
 let jstr = J"java \n string"

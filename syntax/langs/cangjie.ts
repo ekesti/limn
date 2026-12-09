@@ -10,7 +10,6 @@ import {
   p,
   rule,
   sigil,
-  sigilIdent,
   strSpec,
 } from "../dsl/index.ts";
 
@@ -86,88 +85,148 @@ export default codeLang({
   group: "app",
   extensions: ["cj"],
   dotLeadingNumber: false,
-  rules: [
-    cjNumber,
-    // Multi-line raw strings (`#"raw"#`, `##"raw "quoted"##`)
-    rule(
-      p
-        .delimited({
-          capture: p.span(cs.of("#"), { min: 1 }),
-          openAfter: '"',
-          closePre: '"',
-        })
-        .emit("str"),
-    ),
-    // Rune and byte literals (`'x'`, `'\\u{4e2d}'`, `b'x'`)
-    charLiteral({ escape: cjEsc }),
-    charLiteral({ prefix: "b", escape: cjEsc }),
-    // Macro calls and annotations (`@C`, `@OverflowWrapping`, `@macro foo(x)`)
-    sigilIdent("@", { emit: "var" }),
-    // Quote interpolation (`$(expr)`) and dollar identifiers (`$name`, `$2`)
-    lit("$(", "kwd"),
-    sigil("$", { start: cs.identCont, cont: cs.identCont, emit: "var" }),
-    // Property declarations (`prop area: Float64 { get() {...} set(v) {...} }`)
-    rule(
-      p.seq(
-        p.lit("prop").emit("kwd"),
-        p.notLook(p.char(cs.identCont)),
-        p.span(cs.ws, { min: 1 }),
-        p.seq(p.char(cs.identStart), p.span(cs.identCont)).emit("prop"),
+  rules: (g, ctx) => {
+    const identPat = () => p.seq(p.char(cs.identStart), p.span(cs.identCont));
+    const propColon = g.expect(
+      "propColon",
+      rule(p.seq(p.lit(":").emit("punct"), p.notLook(p.char(cs.of(":=")))), {
+        trans: g.to(ctx.typeExpect!),
+      }),
+    );
+
+    return [
+      cjNumber,
+      // Multi-line raw strings (`#"raw"#`, `##"raw "quoted"##`, `#'raw'#`)
+      rule(
+        p
+          .delimited({
+            capture: p.span(cs.of("#"), { min: 1 }),
+            openAfter: '"',
+            closePre: '"',
+          })
+          .emit("str"),
       ),
-      { prevNot: cs.identCont },
-    ),
-    // Pattern constructors (`case Point(x, y) =>`, `case Color.Red =>`)
-    rule(
-      p.seq(
-        p.lit("case").emit("kwd"),
-        p.notLook(p.char(cs.identCont)),
-        p.span(cs.ws, { min: 1 }),
-        p.seq(p.char(cs.identStart), p.span(cs.identCont)).emit("type"),
-        p.look(p.choice(p.seq(p.span(cs.ws), "("), ".")),
+      rule(
+        p
+          .delimited({
+            capture: p.span(cs.of("#"), { min: 1 }),
+            openAfter: "'",
+            closePre: "'",
+          })
+          .emit("str"),
       ),
-      { prevNot: cs.identCont },
-    ),
-    lit(
-      [
-        "**=",
-        "&&=",
-        "||=",
-        "<<=",
-        ">>=",
-        "|=",
-        "&=",
-        "^=",
-        "+=",
-        "-=",
-        "*=",
-        "/=",
-        "%=",
-        "**",
-        "|>",
-        "~>",
-        "++",
-        "--",
-        "??",
-        "<:",
-        "<-",
-        "=>",
-        "..=",
-      ],
-      "oper",
-    ),
-  ],
+      // Rune and byte character literals (`r'x'`, `r"x"`, `r'\u{4e2d}'`, `b'x'`)
+      charLiteral({ prefix: "r", escape: cjEsc, prevNot: cs.identCont }),
+      rule(
+        p.choice(
+          p.seq(
+            p.lit('r"').emit("str"),
+            p.look("\\"),
+            p.escape(cjEsc).emit("esc"),
+            p.lit('"').emit("str"),
+          ),
+          p.seq('r"', p.notLook(p.char(cs.of('"\n\\'))), p.anyUtf8(), '"').emit("str"),
+        ),
+        { prevNot: cs.identCont },
+      ),
+      charLiteral({ prefix: "b", escape: cjEsc, prevNot: cs.identCont }),
+      // Quote interpolation (`$(expr)`) and dollar identifiers (`$name`, `$2`)
+      lit("$(", "kwd"),
+      sigil("$", { start: cs.identCont, cont: cs.identCont, emit: "var" }),
+      // Constructor and catch parameter lists (`init(name: String)`, `catch (e: Exception)`)
+      rule(
+        p.seq(
+          p.choice("init", "catch").emit("kwd"),
+          p.notLook(p.char(cs.identCont)),
+          p.look(p.seq(p.span(cs.ws), "(")),
+        ),
+        { prevNot: cs.identCont, trans: g.push(ctx.funcAfterName!) },
+      ),
+      // Property declarations (`prop area: Float64 { get() {...} set(v) {...} }`)
+      rule(
+        p.seq(
+          p.lit("prop").emit("kwd"),
+          p.notLook(p.char(cs.identCont)),
+          p.span(cs.ws, { min: 1 }),
+          identPat().emit("prop"),
+        ),
+        { prevNot: cs.identCont, trans: g.push(propColon) },
+      ),
+      // Property accessors (`get() { ... }`, `set(v) { ... }`) without turning calls like `open(f)` into keywords
+      rule(
+        p.seq(
+          p.choice("get", "set").emit("kwd"),
+          p.notLook(p.char(cs.identCont)),
+          p.look(p.seq(p.span(cs.ws), "(", p.span(cs.not(")\n")), ")", p.span(cs.ws), "{")),
+        ),
+        { prevNot: cs.identCont },
+      ),
+      // Typed match patterns (`case e: Exception =>`)
+      rule(
+        p.seq(
+          p.lit("case").emit("kwd"),
+          p.notLook(p.char(cs.identCont)),
+          p.span(cs.ws, { min: 1 }),
+          identPat().emit("var"),
+          p.span(cs.ws),
+          p.lit(":").emit("punct"),
+          p.notLook(p.char(cs.of(":="))),
+        ),
+        { prevNot: cs.identCont, trans: g.push(ctx.typeExpect!) },
+      ),
+      // Pattern constructors (`case Point(x, y) =>`, `case Color.Red =>`)
+      rule(
+        p.seq(
+          p.lit("case").emit("kwd"),
+          p.notLook(p.char(cs.identCont)),
+          p.span(cs.ws, { min: 1 }),
+          identPat().emit("type"),
+          p.look(p.choice(p.seq(p.span(cs.ws), "("), ".")),
+        ),
+        { prevNot: cs.identCont },
+      ),
+      lit(
+        [
+          "**=",
+          "&&=",
+          "||=",
+          "<<=",
+          ">>=",
+          "|=",
+          "&=",
+          "^=",
+          "+=",
+          "-=",
+          "*=",
+          "/=",
+          "%=",
+          "**",
+          "|>",
+          "~>",
+          "++",
+          "--",
+          "??",
+          "<:",
+          "<-",
+          "=>",
+          "..=",
+        ],
+        "oper",
+      ),
+      rule(p.seq(p.lit("..").emit("oper"), p.notLook("."))),
+    ];
+  },
   words: {
     keywords: CJ_KEYWORDS,
     softKeywords:
-      "abstract internal open override private protected public redef get set sealed",
-    softKeywordKeepBefore: "(",
+      "abstract internal open override private protected public redef sealed",
     types: CJ_TYPES,
     constants: CJ_CONSTS,
     typeAfter: "class struct enum interface extend as is where",
     typeAliasAfter: "type",
     typeAfterArrow: true,
     typePathSep: ".",
-    typeBinOps: ["<:"],
+    typeBinOps: ["<:", "|", "&"],
     typeGroupOpen: ["(", "["],
     typeModifiers: "inout mut",
     funcAfter: "func",
@@ -181,7 +240,10 @@ export default codeLang({
   strings: [
     strSpec('"').triple().escape(cjEsc).interp(interp.expr("${")),
     strSpec('"').escape(cjEsc).interp(interp.expr("${")),
+    strSpec("'").triple().escape(cjEsc).interp(interp.expr("${")),
+    strSpec("'").escape(cjEsc).interp(interp.expr("${")),
     strSpec('"').prefix("b").escape(cjEsc),
     strSpec('"').prefix("J").escape(cjEsc),
   ],
+  sigils: { prefixes: "@" },
 });

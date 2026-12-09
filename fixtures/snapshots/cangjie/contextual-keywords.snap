@@ -81,6 +81,22 @@
              ^^^^ var
                   ^^ oper
                      ^^^^^^ var
+| open(values)
+  ^^^^ func
+      ^ punct
+       ^^^^^^ var
+             ^ punct
+| let current = get()
+  ^^^ kwd
+      ^^^^^^^ var
+              ^ oper
+                ^^^ func
+                   ^^ punct
+| set(1)
+  ^^^ func
+     ^ punct
+      ^ num
+       ^ punct
 |
 | // The same words are keywords in declarations
   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
@@ -205,6 +221,25 @@
               ^^^^^ var
                     ^ oper
                       ^ var
+|         }
+          ^ punct
+|     }
+      ^ punct
+|
+|     public prop label: String {
+      ^^^^^^ kwd
+             ^^^^ kwd
+                  ^^^^^ prop
+                       ^ punct
+                         ^^^^^^ type
+                                ^ punct
+|         get() {
+          ^^^ kwd
+             ^^ punct
+                ^ punct
+|             return "holder"
+              ^^^^^^ kwd
+                     ^^^^^^^^ str
 |         }
           ^ punct
 |     }

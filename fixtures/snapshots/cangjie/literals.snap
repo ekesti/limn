@@ -66,25 +66,30 @@
 |
 | // Runes and bytes
   ^^^^^^^^^^^^^^^^^^ cmnt
-| let rune = '中'
+| let rune = r'中'
   ^^^ kwd
       ^^^^ var
            ^ oper
-             ^^^^ str
-| let escapedRune = '\n'
+             ^^^^^ str
+| let runeDouble = r"A"
+  ^^^ kwd
+      ^^^^^^^^^^ var
+                 ^ oper
+                   ^^^^ str
+| let escapedRune = r'\n'
   ^^^ kwd
       ^^^^^^^^^^^ var
                   ^ oper
-                    ^ str
-                     ^^ esc
-                       ^ str
-| let unicodeRune = '\u{4e2d}'
+                    ^^ str
+                      ^^ esc
+                        ^ str
+| let unicodeRune = r'\u{4e2d}'
   ^^^ kwd
       ^^^^^^^^^^^ var
                   ^ oper
-                    ^ str
-                     ^^^^^^^^ esc
-                             ^ str
+                    ^^ str
+                      ^^^^^^^^ esc
+                              ^ str
 | let byte = b'A'
   ^^^ kwd
       ^^^^ var
@@ -105,8 +110,8 @@
                 ^^^^^^^^^^ esc
                           ^ str
 |
-| // Line strings with escapes and ${} interpolation
-  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| // Single-quoted and double-quoted line strings with escapes and ${} interpolation
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
 | let plain = "tab\t newline\n quote\" dollar\$"
   ^^^ kwd
       ^^^^^ var
@@ -120,6 +125,15 @@
                                       ^^^^^^^ str
                                              ^^ esc
                                                ^ str
+| let singleQuoted = 'Hello, ${name}!'
+  ^^^ kwd
+      ^^^^^^^^^^^^ var
+                   ^ oper
+                     ^^^^^^^^ str
+                             ^^ kwd
+                               ^^^^ var
+                                   ^ kwd
+                                    ^^ str
 | let unicode = "\u{4e2d}文"
   ^^^ kwd
       ^^^^^^^ var
@@ -143,8 +157,8 @@
                                                    ^ kwd
                                                     ^ str
 |
-| // Multi-line strings
-  ^^^^^^^^^^^^^^^^^^^^^ cmnt
+| // Multi-line strings (double and single triple quotes)
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
 | let block = """
   ^^^ kwd
       ^^^^^ var
@@ -162,6 +176,21 @@
   ^^^^^^^^^^~ str
 |     """
   ^^^^^^^ str
+| let singleBlock = '''
+  ^^^ kwd
+      ^^^^^^^^^^^ var
+                  ^ oper
+                    ^^^~ str
+|     line ${1 + 2}
+  ^^^^^^^^^ str
+           ^^ kwd
+             ^ num
+               ^ oper
+                 ^ num
+                  ^ kwd
+                   ~ str
+|     '''
+  ^^^^^^^ str
 |
 | // Raw strings keep quotes and backslashes
   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
@@ -175,6 +204,11 @@
       ^^^^^^^^^ var
                 ^ oper
                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+| let rawSingle = #'raw 'quoted' \n'#
+  ^^^ kwd
+      ^^^^^^^^^ var
+                ^ oper
+                  ^^^^^^^^^^^^^^^^^^^ str
 |
 | // JString literals for Java interop
   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
