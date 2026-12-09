@@ -16,11 +16,12 @@ from .collect import (
     collect_from_stack_smol_xl,
     list_stack_smol_xl_langs,
 )
+from .corpus import DEFAULT_REPO, DEFAULT_TARGET, pack_corpus, publish_corpus, pull_corpus
 from .dataset import build_splits, list_limn_languages, run_scorer
 from .evaluate import Int8Detector, compare_models, eval_model
 from .export import run_limn_gen, verify_go_parity, write_limn_model
 from .model import SIZE_TIERS, train_tiers
-from .paths import ARTIFACTS_DIR, MODEL_PATH, RAW_DIR, load_config, load_languages, register_language
+from .paths import ARTIFACTS_DIR, DATA_DIR, MODEL_PATH, RAW_DIR, load_config, load_languages, register_language
 
 
 def _csv(val: str | None) -> list[str]:
@@ -36,6 +37,37 @@ def cmd_list_hf(_args: argparse.Namespace) -> None:
     avail = [d for d in all_dirs if d not in used]
     print(f"bigcode/the-stack-smol-xl languages ({len(all_dirs)} total, {len(avail)} not yet in configs/languages.json):")
     print("  Available:", ", ".join(avail))
+
+
+def cmd_pull_corpus(args: argparse.Namespace) -> None:
+    pull_corpus(
+        url=args.url,
+        sha256=args.sha256,
+        dest_dir=Path(args.dest),
+        force=args.force,
+    )
+
+
+def cmd_pack_corpus(args: argparse.Namespace) -> None:
+    pack_corpus(
+        version=args.version,
+        out_dir=Path(args.out_dir),
+        raw_dir=Path(args.raw_dir),
+        repo=args.repo,
+        allow_missing=args.allow_missing,
+    )
+
+
+def cmd_publish_corpus(args: argparse.Namespace) -> None:
+    publish_corpus(
+        version=args.version,
+        repo=args.repo,
+        target=args.target,
+        raw_dir=Path(args.raw_dir),
+        dry_run=args.dry_run,
+        allow_missing=args.allow_missing,
+        keep_dir=Path(args.keep_dir) if args.keep_dir else None,
+    )
 
 
 def cmd_check_langs(_args: argparse.Namespace) -> None:
@@ -233,6 +265,34 @@ def build_parser() -> argparse.ArgumentParser:
     al.add_argument("--collect-only", action="store_true", help="Only register language & collect raw data (skip retrain)")
     al.add_argument("--skip-verify", action="store_true", help="Skip Go parity & zero-alloc verification")
     al.set_defaults(func=cmd_add_lang)
+
+    pc = sub.add_parser("pull-corpus", help="Download and verify the pinned raw training corpus snapshot into tools/detect/data/.")
+    pc.add_argument("--force", action="store_true", help="Re-download and overwrite existing files under data/raw/")
+    pc.add_argument("--dest", default=str(DATA_DIR), help="Destination data directory (default: tools/detect/data)")
+    pc.add_argument("--url", help="Override corpus archive URL")
+    pc.add_argument("--sha256", help="Override expected SHA-256 hex digest (empty string skips verification)")
+    pc.set_defaults(func=cmd_pull_corpus)
+
+    pk = sub.add_parser("pack-corpus", help="Audit tools/detect/data/raw/ and build a deterministic .tar.xz + .sha256 + release notes.")
+    pk.add_argument("--version", help="Corpus release tag (default: auto-increment from configs/languages.json, never starts with 'v')")
+    pk.add_argument("--out-dir", default=str(ARTIFACTS_DIR / "corpus"), help="Output directory for archive, checksum, and release notes")
+    pk.add_argument("--raw-dir", default=str(RAW_DIR), help="Raw corpus directory (default: tools/detect/data/raw)")
+    pk.add_argument("--repo", default=DEFAULT_REPO, help=f"GitHub owner/repo for release notes (default: {DEFAULT_REPO})")
+    pk.add_argument("--allow-missing", action="store_true", help="Allow packing when some configured languages have no raw files")
+    pk.set_defaults(func=cmd_pack_corpus)
+
+    pb = sub.add_parser(
+        "publish-corpus",
+        help="Audit, pack, publish a non-latest GitHub Release via `gh`, and update configs/languages.json.",
+    )
+    pb.add_argument("--version", help="Corpus release tag (default: auto-increment from configs/languages.json, never starts with 'v')")
+    pb.add_argument("--repo", default=DEFAULT_REPO, help=f"GitHub owner/repo (default: {DEFAULT_REPO})")
+    pb.add_argument("--target", default=DEFAULT_TARGET, help=f"Branch or commit SHA for the release tag (default: {DEFAULT_TARGET})")
+    pb.add_argument("--raw-dir", default=str(RAW_DIR), help="Raw corpus directory (default: tools/detect/data/raw)")
+    pb.add_argument("--keep-dir", help="Keep packed archive/checksum/notes in this directory instead of cleaning up")
+    pb.add_argument("--dry-run", action="store_true", help="Audit and pack locally, then print the gh command and config diff without publishing")
+    pb.add_argument("--allow-missing", action="store_true", help="Allow publishing when some configured languages have no raw files")
+    pb.set_defaults(func=cmd_publish_corpus)
 
     cl = sub.add_parser("check-langs", help="Check language parity across limn grammars, configs/languages.json, and tools/detect/model.json.")
     cl.set_defaults(func=cmd_check_langs)

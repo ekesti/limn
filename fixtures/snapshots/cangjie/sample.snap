@@ -1,0 +1,621 @@
+| package demo.app
+  ^^^^^^^ kwd
+          ^^^^ var
+              ^ punct
+               ^^^ prop
+|
+| import std.collection.HashMap
+  ^^^^^^ kwd
+         ^^^ var
+            ^ punct
+             ^^^^^^^^^^ prop
+                       ^ punct
+                        ^^^^^^^ prop
+| import std.io.*
+  ^^^^^^ kwd
+         ^^^ var
+            ^ punct
+             ^^ prop
+               ^ punct
+                ^ oper
+|
+| /* Nested /* block */ comments stay commented. */
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| // TODO: verify overflow strategy
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|
+| @OverflowWrapping
+  ^^^^^^^^^^^^^^^^^ var
+| public const MAX_ITEMS: Int64 = 64
+  ^^^^^^ kwd
+         ^^^^^ kwd
+               ^^^^^^^^^ var
+                        ^ punct
+                          ^^^^^ type
+                                ^ oper
+                                  ^^ num
+|
+| public open class Shape {
+  ^^^^^^ kwd
+         ^^^^ kwd
+              ^^^^^ kwd
+                    ^^^^^ type
+                          ^ punct
+|     protected var name: String = "shape"
+      ^^^^^^^^^ kwd
+                ^^^ kwd
+                    ^^^^ var
+                        ^ punct
+                          ^^^^^^ type
+                                 ^ oper
+                                   ^^^^^^^ str
+|
+|     public init(name: String) {
+      ^^^^^^ kwd
+             ^^^^ kwd
+                 ^ punct
+                  ^^^^ var
+                      ^ punct
+                        ^^^^^^ type
+                              ^ punct
+                                ^ punct
+|         this.name = name
+          ^^^^ kwd
+              ^ punct
+               ^^^^ prop
+                    ^ oper
+                      ^^^^ var
+|     }
+      ^ punct
+|
+|     public open func area(): Float64 {
+      ^^^^^^ kwd
+             ^^^^ kwd
+                  ^^^^ kwd
+                       ^^^^ func
+                           ^^^ punct
+                               ^^^^^^^ type
+                                       ^ punct
+|         return 0.0
+          ^^^^^^ kwd
+                 ^^^ num
+|     }
+      ^ punct
+| }
+  ^ punct
+|
+| public class Container<T> where T <: Comparable<T> {
+  ^^^^^^ kwd
+         ^^^^^ kwd
+               ^^^^^^^^^ type
+                        ^ oper
+                         ^ type
+                          ^ oper
+                            ^^^^^ kwd
+                                  ^ type
+                                    ^^ oper
+                                       ^^^^^^^^^^ type
+                                                 ^ oper
+                                                  ^ type
+                                                   ^ oper
+                                                     ^ punct
+|     private var items: Array<T> = []
+      ^^^^^^^ kwd
+              ^^^ kwd
+                  ^^^^^ var
+                       ^ punct
+                         ^^^^^ type
+                              ^ oper
+                               ^ type
+                                ^ oper
+                                  ^ oper
+                                    ^^ punct
+|
+|     public func add(item: T): Unit {
+      ^^^^^^ kwd
+             ^^^^ kwd
+                  ^^^ func
+                     ^ punct
+                      ^^^^ var
+                          ^ punct
+                            ^ type
+                             ^^ punct
+                                ^^^^ type
+                                     ^ punct
+|         items.add(item)
+          ^^^^^ var
+               ^ punct
+                ^^^ func
+                   ^ punct
+                    ^^^^ var
+                        ^ punct
+|     }
+      ^ punct
+| }
+  ^ punct
+|
+| public struct Point {
+  ^^^^^^ kwd
+         ^^^^^^ kwd
+                ^^^^^ type
+                      ^ punct
+|     var x: Float64
+      ^^^ kwd
+          ^ var
+           ^ punct
+             ^^^^^^^ type
+|     var y: Float64
+      ^^^ kwd
+          ^ var
+           ^ punct
+             ^^^^^^^ type
+|
+|     public init(x: Float64, y: Float64) {
+      ^^^^^^ kwd
+             ^^^^ kwd
+                 ^ punct
+                  ^ var
+                   ^ punct
+                     ^^^^^^^ type
+                            ^ punct
+                              ^ var
+                               ^ punct
+                                 ^^^^^^^ type
+                                        ^ punct
+                                          ^ punct
+|         this.x = x
+          ^^^^ kwd
+              ^ punct
+               ^ prop
+                 ^ oper
+                   ^ var
+|         this.y = y
+          ^^^^ kwd
+              ^ punct
+               ^ prop
+                 ^ oper
+                   ^ var
+|     }
+      ^ punct
+|
+|     public mut func scale(factor: Float64): Unit {
+      ^^^^^^ kwd
+             ^^^ kwd
+                 ^^^^ kwd
+                      ^^^^^ func
+                           ^ punct
+                            ^^^^^^ var
+                                  ^ punct
+                                    ^^^^^^^ type
+                                           ^^ punct
+                                              ^^^^ type
+                                                   ^ punct
+|         x *= factor
+          ^ var
+            ^^ oper
+               ^^^^^^ var
+|         y *= factor
+          ^ var
+            ^^ oper
+               ^^^^^^ var
+|     }
+      ^ punct
+|
+|     public prop length: Float64 {
+      ^^^^^^ kwd
+             ^^^^ kwd
+                  ^^^^^^ prop
+                        ^ punct
+                          ^^^^^^^ type
+                                  ^ punct
+|         get() {
+          ^^^ kwd
+             ^^ punct
+                ^ punct
+|             return (x ** 2 + y ** 2) ** 0.5
+              ^^^^^^ kwd
+                     ^ punct
+                      ^ var
+                        ^^ oper
+                           ^ num
+                             ^ oper
+                               ^ var
+                                 ^^ oper
+                                    ^ num
+                                     ^ punct
+                                       ^^ oper
+                                          ^^^ num
+|         }
+          ^ punct
+|     }
+      ^ punct
+| }
+  ^ punct
+|
+| public enum Color {
+  ^^^^^^ kwd
+         ^^^^ kwd
+              ^^^^^ type
+                    ^ punct
+|     | Red | Green | Blue
+      ^ oper
+        ^^^ var
+            ^ oper
+              ^^^^^ var
+                    ^ oper
+                      ^^^^ var
+| }
+  ^ punct
+|
+| public interface Named {
+  ^^^^^^ kwd
+         ^^^^^^^^^ kwd
+                   ^^^^^ type
+                         ^ punct
+|     func label(): String
+      ^^^^ kwd
+           ^^^^^ func
+                ^^^ punct
+                    ^^^^^^ type
+| }
+  ^ punct
+|
+| extend Point <: Named {
+  ^^^^^^ kwd
+         ^^^^^ type
+               ^^ oper
+                  ^^^^^ type
+                        ^ punct
+|     public func label(): String {
+      ^^^^^^ kwd
+             ^^^^ kwd
+                  ^^^^^ func
+                       ^^^ punct
+                           ^^^^^^ type
+                                  ^ punct
+|         return "Point(${x}, ${y})"
+          ^^^^^^ kwd
+                 ^^^^^^^ str
+                        ^^ kwd
+                          ^ var
+                           ^ kwd
+                            ^^ str
+                              ^^ kwd
+                                ^ var
+                                 ^ kwd
+                                  ^^ str
+|     }
+      ^ punct
+| }
+  ^ punct
+|
+| func sort<T>(items: Array<T>): Array<T> where T <: Comparable<T> {
+  ^^^^ kwd
+       ^^^^ func
+           ^ oper
+            ^ type
+             ^ oper
+              ^ punct
+               ^^^^^ var
+                    ^ punct
+                      ^^^^^ type
+                           ^ oper
+                            ^ type
+                             ^ oper
+                              ^^ punct
+                                 ^^^^^ type
+                                      ^ oper
+                                       ^ type
+                                        ^ oper
+                                          ^^^^^ kwd
+                                                ^ type
+                                                  ^^ oper
+                                                     ^^^^^^^^^^ type
+                                                               ^ oper
+                                                                ^ type
+                                                                 ^ oper
+                                                                   ^ punct
+|     return items
+      ^^^^^^ kwd
+             ^^^^^ var
+| }
+  ^ punct
+|
+| main(): Int64 {
+  ^^^^ kwd
+      ^^^ punct
+          ^^^^^ type
+                ^ punct
+|     let p = Point(3.0, 4.0)
+      ^^^ kwd
+          ^ var
+            ^ oper
+              ^^^^^ func
+                   ^ punct
+                    ^^^ num
+                       ^ punct
+                         ^^^ num
+                            ^ punct
+|     var total: Float64 = 0.0
+      ^^^ kwd
+          ^^^^^ var
+               ^ punct
+                 ^^^^^^^ type
+                         ^ oper
+                           ^^^ num
+|     let names = ["仓颉", "Cangjie"]
+      ^^^ kwd
+          ^^^^^ var
+                ^ oper
+                  ^ punct
+                   ^^^^^^ str
+                         ^ punct
+                           ^^^^^^^^^ str
+                                    ^ punct
+|     let maybe: Option<Int64> = None
+      ^^^ kwd
+          ^^^^^ var
+               ^ punct
+                 ^^^^^^ type
+                       ^ oper
+                        ^^^^^ type
+                             ^ oper
+                               ^ oper
+                                 ^^^^ var
+|     let add: (Int64, Int64) -> Int64 = { a, b => a + b }
+      ^^^ kwd
+          ^^^ var
+             ^ punct
+               ^ punct
+                ^^^^^ type
+                     ^ punct
+                       ^^^^^ type
+                            ^ punct
+                              ^^ oper
+                                 ^^^^^ type
+                                       ^ oper
+                                         ^ punct
+                                           ^ var
+                                            ^ punct
+                                              ^ var
+                                                ^^ oper
+                                                   ^ var
+                                                     ^ oper
+                                                       ^ var
+                                                         ^ punct
+|
+|     for (item in names) {
+      ^^^ kwd
+          ^ punct
+           ^^^^ var
+                ^^ kwd
+                   ^^^^^ var
+                        ^ punct
+                          ^ punct
+|         total += 1.0
+          ^^^^^ var
+                ^^ oper
+                   ^^^ num
+|     }
+      ^ punct
+|     while (total > 0.0) {
+      ^^^^^ kwd
+            ^ punct
+             ^^^^^ var
+                   ^ oper
+                     ^^^ num
+                        ^ punct
+                          ^ punct
+|         total -= 1.0
+          ^^^^^ var
+                ^^ oper
+                   ^^^ num
+|     }
+      ^ punct
+|
+|     match (p) {
+      ^^^^^ kwd
+            ^ punct
+             ^ var
+              ^ punct
+                ^ punct
+|         case Point(x, y) => println("${x},${y}")
+          ^^^^ kwd
+               ^^^^^ type
+                    ^ punct
+                     ^ var
+                      ^ punct
+                        ^ var
+                         ^ punct
+                           ^^ oper
+                              ^^^^^^^ func
+                                     ^ punct
+                                      ^ str
+                                       ^^ kwd
+                                         ^ var
+                                          ^ kwd
+                                           ^ str
+                                            ^^ kwd
+                                              ^ var
+                                               ^ kwd
+                                                ^ str
+                                                 ^ punct
+|         case Color.Red => println("red")
+          ^^^^ kwd
+               ^^^^^ type
+                    ^ punct
+                     ^^^ prop
+                         ^^ oper
+                            ^^^^^^^ func
+                                   ^ punct
+                                    ^^^^^ str
+                                         ^ punct
+|         case other: Point => println(other.label())
+          ^^^^ kwd
+               ^^^^^ var
+                    ^ punct
+                      ^^^^^ type
+                            ^^ oper
+                               ^^^^^^^ func
+                                      ^ punct
+                                       ^^^^^ var
+                                            ^ punct
+                                             ^^^^^ func
+                                                  ^^^ punct
+|         case _ => println("unknown")
+          ^^^^ kwd
+               ^ var
+                 ^^ oper
+                    ^^^^^^^ func
+                           ^ punct
+                            ^^^^^^^^^ str
+                                     ^ punct
+|     }
+      ^ punct
+|
+|     try {
+      ^^^ kwd
+          ^ punct
+|         throw Exception("boom")
+          ^^^^^ kwd
+                ^^^^^^^^^ func
+                         ^ punct
+                          ^^^^^^ str
+                                ^ punct
+|     } catch (e: Exception) {
+      ^ punct
+        ^^^^^ kwd
+              ^ punct
+               ^ var
+                ^ punct
+                  ^^^^^^^^^ type
+                           ^ punct
+                             ^ punct
+|         println(e.message)
+          ^^^^^^^ func
+                 ^ punct
+                  ^ var
+                   ^ punct
+                    ^^^^^^^ prop
+                           ^ punct
+|     } finally {
+      ^ punct
+        ^^^^^^^ kwd
+                ^ punct
+|         println("done")
+          ^^^^^^^ func
+                 ^ punct
+                  ^^^^^^ str
+                        ^ punct
+|     }
+      ^ punct
+|
+|     if (let Some(v) <- maybe) {
+      ^^ kwd
+         ^ punct
+          ^^^ kwd
+              ^^^^ type
+                  ^ punct
+                   ^ var
+                    ^ punct
+                      ^^ oper
+                         ^^^^^ var
+                              ^ punct
+                                ^ punct
+|         println(v)
+          ^^^^^^^ func
+                 ^ punct
+                  ^ var
+                   ^ punct
+|     } else {
+      ^ punct
+        ^^^^ kwd
+             ^ punct
+|         println(maybe ?? 0)
+          ^^^^^^^ func
+                 ^ punct
+                  ^^^^^ var
+                        ^^ oper
+                           ^ num
+                            ^ punct
+|     }
+      ^ punct
+|
+|     let range = 0..=MAX_ITEMS
+      ^^^ kwd
+          ^^^^^ var
+                ^ oper
+                  ^ num
+                   ^^^ oper
+                      ^^^^^^^^^ var
+|     let sliced = names[0..2]
+      ^^^ kwd
+          ^^^^^^ var
+                 ^ oper
+                   ^^^^^ var
+                        ^ punct
+                         ^ num
+                          ^^ oper
+                            ^ num
+                             ^ punct
+|     let piped = names |> map({ n => n }) ~> count()
+      ^^^ kwd
+          ^^^^^ var
+                ^ oper
+                  ^^^^^ var
+                        ^^ oper
+                           ^^^ func
+                              ^^ punct
+                                 ^ var
+                                   ^^ oper
+                                      ^ var
+                                        ^^ punct
+                                           ^^ oper
+                                              ^^^^^ func
+                                                   ^^ punct
+|     let bits = 0b1010_1010 | 0o755 ^ 0xFF_FF
+      ^^^ kwd
+          ^^^^ var
+               ^ oper
+                 ^^^^^^^^^^^ num
+                             ^ oper
+                               ^^^^^ num
+                                     ^ oper
+                                       ^^^^^^^ num
+|
+|     spawn { println("async") }
+      ^^^^^ kwd
+            ^ punct
+              ^^^^^^^ func
+                     ^ punct
+                      ^^^^^^^ str
+                             ^ punct
+                               ^ punct
+|     synchronized (lock) { println("locked") }
+      ^^^^^^^^^^^^ kwd
+                   ^ punct
+                    ^^^^ var
+                        ^ punct
+                          ^ punct
+                            ^^^^^^^ func
+                                   ^ punct
+                                    ^^^^^^^^ str
+                                            ^ punct
+                                              ^ punct
+|     unsafe { let raw = CPointer<Int64>() }
+      ^^^^^^ kwd
+             ^ punct
+               ^^^ kwd
+                   ^^^ var
+                       ^ oper
+                         ^^^^^^^^ func
+                                 ^ oper
+                                  ^^^^^ type
+                                       ^ oper
+                                        ^^ punct
+                                           ^ punct
+|     return 0
+      ^^^^^^ kwd
+             ^ num
+| }
+  ^ punct

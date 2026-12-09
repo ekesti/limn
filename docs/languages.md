@@ -5,7 +5,7 @@
 | Group | Cargo Feature | Languages |
 | --- | --- | --- |
 | Systems and Hardware | `lang-systems` | ada, asm, c, cpp, dts, fortran, glsl, go, hlsl, jai, llvm, nim, objc, objcpp, odin, pascal, rs, verilog, vhdl, wat, wgsl, zig |
-| Application and Managed | `lang-app` | cs, dart, groovy, java, kt, php, scala, solidity, swift, vb |
+| Application and Managed | `lang-app` | cangjie, cs, dart, groovy, java, kt, php, scala, solidity, swift, vb |
 | Functional and Logic | `lang-functional` | clojure, elixir, elm, erlang, fsharp, gleam, haskell, lean, lisp, moonbit, ocaml, prolog, scheme |
 | Scripting and Scientific | `lang-scripting` | gdscript, julia, lua, matlab, nix, perl, py, r, rb, tcl, vim |
 | JavaScript and TypeScript | `lang-js` | arkts, js, jsx, ts, tsx |
@@ -30,6 +30,7 @@
 | `bat` | `cmd`, `batch`, `dos` | Shell, Build, and Formats |
 | `c` | `h` | Systems and Hardware |
 | `caddy` | `caddyfile` | Data, Config, and Query |
+| `cangjie` | `cj` | Application and Managed |
 | `clojure` | `clj`, `cljs`, `cljc`, `edn` | Functional and Logic |
 | `cmake` | - | Data, Config, and Query |
 | `codeowners` | - | Data, Config, and Query |

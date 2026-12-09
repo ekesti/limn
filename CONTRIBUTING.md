@@ -21,8 +21,9 @@ just web          # launch local interactive playground
 ## Adding a Language
 
 1. **Write the grammar spec**: add `syntax/langs/<lang>.ts` exporting a default `SyntaxLang` built with `defineLang` or a family helper from `syntax/dsl/` (see [`docs/vm.md`](docs/vm.md) for DSL primitives and VM architecture). Files under `syntax/langs/` are auto-discovered.
-2. **Train language detection**: add corpus entries and retrain `tools/detect/model.json` via `tools/detect`:
+2. **Train language detection**: pull the pinned raw corpus snapshot once, then add corpus entries and retrain `tools/detect/model.json` via `tools/detect`:
    ```sh
+   uv run --project tools/detect limn-detect pull-corpus
    uv run --project tools/detect limn-detect add-lang <lang> --hf-stack <dataset>
    ```
    See [`tools/detect/README.md`](tools/detect/README.md) for custom repo sources and batch additions.

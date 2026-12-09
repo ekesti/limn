@@ -17,6 +17,7 @@ pub const bash = grammars.bash;
 pub const bat = grammars.bat;
 pub const c = grammars.c;
 pub const caddy = grammars.caddy;
+pub const cangjie = grammars.cangjie;
 pub const clojure = grammars.clojure;
 pub const cmake = grammars.cmake;
 pub const codeowners = grammars.codeowners;
@@ -125,7 +126,7 @@ pub const xml = grammars.xml;
 pub const yaml = grammars.yaml;
 pub const zig = grammars.zig;
 
-const all_grammars = [119]engine.Grammar{
+const all_grammars = [120]engine.Grammar{
     ada().*,
     antlr().*,
     apache().*,
@@ -138,6 +139,7 @@ const all_grammars = [119]engine.Grammar{
     bat().*,
     c().*,
     caddy().*,
+    cangjie().*,
     clojure().*,
     cmake().*,
     codeowners().*,
@@ -268,6 +270,7 @@ pub const names: []const [:0]const u8 = &.{
     "bat",
     "c",
     "caddy",
+    "cangjie",
     "clojure",
     "cmake",
     "codeowners",

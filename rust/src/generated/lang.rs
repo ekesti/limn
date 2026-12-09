@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 use crate::Registry;
 
 #[cfg(feature = "lang-app")]
-pub use super::grammars::{cs, dart, groovy, java, kt, php, scala, solidity, swift, vb};
+pub use super::grammars::{cangjie, cs, dart, groovy, java, kt, php, scala, solidity, swift, vb};
 #[cfg(feature = "lang-data")]
 pub use super::grammars::{antlr, apache, caddy, cmake, codeowners, cue, dotenv, gitattributes, gitignore, graphql, hcl, ini, jq, json, kdl, nginx, prisma, proto, sparql, sql, thrift, toml, yaml};
 #[cfg(feature = "lang-docs")]
@@ -36,10 +36,11 @@ static ALL_REG: OnceLock<Registry> = OnceLock::new();
 pub fn all() -> &'static Registry {
     ALL_REG.get_or_init(|| {
         #[allow(unused_mut)]
-        let mut grammars = Vec::with_capacity(119);
+        let mut grammars = Vec::with_capacity(120);
 
         #[cfg(feature = "lang-app")]
         {
+            grammars.push(cangjie().clone());
             grammars.push(cs().clone());
             grammars.push(dart().clone());
             grammars.push(groovy().clone());
