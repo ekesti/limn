@@ -10,6 +10,7 @@ pub const antlr = grammars.antlr;
 pub const apache = grammars.apache;
 pub const arkts = grammars.arkts;
 pub const asciidoc = grammars.asciidoc;
+pub const asl = grammars.asl;
 pub const @"asm" = grammars.@"asm";
 pub const astro = grammars.astro;
 pub const awk = grammars.awk;
@@ -128,12 +129,13 @@ pub const xml = grammars.xml;
 pub const yaml = grammars.yaml;
 pub const zig = grammars.zig;
 
-const all_grammars = [122]engine.Grammar{
+const all_grammars = [123]engine.Grammar{
     ada().*,
     antlr().*,
     apache().*,
     arkts().*,
     asciidoc().*,
+    asl().*,
     @"asm"().*,
     astro().*,
     awk().*,
@@ -267,6 +269,7 @@ pub const names: []const [:0]const u8 = &.{
     "apache",
     "arkts",
     "asciidoc",
+    "asl",
     "asm",
     "astro",
     "awk",

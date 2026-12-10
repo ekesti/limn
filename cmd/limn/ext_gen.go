@@ -51,6 +51,8 @@ func langFromFilename(name string) string {
 		return "arkts"
 	case "adoc", "asciidoc", "asc":
 		return "asciidoc"
+	case "asl", "dsl":
+		return "asl"
 	case "asm", "s", "nasm":
 		return "asm"
 	case "astro":

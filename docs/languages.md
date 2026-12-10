@@ -4,7 +4,7 @@
 
 | Group | Cargo Feature | Languages |
 | --- | --- | --- |
-| Systems and Hardware | `lang-systems` | ada, asm, c, cpp, dts, fortran, glsl, go, hlsl, jai, llvm, nim, objc, objcpp, odin, pascal, rs, verilog, vhdl, wat, wgsl, zig |
+| Systems and Hardware | `lang-systems` | ada, asl, asm, c, cpp, dts, fortran, glsl, go, hlsl, jai, llvm, nim, objc, objcpp, odin, pascal, rs, verilog, vhdl, wat, wgsl, zig |
 | Application and Managed | `lang-app` | cangjie, cs, dart, groovy, java, kt, php, scala, solidity, swift, vala, vb |
 | Functional and Logic | `lang-functional` | clojure, elixir, elm, erlang, fsharp, gleam, haskell, lean, lisp, moonbit, ocaml, prolog, scheme |
 | Scripting and Scientific | `lang-scripting` | gdscript, julia, lua, matlab, nix, perl, py, r, rb, tcl, vim |
@@ -23,6 +23,7 @@
 | `apache` | `htaccess`, `apacheconf`, `httpd` | Data, Config, and Query |
 | `arkts` | `ets` | JavaScript and TypeScript |
 | `asciidoc` | `adoc`, `asciidoctor` | Docs and Diagrams |
+| `asl` | `acpi`, `dsl` | Systems and Hardware |
 | `asm` | `s`, `nasm`, `assembly` | Systems and Hardware |
 | `astro` | - | Web Markup and Styles |
 | `awk` | `gawk` | Shell, Build, and Formats |

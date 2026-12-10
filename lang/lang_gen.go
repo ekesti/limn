@@ -27,6 +27,7 @@ func All() *limn.Registry {
 			Apache(),
 			Arkts(),
 			AsciiDoc(),
+			Asl(),
 			Asm(),
 			Astro(),
 			Awk(),

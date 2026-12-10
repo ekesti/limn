@@ -24,7 +24,7 @@ pub use super::grammars::{gdscript, julia, lua, matlab, nix, perl, py, r, rb, tc
 #[cfg(feature = "lang-shell")]
 pub use super::grammars::{awk, bash, bat, diff, docker, fish, http, just, log, make, meson, nu, plain, powershell, regex};
 #[cfg(feature = "lang-systems")]
-pub use super::grammars::{ada, asm, c, cpp, dts, fortran, glsl, go, hlsl, jai, llvm, nim, objc, objcpp, odin, pascal, rs, verilog, vhdl, wat, wgsl, zig};
+pub use super::grammars::{ada, asl, asm, c, cpp, dts, fortran, glsl, go, hlsl, jai, llvm, nim, objc, objcpp, odin, pascal, rs, verilog, vhdl, wat, wgsl, zig};
 #[cfg(feature = "lang-web")]
 pub use super::grammars::{astro, css, handlebars, html, jinja, liquid, nunjucks, sass, scss, svelte, svg, vue, wxml, xml};
 
@@ -36,7 +36,7 @@ static ALL_REG: OnceLock<Registry> = OnceLock::new();
 pub fn all() -> &'static Registry {
     ALL_REG.get_or_init(|| {
         #[allow(unused_mut)]
-        let mut grammars = Vec::with_capacity(122);
+        let mut grammars = Vec::with_capacity(123);
 
         #[cfg(feature = "lang-app")]
         {
@@ -148,6 +148,7 @@ pub fn all() -> &'static Registry {
         #[cfg(feature = "lang-systems")]
         {
             grammars.push(ada().clone());
+            grammars.push(asl().clone());
             grammars.push(asm().clone());
             grammars.push(c().clone());
             grammars.push(cpp().clone());

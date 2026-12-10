@@ -1,0 +1,378 @@
+| /*
+  ^^~ cmnt
+|  * Example ACPI SSDT patch for device power control.
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|  */
+  ^^^ cmnt
+| #include "common.asl"
+  ^^^^^^^^ kwd
+           ^^^^^^^^^^^^ str
+| #define MAX_ROWS 0x10
+  ^^^^^^^ kwd
+          ^^^^^^^^ var
+                   ^^^^ num
+|
+| DefinitionBlock ("", "SSDT", 2, "CUSTOM", "DEMO", 0x00000001)
+  ^^^^^^^^^^^^^^^ kwd
+                  ^ punct
+                   ^^ str
+                     ^ punct
+                       ^^^^^^ str
+                             ^ punct
+                               ^ num
+                                ^ punct
+                                  ^^^^^^^^ str
+                                          ^ punct
+                                            ^^^^^^ str
+                                                  ^ punct
+                                                    ^^^^^^^^^^ num
+                                                              ^ punct
+| {
+  ^ punct
+|     External (\_SB.PCI0.LPC0.EC0.HKEY.STTI, PkgObj)
+      ^^^^^^^^ kwd
+               ^^ punct
+                 ^^^ var
+                    ^ punct
+                     ^^^^ prop
+                         ^ punct
+                          ^^^^ prop
+                              ^ punct
+                               ^^^ prop
+                                  ^ punct
+                                   ^^^^ prop
+                                       ^ punct
+                                        ^^^^ prop
+                                            ^ punct
+                                              ^^^^^^ type
+                                                    ^ punct
+|     External (\_SB.PCI0.LPC0.EC0.HKEY.STTS, PkgObj)
+      ^^^^^^^^ kwd
+               ^^ punct
+                 ^^^ var
+                    ^ punct
+                     ^^^^ prop
+                         ^ punct
+                          ^^^^ prop
+                              ^ punct
+                               ^^^ prop
+                                  ^ punct
+                                   ^^^^ prop
+                                       ^ punct
+                                        ^^^^ prop
+                                            ^ punct
+                                              ^^^^^^ type
+                                                    ^ punct
+|     External (\_SB.PCI0.LPC0.EC0, DeviceObj)
+      ^^^^^^^^ kwd
+               ^^ punct
+                 ^^^ var
+                    ^ punct
+                     ^^^^ prop
+                         ^ punct
+                          ^^^^ prop
+                              ^ punct
+                               ^^^ prop
+                                  ^ punct
+                                    ^^^^^^^^^ type
+                                             ^ punct
+|
+|     Scope (\_SB.PCI0.LPC0.EC0)
+      ^^^^^ kwd
+            ^^ punct
+              ^^^ var
+                 ^ punct
+                  ^^^^ prop
+                      ^ punct
+                       ^^^^ prop
+                           ^ punct
+                            ^^^ prop
+                               ^ punct
+|     {
+      ^ punct
+|         OperationRegion (ECOR, EmbeddedControl, 0x00, 0xFF)
+          ^^^^^^^^^^^^^^^ kwd
+                          ^ punct
+                           ^^^^ var
+                               ^ punct
+                                 ^^^^^^^^^^^^^^^ const
+                                                ^ punct
+                                                  ^^^^ num
+                                                      ^ punct
+                                                        ^^^^ num
+                                                            ^ punct
+|         Field (ECOR, ByteAcc, Lock, Preserve)
+          ^^^^^ kwd
+                ^ punct
+                 ^^^^ var
+                     ^ punct
+                       ^^^^^^^ const
+                              ^ punct
+                                ^^^^ const
+                                    ^ punct
+                                      ^^^^^^^^ const
+                                              ^ punct
+|         {
+          ^ punct
+|             Offset (0x20),
+              ^^^^^^ func
+                     ^ punct
+                      ^^^^ num
+                          ^^ punct
+|             TEMP,   8,
+              ^^^^ var
+                  ^ punct
+                      ^ num
+                       ^ punct
+|             FAN0,   16,
+              ^^^^ var
+                  ^ punct
+                      ^^ num
+                        ^ punct
+|         }
+          ^ punct
+|
+|         Name (CFG0, Package (0x02)
+          ^^^^ kwd
+               ^ punct
+                ^^^^ var
+                    ^ punct
+                      ^^^^^^^ kwd
+                              ^ punct
+                               ^^^^ num
+                                   ^ punct
+|         {
+          ^ punct
+|             "balanced",
+              ^^^^^^^^^^ str
+                        ^ punct
+|             Buffer (0x04) { 0x01, 0x02, 0x03, 0x04 }
+              ^^^^^^ kwd
+                     ^ punct
+                      ^^^^ num
+                          ^ punct
+                            ^ punct
+                              ^^^^ num
+                                  ^ punct
+                                    ^^^^ num
+                                        ^ punct
+                                          ^^^^ num
+                                              ^ punct
+                                                ^^^^ num
+                                                     ^ punct
+|         })
+          ^^ punct
+|
+|         // Validate table layout and apply performance target
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|         Method (RBST, 1, Serialized)
+          ^^^^^^ kwd
+                 ^ punct
+                  ^^^^ func
+                      ^ punct
+                        ^ num
+                         ^ punct
+                           ^^^^^^^^^^ const
+                                     ^ punct
+|         {
+          ^ punct
+|             If ((!CondRefOf (\_SB.PCI0.LPC0.EC0.HKEY.STTI) || !CondRefOf (\_SB.PCI0.LPC0.EC0.HKEY.STTS)))
+              ^^ kwd
+                 ^^ punct
+                   ^ oper
+                    ^^^^^^^^^ func
+                              ^^ punct
+                                ^^^ var
+                                   ^ punct
+                                    ^^^^ prop
+                                        ^ punct
+                                         ^^^^ prop
+                                             ^ punct
+                                              ^^^ prop
+                                                 ^ punct
+                                                  ^^^^ prop
+                                                      ^ punct
+                                                       ^^^^ prop
+                                                           ^ punct
+                                                             ^^ oper
+                                                                ^ oper
+                                                                 ^^^^^^^^^ func
+                                                                           ^^ punct
+                                                                             ^^^ var
+                                                                                ^ punct
+                                                                                 ^^^^ prop
+                                                                                     ^ punct
+                                                                                      ^^^^ prop
+                                                                                          ^ punct
+                                                                                           ^^^ prop
+                                                                                              ^ punct
+                                                                                               ^^^^ prop
+                                                                                                   ^ punct
+                                                                                                    ^^^^ prop
+                                                                                                        ^^^ punct
+|             {
+              ^ punct
+|                 Return (Zero)
+                  ^^^^^^ kwd
+                         ^ punct
+                          ^^^^ const
+                              ^ punct
+|             }
+              ^ punct
+|
+|             If ((ObjectType (\_SB.PCI0.LPC0.EC0.HKEY.STTI) != 0x04))
+              ^^ kwd
+                 ^^ punct
+                   ^^^^^^^^^^ func
+                              ^^ punct
+                                ^^^ var
+                                   ^ punct
+                                    ^^^^ prop
+                                        ^ punct
+                                         ^^^^ prop
+                                             ^ punct
+                                              ^^^ prop
+                                                 ^ punct
+                                                  ^^^^ prop
+                                                      ^ punct
+                                                       ^^^^ prop
+                                                           ^ punct
+                                                             ^^ oper
+                                                                ^^^^ num
+                                                                    ^^ punct
+|             {
+              ^ punct
+|                 Return (Zero)
+                  ^^^^^^ kwd
+                         ^ punct
+                          ^^^^ const
+                              ^ punct
+|             }
+              ^ punct
+|
+|             Local0 = Zero
+              ^^^^^^ var
+                     ^ oper
+                       ^^^^ const
+|             Local1 = SizeOf (\_SB.PCI0.LPC0.EC0.HKEY.STTS)
+              ^^^^^^ var
+                     ^ oper
+                       ^^^^^^ func
+                              ^^ punct
+                                ^^^ var
+                                   ^ punct
+                                    ^^^^ prop
+                                        ^ punct
+                                         ^^^^ prop
+                                             ^ punct
+                                              ^^^ prop
+                                                 ^ punct
+                                                  ^^^^ prop
+                                                      ^ punct
+                                                       ^^^^ prop
+                                                           ^ punct
+|             Local3 = 0xFFFFFFFF
+              ^^^^^^ var
+                     ^ oper
+                       ^^^^^^^^^^ num
+|             While ((Local0 < Local1))
+              ^^^^^ kwd
+                    ^^ punct
+                      ^^^^^^ var
+                             ^ oper
+                               ^^^^^^ var
+                                     ^^ punct
+|             {
+              ^ punct
+|                 If ((Arg0 == One))
+                  ^^ kwd
+                     ^^ punct
+                       ^^^^ var
+                            ^^ oper
+                               ^^^ const
+                                  ^^ punct
+|                 {
+                  ^ punct
+|                     Local3 = Local0
+                      ^^^^^^ var
+                             ^ oper
+                               ^^^^^^ var
+|                     Break
+                      ^^^^^ kwd
+|                 }
+                  ^ punct
+|                 ElseIf ((Arg0 == Ones))
+                  ^^^^^^ kwd
+                         ^^ punct
+                           ^^^^ var
+                                ^^ oper
+                                   ^^^^ const
+                                       ^^ punct
+|                 {
+                  ^ punct
+|                     Continue
+                      ^^^^^^^^ kwd
+|                 }
+                  ^ punct
+|                 Else
+                  ^^^^ kwd
+|                 {
+                  ^ punct
+|                     Local0++
+                      ^^^^^^ var
+                            ^^ oper
+|                 }
+                  ^ punct
+|             }
+              ^ punct
+|
+|             Return (Local3)
+              ^^^^^^ kwd
+                     ^ punct
+                      ^^^^^^ var
+                            ^ punct
+|         }
+          ^ punct
+|     }
+      ^ punct
+|
+|     Device (PWR0)
+      ^^^^^^ kwd
+             ^ punct
+              ^^^^ var
+                  ^ punct
+|     {
+      ^ punct
+|         Name (_HID, EISAID ("PNP0C0C"))
+          ^^^^ kwd
+               ^ punct
+                ^^^^ var
+                    ^ punct
+                      ^^^^^^ func
+                             ^ punct
+                              ^^^^^^^^^ str
+                                       ^^ punct
+|         Name (_CRS, ResourceTemplate ()
+          ^^^^ kwd
+               ^ punct
+                ^^^^ var
+                    ^ punct
+                      ^^^^^^^^^^^^^^^^ kwd
+                                       ^^ punct
+|         {
+          ^ punct
+|             Memory32Fixed (ReadWrite, 0xFED00000, 0x00001000)
+              ^^^^^^^^^^^^^ func
+                            ^ punct
+                             ^^^^^^^^^ const
+                                      ^ punct
+                                        ^^^^^^^^^^ num
+                                                  ^ punct
+                                                    ^^^^^^^^^^ num
+                                                              ^ punct
+|         })
+          ^^ punct
+|     }
+      ^ punct
+| }
+  ^ punct
