@@ -1,12 +1,12 @@
 | fn Point :: length(self : Point) -> Double {
   ^^ kwd
-     ^^^^^ func
+     ^^^^^ type
            ^^ punct
               ^^^^^^ func
                     ^ punct
                      ^^^^ var
                           ^ punct
-                            ^^^^^ var
+                            ^^^^^ type
                                  ^ punct
                                    ^^ oper
                                       ^^^^^^ type
@@ -22,7 +22,7 @@
   ^^ kwd
      ^^^^^ type
           ^ punct
-           ^^^^ func
+           ^^^^ type
                 ^^ punct
                    ^^^^ func
                        ^ punct
@@ -30,7 +30,7 @@
                              ^ punct
                                ^^^^^ type
                                     ^ punct
-                                     ^^^^ prop
+                                     ^^^^ type
                                          ^ punct
                                            ^^ oper
                                               ^^^^^ type
@@ -44,14 +44,14 @@
 |
 | fn Custom
   ^^ kwd
-     ^^^^^^ func
+     ^^^^^^ type
 | :: copy(self : Custom) -> Custom {
   ^^ punct
      ^^^^ func
          ^ punct
           ^^^^ var
                ^ punct
-                 ^^^^^^ var
+                 ^^^^^^ type
                        ^ punct
                          ^^ oper
                             ^^^^^^ type
