@@ -1,6 +1,6 @@
 {
   "name": "limn-hl",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "A fast, zero-dependency, synchronous lexical syntax highlighter.",
   "license": "MIT",
   "repository": {
