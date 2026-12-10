@@ -73,6 +73,7 @@ pub const matlab = grammars.matlab;
 pub const md = grammars.md;
 pub const mdx = grammars.mdx;
 pub const mermaid = grammars.mermaid;
+pub const meson = grammars.meson;
 pub const moonbit = grammars.moonbit;
 pub const nginx = grammars.nginx;
 pub const nim = grammars.nim;
@@ -114,6 +115,7 @@ pub const toml = grammars.toml;
 pub const ts = grammars.ts;
 pub const tsx = grammars.tsx;
 pub const typst = grammars.typst;
+pub const vala = grammars.vala;
 pub const vb = grammars.vb;
 pub const verilog = grammars.verilog;
 pub const vhdl = grammars.vhdl;
@@ -126,7 +128,7 @@ pub const xml = grammars.xml;
 pub const yaml = grammars.yaml;
 pub const zig = grammars.zig;
 
-const all_grammars = [120]engine.Grammar{
+const all_grammars = [122]engine.Grammar{
     ada().*,
     antlr().*,
     apache().*,
@@ -195,6 +197,7 @@ const all_grammars = [120]engine.Grammar{
     md().*,
     mdx().*,
     mermaid().*,
+    meson().*,
     moonbit().*,
     nginx().*,
     nim().*,
@@ -236,6 +239,7 @@ const all_grammars = [120]engine.Grammar{
     ts().*,
     tsx().*,
     typst().*,
+    vala().*,
     vb().*,
     verilog().*,
     vhdl().*,
@@ -326,6 +330,7 @@ pub const names: []const [:0]const u8 = &.{
     "md",
     "mdx",
     "mermaid",
+    "meson",
     "moonbit",
     "nginx",
     "nim",
@@ -367,6 +372,7 @@ pub const names: []const [:0]const u8 = &.{
     "ts",
     "tsx",
     "typst",
+    "vala",
     "vb",
     "verilog",
     "vhdl",

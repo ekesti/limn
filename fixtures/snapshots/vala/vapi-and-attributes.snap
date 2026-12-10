@@ -1,0 +1,146 @@
+| [CCode (cheader_filename = "demo.h", lower_case_cprefix = "demo_")]
+  ^ punct
+   ^^^^^ var
+         ^ punct
+          ^^^^^^^^^^^^^^^^ var
+                           ^ oper
+                             ^^^^^^^^ str
+                                     ^ punct
+                                       ^^^^^^^^^^^^^^^^^^ var
+                                                          ^ oper
+                                                            ^^^^^^^ str
+                                                                   ^^ punct
+| namespace Demo {
+  ^^^^^^^^^ kwd
+            ^^^^ var
+                 ^ punct
+|     [CCode (cname = "DemoStatus", cprefix = "DEMO_STATUS_", has_type_id = false)]
+      ^ punct
+       ^^^^^ var
+             ^ punct
+              ^^^^^ var
+                    ^ oper
+                      ^^^^^^^^^^^^ str
+                                  ^ punct
+                                    ^^^^^^^ var
+                                            ^ oper
+                                              ^^^^^^^^^^^^^^ str
+                                                            ^ punct
+                                                              ^^^^^^^^^^^ var
+                                                                          ^ oper
+                                                                            ^^^^^ const
+                                                                                 ^^ punct
+|     public enum Status {
+      ^^^^^^ kwd
+             ^^^^ kwd
+                  ^^^^^^ type
+                         ^ punct
+|         OK,
+          ^^ var
+            ^ punct
+|         ERROR
+          ^^^^^ var
+|     }
+      ^ punct
+|
+|     public interface Renderer : GLib.Object {
+      ^^^^^^ kwd
+             ^^^^^^^^^ kwd
+                       ^^^^^^^^ type
+                                ^ punct
+                                  ^^^^ type
+                                      ^ punct
+                                       ^^^^^^ type
+                                              ^ punct
+|         public abstract bool render (owned uint8[] data, out size_t written) throws GLib.Error;
+          ^^^^^^ kwd
+                 ^^^^^^^^ kwd
+                          ^^^^ type
+                               ^^^^^^ func
+                                      ^ punct
+                                       ^^^^^ kwd
+                                             ^^^^^ type
+                                                  ^^ punct
+                                                     ^^^^ var
+                                                         ^ punct
+                                                           ^^^ kwd
+                                                               ^^^^^^ type
+                                                                      ^^^^^^^ var
+                                                                             ^ punct
+                                                                               ^^^^^^ kwd
+                                                                                      ^^^^ type
+                                                                                          ^ punct
+                                                                                           ^^^^^ type
+                                                                                                ^ punct
+|     }
+      ^ punct
+|
+|     public struct Rect {
+      ^^^^^^ kwd
+             ^^^^^^ kwd
+                    ^^^^ type
+                         ^ punct
+|         public double width;
+          ^^^^^^ kwd
+                 ^^^^^^ type
+                        ^^^^^ var
+                             ^ punct
+|         public double height;
+          ^^^^^^ kwd
+                 ^^^^^^ type
+                        ^^^^^^ var
+                              ^ punct
+|     }
+      ^ punct
+|
+|     public static void inspect (weak GLib.Object? obj) {
+      ^^^^^^ kwd
+             ^^^^^^ kwd
+                    ^^^^ type
+                         ^^^^^^^ func
+                                 ^ punct
+                                  ^^^^ kwd
+                                       ^^^^ type
+                                           ^ punct
+                                            ^^^^^^ type
+                                                  ^ oper
+                                                    ^^^ var
+                                                       ^ punct
+                                                         ^ punct
+|         if (obj is Gtk.Widget) {
+          ^^ kwd
+             ^ punct
+              ^^^ var
+                  ^^ kwd
+                     ^^^ type
+                        ^ punct
+                         ^^^^^^ type
+                               ^ punct
+                                 ^ punct
+|             var widget = obj as Gtk.Widget;
+              ^^^ kwd
+                  ^^^^^^ var
+                         ^ oper
+                           ^^^ var
+                               ^^ kwd
+                                  ^^^ type
+                                     ^ punct
+                                      ^^^^^^ type
+                                            ^ punct
+|             var getter = get ();
+              ^^^ kwd
+                  ^^^^^^ var
+                         ^ oper
+                           ^^^ func
+                               ^^^ punct
+|             set (1);
+              ^^^ func
+                  ^ punct
+                   ^ num
+                    ^^ punct
+|         }
+          ^ punct
+|     }
+      ^ punct
+| }
+  ^ punct

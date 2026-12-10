@@ -129,6 +129,8 @@ var languageSamples = map[string]string{
 	"wat":           "(; add ;)\n(module (func $add (param $a i32) (param $b i32) (result i32) (i32.add (local.get $a) (local.get $b))))\n",
 	"cangjie":       "/* nested /* c */ */\n@OverflowWrapping\npublic func add(a: Int64, b: Int64): Int64 { return a + b }\nmain(): Int64 { let n = 0b1010; println(\"sum = ${add(1, 2)}\"); return 0 }\n",
 	"moonbit":       "///|\npub fn main {\n  let mut n = 0b1010\n  println(\"hi \\{n}\")\n}\n",
+	"vala":          "[GtkTemplate (ui = \"/org/example/window.ui\")]\npublic class AppWindow : Gtk.ApplicationWindow {\n    public async void greet (string name) {\n        var text = @\"Hello, $name ($(name.length))\";\n    }\n}\n",
+	"meson":         "project('demo', 'vala', version : '0.1.0')\nforeach name : ['app', 'cli']\n  message(f'building @name@')\nendforeach\n",
 }
 
 func assertValidPartition(t *testing.T, langName, src string, toks []limn.Token) {

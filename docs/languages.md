@@ -5,14 +5,14 @@
 | Group | Cargo Feature | Languages |
 | --- | --- | --- |
 | Systems and Hardware | `lang-systems` | ada, asm, c, cpp, dts, fortran, glsl, go, hlsl, jai, llvm, nim, objc, objcpp, odin, pascal, rs, verilog, vhdl, wat, wgsl, zig |
-| Application and Managed | `lang-app` | cangjie, cs, dart, groovy, java, kt, php, scala, solidity, swift, vb |
+| Application and Managed | `lang-app` | cangjie, cs, dart, groovy, java, kt, php, scala, solidity, swift, vala, vb |
 | Functional and Logic | `lang-functional` | clojure, elixir, elm, erlang, fsharp, gleam, haskell, lean, lisp, moonbit, ocaml, prolog, scheme |
 | Scripting and Scientific | `lang-scripting` | gdscript, julia, lua, matlab, nix, perl, py, r, rb, tcl, vim |
 | JavaScript and TypeScript | `lang-js` | arkts, js, jsx, ts, tsx |
 | Web Markup and Styles | `lang-web` | astro, css, handlebars, html, jinja, liquid, nunjucks, sass, scss, svelte, svg, vue, wxml, xml |
 | Docs and Diagrams | `lang-docs` | asciidoc, md, mdx, mermaid, rst, tex, typst |
 | Data, Config, and Query | `lang-data` | antlr, apache, caddy, cmake, codeowners, cue, dotenv, gitattributes, gitignore, graphql, hcl, ini, jq, json, kdl, nginx, prisma, proto, sparql, sql, thrift, toml, yaml |
-| Shell, Build, and Formats | `lang-shell` | awk, bash, bat, diff, docker, fish, http, just, log, make, nu, plain, powershell, regex |
+| Shell, Build, and Formats | `lang-shell` | awk, bash, bat, diff, docker, fish, http, just, log, make, meson, nu, plain, powershell, regex |
 
 ### Canonical Names and Aliases
 
@@ -86,6 +86,7 @@
 | `md` | `markdown` | Docs and Diagrams |
 | `mdx` | - | Docs and Diagrams |
 | `mermaid` | `mmd` | Docs and Diagrams |
+| `meson` | - | Shell, Build, and Formats |
 | `moonbit` | `mbt` | Functional and Logic |
 | `nginx` | `nginxconf` | Data, Config, and Query |
 | `nim` | - | Systems and Hardware |
@@ -127,6 +128,7 @@
 | `ts` | `typescript`, `mts`, `cts` | JavaScript and TypeScript |
 | `tsx` | - | JavaScript and TypeScript |
 | `typst` | `typ` | Docs and Diagrams |
+| `vala` | `vapi` | Application and Managed |
 | `vb` | `vbnet`, `vba`, `vbs` | Application and Managed |
 | `verilog` | `sv`, `systemverilog` | Systems and Hardware |
 | `vhdl` | `vhd` | Systems and Hardware |

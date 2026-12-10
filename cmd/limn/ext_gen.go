@@ -32,6 +32,8 @@ func langFromFilename(name string) string {
 		return "just"
 	case "makefile", "gnumakefile":
 		return "make"
+	case "meson.build", "meson.options", "meson_options.txt":
+		return "meson"
 	case "build", "build.bazel", "workspace", "workspace.bazel":
 		return "py"
 	case ".vimrc", "_vimrc", "vimrc", ".gvimrc":
@@ -169,6 +171,8 @@ func langFromFilename(name string) string {
 		return "mdx"
 	case "mermaid", "mmd":
 		return "mermaid"
+	case "meson":
+		return "meson"
 	case "mbt", "mbti":
 		return "moonbit"
 	case "nginx":
@@ -247,6 +251,8 @@ func langFromFilename(name string) string {
 		return "tsx"
 	case "typ", "typst":
 		return "typst"
+	case "vala", "vapi":
+		return "vala"
 	case "vb", "vbs", "bas", "cls":
 		return "vb"
 	case "v", "sv", "vh", "svh":

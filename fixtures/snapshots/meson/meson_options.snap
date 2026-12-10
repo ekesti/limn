@@ -1,0 +1,45 @@
+| option('minimal',
+  ^^^^^^ func
+        ^ punct
+         ^^^^^^^^^ str
+                  ^ punct
+|   type : 'boolean',
+    ^^^^ var
+         ^ punct
+           ^^^^^^^^^ str
+                    ^ punct
+|   value : false,
+    ^^^^^ var
+          ^ punct
+            ^^^^^ const
+                 ^ punct
+|   description : 'Disable optional GTK4 integration',
+    ^^^^^^^^^^^ var
+                ^ punct
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                                     ^ punct
+| )
+  ^ punct
+|
+| option('docs',
+  ^^^^^^ func
+        ^ punct
+         ^^^^^^ str
+               ^ punct
+|   type : 'feature',
+    ^^^^ var
+         ^ punct
+           ^^^^^^^^^ str
+                    ^ punct
+|   value : 'auto',
+    ^^^^^ var
+          ^ punct
+            ^^^^^^ str
+                  ^ punct
+|   description : 'Build API documentation',
+    ^^^^^^^^^^^ var
+                ^ punct
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                           ^ punct
+| )
+  ^ punct

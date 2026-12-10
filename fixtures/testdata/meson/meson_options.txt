@@ -1,0 +1,11 @@
+option('minimal',
+  type : 'boolean',
+  value : false,
+  description : 'Disable optional GTK4 integration',
+)
+
+option('docs',
+  type : 'feature',
+  value : 'auto',
+  description : 'Build API documentation',
+)

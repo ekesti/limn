@@ -1,0 +1,239 @@
+| # Build definition for a Vala + C GTK application
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| project('demo', 'vala', 'c',
+  ^^^^^^^ func
+         ^ punct
+          ^^^^^^ str
+                ^ punct
+                  ^^^^^^ str
+                        ^ punct
+                          ^^^ str
+                             ^ punct
+|   version : '0.1.0',
+    ^^^^^^^ var
+            ^ punct
+              ^^^^^^^ str
+                     ^ punct
+|   meson_version : '>= 1.2.0',
+    ^^^^^^^^^^^^^ var
+                  ^ punct
+                    ^^^^^^^^^^ str
+                              ^ punct
+|   default_options : ['warning_level=2'],
+    ^^^^^^^^^^^^^^^ var
+                    ^ punct
+                      ^ punct
+                       ^^^^^^^^^^^^^^^^^ str
+                                        ^^ punct
+| )
+  ^ punct
+|
+| gtk_dep = dependency('gtk4', version : '>= 4.10')
+  ^^^^^^^ var
+          ^ oper
+            ^^^^^^^^^^ func
+                      ^ punct
+                       ^^^^^^ str
+                             ^ punct
+                               ^^^^^^^ var
+                                       ^ punct
+                                         ^^^^^^^^^ str
+                                                  ^ punct
+| gio_dep = dependency('gio-2.0')
+  ^^^^^^^ var
+          ^ oper
+            ^^^^^^^^^^ func
+                      ^ punct
+                       ^^^^^^^^^ str
+                                ^ punct
+| deps = [gtk_dep, gio_dep]
+  ^^^^ var
+       ^ oper
+         ^ punct
+          ^^^^^^^ var
+                 ^ punct
+                   ^^^^^^^ var
+                          ^ punct
+|
+| sources = files(
+  ^^^^^^^ var
+          ^ oper
+            ^^^^^ func
+                 ^ punct
+|   'src/main.vala',
+    ^^^^^^^^^^^^^^^ str
+                   ^ punct
+|   'src/window.vala',
+    ^^^^^^^^^^^^^^^^^ str
+                     ^ punct
+| )
+  ^ punct
+|
+| if host_machine.system() == 'linux' and not get_option('minimal')
+  ^^ kwd
+     ^^^^^^^^^^^^ var
+                 ^ punct
+                  ^^^^^^ func
+                        ^^ punct
+                           ^^ oper
+                              ^^^^^^^ str
+                                      ^^^ kwd
+                                          ^^^ kwd
+                                              ^^^^^^^^^^ func
+                                                        ^ punct
+                                                         ^^^^^^^^^ str
+                                                                  ^ punct
+|   add_project_arguments('-D', 'USE_GTK4', language : 'vala')
+    ^^^^^^^^^^^^^^^^^^^^^ func
+                         ^ punct
+                          ^^^^ str
+                              ^ punct
+                                ^^^^^^^^^^ str
+                                          ^ punct
+                                            ^^^^^^^^ var
+                                                     ^ punct
+                                                       ^^^^^^ str
+                                                             ^ punct
+| elif host_machine.system() == 'windows'
+  ^^^^ kwd
+       ^^^^^^^^^^^^ var
+                   ^ punct
+                    ^^^^^^ func
+                          ^^ punct
+                             ^^ oper
+                                ^^^^^^^^^ str
+|   message('building on windows')
+    ^^^^^^^ func
+           ^ punct
+            ^^^^^^^^^^^^^^^^^^^^^ str
+                                 ^ punct
+| else
+  ^^^^ kwd
+|   warning('unsupported platform')
+    ^^^^^^^ func
+           ^ punct
+            ^^^^^^^^^^^^^^^^^^^^^^ str
+                                  ^ punct
+| endif
+  ^^^^^ kwd
+|
+| targets = ['app', 'cli']
+  ^^^^^^^ var
+          ^ oper
+            ^ punct
+             ^^^^^ str
+                  ^ punct
+                    ^^^^^ str
+                         ^ punct
+| foreach name : targets
+  ^^^^^^^ kwd
+          ^^^^ var
+               ^ punct
+                 ^^^^^^^ var
+|   if name == 'cli'
+    ^^ kwd
+       ^^^^ var
+            ^^ oper
+               ^^^^^ str
+|     continue
+      ^^^^^^^^ kwd
+|   endif
+    ^^^^^ kwd
+|   msg = f'building @name@ for @version@'
+    ^^^ var
+        ^ oper
+          ^^^^^^^^^^^ str
+                     ^ kwd
+                      ^^^^ var
+                          ^ kwd
+                           ^^^^^ str
+                                ^ kwd
+                                 ^^^^^^^ var
+                                        ^ kwd
+                                         ^ str
+|   multi = f'''
+    ^^^^^ var
+          ^ oper
+            ^^^^~ str
+|   target: @name@
+  ^^^^^^^^^^ str
+            ^ kwd
+             ^^^^ var
+                 ^ kwd
+                  ~ str
+|   it's raw
+  ^^^^^^^^^^~ str
+|   '''
+  ^^^^^ str
+|   message(msg)
+    ^^^^^^^ func
+           ^ punct
+            ^^^ var
+               ^ punct
+| endforeach
+  ^^^^^^^^^^ kwd
+|
+| flags = 0x10 + 0o755 + 0b1010
+  ^^^^^ var
+        ^ oper
+          ^^^^ num
+               ^ oper
+                 ^^^^^ num
+                       ^ oper
+                         ^^^^^^ num
+| enabled = get_option('docs') ? true : false
+  ^^^^^^^ var
+          ^ oper
+            ^^^^^^^^^^ func
+                      ^ punct
+                       ^^^^^^ str
+                             ^ punct
+                               ^ oper
+                                 ^^^^ const
+                                      ^ punct
+                                        ^^^^^ const
+| escaped = 'it\'s a line\nwith \u0041 escape'
+  ^^^^^^^ var
+          ^ oper
+            ^^^ str
+               ^^ esc
+                 ^^^^^^^^ str
+                         ^^ esc
+                           ^^^^^ str
+                                ^^^^^^ esc
+                                      ^^^^^^^^ str
+| raw_doc = '''
+  ^^^^^^^ var
+          ^ oper
+            ^^^~ str
+| verbatim \n block
+  ^^^^^^^^^^^^^^^^^~ str
+| '''
+  ^^^ str
+|
+| executable('demo',
+  ^^^^^^^^^^ func
+            ^ punct
+             ^^^^^^ str
+                   ^ punct
+|   sources,
+    ^^^^^^^ var
+           ^ punct
+|   dependencies : deps,
+    ^^^^^^^^^^^^ var
+                 ^ punct
+                   ^^^^ var
+                       ^ punct
+|   install : true,
+    ^^^^^^^ var
+            ^ punct
+              ^^^^ const
+                  ^ punct
+| )
+  ^ punct
+|
+| subdir('tests')
+  ^^^^^^ func
+        ^ punct
+         ^^^^^^^ str
+                ^ punct

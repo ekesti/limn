@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 use crate::Registry;
 
 #[cfg(feature = "lang-app")]
-pub use super::grammars::{cangjie, cs, dart, groovy, java, kt, php, scala, solidity, swift, vb};
+pub use super::grammars::{cangjie, cs, dart, groovy, java, kt, php, scala, solidity, swift, vala, vb};
 #[cfg(feature = "lang-data")]
 pub use super::grammars::{antlr, apache, caddy, cmake, codeowners, cue, dotenv, gitattributes, gitignore, graphql, hcl, ini, jq, json, kdl, nginx, prisma, proto, sparql, sql, thrift, toml, yaml};
 #[cfg(feature = "lang-docs")]
@@ -22,7 +22,7 @@ pub use super::grammars::{arkts, js, jsx, ts, tsx};
 #[cfg(feature = "lang-scripting")]
 pub use super::grammars::{gdscript, julia, lua, matlab, nix, perl, py, r, rb, tcl, vim};
 #[cfg(feature = "lang-shell")]
-pub use super::grammars::{awk, bash, bat, diff, docker, fish, http, just, log, make, nu, plain, powershell, regex};
+pub use super::grammars::{awk, bash, bat, diff, docker, fish, http, just, log, make, meson, nu, plain, powershell, regex};
 #[cfg(feature = "lang-systems")]
 pub use super::grammars::{ada, asm, c, cpp, dts, fortran, glsl, go, hlsl, jai, llvm, nim, objc, objcpp, odin, pascal, rs, verilog, vhdl, wat, wgsl, zig};
 #[cfg(feature = "lang-web")]
@@ -36,7 +36,7 @@ static ALL_REG: OnceLock<Registry> = OnceLock::new();
 pub fn all() -> &'static Registry {
     ALL_REG.get_or_init(|| {
         #[allow(unused_mut)]
-        let mut grammars = Vec::with_capacity(120);
+        let mut grammars = Vec::with_capacity(122);
 
         #[cfg(feature = "lang-app")]
         {
@@ -50,6 +50,7 @@ pub fn all() -> &'static Registry {
             grammars.push(scala().clone());
             grammars.push(solidity().clone());
             grammars.push(swift().clone());
+            grammars.push(vala().clone());
             grammars.push(vb().clone());
         }
         #[cfg(feature = "lang-data")]
@@ -138,6 +139,7 @@ pub fn all() -> &'static Registry {
             grammars.push(just().clone());
             grammars.push(log().clone());
             grammars.push(make().clone());
+            grammars.push(meson().clone());
             grammars.push(nu().clone());
             grammars.push(plain().clone());
             grammars.push(powershell().clone());

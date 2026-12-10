@@ -1,0 +1,266 @@
+| using Gtk;
+  ^^^^^ kwd
+        ^^^ var
+           ^ punct
+|
+| namespace Demo.App {
+  ^^^^^^^^^ kwd
+            ^^^^ var
+                ^ punct
+                 ^^^ prop
+                     ^ punct
+|     public errordomain AppError {
+      ^^^^^^ kwd
+             ^^^^^^^^^^^ kwd
+                         ^^^^^^^^ type
+                                  ^ punct
+|         FAILED,
+          ^^^^^^ var
+                ^ punct
+|         NOT_FOUND
+          ^^^^^^^^^ var
+|     }
+      ^ punct
+|
+|     public delegate void StatusCallback (string status);
+      ^^^^^^ kwd
+             ^^^^^^^^ kwd
+                      ^^^^ type
+                           ^^^^^^^^^^^^^^ func
+                                          ^ punct
+                                           ^^^^^^ type
+                                                  ^^^^^^ var
+                                                        ^^ punct
+|
+|     [GtkTemplate (ui = "/org/example/window.ui")]
+      ^ punct
+       ^^^^^^^^^^^ var
+                   ^ punct
+                    ^^ var
+                       ^ oper
+                         ^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                                 ^^ punct
+|     public class AppWindow : Gtk.ApplicationWindow {
+      ^^^^^^ kwd
+             ^^^^^ kwd
+                   ^^^^^^^^^ type
+                             ^ punct
+                               ^^^ type
+                                  ^ punct
+                                   ^^^^^^^^^^^^^^^^^ type
+                                                     ^ punct
+|         [GtkChild]
+          ^ punct
+           ^^^^^^^^ var
+                   ^ punct
+|         private unowned Gtk.Label title_label;
+          ^^^^^^^ kwd
+                  ^^^^^^^ kwd
+                          ^^^ type
+                             ^ punct
+                              ^^^^^ type
+                                    ^^^^^^^^^^^ var
+                                               ^ punct
+|
+|         public string heading { get; set; default = "Demo"; }
+          ^^^^^^ kwd
+                 ^^^^^^ type
+                        ^^^^^^^ var
+                                ^ punct
+                                  ^^^ kwd
+                                     ^ punct
+                                       ^^^ kwd
+                                          ^ punct
+                                            ^^^^^^^ kwd
+                                                    ^ oper
+                                                      ^^^^^^ str
+                                                            ^ punct
+                                                              ^ punct
+|         public int count {
+          ^^^^^^ kwd
+                 ^^^ type
+                     ^^^^^ var
+                           ^ punct
+|             get { return _count; }
+              ^^^ kwd
+                  ^ punct
+                    ^^^^^^ kwd
+                           ^^^^^^ var
+                                 ^ punct
+                                   ^ punct
+|             private set { _count = value; }
+              ^^^^^^^ kwd
+                      ^^^ kwd
+                          ^ punct
+                            ^^^^^^ var
+                                   ^ oper
+                                     ^^^^^ var
+                                          ^ punct
+                                            ^ punct
+|         }
+          ^ punct
+|         private int _count = 0;
+          ^^^^^^^ kwd
+                  ^^^ type
+                      ^^^^^^ var
+                             ^ oper
+                               ^ num
+                                ^ punct
+|
+|         public signal void ready (string msg);
+          ^^^^^^ kwd
+                 ^^^^^^ kwd
+                        ^^^^ type
+                             ^^^^^ func
+                                   ^ punct
+                                    ^^^^^^ type
+                                           ^^^ var
+                                              ^^ punct
+|
+|         construct {
+          ^^^^^^^^^ kwd
+                    ^ punct
+|             title_label.label = heading;
+              ^^^^^^^^^^^ var
+                         ^ punct
+                          ^^^^^ prop
+                                ^ oper
+                                  ^^^^^^^ var
+                                         ^ punct
+|         }
+          ^ punct
+|
+|         public async void greet (string name) throws GLib.Error
+          ^^^^^^ kwd
+                 ^^^^^ kwd
+                       ^^^^ type
+                            ^^^^^ func
+                                  ^ punct
+                                   ^^^^^^ type
+                                          ^^^^ var
+                                              ^ punct
+                                                ^^^^^^ kwd
+                                                       ^^^^ type
+                                                           ^ punct
+                                                            ^^^^^ type
+|             requires (name.length > 0)
+              ^^^^^^^^ kwd
+                       ^ punct
+                        ^^^^ var
+                            ^ punct
+                             ^^^^^^ prop
+                                    ^ oper
+                                      ^ num
+                                       ^ punct
+|             ensures (count >= 0)
+              ^^^^^^^ kwd
+                      ^ punct
+                       ^^^^^ var
+                             ^^ oper
+                                ^ num
+                                 ^ punct
+|         {
+          ^ punct
+|             var text = @"Hello, $name ($(name.length)) $$";
+              ^^^ kwd
+                  ^^^^ var
+                       ^ oper
+                         ^^^^^^^^^ str
+                                  ^^^^^ var
+                                       ^^ str
+                                         ^^ kwd
+                                           ^^^^ var
+                                               ^ punct
+                                                ^^^^^^ prop
+                                                      ^ kwd
+                                                       ^^ str
+                                                         ^^ esc
+                                                           ^ str
+                                                            ^ punct
+|             var raw = """
+              ^^^ kwd
+                  ^^^ var
+                      ^ oper
+                        ^^^~ str
+|                 verbatim \n text
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ str
+|                 """;
+  ^^^^^^^^^^^^^^^^^^^ str
+                     ^ punct
+|             var items = new GenericArray<string> ();
+              ^^^ kwd
+                  ^^^^^ var
+                        ^ oper
+                          ^^^ kwd
+                              ^^^^^^^^^^^^ type
+                                          ^ oper
+                                           ^^^^^^ type
+                                                 ^ oper
+                                                   ^^^ punct
+|             items.add (text);
+              ^^^^^ var
+                   ^ punct
+                    ^^^ func
+                        ^ punct
+                         ^^^^ var
+                             ^^ punct
+|             ready (text);
+              ^^^^^ func
+                    ^ punct
+                     ^^^^ var
+                         ^^ punct
+|             yield;
+              ^^^^^ kwd
+                   ^ punct
+|         }
+          ^ punct
+|     }
+      ^ punct
+|
+| #if USE_GTK4
+  ^^^ kwd
+      ^^^^^^^^ var
+|     public static int main (string[] args) {
+      ^^^^^^ kwd
+             ^^^^^^ kwd
+                    ^^^ type
+                        ^^^^ func
+                             ^ punct
+                              ^^^^^^ type
+                                    ^^ punct
+                                       ^^^^ var
+                                           ^ punct
+                                             ^ punct
+|         var win = new AppWindow ();
+          ^^^ kwd
+              ^^^ var
+                  ^ oper
+                    ^^^ kwd
+                        ^^^^^^^^^ type
+                                  ^^^ punct
+|         var @class = 'A';
+          ^^^ kwd
+              ^^^^^^ var
+                     ^ oper
+                       ^^^ str
+                          ^ punct
+|         var value = win.heading ?? "fallback";
+          ^^^ kwd
+              ^^^^^ var
+                    ^ oper
+                      ^^^ var
+                         ^ punct
+                          ^^^^^^^ prop
+                                  ^^ oper
+                                     ^^^^^^^^^^ str
+                                               ^ punct
+|         return 0;
+          ^^^^^^ kwd
+                 ^ num
+                  ^ punct
+|     }
+      ^ punct
+| #endif
+  ^^^^^^ kwd
+| }
+  ^ punct
