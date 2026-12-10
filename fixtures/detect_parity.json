@@ -2,57 +2,57 @@
   {
     "name": "go-tabs",
     "src": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"hi\")\n\tfor i := 0; i < 3; i++ {\n\t\t_ = i\n\t}\n}\n",
-    "hits": 32,
+    "hits": 29,
     "top": [
       {
         "lang": "go",
-        "score": 522
+        "score": 395
       },
       {
         "lang": "odin",
-        "score": 233
+        "score": 126
       },
       {
-        "lang": "jsx",
-        "score": 70
+        "lang": "scala",
+        "score": 64
       }
     ]
   },
   {
     "name": "json-nested",
     "src": "{\"a\": {\"b\": {\"c\": 1}}, \"d\": \"2026-12-01 12:34:56\", \"ip\": \"127.0.0.1\"}\n",
-    "hits": 14,
+    "hits": 15,
     "top": [
       {
         "lang": "json",
-        "score": 218
+        "score": 235
+      },
+      {
+        "lang": "julia",
+        "score": 121
       },
       {
         "lang": "liquid",
-        "score": 107
-      },
-      {
-        "lang": "http",
-        "score": 77
+        "score": 110
       }
     ]
   },
   {
     "name": "json-array-crlf",
     "src": "[\r\n  {\"k\": \"v\\\"1\"},\r\n  {\"k\": \"v2\"},\r\n  {\"k\": \"v3\"}\r\n]\r\n",
-    "hits": 14,
+    "hits": 15,
     "top": [
       {
         "lang": "json",
-        "score": 205
+        "score": 206
       },
       {
         "lang": "cue",
-        "score": 128
+        "score": 134
       },
       {
-        "lang": "nu",
-        "score": 94
+        "lang": "clojure",
+        "score": 102
       }
     ]
   },
@@ -63,7 +63,7 @@
     "top": [
       {
         "lang": "md",
-        "score": 254
+        "score": 268
       },
       {
         "lang": "mdx",
@@ -71,7 +71,7 @@
       },
       {
         "lang": "graphql",
-        "score": 71
+        "score": 73
       }
     ]
   },
@@ -82,53 +82,53 @@
     "top": [
       {
         "lang": "diff",
-        "score": 662
-      },
-      {
-        "lang": "plain",
-        "score": 147
+        "score": 691
       },
       {
         "lang": "fortran",
-        "score": 164
+        "score": 192
+      },
+      {
+        "lang": "matlab",
+        "score": 162
       }
     ]
   },
   {
     "name": "toml-dot",
     "src": "[package]\nname = \"limn\"\nbuild.target = \"x86_64\"\nbuild.opt = 3\n",
-    "hits": 16,
+    "hits": 15,
     "top": [
       {
         "lang": "toml",
-        "score": 309
+        "score": 296
       },
       {
         "lang": "ini",
-        "score": 226
+        "score": 184
       },
       {
-        "lang": "docker",
-        "score": 86
+        "lang": "rb",
+        "score": 70
       }
     ]
   },
   {
     "name": "log-ts-quad",
     "src": "2026-12-01 10:00:01 INFO 10.0.0.1 GET /ok\n2026-12-01 10:00:02 WARN 10.0.0.2 POST /x\n2026-12-01 10:00:03 ERROR 10.0.0.3 timeout\n",
-    "hits": 16,
+    "hits": 17,
     "top": [
       {
         "lang": "log",
-        "score": 443
+        "score": 526
       },
       {
         "lang": "perl",
-        "score": 146
+        "score": 130
       },
       {
-        "lang": "md",
-        "score": 77
+        "lang": "fortran",
+        "score": 100
       }
     ]
   },
@@ -139,15 +139,15 @@
     "top": [
       {
         "lang": "tsx",
-        "score": 437
+        "score": 421
       },
       {
         "lang": "jsx",
-        "score": 370
+        "score": 399
       },
       {
         "lang": "ts",
-        "score": 343
+        "score": 357
       }
     ]
   },
@@ -158,15 +158,15 @@
     "top": [
       {
         "lang": "plain",
-        "score": 76
+        "score": 121
       },
       {
         "lang": "md",
-        "score": 49
+        "score": 76
       },
       {
         "lang": "haskell",
-        "score": 48
+        "score": 58
       }
     ]
   },
@@ -177,72 +177,72 @@
     "top": [
       {
         "lang": "c",
-        "score": 183
+        "score": 201
       },
       {
         "lang": "cpp",
-        "score": 160
+        "score": 151
       },
       {
         "lang": "objc",
-        "score": 159
+        "score": 150
       }
     ]
   },
   {
     "name": "sql-upper",
     "src": "SELECT USER_ID, FULL_NAME FROM ACTIVE_USERS WHERE STATUS = 'OK' ORDER BY CREATED_AT DESC;\n",
-    "hits": 16,
+    "hits": 15,
     "top": [
       {
         "lang": "sql",
-        "score": 308
+        "score": 287
       },
       {
         "lang": "c",
-        "score": 55
+        "score": 60
       },
       {
-        "lang": "php",
-        "score": 41
+        "lang": "perl",
+        "score": 38
       }
     ]
   },
   {
     "name": "rust-sigils",
     "src": "#[derive(Debug)]\npub fn run_all() -> Result<(), String> {\n    let items = vec![1, 2, 3];\n    println!(\"{:?}\", items);\n    Ok(())\n}\n",
-    "hits": 39,
+    "hits": 40,
     "top": [
       {
         "lang": "rs",
-        "score": 787
-      },
-      {
-        "lang": "gleam",
-        "score": 348
+        "score": 786
       },
       {
         "lang": "moonbit",
-        "score": 201
+        "score": 284
+      },
+      {
+        "lang": "gleam",
+        "score": 234
       }
     ]
   },
   {
     "name": "rust-soft-keyword-comment",
     "src": "union /* doc */ Data {\n    x: i32,\n}\nlet union = 1;\nlet y = union /* doc */ + 2;\n",
-    "hits": 20,
+    "hits": 19,
     "top": [
       {
         "lang": "rs",
-        "score": 114
+        "score": 167
       },
       {
-        "lang": "css",
-        "score": 123
+        "lang": "wgsl",
+        "score": 192
       },
       {
         "lang": "js",
-        "score": 97
+        "score": 116
       }
     ]
   },
@@ -252,16 +252,16 @@
     "hits": 10,
     "top": [
       {
+        "lang": "c",
+        "score": 87
+      },
+      {
         "lang": "cpp",
-        "score": 79
+        "score": 76
       },
       {
         "lang": "graphql",
-        "score": 89
-      },
-      {
-        "lang": "c",
-        "score": 78
+        "score": 77
       }
     ]
   }

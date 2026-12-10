@@ -1,8 +1,8 @@
 {
   "corpus": {
-    "version": "detect-corpus-v3",
-    "url": "https://github.com/ekesti/limn-detect-corpus/releases/download/detect-corpus-v3/limn-detect-corpus-v3.tar.xz",
-    "sha256": "89d0ea5ca43bfdf114799b2294dc510850aa425287adb1ff531b3d20a2bbe52f"
+    "version": "detect-corpus-v4",
+    "url": "https://github.com/ekesti/limn-detect-corpus/releases/download/detect-corpus-v4/limn-detect-corpus-v4.tar.xz",
+    "sha256": "44703c6154cf4fde5a3e20c3dab129f079df0a0205a72daac36913c26c1bd6d6"
   },
   "languages": [
     "ada",
@@ -10,6 +10,7 @@
     "apache",
     "arkts",
     "asciidoc",
+    "asl",
     "asm",
     "astro",
     "awk",
@@ -223,6 +224,7 @@
       "apache",
       "arkts",
       "asciidoc",
+      "asl",
       "awk",
       "bat",
       "caddy",
@@ -1092,6 +1094,59 @@
       "extensions": [
         ".vala",
         ".vapi"
+      ]
+    },
+    "asl": {
+      "repos": [
+        "5T33Z0/Gigabyte-Z490-Vision-G-Hackintosh-OpenCore",
+        "5T33Z0/OC-Little-Translated",
+        "5T33Z0/Thinkpad-T490-Hackintosh-OpenCore",
+        "CLAY-BIOS/Lenovo-ThinkPad-T450s-Hackintosh-OpenCore",
+        "Cr0wTom/Mi-Notebook-Pro-Mods",
+        "HouCoder/asrock-z370m-pro4-hackintosh",
+        "JettyMetty/Hackintosh-ROG-STRIX-Z490I",
+        "Kingtous/thinkbook14p-Gen2-ACH-hackintosh",
+        "Pinming/Dell-Inspiron-7590-Hackintosh-Opencore",
+        "Project-Aloha/mu_aloha_platforms",
+        "Qonfused/OSX-Hyper-V",
+        "Zephkek/Asus-ROG-Aml-Deep-Dive",
+        "aarch64-laptops/build",
+        "acidanthera/OpenCorePkg",
+        "acpica/acpica",
+        "appleserial/DeskMini",
+        "appleserial/NUC8I5BEH",
+        "banhbaoxamlan/X230-Hackintosh",
+        "coreboot/coreboot",
+        "daliansky/OC-little",
+        "daliansky/XiaoMi-Pro-Hackintosh",
+        "dortania/Getting-Started-With-ACPI",
+        "edk2-porting/edk2-msm",
+        "frezs/MateBook14-Hackintosh",
+        "gclm/Hackintosh-LEGION-Y7000P-I7-9750H",
+        "hieplpvip/Asus-Zenbook-Hackintosh",
+        "hoanX/xps13-9360-Hackintosh",
+        "jardenliu/XPS15-9560-Ventura",
+        "jaromeyer/XPS9570-Catalina",
+        "jekhor/yogabook-linux",
+        "johnnynunez/Xiaomi-Notebook-Air-1Gen",
+        "joshuagrisham/galaxy-book2-pro-linux",
+        "joshuagrisham/samsung-galaxybook-extras",
+        "kalkmann/Legion-5600H-Hackintosh",
+        "kirainmoe/tongfang-macos",
+        "krim404/DellXPS15-9550-OSX",
+        "osy/HaC-Mini",
+        "profzei/Matebook-X-Pro-2018",
+        "simprecicchiani/ThinkPad-T460s-macOS-OpenCore",
+        "theQuert/XPS-9360-macOS",
+        "tianocore/edk2",
+        "tluck/Lenovo-T420-Clover",
+        "tluck/Lenovo-T460-Clover",
+        "tylernguyen/x1c6-hackintosh",
+        "valnoxy/t480-oc"
+      ],
+      "extensions": [
+        ".asl",
+        ".dsl"
       ]
     }
   }
