@@ -1,8 +1,8 @@
 {
   "corpus": {
-    "version": "detect-corpus-v2",
-    "url": "https://github.com/ekesti/limn-detect-corpus/releases/download/detect-corpus-v2/limn-detect-corpus-v2.tar.xz",
-    "sha256": "8bfd713f59e3f57a5fcfdb09ba7cc4bdb55f13d86edda3a0ced539c1ae1fa957"
+    "version": "detect-corpus-v3",
+    "url": "https://github.com/ekesti/limn-detect-corpus/releases/download/detect-corpus-v3/limn-detect-corpus-v3.tar.xz",
+    "sha256": "89d0ea5ca43bfdf114799b2294dc510850aa425287adb1ff531b3d20a2bbe52f"
   },
   "languages": [
     "ada",
@@ -73,6 +73,7 @@
     "md",
     "mdx",
     "mermaid",
+    "meson",
     "moonbit",
     "nginx",
     "nim",
@@ -114,6 +115,7 @@
     "ts",
     "tsx",
     "typst",
+    "vala",
     "vb",
     "verilog",
     "vhdl",
@@ -250,6 +252,7 @@
       "matlab",
       "mdx",
       "mermaid",
+      "meson",
       "moonbit",
       "nim",
       "objcpp",
@@ -263,6 +266,7 @@
       "sparql",
       "tcl",
       "thrift",
+      "vala",
       "vb",
       "verilog",
       "vhdl",
@@ -990,6 +994,104 @@
       ],
       "extensions": [
         ".mbt"
+      ]
+    },
+    "meson": {
+      "repos": [
+        "Adapta-Project/adapta-backgrounds",
+        "BuddiesOfBudgie/budgie-desktop",
+        "ErikReider/SwayNotificationCenter",
+        "GNOME/adwaita-icon-theme",
+        "GNOME/geary",
+        "GNOME/glib",
+        "GNOME/gtk",
+        "GNOME/libadwaita",
+        "GNOME/pango",
+        "GStreamer/gstreamer",
+        "GeopJr/Tuba",
+        "alainm23/planify",
+        "dino/dino",
+        "elementary/appcenter",
+        "elementary/code",
+        "elementary/files",
+        "elementary/terminal",
+        "embeddedartistry/meson-buildsystem",
+        "frida/frida-core",
+        "fwupd/fwupd",
+        "harfbuzz/harfbuzz",
+        "kstenerud/meson-examples",
+        "libvips/libvips",
+        "mesonbuild/meson",
+        "mesonbuild/meson-python",
+        "mesonbuild/wrapdb",
+        "mpv-player/mpv",
+        "muon-build/muon",
+        "neithern/g4music",
+        "openbmc/phosphor-dbus-interfaces",
+        "radareorg/radare2",
+        "rizinorg/rizin",
+        "swaywm/sway",
+        "systemd/systemd",
+        "vala-lang/examples",
+        "wentasah/meson-mode"
+      ],
+      "extensions": [
+        ".meson"
+      ],
+      "filenames": [
+        "meson.build",
+        "meson.options",
+        "meson_options.txt"
+      ]
+    },
+    "vala": {
+      "repos": [
+        "Aylur/astal",
+        "BuddiesOfBudgie/budgie-desktop",
+        "ErikReider/SwayNotificationCenter",
+        "GNOME/geary",
+        "GNOME/vala",
+        "GeopJr/Tuba",
+        "Manuel-Kehl/Go-For-It",
+        "Philip-Scott/Notes-up",
+        "Philip-Scott/Spice-up",
+        "RajSolai/TextSnatcher",
+        "Vysp3r/ProtonPlus",
+        "akiraux/Akira",
+        "alainm23/planify",
+        "babluboy/bookworm",
+        "baedert/corebird",
+        "bleakgrey/tootle",
+        "dino/dino",
+        "diodon-dev/diodon",
+        "elementary/appcenter",
+        "elementary/code",
+        "elementary/files",
+        "elementary/monitor",
+        "elementary/terminal",
+        "ellie-commons/sequeler",
+        "frida/frida-core",
+        "heyjuvi/avizo",
+        "jangernert/FeedReader",
+        "johanmattssonm/birdfont",
+        "linuxmint/slick-greeter",
+        "linuxmint/timeshift",
+        "manjaro/pamac",
+        "martinpitt/umockdev",
+        "muriloventuroso/easyssh",
+        "neithern/g4music",
+        "parnoldx/nasc",
+        "pdfpc/pdfpc",
+        "phase1geo/Minder",
+        "phw/peek",
+        "radiolamp/mangojuice",
+        "ricotz/plank",
+        "tkashkin/GameHub",
+        "vala-lang/examples"
+      ],
+      "extensions": [
+        ".vala",
+        ".vapi"
       ]
     }
   }

@@ -6,15 +6,15 @@
     "top": [
       {
         "lang": "go",
-        "score": 518
+        "score": 522
       },
       {
         "lang": "odin",
-        "score": 201
+        "score": 233
       },
       {
         "lang": "jsx",
-        "score": 78
+        "score": 70
       }
     ]
   },
@@ -25,15 +25,15 @@
     "top": [
       {
         "lang": "json",
-        "score": 221
+        "score": 218
       },
       {
         "lang": "liquid",
-        "score": 108
+        "score": 107
       },
       {
         "lang": "http",
-        "score": 72
+        "score": 77
       }
     ]
   },
@@ -44,26 +44,26 @@
     "top": [
       {
         "lang": "json",
-        "score": 206
+        "score": 205
       },
       {
         "lang": "cue",
-        "score": 116
+        "score": 128
       },
       {
-        "lang": "http",
-        "score": 88
+        "lang": "nu",
+        "score": 94
       }
     ]
   },
   {
     "name": "md-frontmatter-utf8",
     "src": "---\ntitle: Hello World\nauthor: Ray\n---\n# Heading\n\nSome prose with, punctuation. And 中文字符测试内容!\n",
-    "hits": 22,
+    "hits": 21,
     "top": [
       {
         "lang": "md",
-        "score": 232
+        "score": 254
       },
       {
         "lang": "mdx",
@@ -71,26 +71,26 @@
       },
       {
         "lang": "graphql",
-        "score": 70
+        "score": 71
       }
     ]
   },
   {
     "name": "diff-pm",
     "src": "--- a/foo.txt\n+++ b/foo.txt\n@@ -1,3 +1,3 @@\n-old1\n-old2\n-old3\n+new1\n+new2\n+new3\n",
-    "hits": 18,
+    "hits": 17,
     "top": [
       {
         "lang": "diff",
-        "score": 650
+        "score": 662
       },
       {
         "lang": "plain",
-        "score": 225
+        "score": 147
       },
       {
         "lang": "fortran",
-        "score": 163
+        "score": 164
       }
     ]
   },
@@ -101,11 +101,11 @@
     "top": [
       {
         "lang": "toml",
-        "score": 281
+        "score": 309
       },
       {
         "lang": "ini",
-        "score": 213
+        "score": 226
       },
       {
         "lang": "docker",
@@ -120,15 +120,15 @@
     "top": [
       {
         "lang": "log",
-        "score": 442
+        "score": 443
       },
       {
         "lang": "perl",
-        "score": 149
+        "score": 146
       },
       {
-        "lang": "yaml",
-        "score": 95
+        "lang": "md",
+        "score": 77
       }
     ]
   },
@@ -139,34 +139,34 @@
     "top": [
       {
         "lang": "tsx",
-        "score": 442
+        "score": 437
       },
       {
         "lang": "jsx",
-        "score": 366
+        "score": 370
       },
       {
         "lang": "ts",
-        "score": 344
+        "score": 343
       }
     ]
   },
   {
     "name": "prose-en",
     "src": "This is a normal English paragraph with lowercase words, commas, and periods. Nothing here looks like source code.\n",
-    "hits": 11,
+    "hits": 9,
     "top": [
       {
         "lang": "plain",
-        "score": 85
+        "score": 76
       },
       {
         "lang": "md",
-        "score": 56
+        "score": 49
       },
       {
         "lang": "haskell",
-        "score": 55
+        "score": 48
       }
     ]
   },
@@ -181,11 +181,11 @@
       },
       {
         "lang": "cpp",
-        "score": 159
+        "score": 160
       },
       {
         "lang": "objc",
-        "score": 156
+        "score": 159
       }
     ]
   },
@@ -196,14 +196,14 @@
     "top": [
       {
         "lang": "sql",
-        "score": 318
+        "score": 308
       },
       {
         "lang": "c",
-        "score": 51
+        "score": 55
       },
       {
-        "lang": "perl",
+        "lang": "php",
         "score": 41
       }
     ]
@@ -211,57 +211,57 @@
   {
     "name": "rust-sigils",
     "src": "#[derive(Debug)]\npub fn run_all() -> Result<(), String> {\n    let items = vec![1, 2, 3];\n    println!(\"{:?}\", items);\n    Ok(())\n}\n",
-    "hits": 38,
+    "hits": 39,
     "top": [
       {
         "lang": "rs",
-        "score": 661
+        "score": 787
       },
       {
         "lang": "gleam",
-        "score": 318
+        "score": 348
       },
       {
         "lang": "moonbit",
-        "score": 221
+        "score": 201
       }
     ]
   },
   {
     "name": "rust-soft-keyword-comment",
     "src": "union /* doc */ Data {\n    x: i32,\n}\nlet union = 1;\nlet y = union /* doc */ + 2;\n",
-    "hits": 19,
+    "hits": 20,
     "top": [
       {
         "lang": "rs",
-        "score": 110
+        "score": 114
       },
       {
         "lang": "css",
-        "score": 125
+        "score": 123
       },
       {
-        "lang": "ts",
-        "score": 85
+        "lang": "js",
+        "score": 97
       }
     ]
   },
   {
     "name": "c-union-partial",
     "src": "union Data {\n    int a\n};\n",
-    "hits": 11,
+    "hits": 10,
     "top": [
       {
         "lang": "cpp",
-        "score": 74
+        "score": 79
       },
       {
         "lang": "graphql",
-        "score": 83
+        "score": 89
       },
       {
         "lang": "c",
-        "score": 70
+        "score": 78
       }
     ]
   }
