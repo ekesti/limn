@@ -1,7 +1,7 @@
 {
   "corpus": {
     "version": "detect-corpus-v2",
-    "url": "https://github.com/ekesti/limn/releases/download/detect-corpus-v2/limn-detect-corpus-v2.tar.xz",
+    "url": "https://github.com/ekesti/limn-detect-corpus/releases/download/detect-corpus-v2/limn-detect-corpus-v2.tar.xz",
     "sha256": "8bfd713f59e3f57a5fcfdb09ba7cc4bdb55f13d86edda3a0ced539c1ae1fa957"
   },
   "languages": [

@@ -283,7 +283,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     pb = sub.add_parser(
         "publish-corpus",
-        help="Audit, pack, publish a non-latest GitHub Release via `gh`, and update configs/languages.json.",
+        help="Audit, pack, publish a GitHub Release on the corpus repo via `gh`, and update configs/languages.json.",
     )
     pb.add_argument("--version", help="Corpus release tag (default: auto-increment from configs/languages.json, never starts with 'v')")
     pb.add_argument("--repo", default=DEFAULT_REPO, help=f"GitHub owner/repo (default: {DEFAULT_REPO})")

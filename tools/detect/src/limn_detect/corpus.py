@@ -21,7 +21,7 @@ from tqdm import tqdm
 from .collect import _http_session
 from .paths import DATA_DIR, RAW_DIR, load_corpus_spec, load_languages, save_corpus_spec
 
-DEFAULT_REPO = "ekesti/limn"
+DEFAULT_REPO = "ekesti/limn-detect-corpus"
 DEFAULT_TARGET = "main"
 FIXED_MTIME = 1767225600  # 2026-01-01T00:00:00Z for deterministic tar headers
 
@@ -340,7 +340,7 @@ def _render_release_notes(
         "All samples are drawn from public datasets and public open-source repositories:\n\n"
         f"{source_lines}\n\n"
         "Each sample retains its original source/repository metadata (`repo`, `path`, `source`) and remains under its upstream license. "
-        f"If you are a repository owner and would like your files excluded from future snapshots, please open an issue on `{repo}`.\n\n"
+        f"If you are a repository owner and would like your files excluded from future snapshots, please open an issue on `ekesti/limn`.\n\n"
         "## Usage\n\n"
         "```sh\n"
         "# Recommended: download, verify SHA-256, and extract into tools/detect/data/\n"
@@ -439,7 +439,7 @@ def publish_corpus(
     allow_missing: bool = False,
     keep_dir: Path | None = None,
 ) -> PackedCorpus:
-    """Audit, pack, publish a non-latest GitHub Release, and pin URL/SHA-256 in configs/languages.json."""
+    """Audit, pack, publish a GitHub Release on the corpus repo, and pin URL/SHA-256 in configs/languages.json."""
     resolved_ver = validate_corpus_version(version or next_corpus_version())
     if not dry_run:
         _check_gh_ready(repo, resolved_ver)
@@ -461,7 +461,6 @@ def publish_corpus(
             str(packed.sha256_path),
             "--repo", repo,
             "--title", resolved_ver,
-            "--latest=false",
             "--target", target,
             "-F", str(packed.notes_path),
         ]
@@ -473,7 +472,7 @@ def publish_corpus(
             print(json.dumps({"corpus": {"version": resolved_ver, "url": asset_url, "sha256": packed.sha256}}, indent=2))
             return packed
 
-        print(f"\nPublishing GitHub Release '{resolved_ver}' to {repo} (--latest=false, --target {target})...")
+        print(f"\nPublishing GitHub Release '{resolved_ver}' to {repo} (--target {target})...")
         subprocess.run(gh_cmd, check=True)
 
         save_corpus_spec(resolved_ver, asset_url, packed.sha256)

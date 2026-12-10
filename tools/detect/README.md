@@ -41,7 +41,7 @@ uv run --project tools/detect limn-detect predict detect.go rust/src/detect.rs
 
 # Maintainers: publish a new corpus snapshot after adding/updating languages
 uv run --project tools/detect limn-detect publish-corpus --dry-run
-uv run --project tools/detect limn-detect publish-corpus            # auto-increments detect-corpus-vN, creates GitHub Release (--latest=false), and pins URL/SHA-256 in configs/languages.json
+uv run --project tools/detect limn-detect publish-corpus            # auto-increments detect-corpus-vN, publishes to ekesti/limn-detect-corpus, and pins URL/SHA-256 in configs/languages.json
 ```
 
 ## Layout
