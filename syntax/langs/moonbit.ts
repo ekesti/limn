@@ -123,6 +123,9 @@ export default codeLang({
 
     // Function and method headers (`fn eval`, `fn[T] Array::push`, `fn Point::length`, `fn(x : Int)`).
     const mbtFnExpect = g.mode("mbtFnExpect");
+    const mbtMethodName = g.mode("mbtMethodName").skipSpaces().onNewline(g.stay()).onDefault(g.popReconsume()).rules(
+      rule(p.seq("::", identName().emit("func")), { trans: g.to(ctx.funcAfterName!) }),
+    );
     mbtFnExpect
       .skipSpaces()
       .onNewline(g.pop())
@@ -131,13 +134,15 @@ export default codeLang({
         lit("[", "punct", { trans: g.push(ctx.typeParams!) }),
         lit("(", "punct", { trans: g.to(ctx.fnParams!) }),
         rule(p.seq(pkgPat.emit("type"), p.lit(".").emit("punct"))),
+        rule(p.seq(upperIdent().emit("type"), p.look("::")), {
+          trans: g.to(mbtMethodName),
+        }),
         rule(
           p.seq(
             identName().emit("type"),
-            p.lit("::").emit("punct"),
-            identName().emit("func"),
+            p.look("::"),
           ),
-          { trans: g.to(ctx.funcAfterName!) },
+          { trans: g.to(mbtMethodName) },
         ),
         rule(identName().emit("func"), { trans: g.to(ctx.funcAfterName!) }),
       );

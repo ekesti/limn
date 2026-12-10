@@ -173,7 +173,6 @@
 | fn Point::length(self : Point) -> Double {
   ^^ kwd
      ^^^^^ type
-          ^^ punct
             ^^^^^^ func
                   ^ punct
                    ^^^^ var
@@ -212,7 +211,6 @@
      ^ type
       ^ punct
         ^^^^^ type
-             ^^ punct
                ^^^^^^^^^ func
                         ^ punct
                          ^^^^ var

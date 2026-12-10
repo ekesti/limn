@@ -1,0 +1,62 @@
+| fn Point :: length(self : Point) -> Double {
+  ^^ kwd
+     ^^^^^ func
+           ^^ punct
+              ^^^^^^ func
+                    ^ punct
+                     ^^^^ var
+                          ^ punct
+                            ^^^^^ var
+                                 ^ punct
+                                   ^^ oper
+                                      ^^^^^^ type
+                                             ^ punct
+|   self.x
+    ^^^^ var
+        ^ punct
+         ^ prop
+| }
+  ^ punct
+|
+| fn @json.Json :: copy(self : @json.Json) -> @json.Json {
+  ^^ kwd
+     ^^^^^ type
+          ^ punct
+           ^^^^ func
+                ^^ punct
+                   ^^^^ func
+                       ^ punct
+                        ^^^^ var
+                             ^ punct
+                               ^^^^^ type
+                                    ^ punct
+                                     ^^^^ prop
+                                         ^ punct
+                                           ^^ oper
+                                              ^^^^^ type
+                                                   ^ punct
+                                                    ^^^^ type
+                                                         ^ punct
+|   self
+    ^^^^ var
+| }
+  ^ punct
+|
+| fn Custom
+  ^^ kwd
+     ^^^^^^ func
+| :: copy(self : Custom) -> Custom {
+  ^^ punct
+     ^^^^ func
+         ^ punct
+          ^^^^ var
+               ^ punct
+                 ^^^^^^ var
+                       ^ punct
+                         ^^ oper
+                            ^^^^^^ type
+                                   ^ punct
+|   self
+    ^^^^ var
+| }
+  ^ punct
