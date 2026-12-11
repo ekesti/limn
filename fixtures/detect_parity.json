@@ -6,72 +6,72 @@
     "top": [
       {
         "lang": "go",
-        "score": 598
+        "score": 475
       },
       {
         "lang": "odin",
-        "score": 210
+        "score": 228
       },
       {
         "lang": "scala",
-        "score": 90
+        "score": 89
       }
     ]
   },
   {
     "name": "json-nested",
     "src": "{\"a\": {\"b\": {\"c\": 1}}, \"d\": \"2026-12-01 12:34:56\", \"ip\": \"127.0.0.1\"}\n",
-    "hits": 14,
+    "hits": 16,
     "top": [
       {
         "lang": "json",
-        "score": 248
+        "score": 233
       },
       {
-        "lang": "liquid",
-        "score": 107
+        "lang": "sql",
+        "score": 101
       },
       {
-        "lang": "js",
-        "score": 50
+        "lang": "julia",
+        "score": 98
       }
     ]
   },
   {
     "name": "json-array-crlf",
     "src": "[\r\n  {\"k\": \"v\\\"1\"},\r\n  {\"k\": \"v2\"},\r\n  {\"k\": \"v3\"}\r\n]\r\n",
-    "hits": 14,
+    "hits": 15,
     "top": [
       {
         "lang": "json",
-        "score": 198
+        "score": 201
+      },
+      {
+        "lang": "clojure",
+        "score": 99
       },
       {
         "lang": "cue",
-        "score": 124
-      },
-      {
-        "lang": "toml",
-        "score": 88
+        "score": 105
       }
     ]
   },
   {
     "name": "md-frontmatter-utf8",
     "src": "---\ntitle: Hello World\nauthor: Ray\n---\n# Heading\n\nSome prose with, punctuation. And 中文字符测试内容!\n",
-    "hits": 22,
+    "hits": 21,
     "top": [
       {
         "lang": "md",
-        "score": 271
+        "score": 211
       },
       {
-        "lang": "yaml",
-        "score": 103
+        "lang": "mdx",
+        "score": 128
       },
       {
         "lang": "typst",
-        "score": 133
+        "score": 68
       }
     ]
   },
@@ -82,15 +82,15 @@
     "top": [
       {
         "lang": "diff",
-        "score": 712
+        "score": 642
       },
       {
         "lang": "plain",
-        "score": 157
+        "score": 197
       },
       {
         "lang": "fortran",
-        "score": 163
+        "score": 188
       }
     ]
   },
@@ -101,34 +101,34 @@
     "top": [
       {
         "lang": "toml",
-        "score": 280
+        "score": 255
       },
       {
         "lang": "ini",
-        "score": 187
+        "score": 135
       },
       {
-        "lang": "just",
-        "score": 99
+        "lang": "nix",
+        "score": 95
       }
     ]
   },
   {
     "name": "log-ts-quad",
     "src": "2026-12-01 10:00:01 INFO 10.0.0.1 GET /ok\n2026-12-01 10:00:02 WARN 10.0.0.2 POST /x\n2026-12-01 10:00:03 ERROR 10.0.0.3 timeout\n",
-    "hits": 17,
+    "hits": 16,
     "top": [
       {
         "lang": "log",
-        "score": 550
+        "score": 373
       },
       {
         "lang": "perl",
-        "score": 182
+        "score": 90
       },
       {
-        "lang": "sql",
-        "score": 60
+        "lang": "bash",
+        "score": 69
       }
     ]
   },
@@ -139,15 +139,15 @@
     "top": [
       {
         "lang": "tsx",
-        "score": 468
-      },
-      {
-        "lang": "ts",
-        "score": 351
+        "score": 434
       },
       {
         "lang": "jsx",
-        "score": 349
+        "score": 384
+      },
+      {
+        "lang": "ts",
+        "score": 355
       }
     ]
   },
@@ -158,15 +158,15 @@
     "top": [
       {
         "lang": "plain",
-        "score": 103
+        "score": 117
       },
       {
         "lang": "md",
-        "score": 54
+        "score": 45
       },
       {
         "lang": "haskell",
-        "score": 69
+        "score": 56
       }
     ]
   },
@@ -177,15 +177,15 @@
     "top": [
       {
         "lang": "c",
-        "score": 204
+        "score": 184
       },
       {
         "lang": "cpp",
-        "score": 152
+        "score": 150
       },
       {
         "lang": "hlsl",
-        "score": 136
+        "score": 121
       }
     ]
   },
@@ -196,53 +196,53 @@
     "top": [
       {
         "lang": "sql",
-        "score": 309
-      },
-      {
-        "lang": "perl",
-        "score": 57
+        "score": 270
       },
       {
         "lang": "c",
-        "score": 48
+        "score": 42
+      },
+      {
+        "lang": "perl",
+        "score": 32
       }
     ]
   },
   {
     "name": "rust-sigils",
     "src": "#[derive(Debug)]\npub fn run_all() -> Result<(), String> {\n    let items = vec![1, 2, 3];\n    println!(\"{:?}\", items);\n    Ok(())\n}\n",
-    "hits": 37,
+    "hits": 35,
     "top": [
       {
         "lang": "rs",
-        "score": 789
+        "score": 647
       },
       {
         "lang": "gleam",
-        "score": 291
+        "score": 297
       },
       {
-        "lang": "moonbit",
-        "score": 161
+        "lang": "codeowners",
+        "score": 199
       }
     ]
   },
   {
     "name": "rust-soft-keyword-comment",
     "src": "union /* doc */ Data {\n    x: i32,\n}\nlet union = 1;\nlet y = union /* doc */ + 2;\n",
-    "hits": 18,
+    "hits": 19,
     "top": [
       {
-        "lang": "css",
-        "score": 137
+        "lang": "wgsl",
+        "score": 188
       },
       {
         "lang": "rs",
-        "score": 97
+        "score": 125
       },
       {
-        "lang": "js",
-        "score": 95
+        "lang": "thrift",
+        "score": 139
       }
     ]
   },
@@ -252,16 +252,16 @@
     "hits": 11,
     "top": [
       {
+        "lang": "c",
+        "score": 79
+      },
+      {
+        "lang": "zig",
+        "score": 92
+      },
+      {
         "lang": "cpp",
-        "score": 75
-      },
-      {
-        "lang": "graphql",
-        "score": 90
-      },
-      {
-        "lang": "nix",
-        "score": 96
+        "score": 74
       }
     ]
   }

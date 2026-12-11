@@ -214,13 +214,18 @@ def _slice_text(text: str, rng: random.Random, kind: str, min_full: int = 15, la
     return None
 
 
+def _lang_rng(seed: int, lang: str) -> random.Random:
+    digest = hashlib.sha256(f"{seed}:{lang}".encode("utf-8")).digest()
+    return random.Random(int.from_bytes(digest[:8], "big"))
+
+
 def _assign_repo_splits(
     by_repo: dict[str, list[dict[str, Any]]],
     rng: random.Random,
     val_frac: float,
     test_frac: float,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
-    repos = list(by_repo.items())
+    repos = sorted(by_repo.items(), key=lambda kv: kv[0])
     rng.shuffle(repos)
     total = sum(len(v) for _, v in repos)
 
@@ -368,7 +373,8 @@ def build_splits(
                 print(f"{lang:12s} {0:5d} {0:6d} | MISSING!")
             continue
 
-        tr_raw, va_raw, te_raw = _assign_repo_splits(repos_map, rng, val_frac, test_frac)
+        lang_rng = _lang_rng(seed, lang)
+        tr_raw, va_raw, te_raw = _assign_repo_splits(repos_map, lang_rng, val_frac, test_frac)
         if len(repos_map) >= 3:
             tr_r = {r["repo"] for r in tr_raw}
             va_r = {r["repo"] for r in va_raw}
@@ -386,9 +392,9 @@ def build_splits(
         is_small = len(tr_raw) < 400
         tr_med = 0 if lang == "regex" else (2 if is_small else 1)
         tr_short = 0 if lang == "regex" else (3 if is_small else 2)
-        tr_exp = _expand_split(tr_raw, rng, cap_tr, 0.0, 0.0, med_count=tr_med, short_count=tr_short)
-        va_exp = _expand_split(va_raw, rng, cap_va, med_r, short_r)
-        te_exp = _expand_split(te_raw, rng, cap_te, med_r, short_r)
+        tr_exp = _expand_split(tr_raw, lang_rng, cap_tr, 0.0, 0.0, med_count=tr_med, short_count=tr_short)
+        va_exp = _expand_split(va_raw, lang_rng, cap_va, med_r, short_r)
+        te_exp = _expand_split(te_raw, lang_rng, cap_te, med_r, short_r)
 
         train_all.extend(tr_exp)
         val_all.extend(va_exp)

@@ -90,7 +90,7 @@ Packaged footprint across targets (exact configs and reproduction in [`docs/benc
 
 | Target | Single language (`ts`) + HTML + 1 theme | All 124 languages + 25 themes + render (+ detect) |
 | --- | ---: | ---: |
-| JS / TS (`bun build --minify`, gzip-9) | 54.8 KB (**21.1 KB** gz) | 275.7 KB (**110.5 KB** gz) · w/ detect: 373.2 KB (**177.3 KB** gz) |
+| JS / TS (`bun build --minify`, gzip-9) | 54.8 KB (**21.1 KB** gz) | 275.7 KB (**110.5 KB** gz) · w/ detect: 373.4 KB (**177.1 KB** gz) |
 | Go (`-s -w`, binary delta) | **+188 KB** | **+604 KB** (w/ detect) |
 | Rust (LTO + `opt-level = "z"`, stripped delta) | **+139 KB** | **+602 KB** (w/ detect) |
 | Zig / C99 (`liblimn.so`, stripped, all 124 + detect) | - | **1.14 MB** (`ReleaseSmall`) · **1.21 MB** (`ReleaseFast`) |
