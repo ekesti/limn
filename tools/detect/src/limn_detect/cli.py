@@ -19,7 +19,7 @@ from .collect import (
 from .corpus import DEFAULT_REPO, DEFAULT_TARGET, pack_corpus, publish_corpus, pull_corpus
 from .dataset import build_splits, list_limn_languages, run_scorer
 from .evaluate import Int8Detector, compare_models, eval_model
-from .export import run_limn_gen, verify_go_parity, write_limn_model
+from .export import run_limn_gen, update_detect_parity, verify_go_parity, write_limn_model
 from .model import SIZE_TIERS, train_tiers
 from .paths import ARTIFACTS_DIR, DATA_DIR, MODEL_PATH, RAW_DIR, load_config, load_languages, register_language
 
@@ -46,6 +46,73 @@ def cmd_pull_corpus(args: argparse.Namespace) -> None:
         dest_dir=Path(args.dest),
         force=args.force,
     )
+
+
+def cmd_sync_corpus(args: argparse.Namespace) -> None:
+    dest_dir = Path(args.dest)
+    raw_dir = dest_dir / "raw"
+    if not args.skip_pull:
+        pull_corpus(dest_dir=dest_dir, force=args.force)
+
+    cfg = load_config()
+    present: set[str] = set()
+    if raw_dir.exists():
+        for p in sorted(raw_dir.glob("*.jsonl")):
+            with p.open("r", encoding="utf-8") as f:
+                for line in f:
+                    if not line.strip():
+                        continue
+                    try:
+                        present.add(json.loads(line)["lang"])
+                    except Exception:
+                        continue
+
+    missing = [l for l in cfg.get("languages", []) if l not in present]
+    if not missing:
+        print(f"All {len(cfg.get('languages', []))} configured languages already present in {raw_dir}.")
+        return
+
+    print(f"Collecting raw corpus for {len(missing)} missing language(s): {', '.join(missing)}")
+    stack_map = cfg.get("stack_smol_xl", {})
+    custom_map = cfg.get("custom_sources", {})
+    collected = 0
+    for lang in missing:
+        if lang in stack_map:
+            rows = collect_from_stack_smol_xl(
+                lang,
+                stack_map[lang],
+                target=args.target,
+                max_per_repo=args.max_per_repo,
+                out_path=raw_dir / f"hf_{lang}.jsonl",
+            )
+            if rows:
+                collected += 1
+        elif lang in custom_map:
+            src = custom_map[lang]
+            repos = src.get("repos", [])
+            exts = src.get("extensions", [])
+            fnames = src.get("filenames")
+            if not repos or not (exts or fnames):
+                print(f"WARNING: skipping '{lang}' (custom_sources needs repos + extensions/filenames).")
+                continue
+            rows = collect_from_github_repos(
+                lang,
+                repos,
+                exts,
+                filenames=fnames,
+                max_per_repo=args.max_per_repo,
+                workers=args.workers,
+                out_path=raw_dir / f"gh_{lang}.jsonl",
+            )
+            if rows:
+                collected += 1
+        else:
+            print(f"WARNING: '{lang}' has no source in stack_smol_xl or custom_sources; skipping.")
+    print(f"Synced {collected}/{len(missing)} missing language(s) into {raw_dir}.")
+
+
+def cmd_update_parity(args: argparse.Namespace) -> None:
+    update_detect_parity(Path(args.model))
 
 
 def cmd_pack_corpus(args: argparse.Namespace) -> None:
@@ -272,6 +339,19 @@ def build_parser() -> argparse.ArgumentParser:
     pc.add_argument("--url", help="Override corpus archive URL")
     pc.add_argument("--sha256", help="Override expected SHA-256 hex digest (empty string skips verification)")
     pc.set_defaults(func=cmd_pull_corpus)
+
+    sc = sub.add_parser("sync-corpus", help="Pull pinned corpus snapshot and collect any configured languages missing from data/raw/.")
+    sc.add_argument("--force", action="store_true", help="Re-download pinned corpus archive")
+    sc.add_argument("--skip-pull", action="store_true", help="Skip downloading pinned archive and only collect missing languages")
+    sc.add_argument("--dest", default=str(DATA_DIR), help="Destination data directory (default: tools/detect/data)")
+    sc.add_argument("--target", type=int, default=1200, help="Target raw files for HF sources")
+    sc.add_argument("--max-per-repo", type=int, default=40, help="Max files per repository")
+    sc.add_argument("--workers", type=int, default=8, help="Parallel GitHub clone workers")
+    sc.set_defaults(func=cmd_sync_corpus)
+
+    up = sub.add_parser("update-parity", help="Regenerate fixtures/detect_parity.json scores from model.json.")
+    up.add_argument("--model", default=str(MODEL_PATH))
+    up.set_defaults(func=cmd_update_parity)
 
     pk = sub.add_parser("pack-corpus", help="Audit tools/detect/data/raw/ and build a deterministic .tar.xz + .sha256 + release notes.")
     pk.add_argument("--version", help="Corpus release tag (default: auto-increment from configs/languages.json, never starts with 'v')")

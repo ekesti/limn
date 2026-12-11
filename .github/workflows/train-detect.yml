@@ -1,0 +1,173 @@
+name: Train Detect Model
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/detect/configs/languages.json"
+  workflow_dispatch:
+    inputs:
+      tier:
+        description: "Size tier to train (24kb, 32kb, 41kb, 52kb, 62kb, 80kb)"
+        required: false
+        default: "41kb"
+        type: string
+      publish_corpus:
+        description: "Publish updated corpus snapshot to ekesti/limn-detect-corpus if new languages were collected (requires CORPUS_TOKEN secret)"
+        required: false
+        default: true
+        type: boolean
+      push_mode:
+        description: "How to land the retrained model (direct pushes to branch, pr opens a pull request)"
+        required: false
+        default: "direct"
+        type: choice
+        options:
+          - direct
+          - pr
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: train-detect-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  train:
+    name: Sync Corpus, Train & Push
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: "tools/detect/uv.lock"
+
+      - name: Check whether retraining is needed
+        id: check
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          MISSING=$(python3 - <<'PY'
+          import json
+          from pathlib import Path
+          cfg = json.loads(Path("tools/detect/configs/languages.json").read_text())["languages"]
+          model = json.loads(Path("tools/detect/model.json").read_text())["languages"]
+          diff = sorted(set(cfg) - set(model))
+          print(",".join(diff))
+          PY
+          )
+          if [ -n "$MISSING" ]; then
+            echo "Retraining needed for new languages: $MISSING"
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "tools/detect/model.json already covers all configured languages; skipping."
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install JS & Python dependencies
+        if: steps.check.outputs.needed == 'true'
+        run: |
+          bun install --frozen-lockfile
+          uv sync --project tools/detect
+
+      - name: Sync corpus (pull pinned snapshot + collect missing languages)
+        if: steps.check.outputs.needed == 'true'
+        id: sync
+        run: |
+          uv run --project tools/detect limn-detect pull-corpus
+          BEFORE=$(ls -1 tools/detect/data/raw/*.jsonl 2>/dev/null | sort | sha256sum | awk '{print $1}')
+          uv run --project tools/detect limn-detect sync-corpus --skip-pull --workers 8
+          AFTER=$(ls -1 tools/detect/data/raw/*.jsonl 2>/dev/null | sort | sha256sum | awk '{print $1}')
+          if [ "$BEFORE" != "$AFTER" ]; then
+            echo "collected_new=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "collected_new=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish updated corpus snapshot
+        if: |
+          steps.check.outputs.needed == 'true' &&
+          steps.sync.outputs.collected_new == 'true' &&
+          (github.event_name == 'push' || inputs.publish_corpus == true)
+        env:
+          CORPUS_TOKEN: ${{ secrets.CORPUS_TOKEN }}
+          GH_TOKEN: ${{ secrets.CORPUS_TOKEN }}
+        run: |
+          if [ -z "$CORPUS_TOKEN" ]; then
+            echo "CORPUS_TOKEN secret not configured; skipping publish-corpus to ekesti/limn-detect-corpus."
+            exit 0
+          fi
+          uv run --project tools/detect limn-detect publish-corpus
+
+      - name: Build dataset splits and train detector
+        if: steps.check.outputs.needed == 'true'
+        env:
+          TIER: ${{ inputs.tier || '41kb' }}
+        run: |
+          uv run --project tools/detect limn-detect build --workers 4
+          uv run --project tools/detect limn-detect train --tiers "$TIER" --workers 4 --apply
+
+      - name: Evaluate on held-out test set
+        if: steps.check.outputs.needed == 'true'
+        run: |
+          {
+            echo "## Detect Model Training Summary"
+            echo ""
+            echo '```text'
+            uv run --project tools/detect limn-detect eval --split test
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit and push updated model
+        if: steps.check.outputs.needed == 'true'
+        env:
+          PUSH_MODE: ${{ inputs.push_mode || 'direct' }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add \
+            tools/detect/model.json \
+            tools/detect/configs/languages.json \
+            fixtures/detect_parity.json \
+            detect_gen.go \
+            rust/src/generated/detect.rs \
+            js/src/generated/detect.ts \
+            zig/src/generated/detect.zig
+
+          if git diff --cached --quiet; then
+            echo "No model changes to commit."
+            exit 0
+          fi
+
+          LANG_COUNT=$(python3 -c 'import json; print(len(json.load(open("tools/detect/model.json"))["languages"]))')
+          MSG="feat(detect): retrain ${LANG_COUNT}-language detect model"
+
+          if [ "$PUSH_MODE" = "pr" ]; then
+            BRANCH="ci/train-detect-${LANG_COUNT}langs-${GITHUB_RUN_ID}"
+            git checkout -b "$BRANCH"
+            git commit -m "$MSG"
+            git push -u origin "$BRANCH"
+            gh pr create --title "$MSG" --body "Automated detect model retrain (${LANG_COUNT} languages). See workflow run summary for test metrics." --base main --head "$BRANCH"
+          else
+            git commit -m "$MSG"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi

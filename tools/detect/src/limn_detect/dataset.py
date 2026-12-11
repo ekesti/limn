@@ -23,6 +23,12 @@ MAX_BYTES = 4096
 _ANGULAR_SLICE_RE = re.compile(
     r"\{\{|\*ng[A-Z]|@(?:if|else|for|empty|switch|case|default|defer|placeholder|loading|error|let)\s*[({\w]|\[[\w@.-]+\]=|\([\w@.-]+\)=|\[\([\w.-]+\)\]="
 )
+_BLADE_SLICE_RE = re.compile(
+    r"\{\{|\{!!|@(?:if|elseif|else|endif|foreach|endforeach|forelse|empty|endforelse|for|endfor|while|endwhile|switch|case|section|endsection|extends|yield|include|component|slot|props|push|stack|csrf|method|auth|guest|can|error|php|endphp|class|style|vite|livewire)\b"
+)
+_RAZOR_SLICE_RE = re.compile(
+    r"@\*|@(?:page|model|using|inject|inherits|implements|layout|namespace|section|code|functions|if|else|for|foreach|while|switch|try|await|bind|on[a-z]+|ref|key)\b|@\{|@\("
+)
 
 
 def load_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -95,7 +101,7 @@ def _starts_inside_embed(lines: list[str], start: int, lang: str) -> bool:
                 elif in_delim == s:
                     in_delim = None
         return in_delim is not None
-    if lang in ("angular", "vue", "svelte", "astro", "html", "svg", "nunjucks", "liquid", "wxml", "jinja", "handlebars"):
+    if lang in ("angular", "blade", "twig", "erb", "razor", "vue", "svelte", "astro", "html", "svg", "nunjucks", "liquid", "wxml", "jinja", "handlebars"):
         in_script = False
         in_style = False
         in_wxs = False
@@ -130,6 +136,18 @@ def _starts_inside_embed(lines: list[str], start: int, lang: str) -> bool:
 def _valid_slice_for_lang(chunk: str, lang: str) -> bool:
     if lang == "angular":
         return bool(_ANGULAR_SLICE_RE.search(chunk))
+    if lang == "blade":
+        return bool(_BLADE_SLICE_RE.search(chunk))
+    if lang == "twig":
+        return "{{" in chunk or "{%" in chunk or "{#" in chunk
+    if lang == "erb":
+        return "<%" in chunk
+    if lang == "razor":
+        return bool(_RAZOR_SLICE_RE.search(chunk))
+    if lang == "csv":
+        return "," in chunk
+    if lang == "tsv":
+        return "\t" in chunk
     if lang in ("vue", "html", "svg"):
         return "<" in chunk
     if lang == "svelte":

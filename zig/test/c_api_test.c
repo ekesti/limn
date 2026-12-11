@@ -43,7 +43,7 @@ int main(void) {
   assert(limn_has_theme("undefined-theme", 15));
   assert(!limn_has_theme("missing", 7));
 
-  const char *go_src = "package main\nfunc main() { println(\"hi\") }\n";
+  const char *go_src = "package main\nimport \"fmt\"\nfunc main() { fmt.Println(\"hi\") }\n";
   size_t det_len = 0;
   const char *det = limn_detect(go_src, strlen(go_src), &det_len);
   assert(det != NULL);

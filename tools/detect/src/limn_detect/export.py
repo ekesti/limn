@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import struct
 import subprocess
 import tempfile
@@ -10,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from .dataset import load_jsonl, rebuild_scorer, run_repo_cmd
-from .paths import CONFIG_PATH, MODEL_PATH, PROCESSED_DIR, REPO_ROOT, SCORER_BIN
+from .paths import CONFIG_PATH, FIXTURES_DIR, MODEL_PATH, PROCESSED_DIR, REPO_ROOT, SCORER_BIN
 
 
 def _fnv32(s: str) -> int:
@@ -38,6 +39,41 @@ def pack_binary_blob(model: dict[str, Any]) -> bytes:
     return bytes(out)
 
 
+def update_detect_parity(
+    model_path: Path = MODEL_PATH,
+    parity_path: Path | None = None,
+) -> Path:
+    """Regenerate fixtures/detect_parity.json scores from `model_path`."""
+    from .evaluate import Int8Detector
+    from .features import extract_features
+
+    target = parity_path or (FIXTURES_DIR / "detect_parity.json")
+    if not target.exists():
+        return target
+    det = Int8Detector(model_path)
+    cases = json.loads(target.read_text(encoding="utf-8"))
+    for tc in cases:
+        scores = [0] * len(det.langs)
+        hits = 0
+        for k in extract_features(tc["src"]):
+            hl = det.table.get(k)
+            if hl is not None:
+                hits += 1
+                for c, w in hl:
+                    scores[c] += w
+        mul = math.isqrt(hits * 256) if hits > 0 else 16
+        ranked = sorted(
+            range(len(det.langs)),
+            key=lambda c: (scores[c] * 256 + int(det.bias[c]) * mul, -c),
+            reverse=True,
+        )
+        tc["hits"] = hits
+        tc["top"] = [{"lang": det.langs[c], "score": scores[c]} for c in ranked[:3]]
+    target.write_text(json.dumps(cases, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"Updated {len(cases)} detect parity cases -> {target}")
+    return target
+
+
 def write_limn_model(model_path: Path, out_path: Path = MODEL_PATH) -> Path:
     """Write compact sorted runtime-only JSON to tools/detect/model.json."""
     model = json.loads(model_path.read_text(encoding="utf-8"))
@@ -59,6 +95,8 @@ def write_limn_model(model_path: Path, out_path: Path = MODEL_PATH) -> Path:
         f"({len(payload['languages'])} langs, {len(features)} feats, {nnz} nnz, "
         f"{len(blob)/1024:.1f} KB bin / {out_path.stat().st_size/1024:.1f} KB json)"
     )
+    if out_path.resolve() == MODEL_PATH.resolve():
+        update_detect_parity(out_path)
     return out_path
 
 
