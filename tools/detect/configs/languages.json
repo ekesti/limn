@@ -1,11 +1,12 @@
 {
   "corpus": {
-    "version": "detect-corpus-v4",
-    "url": "https://github.com/ekesti/limn-detect-corpus/releases/download/detect-corpus-v4/limn-detect-corpus-v4.tar.xz",
-    "sha256": "44703c6154cf4fde5a3e20c3dab129f079df0a0205a72daac36913c26c1bd6d6"
+    "version": "detect-corpus-v5",
+    "url": "https://github.com/ekesti/limn-detect-corpus/releases/download/detect-corpus-v5/limn-detect-corpus-v5.tar.xz",
+    "sha256": "981194f54048a6b336c2972f21584462e6e525a3ca71765bc4f3e660ce011a8d"
   },
   "languages": [
     "ada",
+    "angular",
     "antlr",
     "apache",
     "arkts",
@@ -1147,6 +1148,42 @@
       "extensions": [
         ".asl",
         ".dsl"
+      ]
+    },
+    "angular": {
+      "repos": [
+        "Chocobozzz/PeerTube",
+        "NG-ZORRO/ng-zorro-antd",
+        "SAP/spartacus",
+        "akveo/nebular",
+        "analogjs/analog",
+        "angular-eslint/angular-eslint",
+        "angular/angular",
+        "angular/components",
+        "bitwarden/clients",
+        "ghostfolio/ghostfolio",
+        "johannesjo/super-productivity",
+        "ng-alain/ng-alain",
+        "ng-bootstrap/ng-bootstrap",
+        "ng-matero/ng-matero",
+        "ng-primitives/ng-primitives",
+        "ng-select/ng-select",
+        "ngneat/transloco",
+        "ngrx/platform",
+        "ngx-formly/ngx-formly",
+        "paperless-ngx/paperless-ngx",
+        "primefaces/primeng",
+        "spartan-ng/spartan",
+        "swimlane/ngx-charts",
+        "taiga-family/taiga-ui",
+        "trungk18/angular-spotify",
+        "trungk18/jira-clone-angular",
+        "valor-software/ngx-bootstrap",
+        "vmware-clarity/ng-clarity"
+      ],
+      "extensions": [
+        ".component.html",
+        ".html"
       ]
     }
   }

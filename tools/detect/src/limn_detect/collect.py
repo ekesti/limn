@@ -279,7 +279,8 @@ def _scan_dir_for_lang(
             break
         if not p.is_file() or (SKIP_DIRS & set(p.parts)):
             continue
-        if p.suffix.lower() not in exts and p.name.lower() not in fnames:
+        name_low = p.name.lower()
+        if not any(name_low.endswith(e) for e in exts) and name_low not in fnames:
             continue
         try:
             sz = p.stat().st_size

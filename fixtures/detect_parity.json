@@ -2,95 +2,95 @@
   {
     "name": "go-tabs",
     "src": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"hi\")\n\tfor i := 0; i < 3; i++ {\n\t\t_ = i\n\t}\n}\n",
-    "hits": 29,
+    "hits": 32,
     "top": [
       {
         "lang": "go",
-        "score": 395
+        "score": 598
       },
       {
         "lang": "odin",
-        "score": 126
+        "score": 210
       },
       {
         "lang": "scala",
-        "score": 64
+        "score": 90
       }
     ]
   },
   {
     "name": "json-nested",
     "src": "{\"a\": {\"b\": {\"c\": 1}}, \"d\": \"2026-12-01 12:34:56\", \"ip\": \"127.0.0.1\"}\n",
-    "hits": 15,
+    "hits": 14,
     "top": [
       {
         "lang": "json",
-        "score": 235
-      },
-      {
-        "lang": "julia",
-        "score": 121
+        "score": 248
       },
       {
         "lang": "liquid",
-        "score": 110
+        "score": 107
+      },
+      {
+        "lang": "js",
+        "score": 50
       }
     ]
   },
   {
     "name": "json-array-crlf",
     "src": "[\r\n  {\"k\": \"v\\\"1\"},\r\n  {\"k\": \"v2\"},\r\n  {\"k\": \"v3\"}\r\n]\r\n",
-    "hits": 15,
+    "hits": 14,
     "top": [
       {
         "lang": "json",
-        "score": 206
+        "score": 198
       },
       {
         "lang": "cue",
-        "score": 134
+        "score": 124
       },
       {
-        "lang": "clojure",
-        "score": 102
+        "lang": "toml",
+        "score": 88
       }
     ]
   },
   {
     "name": "md-frontmatter-utf8",
     "src": "---\ntitle: Hello World\nauthor: Ray\n---\n# Heading\n\nSome prose with, punctuation. And 中文字符测试内容!\n",
-    "hits": 21,
+    "hits": 22,
     "top": [
       {
         "lang": "md",
-        "score": 268
+        "score": 271
       },
       {
-        "lang": "mdx",
-        "score": 131
+        "lang": "yaml",
+        "score": 103
       },
       {
-        "lang": "graphql",
-        "score": 73
+        "lang": "typst",
+        "score": 133
       }
     ]
   },
   {
     "name": "diff-pm",
     "src": "--- a/foo.txt\n+++ b/foo.txt\n@@ -1,3 +1,3 @@\n-old1\n-old2\n-old3\n+new1\n+new2\n+new3\n",
-    "hits": 17,
+    "hits": 18,
     "top": [
       {
         "lang": "diff",
-        "score": 691
+        "score": 712
+      },
+      {
+        "lang": "plain",
+        "score": 157
       },
       {
         "lang": "fortran",
-        "score": 192
-      },
-      {
-        "lang": "matlab",
-        "score": 162
+        "score": 163
       }
     ]
   },
@@ -101,15 +101,15 @@
     "top": [
       {
         "lang": "toml",
-        "score": 296
+        "score": 280
       },
       {
         "lang": "ini",
-        "score": 184
+        "score": 187
       },
       {
-        "lang": "rb",
-        "score": 70
+        "lang": "just",
+        "score": 99
       }
     ]
   },
@@ -120,15 +120,15 @@
     "top": [
       {
         "lang": "log",
-        "score": 526
+        "score": 550
       },
       {
         "lang": "perl",
-        "score": 130
+        "score": 182
       },
       {
-        "lang": "fortran",
-        "score": 100
+        "lang": "sql",
+        "score": 60
       }
     ]
   },
@@ -139,34 +139,34 @@
     "top": [
       {
         "lang": "tsx",
-        "score": 421
-      },
-      {
-        "lang": "jsx",
-        "score": 399
+        "score": 468
       },
       {
         "lang": "ts",
-        "score": 357
+        "score": 351
+      },
+      {
+        "lang": "jsx",
+        "score": 349
       }
     ]
   },
   {
     "name": "prose-en",
     "src": "This is a normal English paragraph with lowercase words, commas, and periods. Nothing here looks like source code.\n",
-    "hits": 9,
+    "hits": 11,
     "top": [
       {
         "lang": "plain",
-        "score": 121
+        "score": 103
       },
       {
         "lang": "md",
-        "score": 76
+        "score": 54
       },
       {
         "lang": "haskell",
-        "score": 58
+        "score": 69
       }
     ]
   },
@@ -177,15 +177,15 @@
     "top": [
       {
         "lang": "c",
-        "score": 201
+        "score": 204
       },
       {
         "lang": "cpp",
-        "score": 151
+        "score": 152
       },
       {
-        "lang": "objc",
-        "score": 150
+        "lang": "hlsl",
+        "score": 136
       }
     ]
   },
@@ -196,72 +196,72 @@
     "top": [
       {
         "lang": "sql",
-        "score": 287
-      },
-      {
-        "lang": "c",
-        "score": 60
+        "score": 309
       },
       {
         "lang": "perl",
-        "score": 38
+        "score": 57
+      },
+      {
+        "lang": "c",
+        "score": 48
       }
     ]
   },
   {
     "name": "rust-sigils",
     "src": "#[derive(Debug)]\npub fn run_all() -> Result<(), String> {\n    let items = vec![1, 2, 3];\n    println!(\"{:?}\", items);\n    Ok(())\n}\n",
-    "hits": 40,
+    "hits": 37,
     "top": [
       {
         "lang": "rs",
-        "score": 786
-      },
-      {
-        "lang": "moonbit",
-        "score": 284
+        "score": 789
       },
       {
         "lang": "gleam",
-        "score": 234
+        "score": 291
+      },
+      {
+        "lang": "moonbit",
+        "score": 161
       }
     ]
   },
   {
     "name": "rust-soft-keyword-comment",
     "src": "union /* doc */ Data {\n    x: i32,\n}\nlet union = 1;\nlet y = union /* doc */ + 2;\n",
-    "hits": 19,
+    "hits": 18,
     "top": [
       {
-        "lang": "rs",
-        "score": 167
+        "lang": "css",
+        "score": 137
       },
       {
-        "lang": "wgsl",
-        "score": 192
+        "lang": "rs",
+        "score": 97
       },
       {
         "lang": "js",
-        "score": 116
+        "score": 95
       }
     ]
   },
   {
     "name": "c-union-partial",
     "src": "union Data {\n    int a\n};\n",
-    "hits": 10,
+    "hits": 11,
     "top": [
       {
-        "lang": "c",
-        "score": 87
-      },
-      {
         "lang": "cpp",
-        "score": 76
+        "score": 75
       },
       {
         "lang": "graphql",
-        "score": 77
+        "score": 90
+      },
+      {
+        "lang": "nix",
+        "score": 96
       }
     ]
   }

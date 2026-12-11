@@ -33,22 +33,22 @@ Higher is better for throughput; lower is better for size.
 
 ## Bundle and Binary Sizes
 
-JavaScript browser bundles measured with `bun build --minify --target browser` and gzip level 9; Go and Rust native deltas measured as stripped release binary increase over a minimal `main` (all 123 built-in languages):
+JavaScript browser bundles measured with `bun build --minify --target browser` and gzip level 9; Go and Rust native deltas measured as stripped release binary increase over a minimal `main` (all 124 built-in languages):
 
 | Target / Configuration | Minified / Native | Gzipped |
 | --- | ---: | ---: |
 | JS: single language (`ts`) + HTML renderer + 1 theme | 54.8 KB | 21.1 KB |
-| JS: all 123 languages + HTML & ANSI renderers + 25 themes | 273.2 KB | 109.8 KB |
-| JS: offline detector (`limn-hl/detect`) | 96.2 KB | 64.8 KB |
-| JS: full bundle (all 123 languages + 25 themes + HTML & ANSI renderers + detect) | 369.1 KB | 174.4 KB |
+| JS: all 124 languages + HTML & ANSI renderers + 25 themes | 275.7 KB | 110.5 KB |
+| JS: offline detector (`limn-hl/detect`) | 97.8 KB | 66.4 KB |
+| JS: full bundle (all 124 languages + 25 themes + HTML & ANSI renderers + detect) | 373.2 KB | 177.3 KB |
 | Go: single language (`lang.TS()`) + HTML renderer + 1 theme (`-s -w` delta) | +188 KB | - |
-| Go: all 123 languages + 25 themes + HTML renderer + detect (`-s -w` delta) | +604 KB | - |
+| Go: all 124 languages + 25 themes + HTML renderer + detect (`-s -w` delta) | +604 KB | - |
 | Rust: single language (`lang::ts()`) + HTML renderer + 1 theme (LTO, `opt-level = "z"`, stripped delta) | +139 KB | - |
-| Rust: all 123 languages + 25 themes + HTML renderer + detect (LTO, `opt-level = "z"`, stripped delta) | +602 KB | - |
-| Native detector table (Go / Rust / Zig `.rodata`, 0 allocs) | 84.9 KB | - |
-| Zig C99 shared library (`liblimn.so`, `ReleaseSmall`, stripped, all 123 languages + themes + detect) | 1.14 MB | - |
-| Zig C99 shared library (`liblimn.so`, `ReleaseFast`, stripped, all 123 languages + themes + detect) | 1.21 MB | - |
-| Zig C99 static library (`liblimn.a`, `ReleaseSmall`, all 123 languages + themes + detect) | 1.17 MB | - |
+| Rust: all 124 languages + 25 themes + HTML renderer + detect (LTO, `opt-level = "z"`, stripped delta) | +602 KB | - |
+| Native detector table (Go / Rust / Zig `.rodata`, 0 allocs) | 86.4 KB | - |
+| Zig C99 shared library (`liblimn.so`, `ReleaseSmall`, stripped, all 124 languages + themes + detect) | 1.14 MB | - |
+| Zig C99 shared library (`liblimn.so`, `ReleaseFast`, stripped, all 124 languages + themes + detect) | 1.21 MB | - |
+| Zig C99 static library (`liblimn.a`, `ReleaseSmall`, all 124 languages + themes + detect) | 1.17 MB | - |
 
 ## Methodology and Reproduction
 

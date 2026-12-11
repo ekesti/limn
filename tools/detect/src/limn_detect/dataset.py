@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import random
+import re
 import shutil
 import struct
 import subprocess
@@ -18,6 +19,10 @@ import numpy as np
 from .paths import CONFIG_PATH, PROCESSED_DIR, RAW_DIR, REPO_ROOT, ROOT, SCORER_BIN, load_languages
 
 MAX_BYTES = 4096
+
+_ANGULAR_SLICE_RE = re.compile(
+    r"\{\{|\*ng[A-Z]|@(?:if|else|for|empty|switch|case|default|defer|placeholder|loading|error|let)\s*[({\w]|\[[\w@.-]+\]=|\([\w@.-]+\)=|\[\([\w.-]+\)\]="
+)
 
 
 def load_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -90,7 +95,7 @@ def _starts_inside_embed(lines: list[str], start: int, lang: str) -> bool:
                 elif in_delim == s:
                     in_delim = None
         return in_delim is not None
-    if lang in ("vue", "svelte", "astro", "html", "svg", "nunjucks", "liquid", "wxml", "jinja", "handlebars"):
+    if lang in ("angular", "vue", "svelte", "astro", "html", "svg", "nunjucks", "liquid", "wxml", "jinja", "handlebars"):
         in_script = False
         in_style = False
         in_wxs = False
@@ -123,6 +128,8 @@ def _starts_inside_embed(lines: list[str], start: int, lang: str) -> bool:
 
 
 def _valid_slice_for_lang(chunk: str, lang: str) -> bool:
+    if lang == "angular":
+        return bool(_ANGULAR_SLICE_RE.search(chunk))
     if lang in ("vue", "html", "svg"):
         return "<" in chunk
     if lang == "svelte":
