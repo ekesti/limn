@@ -26,6 +26,8 @@ pub struct HtmlOptions<'a> {
     pub line_numbers: bool,
 }
 
+const NO_MERGE_GROUP: u8 = 0xff;
+
 /// Reusable HTML renderer with precomputed per-token open tags.
 #[derive(Clone, Debug)]
 pub struct HtmlRenderer {
@@ -35,6 +37,7 @@ pub struct HtmlRenderer {
     line_numbers: bool,
     tag_buf: String,
     tag_ranges: [(usize, usize); KIND_COUNT],
+    merge_groups: [u8; KIND_COUNT],
     block_style: String,
     gutter_style: String,
 }
@@ -49,7 +52,8 @@ impl HtmlRenderer {
             opts.class_prefix.to_owned()
         };
         let line_numbers = opts.line_numbers && opts.wrapper == HtmlWrapper::Pre;
-        let (tag_buf, tag_ranges) = build_open_tags(&prefix, opts.classes, opts.theme);
+        let (tag_buf, tag_ranges, merge_groups) =
+            build_open_tags(&prefix, opts.classes, opts.theme);
         let (block_style, gutter_style) = if !opts.classes && opts.wrapper != HtmlWrapper::None {
             (
                 build_block_style(opts.theme, opts.wrapper, line_numbers),
@@ -69,6 +73,7 @@ impl HtmlRenderer {
             line_numbers,
             tag_buf,
             tag_ranges,
+            merge_groups,
             block_style,
             gutter_style,
         }
@@ -80,11 +85,13 @@ impl HtmlRenderer {
         let per_byte = if self.classes { 7 } else { 10 };
         let mut out = String::with_capacity(src.len() * per_byte + 256);
         self.begin(&mut out, src, lang);
-        let mut esc = HtmlEscaper::new(src);
+        let mut w = HtmlWriter::new(self, src);
         each_token(src, reg.lookup(lang), Some(reg), |tok| {
-            self.emit_token(&mut out, src, tok, &mut esc);
+            w.write_token(&mut out, tok);
         });
+        w.finish(&mut out);
         self.end(&mut out);
+
         out
     }
 
@@ -104,11 +111,13 @@ impl HtmlRenderer {
     pub fn render(&self, src: &str, tokens: &[Token]) -> String {
         let mut out = String::with_capacity(src.len() * 3 + tokens.len() * 36 + 256);
         self.begin(&mut out, src, "");
-        let mut esc = HtmlEscaper::new(src);
+        let mut w = HtmlWriter::new(self, src);
         for &tok in tokens {
-            self.emit_token(&mut out, src, tok, &mut esc);
+            w.write_token(&mut out, tok);
         }
+        w.finish(&mut out);
         self.end(&mut out);
+
         out
     }
 
@@ -182,35 +191,6 @@ impl HtmlRenderer {
         out.push_str("</span>");
     }
 
-    #[inline]
-    fn emit_token(&self, out: &mut String, src: &str, tok: Token, esc: &mut HtmlEscaper) {
-        let start = tok.start as usize;
-        let end = tok.end as usize;
-        let text = &src[start..end];
-        let (s, e) = self.tag_ranges[tok.kind.index()];
-        if s == e {
-            if esc.is_clean(start, end) {
-                out.push_str(text);
-            } else {
-                append_escaped_html(out, text);
-                esc.advance_past(src.as_bytes(), start, end);
-            }
-        } else {
-            let open = &self.tag_buf[s..e];
-            if esc.is_clean(start, end) {
-                out.reserve(open.len() + text.len() + 7);
-                out.push_str(open);
-                out.push_str(text);
-                out.push_str("</span>");
-            } else {
-                out.push_str(open);
-                append_escaped_html(out, text);
-                out.push_str("</span>");
-                esc.advance_past(src.as_bytes(), start, end);
-            }
-        }
-    }
-
     fn end(&self, out: &mut String) {
         match self.wrapper {
             HtmlWrapper::Pre => out.push_str("</code></pre>"),
@@ -220,14 +200,117 @@ impl HtmlRenderer {
     }
 }
 
+struct HtmlWriter<'a> {
+    renderer: &'a HtmlRenderer,
+    src: &'a str,
+    esc: HtmlEscaper,
+    open_group: u8,
+    ws_start: usize,
+    ws_end: usize,
+}
+
+impl<'a> HtmlWriter<'a> {
+    #[inline]
+    fn new(renderer: &'a HtmlRenderer, src: &'a str) -> Self {
+        Self {
+            renderer,
+            src,
+            esc: HtmlEscaper::new(src),
+            open_group: 0,
+            ws_start: 0,
+            ws_end: 0,
+        }
+    }
+
+    #[inline]
+    fn write_token(&mut self, out: &mut String, tok: Token) {
+        let start = tok.start as usize;
+        let end = tok.end as usize;
+        if start >= end {
+            return;
+        }
+        let kind_idx = tok.kind.index();
+        let group = self.renderer.merge_groups[kind_idx];
+        if group == 0 {
+            if self.open_group != 0 && is_hspace(&self.src.as_bytes()[start..end]) {
+                if self.ws_start == self.ws_end {
+                    self.ws_start = start;
+                    self.ws_end = end;
+
+                    return;
+                }
+                if self.ws_end == start {
+                    self.ws_end = end;
+
+                    return;
+                }
+            }
+            self.finish(out);
+            self.write_text(out, start, end);
+
+            return;
+        }
+        if group == self.open_group {
+            if self.ws_start < self.ws_end {
+                out.push_str(&self.src[self.ws_start..self.ws_end]);
+                self.ws_start = 0;
+                self.ws_end = 0;
+            }
+            self.write_text(out, start, end);
+
+            return;
+        }
+        self.finish(out);
+        let (s, e) = self.renderer.tag_ranges[kind_idx];
+        out.push_str(&self.renderer.tag_buf[s..e]);
+        self.write_text(out, start, end);
+        if group == NO_MERGE_GROUP {
+            out.push_str("</span>");
+        } else {
+            self.open_group = group;
+        }
+    }
+
+    #[inline]
+    fn finish(&mut self, out: &mut String) {
+        if self.open_group != 0 {
+            out.push_str("</span>");
+            if self.ws_start < self.ws_end {
+                out.push_str(&self.src[self.ws_start..self.ws_end]);
+                self.ws_start = 0;
+                self.ws_end = 0;
+            }
+            self.open_group = 0;
+        }
+    }
+
+    #[inline]
+    fn write_text(&mut self, out: &mut String, start: usize, end: usize) {
+        let text = &self.src[start..end];
+        if self.esc.is_clean(start, end) {
+            out.push_str(text);
+        } else {
+            append_escaped_html(out, text);
+            self.esc.advance_past(self.src.as_bytes(), start, end);
+        }
+    }
+}
+
+#[inline]
+fn is_hspace(bytes: &[u8]) -> bool {
+    !bytes.is_empty() && bytes.iter().all(|&b| b == b' ' || b == b'\t')
+}
+
 fn build_open_tags(
     prefix: &str,
     classes: bool,
     theme: Option<&Theme>,
-) -> (String, [(usize, usize); KIND_COUNT]) {
+) -> (String, [(usize, usize); KIND_COUNT], [u8; KIND_COUNT]) {
     let mut buf = String::with_capacity(KIND_COUNT * 48);
     let mut ranges = [(0usize, 0usize); KIND_COUNT];
+    let mut groups = [0u8; KIND_COUNT];
     for kind in TokenKind::all_semantic() {
+        let idx = kind.index();
         let start = buf.len();
         if classes {
             buf.push_str("<span class=\"");
@@ -235,39 +318,56 @@ fn build_open_tags(
             buf.push('-');
             buf.push_str(kind.as_str());
             buf.push_str("\">");
-        } else {
-            let col = theme.map(|t| t.tokens[kind.index()].as_str()).unwrap_or("");
-            let style = theme
-                .map(|t| t.styles[kind.index()])
-                .unwrap_or(FontStyle::NONE);
-            if col.is_empty() && style.is_empty() {
-                continue;
-            }
-            buf.push_str("<span style=\"");
-            let mut first = true;
-            if !col.is_empty() {
-                buf.push_str("color:");
-                buf.push_str(col);
+            ranges[idx] = (start, buf.len());
+            groups[idx] = idx as u8;
+            continue;
+        }
+        let col = theme.map(|t| t.tokens[idx].as_str()).unwrap_or("");
+        let style = theme.map(|t| t.styles[idx]).unwrap_or(FontStyle::NONE);
+        if col.is_empty() && style.is_empty() {
+            continue;
+        }
+        buf.push_str("<span style=\"");
+        let mut first = true;
+        if !col.is_empty() {
+            buf.push_str("color:");
+            buf.push_str(col);
+            first = false;
+        }
+        for (enabled, decl) in [
+            (style.is_bold(), "font-weight:bold"),
+            (style.is_italic(), "font-style:italic"),
+            (style.is_underline(), "text-decoration:underline"),
+        ] {
+            if enabled {
+                if !first {
+                    buf.push(';');
+                }
+                buf.push_str(decl);
                 first = false;
             }
-            for (enabled, decl) in [
-                (style.is_bold(), "font-weight:bold"),
-                (style.is_italic(), "font-style:italic"),
-                (style.is_underline(), "text-decoration:underline"),
-            ] {
-                if enabled {
-                    if !first {
-                        buf.push(';');
-                    }
-                    buf.push_str(decl);
-                    first = false;
+        }
+        buf.push_str("\">");
+        let end = buf.len();
+        ranges[idx] = (start, end);
+        if style.is_underline() {
+            groups[idx] = NO_MERGE_GROUP;
+            continue;
+        }
+        let tag = &buf[start..end];
+        let mut grp = idx as u8;
+        for prev in 1..idx {
+            if groups[prev] != 0 && groups[prev] != NO_MERGE_GROUP {
+                let (ps, pe) = ranges[prev];
+                if &buf[ps..pe] == tag {
+                    grp = groups[prev];
+                    break;
                 }
             }
-            buf.push_str("\">");
         }
-        ranges[kind.index()] = (start, buf.len());
+        groups[idx] = grp;
     }
-    (buf, ranges)
+    (buf, ranges, groups)
 }
 
 fn build_block_style(theme: Option<&Theme>, wrapper: HtmlWrapper, line_numbers: bool) -> String {

@@ -17,6 +17,8 @@ pub const HtmlOptions = struct {
     line_numbers: bool = false,
 };
 
+const no_merge_group: u8 = 0xff;
+
 const OpenTags = struct {
     const Entry = union(enum) {
         none,
@@ -26,6 +28,7 @@ const OpenTags = struct {
 
     buf: [token.kind_count * 96]u8 = undefined,
     entries: [token.kind_count]Entry = @splat(.none),
+    groups: [token.kind_count]u8 = @splat(0),
 
     fn build(opts: HtmlOptions) OpenTags {
         var tags: OpenTags = .{};
@@ -33,19 +36,40 @@ const OpenTags = struct {
         var pos: usize = 0;
 
         for (token.semantic_kinds) |kind| {
+            const idx = kind.index();
             if (opts.classes) {
+                tags.groups[idx] = @intCast(idx);
                 const s = std.fmt.bufPrint(tags.buf[pos..], "<span class=\"{s}-{s}\">", .{ prefix, kind.asStr() }) catch {
-                    tags.entries[kind.index()] = .overflow;
+                    tags.entries[idx] = .overflow;
                     continue;
                 };
-                tags.entries[kind.index()] = .{ .cached = .{ .start = @intCast(pos), .len = @intCast(s.len) } };
+                tags.entries[idx] = .{ .cached = .{ .start = @intCast(pos), .len = @intCast(s.len) } };
                 pos += s.len;
                 continue;
             }
 
-            const col = if (opts.theme) |th| th.tokens[kind.index()].hex else "";
-            const style = if (opts.theme) |th| th.styles[kind.index()] else theme.FontStyle.none;
+            const col = if (opts.theme) |th| th.tokens[idx].hex else "";
+            const style = if (opts.theme) |th| th.styles[idx] else theme.FontStyle.none;
             if (col.len == 0 and style.isEmpty()) continue;
+
+            if (style.underline) {
+                tags.groups[idx] = no_merge_group;
+            } else {
+                var grp: u8 = @intCast(idx);
+                if (opts.theme) |th| {
+                    var prev: usize = 1;
+                    while (prev < idx) : (prev += 1) {
+                        if (tags.groups[prev] != 0 and tags.groups[prev] != no_merge_group and
+                            std.mem.eql(u8, th.tokens[prev].hex, col) and
+                            th.styles[prev] == style)
+                        {
+                            grp = tags.groups[prev];
+                            break;
+                        }
+                    }
+                }
+                tags.groups[idx] = grp;
+            }
 
             const SliceWriter = struct {
                 buf: []u8,
@@ -83,10 +107,10 @@ const OpenTags = struct {
                 break :blk true;
             };
             if (!write_ok) {
-                tags.entries[kind.index()] = .overflow;
+                tags.entries[idx] = .overflow;
                 continue;
             }
-            tags.entries[kind.index()] = .{ .cached = .{ .start = @intCast(pos), .len = @intCast(w.len) } };
+            tags.entries[idx] = .{ .cached = .{ .start = @intCast(pos), .len = @intCast(w.len) } };
             pos += w.len;
         }
         return tags;
@@ -159,21 +183,17 @@ pub const HtmlRenderer = struct {
         const Ctx = struct {
             alloc: std.mem.Allocator,
             out: *std.ArrayList(u8),
-            src: []const u8,
-            renderer: *const HtmlRenderer,
-            esc: HtmlEscaper,
+            writer: HtmlWriter,
             oom: bool = false,
         };
         var ctx: Ctx = .{
             .alloc = allocator,
             .out = out,
-            .src = src,
-            .renderer = self,
-            .esc = HtmlEscaper.init(src),
+            .writer = HtmlWriter.init(self, src),
         };
         const EmitterCb = struct {
             fn onToken(c: *Ctx, t: token.Token) bool {
-                c.renderer.emitToken(c.alloc, c.out, c.src, t, &c.esc) catch {
+                c.writer.writeToken(c.alloc, c.out, t) catch {
                     c.oom = true;
                     return false;
                 };
@@ -182,6 +202,7 @@ pub const HtmlRenderer = struct {
         };
         engine.eachTokenWhile(src, reg.lookup(lang), reg, &ctx, EmitterCb.onToken);
         if (ctx.oom) return error.OutOfMemory;
+        try ctx.writer.finish(allocator, out);
 
         try self.end(allocator, out);
     }
@@ -210,10 +231,11 @@ pub const HtmlRenderer = struct {
     ) !void {
         try out.ensureTotalCapacity(allocator, out.items.len + src.len * 3 + tokens.len * 36 + 256);
         try self.begin(allocator, out, src, "");
-        var esc = HtmlEscaper.init(src);
+        var writer = HtmlWriter.init(self, src);
         for (tokens) |t| {
-            try self.emitToken(allocator, out, src, t, &esc);
+            try writer.writeToken(allocator, out, t);
         }
+        try writer.finish(allocator, out);
         try self.end(allocator, out);
     }
 
@@ -352,54 +374,6 @@ pub const HtmlRenderer = struct {
         try out.appendSlice(allocator, "</span>");
     }
 
-    fn emitToken(
-        self: *const HtmlRenderer,
-        allocator: std.mem.Allocator,
-        out: *std.ArrayList(u8),
-        src: []const u8,
-        t: token.Token,
-        esc: *HtmlEscaper,
-    ) !void {
-        const start: usize = t.start;
-        const end_pos: usize = t.end;
-        const text = src[start..end_pos];
-        const clean = esc.isClean(start, end_pos);
-        switch (self.open_tags.entries[t.kind.index()]) {
-            .none => {
-                if (clean) {
-                    try out.appendSlice(allocator, text);
-                } else {
-                    try appendEscapedHtml(allocator, out, text);
-                    esc.advancePast(src, start, end_pos);
-                }
-            },
-            .cached => |sp| {
-                const open = self.open_tags.buf[sp.start .. sp.start + sp.len];
-                if (clean) {
-                    try out.ensureUnusedCapacity(allocator, open.len + text.len + 7);
-                    out.appendSliceAssumeCapacity(open);
-                    out.appendSliceAssumeCapacity(text);
-                    out.appendSliceAssumeCapacity("</span>");
-                } else {
-                    try out.appendSlice(allocator, open);
-                    try appendEscapedHtml(allocator, out, text);
-                    try out.appendSlice(allocator, "</span>");
-                    esc.advancePast(src, start, end_pos);
-                }
-            },
-            .overflow => {
-                try OpenTags.appendOpenTag(allocator, out, self.opts, t.kind);
-                if (clean) {
-                    try out.appendSlice(allocator, text);
-                } else {
-                    try appendEscapedHtml(allocator, out, text);
-                    esc.advancePast(src, start, end_pos);
-                }
-                try out.appendSlice(allocator, "</span>");
-            },
-        }
-    }
-
     fn end(self: *const HtmlRenderer, allocator: std.mem.Allocator, out: *std.ArrayList(u8)) !void {
         switch (self.opts.wrapper) {
             .pre => try out.appendSlice(allocator, "</code></pre>"),
@@ -408,6 +382,98 @@ pub const HtmlRenderer = struct {
         }
     }
 };
+
+const HtmlWriter = struct {
+    renderer: *const HtmlRenderer,
+    src: []const u8,
+    esc: HtmlEscaper,
+    open_group: u8 = 0,
+    ws_start: usize = 0,
+    ws_end: usize = 0,
+
+    fn init(renderer: *const HtmlRenderer, src: []const u8) HtmlWriter {
+        return .{
+            .renderer = renderer,
+            .src = src,
+            .esc = HtmlEscaper.init(src),
+        };
+    }
+
+    fn writeToken(self: *HtmlWriter, allocator: std.mem.Allocator, out: *std.ArrayList(u8), t: token.Token) !void {
+        const start: usize = t.start;
+        const end_pos: usize = t.end;
+        if (start >= end_pos) return;
+        const idx = t.kind.index();
+        const group = self.renderer.open_tags.groups[idx];
+        if (group == 0) {
+            if (self.open_group != 0 and isHspace(self.src[start..end_pos])) {
+                if (self.ws_start == self.ws_end) {
+                    self.ws_start = start;
+                    self.ws_end = end_pos;
+                    return;
+                }
+                if (self.ws_end == start) {
+                    self.ws_end = end_pos;
+                    return;
+                }
+            }
+            try self.finish(allocator, out);
+            try self.writeText(allocator, out, start, end_pos);
+            return;
+        }
+        if (group == self.open_group) {
+            if (self.ws_start < self.ws_end) {
+                try out.appendSlice(allocator, self.src[self.ws_start..self.ws_end]);
+                self.ws_start = 0;
+                self.ws_end = 0;
+            }
+            try self.writeText(allocator, out, start, end_pos);
+            return;
+        }
+        try self.finish(allocator, out);
+        switch (self.renderer.open_tags.entries[idx]) {
+            .none => unreachable,
+            .cached => |sp| try out.appendSlice(allocator, self.renderer.open_tags.buf[sp.start .. sp.start + sp.len]),
+            .overflow => try OpenTags.appendOpenTag(allocator, out, self.renderer.opts, t.kind),
+        }
+        try self.writeText(allocator, out, start, end_pos);
+        if (group == no_merge_group) {
+            try out.appendSlice(allocator, "</span>");
+        } else {
+            self.open_group = group;
+        }
+    }
+
+    inline fn finish(self: *HtmlWriter, allocator: std.mem.Allocator, out: *std.ArrayList(u8)) !void {
+        if (self.open_group != 0) {
+            try out.appendSlice(allocator, "</span>");
+            if (self.ws_start < self.ws_end) {
+                try out.appendSlice(allocator, self.src[self.ws_start..self.ws_end]);
+                self.ws_start = 0;
+                self.ws_end = 0;
+            }
+            self.open_group = 0;
+        }
+    }
+
+    inline fn writeText(self: *HtmlWriter, allocator: std.mem.Allocator, out: *std.ArrayList(u8), start: usize, end_pos: usize) !void {
+        const text = self.src[start..end_pos];
+        if (self.esc.isClean(start, end_pos)) {
+            try out.appendSlice(allocator, text);
+        } else {
+            try appendEscapedHtml(allocator, out, text);
+            self.esc.advancePast(self.src, start, end_pos);
+        }
+    }
+};
+
+inline fn isHspace(bytes: []const u8) bool {
+    if (bytes.len == 0) return false;
+    for (bytes) |b| {
+        if (b != ' ' and b != '\t') return false;
+    }
+    return true;
+}
 
 /// Appends stylesheet rules for th matching HtmlRenderer with classes = true.
 pub fn appendCss(allocator: std.mem.Allocator, out: *std.ArrayList(u8), th: *const theme.Theme, prefix_in: []const u8) !void {

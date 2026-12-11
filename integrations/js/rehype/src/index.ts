@@ -54,11 +54,14 @@ export function rehypeLimn(options: RehypeLimnOptions): (tree: HastRoot) => void
   const classes = Boolean(options.classes);
   const lineNumbers = Boolean(options.lineNumbers);
 
+  const NO_MERGE_GROUP = 0xff;
   const spanProps: (HastProperties | undefined)[] = Array(KIND_COUNT);
+  const mergeGroups = new Uint8Array(KIND_COUNT);
   for (let k = 1; k < KIND_COUNT; k++) {
     const kind = k as TokenKind;
     if (classes) {
       spanProps[k] = { className: [`${prefix}-${kindName(kind)}`] };
+      mergeGroups[k] = k;
       continue;
     }
     const col = theme?.tokens[k] ?? "";
@@ -69,7 +72,20 @@ export function rehypeLimn(options: RehypeLimnOptions): (tree: HastRoot) => void
       if (styleBits & FontStyle.Bold) parts.push("font-weight:bold");
       if (styleBits & FontStyle.Italic) parts.push("font-style:italic");
       if (styleBits & FontStyle.Underline) parts.push("text-decoration:underline");
-      spanProps[k] = { style: parts.join(";") };
+      const style = parts.join(";");
+      spanProps[k] = { style };
+      if (styleBits & FontStyle.Underline) {
+        mergeGroups[k] = NO_MERGE_GROUP;
+        continue;
+      }
+      let grp = k;
+      for (let j = 1; j < k; j++) {
+        if (mergeGroups[j] !== 0 && mergeGroups[j] !== NO_MERGE_GROUP && spanProps[j]?.style === style) {
+          grp = mergeGroups[j]!;
+          break;
+        }
+      }
+      mergeGroups[k] = grp;
     }
   }
 
@@ -122,20 +138,52 @@ export function rehypeLimn(options: RehypeLimnOptions): (tree: HastRoot) => void
     }
 
     const out: HastNode[] = [];
+    let openGroup = 0;
+    let openText: { type: "text"; value: string } | null = null;
+    let pendingWs = "";
+    const flushOpen = () => {
+      if (pendingWs !== "") {
+        out.push({ type: "text", value: pendingWs });
+        pendingWs = "";
+      }
+      openGroup = 0;
+      openText = null;
+    };
     eachToken(src, registry.lookup(lang), registry, (tok) => {
       const value = src.slice(tok.start, tok.end);
-      const props = spanProps[tok.kind];
-      out.push(
-        props
-          ? {
-              type: "element",
-              tagName: "span",
-              properties: { ...props },
-              children: [{ type: "text", value }],
-            }
-          : { type: "text", value },
-      );
+      const group = mergeGroups[tok.kind]!;
+      if (group === 0) {
+        if (openGroup !== 0 && isHspace(src, tok.start, tok.end)) {
+          pendingWs += value;
+          return;
+        }
+        flushOpen();
+        out.push({ type: "text", value });
+        return;
+      }
+      if (group === openGroup && openText !== null) {
+        if (pendingWs !== "") {
+          openText.value += pendingWs;
+          pendingWs = "";
+        }
+        openText.value += value;
+        return;
+      }
+      flushOpen();
+      const props = spanProps[tok.kind]!;
+      const textNode = { type: "text" as const, value };
+      out.push({
+        type: "element",
+        tagName: "span",
+        properties: { ...props },
+        children: [textNode],
+      });
+      if (group !== NO_MERGE_GROUP) {
+        openGroup = group;
+        openText = textNode;
+      }
     });
+    flushOpen();
     code.children = out;
 
     const preProps = (pre.properties ??= {});
@@ -211,6 +259,15 @@ function extractLang(className: HastProperties["className"]): string {
     if (cls.startsWith("lang-")) return cls.slice(5);
   }
   return "";
+}
+
+function isHspace(src: string, start: number, end: number): boolean {
+  if (start >= end) return false;
+  for (let i = start; i < end; i++) {
+    const c = src.charCodeAt(i);
+    if (c !== 32 && c !== 9) return false;
+  }
+  return true;
 }
 
 function toClassList(value: HastProperties["className"]): string[] {

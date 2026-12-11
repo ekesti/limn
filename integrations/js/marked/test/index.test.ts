@@ -19,7 +19,7 @@ describe("@limn-hl/marked", () => {
     expect(html).toContain('class="limn limn-lang-ts"');
     expect(html).toContain('data-lang="ts"');
     expect(html).toContain(`background:${githubDark.bg}`);
-    expect(html).toContain("export</span>");
+    expect(html).toContain("export const</span>");
     expect(html).toContain("7</span>");
   });
 

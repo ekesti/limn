@@ -6,7 +6,7 @@
     "theme": "tokyo-night",
     "lineNumbers": true,
     "src": "package main\n// <script>&\"\nfunc main() {}\n",
-    "want": "<pre class=\"limn limn-lang-go limn-numbered\" data-lang=\"go\" style=\"display:flex;white-space:pre;overflow:auto;color-scheme:dark;background:#1a1b26;color:#a9b1d6\"><span class=\"limn-numbers\" aria-hidden=\"true\" style=\"padding-right:1em;text-align:right;user-select:none;color:#51597d\">1\n2\n3\n4</span><code><span style=\"color:#bb9af7\">package</span> <span style=\"color:#c0caf5\">main</span>\n<span style=\"color:#51597d;font-style:italic\">// &lt;script&gt;&amp;\"</span>\n<span style=\"color:#bb9af7\">func</span> <span style=\"color:#7aa2f7\">main</span><span style=\"color:#737aa2\">()</span> <span style=\"color:#737aa2\">{}</span>\n</code></pre>"
+    "want": "<pre class=\"limn limn-lang-go limn-numbered\" data-lang=\"go\" style=\"display:flex;white-space:pre;overflow:auto;color-scheme:dark;background:#1a1b26;color:#a9b1d6\"><span class=\"limn-numbers\" aria-hidden=\"true\" style=\"padding-right:1em;text-align:right;user-select:none;color:#51597d\">1\n2\n3\n4</span><code><span style=\"color:#bb9af7\">package</span> <span style=\"color:#c0caf5\">main</span>\n<span style=\"color:#51597d;font-style:italic\">// &lt;script&gt;&amp;\"</span>\n<span style=\"color:#bb9af7\">func</span> <span style=\"color:#7aa2f7\">main</span><span style=\"color:#737aa2\">() {}</span>\n</code></pre>"
   },
   {
     "name": "html-classes",
@@ -37,6 +37,15 @@
     "classes": true,
     "wrapper": "none",
     "want": "<span class=\"limn-kwd\">const</span> <span class=\"limn-var\">x</span> <span class=\"limn-oper\">=</span> <span class=\"limn-num\">1</span>"
+  },
+  {
+    "name": "html-merge-whitespace",
+    "op": "html",
+    "lang": "rs",
+    "theme": "tokyo-night",
+    "wrapper": "none",
+    "src": "pub async\tfn main() {}\npub fn  ",
+    "want": "<span style=\"color:#bb9af7\">pub async\tfn</span> <span style=\"color:#7aa2f7\">main</span><span style=\"color:#737aa2\">() {}</span>\n<span style=\"color:#bb9af7\">pub fn</span>  "
   },
   {
     "name": "css-tokyo-night",

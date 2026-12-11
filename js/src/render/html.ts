@@ -14,6 +14,8 @@ export interface HtmlOptions {
   lineNumbers?: boolean;
 }
 
+const NO_MERGE_GROUP = 0xff;
+
 /**
  * Reusable HTML renderer with precomputed per-token open tags.
  * Construct once per theme/style configuration and call highlight() or render().
@@ -23,6 +25,7 @@ export class HtmlRenderer {
   private readonly wrapper: HtmlWrapper;
   private readonly lineNumbers: boolean;
   private readonly openTags: readonly string[];
+  private readonly mergeGroups: Uint8Array;
   private readonly blockStyle: string;
   private readonly gutterStyle: string;
 
@@ -36,7 +39,9 @@ export class HtmlRenderer {
     this.prefix = prefix;
     this.wrapper = wrapper;
     this.lineNumbers = lineNumbers;
-    this.openTags = buildOpenTags(prefix, classes, opts.theme);
+    const { tags, groups } = buildOpenTags(prefix, classes, opts.theme);
+    this.openTags = tags;
+    this.mergeGroups = groups;
     this.blockStyle =
       !classes && wrapper !== "none"
         ? buildBlockStyle(opts.theme, wrapper, lineNumbers)
@@ -47,57 +52,82 @@ export class HtmlRenderer {
 
   /** Tokenizes src using reg and returns HTML markup. */
   highlight(reg: Registry, src: string, lang: string): string {
-    let out = this.buildOpen(src, lang);
-    const openTags = this.openTags;
-    const n = src.length;
-    let escPos = 0;
-    let nextAmp = indexOfOrLen(src, "&", 0, n);
-    let nextLt = indexOfOrLen(src, "<", 0, n);
-    let nextGt = indexOfOrLen(src, ">", 0, n);
-    let nextEsc = nextAmp < nextLt ? (nextAmp < nextGt ? nextAmp : nextGt) : nextLt < nextGt ? nextLt : nextGt;
-
-    eachSpan(src, reg.lookup(lang), reg, (start, end, kind) => {
-      const open = openTags[kind]!;
-      let text: string;
-      if (start >= escPos && end <= nextEsc) {
-        text = src.slice(start, end);
-      } else {
-        text = escapeHTML(src.slice(start, end));
-        if (start >= escPos) {
-          escPos = end;
-          if (nextAmp < end) nextAmp = indexOfOrLen(src, "&", end, n);
-          if (nextLt < end) nextLt = indexOfOrLen(src, "<", end, n);
-          if (nextGt < end) nextGt = indexOfOrLen(src, ">", end, n);
-          nextEsc = nextAmp < nextLt ? (nextAmp < nextGt ? nextAmp : nextGt) : nextLt < nextGt ? nextLt : nextGt;
-        }
-      }
-      out += open === "" ? text : open + text + "</span>";
+    return this.renderBody(src, lang, (emit) => {
+      eachSpan(src, reg.lookup(lang), reg, emit);
     });
-
-    return out + this.buildClose();
   }
 
   /** Renders pre-computed tokens for src as HTML markup. */
   render(src: string, tokens: readonly Token[], lang = ""): string {
+    return this.renderBody(src, lang, (emit) => {
+      for (let i = 0; i < tokens.length; i++) {
+        const tok = tokens[i]!;
+        emit(tok.start, tok.end, tok.kind);
+      }
+    });
+  }
+
+  private renderBody(
+    src: string,
+    lang: string,
+    feed: (emit: (start: number, end: number, kind: TokenKind) => void) => void,
+  ): string {
     let out = this.buildOpen(src, lang);
     const openTags = this.openTags;
+    const mergeGroups = this.mergeGroups;
     const n = src.length;
     let escPos = 0;
     let nextAmp = indexOfOrLen(src, "&", 0, n);
     let nextLt = indexOfOrLen(src, "<", 0, n);
     let nextGt = indexOfOrLen(src, ">", 0, n);
     let nextEsc = nextAmp < nextLt ? (nextAmp < nextGt ? nextAmp : nextGt) : nextLt < nextGt ? nextLt : nextGt;
+    let openGroup = 0;
+    let wsStart = 0;
+    let wsEnd = 0;
 
-    for (let i = 0; i < tokens.length; i++) {
-      const tok = tokens[i]!;
-      const start = tok.start;
-      const end = tok.end;
-      const open = openTags[tok.kind]!;
-      let text: string;
-      if (start >= escPos && end <= nextEsc) {
-        text = src.slice(start, end);
+    const flush = (): void => {
+      if (openGroup === 0) return;
+      out += "</span>";
+      if (wsStart < wsEnd) {
+        out += src.slice(wsStart, wsEnd);
+        wsStart = wsEnd = 0;
+      }
+      openGroup = 0;
+    };
+
+    feed((start, end, kind) => {
+      if (start >= end) return;
+      const group = mergeGroups[kind]!;
+      if (group === 0) {
+        if (openGroup !== 0 && isHspace(src, start, end)) {
+          if (wsStart === wsEnd) {
+            wsStart = start;
+            wsEnd = end;
+            return;
+          }
+          if (wsEnd === start) {
+            wsEnd = end;
+            return;
+          }
+        }
+        flush();
+      } else if (group === openGroup) {
+        if (wsStart < wsEnd) {
+          out += src.slice(wsStart, wsEnd);
+          wsStart = wsEnd = 0;
+        }
       } else {
-        text = escapeHTML(src.slice(start, end));
+        flush();
+        out += openTags[kind]!;
+        if (group !== NO_MERGE_GROUP) {
+          openGroup = group;
+        }
+      }
+
+      if (start >= escPos && end <= nextEsc) {
+        out += src.slice(start, end);
+      } else {
+        out += escapeHTML(src.slice(start, end));
         if (start >= escPos) {
           escPos = end;
           if (nextAmp < end) nextAmp = indexOfOrLen(src, "&", end, n);
@@ -106,9 +136,12 @@ export class HtmlRenderer {
           nextEsc = nextAmp < nextLt ? (nextAmp < nextGt ? nextAmp : nextGt) : nextLt < nextGt ? nextLt : nextGt;
         }
       }
-      out += open === "" ? text : open + text + "</span>";
-    }
+      if (group === NO_MERGE_GROUP) {
+        out += "</span>";
+      }
+    });
 
+    flush();
     return out + this.buildClose();
   }
 
@@ -168,18 +201,29 @@ export class HtmlRenderer {
   }
 }
 
+function isHspace(src: string, start: number, end: number): boolean {
+  if (start >= end) return false;
+  for (let i = start; i < end; i++) {
+    const c = src.charCodeAt(i);
+    if (c !== 32 && c !== 9) return false;
+  }
+  return true;
+}
+
 function buildOpenTags(
   prefix: string,
   classes: boolean,
   theme: Theme | undefined,
-): string[] {
+): { tags: string[]; groups: Uint8Array } {
   const tags = new Array<string>(KIND_COUNT).fill("");
+  const groups = new Uint8Array(KIND_COUNT);
   const cols = theme?.tokens;
   const styles = theme?.styles;
   for (let k = 1; k < KIND_COUNT; k++) {
     const kind = k as TokenKind;
     if (classes) {
       tags[k] = `<span class="${prefix}-${kindName(kind)}">`;
+      groups[k] = k;
       continue;
     }
     const col = cols?.[k] ?? "";
@@ -192,9 +236,22 @@ function buildOpenTags(
     if (style & FontStyle.Bold) parts.push("font-weight:bold");
     if (style & FontStyle.Italic) parts.push("font-style:italic");
     if (style & FontStyle.Underline) parts.push("text-decoration:underline");
-    tags[k] = `<span style="${parts.join(";")}">`;
+    const tag = `<span style="${parts.join(";")}">`;
+    tags[k] = tag;
+    if (style & FontStyle.Underline) {
+      groups[k] = NO_MERGE_GROUP;
+      continue;
+    }
+    let grp = k;
+    for (let j = 1; j < k; j++) {
+      if (groups[j] !== 0 && groups[j] !== NO_MERGE_GROUP && tags[j] === tag) {
+        grp = groups[j]!;
+        break;
+      }
+    }
+    groups[k] = grp;
   }
-  return tags;
+  return { tags, groups };
 }
 
 function buildBlockStyle(

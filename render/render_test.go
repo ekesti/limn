@@ -80,6 +80,24 @@ func TestHTMLRendering(t *testing.T) {
 	if !strings.Contains(buf.String(), "const") {
 		t.Fatalf("unexpected WriteHighlight output: %s", buf.String())
 	}
+
+	// Whitespace-bridged span merging: merges across spaces/tabs, not across newlines,
+	// leaves trailing spaces outside, and never merges underlined styles.
+	merged := bare.Highlight(reg, "pub async\tfn main() {}\npub fn  ", "rs")
+	wantMerged := `<span style="color:#bb9af7">pub async` + "\t" + `fn</span> <span style="color:#7aa2f7">main</span><span style="color:#737aa2">() {}</span>` + "\n" + `<span style="color:#bb9af7">pub fn</span>  `
+	if merged != wantMerged {
+		t.Errorf("merged HTML mismatch:\ngot:  %q\nwant: %q", merged, wantMerged)
+	}
+	if got := bare.Render("pub async\tfn main() {}\npub fn  ", reg.Tokenize("pub async\tfn main() {}\npub fn  ", "rs")); got != merged {
+		t.Errorf("Render vs Highlight merged mismatch:\ngot:  %q\nwant: %q", got, merged)
+	}
+
+	ulTheme := theme.TokyoNight.WithStyle(limn.Keyword, theme.StyleUnderline)
+	ulHTML := render.NewHTML(render.HTMLOptions{Theme: &ulTheme, Wrapper: render.WrapperNone}).Highlight(reg, "pub fn", "rs")
+	wantUL := `<span style="color:#bb9af7;text-decoration:underline">pub</span> <span style="color:#bb9af7;text-decoration:underline">fn</span>`
+	if ulHTML != wantUL {
+		t.Errorf("underline should not merge across whitespace:\ngot:  %q\nwant: %q", ulHTML, wantUL)
+	}
 }
 
 func TestANSIRendering(t *testing.T) {

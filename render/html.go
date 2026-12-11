@@ -32,6 +32,8 @@ type HTMLOptions struct {
 	LineNumbers bool // includes a line-number gutter in WrapperPre mode
 }
 
+const noMergeGroup uint8 = 0xff
+
 // HTMLRenderer formats syntax tokens or source code as HTML.
 // It precomputes per-token tags once and is safe for concurrent use.
 type HTMLRenderer struct {
@@ -40,6 +42,7 @@ type HTMLRenderer struct {
 	wrapper     HTMLWrapper
 	lineNumbers bool
 	openTags    [limn.KindCount]string
+	mergeGroups [limn.KindCount]uint8
 	blockStyle  string
 	gutterStyle string
 }
@@ -56,7 +59,7 @@ func NewHTML(opts HTMLOptions) *HTMLRenderer {
 		wrapper:     opts.Wrapper,
 		lineNumbers: opts.LineNumbers && opts.Wrapper == WrapperPre,
 	}
-	buildOpenTags(&r.openTags, prefix, opts.Classes, opts.Theme)
+	buildOpenTags(&r.openTags, &r.mergeGroups, prefix, opts.Classes, opts.Theme)
 	if !opts.Classes && opts.Wrapper != WrapperNone {
 		r.blockStyle = buildBlockStyle(opts.Theme, opts.Wrapper, r.lineNumbers)
 		if r.lineNumbers {
@@ -106,10 +109,11 @@ func (r *HTMLRenderer) renderBuf(src string, tokens []limn.Token) *renderBuf {
 func (r *HTMLRenderer) appendTokens(b []byte, src string, tokens []limn.Token, lang string) []byte {
 	b = ensureCap(b, len(src)*3+len(tokens)*36+256)
 	b = r.appendBegin(b, src, lang)
-	esc := newHTMLEscaper(src)
+	w := htmlWriter{r: r, src: src, esc: newHTMLEscaper(src)}
 	for _, tok := range tokens {
-		b = r.appendToken(b, src, tok, &esc)
+		b = w.writeToken(b, tok)
 	}
+	b = w.flush(b)
 	return r.appendEnd(b)
 }
 
@@ -200,23 +204,85 @@ func (r *HTMLRenderer) appendBegin(b []byte, src, lang string) []byte {
 	return b
 }
 
-func (r *HTMLRenderer) appendToken(b []byte, src string, tok limn.Token, esc *htmlEscaper) []byte {
+type htmlWriter struct {
+	r         *HTMLRenderer
+	src       string
+	esc       htmlEscaper
+	openGroup uint8
+	wsStart   int
+	wsEnd     int
+}
+
+func (w *htmlWriter) writeToken(b []byte, tok limn.Token) []byte {
 	start, end := int(tok.Start), int(tok.End)
-	text := src[start:end]
-	open := r.openTags[tok.Kind]
-	if open != "" {
-		b = append(b, open...)
+	if start >= end {
+		return b
 	}
-	if esc.isClean(start, end) {
-		b = append(b, text...)
-	} else {
-		b = appendEscapedHTML(b, text)
-		esc.advancePast(src, start, end)
+	group := w.r.mergeGroups[tok.Kind]
+	if group == 0 {
+		if w.openGroup != 0 && isHspace(w.src[start:end]) {
+			if w.wsStart == w.wsEnd {
+				w.wsStart, w.wsEnd = start, end
+				return b
+			}
+			if w.wsEnd == start {
+				w.wsEnd = end
+				return b
+			}
+		}
+		b = w.flush(b)
+		return w.appendText(b, start, end)
 	}
-	if open != "" {
-		b = append(b, "</span>"...)
+	if group == w.openGroup {
+		if w.wsStart < w.wsEnd {
+			b = append(b, w.src[w.wsStart:w.wsEnd]...)
+			w.wsStart, w.wsEnd = 0, 0
+		}
+		return w.appendText(b, start, end)
 	}
+	b = w.flush(b)
+	b = append(b, w.r.openTags[tok.Kind]...)
+	b = w.appendText(b, start, end)
+	if group == noMergeGroup {
+		return append(b, "</span>"...)
+	}
+	w.openGroup = group
 	return b
+}
+
+func (w *htmlWriter) flush(b []byte) []byte {
+	if w.openGroup == 0 {
+		return b
+	}
+	b = append(b, "</span>"...)
+	if w.wsStart < w.wsEnd {
+		b = append(b, w.src[w.wsStart:w.wsEnd]...)
+		w.wsStart, w.wsEnd = 0, 0
+	}
+	w.openGroup = 0
+	return b
+}
+
+func (w *htmlWriter) appendText(b []byte, start, end int) []byte {
+	text := w.src[start:end]
+	if w.esc.isClean(start, end) {
+		return append(b, text...)
+	}
+	b = appendEscapedHTML(b, text)
+	w.esc.advancePast(w.src, start, end)
+	return b
+}
+
+func isHspace(s string) bool {
+	if len(s) == 0 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] != ' ' && s[i] != '\t' {
+			return false
+		}
+	}
+	return true
 }
 
 func (r *HTMLRenderer) appendEnd(b []byte) []byte {
@@ -250,10 +316,11 @@ func (r *HTMLRenderer) appendGutter(b []byte, lines int) []byte {
 	return append(b, "</span>"...)
 }
 
-func buildOpenTags(dst *[limn.KindCount]string, prefix string, classes bool, th *theme.Theme) {
+func buildOpenTags(dst *[limn.KindCount]string, groups *[limn.KindCount]uint8, prefix string, classes bool, th *theme.Theme) {
 	for k := limn.TokenKind(1); k < limn.TokenKind(limn.KindCount); k++ {
 		if classes {
 			dst[k] = `<span class="` + prefix + `-` + k.String() + `">`
+			groups[k] = uint8(k)
 			continue
 		}
 		var col string
@@ -288,7 +355,20 @@ func buildOpenTags(dst *[limn.KindCount]string, prefix string, classes bool, th 
 			add("text-decoration:underline")
 		}
 		b.WriteString(`">`)
-		dst[k] = b.String()
+		tag := b.String()
+		dst[k] = tag
+		if style&theme.StyleUnderline != 0 {
+			groups[k] = noMergeGroup
+			continue
+		}
+		grp := uint8(k)
+		for j := limn.TokenKind(1); j < k; j++ {
+			if groups[j] != 0 && groups[j] != noMergeGroup && dst[j] == tag {
+				grp = groups[j]
+				break
+			}
+		}
+		groups[k] = grp
 	}
 }
 
