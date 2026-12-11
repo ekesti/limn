@@ -28,6 +28,7 @@ import {
   createPoolBuilder,
   type EncodedPool,
   type PoolBuilder,
+  PoolOverflowError,
   toEncodedPool,
 } from "./pool.ts";
 
@@ -476,17 +477,35 @@ export function encodeAllLangs(langs: readonly LangSpec[]): EncodedBundle {
 
   const byName = new Map<string, EncodedLang>();
   const pools: EncodedPool[] = [];
-  for (const [poolId, pool] of poolBuilders) {
+  for (const [poolId, initialPool] of poolBuilders) {
+    const shards: PoolBuilder[] = [initialPool];
     for (const lang of langsByPool.get(poolId)!) {
-      const enc = encodeLangIntoPool(
-        lang,
-        pool,
-        featureGroupsMap.get(lang.name)!,
-        derivedEntries.get(lang.name),
-      );
-      byName.set(lang.name, enc);
+      const fg = featureGroupsMap.get(lang.name)!;
+      const extra = derivedEntries.get(lang.name);
+      let encoded: EncodedLang | undefined;
+      for (const shard of shards) {
+        const snap = shard.snapshot();
+        try {
+          encoded = encodeLangIntoPool(lang, shard, fg, extra);
+          break;
+        } catch (err) {
+          shard.restore(snap);
+          if (!(err instanceof PoolOverflowError)) throw err;
+        }
+      }
+      if (!encoded) {
+        const nextShard = createPoolBuilder(
+          `${poolId}-${shards.length + 1}`,
+          initialPool.featureGroups,
+        );
+        shards.push(nextShard);
+        encoded = encodeLangIntoPool(lang, nextShard, fg, extra);
+      }
+      byName.set(lang.name, encoded);
     }
-    pools.push(toEncodedPool(pool));
+    for (const shard of shards) {
+      pools.push(toEncodedPool(shard));
+    }
   }
 
   const unordered: EncodedLang[] = [];

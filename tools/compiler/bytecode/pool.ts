@@ -14,12 +14,23 @@ export interface EncodedPool {
   readonly patCode: readonly number[];
 }
 
+export class PoolOverflowError extends Error {}
+
+export interface PoolSnapshot {
+  readonly stringsLen: number;
+  readonly masksLen: number;
+  readonly patCodeLen: number;
+  readonly patKeys: readonly string[];
+}
+
 export interface PoolBuilder {
   readonly id: string;
   readonly featureGroups: readonly LangGroup[];
   readonly strings: string[];
   readonly masks: RangeMask[];
   readonly patCode: number[];
+  snapshot(): PoolSnapshot;
+  restore(snap: PoolSnapshot): void;
   strIdx(s: string): number;
   maskIdx(m: RangeMask): number;
   patOff(
@@ -44,7 +55,7 @@ export function createPoolBuilder(
     let idx = strMap.get(s);
     if (idx === undefined) {
       idx = strings.length;
-      if (idx > 254) throw new Error(`pool ${id}: string pool > 254`);
+      if (idx > 254) throw new PoolOverflowError(`pool ${id}: string pool > 254`);
       strings.push(s);
       strMap.set(s, idx);
     }
@@ -55,7 +66,7 @@ export function createPoolBuilder(
     let idx = maskMap.get(m);
     if (idx === undefined) {
       idx = masks.length;
-      if (idx > 254) throw new Error(`pool ${id}: mask pool > 254`);
+      if (idx > 254) throw new PoolOverflowError(`pool ${id}: mask pool > 254`);
       masks.push(m);
       maskMap.set(m, idx);
     }
@@ -83,10 +94,33 @@ export function createPoolBuilder(
         buf: patCode,
       };
       off = compilePat(node, patCtx);
-      if (off > 0xffff) throw new Error(`pool ${id}: patCode offset > 65535`);
+      if (off > 0xffff) throw new PoolOverflowError(`pool ${id}: patCode offset > 65535`);
       patMap.set(key, off);
     }
     return off;
+  };
+
+  const snapshot = (): PoolSnapshot => ({
+    stringsLen: strings.length,
+    masksLen: masks.length,
+    patCodeLen: patCode.length,
+    patKeys: [...patMap.keys()],
+  });
+
+  const restore = (snap: PoolSnapshot): void => {
+    while (strings.length > snap.stringsLen) {
+      strMap.delete(strings.pop()!);
+    }
+    while (masks.length > snap.masksLen) {
+      maskMap.delete(masks.pop()!);
+    }
+    patCode.length = snap.patCodeLen;
+    if (patMap.size > snap.patKeys.length) {
+      const keep = new Set(snap.patKeys);
+      for (const k of patMap.keys()) {
+        if (!keep.has(k)) patMap.delete(k);
+      }
+    }
   };
 
   return {
@@ -95,6 +129,8 @@ export function createPoolBuilder(
     strings,
     masks,
     patCode,
+    snapshot,
+    restore,
     strIdx,
     maskIdx,
     patOff,

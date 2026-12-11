@@ -1,4 +1,6 @@
+import { cs } from "../../../syntax/dsl/charset.ts";
 import type { EscapeFeature, EscapeSpec } from "../../../syntax/dsl/escape.ts";
+import { unionRangeMask } from "../../../syntax/mask.ts";
 import {
   type ModeTarget,
   type SyntaxLang,
@@ -702,11 +704,14 @@ function lowerRule(ctx: LowerCtx, modeName: string, rule: SyntaxRule): RuleDef {
 
     case "pat": {
       const node = lowerPattern(ctx, rule.pattern);
-      const firstMask = inferFirstMask(node);
+      let firstMask = inferFirstMask(node);
       if (firstMask.length === 0) {
         throw new Error(
           `${ctx.langName}.${modeName}: pattern rule has empty inferred FIRST byte set`,
         );
+      }
+      if (firstMask.length > 0 && firstMask.charCodeAt(firstMask.length - 1) >= 0x80) {
+        firstMask = unionRangeMask(firstMask, cs.nonAscii.mask);
       }
       return {
         ...common,

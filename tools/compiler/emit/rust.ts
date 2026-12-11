@@ -19,6 +19,18 @@ import {
   STYLE_UNDERLINE,
 } from "./common.ts";
 
+const RUST_KEYWORDS = new Set([
+  "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "enum", "extern",
+  "false", "fn", "for", "if", "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub",
+  "ref", "return", "self", "Self", "static", "struct", "super", "trait", "true", "type", "unsafe",
+  "use", "where", "while",
+]);
+
+function rustIdent(name: string): string {
+  const snaked = snakeCase(name);
+  return RUST_KEYWORDS.has(snaked) ? `r#${snaked}` : snaked;
+}
+
 function rustCfgAttr(groups: readonly LangGroup[]): string {
   if (groups.length === 1) return `#[cfg(feature = "lang-${groups[0]!}")]`;
   const inner = groups.map((g) => `feature = "lang-${g}"`).join(", ");
@@ -150,7 +162,7 @@ function renderRustGrammars(bundle: EncodedBundle): string {
     const { spec, tables, poolId, featureGroups, baseLang, startMode, embeds, code } = enc;
     const cfg = rustCfgAttr(featureGroups);
     const id = `SPEC_${screamingSnake(spec.name)}`;
-    const fnName = snakeCase(spec.name);
+    const fnName = rustIdent(spec.name);
     if (baseLang) {
       const baseId = `SPEC_${screamingSnake(baseLang)}`;
       lines.push(
@@ -191,7 +203,7 @@ function renderRustGrammars(bundle: EncodedBundle): string {
         lines.push("    tables: &[],");
       }
       lines.push(
-        `    embeds: &[${embeds.map((n) => snakeCase(n)).join(", ")}],`,
+        `    embeds: &[${embeds.map((n) => rustIdent(n)).join(", ")}],`,
         ...rustByteLines(code, "    code: ", ","),
         "};",
       );
@@ -255,7 +267,7 @@ function renderRustRegistry(publicLangs: readonly LangMeta[]): string {
   for (const group of LANG_GROUPS) {
     const list = publicLangs
       .filter((l) => l.group === group)
-      .map((l) => snakeCase(l.name))
+      .map((l) => rustIdent(l.name))
       .sort();
     lines.push(
       `#[cfg(feature = "lang-${group}")]`,
@@ -279,7 +291,7 @@ function renderRustRegistry(publicLangs: readonly LangMeta[]): string {
   for (const group of LANG_GROUPS) {
     const fns = publicLangs
       .filter((l) => l.group === group)
-      .map((l) => snakeCase(l.name))
+      .map((l) => rustIdent(l.name))
       .sort();
     lines.push(`        #[cfg(feature = "lang-${group}")]`, "        {");
     for (const fn of fns) {
