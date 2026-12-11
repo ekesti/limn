@@ -1,0 +1,175 @@
+| # GN build configuration for core library
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| import("//build/config/compiler/compiler.gni")
+  ^^^^^^ func
+        ^ punct
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                               ^ punct
+|
+| declare_args() {
+  ^^^^^^^^^^^^ func
+              ^^ punct
+                 ^ punct
+|   enable_simd = true
+    ^^^^^^^^^^^ var
+                ^ oper
+                  ^^^^ const
+|   max_workers = 4
+    ^^^^^^^^^^^ var
+                ^ oper
+                  ^ num
+| }
+  ^ punct
+|
+| config("core_public_config") {
+  ^^^^^^ func
+        ^ punct
+         ^^^^^^^^^^^^^^^^^^^^ str
+                             ^ punct
+                               ^ punct
+|   include_dirs = [ "include" ]
+    ^^^^^^^^^^^^ var
+                 ^ oper
+                   ^ punct
+                     ^^^^^^^^^ str
+                               ^ punct
+|   defines = [ "CORE_WORKERS=$max_workers" ]
+    ^^^^^^^ var
+            ^ oper
+              ^ punct
+                ^^^^^^^^^^^^^^ str
+                              ^^^^^^^^^^^^ var
+                                          ^ str
+                                            ^ punct
+|   if (enable_simd) {
+    ^^ kwd
+       ^ punct
+        ^^^^^^^^^^^ var
+                   ^ punct
+                     ^ punct
+|     defines += [ "CORE_USE_SIMD=1" ]
+      ^^^^^^^ var
+              ^^ oper
+                 ^ punct
+                   ^^^^^^^^^^^^^^^^^ str
+                                     ^ punct
+|   } else {
+    ^ punct
+      ^^^^ kwd
+           ^ punct
+|     defines += [ "CORE_USE_SIMD=0" ]
+      ^^^^^^^ var
+              ^^ oper
+                 ^ punct
+                   ^^^^^^^^^^^^^^^^^ str
+                                     ^ punct
+|   }
+    ^ punct
+| }
+  ^ punct
+|
+| source_set("lexer") {
+  ^^^^^^^^^^ func
+            ^ punct
+             ^^^^^^^ str
+                    ^ punct
+                      ^ punct
+|   sources = [
+    ^^^^^^^ var
+            ^ oper
+              ^ punct
+|     "src/lexer.cc",
+      ^^^^^^^^^^^^^^ str
+                    ^ punct
+|     "src/lexer.h",
+      ^^^^^^^^^^^^^ str
+                   ^ punct
+|   ]
+    ^ punct
+|   public_configs = [ ":core_public_config" ]
+    ^^^^^^^^^^^^^^ var
+                   ^ oper
+                     ^ punct
+                       ^^^^^^^^^^^^^^^^^^^^^ str
+                                             ^ punct
+| }
+  ^ punct
+|
+| executable("limn_cli") {
+  ^^^^^^^^^^ func
+            ^ punct
+             ^^^^^^^^^^ str
+                       ^ punct
+                         ^ punct
+|   output_name = "limn"
+    ^^^^^^^^^^^ var
+                ^ oper
+                  ^^^^^^ str
+|   sources = [ "src/main.cc" ]
+    ^^^^^^^ var
+            ^ oper
+              ^ punct
+                ^^^^^^^^^^^^^ str
+                              ^ punct
+|   deps = [ ":lexer" ]
+    ^^^^ var
+         ^ oper
+           ^ punct
+             ^^^^^^^^ str
+                      ^ punct
+|   assert(defined(sources) && sources != [], "sources must not be empty")
+    ^^^^^^ func
+          ^ punct
+           ^^^^^^^ func
+                  ^ punct
+                   ^^^^^^^ var
+                          ^ punct
+                            ^^ oper
+                               ^^^^^^^ var
+                                       ^^ oper
+                                          ^^^ punct
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                                                         ^ punct
+|   data = [ "${root_out_dir}/themes/default.json" ]
+    ^^^^ var
+         ^ oper
+           ^ punct
+             ^ str
+              ^^ kwd
+                ^^^^^^^^^^^^ var
+                            ^ kwd
+                             ^^^^^^^^^^^^^^^^^^^^^ str
+                                                   ^ punct
+|   cflags = [ "-DBANNER=\"hello$0x20world\"" ]
+    ^^^^^^ var
+           ^ oper
+             ^ punct
+               ^^^^^^^^^^ str
+                         ^^ esc
+                           ^^^^^ str
+                                ^^^^^ esc
+                                     ^^^^^ str
+                                          ^^ esc
+                                            ^ str
+                                              ^ punct
+| }
+  ^ punct
+|
+| group("all") {
+  ^^^^^ func
+       ^ punct
+        ^^^^^ str
+             ^ punct
+               ^ punct
+|   testonly = false
+    ^^^^^^^^ var
+             ^ oper
+               ^^^^^ const
+|   deps = [ ":limn_cli" ]
+    ^^^^ var
+         ^ oper
+           ^ punct
+             ^^^^^^^^^^^ str
+                         ^ punct
+| }
+  ^ punct

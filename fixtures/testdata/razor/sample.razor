@@ -1,0 +1,53 @@
+@* ASP.NET Core Blazor / Razor component *@
+@page "/orders/{Id:int}"
+@using MyApp.Models
+@inject IOrderService Orders
+@attribute [Authorize]
+
+@{
+    var title = $"Order #{Id}";
+    var isUrgent = order?.Priority > 2;
+}
+
+<section class="order-view" data-title="@title">
+    <h1>@(title.ToUpperInvariant())</h1>
+    <p>Support email: support@@example.com or user@example.com</p>
+
+    <form asp-controller="Orders" asp-action="Update" method="post">
+        <input @bind="note" @ref="noteInput" class="input" placeholder="Order #@order?.Id" />
+        <button type="button" @onclick="SaveAsync" disabled="@isSaving">Save</button>
+    </form>
+
+    @if (items.Count > 0) {
+        <ul>
+            @foreach (var item in items) {
+                <li @key="item.Id" class="@(item.Done ? "done" : "pending")">
+                    @item.Name — @await FormatPriceAsync(item.Price)
+                </li>
+            }
+        </ul>
+    } else {
+        <p>No line items yet.</p>
+    }
+</section>
+
+@section Scripts {
+    <script>
+        console.log("loaded");
+    </script>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+    private string note = "";
+    private bool isSaving = false;
+    private ElementReference noteInput;
+    private List<OrderItem> items = new();
+
+    private async Task SaveAsync()
+    {
+        isSaving = true;
+        await Orders.SaveNoteAsync(Id, note);
+        isSaving = false;
+    }
+}

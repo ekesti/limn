@@ -10,23 +10,23 @@ use std::sync::OnceLock;
 use crate::Registry;
 
 #[cfg(feature = "lang-app")]
-pub use super::grammars::{cangjie, cs, dart, groovy, java, kt, php, scala, solidity, swift, vala, vb};
+pub use super::grammars::{abap, apex, cairo, cangjie, cobol, crystal, cs, dart, groovy, hack, haxe, java, kt, php, qml, r#move, scala, solidity, swift, vala, vb, vyper};
 #[cfg(feature = "lang-data")]
-pub use super::grammars::{antlr, apache, caddy, cmake, codeowners, cue, dotenv, gitattributes, gitignore, graphql, hcl, ini, jq, json, kdl, nginx, prisma, proto, sparql, sql, thrift, toml, yaml};
+pub use super::grammars::{antlr, apache, beancount, bicep, caddy, cmake, codeowners, codeql, csv, cue, cypher, dotenv, git_commit, git_rebase, gitattributes, gitignore, graphql, hcl, ini, jq, json, jsonnet, kdl, kusto, nginx, pkl, po, prisma, proto, puppet, ron, smithy, sparql, sql, ssh_config, surrealql, thrift, toml, tsv, turtle, typespec, wit, yaml};
 #[cfg(feature = "lang-docs")]
-pub use super::grammars::{asciidoc, md, mdx, mermaid, rst, tex, typst};
+pub use super::grammars::{asciidoc, bibtex, gherkin, md, mdx, mermaid, org, rst, tex, typst, wikitext};
 #[cfg(feature = "lang-functional")]
-pub use super::grammars::{clojure, elixir, elm, erlang, fsharp, gleam, haskell, lean, lisp, moonbit, ocaml, prolog, scheme};
+pub use super::grammars::{clojure, coq, elixir, elm, erlang, fsharp, gleam, haskell, lean, lisp, moonbit, ocaml, prolog, purescript, scheme};
 #[cfg(feature = "lang-js")]
-pub use super::grammars::{arkts, js, jsx, ts, tsx};
+pub use super::grammars::{arkts, coffee, js, jsx, ts, tsx};
 #[cfg(feature = "lang-scripting")]
-pub use super::grammars::{gdscript, julia, lua, matlab, nix, perl, py, r, rb, tcl, vim};
+pub use super::grammars::{ahk, applescript, gdscript, julia, lua, luau, matlab, mojo, nix, perl, py, r, raku, rb, tcl, vim, wolfram};
 #[cfg(feature = "lang-shell")]
-pub use super::grammars::{awk, bash, bat, diff, docker, fish, http, just, log, make, meson, nu, plain, powershell, regex};
+pub use super::grammars::{awk, bash, bat, diff, docker, fish, gn, http, hurl, just, log, make, meson, nu, plain, powershell, regex};
 #[cfg(feature = "lang-systems")]
-pub use super::grammars::{ada, asl, asm, c, cpp, dts, fortran, glsl, go, hlsl, jai, llvm, nim, objc, objcpp, odin, pascal, rs, verilog, vhdl, wat, wgsl, zig};
+pub use super::grammars::{ada, asl, asm, c, c3, cpp, d, dts, fortran, gdshader, glsl, go, hlsl, jai, llvm, nim, objc, objcpp, odin, openscad, pascal, rs, shaderlab, v, verilog, vhdl, wat, wgsl, zig};
 #[cfg(feature = "lang-web")]
-pub use super::grammars::{angular, astro, css, handlebars, html, jinja, liquid, nunjucks, sass, scss, svelte, svg, vue, wxml, xml};
+pub use super::grammars::{angular, astro, blade, css, erb, haml, handlebars, html, jinja, liquid, nunjucks, pug, razor, sass, scss, stylus, svelte, svg, templ, twig, vue, wxml, xml};
 
 static ALL_REG: OnceLock<Registry> = OnceLock::new();
 
@@ -36,32 +36,49 @@ static ALL_REG: OnceLock<Registry> = OnceLock::new();
 pub fn all() -> &'static Registry {
     ALL_REG.get_or_init(|| {
         #[allow(unused_mut)]
-        let mut grammars = Vec::with_capacity(124);
+        let mut grammars = Vec::with_capacity(183);
 
         #[cfg(feature = "lang-app")]
         {
+            grammars.push(abap().clone());
+            grammars.push(apex().clone());
+            grammars.push(cairo().clone());
             grammars.push(cangjie().clone());
+            grammars.push(cobol().clone());
+            grammars.push(crystal().clone());
             grammars.push(cs().clone());
             grammars.push(dart().clone());
             grammars.push(groovy().clone());
+            grammars.push(hack().clone());
+            grammars.push(haxe().clone());
             grammars.push(java().clone());
             grammars.push(kt().clone());
             grammars.push(php().clone());
+            grammars.push(qml().clone());
+            grammars.push(r#move().clone());
             grammars.push(scala().clone());
             grammars.push(solidity().clone());
             grammars.push(swift().clone());
             grammars.push(vala().clone());
             grammars.push(vb().clone());
+            grammars.push(vyper().clone());
         }
         #[cfg(feature = "lang-data")]
         {
             grammars.push(antlr().clone());
             grammars.push(apache().clone());
+            grammars.push(beancount().clone());
+            grammars.push(bicep().clone());
             grammars.push(caddy().clone());
             grammars.push(cmake().clone());
             grammars.push(codeowners().clone());
+            grammars.push(codeql().clone());
+            grammars.push(csv().clone());
             grammars.push(cue().clone());
+            grammars.push(cypher().clone());
             grammars.push(dotenv().clone());
+            grammars.push(git_commit().clone());
+            grammars.push(git_rebase().clone());
             grammars.push(gitattributes().clone());
             grammars.push(gitignore().clone());
             grammars.push(graphql().clone());
@@ -69,29 +86,47 @@ pub fn all() -> &'static Registry {
             grammars.push(ini().clone());
             grammars.push(jq().clone());
             grammars.push(json().clone());
+            grammars.push(jsonnet().clone());
             grammars.push(kdl().clone());
+            grammars.push(kusto().clone());
             grammars.push(nginx().clone());
+            grammars.push(pkl().clone());
+            grammars.push(po().clone());
             grammars.push(prisma().clone());
             grammars.push(proto().clone());
+            grammars.push(puppet().clone());
+            grammars.push(ron().clone());
+            grammars.push(smithy().clone());
             grammars.push(sparql().clone());
             grammars.push(sql().clone());
+            grammars.push(ssh_config().clone());
+            grammars.push(surrealql().clone());
             grammars.push(thrift().clone());
             grammars.push(toml().clone());
+            grammars.push(tsv().clone());
+            grammars.push(turtle().clone());
+            grammars.push(typespec().clone());
+            grammars.push(wit().clone());
             grammars.push(yaml().clone());
         }
         #[cfg(feature = "lang-docs")]
         {
             grammars.push(asciidoc().clone());
+            grammars.push(bibtex().clone());
+            grammars.push(gherkin().clone());
             grammars.push(md().clone());
             grammars.push(mdx().clone());
             grammars.push(mermaid().clone());
+            grammars.push(org().clone());
             grammars.push(rst().clone());
             grammars.push(tex().clone());
             grammars.push(typst().clone());
+            grammars.push(wikitext().clone());
         }
         #[cfg(feature = "lang-functional")]
         {
             grammars.push(clojure().clone());
+            grammars.push(coq().clone());
             grammars.push(elixir().clone());
             grammars.push(elm().clone());
             grammars.push(erlang().clone());
@@ -103,11 +138,13 @@ pub fn all() -> &'static Registry {
             grammars.push(moonbit().clone());
             grammars.push(ocaml().clone());
             grammars.push(prolog().clone());
+            grammars.push(purescript().clone());
             grammars.push(scheme().clone());
         }
         #[cfg(feature = "lang-js")]
         {
             grammars.push(arkts().clone());
+            grammars.push(coffee().clone());
             grammars.push(js().clone());
             grammars.push(jsx().clone());
             grammars.push(ts().clone());
@@ -115,17 +152,23 @@ pub fn all() -> &'static Registry {
         }
         #[cfg(feature = "lang-scripting")]
         {
+            grammars.push(ahk().clone());
+            grammars.push(applescript().clone());
             grammars.push(gdscript().clone());
             grammars.push(julia().clone());
             grammars.push(lua().clone());
+            grammars.push(luau().clone());
             grammars.push(matlab().clone());
+            grammars.push(mojo().clone());
             grammars.push(nix().clone());
             grammars.push(perl().clone());
             grammars.push(py().clone());
             grammars.push(r().clone());
+            grammars.push(raku().clone());
             grammars.push(rb().clone());
             grammars.push(tcl().clone());
             grammars.push(vim().clone());
+            grammars.push(wolfram().clone());
         }
         #[cfg(feature = "lang-shell")]
         {
@@ -135,7 +178,9 @@ pub fn all() -> &'static Registry {
             grammars.push(diff().clone());
             grammars.push(docker().clone());
             grammars.push(fish().clone());
+            grammars.push(gn().clone());
             grammars.push(http().clone());
+            grammars.push(hurl().clone());
             grammars.push(just().clone());
             grammars.push(log().clone());
             grammars.push(make().clone());
@@ -151,9 +196,12 @@ pub fn all() -> &'static Registry {
             grammars.push(asl().clone());
             grammars.push(asm().clone());
             grammars.push(c().clone());
+            grammars.push(c3().clone());
             grammars.push(cpp().clone());
+            grammars.push(d().clone());
             grammars.push(dts().clone());
             grammars.push(fortran().clone());
+            grammars.push(gdshader().clone());
             grammars.push(glsl().clone());
             grammars.push(go().clone());
             grammars.push(hlsl().clone());
@@ -163,8 +211,11 @@ pub fn all() -> &'static Registry {
             grammars.push(objc().clone());
             grammars.push(objcpp().clone());
             grammars.push(odin().clone());
+            grammars.push(openscad().clone());
             grammars.push(pascal().clone());
             grammars.push(rs().clone());
+            grammars.push(shaderlab().clone());
+            grammars.push(v().clone());
             grammars.push(verilog().clone());
             grammars.push(vhdl().clone());
             grammars.push(wat().clone());
@@ -175,16 +226,24 @@ pub fn all() -> &'static Registry {
         {
             grammars.push(angular().clone());
             grammars.push(astro().clone());
+            grammars.push(blade().clone());
             grammars.push(css().clone());
+            grammars.push(erb().clone());
+            grammars.push(haml().clone());
             grammars.push(handlebars().clone());
             grammars.push(html().clone());
             grammars.push(jinja().clone());
             grammars.push(liquid().clone());
             grammars.push(nunjucks().clone());
+            grammars.push(pug().clone());
+            grammars.push(razor().clone());
             grammars.push(sass().clone());
             grammars.push(scss().clone());
+            grammars.push(stylus().clone());
             grammars.push(svelte().clone());
             grammars.push(svg().clone());
+            grammars.push(templ().clone());
+            grammars.push(twig().clone());
             grammars.push(vue().clone());
             grammars.push(wxml().clone());
             grammars.push(xml().clone());

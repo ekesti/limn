@@ -1,0 +1,235 @@
+| /// Service configuration module
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| amends "base/Service.pkl"
+  ^^^^^^ kwd
+         ^^^^^^^^^^^^^^^^^^ str
+|
+| /* Outer /* nested */ block comment */
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| import "common/Defaults.pkl"
+  ^^^^^^ kwd
+         ^^^^^^^^^^^^^^^^^^^^^ str
+| import* "routes/*.pkl"
+  ^^^^^^^ kwd
+          ^^^^^^^^^^^^^^ str
+|
+| typealias Port = Int(isBetween(1, 65535))
+  ^^^^^^^^^ kwd
+            ^^^^ type
+                 ^ oper
+                   ^^^ type
+                      ^ punct
+                       ^^^^^^^^^ func
+                                ^ punct
+                                 ^ num
+                                  ^ punct
+                                    ^^^^^ num
+                                         ^^ punct
+|
+| const defaultTimeout: Duration = 30.s
+  ^^^^^ kwd
+        ^^^^^^^^^^^^^^ var
+                      ^ punct
+                        ^^^^^^^^ type
+                                 ^ oper
+                                   ^^ num
+                                     ^ punct
+                                      ^ prop
+|
+| @Deprecated { since = "2.0" }
+  ^^^^^^^^^^^ kwd
+              ^ punct
+                ^^^^^ var
+                      ^ oper
+                        ^^^^^ str
+                              ^ punct
+| open class Endpoint {
+  ^^^^ kwd
+       ^^^^^ kwd
+             ^^^^^^^^ type
+                      ^ punct
+|   host: String = "localhost"
+    ^^^^ var
+        ^ punct
+          ^^^^^^ type
+                 ^ oper
+                   ^^^^^^^^^^^ str
+|   port: Port = 8080
+    ^^^^ var
+        ^ punct
+          ^^^^ var
+               ^ oper
+                 ^^^^ num
+|   tls: Boolean = true
+    ^^^ var
+       ^ punct
+         ^^^^^^^ type
+                 ^ oper
+                   ^^^^ const
+|   tags: Listing<String> = new {
+    ^^^^ var
+        ^ punct
+          ^^^^^^^ type
+                 ^ oper
+                  ^^^^^^ type
+                        ^ oper
+                          ^ oper
+                            ^^^ kwd
+                                ^ punct
+|     "primary"
+      ^^^^^^^^^ str
+|     "v2"
+      ^^^^ str
+|   }
+    ^ punct
+| }
+  ^ punct
+|
+| hidden local secret: String? = read?("env:API_SECRET")
+  ^^^^^^ kwd
+         ^^^^^ kwd
+               ^^^^^^ var
+                     ^ punct
+                       ^^^^^^ type
+                             ^ oper
+                               ^ oper
+                                 ^^^^^ kwd
+                                      ^ punct
+                                       ^^^^^^^^^^^^^^^^ str
+                                                       ^ punct
+| local rawRegex: Regex = Regex(#"\d+\.\d+ \#(defaultTimeout)"#)
+  ^^^^^ kwd
+        ^^^^^^^^ var
+                ^ punct
+                  ^^^^^ type
+                        ^ oper
+                          ^^^^^ type
+                               ^ punct
+                                ^^^^^^^^^^^ str
+                                           ^^^ kwd
+                                              ^^^^^^^^^^^^^^ var
+                                                            ^ kwd
+                                                             ^^ str
+                                                               ^ punct
+| local multiHash: String = ##"contains "# safely"##
+  ^^^^^ kwd
+        ^^^^^^^^^ var
+                 ^ punct
+                   ^^^^^^ type
+                          ^ oper
+                            ^^^^^^^^^^^^^^^^^^^^^^^^ str
+|
+| function formatUrl(ep: Endpoint): String =
+  ^^^^^^^^ kwd
+           ^^^^^^^^^ func
+                    ^ punct
+                     ^^ var
+                       ^ punct
+                         ^^^^^^^^ type
+                                 ^^ punct
+                                    ^^^^^^ type
+                                           ^ oper
+|   let (scheme = if (ep.tls) "https" else "http")
+    ^^^ kwd
+        ^ punct
+         ^^^^^^ var
+                ^ oper
+                  ^^ kwd
+                     ^ punct
+                      ^^ var
+                        ^ punct
+                         ^^^ prop
+                            ^ punct
+                              ^^^^^^^ str
+                                      ^^^^ kwd
+                                           ^^^^^^ str
+                                                 ^ punct
+|     "\(scheme)://\(ep.host):\(ep.port)"
+      ^ str
+       ^^ kwd
+         ^^^^^^ var
+               ^ kwd
+                ^^^ str
+                   ^^ kwd
+                     ^^ var
+                       ^ punct
+                        ^^^^ prop
+                            ^ kwd
+                             ^ str
+                              ^^ kwd
+                                ^^ var
+                                  ^ punct
+                                   ^^^^ prop
+                                       ^ kwd
+                                        ^ str
+|
+| service = new Endpoint {
+  ^^^^^^^ var
+          ^ oper
+            ^^^ kwd
+                ^^^^^^^^ type
+                         ^ punct
+|   host = "api.example.com"
+    ^^^^ var
+         ^ oper
+           ^^^^^^^^^^^^^^^^^ str
+|   port = 8443
+    ^^^^ var
+         ^ oper
+           ^^^^ num
+| }
+  ^ punct
+|
+| banner = """
+  ^^^^^^ var
+         ^ oper
+           ^^^~ str
+|   Welcome to \(service.host)
+  ^^^^^^^^^^^^^ str
+               ^^ kwd
+                 ^^^^^^^ var
+                        ^ punct
+                         ^^^^ prop
+                             ^ kwd
+                              ~ str
+|   Timeout: \(defaultTimeout)
+  ^^^^^^^^^^^ str
+             ^^ kwd
+               ^^^^^^^^^^^^^^ var
+                             ^ kwd
+                              ~ str
+|   """
+  ^^^^^ str
+|
+| metadata: Mapping<String, Any> = new {
+  ^^^^^^^^ var
+          ^ punct
+            ^^^^^^^ type
+                   ^ oper
+                    ^^^^^^ type
+                          ^ punct
+                            ^^^ type
+                               ^ oper
+                                 ^ oper
+                                   ^^^ kwd
+                                       ^ punct
+|   ["empty"] = null
+    ^ punct
+     ^^^^^^^ str
+            ^ punct
+              ^ oper
+                ^^^^ const
+|   ["enabled"] = true
+    ^ punct
+     ^^^^^^^^^ str
+              ^ punct
+                ^ oper
+                  ^^^^ const
+|   ["retries"] = 3
+    ^ punct
+     ^^^^^^^^^ str
+              ^ punct
+                ^ oper
+                  ^ num
+| }
+  ^ punct

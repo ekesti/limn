@@ -2,7 +2,7 @@ import { stylesheetLang } from "../dsl/index.ts";
 
 export default stylesheetLang({
   name: "css",
-  aliases: ["wxss"],
+  aliases: ["wxss", "qss"],
   group: "web",
-  extensions: ["css", "wxss"],
+  extensions: ["css", "wxss", "qss"],
 });

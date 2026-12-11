@@ -1,0 +1,154 @@
+| # Authenticate and create a widget
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| POST https://api.example.com/v1/widgets
+  ^^^^ kwd
+       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+| Authorization: Bearer {{api_token}}
+  ^^^^^^^^^^^^^ prop
+               ^ punct
+                 ^^^^^^^ str
+                        ^^ kwd
+                          ^^^^^^^^^ var
+                                   ^^ kwd
+| Content-Type: application/json
+  ^^^^^^^^^^^^ prop
+              ^ punct
+                ^^^^^^^^^^^^^^^^ str
+| [Query]
+  ^ punct
+   ^^^^^ section
+        ^ punct
+| dry_run: false
+  ^^^^^^^ prop
+         ^ punct
+           ^^^^^ const
+| limit: 10
+  ^^^^^ prop
+       ^ punct
+         ^^ num
+| [Options]
+  ^ punct
+   ^^^^^^^ section
+          ^ punct
+| retry: 3
+  ^^^^^ prop
+       ^ punct
+         ^ num
+| delay: 500ms
+  ^^^^^ prop
+       ^ punct
+         ^^^^^ num
+| ```json
+  ^^^ kwd
+     ^^^^ type
+| {
+  ^ punct
+|   "name": "sprocket",
+    ^^^^^^ prop
+          ^ punct
+            ^^^^^^^^^^ str
+                      ^ punct
+|   "count": 42,
+    ^^^^^^^ prop
+           ^ punct
+             ^^ num
+               ^ punct
+|   "active": true
+    ^^^^^^^^ prop
+            ^ punct
+              ^^^^ const
+| }
+  ^ punct
+| ```
+  ^^^ kwd
+|
+| HTTP/2 201
+  ^^^^^^ kwd
+         ^^^ num
+| Content-Type: application/json
+  ^^^^^^^^^^^^ prop
+              ^ punct
+                ^^^^^^^^^^^^^^^^ str
+| [Captures]
+  ^ punct
+   ^^^^^^^^ section
+           ^ punct
+| widget_id: jsonpath "$.id"
+  ^^^^^^^^^ prop
+           ^ punct
+             ^^^^^^^^ kwd
+                      ^^^^^^ str
+| etag: header "ETag"
+  ^^^^ prop
+      ^ punct
+        ^^^^^^ kwd
+               ^^^^^^ str
+| [Asserts]
+  ^ punct
+   ^^^^^^^ section
+          ^ punct
+| status == 201
+  ^^^^^^ kwd
+         ^^ oper
+            ^^^ num
+| header "Content-Type" contains "application/json"
+  ^^^^^^ kwd
+         ^^^^^^^^^^^^^^ str
+                        ^^^^^^^^ kwd
+                                 ^^^^^^^^^^^^^^^^^^ str
+| jsonpath "$.name" == "sprocket"
+  ^^^^^^^^ kwd
+           ^^^^^^^^ str
+                    ^^ oper
+                       ^^^^^^^^^^ str
+| jsonpath "$.count" >= 1
+  ^^^^^^^^ kwd
+           ^^^^^^^^^ str
+                     ^^ oper
+                        ^ num
+| jsonpath "$.active" isBoolean
+  ^^^^^^^^ kwd
+           ^^^^^^^^^^ str
+                      ^^^^^^^^^ kwd
+| jsonpath "$.tags" isList
+  ^^^^^^^^ kwd
+           ^^^^^^^^ str
+                    ^^^^^^ kwd
+| duration < 500
+  ^^^^^^^^ kwd
+           ^ oper
+             ^^^ num
+| not jsonpath "$.error" exists
+  ^^^ kwd
+      ^^^^^^^^ kwd
+               ^^^^^^^^^ str
+                         ^^^^^^ kwd
+|
+| GET https://api.example.com/v1/widgets/{{widget_id}}
+  ^^^ kwd
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                         ^^ kwd
+                                           ^^^^^^^^^ var
+                                                    ^^ kwd
+| If-None-Match: {{etag}}
+  ^^^^^^^^^^^^^ prop
+               ^ punct
+                 ^^ kwd
+                   ^^^^ var
+                       ^^ kwd
+|
+| HTTP/1.1 200
+  ^^^^^^^^ kwd
+           ^^^ num
+| [Asserts]
+  ^ punct
+   ^^^^^^^ section
+          ^ punct
+| body isString
+  ^^^^ kwd
+       ^^^^^^^^ kwd
+| sha256 bytes != ""
+  ^^^^^^ kwd
+         ^^^^^ kwd
+               ^^ oper
+                  ^^ str

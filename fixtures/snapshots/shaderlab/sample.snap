@@ -1,0 +1,337 @@
+| // Unity ShaderLab sample with embedded HLSL and GLSL passes
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| Shader "Custom/LitRim" {
+  ^^^^^^ kwd
+         ^^^^^^^^^^^^^^^ str
+                         ^ punct
+|     Properties {
+      ^^^^^^^^^^ kwd
+                 ^ punct
+|         [Header(Base Surface)]
+          ^ punct
+           ^^^^^^ var
+                 ^ punct
+                  ^^^^ var
+                       ^^^^^^^ var
+                              ^^ punct
+|         [MainTexture] _MainTex ("Albedo", 2D) = "white" {}
+          ^ punct
+           ^^^^^^^^^^^ var
+                      ^ punct
+                        ^^^^^^^^ var
+                                 ^ punct
+                                  ^^^^^^^^ str
+                                          ^ punct
+                                            ^^ type
+                                              ^ punct
+                                                ^ oper
+                                                  ^^^^^^^ str
+                                                          ^^ punct
+|         [MainColor] _Color ("Tint", Color) = (1, 1, 1, 1)
+          ^ punct
+           ^^^^^^^^^ var
+                    ^ punct
+                      ^^^^^^ var
+                             ^ punct
+                              ^^^^^^ str
+                                    ^ punct
+                                      ^^^^^ type
+                                           ^ punct
+                                             ^ oper
+                                               ^ punct
+                                                ^ num
+                                                 ^ punct
+                                                   ^ num
+                                                    ^ punct
+                                                      ^ num
+                                                       ^ punct
+                                                         ^ num
+                                                          ^ punct
+|         _Roughness ("Roughness", Range(0.0, 1.0)) = 0.5
+          ^^^^^^^^^^ var
+                     ^ punct
+                      ^^^^^^^^^^^ str
+                                 ^ punct
+                                   ^^^^^ type
+                                        ^ punct
+                                         ^^^ num
+                                            ^ punct
+                                              ^^^ num
+                                                 ^^ punct
+                                                    ^ oper
+                                                      ^^^ num
+|         [NoScaleOffset] _EnvMap ("Environment", Cube) = "" {}
+          ^ punct
+           ^^^^^^^^^^^^^ var
+                        ^ punct
+                          ^^^^^^^ var
+                                  ^ punct
+                                   ^^^^^^^^^^^^^ str
+                                                ^ punct
+                                                  ^^^^ type
+                                                      ^ punct
+                                                        ^ oper
+                                                          ^^ str
+                                                             ^^ punct
+|         [Toggle(_USE_RIM)] _UseRim ("Enable Rim", Float) = 1
+          ^ punct
+           ^^^^^^ var
+                 ^ punct
+                  ^^^^^^^^ var
+                          ^^ punct
+                             ^^^^^^^ var
+                                     ^ punct
+                                      ^^^^^^^^^^^^ str
+                                                  ^ punct
+                                                    ^^^^^ type
+                                                         ^ punct
+                                                           ^ oper
+                                                             ^ num
+|         [HideInInspector] _LayerIndex ("Layer", Int) = 0
+          ^ punct
+           ^^^^^^^^^^^^^^^ var
+                          ^ punct
+                            ^^^^^^^^^^^ var
+                                        ^ punct
+                                         ^^^^^^^ str
+                                                ^ punct
+                                                  ^^^ type
+                                                     ^ punct
+                                                       ^ oper
+                                                         ^ num
+|         _Slices ("Atlas", 2DArray) = "" {}
+          ^^^^^^^ var
+                  ^ punct
+                   ^^^^^^^ str
+                          ^ punct
+                            ^^^^^^^ type
+                                   ^ punct
+                                     ^ oper
+                                       ^^ str
+                                          ^^ punct
+|     }
+      ^ punct
+|
+|     SubShader {
+      ^^^^^^^^^ kwd
+                ^ punct
+|         Tags { "RenderType" = "Opaque" "Queue" = "Geometry" }
+          ^^^^ kwd
+               ^ punct
+                 ^^^^^^^^^^^^ str
+                              ^ oper
+                                ^^^^^^^^ str
+                                         ^^^^^^^ str
+                                                 ^ oper
+                                                   ^^^^^^^^^^ str
+                                                              ^ punct
+|         LOD 200
+          ^^^ kwd
+              ^^^ num
+|
+|         /* Main forward pass */
+          ^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|         Pass {
+          ^^^^ kwd
+               ^ punct
+|             Name "ForwardLit"
+              ^^^^ kwd
+                   ^^^^^^^^^^^^ str
+|             Cull Back
+              ^^^^ kwd
+                   ^^^^ const
+|             ZWrite On
+              ^^^^^^ kwd
+                     ^^ const
+|             ZTest LEqual
+              ^^^^^ kwd
+                    ^^^^^^ var
+|             Blend SrcAlpha OneMinusSrcAlpha
+              ^^^^^ kwd
+                    ^^^^^^^^ var
+                             ^^^^^^^^^^^^^^^^ var
+|
+|             Stencil {
+              ^^^^^^^ kwd
+                      ^ punct
+|                 Ref 1
+                  ^^^ kwd
+                      ^ num
+|                 Comp Always
+                  ^^^^ kwd
+                       ^^^^^^ var
+|                 Pass Replace
+                  ^^^^ kwd
+                       ^^^^^^^ var
+|             }
+              ^ punct
+|
+|             HLSLPROGRAM
+              ^^^^^^^^^^^ kwd
+|             #pragma vertex vert
+              ^^^^^^^ kwd
+                      ^^^^^^ var
+                             ^^^^ var
+|             #pragma fragment frag
+              ^^^^^^^ kwd
+                      ^^^^^^^^ var
+                               ^^^^ var
+|             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+              ^^^^^^^^ kwd
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+|
+|             struct Attributes {
+              ^^^^^^ kwd
+                     ^^^^^^^^^^ type
+                                ^ punct
+|                 float4 positionOS : POSITION;
+                  ^^^^^^ type
+                         ^^^^^^^^^^ var
+                                    ^ punct
+                                      ^^^^^^^^ const
+                                              ^ punct
+|                 float2 uv : TEXCOORD0;
+                  ^^^^^^ type
+                         ^^ var
+                            ^ punct
+                              ^^^^^^^^^ const
+                                       ^ punct
+|             };
+              ^^ punct
+|
+|             struct Varyings {
+              ^^^^^^ kwd
+                     ^^^^^^^^ type
+                              ^ punct
+|                 float4 positionHCS : SV_Position;
+                  ^^^^^^ type
+                         ^^^^^^^^^^^ var
+                                     ^ punct
+                                       ^^^^^^^^^^^ const
+                                                  ^ punct
+|                 float2 uv : TEXCOORD0;
+                  ^^^^^^ type
+                         ^^ var
+                            ^ punct
+                              ^^^^^^^^^ const
+                                       ^ punct
+|             };
+              ^^ punct
+|
+|             half4 _Color;
+              ^^^^^ type
+                    ^^^^^^ var
+                          ^ punct
+|
+|             Varyings vert(Attributes IN) {
+              ^^^^^^^^ var
+                       ^^^^ func
+                           ^ punct
+                            ^^^^^^^^^^ var
+                                       ^^ var
+                                         ^ punct
+                                           ^ punct
+|                 Varyings OUT;
+                  ^^^^^^^^ var
+                           ^^^ var
+                              ^ punct
+|                 OUT.positionHCS = TransformObjectToHClip(IN.positionOS.xyz);
+                  ^^^ var
+                     ^ punct
+                      ^^^^^^^^^^^ prop
+                                  ^ oper
+                                    ^^^^^^^^^^^^^^^^^^^^^^ func
+                                                          ^ punct
+                                                           ^^ var
+                                                             ^ punct
+                                                              ^^^^^^^^^^ prop
+                                                                        ^ punct
+                                                                         ^^^ prop
+                                                                            ^^ punct
+|                 OUT.uv = IN.uv;
+                  ^^^ var
+                     ^ punct
+                      ^^ prop
+                         ^ oper
+                           ^^ var
+                             ^ punct
+                              ^^ prop
+                                ^ punct
+|                 return OUT;
+                  ^^^^^^ kwd
+                         ^^^ var
+                            ^ punct
+|             }
+              ^ punct
+|
+|             half4 frag(Varyings IN) : SV_Target {
+              ^^^^^ type
+                    ^^^^ func
+                        ^ punct
+                         ^^^^^^^^ var
+                                  ^^ var
+                                    ^ punct
+                                      ^ punct
+                                        ^^^^^^^^^ const
+                                                  ^ punct
+|                 return _Color;
+                  ^^^^^^ kwd
+                         ^^^^^^ var
+                               ^ punct
+|             }
+              ^ punct
+|             ENDHLSL
+              ^^^^^^^ kwd
+|         }
+          ^ punct
+|
+|         Pass {
+          ^^^^ kwd
+               ^ punct
+|             Name "GLSLFallback"
+              ^^^^ kwd
+                   ^^^^^^^^^^^^^^ str
+|
+|             GLSLPROGRAM
+              ^^^^^^^^^^^ kwd
+|             #version 300 es
+              ^^^^^^^^ kwd
+                       ^^^ num
+                           ^^ var
+|             uniform vec4 _Color;
+              ^^^^^^^ kwd
+                      ^^^^ type
+                           ^^^^^^ var
+                                 ^ punct
+|             out vec4 fragColor;
+              ^^^ kwd
+                  ^^^^ type
+                       ^^^^^^^^^ var
+                                ^ punct
+|             void main() {
+              ^^^^ type
+                   ^^^^ func
+                       ^^ punct
+                          ^ punct
+|                 fragColor = _Color;
+                  ^^^^^^^^^ var
+                            ^ oper
+                              ^^^^^^ var
+                                    ^ punct
+|             }
+              ^ punct
+|             ENDGLSL
+              ^^^^^^^ kwd
+|         }
+          ^ punct
+|     }
+      ^ punct
+|
+|     Fallback "Diffuse"
+      ^^^^^^^^ kwd
+               ^^^^^^^^^ str
+|     CustomEditor "CustomLitShaderGUI"
+      ^^^^^^^^^^^^ kwd
+                   ^^^^^^^^^^^^^^^^^^^^ str
+| }
+  ^ punct

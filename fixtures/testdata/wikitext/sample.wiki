@@ -1,0 +1,38 @@
+<!-- MediaWiki article sample -->
+__TOC__
+
+== Overview ==
+'''Limn''' is a ''fast'' syntax highlighter with '''''multi-runtime''''' support.<ref name="intro">See {{Cite web | title = Limn Docs | url = https://example.org/limn | access-date = 2026-12-12}}.</ref>
+
+Visit [[Syntax highlighting|our guide]] or [https://www.mediawiki.org MediaWiki].
+Raw markup stays literal inside <nowiki>'''not bold''' and {{not a template}}</nowiki>.
+
+=== Template Parameters ===
+{{Infobox software
+ | name = {{{title|Limn}}}
+ | license = MIT
+ | status = {{#if: {{{beta|}}} | Beta | Stable }}
+}}
+
+<syntaxhighlight lang="rust">
+fn main() {
+    println!("Hello, Wiki!");
+}
+</syntaxhighlight>
+
+* First bullet item
+** Nested bullet item
+# Numbered item
+
+{| class="wikitable"
+|+ Supported Formats
+|-
+! Format !! Extension
+|-
+| Wikitext || .wiki
+|-
+| Org-mode || .org
+|}
+
+== References ==
+<references />

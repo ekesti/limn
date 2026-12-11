@@ -1,0 +1,111 @@
+| (* Wolfram (* nested *) comment *)
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| BeginPackage["Demo`"];
+  ^^^^^^^^^^^^ kwd
+              ^ punct
+               ^^^^^^^ str
+                      ^^ punct
+|
+| square[x_Integer] := Module[{y = x^2}, y + 1];
+  ^^^^^^ func
+        ^ punct
+         ^ var
+          ^ oper
+           ^^^^^^^ var
+                  ^ punct
+                    ^^ oper
+                       ^^^^^^ kwd
+                             ^^ punct
+                               ^ var
+                                 ^ oper
+                                   ^ var
+                                    ^ oper
+                                     ^ num
+                                      ^^ punct
+                                         ^ var
+                                           ^ oper
+                                             ^ num
+                                              ^^ punct
+| sumAll[xs__] := Plus @@ {xs};
+  ^^^^^^ func
+        ^ punct
+         ^^ var
+           ^^ oper
+             ^ punct
+               ^^ oper
+                  ^^^^ var
+                       ^^ oper
+                          ^ punct
+                           ^^ var
+                             ^^ punct
+|
+| vals = Table[square[k], {k, 1, 5}];
+  ^^^^ var
+       ^ oper
+         ^^^^^ kwd
+              ^ punct
+               ^^^^^^ func
+                     ^ punct
+                      ^ var
+                       ^^ punct
+                          ^ punct
+                           ^ var
+                            ^ punct
+                              ^ num
+                               ^ punct
+                                 ^ num
+                                  ^^^ punct
+| scaled = (#1 * 2 &) /@ vals;
+  ^^^^^^ var
+         ^ oper
+           ^ punct
+            ^^ var
+               ^ oper
+                 ^ num
+                   ^ oper
+                    ^ punct
+                      ^^ oper
+                         ^^^^ var
+                             ^ punct
+| rule = x_ /; x > 10 :> x - 1;
+  ^^^^ var
+       ^ oper
+         ^ var
+          ^ oper
+            ^^ oper
+               ^ var
+                 ^ oper
+                   ^^ num
+                      ^^ oper
+                         ^ var
+                           ^ oper
+                             ^ num
+                              ^ punct
+| result = scaled /. rule;
+  ^^^^^^ var
+         ^ oper
+           ^^^^^^ var
+                  ^^ oper
+                     ^^^^ var
+                         ^ punct
+| ok = True && (Pi > 3);
+  ^^ var
+     ^ oper
+       ^^^^ const
+            ^^ oper
+               ^ punct
+                ^^ const
+                   ^ oper
+                     ^ num
+                      ^^ punct
+| label = "done\n";
+  ^^^^^ var
+        ^ oper
+          ^^^^^ str
+               ^^ esc
+                 ^ str
+                  ^ punct
+|
+| EndPackage[];
+  ^^^^^^^^^^ kwd
+            ^^^ punct

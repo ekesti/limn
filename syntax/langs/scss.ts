@@ -11,7 +11,7 @@ import {
 
 export default stylesheetLang({
   name: "scss",
-  aliases: ["less"],
+  aliases: ["less", "postcss"],
   group: "web",
   extensions: ["scss", "less"],
   rootHexColors: true,

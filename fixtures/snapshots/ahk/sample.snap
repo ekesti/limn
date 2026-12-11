@@ -1,0 +1,195 @@
+| ; AutoHotkey v2 & v1 automation sample
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| #Requires AutoHotkey v2.0
+  ^^^^^^^^^ kwd
+            ^^^^^^^^^^ var
+                       ^^ var
+                         ^^ num
+| #SingleInstance Force
+  ^^^^^^^^^^^^^^^ kwd
+                  ^^^^^ var
+| #Warn All, StdOut
+  ^^^^^ kwd
+        ^^^ var
+           ^ punct
+             ^^^^^^ var
+| #Include <Utils>
+  ^^^^^^^^ kwd
+           ^ oper
+            ^^^^^ var
+                 ^ oper
+|
+| /* Window helper class and hotkeys */
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| class WindowTracker extends Object {
+  ^^^^^ kwd
+        ^^^^^^^^^^^^^ type
+                      ^^^^^^^ kwd
+                              ^^^^^^ type
+                                     ^ punct
+|     static count := 0
+      ^^^^^^ kwd
+             ^^^^^ var
+                   ^^ oper
+                      ^ num
+|
+|     __New(title := "Untitled") {
+      ^^^^^ func
+           ^ punct
+            ^^^^^ var
+                  ^^ oper
+                     ^^^^^^^^^^ str
+                               ^ punct
+                                 ^ punct
+|         this.title := title
+          ^^^^ kwd
+              ^ punct
+               ^^^^^ prop
+                     ^^ oper
+                        ^^^^^ var
+|         this.active := true
+          ^^^^ kwd
+              ^ punct
+               ^^^^^^ prop
+                      ^^ oper
+                         ^^^^ const
+|         WindowTracker.count += 1
+          ^^^^^^^^^^^^^ var
+                       ^ punct
+                        ^^^^^ prop
+                              ^^ oper
+                                 ^ num
+|     }
+      ^ punct
+|
+|     Describe() {
+      ^^^^^^^^ func
+              ^^ punct
+                 ^ punct
+|         local info := "Title: `"%this.title%`"`nDir: " . A_ScriptDir
+          ^^^^^ kwd
+                ^^^^ var
+                     ^^ oper
+                        ^^^^^^^^ str
+                                ^^ esc
+                                  ^^^^^^^^^^^^ str
+                                              ^^^^ esc
+                                                  ^^^^^^ str
+                                                         ^ punct
+                                                           ^^^^^^^^^^^ var
+|         return info
+          ^^^^^^ kwd
+                 ^^^^ var
+|     }
+      ^ punct
+| }
+  ^ punct
+|
+| global tracker := WindowTracker('Editor`tSession')
+  ^^^^^^ kwd
+         ^^^^^^^ var
+                 ^^ oper
+                    ^^^^^^^^^^^^^ func
+                                 ^ punct
+                                  ^^^^^^^ str
+                                         ^^ esc
+                                           ^^^^^^^^ str
+                                                   ^ punct
+| legacyPath := %A_WorkingDir% ; inline comment after whitespace
+  ^^^^^^^^^^ var
+             ^^ oper
+                ^^^^^^^^^^^^^^ var
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|
+| ; Hotstrings
+  ^^^^^^^^^^^^ cmnt
+| ::btw::by the way
+  ^^^^^^^ section
+         ^^ var
+            ^^^ var
+                ^^^ var
+| :*:em::dev@example.com
+  ^^^^^^^ section
+         ^^^ var
+             ^^^^^^^ var
+                    ^ punct
+                     ^^^ prop
+|
+| ; Context-sensitive hotkeys
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| #HotIf WinActive("ahk_exe code.exe")
+  ^^^^^^ kwd
+         ^^^^^^^^^ func
+                  ^ punct
+                   ^^^^^^^^^^^^^^^^^^ str
+                                     ^ punct
+| ^!s:: {
+  ^^^^^ section
+        ^ punct
+|     try {
+      ^^^ kwd
+          ^ punct
+|         if (tracker.active and A_TickCount > 0) {
+          ^^ kwd
+             ^ punct
+              ^^^^^^^ var
+                     ^ punct
+                      ^^^^^^ prop
+                             ^^^ kwd
+                                 ^^^^^^^^^^^ var
+                                             ^ oper
+                                               ^ num
+                                                ^ punct
+                                                  ^ punct
+|             SendInput("Saved ""now""`r`n")
+              ^^^^^^^^^ func
+                       ^ punct
+                        ^^^^^^^ str
+                               ^^ esc
+                                 ^^^ str
+                                    ^^^^^^ esc
+                                          ^ str
+                                           ^ punct
+|         } else {
+          ^ punct
+            ^^^^ kwd
+                 ^ punct
+|             return unset
+              ^^^^^^ kwd
+                     ^^^^^ const
+|         }
+          ^ punct
+|     } catch as err {
+      ^ punct
+        ^^^^^ kwd
+              ^^ kwd
+                 ^^^ var
+                     ^ punct
+|         MsgBox("Error: " . err.Message)
+          ^^^^^^ func
+                ^ punct
+                 ^^^^^^^^^ str
+                           ^ punct
+                             ^^^ var
+                                ^ punct
+                                 ^^^^^^^ prop
+                                        ^ punct
+|     }
+      ^ punct
+| }
+  ^ punct
+| #HotIf
+  ^^^^^^ kwd
+|
+| +#Space::Run("notepad.exe")
+  ^^^^^^^^^ section
+           ^^^ func
+              ^ punct
+               ^^^^^^^^^^^^^ str
+                            ^ punct
+| CapsLock & j::Send("{Down}")
+  ^^^^^^^^^^^^^^ section
+                ^^^^ func
+                    ^ punct
+                     ^^^^^^^^ str
+                             ^ punct

@@ -1,0 +1,206 @@
+| module demo
+  ^^^^^^ kwd
+         ^^^^ var
+|
+| import os
+  ^^^^^^ kwd
+         ^^ var
+|
+| // Single-line comment
+  ^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| /* Nested /* block */ comment */
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|
+| type UserId = u64
+  ^^^^ kwd
+       ^^^^^^ type
+              ^ oper
+                ^^^ type
+|
+| @[heap]
+  ^^ punct
+    ^^^^ var
+        ^ punct
+| pub struct User {
+  ^^^ kwd
+      ^^^^^^ kwd
+             ^^^^ type
+                  ^ punct
+| pub:
+  ^^^ kwd
+     ^ punct
+| 	id   UserId
+  	^^ var
+  	     ^^^^^^ var
+| 	name string
+  	^^^^ var
+  	     ^^^^^^ type
+| mut:
+  ^^^ kwd
+     ^ punct
+| 	active bool
+  	^^^^^^ var
+  	       ^^^^ type
+| }
+  ^ punct
+|
+| pub enum Role {
+  ^^^ kwd
+      ^^^^ kwd
+           ^^^^ type
+                ^ punct
+| 	guest
+  	^^^^^ var
+| 	admin
+  	^^^^^ var
+| }
+  ^ punct
+|
+| pub interface Named {
+  ^^^ kwd
+      ^^^^^^^^^ kwd
+                ^^^^^ type
+                      ^ punct
+| 	name string
+  	^^^^ var
+  	     ^^^^^^ type
+| }
+  ^ punct
+|
+| const max_users = 100
+  ^^^^^ kwd
+        ^^^^^^^^^ var
+                  ^ oper
+                    ^^^ num
+|
+| pub fn (u &User) greet() !string {
+  ^^^ kwd
+      ^^ kwd
+         ^ punct
+          ^ var
+            ^ oper
+             ^^^^ var
+                 ^ punct
+                   ^^^^^ func
+                        ^^ punct
+                           ^ oper
+                            ^^^^^^ type
+                                   ^ punct
+| 	raw := r'C:\temp\n'
+  	^^^ var
+  	    ^^ oper
+  	       ^^^^^^^^^^^^ str
+| 	cstr := c'hello\n'
+  	^^^^ var
+  	     ^^ oper
+  	        ^^^^^^^ str
+  	               ^^ esc
+  	                 ^ str
+| 	if !u.active {
+  	^^ kwd
+  	   ^ oper
+  	    ^ var
+  	     ^ punct
+  	      ^^^^^^ prop
+  	             ^ punct
+| 		return error('inactive user $u.name')
+  		^^^^^^ kwd
+  		       ^^^^^ func
+  		            ^ punct
+  		             ^^^^^^^^^^^^^^^ str
+  		                            ^^ var
+  		                              ^^^^^^ str
+  		                                    ^ punct
+| 	}
+  	^ punct
+| 	return 'Hello, ${u.name}! (${raw}, ${cstr})'
+  	^^^^^^ kwd
+  	       ^^^^^^^^ str
+  	               ^^ kwd
+  	                 ^ var
+  	                  ^ punct
+  	                   ^^^^ prop
+  	                       ^ kwd
+  	                        ^^^ str
+  	                           ^^ kwd
+  	                             ^^^ var
+  	                                ^ kwd
+  	                                 ^^ str
+  	                                   ^^ kwd
+  	                                     ^^^^ var
+  	                                         ^ kwd
+  	                                          ^^ str
+| }
+  ^ punct
+|
+| fn main() {
+  ^^ kwd
+     ^^^^ func
+         ^^ punct
+            ^ punct
+| 	mut u := User{
+  	^^^ kwd
+  	    ^ var
+  	      ^^ oper
+  	         ^^^^ var
+  	             ^ punct
+| 		id: 1
+  		^^ var
+  		  ^ punct
+  		    ^ num
+| 		name: 'Ada'
+  		^^^^ var
+  		    ^ punct
+  		      ^^^^^ str
+| 		active: true
+  		^^^^^^ var
+  		      ^ punct
+  		        ^^^^ const
+| 	}
+  	^ punct
+| 	defer {
+  	^^^^^ kwd
+  	      ^ punct
+| 		println('done at ${@LINE}')
+  		^^^^^^^ func
+  		       ^ punct
+  		        ^^^^^^^^^ str
+  		                 ^^ kwd
+  		                   ^^^^^ const
+  		                        ^ kwd
+  		                         ^ str
+  		                          ^ punct
+| 	}
+  	^ punct
+| 	match u.active {
+  	^^^^^ kwd
+  	      ^ var
+  	       ^ punct
+  	        ^^^^^^ prop
+  	               ^ punct
+| 		true { println(u.greet() or { 'fallback' }) }
+  		^^^^ const
+  		     ^ punct
+  		       ^^^^^^^ func
+  		              ^ punct
+  		               ^ var
+  		                ^ punct
+  		                 ^^^^^ func
+  		                      ^^ punct
+  		                         ^^ kwd
+  		                            ^ punct
+  		                              ^^^^^^^^^^ str
+  		                                         ^^ punct
+  		                                            ^ punct
+| 		false { println(none) }
+  		^^^^^ const
+  		      ^ punct
+  		        ^^^^^^^ func
+  		               ^ punct
+  		                ^^^^ const
+  		                    ^ punct
+  		                      ^ punct
+| 	}
+  	^ punct
+| }
+  ^ punct

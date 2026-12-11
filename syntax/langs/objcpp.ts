@@ -18,7 +18,7 @@ const OBJC_AT_CONSTS = ["@YES", "@NO", "@true", "@false"];
 
 export default codeLang({
   name: "objcpp",
-  aliases: ["objective-c++", "obj-c++", "mm"],
+  aliases: ["objective-c++", "objective-cpp", "obj-c++", "mm"],
   group: "systems",
   extensions: ["mm"],
   rules: (g, ctx) => [

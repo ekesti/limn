@@ -1,0 +1,214 @@
+| # Minimal ERC-20 style vault in Vyper
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| event Transfer:
+  ^^^^^ kwd
+        ^^^^^^^^ type
+                ^ punct
+|     sender: indexed(address)
+      ^^^^^^ var
+            ^ punct
+              ^^^^^^^ kwd
+                     ^ punct
+                      ^^^^^^^ type
+                             ^ punct
+|     receiver: indexed(address)
+      ^^^^^^^^ var
+              ^ punct
+                ^^^^^^^ kwd
+                       ^ punct
+                        ^^^^^^^ type
+                               ^ punct
+|     amount: uint256
+      ^^^^^^ var
+            ^ punct
+              ^^^^^^^ type
+|
+| struct Deposit:
+  ^^^^^^ kwd
+         ^^^^^^^ type
+                ^ punct
+|     owner: address
+      ^^^^^ var
+           ^ punct
+             ^^^^^^^ type
+|     amount: uint256
+      ^^^^^^ var
+            ^ punct
+              ^^^^^^^ type
+|
+| flag Roles:
+  ^^^^ kwd
+       ^^^^^ type
+            ^ punct
+|     ADMIN
+      ^^^^^ var
+|     MINTER
+      ^^^^^^ var
+|
+| owner: public(immutable(address))
+  ^^^^^ var
+       ^ punct
+         ^^^^^^ kwd
+               ^ punct
+                ^^^^^^^^^ kwd
+                         ^ punct
+                          ^^^^^^^ type
+                                 ^^ punct
+| total_supply: public(uint256)
+  ^^^^^^^^^^^^ var
+              ^ punct
+                ^^^^^^ kwd
+                      ^ punct
+                       ^^^^^^^ type
+                              ^ punct
+| balances: public(HashMap[address, uint256])
+  ^^^^^^^^ var
+          ^ punct
+            ^^^^^^ kwd
+                  ^ punct
+                   ^^^^^^^ type
+                          ^ punct
+                           ^^^^^^^ type
+                                  ^ punct
+                                    ^^^^^^^ type
+                                           ^^ punct
+| name: constant(String[32]) = "LimnVault"
+  ^^^^ var
+      ^ punct
+        ^^^^^^^^ kwd
+                ^ punct
+                 ^^^^^^ type
+                       ^ punct
+                        ^^ num
+                          ^^ punct
+                             ^ oper
+                               ^^^^^^^^^^^ str
+|
+| @deploy
+  ^^^^^^^ kwd
+| def __init__(initial_supply: uint256):
+  ^^^ kwd
+      ^^^^^^^^ func
+              ^ punct
+               ^^^^^^^^^^^^^^ var
+                             ^ punct
+                               ^^^^^^^ type
+                                      ^^ punct
+|     """Initialize vault supply."""
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+|     owner = msg.sender
+      ^^^^^ var
+            ^ oper
+              ^^^ var
+                 ^ punct
+                  ^^^^^^ prop
+|     self.total_supply = initial_supply
+      ^^^^ kwd
+          ^ punct
+           ^^^^^^^^^^^^ prop
+                        ^ oper
+                          ^^^^^^^^^^^^^^ var
+|     self.balances[msg.sender] = initial_supply
+      ^^^^ kwd
+          ^ punct
+           ^^^^^^^^ prop
+                   ^ punct
+                    ^^^ var
+                       ^ punct
+                        ^^^^^^ prop
+                              ^ punct
+                                ^ oper
+                                  ^^^^^^^^^^^^^^ var
+|
+| @external
+  ^^^^^^^^^ kwd
+| @payable
+  ^^^^^^^^ kwd
+| @nonreentrant
+  ^^^^^^^^^^^^^ kwd
+| def deposit() -> bool:
+  ^^^ kwd
+      ^^^^^^^ func
+             ^^ punct
+                ^^ oper
+                   ^^^^ type
+                       ^ punct
+|     assert msg.value >= 1 * wei, "zero deposit"
+      ^^^^^^ kwd
+             ^^^ var
+                ^ punct
+                 ^^^^^ prop
+                       ^^ oper
+                          ^ num
+                            ^ oper
+                              ^^^ const
+                                 ^ punct
+                                   ^^^^^^^^^^^^^^ str
+|     self.balances[msg.sender] += msg.value
+      ^^^^ kwd
+          ^ punct
+           ^^^^^^^^ prop
+                   ^ punct
+                    ^^^ var
+                       ^ punct
+                        ^^^^^^ prop
+                              ^ punct
+                                ^^ oper
+                                   ^^^ var
+                                      ^ punct
+                                       ^^^^^ prop
+|     self.total_supply += msg.value
+      ^^^^ kwd
+          ^ punct
+           ^^^^^^^^^^^^ prop
+                        ^^ oper
+                           ^^^ var
+                              ^ punct
+                               ^^^^^ prop
+|     log Transfer(sender=zero_address, receiver=msg.sender, amount=msg.value)
+      ^^^ kwd
+          ^^^^^^^^ func
+                  ^ punct
+                   ^^^^^^ var
+                         ^ oper
+                          ^^^^^^^^^^^^ const
+                                      ^ punct
+                                        ^^^^^^^^ var
+                                                ^ oper
+                                                 ^^^ var
+                                                    ^ punct
+                                                     ^^^^^^ prop
+                                                           ^ punct
+                                                             ^^^^^^ var
+                                                                   ^ oper
+                                                                    ^^^ var
+                                                                       ^ punct
+                                                                        ^^^^^ prop
+                                                                             ^ punct
+|     return True
+      ^^^^^^ kwd
+             ^^^^ const
+|
+| @external
+  ^^^^^^^^^ kwd
+| @view
+  ^^^^^ kwd
+| def balance_of(account: address) -> uint256:
+  ^^^ kwd
+      ^^^^^^^^^^ func
+                ^ punct
+                 ^^^^^^^ var
+                        ^ punct
+                          ^^^^^^^ type
+                                 ^ punct
+                                   ^^ oper
+                                      ^^^^^^^ type
+                                             ^ punct
+|     return self.balances[account]
+      ^^^^^^ kwd
+             ^^^^ kwd
+                 ^ punct
+                  ^^^^^^^^ prop
+                          ^ punct
+                           ^^^^^^^ var
+                                  ^ punct

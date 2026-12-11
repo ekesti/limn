@@ -1,0 +1,30 @@
+feat(parser)!: support streaming token checkpoints (#412)
+
+Add incremental line-start checkpointing so editors can re-highlight
+from the edited line instead of rescanning the entire buffer.
+Uses `Checkpoint` snapshots stored per newline boundary.
+
+BREAKING CHANGE: `ScanFrom` now requires a valid byte offset.
+
+Fixes: #398
+Refs: #401
+Co-authored-by: Ada Lovelace <ada@example.com>
+Signed-off-by: Grace Hopper <grace@example.com>
+
+# Please enter the commit message for your changes.
+# On branch main
+# Changes to be committed:
+#	new file:   internal/checkpoint.go
+#	modified:   engine.go
+#	deleted:    legacy_scan.go
+# ------------------------ >8 ------------------------
+# Do not modify or remove the line above.
+diff --git a/engine.go b/engine.go
+index 1a2b3c4..9f8e7d6 100644
+--- a/engine.go
++++ b/engine.go
+@@ -10,3 +10,4 @@ func Scan(src string) {
+-	scanAll(src)
++	scanFrom(src, 0)
++	emitCheckpoint()
+ }

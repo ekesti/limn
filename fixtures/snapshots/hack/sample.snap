@@ -1,0 +1,123 @@
+| <?hh
+  ^^^^ section
+| // Hack strict mode example
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| /* Block comment */
+  ^^^^^^^^^^^^^^^^^^^ cmnt
+| type UserId = int;
+  ^^^^ kwd
+       ^^^^^^ type
+              ^ oper
+                ^^^ type
+                   ^ punct
+|
+| final class Greeter {
+  ^^^^^ kwd
+        ^^^^^ kwd
+              ^^^^^^^ type
+                      ^ punct
+|   public function __construct(private string $prefix) {}
+    ^^^^^^ kwd
+           ^^^^^^^^ kwd
+                    ^^^^^^^^^^^ func
+                               ^ punct
+                                ^^^^^^^ kwd
+                                        ^^^^^^ type
+                                               ^^^^^^^ var
+                                                      ^ punct
+                                                        ^^ punct
+|
+|   <<__Memoize>>
+    ^^ punct
+      ^^^^^^^^^ var
+               ^^ punct
+|   public async function greetAsync(string $name): Awaitable<string> {
+    ^^^^^^ kwd
+           ^^^^^ kwd
+                 ^^^^^^^^ kwd
+                          ^^^^^^^^^^ func
+                                    ^ punct
+                                     ^^^^^^ type
+                                            ^^^^^ var
+                                                 ^^ punct
+                                                    ^^^^^^^^^ type
+                                                             ^ oper
+                                                              ^^^^^^ type
+                                                                    ^ oper
+                                                                      ^ punct
+|     $msg = "{$this->prefix}, $name!\n";
+      ^^^^ var
+           ^ oper
+             ^ str
+              ^ kwd
+               ^^^^^ var
+                    ^^ oper
+                      ^^^^^^ prop
+                            ^ kwd
+                             ^^ str
+                               ^^^^^ var
+                                    ^ str
+                                     ^^ esc
+                                       ^ str
+                                        ^ punct
+|     return $msg;
+      ^^^^^^ kwd
+             ^^^^ var
+                 ^ punct
+|   }
+    ^ punct
+| }
+  ^ punct
+|
+| <<__EntryPoint>>
+  ^^ punct
+    ^^^^^^^^^^^^ var
+                ^^ punct
+| async function main_async(): Awaitable<void> {
+  ^^^^^ kwd
+        ^^^^^^^^ kwd
+                 ^^^^^^^^^^ func
+                           ^^^ punct
+                               ^^^^^^^^^ type
+                                        ^ oper
+                                         ^^^^ type
+                                             ^ oper
+                                               ^ punct
+|   $names = vec['Alice', 'Bob'];
+    ^^^^^^ var
+           ^ oper
+             ^^^ type
+                ^ punct
+                 ^^^^^^^ str
+                        ^ punct
+                          ^^^^^ str
+                               ^^ punct
+|   $g = new Greeter('Hello');
+    ^^ var
+       ^ oper
+         ^^^ kwd
+             ^^^^^^^ type
+                    ^ punct
+                     ^^^^^^^ str
+                            ^^ punct
+|   foreach ($names as $n) {
+    ^^^^^^^ kwd
+            ^ punct
+             ^^^^^^ var
+                    ^^ kwd
+                       ^^ var
+                         ^ punct
+                           ^ punct
+|     echo await $g->greetAsync($n);
+      ^^^^ kwd
+           ^^^^^ kwd
+                 ^^ var
+                   ^^ oper
+                     ^^^^^^^^^^ func
+                               ^ punct
+                                ^^ var
+                                  ^^ punct
+|   }
+    ^ punct
+| }
+  ^ punct

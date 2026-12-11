@@ -1,0 +1,255 @@
+| # Puppet manifest for web service
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| /* Configures nginx and application unit */
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| class profile::web (
+  ^^^^^ kwd
+        ^^^^^^^ type
+               ^^ punct
+                 ^^^ type
+                     ^ punct
+|   String[1] $server_name = 'app.example.com',
+    ^^^^^^ type
+          ^ punct
+           ^ num
+            ^ punct
+              ^^^^^^^^^^^^ var
+                           ^ oper
+                             ^^^^^^^^^^^^^^^^^ str
+                                              ^ punct
+|   Integer[1, 65535] $port = 8080,
+    ^^^^^^^ type
+           ^ punct
+            ^ num
+             ^ punct
+               ^^^^^ num
+                    ^ punct
+                      ^^^^^ var
+                            ^ oper
+                              ^^^^ num
+                                  ^ punct
+|   Boolean $enable_tls = true,
+    ^^^^^^^ type
+            ^^^^^^^^^^^ var
+                        ^ oper
+                          ^^^^ const
+                              ^ punct
+|   Optional[String] $cert_path = undef,
+    ^^^^^^^^ type
+            ^ punct
+             ^^^^^^ type
+                   ^ punct
+                     ^^^^^^^^^^ var
+                                ^ oper
+                                  ^^^^^ const
+                                       ^ punct
+|   Array[String] $upstreams = ['127.0.0.1:9000'],
+    ^^^^^ type
+         ^ punct
+          ^^^^^^ type
+                ^ punct
+                  ^^^^^^^^^^ var
+                             ^ oper
+                               ^ punct
+                                ^^^^^^^^^^^^^^^^ str
+                                                ^^ punct
+| ) {
+  ^ punct
+    ^ punct
+|   $config_dir = '/etc/nginx/conf.d'
+    ^^^^^^^^^^^ var
+                ^ oper
+                  ^^^^^^^^^^^^^^^^^^^ str
+|   $full_url = "https://${server_name}:${port}/health"
+    ^^^^^^^^^ var
+              ^ oper
+                ^^^^^^^^^ str
+                         ^^ kwd
+                           ^^^^^^^^^^^ var
+                                      ^ kwd
+                                       ^ str
+                                        ^^ kwd
+                                          ^^^^ var
+                                              ^ kwd
+                                               ^^^^^^^^ str
+|
+|   package { 'nginx':
+    ^^^^^^^ var
+            ^ punct
+              ^^^^^^^ str
+                     ^ punct
+|     ensure => 'installed',
+      ^^^^^^ prop
+             ^^ oper
+                ^^^^^^^^^^^ str
+                           ^ punct
+|   }
+    ^ punct
+|
+|   file { "${config_dir}/app.conf":
+    ^^^^ var
+         ^ punct
+           ^ str
+            ^^ kwd
+              ^^^^^^^^^^ var
+                        ^ kwd
+                         ^^^^^^^^^^ str
+                                   ^ punct
+|     ensure  => 'file',
+      ^^^^^^ prop
+              ^^ oper
+                 ^^^^^^ str
+                       ^ punct
+|     owner   => 'root',
+      ^^^^^ prop
+              ^^ oper
+                 ^^^^^^ str
+                       ^ punct
+|     mode    => '0644',
+      ^^^^ prop
+              ^^ oper
+                 ^^^^^^ str
+                       ^ punct
+|     content => "upstream app { server ${upstreams[0]}; }\n",
+      ^^^^^^^ prop
+              ^^ oper
+                 ^^^^^^^^^^^^^^^^^^^^^^^ str
+                                        ^^ kwd
+                                          ^^^^^^^^^ var
+                                                   ^ punct
+                                                    ^ num
+                                                     ^ punct
+                                                      ^ kwd
+                                                       ^^^ str
+                                                          ^^ esc
+                                                            ^ str
+                                                             ^ punct
+|     require => Package['nginx'],
+      ^^^^^^^ prop
+              ^^ oper
+                 ^^^^^^^ var
+                        ^ punct
+                         ^^^^^^^ str
+                                ^^ punct
+|     notify  => Service['nginx'],
+      ^^^^^^ prop
+              ^^ oper
+                 ^^^^^^^ var
+                        ^ punct
+                         ^^^^^^^ str
+                                ^^ punct
+|   }
+    ^ punct
+|
+|   if $enable_tls and $cert_path != undef {
+    ^^ kwd
+       ^^^^^^^^^^^ var
+                   ^^^ kwd
+                       ^^^^^^^^^^ var
+                                  ^^ oper
+                                     ^^^^^ const
+                                           ^ punct
+|     notice("TLS enabled for $server_name using ${cert_path}")
+      ^^^^^^ func
+            ^ punct
+             ^^^^^^^^^^^^^^^^^ str
+                              ^^^^^^^^^^^^ var
+                                          ^^^^^^^ str
+                                                 ^^ kwd
+                                                   ^^^^^^^^^ var
+                                                            ^ kwd
+                                                             ^ str
+                                                              ^ punct
+|   } elsif !$enable_tls {
+    ^ punct
+      ^^^^^ kwd
+            ^ oper
+             ^^^^^^^^^^^ var
+                         ^ punct
+|     warning('TLS disabled')
+      ^^^^^^^ func
+             ^ punct
+              ^^^^^^^^^^^^^^ str
+                            ^ punct
+|   } else {
+    ^ punct
+      ^^^^ kwd
+           ^ punct
+|     fail('Missing certificate path')
+      ^^^^ func
+          ^ punct
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                     ^ punct
+|   }
+    ^ punct
+|
+|   case $facts['os']['family'] {
+    ^^^^ kwd
+         ^^^^^^ var
+               ^ punct
+                ^^^^ str
+                    ^^ punct
+                      ^^^^^^^^ str
+                              ^ punct
+                                ^ punct
+|     'Debian', 'RedHat': {
+      ^^^^^^^^ str
+              ^ punct
+                ^^^^^^^^ str
+                        ^ punct
+                          ^ punct
+|       service { 'nginx':
+        ^^^^^^^ var
+                ^ punct
+                  ^^^^^^^ str
+                         ^ punct
+|         ensure => 'running',
+          ^^^^^^ prop
+                 ^^ oper
+                    ^^^^^^^^^ str
+                             ^ punct
+|         enable => true,
+          ^^^^^^ prop
+                 ^^ oper
+                    ^^^^ const
+                        ^ punct
+|       }
+        ^ punct
+|     }
+      ^ punct
+|     default: {
+      ^^^^^^^ kwd
+             ^ punct
+               ^ punct
+|       notify { 'unsupported-os': }
+        ^^^^^^ var
+               ^ punct
+                 ^^^^^^^^^^^^^^^^ str
+                                 ^ punct
+                                   ^ punct
+|     }
+      ^ punct
+|   }
+    ^ punct
+|
+|   Package['nginx'] -> File["${config_dir}/app.conf"] ~> Service['nginx']
+    ^^^^^^^ var
+           ^ punct
+            ^^^^^^^ str
+                   ^ punct
+                     ^^ oper
+                        ^^^^ var
+                            ^ punct
+                             ^ str
+                              ^^ kwd
+                                ^^^^^^^^^^ var
+                                          ^ kwd
+                                           ^^^^^^^^^^ str
+                                                     ^ punct
+                                                       ^^ oper
+                                                          ^^^^^^^ var
+                                                                 ^ punct
+                                                                  ^^^^^^^ str
+                                                                         ^ punct
+| }
+  ^ punct

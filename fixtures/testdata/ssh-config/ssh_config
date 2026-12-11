@@ -1,0 +1,26 @@
+# OpenSSH client configuration
+Include ~/.ssh/config.d/*.conf
+
+Host bastion prod-*.internal
+    HostName 10.20.0.10
+    User deploy
+    Port 2222
+    IdentityFile "~/.ssh/id_ed25519_%r"
+    ForwardAgent yes
+    ServerAliveInterval 60
+    ServerAliveCountMax 3
+    LocalForward 127.0.0.1:5432 db.internal:5432
+    RemoteForward 9000 localhost:3000
+
+Match host *.internal !host bastion.internal user deploy
+    ProxyJump bastion
+    ControlMaster auto
+    ControlPath ~/.ssh/cm-%r@%h:%p
+    StrictHostKeyChecking ask
+    PasswordAuthentication no
+
+Host *
+    AddKeysToAgent yes
+    IdentitiesOnly yes
+    Compression no
+    EscapeChar none

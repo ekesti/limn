@@ -1,0 +1,235 @@
+| module demo::calc;
+  ^^^^^^ kwd
+         ^^^^ type
+             ^^ punct
+               ^^^^ type
+                   ^ punct
+|
+| import std::io;
+  ^^^^^^ kwd
+         ^^^ type
+            ^^ punct
+              ^^ type
+                ^ punct
+|
+| // Line comment
+  ^^^^^^^^^^^^^^^ cmnt
+| /* Nested /* block */ comment */
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| <*
+  ^^~ cmnt
+|   Doc comment describing Vec2.
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|   @param x "horizontal coordinate"
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+| *>
+  ^^ cmnt
+| struct Vec2 {
+  ^^^^^^ kwd
+         ^^^^ type
+              ^ punct
+| 	double x;
+  	^^^^^^ type
+  	       ^ var
+  	        ^ punct
+| 	double y;
+  	^^^^^^ type
+  	       ^ var
+  	        ^ punct
+| }
+  ^ punct
+|
+| fault MathError {
+  ^^^^^ kwd
+        ^^^^^^^^^ type
+                  ^ punct
+| 	DIV_ZERO
+  	^^^^^^^^ var
+| }
+  ^ punct
+|
+| def Scalar = double;
+  ^^^ kwd
+      ^^^^^^ type
+             ^ oper
+               ^^^^^^ type
+                     ^ punct
+|
+| macro @double_val(#x) {
+  ^^^^^ kwd
+        ^^^^^^^^^^^ var
+                   ^ punct
+                     ^ var
+                      ^ punct
+                        ^ punct
+| 	return #x * 2;
+  	^^^^^^ kwd
+  	        ^ var
+  	          ^ oper
+  	            ^ num
+  	             ^ punct
+| }
+  ^ punct
+|
+| fn Scalar! safe_div(Scalar a, Scalar b) @inline {
+  ^^ kwd
+     ^^^^^^ type
+           ^ oper
+             ^^^^^^^^ func
+                     ^ punct
+                      ^^^^^^ var
+                             ^ var
+                              ^ punct
+                                ^^^^^^ var
+                                       ^ var
+                                        ^ punct
+                                          ^^^^^^^ var
+                                                  ^ punct
+| 	$if $defined(DEBUG):
+  	^^^ kwd
+  	    ^^^^^^^^ kwd
+  	            ^ punct
+  	             ^^^^^ var
+  	                  ^^ punct
+| 		$echo("debug build");
+  		^^^^^ kwd
+  		     ^ punct
+  		      ^^^^^^^^^^^^^ str
+  		                   ^^ punct
+| 	$endif
+  	^^^^^^ kwd
+| 	if (b == 0.0) return MathError.DIV_ZERO?;
+  	^^ kwd
+  	   ^ punct
+  	    ^ var
+  	      ^^ oper
+  	         ^^^ num
+  	            ^ punct
+  	              ^^^^^^ kwd
+  	                     ^^^^^^^^^ var
+  	                              ^ punct
+  	                               ^^^^^^^^ prop
+  	                                       ^ oper
+  	                                        ^ punct
+| 	return a / b;
+  	^^^^^^ kwd
+  	       ^ var
+  	         ^ oper
+  	           ^ var
+  	            ^ punct
+| }
+  ^ punct
+|
+| fn void main() {
+  ^^ kwd
+     ^^^^ type
+          ^^^^ func
+              ^^ punct
+                 ^ punct
+| 	var raw = `raw ``backtick`` string`;
+  	^^^ kwd
+  	    ^^^ var
+  	        ^ oper
+  	          ^^^^^ str
+  	               ^^ esc
+  	                 ^^^^^^^^ str
+  	                         ^^ esc
+  	                           ^^^^^^^^ str
+  	                                   ^ punct
+| 	var bytes = x"dead beef";
+  	^^^ kwd
+  	    ^^^^^ var
+  	          ^ oper
+  	            ^^^^^^^^^^^^ str
+  	                        ^ punct
+| 	var b64 = b64"SGVsbG8=";
+  	^^^ kwd
+  	    ^^^ var
+  	        ^ oper
+  	          ^^^^^^^^^^^^^ str
+  	                       ^ punct
+| 	String msg = "sum\n";
+  	^^^^^^ type
+  	       ^^^ var
+  	           ^ oper
+  	             ^^^^ str
+  	                 ^^ esc
+  	                   ^ str
+  	                    ^ punct
+| 	char ch = '\n';
+  	^^^^ type
+  	     ^^ var
+  	        ^ oper
+  	          ^ str
+  	           ^^ esc
+  	             ^ str
+  	              ^ punct
+| 	usz n = 42usz;
+  	^^^ type
+  	    ^ var
+  	      ^ oper
+  	        ^^^^^ num
+  	             ^ punct
+| 	$if $sizeof(Vec2) == 16:
+  	^^^ kwd
+  	    ^^^^^^^ kwd
+  	           ^ punct
+  	            ^^^^ var
+  	                ^ punct
+  	                  ^^ oper
+  	                     ^^ num
+  	                       ^ punct
+| 		io::printfn("%s %d", msg, @double_val(n));
+  		^^ var
+  		  ^^ punct
+  		    ^^^^^^^ func
+  		           ^ punct
+  		            ^^^^^^^ str
+  		                   ^ punct
+  		                     ^^^ var
+  		                        ^ punct
+  		                          ^^^^^^^^^^^ var
+  		                                     ^ punct
+  		                                      ^ var
+  		                                       ^^^ punct
+| 	$else
+  	^^^^^ kwd
+| 		$assert(false);
+  		^^^^^^^ kwd
+  		       ^ punct
+  		        ^^^^^ const
+  		             ^^ punct
+| 	$endif
+  	^^^^^^ kwd
+| 	var ok = safe_div(10.0, 2.0) ?? 0.0;
+  	^^^ kwd
+  	    ^^ var
+  	       ^ oper
+  	         ^^^^^^^^ func
+  	                 ^ punct
+  	                  ^^^^ num
+  	                      ^ punct
+  	                        ^^^ num
+  	                           ^ punct
+  	                             ^^ oper
+  	                                ^^^ num
+  	                                   ^ punct
+| 	io::printfn("%f %s %s %s %c", ok, raw, bytes, b64, ch);
+  	^^ var
+  	  ^^ punct
+  	    ^^^^^^^ func
+  	           ^ punct
+  	            ^^^^^^^^^^^^^^^^ str
+  	                            ^ punct
+  	                              ^^ var
+  	                                ^ punct
+  	                                  ^^^ var
+  	                                     ^ punct
+  	                                       ^^^^^ var
+  	                                            ^ punct
+  	                                              ^^^ var
+  	                                                 ^ punct
+  	                                                   ^^ var
+  	                                                     ^^ punct
+| }
+  ^ punct

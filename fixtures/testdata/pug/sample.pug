@@ -1,0 +1,37 @@
+//- Pug (Jade) template sample
+  Multi-line unbuffered comment
+doctype html
+extends layouts/base.pug
+
+mixin badge(label, count = 0)
+  span.badge(data-count=count, class={ active: count > 0 })= label
+
+block content
+  - const title = "Dashboard"
+  - const items = [{ id: 1, name: "Alpha" }, { id: 2, name: "Beta" }]
+
+  // Buffered HTML comment
+  #app.container.wide(data-theme="dark", aria-label=`View: ${title}`)
+    header.hero
+      h1= title
+      p Welcome back, #{user.name}! Raw: !{bannerHtml} and \#{literal}
+      | Piped text with #[strong inline tag] and #{items.length} items.
+
+    if items.length > 0
+      ul.list
+        each item, idx in items
+          li.row(data-id=item.id)&attributes({ role: "listitem" })
+            a(href=`/items/${item.id}`): span= `${idx + 1}. ${item.name}`
+            +badge("New", idx + 1)
+    else if loading
+      p.muted Loading...
+    else
+      p.empty No items available.
+
+    case status
+      when "ok"
+        p.ok Ready
+      default
+        p.warn Pending
+
+    include:markdown-it notes.md

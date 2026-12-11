@@ -1,0 +1,254 @@
+| shader_type spatial;
+  ^^^^^^^^^^^ kwd
+              ^^^^^^^ var
+                     ^ punct
+| render_mode blend_mix, depth_draw_opaque, cull_back;
+  ^^^^^^^^^^^ kwd
+              ^^^^^^^^^ var
+                       ^ punct
+                         ^^^^^^^^^^^^^^^^^ var
+                                          ^ punct
+                                            ^^^^^^^^^ var
+                                                     ^ punct
+|
+| #include "res://shaders/common.gdshaderinc"
+  ^^^^^^^^ kwd
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+| #define RIM_POWER 3.0
+  ^^^^^^^ kwd
+          ^^^^^^^^^ var
+                    ^^^ num
+| #ifdef USE_TINT
+  ^^^^^^ kwd
+         ^^^^^^^^ var
+| const vec3 TINT_BIAS = vec3(0.05, 0.02, 0.0);
+  ^^^^^ kwd
+        ^^^^ type
+             ^^^^^^^^^ var
+                       ^ oper
+                         ^^^^ type
+                             ^ punct
+                              ^^^^ num
+                                  ^ punct
+                                    ^^^^ num
+                                        ^ punct
+                                          ^^^ num
+                                             ^^ punct
+| #endif
+  ^^^^^^ kwd
+|
+| /* Godot 4 spatial shader sample */
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| group_uniforms surface;
+  ^^^^^^^^^^^^^^ kwd
+                 ^^^^^^^ var
+                        ^ punct
+| uniform vec4 albedo_color : source_color = vec4(1.0, 0.85, 0.7, 1.0);
+  ^^^^^^^ kwd
+          ^^^^ type
+               ^^^^^^^^^^^^ var
+                            ^ punct
+                              ^^^^^^^^^^^^ kwd
+                                           ^ oper
+                                             ^^^^ type
+                                                 ^ punct
+                                                  ^^^ num
+                                                     ^ punct
+                                                       ^^^^ num
+                                                           ^ punct
+                                                             ^^^ num
+                                                                ^ punct
+                                                                  ^^^ num
+                                                                     ^^ punct
+| uniform float roughness : hint_range(0.0, 1.0, 0.01) = 0.45;
+  ^^^^^^^ kwd
+          ^^^^^ type
+                ^^^^^^^^^ var
+                          ^ punct
+                            ^^^^^^^^^^ kwd
+                                      ^ punct
+                                       ^^^ num
+                                          ^ punct
+                                            ^^^ num
+                                               ^ punct
+                                                 ^^^^ num
+                                                     ^ punct
+                                                       ^ oper
+                                                         ^^^^ num
+                                                             ^ punct
+| uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
+  ^^^^^^^ kwd
+          ^^^^^^^^^ type
+                    ^^^^^^^^^^ var
+                               ^ punct
+                                 ^^^^^^^^^^^^ kwd
+                                             ^ punct
+                                               ^^^^^^^^^^^^^^^^^^^^ kwd
+                                                                   ^ punct
+                                                                     ^^^^^^^^^^^^^ kwd
+                                                                                  ^ punct
+| uniform sampler2D normal_tex : hint_normal, filter_nearest;
+  ^^^^^^^ kwd
+          ^^^^^^^^^ type
+                    ^^^^^^^^^^ var
+                               ^ punct
+                                 ^^^^^^^^^^^ kwd
+                                            ^ punct
+                                              ^^^^^^^^^^^^^^ kwd
+                                                            ^ punct
+| instance uniform float pulse_phase = 0.0;
+  ^^^^^^^^ kwd
+           ^^^^^^^ kwd
+                   ^^^^^ type
+                         ^^^^^^^^^^^ var
+                                     ^ oper
+                                       ^^^ num
+                                          ^ punct
+|
+| struct WaveData {
+  ^^^^^^ kwd
+         ^^^^^^^^ type
+                  ^ punct
+|     vec3 offset;
+      ^^^^ type
+           ^^^^^^ var
+                 ^ punct
+|     float energy;
+      ^^^^^ type
+            ^^^^^^ var
+                  ^ punct
+| };
+  ^^ punct
+|
+| varying vec3 world_pos;
+  ^^^^^^^ kwd
+          ^^^^ type
+               ^^^^^^^^^ var
+                        ^ punct
+|
+| void vertex() {
+  ^^^^ kwd
+       ^^^^^^ func
+             ^^ punct
+                ^ punct
+|     float angle = mod(TIME + pulse_phase, TAU) + PI * 0.5;
+      ^^^^^ type
+            ^^^^^ var
+                  ^ oper
+                    ^^^ func
+                       ^ punct
+                        ^^^^ var
+                             ^ oper
+                               ^^^^^^^^^^^ var
+                                          ^ punct
+                                            ^^^ const
+                                               ^ punct
+                                                 ^ oper
+                                                   ^^ const
+                                                      ^ oper
+                                                        ^^^ num
+                                                           ^ punct
+|     WaveData wave = WaveData(vec3(0.0, sin(angle) * 0.1, 0.0), E);
+      ^^^^^^^^ var
+               ^^^^ var
+                    ^ oper
+                      ^^^^^^^^ func
+                              ^ punct
+                               ^^^^ type
+                                   ^ punct
+                                    ^^^ num
+                                       ^ punct
+                                         ^^^ func
+                                            ^ punct
+                                             ^^^^^ var
+                                                  ^ punct
+                                                    ^ oper
+                                                      ^^^ num
+                                                         ^ punct
+                                                           ^^^ num
+                                                              ^^ punct
+                                                                 ^ const
+                                                                  ^^ punct
+|     VERTEX += wave.offset;
+      ^^^^^^ var
+             ^^ oper
+                ^^^^ var
+                    ^ punct
+                     ^^^^^^ prop
+                           ^ punct
+|     world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+      ^^^^^^^^^ var
+                ^ oper
+                  ^ punct
+                   ^^^^^^^^^^^^ var
+                                ^ oper
+                                  ^^^^ type
+                                      ^ punct
+                                       ^^^^^^ var
+                                             ^ punct
+                                               ^^^ num
+                                                  ^^^ punct
+                                                     ^^^ prop
+                                                        ^ punct
+| }
+  ^ punct
+|
+| void fragment() {
+  ^^^^ kwd
+       ^^^^^^^^ func
+               ^^ punct
+                  ^ punct
+|     vec4 tex = texture(albedo_tex, UV);
+      ^^^^ type
+           ^^^ var
+               ^ oper
+                 ^^^^^^^ func
+                        ^ punct
+                         ^^^^^^^^^^ var
+                                   ^ punct
+                                     ^^ var
+                                       ^^ punct
+|     if (tex.a < 0.1) {
+      ^^ kwd
+         ^ punct
+          ^^^ var
+             ^ punct
+              ^ prop
+                ^ oper
+                  ^^^ num
+                     ^ punct
+                       ^ punct
+|         discard;
+          ^^^^^^^ kwd
+                 ^ punct
+|     }
+      ^ punct
+|     ALBEDO = tex.rgb * albedo_color.rgb;
+      ^^^^^^ var
+             ^ oper
+               ^^^ var
+                  ^ punct
+                   ^^^ prop
+                       ^ oper
+                         ^^^^^^^^^^^^ var
+                                     ^ punct
+                                      ^^^ prop
+                                         ^ punct
+|     ROUGHNESS = roughness;
+      ^^^^^^^^^ var
+                ^ oper
+                  ^^^^^^^^^ var
+                           ^ punct
+|     NORMAL_MAP = texture(normal_tex, UV).rgb;
+      ^^^^^^^^^^ var
+                 ^ oper
+                   ^^^^^^^ func
+                          ^ punct
+                           ^^^^^^^^^^ var
+                                     ^ punct
+                                       ^^ var
+                                         ^^ punct
+                                           ^^^ prop
+                                              ^ punct
+| }
+  ^ punct

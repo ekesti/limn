@@ -1,0 +1,270 @@
+| // TypeSpec REST API definition
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| import "@typespec/http";
+  ^^^^^^ kwd
+         ^^^^^^^^^^^^^^^^ str
+                         ^ punct
+| import "@typespec/rest";
+  ^^^^^^ kwd
+         ^^^^^^^^^^^^^^^^ str
+                         ^ punct
+|
+| using TypeSpec.Http;
+  ^^^^^ kwd
+        ^^^^^^^^ var
+                ^ punct
+                 ^^^^ prop
+                     ^ punct
+|
+| /* Service namespace and models */
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| @service(#{ title: "Widget Service" })
+  ^^^^^^^^ kwd
+          ^ punct
+            ^ punct
+              ^^^^^ prop
+                   ^ punct
+                     ^^^^^^^^^^^^^^^^ str
+                                      ^^ punct
+| @server("https://api.example.com", "Production endpoint")
+  ^^^^^^^ kwd
+         ^ punct
+          ^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                   ^ punct
+                                     ^^^^^^^^^^^^^^^^^^^^^ str
+                                                          ^ punct
+| namespace WidgetService;
+  ^^^^^^^^^ kwd
+            ^^^^^^^^^^^^^ var
+                         ^ punct
+|
+| scalar WidgetId extends string;
+  ^^^^^^ kwd
+         ^^^^^^^^ type
+                  ^^^^^^^ kwd
+                          ^^^^^^ type
+                                ^ punct
+|
+| alias PageResult<T> = {
+  ^^^^^ kwd
+        ^^^^^^^^^^ type
+                  ^ oper
+                   ^ type
+                    ^ oper
+                      ^ oper
+                        ^ punct
+|   items: Array<T>;
+    ^^^^^ prop
+         ^ punct
+           ^^^^^ type
+                ^ oper
+                 ^ var
+                  ^ oper
+                   ^ punct
+|   nextToken?: string;
+    ^^^^^^^^^ prop
+             ^ oper
+              ^ punct
+                ^^^^^^ type
+                      ^ punct
+|   total: int32;
+    ^^^^^ prop
+         ^ punct
+           ^^^^^ type
+                ^ punct
+| };
+  ^^ punct
+|
+| enum WidgetStatus {
+  ^^^^ kwd
+       ^^^^^^^^^^^^ type
+                    ^ punct
+|   Active: "active",
+    ^^^^^^ prop
+          ^ punct
+            ^^^^^^^^ str
+                    ^ punct
+|   Archived: "archived",
+    ^^^^^^^^ prop
+            ^ punct
+              ^^^^^^^^^^ str
+                        ^ punct
+| }
+  ^ punct
+|
+| model Widget {
+  ^^^^^ kwd
+        ^^^^^^ type
+               ^ punct
+|   @key
+    ^^^^ kwd
+|   id: WidgetId;
+    ^^ prop
+      ^ punct
+        ^^^^^^^^ var
+                ^ punct
+|   name: string;
+    ^^^^ prop
+        ^ punct
+          ^^^^^^ type
+                ^ punct
+|   weight?: float64;
+    ^^^^^^ prop
+          ^ oper
+           ^ punct
+             ^^^^^^^ type
+                    ^ punct
+|   tags: Record<string>;
+    ^^^^ prop
+        ^ punct
+          ^^^^^^ type
+                ^ oper
+                 ^^^^^^ type
+                       ^ oper
+                        ^ punct
+|   createdAt: utcDateTime;
+    ^^^^^^^^^ prop
+             ^ punct
+               ^^^^^^^^^^^ type
+                          ^ punct
+|   status: WidgetStatus;
+    ^^^^^^ prop
+          ^ punct
+            ^^^^^^^^^^^^ var
+                        ^ punct
+|   active: boolean;
+    ^^^^^^ prop
+          ^ punct
+            ^^^^^^^ type
+                   ^ punct
+| }
+  ^ punct
+|
+| union WidgetError {
+  ^^^^^ kwd
+        ^^^^^^^^^^^ type
+                    ^ punct
+|   notFound: {
+    ^^^^^^^^ prop
+            ^ punct
+              ^ punct
+|     code: int32;
+      ^^^^ prop
+          ^ punct
+            ^^^^^ type
+                 ^ punct
+|     message: string;
+      ^^^^^^^ prop
+             ^ punct
+               ^^^^^^ type
+                     ^ punct
+|   };
+    ^^ punct
+|   unauthorized: void;
+    ^^^^^^^^^^^^ prop
+                ^ punct
+                  ^^^^ kwd
+                      ^ punct
+| }
+  ^ punct
+|
+| @route("/widgets")
+  ^^^^^^ kwd
+        ^ punct
+         ^^^^^^^^^^ str
+                   ^ punct
+| interface Widgets {
+  ^^^^^^^^^ kwd
+            ^^^^^^^ type
+                    ^ punct
+|   @get
+    ^^^^ kwd
+|   op list(@query limit?: safeint): PageResult<Widget>;
+    ^^ kwd
+       ^^^^ func
+           ^ punct
+            ^^^^^^ kwd
+                   ^^^^^ prop
+                        ^ oper
+                         ^ punct
+                           ^^^^^^^ type
+                                  ^^ punct
+                                     ^^^^^^^^^^ type
+                                               ^ oper
+                                                ^^^^^^ type
+                                                      ^ oper
+                                                       ^ punct
+|
+|   @get
+    ^^^^ kwd
+|   op get(@path id: WidgetId): Widget | WidgetError;
+    ^^ kwd
+       ^^^ func
+          ^ punct
+           ^^^^^ kwd
+                 ^^ prop
+                   ^ punct
+                     ^^^^^^^^ type
+                             ^^ punct
+                                ^^^^^^ type
+                                       ^ oper
+                                         ^^^^^^^^^^^ type
+                                                    ^ punct
+|
+|   @post
+    ^^^^^ kwd
+|   op create(@body body: Widget): Widget;
+    ^^ kwd
+       ^^^^^^ func
+             ^ punct
+              ^^^^^ kwd
+                    ^^^^ prop
+                        ^ punct
+                          ^^^^^^ type
+                                ^^ punct
+                                   ^^^^^^ type
+                                         ^ punct
+| }
+  ^ punct
+|
+| @doc("""
+  ^^^^ kwd
+      ^ punct
+       ^^^~ str
+|   Multiline doc for ${Widget.name}
+  ^^^^^^^^^^^^^^^^^^^^ str
+                      ^^ kwd
+                        ^^^^^^ var
+                              ^ punct
+                               ^^^^ prop
+                                   ^ kwd
+                                    ~ str
+|   supports interpolation and escapes: \n
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                        ^^ esc
+                                          ~ str
+|   """)
+  ^^^^^ str
+       ^ punct
+| model Summary is Widget {
+  ^^^^^ kwd
+        ^^^^^^^ type
+                ^^ kwd
+                   ^^^^^^ type
+                          ^ punct
+|   deleted: boolean = false;
+    ^^^^^^^ prop
+           ^ punct
+             ^^^^^^^ type
+                     ^ oper
+                       ^^^^^ const
+                            ^ punct
+|   extra: unknown = null;
+    ^^^^^ prop
+         ^ punct
+           ^^^^^^^ type
+                   ^ oper
+                     ^^^^ const
+                         ^ punct
+| }
+  ^ punct

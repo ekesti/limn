@@ -25,10 +25,12 @@ export default defineLang(
       "gitmodules",
       "dosini",
       "systemd",
+      "desktop",
+      "reg",
     ],
     group: "data",
     filenames: [".editorconfig", ".gitconfig", ".gitmodules"],
-    extensions: ["ini", "conf", "cfg", "properties", "service", "timer", "socket"],
+    extensions: ["ini", "conf", "cfg", "properties", "service", "timer", "socket", "desktop", "reg"],
   },
   (g) => {
     const key = g.mode("key");

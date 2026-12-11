@@ -1,0 +1,136 @@
+| <!-- MediaWiki article sample -->
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| __TOC__
+  ^^^^^^^ kwd
+|
+| == Overview ==
+  ^^^^^^^^^^^^^^ section
+| '''Limn''' is a ''fast'' syntax highlighter with '''''multi-runtime''''' support.<ref name="intro">See {{Cite web | title = Limn Docs | url = https://example.org/limn | access-date = 2026-12-12}}.</ref>
+  ^^^^^^^^^^ kwd
+                  ^^^^^^^^ type
+                                                   ^^^^^^^^^^^^^^^^^^^^^^^ kwd
+                                                                                   ^ punct
+                                                                                    ^^^ kwd
+                                                                                        ^^^^ prop
+                                                                                            ^ oper
+                                                                                             ^^^^^^^ str
+                                                                                                    ^ punct
+                                                                                                         ^^ punct
+                                                                                                           ^^^^^^^^ func
+                                                                                                                    ^ punct
+                                                                                                                      ^^^^^ prop
+                                                                                                                            ^ oper
+                                                                                                                                        ^ punct
+                                                                                                                                          ^^^ prop
+                                                                                                                                              ^ oper
+                                                                                                                                                                         ^ punct
+                                                                                                                                                                           ^^^^^^^^^^^ prop
+                                                                                                                                                                                       ^ oper
+                                                                                                                                                                                                   ^^ punct
+                                                                                                                                                                                                      ^^ punct
+                                                                                                                                                                                                        ^^^ kwd
+                                                                                                                                                                                                           ^ punct
+|
+| Visit [[Syntax highlighting|our guide]] or [https://www.mediawiki.org MediaWiki].
+        ^^ punct
+          ^^^^^^^^^^^^^^^^^^^ str
+                             ^ punct
+                              ^^^^^^^^^ func
+                                       ^^ punct
+                                             ^ punct
+                                              ^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                                                        ^^^^^^^^^ func
+                                                                                 ^ punct
+| Raw markup stays literal inside <nowiki>'''not bold''' and {{not a template}}</nowiki>.
+                                  ^ punct
+                                   ^^^^^^ kwd
+                                         ^ punct
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                                                               ^^ punct
+                                                                                 ^^^^^^ kwd
+                                                                                       ^ punct
+|
+| === Template Parameters ===
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ section
+| {{Infobox software
+  ^^ punct
+    ^^^^^^^^^^^^^^^^ func
+|  | name = {{{title|Limn}}}
+   ^ punct
+     ^^^^ prop
+          ^ oper
+            ^^^ punct
+               ^^^^^ var
+                    ^ punct
+                     ^^^^ str
+                         ^^^ punct
+|  | license = MIT
+   ^ punct
+     ^^^^^^^ prop
+             ^ oper
+|  | status = {{#if: {{{beta|}}} | Beta | Stable }}
+   ^ punct
+     ^^^^^^ prop
+            ^ oper
+              ^^ punct
+                ^^^ kwd
+                   ^ punct
+                     ^^^ punct
+                        ^^^^ var
+                            ^^^^ punct
+                                 ^ punct
+                                        ^ punct
+                                                 ^^ punct
+| }}
+  ^^ punct
+|
+| <syntaxhighlight lang="rust">
+  ^ punct
+   ^^^^^^^^^^^^^^^ kwd
+                   ^^^^ prop
+                       ^ oper
+                        ^^^^^^ str
+                              ^ punct
+| fn main() {
+|     println!("Hello, Wiki!");
+| }
+| </syntaxhighlight>
+  ^^ punct
+    ^^^^^^^^^^^^^^^ kwd
+                   ^ punct
+|
+| * First bullet item
+  ^ oper
+| ** Nested bullet item
+  ^^ oper
+| # Numbered item
+  ^ oper
+|
+| {| class="wikitable"
+  ^^ punct
+| |+ Supported Formats
+  ^^ punct
+| |-
+  ^^ punct
+| ! Format !! Extension
+  ^ punct
+           ^^ punct
+| |-
+  ^^ punct
+| | Wikitext || .wiki
+  ^ punct
+             ^^ punct
+| |-
+  ^^ punct
+| | Org-mode || .org
+  ^ punct
+             ^^ punct
+| |}
+  ^^ punct
+|
+| == References ==
+  ^^^^^^^^^^^^^^^^ section
+| <references />
+  ^ punct
+   ^^^^^^^^^^ kwd
+              ^^ punct

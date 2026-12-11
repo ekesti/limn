@@ -1,0 +1,106 @@
+| # Shopping cart checkout feature
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| @checkout @smoke
+  ^^^^^^^^^ prop
+            ^^^^^^ prop
+| Feature: Shopping cart discounts
+  ^^^^^^^^ section
+|   Customers receive tiered discounts when ordering multiple items.
+|
+|   Background:
+    ^^^^^^^^^^^ section
+|     Given the store catalog contains:
+      ^^^^^ kwd
+|       | sku      | name        | price |
+        ^ punct
+                   ^ punct
+                                 ^ punct
+                                         ^ punct
+|       | BOOK-001 | Pragmatic   | 42.50 |
+        ^ punct
+               ^^^ num
+                   ^ punct
+                                 ^ punct
+                                   ^^^^^ num
+                                         ^ punct
+|       | MUG-002  | Coffee Mug  | 12.00 |
+        ^ punct
+              ^^^ num
+                   ^ punct
+                                 ^ punct
+                                   ^^^^^ num
+                                         ^ punct
+|
+|   Rule: Promo codes apply to eligible orders
+    ^^^^^ section
+|
+|     @promo @issue-104
+      ^^^^^^ prop
+             ^^^^^^^^^^ prop
+|     Scenario: Apply a percentage promo code
+      ^^^^^^^^^ section
+|       Given Alice's cart has 2 items from order #104
+        ^^^^^ kwd
+                               ^ num
+                                                   ^^^ num
+|       And the promo code "SAVE20" is 'active'
+        ^^^ kwd
+                           ^^^^^^^^ str
+                                       ^^^^^^^^ str
+|       When the customer submits the payload:
+        ^^^^ kwd
+|         """json
+          ^^^^^^^~ str
+|         {
+  ^^^^^^^^^~ str
+|           "code": "SAVE20",
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^~ str
+|           "currency": "USD"
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^~ str
+|         }
+  ^^^^^^^^^~ str
+|         """
+  ^^^^^^^^^^^ str
+|       Then the discount should be 17.00
+        ^^^^ kwd
+                                    ^^^^^ num
+|       But free shipping is not applied
+        ^^^ kwd
+|
+|     Scenario Outline: Bulk quantity pricing
+      ^^^^^^^^^^^^^^^^^ section
+|       Given the cart contains <qty> copies of "<sku>"
+        ^^^^^ kwd
+                                ^^^^^ var
+                                                ^^^^^^^ str
+|       When checkout calculates the total
+        ^^^^ kwd
+|       * logs the audit receipt
+        ^ kwd
+|       Then the subtotal should be <total>
+        ^^^^ kwd
+                                    ^^^^^^^ var
+|
+|       Examples:
+        ^^^^^^^^^ section
+|         | qty | sku      | total |
+          ^ punct
+                ^ punct
+                           ^ punct
+                                   ^ punct
+|         | 1   | MUG-002  | 12.00 |
+          ^ punct
+            ^ num
+                ^ punct
+                      ^^^ num
+                           ^ punct
+                             ^^^^^ num
+                                   ^ punct
+|         | 5   | MUG-002  | 54.00 |
+          ^ punct
+            ^ num
+                ^ punct
+                      ^^^ num
+                           ^ punct
+                             ^^^^^ num
+                                   ^ punct

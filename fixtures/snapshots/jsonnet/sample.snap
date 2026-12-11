@@ -1,0 +1,211 @@
+| // Jsonnet service configuration
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| # Shell-style comment
+  ^^^^^^^^^^^^^^^^^^^^^ cmnt
+| /* Block comment */
+  ^^^^^^^^^^^^^^^^^^^ cmnt
+| local utils = import 'utils.libsonnet';
+  ^^^^^ kwd
+        ^^^^^ var
+              ^ oper
+                ^^^^^^ kwd
+                       ^^^^^^^^^^^^^^^^^ str
+                                        ^ punct
+| local rawBanner = importstr 'banner.txt';
+  ^^^^^ kwd
+        ^^^^^^^^^ var
+                  ^ oper
+                    ^^^^^^^^^ kwd
+                              ^^^^^^^^^^^^ str
+                                          ^ punct
+|
+| local BaseService(name, replicas=2) = {
+  ^^^^^ kwd
+        ^^^^^^^^^^^ func
+                   ^ punct
+                    ^^^^ var
+                        ^ punct
+                          ^^^^^^^^ var
+                                  ^ oper
+                                   ^ num
+                                    ^ punct
+                                      ^ oper
+                                        ^ punct
+|   apiVersion: 'apps/v1',
+    ^^^^^^^^^^ prop
+              ^ punct
+                ^^^^^^^^^ str
+                         ^ punct
+|   kind: 'Deployment',
+    ^^^^ prop
+        ^ punct
+          ^^^^^^^^^^^^ str
+                      ^ punct
+|   hidden:: true,
+    ^^^^^^ prop
+          ^^ oper
+             ^^^^ const
+                 ^ punct
+|   metadata: {
+    ^^^^^^^^ prop
+            ^ punct
+              ^ punct
+|     name: name,
+      ^^^^ prop
+          ^ punct
+            ^^^^ var
+                ^ punct
+|     labels+: {
+      ^^^^^^ prop
+            ^^ oper
+               ^ punct
+|       app: name,
+        ^^^ prop
+           ^ punct
+             ^^^^ var
+                 ^ punct
+|     },
+      ^^ punct
+|   },
+    ^^ punct
+|   spec: {
+    ^^^^ prop
+        ^ punct
+          ^ punct
+|     replicas: replicas,
+      ^^^^^^^^ prop
+              ^ punct
+                ^^^^^^^^ var
+                        ^ punct
+|     enabled: true,
+      ^^^^^^^ prop
+             ^ punct
+               ^^^^ const
+                   ^ punct
+|     fallback: null,
+      ^^^^^^^^ prop
+              ^ punct
+                ^^^^ const
+                    ^ punct
+|   },
+    ^^ punct
+| };
+  ^^ punct
+|
+| local greet = function(who)
+  ^^^^^ kwd
+        ^^^^^ var
+              ^ oper
+                ^^^^^^^^ kwd
+                        ^ punct
+                         ^^^ var
+                            ^ punct
+|   assert std.isString(who) : 'expected string';
+    ^^^^^^ kwd
+           ^^^ var
+              ^ punct
+               ^^^^^^^^ func
+                       ^ punct
+                        ^^^ var
+                           ^ punct
+                             ^ punct
+                               ^^^^^^^^^^^^^^^^^ str
+                                                ^ punct
+|   if who == '' then error 'empty name' else 'hello, ' + who;
+    ^^ kwd
+       ^^^ var
+           ^^ oper
+              ^^ str
+                 ^^^^ kwd
+                      ^^^^^ kwd
+                            ^^^^^^^^^^^^ str
+                                         ^^^^ kwd
+                                              ^^^^^^^^^ str
+                                                        ^ oper
+                                                          ^^^ var
+                                                             ^ punct
+|
+| BaseService('api', 3) + {
+  ^^^^^^^^^^^ func
+             ^ punct
+              ^^^^^ str
+                   ^ punct
+                     ^ num
+                      ^ punct
+                        ^ oper
+                          ^ punct
+|   visible::: greet('world'),
+    ^^^^^^^ prop
+           ^^^ oper
+               ^^^^^ func
+                    ^ punct
+                     ^^^^^^^ str
+                            ^^ punct
+|   verbatim: @'escaped ''quote'' and \n literal',
+    ^^^^^^^^ prop
+            ^ punct
+              ^^^^^^^^^^ str
+                        ^^ esc
+                          ^^^^^ str
+                               ^^ esc
+                                 ^^^^^^^^^^^^^^^^ str
+                                                 ^ punct
+|   script: |||
+    ^^^^^^ prop
+          ^ punct
+            ^^^~ str
+|     #!/bin/sh
+  ^^^^^^^^^^^^^~ str
+|     echo "running service"
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^~ str
+|   |||,
+  ^^^^^ str
+       ^ punct
+|   ports: [8080 + i for i in std.range(0, 2)],
+    ^^^^^ prop
+         ^ punct
+           ^ punct
+            ^^^^ num
+                 ^ oper
+                   ^ var
+                     ^^^ kwd
+                         ^ var
+                           ^^ kwd
+                              ^^^ var
+                                 ^ punct
+                                  ^^^^^ func
+                                       ^ punct
+                                        ^ num
+                                         ^ punct
+                                           ^ num
+                                            ^^^ punct
+|   superName: super.metadata.name,
+    ^^^^^^^^^ prop
+             ^ punct
+               ^^^^^ kwd
+                    ^ punct
+                     ^^^^^^^^ prop
+                             ^ punct
+                              ^^^^ prop
+                                  ^ punct
+|   selfRef: self.spec.replicas >= 1 && self.spec.enabled != false,
+    ^^^^^^^ prop
+           ^ punct
+             ^^^^ kwd
+                 ^ punct
+                  ^^^^ prop
+                      ^ punct
+                       ^^^^^^^^ prop
+                                ^^ oper
+                                   ^ num
+                                     ^^ oper
+                                        ^^^^ kwd
+                                            ^ punct
+                                             ^^^^ prop
+                                                 ^ punct
+                                                  ^^^^^^^ prop
+                                                          ^^ oper
+                                                             ^^^^^ const
+                                                                  ^ punct
+| }
+  ^ punct

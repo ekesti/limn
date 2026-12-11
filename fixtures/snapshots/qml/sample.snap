@@ -1,0 +1,219 @@
+| pragma ComponentBehavior: Bound
+  ^^^^^^ kwd
+         ^^^^^^^^^^^^^^^^^ prop
+                          ^ punct
+                            ^^^^^ var
+|
+| import QtQuick 2.15
+  ^^^^^^ kwd
+         ^^^^^^^ var
+                 ^^^^ num
+| import QtQuick.Controls 2.15
+  ^^^^^^ kwd
+         ^^^^^^^ var
+                ^ punct
+                 ^^^^^^^^ prop
+                          ^^^^ num
+|
+| // Interactive counter card in QML
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| /* Multi-line comment */
+  ^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| Rectangle {
+  ^^^^^^^^^ type
+            ^ punct
+|     id: root
+      ^^ prop
+        ^ punct
+          ^^^^ var
+|     width: 320
+      ^^^^^ prop
+           ^ punct
+             ^^^ num
+|     height: 180
+      ^^^^^^ prop
+            ^ punct
+              ^^^ num
+|     color: "#1e1e2e"
+      ^^^^^ prop
+           ^ punct
+             ^^^^^^^^^ str
+|     radius: 8
+      ^^^^^^ prop
+            ^ punct
+              ^ num
+|
+|     readonly property int step: 1
+      ^^^^^^^^ kwd
+               ^^^^^^^^ kwd
+                        ^^^ type
+                            ^^^^ prop
+                                ^ punct
+                                  ^ num
+|     required property string title
+      ^^^^^^^^ kwd
+               ^^^^^^^^ kwd
+                        ^^^^^^ type
+                               ^^^^^ var
+|     property int count: 0
+      ^^^^^^^^ kwd
+               ^^^ type
+                   ^^^^^ prop
+                        ^ punct
+                          ^ num
+|     property list<Item> items
+      ^^^^^^^^ kwd
+               ^^^^ type
+                   ^ oper
+                    ^^^^ type
+                        ^ oper
+                          ^^^^^ var
+|     property alias labelText: label.text
+      ^^^^^^^^ kwd
+               ^^^^^ kwd
+                     ^^^^^^^^^ prop
+                              ^ punct
+                                ^^^^^ var
+                                     ^ punct
+                                      ^^^^ prop
+|
+|     signal incremented(int newValue)
+      ^^^^^^ kwd
+             ^^^^^^^^^^^ func
+                        ^ punct
+                         ^^^ type
+                             ^^^^^^^^ var
+                                     ^ punct
+|
+|     enum Theme {
+      ^^^^ kwd
+           ^^^^^ type
+                 ^ punct
+|         Light,
+          ^^^^^ var
+               ^ punct
+|         Dark
+          ^^^^ var
+|     }
+      ^ punct
+|
+|     function resetCount(value: int): void {
+      ^^^^^^^^ kwd
+               ^^^^^^^^^^ func
+                         ^ punct
+                          ^^^^^ prop
+                               ^ punct
+                                 ^^^ type
+                                    ^^ punct
+                                       ^^^^ type
+                                            ^ punct
+|         const prev = root.count;
+          ^^^^^ kwd
+                ^^^^ var
+                     ^ oper
+                       ^^^^ var
+                           ^ punct
+                            ^^^^^ prop
+                                 ^ punct
+|         let next = value ?? 0;
+          ^^^ kwd
+              ^^^^ var
+                   ^ oper
+                     ^^^^^ var
+                           ^^ oper
+                              ^ num
+                               ^ punct
+|         root.count = next;
+          ^^^^ var
+              ^ punct
+               ^^^^^ prop
+                     ^ oper
+                       ^^^^ var
+                           ^ punct
+|         console.log(`Changed ${prev} -> ${next}`);
+          ^^^^^^^ var
+                 ^ punct
+                  ^^^ func
+                     ^ punct
+                      ^^^^^^^^^ str
+                               ^^ kwd
+                                 ^^^^ var
+                                     ^ kwd
+                                      ^^^^ str
+                                          ^^ kwd
+                                            ^^^^ var
+                                                ^ kwd
+                                                 ^ str
+                                                  ^^ punct
+|     }
+      ^ punct
+|
+|     Text {
+      ^^^^ type
+           ^ punct
+|         id: label
+          ^^ prop
+            ^ punct
+              ^^^^^ var
+|         anchors.centerIn: parent
+          ^^^^^^^ var
+                 ^ punct
+                  ^^^^^^^^ prop
+                          ^ punct
+                            ^^^^^^ var
+|         text: root.title + ": " + root.count
+          ^^^^ prop
+              ^ punct
+                ^^^^ var
+                    ^ punct
+                     ^^^^^ prop
+                           ^ oper
+                             ^^^^ str
+                                  ^ oper
+                                    ^^^^ var
+                                        ^ punct
+                                         ^^^^^ prop
+|         color: "#cdd6f4"
+          ^^^^^ prop
+               ^ punct
+                 ^^^^^^^^^ str
+|     }
+      ^ punct
+|
+|     MouseArea {
+      ^^^^^^^^^ type
+                ^ punct
+|         anchors.fill: parent
+          ^^^^^^^ var
+                 ^ punct
+                  ^^^^ prop
+                      ^ punct
+                        ^^^^^^ var
+|         onClicked: {
+          ^^^^^^^^^ prop
+                   ^ punct
+                     ^ punct
+|             root.count += root.step;
+              ^^^^ var
+                  ^ punct
+                   ^^^^^ prop
+                         ^^ oper
+                            ^^^^ var
+                                ^ punct
+                                 ^^^^ prop
+                                     ^ punct
+|             root.incremented(root.count);
+              ^^^^ var
+                  ^ punct
+                   ^^^^^^^^^^^ func
+                              ^ punct
+                               ^^^^ var
+                                   ^ punct
+                                    ^^^^^ prop
+                                         ^^ punct
+|         }
+          ^ punct
+|     }
+      ^ punct
+| }
+  ^ punct

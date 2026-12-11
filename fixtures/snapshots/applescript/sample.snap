@@ -1,0 +1,216 @@
+| -- AppleScript automation sample
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| # Hash-style line comment
+  ^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| (* Outer block comment
+  ^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|    (* nested block comment *)
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|    still commented *)
+  ^^^^^^^^^^^^^^^^^^^^^ cmnt
+|
+| property defaultPrefix : "Report"
+  ^^^^^^^^ kwd
+           ^^^^^^^^^^^^^ var
+                         ^ punct
+                           ^^^^^^^^ str
+| global runCount
+  ^^^^^^ kwd
+         ^^^^^^^^ var
+|
+| on formatLine(labelText, itemCount)
+  ^^ kwd
+     ^^^^^^^^^^ func
+               ^ punct
+                ^^^^^^^^^ var
+                         ^ punct
+                           ^^^^^^^^^ var
+                                    ^ punct
+|     if itemCount is equal to 0 or labelText is missing value then
+      ^^ kwd
+         ^^^^^^^^^ var
+                   ^^ kwd
+                      ^^^^^ kwd
+                            ^^ kwd
+                               ^ num
+                                 ^^ kwd
+                                    ^^^^^^^^^ var
+                                              ^^ kwd
+                                                 ^^^^^^^^^^^^^ const
+                                                               ^^^^ kwd
+|         return defaultPrefix & ":" & space & "empty" & linefeed
+          ^^^^^^ kwd
+                 ^^^^^^^^^^^^^ var
+                               ^ oper
+                                 ^^^ str
+                                     ^ oper
+                                       ^^^^^ const
+                                             ^ oper
+                                               ^^^^^^^ str
+                                                       ^ oper
+                                                         ^^^^^^^^ const
+|     else
+      ^^^^ kwd
+|         return defaultPrefix & tab & "\"" & labelText & "\" (" & (itemCount as text) & ")"
+          ^^^^^^ kwd
+                 ^^^^^^^^^^^^^ var
+                               ^ oper
+                                 ^^^ const
+                                     ^ oper
+                                       ^ str
+                                        ^^ esc
+                                          ^ str
+                                            ^ oper
+                                              ^^^^^^^^^ var
+                                                        ^ oper
+                                                          ^ str
+                                                           ^^ esc
+                                                             ^^^ str
+                                                                 ^ oper
+                                                                   ^ punct
+                                                                    ^^^^^^^^^ var
+                                                                              ^^ kwd
+                                                                                 ^^^^ type
+                                                                                     ^ punct
+                                                                                       ^ oper
+                                                                                         ^^^ str
+|     end if
+      ^^^ kwd
+          ^^ kwd
+| end formatLine
+  ^^^ kwd
+      ^^^^^^^^^^ var
+|
+| set runCount to 0
+  ^^^ kwd
+      ^^^^^^^^ var
+               ^^ kwd
+                  ^ num
+| set |custom items| to {"Alpha", "Beta", "Gamma"}
+  ^^^ kwd
+      ^^^^^^^^^^^^^^ var
+                     ^^ kwd
+                        ^ punct
+                         ^^^^^^^ str
+                                ^ punct
+                                  ^^^^^^ str
+                                        ^ punct
+                                          ^^^^^^^ str
+                                                 ^ punct
+| set summaryText to ""
+  ^^^ kwd
+      ^^^^^^^^^^^ var
+                  ^^ kwd
+                     ^^ str
+|
+| try
+  ^^^ kwd
+|     tell application "Finder"
+      ^^^^ kwd
+           ^^^^^^^^^^^ var
+                       ^^^^^^^^ str
+|         activate
+          ^^^^^^^^ var
+|         set desktopName to name of desktop
+          ^^^ kwd
+              ^^^^^^^^^^^ var
+                          ^^ kwd
+                             ^^^^ var
+                                  ^^ kwd
+                                     ^^^^^^^ var
+|     end tell
+      ^^^ kwd
+          ^^^^ kwd
+|
+|     repeat with i from 1 to count of |custom items|
+      ^^^^^^ kwd
+             ^^^^ kwd
+                  ^ var
+                    ^^^^ kwd
+                         ^ num
+                           ^^ kwd
+                              ^^^^^ var
+                                    ^^ kwd
+                                       ^^^^^^^^^^^^^^ var
+|         set currentItem to item i of |custom items|
+          ^^^ kwd
+              ^^^^^^^^^^^ var
+                          ^^ kwd
+                             ^^^^ var
+                                  ^ var
+                                    ^^ kwd
+                                       ^^^^^^^^^^^^^^ var
+|         set summaryText to summaryText & formatLine(currentItem, i) & ¬
+          ^^^ kwd
+              ^^^^^^^^^^^ var
+                          ^^ kwd
+                             ^^^^^^^^^^^ var
+                                         ^ oper
+                                           ^^^^^^^^^^ func
+                                                     ^ punct
+                                                      ^^^^^^^^^^^ var
+                                                                 ^ punct
+                                                                   ^ var
+                                                                    ^ punct
+                                                                      ^ oper
+                                                                        ^ oper
+|             return
+              ^^^^^^ kwd
+|         set runCount to runCount + 1
+          ^^^ kwd
+              ^^^^^^^^ var
+                       ^^ kwd
+                          ^^^^^^^^ var
+                                   ^ oper
+                                     ^ num
+|     end repeat
+      ^^^ kwd
+          ^^^^^^ kwd
+| on error errMsg number errNum
+  ^^ kwd
+     ^^^^^ kwd
+           ^^^^^^ var
+                  ^^^^^^ type
+                         ^^^^^^ var
+|     if errNum ≠ -128 then
+      ^^ kwd
+         ^^^^^^ var
+                ^ oper
+                  ^ oper
+                   ^^^ num
+                       ^^^^ kwd
+|         display dialog "Failed: " & errMsg buttons {"OK"} default button 1
+          ^^^^^^^ var
+                  ^^^^^^ var
+                         ^^^^^^^^^^ str
+                                    ^ oper
+                                      ^^^^^^ var
+                                             ^^^^^^^ var
+                                                     ^ punct
+                                                      ^^^^ str
+                                                          ^ punct
+                                                            ^^^^^^^ var
+                                                                    ^^^^^^ var
+                                                                           ^ num
+|     end if
+      ^^^ kwd
+          ^^ kwd
+| end try
+  ^^^ kwd
+      ^^^ kwd
+|
+| set doneFlag to true
+  ^^^ kwd
+      ^^^^^^^^ var
+               ^^ kwd
+                  ^^^^ const
+| set emptyRef to null
+  ^^^ kwd
+      ^^^^^^^^ var
+               ^^ kwd
+                  ^^^^ const
+| set rawTag to «class utf8»
+  ^^^ kwd
+      ^^^^^^ var
+             ^^ kwd
+                ^^^^^^^^^^^^ const

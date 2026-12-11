@@ -5,10 +5,14 @@ const engine = @import("../engine.zig");
 
 const grammars = @import("grammars.zig");
 
+pub const abap = grammars.abap;
 pub const ada = grammars.ada;
+pub const ahk = grammars.ahk;
 pub const angular = grammars.angular;
 pub const antlr = grammars.antlr;
 pub const apache = grammars.apache;
+pub const apex = grammars.apex;
+pub const applescript = grammars.applescript;
 pub const arkts = grammars.arkts;
 pub const asciidoc = grammars.asciidoc;
 pub const asl = grammars.asl;
@@ -17,16 +21,30 @@ pub const astro = grammars.astro;
 pub const awk = grammars.awk;
 pub const bash = grammars.bash;
 pub const bat = grammars.bat;
+pub const beancount = grammars.beancount;
+pub const bibtex = grammars.bibtex;
+pub const bicep = grammars.bicep;
+pub const blade = grammars.blade;
 pub const c = grammars.c;
+pub const c3 = grammars.c3;
 pub const caddy = grammars.caddy;
+pub const cairo = grammars.cairo;
 pub const cangjie = grammars.cangjie;
 pub const clojure = grammars.clojure;
 pub const cmake = grammars.cmake;
+pub const cobol = grammars.cobol;
 pub const codeowners = grammars.codeowners;
+pub const codeql = grammars.codeql;
+pub const coffee = grammars.coffee;
+pub const coq = grammars.coq;
 pub const cpp = grammars.cpp;
+pub const crystal = grammars.crystal;
 pub const cs = grammars.cs;
 pub const css = grammars.css;
+pub const csv = grammars.csv;
 pub const cue = grammars.cue;
+pub const cypher = grammars.cypher;
+pub const d = grammars.d;
 pub const dart = grammars.dart;
 pub const diff = grammars.diff;
 pub const docker = grammars.docker;
@@ -34,24 +52,34 @@ pub const dotenv = grammars.dotenv;
 pub const dts = grammars.dts;
 pub const elixir = grammars.elixir;
 pub const elm = grammars.elm;
+pub const erb = grammars.erb;
 pub const erlang = grammars.erlang;
 pub const fish = grammars.fish;
 pub const fortran = grammars.fortran;
 pub const fsharp = grammars.fsharp;
 pub const gdscript = grammars.gdscript;
+pub const gdshader = grammars.gdshader;
+pub const gherkin = grammars.gherkin;
+pub const git_commit = grammars.git_commit;
+pub const git_rebase = grammars.git_rebase;
 pub const gitattributes = grammars.gitattributes;
 pub const gitignore = grammars.gitignore;
 pub const gleam = grammars.gleam;
 pub const glsl = grammars.glsl;
+pub const gn = grammars.gn;
 pub const go = grammars.go;
 pub const graphql = grammars.graphql;
 pub const groovy = grammars.groovy;
+pub const hack = grammars.hack;
+pub const haml = grammars.haml;
 pub const handlebars = grammars.handlebars;
 pub const haskell = grammars.haskell;
+pub const haxe = grammars.haxe;
 pub const hcl = grammars.hcl;
 pub const hlsl = grammars.hlsl;
 pub const html = grammars.html;
 pub const http = grammars.http;
+pub const hurl = grammars.hurl;
 pub const ini = grammars.ini;
 pub const jai = grammars.jai;
 pub const java = grammars.java;
@@ -59,24 +87,29 @@ pub const jinja = grammars.jinja;
 pub const jq = grammars.jq;
 pub const js = grammars.js;
 pub const json = grammars.json;
+pub const jsonnet = grammars.jsonnet;
 pub const jsx = grammars.jsx;
 pub const julia = grammars.julia;
 pub const just = grammars.just;
 pub const kdl = grammars.kdl;
 pub const kt = grammars.kt;
+pub const kusto = grammars.kusto;
 pub const lean = grammars.lean;
 pub const liquid = grammars.liquid;
 pub const lisp = grammars.lisp;
 pub const llvm = grammars.llvm;
 pub const log = grammars.log;
 pub const lua = grammars.lua;
+pub const luau = grammars.luau;
 pub const make = grammars.make;
 pub const matlab = grammars.matlab;
 pub const md = grammars.md;
 pub const mdx = grammars.mdx;
 pub const mermaid = grammars.mermaid;
 pub const meson = grammars.meson;
+pub const mojo = grammars.mojo;
 pub const moonbit = grammars.moonbit;
+pub const move = grammars.move;
 pub const nginx = grammars.nginx;
 pub const nim = grammars.nim;
 pub const nix = grammars.nix;
@@ -86,55 +119,85 @@ pub const objc = grammars.objc;
 pub const objcpp = grammars.objcpp;
 pub const ocaml = grammars.ocaml;
 pub const odin = grammars.odin;
+pub const openscad = grammars.openscad;
+pub const org = grammars.org;
 pub const pascal = grammars.pascal;
 pub const perl = grammars.perl;
 pub const php = grammars.php;
+pub const pkl = grammars.pkl;
 pub const plain = grammars.plain;
+pub const po = grammars.po;
 pub const powershell = grammars.powershell;
 pub const prisma = grammars.prisma;
 pub const prolog = grammars.prolog;
 pub const proto = grammars.proto;
+pub const pug = grammars.pug;
+pub const puppet = grammars.puppet;
+pub const purescript = grammars.purescript;
 pub const py = grammars.py;
+pub const qml = grammars.qml;
 pub const r = grammars.r;
+pub const raku = grammars.raku;
+pub const razor = grammars.razor;
 pub const rb = grammars.rb;
 pub const regex = grammars.regex;
+pub const ron = grammars.ron;
 pub const rs = grammars.rs;
 pub const rst = grammars.rst;
 pub const sass = grammars.sass;
 pub const scala = grammars.scala;
 pub const scheme = grammars.scheme;
 pub const scss = grammars.scss;
+pub const shaderlab = grammars.shaderlab;
+pub const smithy = grammars.smithy;
 pub const solidity = grammars.solidity;
 pub const sparql = grammars.sparql;
 pub const sql = grammars.sql;
+pub const ssh_config = grammars.ssh_config;
+pub const stylus = grammars.stylus;
+pub const surrealql = grammars.surrealql;
 pub const svelte = grammars.svelte;
 pub const svg = grammars.svg;
 pub const swift = grammars.swift;
 pub const tcl = grammars.tcl;
+pub const templ = grammars.templ;
 pub const tex = grammars.tex;
 pub const thrift = grammars.thrift;
 pub const toml = grammars.toml;
 pub const ts = grammars.ts;
+pub const tsv = grammars.tsv;
 pub const tsx = grammars.tsx;
+pub const turtle = grammars.turtle;
+pub const twig = grammars.twig;
+pub const typespec = grammars.typespec;
 pub const typst = grammars.typst;
+pub const v = grammars.v;
 pub const vala = grammars.vala;
 pub const vb = grammars.vb;
 pub const verilog = grammars.verilog;
 pub const vhdl = grammars.vhdl;
 pub const vim = grammars.vim;
 pub const vue = grammars.vue;
+pub const vyper = grammars.vyper;
 pub const wat = grammars.wat;
 pub const wgsl = grammars.wgsl;
+pub const wikitext = grammars.wikitext;
+pub const wit = grammars.wit;
+pub const wolfram = grammars.wolfram;
 pub const wxml = grammars.wxml;
 pub const xml = grammars.xml;
 pub const yaml = grammars.yaml;
 pub const zig = grammars.zig;
 
-const all_grammars = [124]engine.Grammar{
+const all_grammars = [183]engine.Grammar{
+    abap().*,
     ada().*,
+    ahk().*,
     angular().*,
     antlr().*,
     apache().*,
+    apex().*,
+    applescript().*,
     arkts().*,
     asciidoc().*,
     asl().*,
@@ -143,16 +206,30 @@ const all_grammars = [124]engine.Grammar{
     awk().*,
     bash().*,
     bat().*,
+    beancount().*,
+    bibtex().*,
+    bicep().*,
+    blade().*,
     c().*,
+    c3().*,
     caddy().*,
+    cairo().*,
     cangjie().*,
     clojure().*,
     cmake().*,
+    cobol().*,
     codeowners().*,
+    codeql().*,
+    coffee().*,
+    coq().*,
     cpp().*,
+    crystal().*,
     cs().*,
     css().*,
+    csv().*,
     cue().*,
+    cypher().*,
+    d().*,
     dart().*,
     diff().*,
     docker().*,
@@ -160,24 +237,34 @@ const all_grammars = [124]engine.Grammar{
     dts().*,
     elixir().*,
     elm().*,
+    erb().*,
     erlang().*,
     fish().*,
     fortran().*,
     fsharp().*,
     gdscript().*,
+    gdshader().*,
+    gherkin().*,
+    git_commit().*,
+    git_rebase().*,
     gitattributes().*,
     gitignore().*,
     gleam().*,
     glsl().*,
+    gn().*,
     go().*,
     graphql().*,
     groovy().*,
+    hack().*,
+    haml().*,
     handlebars().*,
     haskell().*,
+    haxe().*,
     hcl().*,
     hlsl().*,
     html().*,
     http().*,
+    hurl().*,
     ini().*,
     jai().*,
     java().*,
@@ -185,24 +272,29 @@ const all_grammars = [124]engine.Grammar{
     jq().*,
     js().*,
     json().*,
+    jsonnet().*,
     jsx().*,
     julia().*,
     just().*,
     kdl().*,
     kt().*,
+    kusto().*,
     lean().*,
     liquid().*,
     lisp().*,
     llvm().*,
     log().*,
     lua().*,
+    luau().*,
     make().*,
     matlab().*,
     md().*,
     mdx().*,
     mermaid().*,
     meson().*,
+    mojo().*,
     moonbit().*,
+    move().*,
     nginx().*,
     nim().*,
     nix().*,
@@ -212,45 +304,71 @@ const all_grammars = [124]engine.Grammar{
     objcpp().*,
     ocaml().*,
     odin().*,
+    openscad().*,
+    org().*,
     pascal().*,
     perl().*,
     php().*,
+    pkl().*,
     plain().*,
+    po().*,
     powershell().*,
     prisma().*,
     prolog().*,
     proto().*,
+    pug().*,
+    puppet().*,
+    purescript().*,
     py().*,
+    qml().*,
     r().*,
+    raku().*,
+    razor().*,
     rb().*,
     regex().*,
+    ron().*,
     rs().*,
     rst().*,
     sass().*,
     scala().*,
     scheme().*,
     scss().*,
+    shaderlab().*,
+    smithy().*,
     solidity().*,
     sparql().*,
     sql().*,
+    ssh_config().*,
+    stylus().*,
+    surrealql().*,
     svelte().*,
     svg().*,
     swift().*,
     tcl().*,
+    templ().*,
     tex().*,
     thrift().*,
     toml().*,
     ts().*,
+    tsv().*,
     tsx().*,
+    turtle().*,
+    twig().*,
+    typespec().*,
     typst().*,
+    v().*,
     vala().*,
     vb().*,
     verilog().*,
     vhdl().*,
     vim().*,
     vue().*,
+    vyper().*,
     wat().*,
     wgsl().*,
+    wikitext().*,
+    wit().*,
+    wolfram().*,
     wxml().*,
     xml().*,
     yaml().*,
@@ -266,10 +384,14 @@ pub fn all() *const engine.Registry {
 
 /// Sorted canonical names of all built-in languages.
 pub const names: []const [:0]const u8 = &.{
+    "abap",
     "ada",
+    "ahk",
     "angular",
     "antlr",
     "apache",
+    "apex",
+    "applescript",
     "arkts",
     "asciidoc",
     "asl",
@@ -278,16 +400,30 @@ pub const names: []const [:0]const u8 = &.{
     "awk",
     "bash",
     "bat",
+    "beancount",
+    "bibtex",
+    "bicep",
+    "blade",
     "c",
+    "c3",
     "caddy",
+    "cairo",
     "cangjie",
     "clojure",
     "cmake",
+    "cobol",
     "codeowners",
+    "codeql",
+    "coffee",
+    "coq",
     "cpp",
+    "crystal",
     "cs",
     "css",
+    "csv",
     "cue",
+    "cypher",
+    "d",
     "dart",
     "diff",
     "docker",
@@ -295,24 +431,34 @@ pub const names: []const [:0]const u8 = &.{
     "dts",
     "elixir",
     "elm",
+    "erb",
     "erlang",
     "fish",
     "fortran",
     "fsharp",
     "gdscript",
+    "gdshader",
+    "gherkin",
+    "git-commit",
+    "git-rebase",
     "gitattributes",
     "gitignore",
     "gleam",
     "glsl",
+    "gn",
     "go",
     "graphql",
     "groovy",
+    "hack",
+    "haml",
     "handlebars",
     "haskell",
+    "haxe",
     "hcl",
     "hlsl",
     "html",
     "http",
+    "hurl",
     "ini",
     "jai",
     "java",
@@ -320,24 +466,29 @@ pub const names: []const [:0]const u8 = &.{
     "jq",
     "js",
     "json",
+    "jsonnet",
     "jsx",
     "julia",
     "just",
     "kdl",
     "kt",
+    "kusto",
     "lean",
     "liquid",
     "lisp",
     "llvm",
     "log",
     "lua",
+    "luau",
     "make",
     "matlab",
     "md",
     "mdx",
     "mermaid",
     "meson",
+    "mojo",
     "moonbit",
+    "move",
     "nginx",
     "nim",
     "nix",
@@ -347,45 +498,71 @@ pub const names: []const [:0]const u8 = &.{
     "objcpp",
     "ocaml",
     "odin",
+    "openscad",
+    "org",
     "pascal",
     "perl",
     "php",
+    "pkl",
     "plain",
+    "po",
     "powershell",
     "prisma",
     "prolog",
     "proto",
+    "pug",
+    "puppet",
+    "purescript",
     "py",
+    "qml",
     "r",
+    "raku",
+    "razor",
     "rb",
     "regex",
+    "ron",
     "rs",
     "rst",
     "sass",
     "scala",
     "scheme",
     "scss",
+    "shaderlab",
+    "smithy",
     "solidity",
     "sparql",
     "sql",
+    "ssh-config",
+    "stylus",
+    "surrealql",
     "svelte",
     "svg",
     "swift",
     "tcl",
+    "templ",
     "tex",
     "thrift",
     "toml",
     "ts",
+    "tsv",
     "tsx",
+    "turtle",
+    "twig",
+    "typespec",
     "typst",
+    "v",
     "vala",
     "vb",
     "verilog",
     "vhdl",
     "vim",
     "vue",
+    "vyper",
     "wat",
     "wgsl",
+    "wikitext",
+    "wit",
+    "wolfram",
     "wxml",
     "xml",
     "yaml",

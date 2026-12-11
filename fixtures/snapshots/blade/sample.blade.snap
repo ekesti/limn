@@ -1,0 +1,334 @@
+| {{-- Laravel Blade layout & component sample --}}
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| @extends('layouts.app')
+  ^^^^^^^^ kwd
+          ^ punct
+           ^^^^^^^^^^^^^ str
+                        ^ punct
+|
+| @section('title', $pageTitle ?? 'Dashboard')
+  ^^^^^^^^ kwd
+          ^ punct
+           ^^^^^^^ str
+                  ^ punct
+                    ^^^^^^^^^^ var
+                               ^^ oper
+                                  ^^^^^^^^^^^ str
+                                             ^ punct
+|
+| @props(['items' => [], 'active' => true])
+  ^^^^^^ kwd
+        ^^ punct
+          ^^^^^^^ str
+                  ^^ oper
+                     ^^^ punct
+                         ^^^^^^^^ str
+                                  ^^ oper
+                                     ^^^^ const
+                                         ^^ punct
+|
+| @push('scripts')
+  ^^^^^ kwd
+       ^ punct
+        ^^^^^^^^^ str
+                 ^ punct
+|   @vite(['resources/js/app.js'])
+    ^^^^^ kwd
+         ^^ punct
+           ^^^^^^^^^^^^^^^^^^^^^ str
+                                ^^ punct
+| @endpush
+  ^^^^^^^^ kwd
+|
+| @section('content')
+  ^^^^^^^^ kwd
+          ^ punct
+           ^^^^^^^^^ str
+                    ^ punct
+|   @php
+    ^^^^ kwd
+|     $total = count($items);
+      ^^^^^^ var
+             ^ oper
+               ^^^^^ func
+                    ^ punct
+                     ^^^^^^ var
+                           ^^ punct
+|     $status = $active ? 'open' : 'closed';
+      ^^^^^^^ var
+              ^ oper
+                ^^^^^^^ var
+                        ^ oper
+                          ^^^^^^ str
+                                 ^ punct
+                                   ^^^^^^^^ str
+                                           ^ punct
+|   @endphp
+    ^^^^^^^ kwd
+|
+|   @php($label = strtoupper($status))
+    ^^^^ kwd
+        ^ punct
+         ^^^^^^ var
+                ^ oper
+                  ^^^^^^^^^^ func
+                            ^ punct
+                             ^^^^^^^ var
+                                    ^^ punct
+|
+|   <section class="panel {{ $status }}" x-data="{ open: false }" wire:poll.5s>
+    ^ punct
+     ^^^^^^^ kwd
+             ^^^^^ prop
+                  ^ oper
+                   ^^^^^^^ str
+                          ^^ punct
+                             ^^^^^^^ var
+                                     ^^ punct
+                                       ^ str
+                                         ^^^^^^ kwd
+                                               ^ oper
+                                                ^^^^^^^^^^^^^^^^^ str
+                                                                  ^^^^^^^^^^^^ kwd
+                                                                              ^ punct
+|     <h1>{{ $pageTitle }} ({{ $total }})</h1>
+      ^ punct
+       ^^ kwd
+         ^^^ punct
+             ^^^^^^^^^^ var
+                        ^^ punct
+                            ^^ punct
+                               ^^^^^^ var
+                                      ^^ punct
+                                         ^^ punct
+                                           ^^ kwd
+                                             ^ punct
+|     <div class="summary">{!! $summaryHtml !!}</div>
+      ^ punct
+       ^^^ kwd
+           ^^^^^ prop
+                ^ oper
+                 ^^^^^^^^^ str
+                          ^^^^ punct
+                               ^^^^^^^^^^^^ var
+                                            ^^^^^ punct
+                                                 ^^^ kwd
+                                                    ^ punct
+|
+|     @auth
+      ^^^^^ kwd
+|       <p>Welcome, {{ auth()->user()->name }}! Contact admin@example.com for help.</p>
+        ^ punct
+         ^ kwd
+          ^ punct
+                    ^^ punct
+                       ^^^^ func
+                           ^^ punct
+                             ^^ oper
+                               ^^^^ func
+                                   ^^ punct
+                                     ^^ oper
+                                       ^^^^ prop
+                                            ^^ punct
+                                                                                   ^^ punct
+                                                                                     ^ kwd
+                                                                                      ^ punct
+|     @else
+      ^^^^^ kwd
+|       <p>Please sign in.</p>
+        ^ punct
+         ^ kwd
+          ^ punct
+                          ^^ punct
+                            ^ kwd
+                             ^ punct
+|     @endauth
+      ^^^^^^^^ kwd
+|
+|     <form method="POST" action="{{ route('items.store') }}">
+      ^ punct
+       ^^^^ kwd
+            ^^^^^^ prop
+                  ^ oper
+                   ^^^^^^ str
+                          ^^^^^^ prop
+                                ^ oper
+                                 ^ str
+                                  ^^ punct
+                                     ^^^^^ func
+                                          ^ punct
+                                           ^^^^^^^^^^^^^ str
+                                                        ^ punct
+                                                          ^^ punct
+                                                            ^ str
+                                                             ^ punct
+|       @csrf
+        ^^^^^ kwd
+|       @method('PUT')
+        ^^^^^^^ kwd
+               ^ punct
+                ^^^^^ str
+                     ^ punct
+|       <input
+        ^ punct
+         ^^^^^ kwd
+|         type="checkbox"
+          ^^^^ prop
+              ^ oper
+               ^^^^^^^^^^ str
+|         name="active"
+          ^^^^ prop
+              ^ oper
+               ^^^^^^^^ str
+|         @checked($active)
+          ^^^^^^^^ kwd
+                  ^ punct
+                   ^^^^^^^ var
+                          ^ punct
+|         @disabled($total === 0)
+          ^^^^^^^^^ kwd
+                   ^ punct
+                    ^^^^^^ var
+                           ^^^ oper
+                               ^ num
+                                ^ punct
+|         :value="$label"
+          ^^^^^^ kwd
+                ^ oper
+                 ^^^^^^^^ str
+|         wire:model.live="query"
+          ^^^^^^^^^^^^^^^ kwd
+                         ^ oper
+                          ^^^^^^^ str
+|       />
+        ^^ punct
+|       @error('title')
+        ^^^^^^ kwd
+              ^ punct
+               ^^^^^^^ str
+                      ^ punct
+|         <span class="error">{{ $message }}</span>
+          ^ punct
+           ^^^^ kwd
+                ^^^^^ prop
+                     ^ oper
+                      ^^^^^^^ str
+                             ^^^ punct
+                                 ^^^^^^^^ var
+                                          ^^^^ punct
+                                              ^^^^ kwd
+                                                  ^ punct
+|       @enderror
+        ^^^^^^^^^ kwd
+|     </form>
+      ^^ punct
+        ^^^^ kwd
+            ^ punct
+|
+|     @forelse ($items as $item)
+      ^^^^^^^^ kwd
+               ^ punct
+                ^^^^^^ var
+                       ^^ kwd
+                          ^^^^^ var
+                               ^ punct
+|       <article @class(['card', 'featured' => $item->featured])>
+        ^ punct
+         ^^^^^^^ kwd
+                 ^^^^^^ kwd
+                       ^^ punct
+                         ^^^^^^ str
+                               ^ punct
+                                 ^^^^^^^^^^ str
+                                            ^^ oper
+                                               ^^^^^ var
+                                                    ^^ oper
+                                                      ^^^^^^^^ prop
+                                                              ^^^ punct
+|         <x-badge :type="$item->type" x-show="open">
+          ^ punct
+           ^^^^^^^ kwd
+                   ^^^^^ kwd
+                        ^ oper
+                         ^^^^^^^^^^^^^ str
+                                       ^^^^^^ kwd
+                                             ^ oper
+                                              ^^^^^^ str
+                                                    ^ punct
+|           {{ $item->name }}
+            ^^ punct
+               ^^^^^ var
+                    ^^ oper
+                      ^^^^ prop
+                           ^^ punct
+|         </x-badge>
+          ^^ punct
+            ^^^^^^^ kwd
+                   ^ punct
+|       </article>
+        ^^ punct
+          ^^^^^^^ kwd
+                 ^ punct
+|     @empty
+      ^^^^^^ kwd
+|       <p>No items available.</p>
+        ^ punct
+         ^ kwd
+          ^ punct
+                              ^^ punct
+                                ^ kwd
+                                 ^ punct
+|     @endforelse
+      ^^^^^^^^^^^ kwd
+|
+|     @switch($status)
+      ^^^^^^^ kwd
+             ^ punct
+              ^^^^^^^ var
+                     ^ punct
+|       @case('open')
+        ^^^^^ kwd
+             ^ punct
+              ^^^^^^ str
+                    ^ punct
+|         <span>Active</span>
+          ^ punct
+           ^^^^ kwd
+               ^ punct
+                      ^^ punct
+                        ^^^^ kwd
+                            ^ punct
+|         @break
+          ^^^^^^ kwd
+|       @default
+        ^^^^^^^^ kwd
+|         <span>Inactive</span>
+          ^ punct
+           ^^^^ kwd
+               ^ punct
+                        ^^ punct
+                          ^^^^ kwd
+                              ^ punct
+|     @endswitch
+      ^^^^^^^^^^ kwd
+|
+|     @verbatim
+      ^^^^^^^^^ kwd
+|       <div class="vue-raw">{{ rawMustache }}</div>
+|     @endverbatim
+      ^^^^^^^^^^^^ kwd
+|
+|     <p>Escaped mustache: @{{ notPhp }}</p>
+      ^ punct
+       ^ kwd
+        ^ punct
+                           ^^^ esc
+                                        ^^ punct
+                                          ^ kwd
+                                           ^ punct
+|   </section>
+    ^^ punct
+      ^^^^^^^ kwd
+             ^ punct
+| @endsection
+  ^^^^^^^^^^^ kwd

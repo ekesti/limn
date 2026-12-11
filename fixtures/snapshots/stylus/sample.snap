@@ -1,0 +1,166 @@
+| // Stylus stylesheet sample (indent + brace styles)
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| /* Multi-line
+  ^^^^^^^^^^^^^~ cmnt
+|    block comment */
+  ^^^^^^^^^^^^^^^^^^^ cmnt
+| @import "variables"
+  ^^^^^^^ kwd
+          ^^^^^^^^^^^ str
+| @require "mixins/*"
+  ^^^^^^^^ kwd
+           ^^^^^^^^^^ str
+|
+| $primary = #3498db
+  ^^^^^^^^ var
+           ^ oper
+             ^^^^^^^ num
+| $accent ?= #ff5500cc
+  ^^^^^^^ var
+          ^^ oper
+             ^^^^^^^^^ num
+| base-gap = 12px
+  ^^^^^^^^ var
+           ^ oper
+             ^^^^ num
+|
+| border-radius(n)
+  ^^^^^^^^^^^^^ func
+               ^ punct
+                 ^ punct
+|   -webkit-border-radius n
+|   border-radius n
+|
+| add(a, b = 2px)
+  ^^^ func
+     ^ punct
+       ^ punct
+         ^ var
+           ^ oper
+             ^^^ num
+                ^ punct
+|   return a + b
+    ^^^^^^ kwd
+             ^ oper
+|
+| #app.container
+  ^^^^^^^^^^^^^^ type
+|   --card-bg: #ffffff
+    ^^^^^^^^^ prop
+             ^ punct
+               ^^^^^^^ num
+|   display flex
+|   padding base-gap 16px
+                     ^^^^ num
+|   background-color var(--card-bg)
+    ^^^^^^^^^^^^^^^^ prop
+                     ^^^ func
+                        ^ punct
+                         ^^^^^^^^^ var
+                                  ^ punct
+|
+|   &:hover
+    ^ oper
+     ^^^^^^ kwd
+|     border-color $primary
+      ^^^^^^^^^^^^ prop
+                   ^^^^^^^^ var
+|
+|   &::before
+    ^ oper
+     ^^^^^^^^ kwd
+|     content "» "
+      ^^^^^^^ prop
+              ^^^^ str
+|     color $accent
+      ^^^^^ prop
+            ^^^^^^^ var
+|
+|   for col in 1..3
+    ^^^ kwd
+            ^^ kwd
+               ^ num
+                ^^ oper
+                  ^ num
+|     .col-{col}
+      ^^^^^ type
+           ^ punct
+               ^ punct
+|       width (100% / col)
+              ^ punct
+               ^^^^ num
+                    ^ oper
+                         ^ punct
+|
+|   if $primary is defined and not false
+    ^^ kwd
+       ^^^^^^^^ var
+                ^^ kwd
+                   ^^^^^^^ kwd
+                           ^^^ kwd
+                               ^^^ kwd
+                                   ^^^^^ const
+|     .card {
+      ^^^^^ type
+            ^ punct
+|       margin: add(4px, 8px);
+        ^^^^^^ prop
+              ^ punct
+                ^^^ func
+                   ^ punct
+                    ^^^ num
+                       ^ punct
+                         ^^^ num
+                            ^^ punct
+|       border-radius: 6px !important;
+        ^^^^^^^^^^^^^ prop
+                     ^ punct
+                       ^^^ num
+                           ^^^^^^^^^^ kwd
+                                     ^ punct
+|       background-image: url(assets/bg.png);
+        ^^^^^^^^^^^^^^^^ prop
+                        ^ punct
+                          ^^^ func
+                             ^ punct
+                              ^^^^^^^^^^^^^ str
+                                           ^^ punct
+|     }
+      ^ punct
+|   else
+    ^^^^ kwd
+|     .card
+      ^^^^^ type
+|       display none
+                ^^^^ const
+|
+| @media (min-width: 768px)
+  ^^^^^^ kwd
+         ^ punct
+          ^^^^^^^^^ prop
+                   ^ punct
+                     ^^^^^ num
+                          ^ punct
+|   .card[data-active="true"]
+    ^^^^^ type
+         ^ punct
+          ^^^^^^^^^^^ prop
+                     ^ oper
+                      ^^^^^^ str
+                            ^ punct
+|     padding 24px
+      ^^^^^^^ prop
+              ^^^^ num
+|
+| @keyframes fadeIn
+  ^^^^^^^^^^ kwd
+|   from
+    ^^^^ kwd
+|     opacity 0
+      ^^^^^^^ prop
+              ^ num
+|   to
+    ^^ kwd
+|     opacity 1
+      ^^^^^^^ prop
+              ^ num

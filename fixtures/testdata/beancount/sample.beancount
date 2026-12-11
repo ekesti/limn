@@ -1,0 +1,35 @@
+; Personal double-entry ledger
+option "title" "Sample Ledger"
+option "operating_currency" "USD"
+include "accounts.beancount"
+plugin "beancount.plugins.auto_accounts"
+
+* Account Setup
+2025-01-01 open Assets:Bank:Checking USD, EUR
+2025-01-01 open Assets:Brokerage:Vanguard VTI, USD
+2025-01-01 open Expenses:Food:Coffee USD, CNY
+2025-01-01 open Income:Salary USD
+2025-01-01 open Equity:Opening-Balances
+2025-01-01 commodity VTI
+2025-01-01 pad Assets:Bank:Checking Equity:Opening-Balances
+2025-01-02 balance Assets:Bank:Checking 5,000.00 USD
+
+pushtag #trip-tokyo
+2025-01-15 * "Blue Bottle" "Morning pour-over" #coffee ^receipt-01
+  category: "dining"
+  Expenses:Food:Coffee       35.50 CNY @ 0.14 USD
+  Assets:Bank:Checking       -4.97 USD
+
+2025-01-20 ! "Vanguard" "Buy ETF shares"
+  Assets:Brokerage:Vanguard  10 VTI {285.40 USD, 2025-01-20}
+  Assets:Bank:Checking       -2,854.00 USD
+
+2025-01-25 txn "Freelance" "Consulting fee"
+  Assets:Bank:Checking       1,200.00 EUR @@ 1,308.00 USD
+  Income:Salary             -1,308.00 USD
+poptag #trip-tokyo
+
+2025-01-31 price VTI 290.15 USD
+2025-01-31 note Assets:Bank:Checking "Monthly reconciliation complete"
+2025-01-31 event "location" "Tokyo"
+2025-01-31 close Expenses:Food:Coffee

@@ -1,0 +1,39 @@
+# GN build configuration for core library
+import("//build/config/compiler/compiler.gni")
+
+declare_args() {
+  enable_simd = true
+  max_workers = 4
+}
+
+config("core_public_config") {
+  include_dirs = [ "include" ]
+  defines = [ "CORE_WORKERS=$max_workers" ]
+  if (enable_simd) {
+    defines += [ "CORE_USE_SIMD=1" ]
+  } else {
+    defines += [ "CORE_USE_SIMD=0" ]
+  }
+}
+
+source_set("lexer") {
+  sources = [
+    "src/lexer.cc",
+    "src/lexer.h",
+  ]
+  public_configs = [ ":core_public_config" ]
+}
+
+executable("limn_cli") {
+  output_name = "limn"
+  sources = [ "src/main.cc" ]
+  deps = [ ":lexer" ]
+  assert(defined(sources) && sources != [], "sources must not be empty")
+  data = [ "${root_out_dir}/themes/default.json" ]
+  cflags = [ "-DBANNER=\"hello$0x20world\"" ]
+}
+
+group("all") {
+  testonly = false
+  deps = [ ":limn_cli" ]
+}

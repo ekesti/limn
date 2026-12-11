@@ -1,0 +1,45 @@
+/// Service configuration module
+amends "base/Service.pkl"
+
+/* Outer /* nested */ block comment */
+import "common/Defaults.pkl"
+import* "routes/*.pkl"
+
+typealias Port = Int(isBetween(1, 65535))
+
+const defaultTimeout: Duration = 30.s
+
+@Deprecated { since = "2.0" }
+open class Endpoint {
+  host: String = "localhost"
+  port: Port = 8080
+  tls: Boolean = true
+  tags: Listing<String> = new {
+    "primary"
+    "v2"
+  }
+}
+
+hidden local secret: String? = read?("env:API_SECRET")
+local rawRegex: Regex = Regex(#"\d+\.\d+ \#(defaultTimeout)"#)
+local multiHash: String = ##"contains "# safely"##
+
+function formatUrl(ep: Endpoint): String =
+  let (scheme = if (ep.tls) "https" else "http")
+    "\(scheme)://\(ep.host):\(ep.port)"
+
+service = new Endpoint {
+  host = "api.example.com"
+  port = 8443
+}
+
+banner = """
+  Welcome to \(service.host)
+  Timeout: \(defaultTimeout)
+  """
+
+metadata: Mapping<String, Any> = new {
+  ["empty"] = null
+  ["enabled"] = true
+  ["retries"] = 3
+}

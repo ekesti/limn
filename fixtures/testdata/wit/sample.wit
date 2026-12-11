@@ -1,0 +1,53 @@
+// WebAssembly Interface Types definition
+/* Outer /* nested */ comment */
+package example:store@0.2.0;
+
+@since(version = 0.2.0)
+interface types {
+    record item {
+        id: u64,
+        name: string,
+        price-cents: s64,
+        in-stock: bool,
+        %type: string,
+    }
+
+    variant store-error {
+        not-found(u64),
+        invalid-input(string),
+        unavailable,
+    }
+
+    enum currency {
+        usd,
+        eur,
+        jpy,
+    }
+
+    flags permissions {
+        read,
+        write,
+        admin,
+    }
+
+    type item-list = list<item>;
+}
+
+@unstable(feature = store-client)
+interface client {
+    use types.{item, store-error, item-list};
+
+    resource session {
+        constructor(token: string);
+        get-item: func(id: u64) -> result<option<item>, store-error>;
+        list-items: func(limit: u32) -> result<item-list, store-error>;
+        close: static func(s: own<session>);
+    }
+
+    ping: func(handle: borrow<session>) -> tuple<bool, f64>;
+}
+
+world store-app {
+    import client;
+    export run: func() -> result<_, string>;
+}

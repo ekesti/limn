@@ -1,0 +1,101 @@
+| /* Salesforce Apex service */
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| public with sharing class AccountService {
+  ^^^^^^ kwd
+         ^^^^ kwd
+              ^^^^^^^ kwd
+                      ^^^^^ kwd
+                            ^^^^^^^^^^^^^^ type
+                                           ^ punct
+|     @AuraEnabled(cacheable=true)
+      ^^^^^^^^^^^^ kwd
+                  ^ punct
+                   ^^^^^^^^^ var
+                            ^ oper
+                             ^^^^ const
+                                 ^ punct
+|     public static List<Account> findActive(Set<Id> ids) {
+      ^^^^^^ kwd
+             ^^^^^^ kwd
+                    ^^^^ type
+                        ^ oper
+                         ^^^^^^^ var
+                                ^ oper
+                                  ^^^^^^^^^^ func
+                                            ^ punct
+                                             ^^^ type
+                                                ^ oper
+                                                 ^^ type
+                                                   ^ oper
+                                                     ^^^ var
+                                                        ^ punct
+                                                          ^ punct
+|         // SOQL query
+          ^^^^^^^^^^^^^ cmnt
+|         List<Account> rows = [
+          ^^^^ type
+              ^ oper
+               ^^^^^^^ var
+                      ^ oper
+                        ^^^^ var
+                             ^ oper
+                               ^ punct
+|             SELECT Id, Name
+              ^^^^^^ kwd
+                     ^^ type
+                       ^ punct
+                         ^^^^ var
+|             FROM Account
+              ^^^^ kwd
+                   ^^^^^^^ var
+|             WHERE Id IN :ids AND IsDeleted = false
+              ^^^^^ kwd
+                    ^^ type
+                       ^^ kwd
+                          ^ punct
+                           ^^^ var
+                               ^^^ kwd
+                                   ^^^^^^^^^ var
+                                             ^ oper
+                                               ^^^^^ const
+|             ORDER BY Name ASC
+              ^^^^^ kwd
+                    ^^ kwd
+                       ^^^^ var
+                            ^^^ kwd
+|             LIMIT 50
+              ^^^^^ kwd
+                    ^^ num
+|         ];
+          ^^ punct
+|         return rows;
+          ^^^^^^ kwd
+                 ^^^^ var
+                     ^ punct
+|     }
+      ^ punct
+|
+|     @IsTest
+      ^^^^^^^ kwd
+|     static void testFindActive() {
+      ^^^^^^ kwd
+             ^^^^ type
+                  ^^^^^^^^^^^^^^ func
+                                ^^ punct
+                                   ^ punct
+|         Decimal total = 42.5d;
+          ^^^^^^^ type
+                  ^^^^^ var
+                        ^ oper
+                          ^^^^^ num
+                               ^ punct
+|         Boolean ok = true;
+          ^^^^^^^ type
+                  ^^ var
+                     ^ oper
+                       ^^^^ const
+                           ^ punct
+|     }
+      ^ punct
+| }
+  ^ punct

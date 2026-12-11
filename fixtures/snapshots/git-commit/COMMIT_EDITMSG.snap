@@ -1,0 +1,76 @@
+| feat(parser)!: support streaming token checkpoints (#412)
+  ^^^^ kwd
+      ^ punct
+       ^^^^^^ section
+             ^ punct
+              ^ oper
+               ^ punct
+                                                      ^^^^ num
+|
+| Add incremental line-start checkpointing so editors can re-highlight
+| from the edited line instead of rescanning the entire buffer.
+| Uses `Checkpoint` snapshots stored per newline boundary.
+       ^^^^^^^^^^^^ str
+|
+| BREAKING CHANGE: `ScanFrom` now requires a valid byte offset.
+  ^^^^^^^^^^^^^^^ kwd
+                 ^ punct
+                   ^^^^^^^^^^ str
+|
+| Fixes: #398
+  ^^^^^ prop
+       ^ punct
+         ^^^^ num
+| Refs: #401
+  ^^^^ prop
+      ^ punct
+        ^^^^ num
+| Co-authored-by: Ada Lovelace <ada@example.com>
+  ^^^^^^^^^^^^^^ prop
+                ^ punct
+                               ^^^^^^^^^^^^^^^^^ str
+| Signed-off-by: Grace Hopper <grace@example.com>
+  ^^^^^^^^^^^^^ prop
+               ^ punct
+                              ^^^^^^^^^^^^^^^^^^^ str
+|
+| # Please enter the commit message for your changes.
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| # On branch main
+  ^^^^^^^^^^^^^^^^ cmnt
+| # Changes to be committed:
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| #	new file:   internal/checkpoint.go
+  ^ cmnt
+   	^^^^^^^^^ ins
+   	            ^^^^^^^^^^^^^^^^^^^^^^ str
+| #	modified:   engine.go
+  ^ cmnt
+   	^^^^^^^^^ kwd
+   	            ^^^^^^^^^ str
+| #	deleted:    legacy_scan.go
+  ^ cmnt
+   	^^^^^^^^ del
+   	            ^^^^^^^^^^^^^^ str
+| # ------------------------ >8 ------------------------
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ section
+| # Do not modify or remove the line above.
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| diff --git a/engine.go b/engine.go
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ section
+| index 1a2b3c4..9f8e7d6 100644
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ section
+| --- a/engine.go
+  ^^^^^^^^^^^^^^^ section
+| +++ b/engine.go
+  ^^^^^^^^^^^^^^^ section
+| @@ -10,3 +10,4 @@ func Scan(src string) {
+  ^^^^^^^^^^^^^^^^^ kwd
+                   ^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| -	scanAll(src)
+  ^^^^^^^^^^^^^^ del
+| +	scanFrom(src, 0)
+  ^^^^^^^^^^^^^^^^^^ ins
+| +	emitCheckpoint()
+  ^^^^^^^^^^^^^^^^^^ ins
+|  }

@@ -1,0 +1,139 @@
+| -# Ruby Haml template sample
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|   Multi-line silent comment
+    ^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| !!! 5
+  ^^^^^ section
+| %html{ lang: "en" }
+  ^^^^^ kwd
+       ^ punct
+         ^^^^ prop
+             ^ punct
+               ^^^^ str
+                    ^ punct
+|   %head
+    ^^^^^ kwd
+|     %title= @page_title || "Dashboard"
+      ^^^^^^ kwd
+            ^ punct
+              ^^^^^^^^^^^ var
+                          ^^ oper
+                             ^^^^^^^^^^^ str
+|     :css
+      ^^^^ section
+|       body { font-family: sans-serif; }
+|   %body#app.theme-dark(data-user=@user.id class="loaded")
+    ^^^^^ kwd
+         ^^^^^^^^^^^^^^^ type
+                        ^ punct
+                         ^^^^^^^^^ prop
+                                  ^ oper
+                                   ^^^^^ var
+                                        ^ punct
+                                         ^^ prop
+                                            ^^^^^ prop
+                                                 ^ oper
+                                                  ^^^^^^^^ str
+                                                          ^ punct
+|     / HTML comment
+      ^^^^^^^^^^^^^^~ cmnt
+|     %header.hero
+      ^^^^^^^ kwd
+             ^^^^^ type
+|       %h1== Welcome, #{@user.name}!
+        ^^^ kwd
+           ^^ punct
+                       ^^ kwd
+                         ^^^^^ var
+                              ^ punct
+                               ^^^^ prop
+                                   ^ kwd
+|       %p.lead!= @summary_html
+        ^^ kwd
+          ^^^^^ type
+               ^^ punct
+                  ^^^^^^^^^^^^^ var
+|       %span&= @escaped_note
+        ^^^^^ kwd
+             ^^ punct
+                ^^^^^^^^^^^^^ var
+|
+|     - if @items.any?
+      ^ punct
+        ^^ kwd
+           ^^^^^^ var
+                 ^ punct
+                  ^^^^ prop
+|       %ul.items
+        ^^^ kwd
+           ^^^^^^ type
+|         - @items.each_with_index do |item, idx|
+          ^ punct
+            ^^^^^^ var
+                  ^ punct
+                   ^^^^^^^^^^^^^^^ prop
+                                   ^^ kwd
+                                      ^ oper
+                                       ^^^^ var
+                                           ^ punct
+                                             ^^^ var
+                                                ^ oper
+|           %li.item[item, :row]{ data: { index: idx + 1 } }
+            ^^^ kwd
+               ^^^^^ type
+                    ^ punct
+                     ^^^^ var
+                         ^ punct
+                           ^^^^ const
+                               ^^ punct
+                                  ^^^^ prop
+                                      ^ punct
+                                        ^ punct
+                                          ^^^^^ prop
+                                               ^ punct
+                                                 ^^^ var
+                                                     ^ oper
+                                                       ^ num
+                                                         ^ punct
+                                                           ^ punct
+|             %a(href="/items/#{item.id}")= item.title
+              ^^ kwd
+                ^ punct
+                 ^^^^ prop
+                     ^ oper
+                      ^^^^^^^^ str
+                              ^^ kwd
+                                ^^^^ var
+                                    ^ punct
+                                     ^^ prop
+                                       ^ kwd
+                                        ^ str
+                                         ^^ punct
+                                            ^^^^ var
+                                                ^ punct
+                                                 ^^^^^ prop
+|             %small #{idx + 1} of #{@items.size}
+              ^^^^^^ kwd
+                     ^^ kwd
+                       ^^^ var
+                           ^ oper
+                             ^ num
+                              ^ kwd
+                                   ^^ kwd
+                                     ^^^^^^ var
+                                           ^ punct
+                                            ^^^^ prop
+                                                ^ kwd
+|     - else
+      ^ punct
+        ^^^^ kwd
+|       .empty
+        ^^^^^^ type
+|         %p No items found.
+          ^^ kwd
+|         \= Literal leading equals
+          ^ esc
+|
+|     :javascript
+      ^^^^^^^^^^^ section
+|       console.log("haml ready");

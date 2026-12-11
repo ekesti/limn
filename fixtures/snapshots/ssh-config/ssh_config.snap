@@ -1,0 +1,80 @@
+| # OpenSSH client configuration
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| Include ~/.ssh/config.d/*.conf
+  ^^^^^^^ kwd
+|
+| Host bastion prod-*.internal
+  ^^^^ kwd
+       ^^^^^^^ section
+               ^^^^^ section
+                    ^ oper
+                     ^^^^^^^^^ section
+|     HostName 10.20.0.10
+      ^^^^^^^^ prop
+|     User deploy
+      ^^^^ prop
+|     Port 2222
+      ^^^^ prop
+           ^^^^ num
+|     IdentityFile "~/.ssh/id_ed25519_%r"
+      ^^^^^^^^^^^^ prop
+                   ^^^^^^^^^^^^^^^^^^^ str
+                                      ^^ esc
+                                        ^ str
+|     ForwardAgent yes
+      ^^^^^^^^^^^^ prop
+                   ^^^ const
+|     ServerAliveInterval 60
+      ^^^^^^^^^^^^^^^^^^^ prop
+                          ^^ num
+|     ServerAliveCountMax 3
+      ^^^^^^^^^^^^^^^^^^^ prop
+                          ^ num
+|     LocalForward 127.0.0.1:5432 db.internal:5432
+      ^^^^^^^^^^^^ prop
+|     RemoteForward 9000 localhost:3000
+      ^^^^^^^^^^^^^ prop
+                    ^^^^ num
+|
+| Match host *.internal !host bastion.internal user deploy
+  ^^^^^ kwd
+        ^^^^ kwd
+             ^ oper
+              ^^^^^^^^^ section
+                        ^ oper
+                         ^^^^ kwd
+                              ^^^^^^^^^^^^^^^^ section
+                                               ^^^^ kwd
+                                                    ^^^^^^ section
+|     ProxyJump bastion
+      ^^^^^^^^^ prop
+|     ControlMaster auto
+      ^^^^^^^^^^^^^ prop
+                    ^^^^ const
+|     ControlPath ~/.ssh/cm-%r@%h:%p
+      ^^^^^^^^^^^ prop
+                            ^^ esc
+                               ^^ esc
+                                  ^^ esc
+|     StrictHostKeyChecking ask
+      ^^^^^^^^^^^^^^^^^^^^^ prop
+                            ^^^ const
+|     PasswordAuthentication no
+      ^^^^^^^^^^^^^^^^^^^^^^ prop
+                             ^^ const
+|
+| Host *
+  ^^^^ kwd
+       ^ oper
+|     AddKeysToAgent yes
+      ^^^^^^^^^^^^^^ prop
+                     ^^^ const
+|     IdentitiesOnly yes
+      ^^^^^^^^^^^^^^ prop
+                     ^^^ const
+|     Compression no
+      ^^^^^^^^^^^ prop
+                  ^^ const
+|     EscapeChar none
+      ^^^^^^^^^^ prop
+                 ^^^^ const

@@ -1,0 +1,81 @@
+| {- PureScript {- nested -} comment -}
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| module Main where
+  ^^^^^^ kwd
+         ^^^^ var
+              ^^^^^ kwd
+|
+| import Prelude
+  ^^^^^^ kwd
+         ^^^^^^^ var
+| import Effect (Effect)
+  ^^^^^^ kwd
+         ^^^^^^ type
+                ^ punct
+                 ^^^^^^ type
+                       ^ punct
+| import Data.Maybe (Maybe(..))
+  ^^^^^^ kwd
+         ^^^^ var
+             ^ punct
+              ^^^^^ func
+                    ^ punct
+                     ^^^^^ type
+                          ^^^^^ punct
+|
+| -- Type definition and record
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| newtype UserId = UserId Int
+  ^^^^^^^ kwd
+          ^^^^^^ type
+                 ^ oper
+                   ^^^^^^ var
+                          ^^^ type
+|
+| greet :: forall a. Show a => a -> String
+  ^^^^^ var
+        ^^ oper
+           ^^^^^^ kwd
+                  ^ var
+                   ^ punct
+                     ^^^^ type
+                          ^ var
+                            ^^ oper
+                               ^ var
+                                 ^^ oper
+                                    ^^^^^^ type
+| greet x = """Hello,
+  ^^^^^ var
+        ^ var
+          ^ oper
+            ^^^^^^^^^~ str
+| world!""" <> " " <> show x
+  ^^^^^^^^^ str
+            ^^ oper
+               ^^^ str
+                   ^^ oper
+                      ^^^^ var
+                           ^ var
+|
+| main :: Effect Unit
+  ^^^^ var
+       ^^ oper
+          ^^^^^^ type
+                 ^^^^ type
+| main = do
+  ^^^^ var
+       ^ oper
+         ^^ kwd
+|   let ch = 'a'
+    ^^^ kwd
+        ^^ var
+           ^ oper
+             ^^^ str
+|   let ok = true
+    ^^^ kwd
+        ^^ var
+           ^ oper
+             ^^^^ const
+|   pure unit
+    ^^^^ var
+         ^^^^ const

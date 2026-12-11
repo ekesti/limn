@@ -1,0 +1,54 @@
+package views
+
+import "fmt"
+
+type Item struct {
+	ID     int
+	Name   string
+	Active bool
+}
+
+css buttonStyle(bg string) {
+	background-color: { bg };
+	padding: 0.5rem 1rem;
+	color: #ffffff;
+}
+
+script showNotice(msg string) {
+	console.log(msg);
+}
+
+templ Header(title string) {
+	<header class="hero">
+		<h1>{ title }</h1>
+	</header>
+}
+
+// Page renders the main item listing.
+templ Page(title string, items []Item) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<title>{ title }</title>
+		</head>
+		<body>
+			<!-- Component invocation -->
+			@Header(title)
+			if len(items) > 0 {
+				<ul class="items">
+					for _, item := range items {
+						<li data-id={ fmt.Sprint(item.ID) } class={ "row", templ.KV("active", item.Active) }>
+							<span>{ item.Name }</span>
+						</li>
+					}
+				</ul>
+			} else {
+				<p>No items &amp; nothing to show.</p>
+			}
+			<button class={ buttonStyle("#2563eb") } onClick={ showNotice("Saved") }>
+				Save
+			</button>
+			{ children... }
+		</body>
+	</html>
+}

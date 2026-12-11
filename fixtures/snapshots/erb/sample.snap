@@ -1,0 +1,225 @@
+| <%# Embedded Ruby (ERB) view template %>
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| <!DOCTYPE html>
+  ^^^^^^^^^^^^^^^ section
+| <html lang="en">
+  ^ punct
+   ^^^^ kwd
+        ^^^^ prop
+            ^ oper
+             ^^^^ str
+                 ^ punct
+| <head>
+  ^ punct
+   ^^^^ kwd
+       ^ punct
+|   <title><%= @page_title || "Dashboard" %></title>
+    ^ punct
+     ^^^^^ kwd
+          ^^^^ punct
+               ^^^^^^^^^^^ var
+                           ^^ oper
+                              ^^^^^^^^^^^ str
+                                          ^^^^ punct
+                                              ^^^^^ kwd
+                                                   ^ punct
+| </head>
+  ^^ punct
+    ^^^^ kwd
+        ^ punct
+| <body class="<%= @dark_mode ? 'dark' : 'light' %>" data-user='<%= @user&.id %>'>
+  ^ punct
+   ^^^^ kwd
+        ^^^^^ prop
+             ^ oper
+              ^ str
+               ^^^ punct
+                   ^^^^^^^^^^ var
+                              ^ oper
+                                ^^^^^^ str
+                                       ^ punct
+                                         ^^^^^^^ str
+                                                 ^^ punct
+                                                   ^ str
+                                                     ^^^^^^^^^ prop
+                                                              ^ oper
+                                                               ^ str
+                                                                ^^^ punct
+                                                                    ^^^^^ var
+                                                                         ^ oper
+                                                                          ^ punct
+                                                                           ^^ prop
+                                                                              ^^ punct
+                                                                                ^ str
+                                                                                 ^ punct
+|   <header>
+    ^ punct
+     ^^^^^^ kwd
+           ^ punct
+|     <h1><%= @user.name.upcase %></h1>
+      ^ punct
+       ^^ kwd
+         ^^^^ punct
+              ^^^^^ var
+                   ^ punct
+                    ^^^^ prop
+                        ^ punct
+                         ^^^^^^ prop
+                                ^^^^ punct
+                                    ^^ kwd
+                                      ^ punct
+|     <div class="banner"><%== @raw_banner_html %></div>
+      ^ punct
+       ^^^ kwd
+           ^^^^^ prop
+                ^ oper
+                 ^^^^^^^^ str
+                         ^^^^^ punct
+                               ^^^^^^^^^^^^^^^^ var
+                                                ^^^^ punct
+                                                    ^^^ kwd
+                                                       ^ punct
+|   </header>
+    ^^ punct
+      ^^^^^^ kwd
+            ^ punct
+|
+|   <%- if @items.any? -%>
+    ^^^ punct
+        ^^ kwd
+           ^^^^^^ var
+                 ^ punct
+                  ^^^^ prop
+                       ^^^ punct
+|     <ul class="items">
+      ^ punct
+       ^^ kwd
+          ^^^^^ prop
+               ^ oper
+                ^^^^^^^ str
+                       ^ punct
+|       <% @items.each_with_index do |item, idx| %>
+        ^^ punct
+           ^^^^^^ var
+                 ^ punct
+                  ^^^^^^^^^^^^^^^ prop
+                                  ^^ kwd
+                                     ^ oper
+                                      ^^^^ var
+                                          ^ punct
+                                            ^^^ var
+                                               ^ oper
+                                                 ^^ punct
+|         <li data-index="<%= idx + 1 %>" class="item <%= 'active' if item.active? %>">
+          ^ punct
+           ^^ kwd
+              ^^^^^^^^^^ prop
+                        ^ oper
+                         ^ str
+                          ^^^ punct
+                              ^^^ var
+                                  ^ oper
+                                    ^ num
+                                      ^^ punct
+                                        ^ str
+                                          ^^^^^ prop
+                                               ^ oper
+                                                ^^^^^^ str
+                                                      ^^^ punct
+                                                          ^^^^^^^^ str
+                                                                   ^^ kwd
+                                                                      ^^^^ var
+                                                                          ^ punct
+                                                                           ^^^^^^^ prop
+                                                                                   ^^ punct
+                                                                                     ^ str
+                                                                                      ^ punct
+|           <a href=<%= item_path(item) %>><%= item.title %></a>
+            ^ punct
+             ^ kwd
+               ^^^^ prop
+                   ^ oper
+                    ^^^ punct
+                        ^^^^^^^^^ func
+                                 ^ punct
+                                  ^^^^ var
+                                      ^ punct
+                                        ^^^^^^ punct
+                                               ^^^^ var
+                                                   ^ punct
+                                                    ^^^^^ prop
+                                                          ^^^^ punct
+                                                              ^ kwd
+                                                               ^ punct
+|           <span>$<%= format("%.2f", item.price) %></span>
+            ^ punct
+             ^^^^ kwd
+                 ^ punct
+                   ^^^ punct
+                       ^^^^^^ func
+                             ^ punct
+                              ^^^^^^ str
+                                    ^ punct
+                                      ^^^^ var
+                                          ^ punct
+                                           ^^^^^ prop
+                                                ^ punct
+                                                  ^^^^ punct
+                                                      ^^^^ kwd
+                                                          ^ punct
+|         </li>
+          ^^ punct
+            ^^ kwd
+              ^ punct
+|       <% end %>
+        ^^ punct
+           ^^^ kwd
+               ^^ punct
+|     </ul>
+      ^^ punct
+        ^^ kwd
+          ^ punct
+|   <% else %>
+    ^^ punct
+       ^^^^ kwd
+            ^^ punct
+|     <p>No items found. Literal delimiter: <%%= escaped %%></p>
+      ^ punct
+       ^ kwd
+        ^ punct
+                                            ^^^ esc
+                                                         ^^^ esc
+                                                            ^^ punct
+                                                              ^ kwd
+                                                               ^ punct
+|   <% end %>
+    ^^ punct
+       ^^^ kwd
+           ^^ punct
+|
+|   <script>
+    ^ punct
+     ^^^^^^ kwd
+           ^ punct
+|     const count = <%= @items.length %>;
+      ^^^^^ kwd
+            ^^^^^ var
+                  ^ oper
+                    ^^^ oper
+                        ^^^^^^ var
+                              ^ punct
+                               ^^^^^^ prop
+                                      ^^ oper
+                                        ^ punct
+|   </script>
+    ^^ punct
+      ^^^^^^ kwd
+            ^ punct
+| </body>
+  ^^ punct
+    ^^^^ kwd
+        ^ punct
+| </html>
+  ^^ punct
+    ^^^^ kwd
+        ^ punct

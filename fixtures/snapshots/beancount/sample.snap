@@ -1,0 +1,154 @@
+| ; Personal double-entry ledger
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| option "title" "Sample Ledger"
+  ^^^^^^ kwd
+         ^^^^^^^ str
+                 ^^^^^^^^^^^^^^^ str
+| option "operating_currency" "USD"
+  ^^^^^^ kwd
+         ^^^^^^^^^^^^^^^^^^^^ str
+                              ^^^^^ str
+| include "accounts.beancount"
+  ^^^^^^^ kwd
+          ^^^^^^^^^^^^^^^^^^^^ str
+| plugin "beancount.plugins.auto_accounts"
+  ^^^^^^ kwd
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+|
+| * Account Setup
+  ^^^^^^^^^^^^^^^ section
+| 2025-01-01 open Assets:Bank:Checking USD, EUR
+  ^^^^^^^^^^ num
+             ^^^^ kwd
+                  ^^^^^^^^^^^^^^^^^^^^ type
+                                       ^^^ const
+                                          ^ punct
+                                            ^^^ const
+| 2025-01-01 open Assets:Brokerage:Vanguard VTI, USD
+  ^^^^^^^^^^ num
+             ^^^^ kwd
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^ type
+                                            ^^^ const
+                                               ^ punct
+                                                 ^^^ const
+| 2025-01-01 open Expenses:Food:Coffee USD, CNY
+  ^^^^^^^^^^ num
+             ^^^^ kwd
+                  ^^^^^^^^^^^^^^^^^^^^ type
+                                       ^^^ const
+                                          ^ punct
+                                            ^^^ const
+| 2025-01-01 open Income:Salary USD
+  ^^^^^^^^^^ num
+             ^^^^ kwd
+                  ^^^^^^^^^^^^^ type
+                                ^^^ const
+| 2025-01-01 open Equity:Opening-Balances
+  ^^^^^^^^^^ num
+             ^^^^ kwd
+                  ^^^^^^^^^^^^^^^^^^^^^^^ type
+| 2025-01-01 commodity VTI
+  ^^^^^^^^^^ num
+             ^^^^^^^^^ kwd
+                       ^^^ const
+| 2025-01-01 pad Assets:Bank:Checking Equity:Opening-Balances
+  ^^^^^^^^^^ num
+             ^^^ kwd
+                 ^^^^^^^^^^^^^^^^^^^^ type
+                                      ^^^^^^^^^^^^^^^^^^^^^^^ type
+| 2025-01-02 balance Assets:Bank:Checking 5,000.00 USD
+  ^^^^^^^^^^ num
+             ^^^^^^^ kwd
+                     ^^^^^^^^^^^^^^^^^^^^ type
+                                          ^^^^^^^^ num
+                                                   ^^^ const
+|
+| pushtag #trip-tokyo
+  ^^^^^^^ kwd
+          ^^^^^^^^^^^ prop
+| 2025-01-15 * "Blue Bottle" "Morning pour-over" #coffee ^receipt-01
+  ^^^^^^^^^^ num
+             ^ oper
+               ^^^^^^^^^^^^^ str
+                             ^^^^^^^^^^^^^^^^^^^ str
+                                                 ^^^^^^^ prop
+                                                         ^^^^^^^^^^^ prop
+|   category: "dining"
+    ^^^^^^^^ prop
+            ^ punct
+              ^^^^^^^^ str
+|   Expenses:Food:Coffee       35.50 CNY @ 0.14 USD
+    ^^^^^^^^^^^^^^^^^^^^ type
+                               ^^^^^ num
+                                     ^^^ const
+                                         ^ oper
+                                           ^^^^ num
+                                                ^^^ const
+|   Assets:Bank:Checking       -4.97 USD
+    ^^^^^^^^^^^^^^^^^^^^ type
+                               ^ oper
+                                ^^^^ num
+                                     ^^^ const
+|
+| 2025-01-20 ! "Vanguard" "Buy ETF shares"
+  ^^^^^^^^^^ num
+             ^ oper
+               ^^^^^^^^^^ str
+                          ^^^^^^^^^^^^^^^^ str
+|   Assets:Brokerage:Vanguard  10 VTI {285.40 USD, 2025-01-20}
+    ^^^^^^^^^^^^^^^^^^^^^^^^^ type
+                               ^^ num
+                                  ^^^ const
+                                      ^ punct
+                                       ^^^^^^ num
+                                              ^^^ const
+                                                 ^ punct
+                                                   ^^^^^^^^^^ num
+                                                             ^ punct
+|   Assets:Bank:Checking       -2,854.00 USD
+    ^^^^^^^^^^^^^^^^^^^^ type
+                               ^ oper
+                                ^^^^^^^^ num
+                                         ^^^ const
+|
+| 2025-01-25 txn "Freelance" "Consulting fee"
+  ^^^^^^^^^^ num
+             ^^^ kwd
+                 ^^^^^^^^^^^ str
+                             ^^^^^^^^^^^^^^^^ str
+|   Assets:Bank:Checking       1,200.00 EUR @@ 1,308.00 USD
+    ^^^^^^^^^^^^^^^^^^^^ type
+                               ^^^^^^^^ num
+                                        ^^^ const
+                                            ^^ oper
+                                               ^^^^^^^^ num
+                                                        ^^^ const
+|   Income:Salary             -1,308.00 USD
+    ^^^^^^^^^^^^^ type
+                              ^ oper
+                               ^^^^^^^^ num
+                                        ^^^ const
+| poptag #trip-tokyo
+  ^^^^^^ kwd
+         ^^^^^^^^^^^ prop
+|
+| 2025-01-31 price VTI 290.15 USD
+  ^^^^^^^^^^ num
+             ^^^^^ kwd
+                   ^^^ const
+                       ^^^^^^ num
+                              ^^^ const
+| 2025-01-31 note Assets:Bank:Checking "Monthly reconciliation complete"
+  ^^^^^^^^^^ num
+             ^^^^ kwd
+                  ^^^^^^^^^^^^^^^^^^^^ type
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+| 2025-01-31 event "location" "Tokyo"
+  ^^^^^^^^^^ num
+             ^^^^^ kwd
+                   ^^^^^^^^^^ str
+                              ^^^^^^^ str
+| 2025-01-31 close Expenses:Food:Coffee
+  ^^^^^^^^^^ num
+             ^^^^^ kwd
+                   ^^^^^^^^^^^^^^^^^^^^ type

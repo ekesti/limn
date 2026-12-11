@@ -49,7 +49,7 @@ const NASM_HEX_DIGITS = cs.hex.union("_");
 export default defineLang(
   {
     name: "asm",
-    aliases: ["s", "nasm", "assembly"],
+    aliases: ["s", "nasm", "assembly", "mipsasm", "mips", "riscv"],
     group: "systems",
     extensions: ["asm", "s", "nasm"],
   },

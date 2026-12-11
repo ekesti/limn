@@ -6,7 +6,7 @@ const verilogDirectives = words({
 
 export default codeLang({
   name: "verilog",
-  aliases: ["sv", "systemverilog"],
+  aliases: ["sv", "systemverilog", "system-verilog"],
   group: "systems",
   extensions: ["v", "sv", "vh", "svh"],
   words: {

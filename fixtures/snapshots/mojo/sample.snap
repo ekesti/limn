@@ -1,0 +1,210 @@
+| # Vector math in Mojo
+  ^^^^^^^^^^^^^^^^^^^^^ cmnt
+| from math import sqrt
+  ^^^^ kwd
+       ^^^^ var
+            ^^^^^^ kwd
+                   ^^^^ var
+|
+| alias Float4 = SIMD[DType.float32, 4]
+  ^^^^^ kwd
+        ^^^^^^ type
+               ^ oper
+                 ^^^^ type
+                     ^ punct
+                      ^^^^^ type
+                           ^ punct
+                            ^^^^^^^ type
+                                   ^ punct
+                                     ^ num
+                                      ^ punct
+|
+| trait Printable:
+  ^^^^^ kwd
+        ^^^^^^^^^ type
+                 ^ punct
+|     fn show(self) -> String: ...
+      ^^ kwd
+         ^^^^ func
+             ^ punct
+              ^^^^ var
+                  ^ punct
+                    ^^ oper
+                       ^^^^^^ type
+                             ^ punct
+                               ^^^ punct
+|
+| @value
+  ^^^^^^ kwd
+| struct Point(Printable):
+  ^^^^^^ kwd
+         ^^^^^ type
+              ^ punct
+               ^^^^^^^^^ var
+                        ^^ punct
+|     var x: Float64
+      ^^^ kwd
+          ^ var
+           ^ punct
+             ^^^^^^^ type
+|     var y: Float64
+      ^^^ kwd
+          ^ var
+           ^ punct
+             ^^^^^^^ type
+|
+|     fn length(read self) -> Float64:
+      ^^ kwd
+         ^^^^^^ func
+               ^ punct
+                ^^^^ kwd
+                     ^^^^ var
+                         ^ punct
+                           ^^ oper
+                              ^^^^^^^ type
+                                     ^ punct
+|         return sqrt(self.x * self.x + self.y * self.y)
+          ^^^^^^ kwd
+                 ^^^^ func
+                     ^ punct
+                      ^^^^ var
+                          ^ punct
+                           ^ prop
+                             ^ oper
+                               ^^^^ var
+                                   ^ punct
+                                    ^ prop
+                                      ^ oper
+                                        ^^^^ var
+                                            ^ punct
+                                             ^ prop
+                                               ^ oper
+                                                 ^^^^ var
+                                                     ^ punct
+                                                      ^ prop
+                                                       ^ punct
+|
+|     fn show(self) -> String:
+      ^^ kwd
+         ^^^^ func
+             ^ punct
+              ^^^^ var
+                  ^ punct
+                    ^^ oper
+                       ^^^^^^ type
+                             ^ punct
+|         return "Point\n"
+          ^^^^^^ kwd
+                 ^^^^^^ str
+                       ^^ esc
+                         ^ str
+|
+| @always_inline
+  ^^^^^^^^^^^^^^ kwd
+| fn scale(mut p: Point, factor: Float64) raises -> Bool:
+  ^^ kwd
+     ^^^^^ func
+          ^ punct
+           ^^^ kwd
+               ^ var
+                ^ punct
+                  ^^^^^ type
+                       ^ punct
+                         ^^^^^^ var
+                               ^ punct
+                                 ^^^^^^^ type
+                                        ^ punct
+                                          ^^^^^^ kwd
+                                                 ^^ oper
+                                                    ^^^^ type
+                                                        ^ punct
+|     let limit: Int = 100
+      ^^^ kwd
+          ^^^^^ var
+               ^ punct
+                 ^^^ type
+                     ^ oper
+                       ^^^ num
+|     var active: Bool = True
+      ^^^ kwd
+          ^^^^^^ var
+                ^ punct
+                  ^^^^ type
+                       ^ oper
+                         ^^^^ const
+|     p.x *= factor
+      ^ var
+       ^ punct
+        ^ prop
+          ^^ oper
+             ^^^^^^ var
+|     p.y *= factor
+      ^ var
+       ^ punct
+        ^ prop
+          ^^ oper
+             ^^^^^^ var
+|     if p.length() > Float64(limit):
+      ^^ kwd
+         ^ var
+          ^ punct
+           ^^^^^^ func
+                 ^^ punct
+                    ^ oper
+                      ^^^^^^^ type
+                             ^ punct
+                              ^^^^^ var
+                                   ^^ punct
+|         raise Error("overflow")
+          ^^^^^ kwd
+                ^^^^^ func
+                     ^ punct
+                      ^^^^^^^^^^ str
+                                ^ punct
+|     return active
+      ^^^^^^ kwd
+             ^^^^^^ var
+|
+| def main():
+  ^^^ kwd
+      ^^^^ func
+          ^^^ punct
+|     """Entry point docstring."""
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+|     raw = r'raw\path'
+      ^^^ var
+          ^ oper
+            ^^^^^^^^^^^ str
+|     var p = Point(3.0, 4.0)
+      ^^^ kwd
+          ^ var
+            ^ oper
+              ^^^^^ func
+                   ^ punct
+                    ^^^ num
+                       ^ punct
+                         ^^^ num
+                            ^ punct
+|     try:
+      ^^^ kwd
+         ^ punct
+|         _ = scale(p, 2.0)
+          ^ var
+            ^ oper
+              ^^^^^ func
+                   ^ punct
+                    ^ var
+                     ^ punct
+                       ^^^ num
+                          ^ punct
+|     except e:
+      ^^^^^^ kwd
+             ^ var
+              ^ punct
+|         print(raw, None)
+          ^^^^^ func
+               ^ punct
+                ^^^ var
+                   ^ punct
+                     ^^^^ const
+                         ^ punct

@@ -1,0 +1,30 @@
+<%# Embedded Ruby (ERB) view template %>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <title><%= @page_title || "Dashboard" %></title>
+</head>
+<body class="<%= @dark_mode ? 'dark' : 'light' %>" data-user='<%= @user&.id %>'>
+  <header>
+    <h1><%= @user.name.upcase %></h1>
+    <div class="banner"><%== @raw_banner_html %></div>
+  </header>
+
+  <%- if @items.any? -%>
+    <ul class="items">
+      <% @items.each_with_index do |item, idx| %>
+        <li data-index="<%= idx + 1 %>" class="item <%= 'active' if item.active? %>">
+          <a href=<%= item_path(item) %>><%= item.title %></a>
+          <span>$<%= format("%.2f", item.price) %></span>
+        </li>
+      <% end %>
+    </ul>
+  <% else %>
+    <p>No items found. Literal delimiter: <%%= escaped %%></p>
+  <% end %>
+
+  <script>
+    const count = <%= @items.length %>;
+  </script>
+</body>
+</html>

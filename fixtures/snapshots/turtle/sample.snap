@@ -1,0 +1,140 @@
+| # RDF Turtle knowledge graph sample
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| @base <http://example.org/data/> .
+  ^^^^^ kwd
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                   ^ punct
+| @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+  ^^^^^^^ kwd
+          ^^^ type
+             ^ punct
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                                             ^ punct
+| @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+  ^^^^^^^ kwd
+          ^^^ type
+             ^ punct
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                                   ^ punct
+| @prefix ex: <http://example.org/vocab#> .
+  ^^^^^^^ kwd
+          ^^ type
+            ^ punct
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                          ^ punct
+| PREFIX foaf: <http://xmlns.com/foaf/0.1/>
+  ^^^^^^ kwd
+         ^^^^ type
+             ^ punct
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+|
+| <alice> a foaf:Person ;
+  ^^^^^^^ str
+          ^ kwd
+            ^^^^ type
+                ^ punct
+                 ^^^^^^ prop
+                        ^ punct
+|     foaf:name "Alice"@en, "爱丽丝"@zh-Hans ;
+      ^^^^ type
+          ^ punct
+           ^^^^ prop
+                ^^^^^^^ str
+                       ^^^ prop
+                          ^ punct
+                            ^^^^^^^^ str
+                                    ^^^^^^^^ prop
+                                             ^ punct
+|     ex:age 30 ;
+      ^^ type
+        ^ punct
+         ^^^ prop
+             ^^ num
+                ^ punct
+|     ex:score -1.5e2 ;
+      ^^ type
+        ^ punct
+         ^^^^^ prop
+               ^^^^^^ num
+                      ^ punct
+|     ex:active true ;
+      ^^ type
+        ^ punct
+         ^^^^^^ prop
+                ^^^^ const
+                     ^ punct
+|     ex:verified false ;
+      ^^ type
+        ^ punct
+         ^^^^^^^^ prop
+                  ^^^^^ const
+                        ^ punct
+|     ex:joined "2024-06-01"^^xsd:date ;
+      ^^ type
+        ^ punct
+         ^^^^^^ prop
+                ^^^^^^^^^^^^ str
+                            ^^ oper
+                              ^^^^^^^^ type
+                                       ^ punct
+|     ex:bio """Multi-line
+      ^^ type
+        ^ punct
+         ^^^ prop
+             ^^^^^^^^^^^^^~ str
+| description with \"quotes\".""" ;
+  ^^^^^^^^^^^^^^^^^ str
+                   ^^ esc
+                     ^^^^^^ str
+                           ^^ esc
+                             ^^^^ str
+                                  ^ punct
+|     ex:note '''Single-quoted multiline''' ;
+      ^^ type
+        ^ punct
+         ^^^^ prop
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                            ^ punct
+|     ex:tags ( "rdf" "turtle" ) ;
+      ^^ type
+        ^ punct
+         ^^^^ prop
+              ^ punct
+                ^^^^^ str
+                      ^^^^^^^^ str
+                               ^ punct
+                                 ^ punct
+|     ex:address [
+      ^^ type
+        ^ punct
+         ^^^^^^^ prop
+                 ^ punct
+|         ex:city 'Tokyo'@en-US ;
+          ^^ type
+            ^ punct
+             ^^^^ prop
+                  ^^^^^^^ str
+                         ^^^^^^ prop
+                                ^ punct
+|         ex:zip 1000001
+          ^^ type
+            ^ punct
+             ^^^ prop
+                 ^^^^^^^ num
+|     ] ;
+      ^ punct
+        ^ punct
+|     ex:ref _:b0 .
+      ^^ type
+        ^ punct
+         ^^^ prop
+             ^^^^ var
+                  ^ punct
+|
+| _:b0 ex:weight .75 .
+  ^^^^ var
+       ^^ type
+         ^ punct
+          ^^^^^^ prop
+                 ^^^ num
+                     ^ punct

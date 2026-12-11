@@ -1,0 +1,320 @@
+| @* ASP.NET Core Blazor / Razor component *@
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| @page "/orders/{Id:int}"
+  ^^^^^ kwd
+        ^^^^^^^^^^^^^^^^^^ str
+| @using MyApp.Models
+  ^^^^^^ kwd
+         ^^^^^ var
+              ^ punct
+               ^^^^^^ prop
+| @inject IOrderService Orders
+  ^^^^^^^ kwd
+          ^^^^^^^^^^^^^ type
+                        ^^^^^^ var
+| @attribute [Authorize]
+  ^^^^^^^^^^ kwd
+             ^ punct
+              ^^^^^^^^^ var
+                       ^ punct
+|
+| @{
+  ^^ punct
+|     var title = $"Order #{Id}";
+      ^^^ kwd
+          ^^^^^ var
+                ^ oper
+                  ^^^^^^^^^ str
+                           ^ kwd
+                            ^^ var
+                              ^ kwd
+                               ^ str
+                                ^ punct
+|     var isUrgent = order?.Priority > 2;
+      ^^^ kwd
+          ^^^^^^^^ var
+                   ^ oper
+                     ^^^^^ var
+                          ^ oper
+                           ^ punct
+                            ^^^^^^^^ prop
+                                     ^ oper
+                                       ^ num
+                                        ^ punct
+| }
+  ^ punct
+|
+| <section class="order-view" data-title="@title">
+  ^ punct
+   ^^^^^^^ kwd
+           ^^^^^ prop
+                ^ oper
+                 ^^^^^^^^^^^^ str
+                              ^^^^^^^^^^ prop
+                                        ^ oper
+                                         ^ str
+                                          ^ punct
+                                           ^^^^^ var
+                                                ^ str
+                                                 ^ punct
+|     <h1>@(title.ToUpperInvariant())</h1>
+      ^ punct
+       ^^ kwd
+         ^^^ punct
+            ^^^^^ var
+                 ^ punct
+                  ^^^^^^^^^^^^^^^^ func
+                                  ^^^^^ punct
+                                       ^^ kwd
+                                         ^ punct
+|     <p>Support email: support@@example.com or user@example.com</p>
+      ^ punct
+       ^ kwd
+        ^ punct
+                               ^^ esc
+                                                                ^^ punct
+                                                                  ^ kwd
+                                                                   ^ punct
+|
+|     <form asp-controller="Orders" asp-action="Update" method="post">
+      ^ punct
+       ^^^^ kwd
+            ^^^^^^^^^^^^^^ kwd
+                          ^ oper
+                           ^^^^^^^^ str
+                                    ^^^^^^^^^^ kwd
+                                              ^ oper
+                                               ^^^^^^^^ str
+                                                        ^^^^^^ prop
+                                                              ^ oper
+                                                               ^^^^^^ str
+                                                                     ^ punct
+|         <input @bind="note" @ref="noteInput" class="input" placeholder="Order #@order?.Id" />
+          ^ punct
+           ^^^^^ kwd
+                 ^^^^^ kwd
+                      ^ oper
+                       ^^^^^^ str
+                              ^^^^ kwd
+                                  ^ oper
+                                   ^^^^^^^^^^^ str
+                                               ^^^^^ prop
+                                                    ^ oper
+                                                     ^^^^^^^ str
+                                                             ^^^^^^^^^^^ prop
+                                                                        ^ oper
+                                                                         ^^^^^^^^ str
+                                                                                 ^ punct
+                                                                                  ^^^^^ var
+                                                                                       ^ oper
+                                                                                        ^ punct
+                                                                                         ^^ prop
+                                                                                           ^ str
+                                                                                             ^^ punct
+|         <button type="button" @onclick="SaveAsync" disabled="@isSaving">Save</button>
+          ^ punct
+           ^^^^^^ kwd
+                  ^^^^ prop
+                      ^ oper
+                       ^^^^^^^^ str
+                                ^^^^^^^^ kwd
+                                        ^ oper
+                                         ^^^^^^^^^^^ str
+                                                     ^^^^^^^^ prop
+                                                             ^ oper
+                                                              ^ str
+                                                               ^ punct
+                                                                ^^^^^^^^ var
+                                                                        ^ str
+                                                                         ^ punct
+                                                                              ^^ punct
+                                                                                ^^^^^^ kwd
+                                                                                      ^ punct
+|     </form>
+      ^^ punct
+        ^^^^ kwd
+            ^ punct
+|
+|     @if (items.Count > 0) {
+      ^^^ kwd
+          ^ punct
+           ^^^^^ var
+                ^ punct
+                 ^^^^^ prop
+                       ^ oper
+                         ^ num
+                          ^ punct
+                            ^ punct
+|         <ul>
+          ^ punct
+           ^^ kwd
+             ^ punct
+|             @foreach (var item in items) {
+              ^^^^^^^^ kwd
+                       ^ punct
+                        ^^^ kwd
+                            ^^^^ var
+                                 ^^ kwd
+                                    ^^^^^ var
+                                         ^ punct
+                                           ^ punct
+|                 <li @key="item.Id" class="@(item.Done ? "done" : "pending")">
+                  ^ punct
+                   ^^ kwd
+                      ^^^^ kwd
+                          ^ oper
+                           ^^^^^^^^^ str
+                                     ^^^^^ prop
+                                          ^ oper
+                                           ^ str
+                                            ^^ punct
+                                              ^^^^ var
+                                                  ^ punct
+                                                   ^^^^ prop
+                                                        ^ oper
+                                                          ^^^^^^ str
+                                                                 ^ punct
+                                                                   ^^^^^^^^^ str
+                                                                            ^ punct
+                                                                             ^ str
+                                                                              ^ punct
+|                     @item.Name — @await FormatPriceAsync(item.Price)
+                      ^ punct
+                       ^^^^ var
+                           ^ punct
+                            ^^^^ prop
+                                   ^^^^^^ kwd
+                                          ^^^^^^^^^^^^^^^^ func
+                                                          ^ punct
+                                                           ^^^^ var
+                                                               ^ punct
+                                                                ^^^^^ prop
+                                                                     ^ punct
+|                 </li>
+                  ^^ punct
+                    ^^ kwd
+                      ^ punct
+|             }
+              ^ punct
+|         </ul>
+          ^^ punct
+            ^^ kwd
+              ^ punct
+|     } else {
+      ^ punct
+        ^^^^ kwd
+             ^ punct
+|         <p>No line items yet.</p>
+          ^ punct
+           ^ kwd
+            ^ punct
+                               ^^ punct
+                                 ^ kwd
+                                  ^ punct
+|     }
+      ^ punct
+| </section>
+  ^^ punct
+    ^^^^^^^ kwd
+           ^ punct
+|
+| @section Scripts {
+  ^^^^^^^^ kwd
+           ^^^^^^^ func
+                   ^ punct
+|     <script>
+      ^ punct
+       ^^^^^^ kwd
+             ^ punct
+|         console.log("loaded");
+          ^^^^^^^ var
+                 ^ punct
+                  ^^^ func
+                     ^ punct
+                      ^^^^^^^^ str
+                              ^^ punct
+|     </script>
+      ^^ punct
+        ^^^^^^ kwd
+              ^ punct
+| }
+  ^ punct
+|
+| @code {
+  ^^^^^ kwd
+        ^ punct
+|     [Parameter] public int Id { get; set; }
+      ^ punct
+       ^^^^^^^^^ var
+                ^ punct
+                  ^^^^^^ kwd
+                         ^^^ type
+                             ^^ prop
+                                ^ punct
+                                  ^^^ kwd
+                                     ^ punct
+                                       ^^^ kwd
+                                          ^ punct
+                                            ^ punct
+|     private string note = "";
+      ^^^^^^^ kwd
+              ^^^^^^ type
+                     ^^^^ var
+                          ^ oper
+                            ^^ str
+                              ^ punct
+|     private bool isSaving = false;
+      ^^^^^^^ kwd
+              ^^^^ type
+                   ^^^^^^^^ var
+                            ^ oper
+                              ^^^^^ const
+                                   ^ punct
+|     private ElementReference noteInput;
+      ^^^^^^^ kwd
+              ^^^^^^^^^^^^^^^^ type
+                               ^^^^^^^^^ var
+                                        ^ punct
+|     private List<OrderItem> items = new();
+      ^^^^^^^ kwd
+              ^^^^ type
+                  ^ oper
+                   ^^^^^^^^^ type
+                            ^ oper
+                              ^^^^^ var
+                                    ^ oper
+                                      ^^^ kwd
+                                         ^^^ punct
+|
+|     private async Task SaveAsync()
+      ^^^^^^^ kwd
+              ^^^^^ kwd
+                    ^^^^ type
+                         ^^^^^^^^^ func
+                                  ^^ punct
+|     {
+      ^ punct
+|         isSaving = true;
+          ^^^^^^^^ var
+                   ^ oper
+                     ^^^^ const
+                         ^ punct
+|         await Orders.SaveNoteAsync(Id, note);
+          ^^^^^ kwd
+                ^^^^^^ var
+                      ^ punct
+                       ^^^^^^^^^^^^^ func
+                                    ^ punct
+                                     ^^ var
+                                       ^ punct
+                                         ^^^^ var
+                                             ^^ punct
+|         isSaving = false;
+          ^^^^^^^^ var
+                   ^ oper
+                     ^^^^^ const
+                          ^ punct
+|     }
+      ^ punct
+| }
+  ^ punct

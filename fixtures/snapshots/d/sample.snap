@@ -1,0 +1,220 @@
+| module demo.math;
+  ^^^^^^ kwd
+         ^^^^ type
+             ^ punct
+              ^^^^ type
+                  ^ punct
+|
+| import std.stdio;
+  ^^^^^^ kwd
+         ^^^ type
+            ^ punct
+             ^^^^^ type
+                  ^ punct
+|
+| // Line comment
+  ^^^^^^^^^^^^^^^ cmnt
+| /* Block comment */
+  ^^^^^^^^^^^^^^^^^^^ cmnt
+| /+ Nested /+ block +/ comment +/
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|
+| alias Count = ulong;
+  ^^^^^ kwd
+        ^^^^^ type
+              ^ oper
+                ^^^^^ type
+                     ^ punct
+|
+| enum Mode { Fast, Safe }
+  ^^^^ kwd
+       ^^^^ type
+            ^ punct
+              ^^^^ var
+                  ^ punct
+                    ^^^^ var
+                         ^ punct
+|
+| interface Runner {
+  ^^^^^^^^^ kwd
+            ^^^^^^ type
+                   ^ punct
+|     void run() @safe;
+      ^^^^ type
+           ^^^ func
+              ^^ punct
+                 ^^^^^ kwd
+                      ^ punct
+| }
+  ^ punct
+|
+| template Pair(T) {
+  ^^^^^^^^ kwd
+           ^^^^ type
+               ^ punct
+                ^ var
+                 ^ punct
+                   ^ punct
+|     struct Pair {
+      ^^^^^^ kwd
+             ^^^^ type
+                  ^ punct
+|         T first;
+          ^ var
+            ^^^^^ var
+                 ^ punct
+|         T second;
+          ^ var
+            ^^^^^^ var
+                  ^ punct
+|     }
+      ^ punct
+| }
+  ^ punct
+|
+| @safe @nogc pure nothrow
+  ^^^^^ kwd
+        ^^^^^ kwd
+              ^^^^ kwd
+                   ^^^^^^^ kwd
+| Count addChecked(const Count a, immutable Count b) {
+  ^^^^^ var
+        ^^^^^^^^^^ func
+                  ^ punct
+                   ^^^^^ kwd
+                         ^^^^^ var
+                               ^ var
+                                ^ punct
+                                  ^^^^^^^^^ kwd
+                                            ^^^^^ var
+                                                  ^ var
+                                                   ^ punct
+                                                     ^ punct
+|     return a + b;
+      ^^^^^^ kwd
+             ^ var
+               ^ oper
+                 ^ var
+                  ^ punct
+| }
+  ^ punct
+|
+| @property int answer() @trusted {
+  ^^^^^^^^^ kwd
+            ^^^ type
+                ^^^^^^ func
+                      ^^ punct
+                         ^^^^^^^^ kwd
+                                  ^ punct
+|     return 42;
+      ^^^^^^ kwd
+             ^^ num
+               ^ punct
+| }
+  ^ punct
+|
+| void main() {
+  ^^^^ type
+       ^^^^ func
+           ^^ punct
+              ^ punct
+|     auto raw1 = `raw\nstring`;
+      ^^^^ kwd
+           ^^^^ var
+                ^ oper
+                  ^^^^^^^^^^^^^ str
+                               ^ punct
+|     auto raw2 = r"C:\path\to\file";
+      ^^^^ kwd
+           ^^^^ var
+                ^ oper
+                  ^^^^^^^^^^^^^^^^^^ str
+                                    ^ punct
+|     auto msg = "hello\n\x41";
+      ^^^^ kwd
+           ^^^ var
+               ^ oper
+                 ^^^^^^ str
+                       ^^^^^^ esc
+                             ^ str
+                              ^ punct
+|     char ch = '\n';
+      ^^^^ type
+           ^^ var
+              ^ oper
+                ^ str
+                 ^^ esc
+                   ^ str
+                    ^ punct
+|     auto cb = function(int x) => x * 2;
+      ^^^^ kwd
+           ^^ var
+              ^ oper
+                ^^^^^^^^ kwd
+                        ^ punct
+                         ^^^ type
+                             ^ var
+                              ^ punct
+                                ^^ oper
+                                   ^ var
+                                     ^ oper
+                                       ^ num
+                                        ^ punct
+|     auto dg = delegate(int x) { return x + 1; };
+      ^^^^ kwd
+           ^^ var
+              ^ oper
+                ^^^^^^^^ kwd
+                        ^ punct
+                         ^^^ type
+                             ^ var
+                              ^ punct
+                                ^ punct
+                                  ^^^^^^ kwd
+                                         ^ var
+                                           ^ oper
+                                             ^ num
+                                              ^ punct
+                                                ^^ punct
+|     auto total = addChecked(10UL, 0x1.8p+2);
+      ^^^^ kwd
+           ^^^^^ var
+                 ^ oper
+                   ^^^^^^^^^^ func
+                             ^ punct
+                              ^^^^ num
+                                  ^ punct
+                                    ^^^^^^^^ num
+                                            ^^ punct
+|     mixin("int y = 1;");
+      ^^^^^ kwd
+           ^ punct
+            ^^^^^^^^^^^^ str
+                        ^^ punct
+|     writeln(raw1, raw2, msg, ch, cb(3), dg(4), total, true, null);
+      ^^^^^^^ func
+             ^ punct
+              ^^^^ var
+                  ^ punct
+                    ^^^^ var
+                        ^ punct
+                          ^^^ var
+                             ^ punct
+                               ^^ var
+                                 ^ punct
+                                   ^^ func
+                                     ^ punct
+                                      ^ num
+                                       ^^ punct
+                                          ^^ func
+                                            ^ punct
+                                             ^ num
+                                              ^^ punct
+                                                 ^^^^^ var
+                                                      ^ punct
+                                                        ^^^^ const
+                                                            ^ punct
+                                                              ^^^^ const
+                                                                  ^^ punct
+| }
+  ^ punct

@@ -1,0 +1,45 @@
+#+TITLE: Limn Org-mode Guide
+#+AUTHOR: Jane Doe
+#+DATE: 2026-12-12
+#+OPTIONS: toc:2 num:t
+#+PROPERTY: header-args :eval never-export
+
+# Line comment about project setup
+
+* Overview
+:PROPERTIES:
+:CUSTOM_ID: overview
+:EFFORT: 2:00
+:END:
+
+Welcome to *Org-mode* with /italic/, ~inline_code~, and =verbatim text=.
+See [[https://orgmode.org][Org Documentation]] and [[#overview]].
+
+** TODO [#A] Implement tokenizer
+SCHEDULED: <2026-12-12 Sat 10:00 +1w>
+DEADLINE: <2026-12-19 Sat>
+
+- [X] Parse headings and drawers
+- [ ] Add embedded code blocks [2026-12-12]
+
+** DONE Write embedded examples
+CLOSED: [2026-12-11 Fri 18:30]
+
+#+BEGIN_SRC python :results output
+def greet(name: str) -> str:
+    return f"Hello, {name}!"
+
+print(greet("Org"))
+#+END_SRC
+
+#+RESULTS:
+: Hello, Org!
+
+#+BEGIN_SRC unknownlang
+plain fallback block content
+#+END_SRC
+
+| Language | Extension | Status |
+|----------+-----------+--------|
+| Org      | ~.org~    | Ready  |
+| BibTeX   | ~.bib~    | Ready  |

@@ -1,0 +1,244 @@
+| // Azure Bicep infrastructure template
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| targetScope = 'resourceGroup'
+  ^^^^^^^^^^^ kwd
+              ^ oper
+                ^^^^^^^^^^^^^^^ str
+|
+| /* Multi-line comment describing parameters */
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| metadata description = 'Storage and web app stack'
+  ^^^^^^^^ kwd
+           ^^^^^^^^^^^ var
+                       ^ oper
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+|
+| type storageSku = 'Standard_LRS' | 'Standard_GRS'
+  ^^^^ kwd
+       ^^^^^^^^^^ type
+                  ^ oper
+                    ^^^^^^^^^^^^^^ str
+                                   ^ oper
+                                     ^^^^^^^^^^^^^^ str
+|
+| @description('Deployment region')
+  ^^^^^^^^^^^^ kwd
+              ^ punct
+               ^^^^^^^^^^^^^^^^^^^ str
+                                  ^ punct
+| @allowed([
+  ^^^^^^^^ kwd
+          ^^ punct
+|   'eastus'
+    ^^^^^^^^ str
+|   'westeurope'
+    ^^^^^^^^^^^^ str
+| ])
+  ^^ punct
+| param location string = resourceGroup().location
+  ^^^^^ kwd
+        ^^^^^^^^ var
+                 ^^^^^^ type
+                        ^ oper
+                          ^^^^^^^^^^^^^ func
+                                       ^^^ punct
+                                          ^^^^^^^^ prop
+|
+| @minLength(3)
+  ^^^^^^^^^^ kwd
+            ^ punct
+             ^ num
+              ^ punct
+| @maxLength(24)
+  ^^^^^^^^^^ kwd
+            ^ punct
+             ^^ num
+               ^ punct
+| param appName string
+  ^^^^^ kwd
+        ^^^^^^^ var
+                ^^^^^^ type
+|
+| param enableHttps bool = true
+  ^^^^^ kwd
+        ^^^^^^^^^^^ var
+                    ^^^^ type
+                         ^ oper
+                           ^^^^ const
+| param instanceCount int = 2
+  ^^^^^ kwd
+        ^^^^^^^^^^^^^ var
+                      ^^^ type
+                          ^ oper
+                            ^ num
+| param tags object = {
+  ^^^^^ kwd
+        ^^^^ var
+             ^^^^^^ type
+                    ^ oper
+                      ^ punct
+|   env: 'prod'
+    ^^^ var
+       ^ punct
+         ^^^^^^ str
+|   managedBy: 'bicep'
+    ^^^^^^^^^ var
+             ^ punct
+               ^^^^^^^ str
+| }
+  ^ punct
+|
+| var prefix = '${appName}-${location}'
+  ^^^ kwd
+      ^^^^^^ var
+             ^ oper
+               ^ str
+                ^^ kwd
+                  ^^^^^^^ var
+                         ^ kwd
+                          ^ str
+                           ^^ kwd
+                             ^^^^^^^^ var
+                                     ^ kwd
+                                      ^ str
+| var notes = '''
+  ^^^ kwd
+      ^^^^^ var
+            ^ oper
+              ^^^~ str
+| Multiline raw string
+  ^^^^^^^^^^^^^^^^^^^^~ str
+| with 'quotes' and ${not_interpolated}
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ str
+| '''
+  ^^^ str
+|
+| func makeStorageName(base string, suffix int) string => '${base}${suffix}'
+  ^^^^ kwd
+       ^^^^^^^^^^^^^^^ func
+                      ^ punct
+                       ^^^^ var
+                            ^^^^^^ type
+                                  ^ punct
+                                    ^^^^^^ var
+                                           ^^^ type
+                                              ^ punct
+                                                ^^^^^^ type
+                                                       ^^ oper
+                                                          ^ str
+                                                           ^^ kwd
+                                                             ^^^^ var
+                                                                 ^^^ kwd
+                                                                    ^^^^^^ var
+                                                                          ^ kwd
+                                                                           ^ str
+|
+| resource existingVnet 'Microsoft.Network/virtualNetworks@2023-05-01' existing = {
+  ^^^^^^^^ kwd
+           ^^^^^^^^^^^^ var
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                                                       ^^^^^^^^ kwd
+                                                                                ^ oper
+                                                                                  ^ punct
+|   name: '${prefix}-vnet'
+    ^^^^ var
+        ^ punct
+          ^ str
+           ^^ kwd
+             ^^^^^^ var
+                   ^ kwd
+                    ^^^^^^ str
+| }
+  ^ punct
+|
+| resource storage 'Microsoft.Storage/storageAccounts@2023-01-01' = [
+  ^^^^^^^^ kwd
+           ^^^^^^^ var
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                                                  ^ oper
+                                                                    ^ punct
+|   for i in range(0, instanceCount): if (enableHttps) {
+    ^^^ kwd
+        ^ var
+          ^^ kwd
+             ^^^^^ func
+                  ^ punct
+                   ^ num
+                    ^ punct
+                      ^^^^^^^^^^^^^ var
+                                   ^^ punct
+                                      ^^ kwd
+                                         ^ punct
+                                          ^^^^^^^^^^^ var
+                                                     ^ punct
+                                                       ^ punct
+|     name: makeStorageName(appName, i)
+      ^^^^ var
+          ^ punct
+            ^^^^^^^^^^^^^^^ func
+                           ^ punct
+                            ^^^^^^^ var
+                                   ^ punct
+                                     ^ var
+                                      ^ punct
+|     location: location
+      ^^^^^^^^ var
+              ^ punct
+                ^^^^^^^^ var
+|     sku: {
+      ^^^ var
+         ^ punct
+           ^ punct
+|       name: 'Standard_LRS'
+        ^^^^ var
+            ^ punct
+              ^^^^^^^^^^^^^^ str
+|     }
+      ^ punct
+|     kind: 'StorageV2'
+      ^^^^ var
+          ^ punct
+            ^^^^^^^^^^^ str
+|     properties: {
+      ^^^^^^^^^^ var
+                ^ punct
+                  ^ punct
+|       supportsHttpsTrafficOnly: enableHttps
+        ^^^^^^^^^^^^^^^^^^^^^^^^ var
+                                ^ punct
+                                  ^^^^^^^^^^^ var
+|       minimumTlsVersion: 'TLS1_2'
+        ^^^^^^^^^^^^^^^^^ var
+                         ^ punct
+                           ^^^^^^^^ str
+|     }
+      ^ punct
+|     tags: tags
+      ^^^^ var
+          ^ punct
+            ^^^^ var
+|   }
+    ^ punct
+| ]
+  ^ punct
+|
+| output primaryEndpoint string = storage[0].properties.primaryEndpoints.blob
+  ^^^^^^ kwd
+         ^^^^^^^^^^^^^^^ var
+                         ^^^^^^ type
+                                ^ oper
+                                  ^^^^^^^ var
+                                         ^ punct
+                                          ^ num
+                                           ^^ punct
+                                             ^^^^^^^^^^ prop
+                                                       ^ punct
+                                                        ^^^^^^^^^^^^^^^^ prop
+                                                                        ^ punct
+                                                                         ^^^^ prop
+| output emptyVal object = null
+  ^^^^^^ kwd
+         ^^^^^^^^ var
+                  ^^^^^^ type
+                         ^ oper
+                           ^^^^ const

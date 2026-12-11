@@ -1,0 +1,194 @@
+| /**
+  ^^^~ cmnt
+|  * @name Untrusted command execution
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|  * @kind path-problem
+  ^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|  * @id py/command-injection
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|  */
+  ^^^ cmnt
+| import python
+  ^^^^^^ kwd
+         ^^^^^^ var
+| import semmle.python.dataflow.new.TaintTracking
+  ^^^^^^ kwd
+         ^^^^^^ var
+               ^ punct
+                ^^^^^^ prop
+                      ^ punct
+                       ^^^^^^^^ prop
+                               ^ punct
+                                ^^^ prop
+                                   ^ punct
+                                    ^^^^^^^^^^^^^ prop
+|
+| // Detect tainted strings flowing into shell commands
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| pragma[inline]
+  ^^^^^^ kwd
+        ^ punct
+         ^^^^^^ prop
+               ^ punct
+| private predicate isDangerousSink(DataFlow::Node sink) {
+  ^^^^^^^ kwd
+          ^^^^^^^^^ kwd
+                    ^^^^^^^^^^^^^^^ func
+                                   ^ punct
+                                    ^^^^^^^^ var
+                                            ^^ punct
+                                              ^^^^ var
+                                                   ^^^^ var
+                                                       ^ punct
+                                                         ^ punct
+|   exists(CallNode call |
+    ^^^^^^ kwd
+          ^ punct
+           ^^^^^^^^ var
+                    ^^^^ var
+                         ^ oper
+|     call.getFunction().toString() = "subprocess.run" and
+      ^^^^ var
+          ^ punct
+           ^^^^^^^^^^^ func
+                      ^^^ punct
+                         ^^^^^^^^ func
+                                 ^^ punct
+                                    ^ oper
+                                      ^^^^^^^^^^^^^^^^ str
+                                                       ^^^ kwd
+|     sink.asExpr() = call.getArg(0)
+      ^^^^ var
+          ^ punct
+           ^^^^^^ func
+                 ^^ punct
+                    ^ oper
+                      ^^^^ var
+                          ^ punct
+                           ^^^^^^ func
+                                 ^ punct
+                                  ^ num
+                                   ^ punct
+|   )
+    ^ punct
+| }
+  ^ punct
+|
+| class RawNode extends @expr {
+  ^^^^^ kwd
+        ^^^^^^^ type
+                ^^^^^^^ kwd
+                        ^^^^^ prop
+                              ^ punct
+|   string toString() { result = "expr" }
+    ^^^^^^ type
+           ^^^^^^^^ func
+                   ^^ punct
+                      ^ punct
+                        ^^^^^^ kwd
+                               ^ oper
+                                 ^^^^^^ str
+                                        ^ punct
+| }
+  ^ punct
+|
+| class CommandFlow extends DataFlow::ConfigSig {
+  ^^^^^ kwd
+        ^^^^^^^^^^^ type
+                    ^^^^^^^ kwd
+                            ^^^^^^^^ type
+                                    ^^ punct
+                                      ^^^^^^^^^ type
+                                                ^ punct
+|   predicate isSource(DataFlow::Node source) {
+    ^^^^^^^^^ kwd
+              ^^^^^^^^ func
+                      ^ punct
+                       ^^^^^^^^ var
+                               ^^ punct
+                                 ^^^^ var
+                                      ^^^^^^ var
+                                            ^ punct
+                                              ^ punct
+|     source instanceof RemoteFlowSource
+      ^^^^^^ var
+             ^^^^^^^^^^ kwd
+                        ^^^^^^^^^^^^^^^^ type
+|   }
+    ^ punct
+|
+|   predicate isSink(DataFlow::Node sink) {
+    ^^^^^^^^^ kwd
+              ^^^^^^ func
+                    ^ punct
+                     ^^^^^^^^ var
+                             ^^ punct
+                               ^^^^ var
+                                    ^^^^ var
+                                        ^ punct
+                                          ^ punct
+|     isDangerousSink(sink)
+      ^^^^^^^^^^^^^^^ func
+                     ^ punct
+                      ^^^^ var
+                          ^ punct
+|   }
+    ^ punct
+| }
+  ^ punct
+|
+| from CommandFlow::PathNode source, CommandFlow::PathNode sink, int depth, boolean ok
+  ^^^^ kwd
+       ^^^^^^^^^^^ var
+                  ^^ punct
+                    ^^^^^^^^ var
+                             ^^^^^^ var
+                                   ^ punct
+                                     ^^^^^^^^^^^ var
+                                                ^^ punct
+                                                  ^^^^^^^^ var
+                                                           ^^^^ var
+                                                               ^ punct
+                                                                 ^^^ type
+                                                                     ^^^^^ var
+                                                                          ^ punct
+                                                                            ^^^^^^^ type
+                                                                                    ^^ var
+| where
+  ^^^^^ kwd
+|   CommandFlow::flowPath(source, sink) and
+    ^^^^^^^^^^^ var
+               ^^ punct
+                 ^^^^^^^^ func
+                         ^ punct
+                          ^^^^^^ var
+                                ^ punct
+                                  ^^^^ var
+                                      ^ punct
+                                        ^^^ kwd
+|   depth >= 1 and
+    ^^^^^ var
+          ^^ oper
+             ^ num
+               ^^^ kwd
+|   ok = true
+    ^^ var
+       ^ oper
+         ^^^^ const
+| select sink.getNode(), source, sink, "Shell command depends on $@.", source.getNode(), "user input"
+  ^^^^^^ kwd
+         ^^^^ var
+             ^ punct
+              ^^^^^^^ func
+                     ^^^ punct
+                         ^^^^^^ var
+                               ^ punct
+                                 ^^^^ var
+                                     ^ punct
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                                                     ^ punct
+                                                                       ^^^^^^ var
+                                                                             ^ punct
+                                                                              ^^^^^^^ func
+                                                                                     ^^^ punct
+                                                                                         ^^^^^^^^^^^^ str

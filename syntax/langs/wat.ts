@@ -40,7 +40,7 @@ const WAT_DEC_DIGITS = cs.digit.union("_");
 export default defineLang(
   {
     name: "wat",
-    aliases: ["wast"],
+    aliases: ["wast", "wasm"],
     group: "systems",
     extensions: ["wat", "wast"],
   },

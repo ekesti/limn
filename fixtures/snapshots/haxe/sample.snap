@@ -1,0 +1,225 @@
+| package demo;
+  ^^^^^^^ kwd
+          ^^^^ var
+              ^ punct
+|
+| // Haxe geometry example
+  ^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| /* Multi-line comment */
+  ^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|
+| typedef Point2D = {
+  ^^^^^^^ kwd
+          ^^^^^^^ type
+                  ^ oper
+                    ^ punct
+| 	var x: Float;
+  	^^^ kwd
+  	    ^ var
+  	     ^ punct
+  	       ^^^^^ type
+  	            ^ punct
+| 	var y: Float;
+  	^^^ kwd
+  	    ^ var
+  	     ^ punct
+  	       ^^^^^ type
+  	            ^ punct
+| }
+  ^ punct
+|
+| enum Color {
+  ^^^^ kwd
+       ^^^^^ type
+             ^ punct
+| 	Rgb(r: Int, g: Int, b: Int);
+  	^^^ func
+  	   ^ punct
+  	    ^ var
+  	     ^ punct
+  	       ^^^ type
+  	          ^ punct
+  	            ^ var
+  	             ^ punct
+  	               ^^^ type
+  	                  ^ punct
+  	                    ^ var
+  	                     ^ punct
+  	                       ^^^ type
+  	                          ^^ punct
+| 	Named(name: String);
+  	^^^^^ func
+  	     ^ punct
+  	      ^^^^ var
+  	          ^ punct
+  	            ^^^^^^ type
+  	                  ^^ punct
+| }
+  ^ punct
+|
+| @:keep
+  ^^^^^^ kwd
+| class Greeter {
+  ^^^^^ kwd
+        ^^^^^^^ type
+                ^ punct
+| 	final prefix: String;
+  	^^^^^ kwd
+  	      ^^^^^^ var
+  	            ^ punct
+  	              ^^^^^^ type
+  	                    ^ punct
+|
+| 	public function new(prefix: String) {
+  	^^^^^^ kwd
+  	       ^^^^^^^^ kwd
+  	                ^^^ func
+  	                   ^ punct
+  	                    ^^^^^^ var
+  	                          ^ punct
+  	                            ^^^^^^ type
+  	                                  ^ punct
+  	                                    ^ punct
+| 		this.prefix = prefix;
+  		^^^^ kwd
+  		    ^ punct
+  		     ^^^^^^ prop
+  		            ^ oper
+  		              ^^^^^^ var
+  		                    ^ punct
+| 	}
+  	^ punct
+|
+| 	@:inline
+  	^^^^^^^^ kwd
+| 	public function format(name: String, count: Int): String {
+  	^^^^^^ kwd
+  	       ^^^^^^^^ kwd
+  	                ^^^^^^ func
+  	                      ^ punct
+  	                       ^^^^ var
+  	                           ^ punct
+  	                             ^^^^^^ type
+  	                                   ^ punct
+  	                                     ^^^^^ var
+  	                                          ^ punct
+  	                                            ^^^ type
+  	                                               ^^ punct
+  	                                                  ^^^^^^ type
+  	                                                         ^ punct
+| 		#if debug
+  		^^^ kwd
+  		    ^^^^^ var
+| 		var mode = "debug\n";
+  		^^^ kwd
+  		    ^^^^ var
+  		         ^ oper
+  		           ^^^^^^ str
+  		                 ^^ esc
+  		                   ^ str
+  		                    ^ punct
+| 		#elseif release
+  		^^^^^^^ kwd
+  		        ^^^^^^^ var
+| 		var mode = "release";
+  		^^^ kwd
+  		    ^^^^ var
+  		         ^ oper
+  		           ^^^^^^^^^ str
+  		                    ^ punct
+| 		#else
+  		^^^^^ kwd
+| 		var mode = "default";
+  		^^^ kwd
+  		    ^^^^ var
+  		         ^ oper
+  		           ^^^^^^^^^ str
+  		                    ^ punct
+| 		#end
+  		^^^^ kwd
+| 		var re = ~/^[A-Za-z]+$/i;
+  		^^^ kwd
+  		    ^^ var
+  		       ^ oper
+  		         ^^ punct
+  		           ^ oper
+  		            ^^^^^^^^ type
+  		                    ^^ oper
+  		                      ^ punct
+  		                       ^ kwd
+  		                        ^ punct
+| 		var valid: Bool = re.match(name);
+  		^^^ kwd
+  		    ^^^^^ var
+  		         ^ punct
+  		           ^^^^ type
+  		                ^ oper
+  		                  ^^ var
+  		                    ^ punct
+  		                     ^^^^^ func
+  		                          ^ punct
+  		                           ^^^^ var
+  		                               ^^ punct
+| 		return '${prefix} $name ($mode, $$100, ok=${valid}, n=${count + 1})';
+  		^^^^^^ kwd
+  		       ^ str
+  		        ^^ kwd
+  		          ^^^^^^ var
+  		                ^ kwd
+  		                 ^ str
+  		                  ^^^^^ var
+  		                       ^^ str
+  		                         ^^^^^ var
+  		                              ^^ str
+  		                                ^^ esc
+  		                                  ^^^^^^^^ str
+  		                                          ^^ kwd
+  		                                            ^^^^^ var
+  		                                                 ^ kwd
+  		                                                  ^^^^ str
+  		                                                      ^^ kwd
+  		                                                        ^^^^^ var
+  		                                                              ^ oper
+  		                                                                ^ num
+  		                                                                 ^ kwd
+  		                                                                  ^^ str
+  		                                                                    ^ punct
+| 	}
+  	^ punct
+|
+| 	static public function main(): Void {
+  	^^^^^^ kwd
+  	       ^^^^^^ kwd
+  	              ^^^^^^^^ kwd
+  	                       ^^^^ func
+  	                           ^^^ punct
+  	                               ^^^^ type
+  	                                    ^ punct
+| 		var g = new Greeter("Hello");
+  		^^^ kwd
+  		    ^ var
+  		      ^ oper
+  		        ^^^ kwd
+  		            ^^^^^^^ type
+  		                   ^ punct
+  		                    ^^^^^^^ str
+  		                           ^^ punct
+| 		trace(g.format("Haxe", 3), true, null);
+  		^^^^^ func
+  		     ^ punct
+  		      ^ var
+  		       ^ punct
+  		        ^^^^^^ func
+  		              ^ punct
+  		               ^^^^^^ str
+  		                     ^ punct
+  		                       ^ num
+  		                        ^^ punct
+  		                           ^^^^ const
+  		                               ^ punct
+  		                                 ^^^^ const
+  		                                     ^^ punct
+| 	}
+  	^ punct
+| }
+  ^ punct

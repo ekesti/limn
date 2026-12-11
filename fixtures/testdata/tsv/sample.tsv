@@ -1,0 +1,5 @@
+id	name	score	active	ratio	notes
+1	"Alice ""Ace"" Smith"	98.5	true	1.25e-2	"Lead engineer"
+2	Bob Jones	-42	FALSE	0.75	null
+3	Charlie Kim	100	True	+3.5	2026-12-12
+4	item-42	0	false	NULL	plain text value

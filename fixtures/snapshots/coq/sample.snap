@@ -1,0 +1,131 @@
+| (* Coq (* nested *) comment *)
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| Require Import Arith.
+  ^^^^^^^ kwd
+          ^^^^^^ kwd
+                 ^^^^^ var
+                      ^ punct
+|
+| Inductive tree (A : Type) : Type :=
+  ^^^^^^^^^ kwd
+            ^^^^ type
+                 ^ punct
+                  ^ var
+                    ^ punct
+                      ^^^^ type
+                          ^ punct
+                            ^ punct
+                              ^^^^ type
+                                   ^^ oper
+|   | Leaf : tree A
+    ^ oper
+      ^^^^ var
+           ^ punct
+             ^^^^ var
+                  ^ var
+|   | Node : A -> tree A -> tree A -> tree A.
+    ^ oper
+      ^^^^ var
+           ^ punct
+             ^ var
+               ^^ oper
+                  ^^^^ var
+                       ^ var
+                         ^^ oper
+                            ^^^^ var
+                                 ^ var
+                                   ^^ oper
+                                      ^^^^ var
+                                           ^ var
+                                            ^ punct
+|
+| Fixpoint size {A : Type} (t : tree A) : nat :=
+  ^^^^^^^^ kwd
+           ^^^^ func
+                ^ punct
+                 ^ var
+                   ^ punct
+                     ^^^^ type
+                         ^ punct
+                           ^ punct
+                            ^ var
+                              ^ punct
+                                ^^^^ var
+                                     ^ var
+                                      ^ punct
+                                        ^ punct
+                                          ^^^ type
+                                              ^^ oper
+|   match t with
+    ^^^^^ kwd
+          ^ var
+            ^^^^ kwd
+|   | Leaf => 0
+    ^ oper
+      ^^^^ var
+           ^^ oper
+              ^ num
+|   | Node _ l r => 1 + size l + size r
+    ^ oper
+      ^^^^ var
+           ^ var
+             ^ var
+               ^ var
+                 ^^ oper
+                    ^ num
+                      ^ oper
+                        ^^^^ var
+                             ^ var
+                               ^ oper
+                                 ^^^^ var
+                                      ^ var
+|   end.
+    ^^^ kwd
+       ^ punct
+|
+| Lemma add_zero_r : forall n : nat, n + 0 = n.
+  ^^^^^ kwd
+        ^^^^^^^^^^ func
+                   ^ punct
+                     ^^^^^^ kwd
+                            ^ var
+                              ^ punct
+                                ^^^ type
+                                   ^ punct
+                                     ^ var
+                                       ^ oper
+                                         ^ num
+                                           ^ oper
+                                             ^ var
+                                              ^ punct
+| Proof.
+  ^^^^^ kwd
+       ^ punct
+|   intros n. induction n as [| n' IH].
+    ^^^^^^ kwd
+           ^ var
+            ^ punct
+              ^^^^^^^^^ kwd
+                        ^ var
+                          ^^ kwd
+                             ^ punct
+                              ^ oper
+                                ^^ var
+                                   ^^ var
+                                     ^^ punct
+|   - reflexivity.
+    ^ oper
+      ^^^^^^^^^^^ kwd
+                 ^ punct
+|   - simpl. rewrite IH. reflexivity.
+    ^ oper
+      ^^^^^ kwd
+           ^ punct
+             ^^^^^^^ kwd
+                     ^^ var
+                       ^ punct
+                         ^^^^^^^^^^^ kwd
+                                    ^ punct
+| Qed.
+  ^^^ kwd
+     ^ punct

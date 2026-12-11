@@ -1,0 +1,22 @@
+// Azure Kusto Query Language (KQL) sample
+let window = 1h;
+let cutoff = ago(7d);
+let ignored = dynamic(["healthz", "metrics"]);
+let rawPattern = @"ERROR:\s+""timeout""";
+let banner = """
+service latency summary
+""";
+Requests
+| where Timestamp > cutoff and Duration > 250ms
+| where Endpoint !in~ (ignored) and Message matches regex rawPattern
+| extend LatencySec = todouble(Duration) / 1000.0, IsError = StatusCode >= 500
+| mv-expand Tag = Tags to typeof(string)
+| summarize
+    Total = count(),
+    Errors = countif(IsError == true),
+    P95 = percentile(LatencySec, 95)
+    by Service, bin(Timestamp, 5m)
+| project-rename ServiceName = Service
+| project-away Errors
+| top 20 by P95 desc
+| render timechart with (title = banner)

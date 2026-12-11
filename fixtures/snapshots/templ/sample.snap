@@ -1,0 +1,281 @@
+| package views
+  ^^^^^^^ kwd
+          ^^^^^ var
+|
+| import "fmt"
+  ^^^^^^ kwd
+         ^^^^^ str
+|
+| type Item struct {
+  ^^^^ kwd
+       ^^^^ var
+            ^^^^^^ kwd
+                   ^ punct
+| 	ID     int
+  	^^ var
+  	       ^^^ type
+| 	Name   string
+  	^^^^ var
+  	       ^^^^^^ type
+| 	Active bool
+  	^^^^^^ var
+  	       ^^^^ type
+| }
+  ^ punct
+|
+| css buttonStyle(bg string) {
+  ^^^ kwd
+      ^^^^^^^^^^^ func
+                 ^ punct
+                  ^^ var
+                     ^^^^^^ type
+                           ^ punct
+                             ^ punct
+| 	background-color: { bg };
+  	^^^^^^^^^^^^^^^^ prop
+  	                ^ punct
+  	                  ^ punct
+  	                    ^^ var
+  	                       ^^ punct
+| 	padding: 0.5rem 1rem;
+  	^^^^^^^ prop
+  	       ^ punct
+  	         ^^^^^^ num
+  	                ^^^^ num
+  	                    ^ punct
+| 	color: #ffffff;
+  	^^^^^ prop
+  	     ^ punct
+  	       ^^^^^^^ num
+  	              ^ punct
+| }
+  ^ punct
+|
+| script showNotice(msg string) {
+  ^^^^^^ kwd
+         ^^^^^^^^^^ func
+                   ^ punct
+                    ^^^ var
+                        ^^^^^^ type
+                              ^ punct
+                                ^ punct
+| 	console.log(msg);
+  	^^^^^^^ var
+  	       ^ punct
+  	        ^^^ func
+  	           ^ punct
+  	            ^^^ var
+  	               ^^ punct
+| }
+  ^ punct
+|
+| templ Header(title string) {
+  ^^^^^ kwd
+        ^^^^^^ func
+              ^ punct
+               ^^^^^ var
+                     ^^^^^^ type
+                           ^ punct
+                             ^ punct
+| 	<header class="hero">
+  	^ punct
+  	 ^^^^^^ kwd
+  	        ^^^^^ prop
+  	             ^ oper
+  	              ^^^^^^ str
+  	                    ^ punct
+| 		<h1>{ title }</h1>
+  		^ punct
+  		 ^^ kwd
+  		   ^^ punct
+  		      ^^^^^ var
+  		            ^^^ punct
+  		               ^^ kwd
+  		                 ^ punct
+| 	</header>
+  	^^ punct
+  	  ^^^^^^ kwd
+  	        ^ punct
+| }
+  ^ punct
+|
+| // Page renders the main item listing.
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| templ Page(title string, items []Item) {
+  ^^^^^ kwd
+        ^^^^ func
+            ^ punct
+             ^^^^^ var
+                   ^^^^^^ type
+                         ^ punct
+                           ^^^^^ var
+                                 ^^ punct
+                                   ^^^^ var
+                                       ^ punct
+                                         ^ punct
+| 	<!DOCTYPE html>
+  	^^^^^^^^^^^^^^^ section
+| 	<html lang="en">
+  	^ punct
+  	 ^^^^ kwd
+  	      ^^^^ prop
+  	          ^ oper
+  	           ^^^^ str
+  	               ^ punct
+| 		<head>
+  		^ punct
+  		 ^^^^ kwd
+  		     ^ punct
+| 			<title>{ title }</title>
+  			^ punct
+  			 ^^^^^ kwd
+  			      ^^ punct
+  			         ^^^^^ var
+  			               ^^^ punct
+  			                  ^^^^^ kwd
+  			                       ^ punct
+| 		</head>
+  		^^ punct
+  		  ^^^^ kwd
+  		      ^ punct
+| 		<body>
+  		^ punct
+  		 ^^^^ kwd
+  		     ^ punct
+| 			<!-- Component invocation -->
+  			^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| 			@Header(title)
+  			^ kwd
+  			 ^^^^^^ func
+  			       ^ punct
+  			        ^^^^^ var
+  			             ^ punct
+| 			if len(items) > 0 {
+  			^^ kwd
+  			   ^^^ func
+  			      ^ punct
+  			       ^^^^^ var
+  			            ^ punct
+  			              ^ oper
+  			                ^ num
+  			                  ^ punct
+| 				<ul class="items">
+  				^ punct
+  				 ^^ kwd
+  				    ^^^^^ prop
+  				         ^ oper
+  				          ^^^^^^^ str
+  				                 ^ punct
+| 					for _, item := range items {
+  					^^^ kwd
+  					    ^ var
+  					     ^ punct
+  					       ^^^^ var
+  					            ^^ oper
+  					               ^^^^^ kwd
+  					                     ^^^^^ var
+  					                           ^ punct
+| 						<li data-id={ fmt.Sprint(item.ID) } class={ "row", templ.KV("active", item.Active) }>
+  						^ punct
+  						 ^^ kwd
+  						    ^^^^^^^ prop
+  						           ^ oper
+  						            ^ punct
+  						              ^^^ var
+  						                 ^ punct
+  						                  ^^^^^^ func
+  						                        ^ punct
+  						                         ^^^^ var
+  						                             ^ punct
+  						                              ^^ prop
+  						                                ^ punct
+  						                                  ^ punct
+  						                                    ^^^^^ prop
+  						                                         ^ oper
+  						                                          ^ punct
+  						                                            ^^^^^ str
+  						                                                 ^ punct
+  						                                                   ^^^^^ var
+  						                                                        ^ punct
+  						                                                         ^^ func
+  						                                                           ^ punct
+  						                                                            ^^^^^^^^ str
+  						                                                                    ^ punct
+  						                                                                      ^^^^ var
+  						                                                                          ^ punct
+  						                                                                           ^^^^^^ prop
+  						                                                                                 ^ punct
+  						                                                                                   ^^ punct
+| 							<span>{ item.Name }</span>
+  							^ punct
+  							 ^^^^ kwd
+  							     ^^ punct
+  							        ^^^^ var
+  							            ^ punct
+  							             ^^^^ prop
+  							                  ^^^ punct
+  							                     ^^^^ kwd
+  							                         ^ punct
+| 						</li>
+  						^^ punct
+  						  ^^ kwd
+  						    ^ punct
+| 					}
+  					^ punct
+| 				</ul>
+  				^^ punct
+  				  ^^ kwd
+  				    ^ punct
+| 			} else {
+  			^ punct
+  			  ^^^^ kwd
+  			       ^ punct
+| 				<p>No items &amp; nothing to show.</p>
+  				^ punct
+  				 ^ kwd
+  				  ^ punct
+  				            ^^^^^ esc
+  				                                  ^^ punct
+  				                                    ^ kwd
+  				                                     ^ punct
+| 			}
+  			^ punct
+| 			<button class={ buttonStyle("#2563eb") } onClick={ showNotice("Saved") }>
+  			^ punct
+  			 ^^^^^^ kwd
+  			        ^^^^^ prop
+  			             ^ oper
+  			              ^ punct
+  			                ^^^^^^^^^^^ func
+  			                           ^ punct
+  			                            ^^^^^^^^^ str
+  			                                     ^ punct
+  			                                       ^ punct
+  			                                         ^^^^^^^ prop
+  			                                                ^ oper
+  			                                                 ^ punct
+  			                                                   ^^^^^^^^^^ func
+  			                                                             ^ punct
+  			                                                              ^^^^^^^ str
+  			                                                                     ^ punct
+  			                                                                       ^^ punct
+| 				Save
+| 			</button>
+  			^^ punct
+  			  ^^^^^^ kwd
+  			        ^ punct
+| 			{ children... }
+  			^ punct
+  			  ^^^^^^^^ var
+  			          ^^^ punct
+  			              ^ punct
+| 		</body>
+  		^^ punct
+  		  ^^^^ kwd
+  		      ^ punct
+| 	</html>
+  	^^ punct
+  	  ^^^^ kwd
+  	      ^ punct
+| }
+  ^ punct

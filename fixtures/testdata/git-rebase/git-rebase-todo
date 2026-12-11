@@ -1,0 +1,14 @@
+# Interactive rebase onto main
+label onto
+pick 1a2b3c4 feat: add token stream API
+reword 5d6e7f890a1b2c3 refactor: simplify mode stack
+edit 9f8e7d6 fix: handle CRLF newlines
+squash a1b2c3d4e5f60718293a4b5c6d7e8f9012345678 test: add snapshot tests
+fixup -C 778899a docs: update README examples
+fixup -c 445566b chore: clean up unused imports
+exec go test ./...
+break
+drop deadbeef1234567 wip: debug logging
+merge -C 0a1b2c3 topic-branch # Merge branch 'topic-branch'
+update-ref refs/heads/topic-branch
+reset onto

@@ -1,0 +1,252 @@
+| ###
+  ^^^~ cmnt
+| CoffeeScript 2 sample:
+  ^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+| block comments, strings, heregex, classes, comprehensions.
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+| ###
+  ^^^ cmnt
+|
+| # Configuration constants
+  ^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| DEFAULT_LIMIT = 50
+  ^^^^^^^^^^^^^ var
+                ^ oper
+                  ^^ num
+| ENABLED = yes
+  ^^^^^^^ var
+          ^ oper
+            ^^^ kwd
+| DEBUG = off
+  ^^^^^ var
+        ^ oper
+          ^^^ kwd
+| EMPTY = null
+  ^^^^^ var
+        ^ oper
+          ^^^^ const
+|
+| VERSION_RE = ///
+  ^^^^^^^^^^ var
+             ^ oper
+               ^^^ punct
+                  ~ str
+|   ^v(\d+)\.(\d+)\.(\d+)   # major.minor.patch
+  ^^^^^ str
+       ^^ esc
+         ^^ str
+           ^^ esc
+             ^ str
+              ^^ esc
+                ^^ str
+                  ^^ esc
+                    ^ str
+                     ^^ esc
+                       ^^^^^ str
+                            ^^^^^^^^^^^^^^^^^^^ cmnt
+                                               ~ str
+|   (?:-([a-z0-9.]+))?      # optional prerelease
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                            ^^^^^^^^^^^^^^^^^^^^^ cmnt
+                                                 ~ str
+|   $
+  ^^^~ str
+| ///i
+  ^^^ punct
+     ^ kwd
+|
+| class ItemStore extends EventTarget
+  ^^^^^ kwd
+        ^^^^^^^^^ type
+                  ^^^^^^^ kwd
+                          ^^^^^^^^^^^ type
+|   constructor: (@name, @items = []) ->
+    ^^^^^^^^^^^ prop
+               ^ punct
+                 ^ punct
+                  ^^^^^ prop
+                       ^ punct
+                         ^^^^^^ prop
+                                ^ oper
+                                  ^^^ punct
+                                      ^^ oper
+|     super()
+      ^^^^^ kwd
+           ^^ punct
+|
+|   find: (pattern) ->
+    ^^^^ prop
+        ^ punct
+          ^ punct
+           ^^^^^^^ var
+                  ^ punct
+                    ^^ oper
+|     re = /^[a-z0-9_-]+$/i
+      ^^ var
+         ^ oper
+           ^ punct
+            ^ oper
+             ^^^^^^^^^^ type
+                       ^^ oper
+                         ^ punct
+                          ^ kwd
+|     return [] unless pattern? and re.test pattern
+      ^^^^^^ kwd
+             ^^ punct
+                ^^^^^^ kwd
+                       ^^^^^^^ var
+                              ^ oper
+                                ^^^ kwd
+                                    ^^ var
+                                      ^ punct
+                                       ^^^^ prop
+                                            ^^^^^^^ var
+|     item for item in @items when item.title.includes pattern
+      ^^^^ var
+           ^^^ kwd
+               ^^^^ var
+                    ^^ kwd
+                       ^^^^^^ prop
+                              ^^^^ kwd
+                                   ^^^^ var
+                                       ^ punct
+                                        ^^^^^ prop
+                                             ^ punct
+                                              ^^^^^^^^ prop
+                                                       ^^^^^^^ var
+|
+|   summary: =>
+    ^^^^^^^ prop
+           ^ punct
+             ^^ oper
+|     count = @items.length
+      ^^^^^ var
+            ^ oper
+              ^^^^^^ prop
+                    ^ punct
+                     ^^^^^^ prop
+|     ratio = count / 2 + .5
+      ^^^^^ var
+            ^ oper
+              ^^^^^ var
+                    ^ oper
+                      ^ num
+                        ^ oper
+                          ^^ num
+|     """
+      ^^^~ str
+|     Store: #{@name}
+  ^^^^^^^^^^^ str
+             ^^ kwd
+               ^^^^^ prop
+                    ^ kwd
+                     ~ str
+|     Count: #{count} (ratio: #{ratio})
+  ^^^^^^^^^^^ str
+             ^^ kwd
+               ^^^^^ var
+                    ^ kwd
+                     ^^^^^^^^^ str
+                              ^^ kwd
+                                ^^^^^ var
+                                     ^ kwd
+                                      ^~ str
+|     """
+  ^^^^^^^ str
+|
+|   rawNote: ->
+    ^^^^^^^ prop
+           ^ punct
+             ^^ oper
+|     '''
+      ^^^~ str
+|     Single-quoted heredoc: #{not_interpolated}
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ str
+|     '''
+  ^^^^^^^ str
+|
+| run = (store) ->
+  ^^^ var
+      ^ oper
+        ^ punct
+         ^^^^^ var
+              ^ punct
+                ^^ oper
+|   label = if ENABLED and not DEBUG then "live" else 'test'
+    ^^^^^ var
+          ^ oper
+            ^^ kwd
+               ^^^^^^^ var
+                       ^^^ kwd
+                           ^^^ kwd
+                               ^^^^^ var
+                                     ^^^^ kwd
+                                          ^^^^^^ str
+                                                 ^^^^ kwd
+                                                      ^^^^^^ str
+|   switch label
+    ^^^^^^ kwd
+           ^^^^^ var
+|     when "live" then console.log store.summary()
+      ^^^^ kwd
+           ^^^^^^ str
+                  ^^^^ kwd
+                       ^^^^^^^ var
+                              ^ punct
+                               ^^^ prop
+                                   ^^^^^ var
+                                        ^ punct
+                                         ^^^^^^^ func
+                                                ^^ punct
+|     else console.warn "disabled"
+      ^^^^ kwd
+           ^^^^^^^ var
+                  ^ punct
+                   ^^^^ prop
+                        ^^^^^^^^^^ str
+|
+|   for own key, val of { a: 1, b: true, c: undefined, d: Infinity }
+    ^^^ kwd
+        ^^^ kwd
+            ^^^ var
+               ^ punct
+                 ^^^ var
+                     ^^ kwd
+                        ^ punct
+                          ^ prop
+                           ^ punct
+                             ^ num
+                              ^ punct
+                                ^ prop
+                                 ^ punct
+                                   ^^^^ const
+                                       ^ punct
+                                         ^ prop
+                                          ^ punct
+                                            ^^^^^^^^^ const
+                                                     ^ punct
+                                                       ^ prop
+                                                        ^ punct
+                                                          ^^^^^^^^ const
+                                                                   ^ punct
+|     console.log key, val unless val is NaN
+      ^^^^^^^ var
+             ^ punct
+              ^^^ prop
+                  ^^^ var
+                     ^ punct
+                       ^^^ var
+                           ^^^^^^ kwd
+                                  ^^^ var
+                                      ^^ kwd
+                                         ^^^ const
+|
+| ItemStore::clear = -> @items = []
+  ^^^^^^^^^ var
+           ^^ oper
+             ^^^^^ var
+                   ^ oper
+                     ^^ oper
+                        ^^^^^^ prop
+                               ^ oper
+                                 ^^ punct

@@ -1,0 +1,203 @@
+| # Task runner in Crystal
+  ^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| require "json"
+  ^^^^^^^ kwd
+          ^^^^^^ str
+|
+| alias TaskId = Int64
+  ^^^^^ kwd
+        ^^^^^^ type
+               ^ oper
+                 ^^^^^ type
+|
+| module Runner
+  ^^^^^^ kwd
+         ^^^^^^ type
+|   enum Status
+    ^^^^ kwd
+         ^^^^^^ type
+|     Pending
+      ^^^^^^^ var
+|     Done
+      ^^^^ var
+|   end
+    ^^^ kwd
+|
+|   macro define_getter(name)
+    ^^^^^ kwd
+          ^^^^^^^^^^^^^ func
+                       ^ punct
+                        ^^^^ var
+                            ^ punct
+|     def {{ name }}
+      ^^^ kwd
+          ^^ punct
+             ^^^^ var
+                  ^^ punct
+|       @{{ name }}
+         ^^ punct
+            ^^^^ var
+                 ^^ punct
+|     end
+      ^^^ kwd
+|   end
+    ^^^ kwd
+|
+|   class Task
+    ^^^^^ kwd
+          ^^^^ type
+|     @@count : Int32 = 0
+      ^^^^^^^ var
+              ^ punct
+                ^^^^^ type
+                      ^ oper
+                        ^ num
+|     @id : TaskId
+      ^^^ var
+          ^ punct
+            ^^^^^^ var
+|     @title : String
+      ^^^^^^ var
+             ^ punct
+               ^^^^^^ type
+|     @status : Status
+      ^^^^^^^ var
+              ^ punct
+                ^^^^^^ var
+|
+|     def initialize(@id : TaskId, @title : String)
+      ^^^ kwd
+          ^^^^^^^^^^ func
+                    ^ punct
+                     ^^^ var
+                         ^ punct
+                           ^^^^^^ type
+                                 ^ punct
+                                   ^^^^^^ var
+                                          ^ punct
+                                            ^^^^^^ type
+                                                  ^ punct
+|       @status = Status::Pending
+        ^^^^^^^ var
+                ^ oper
+                  ^^^^^^ var
+                        ^^ punct
+                          ^^^^^^^ var
+|       @@count += 1
+        ^^^^^^^ var
+                ^^ oper
+                   ^ num
+|     end
+      ^^^ kwd
+|
+|     def summary(prefix : String = "Task") : String
+      ^^^ kwd
+          ^^^^^^^ func
+                 ^ punct
+                  ^^^^^^ var
+                         ^ punct
+                           ^^^^^^ type
+                                  ^ oper
+                                    ^^^^^^ str
+                                          ^ punct
+                                            ^ punct
+                                              ^^^^^^ type
+|       tags = %w(core fast)
+        ^^^^ var
+             ^ oper
+               ^^^^^^^^^^^^^ str
+|       raw = %q(no #{interp})
+        ^^^ var
+            ^ oper
+              ^^^^^^^^^^^^^^^^ str
+|       ch = '\n'
+        ^^ var
+           ^ oper
+             ^ str
+              ^^ esc
+                ^ str
+|       sym = :ready
+        ^^^ var
+            ^ oper
+              ^^^^^^ const
+|       if @status.is_a?(Status) && !@title.nil?
+        ^^ kwd
+           ^^^^^^^ var
+                  ^ punct
+                   ^^^^^ func
+                        ^ punct
+                         ^^^^^^ var
+                               ^ punct
+                                 ^^ oper
+                                    ^ oper
+                                     ^^^^^^ var
+                                           ^ punct
+                                            ^^^^ prop
+|         "#{prefix} ##{@id}: #{@title} (#{tags.size}, #{sym}, #{raw}, #{ch})"
+          ^ str
+           ^^ kwd
+             ^^^^^^ var
+                   ^ kwd
+                    ^^ str
+                      ^^ kwd
+                        ^^^ var
+                           ^ kwd
+                            ^^ str
+                              ^^ kwd
+                                ^^^^^^ var
+                                      ^ kwd
+                                       ^^ str
+                                         ^^ kwd
+                                           ^^^^ var
+                                               ^ punct
+                                                ^^^^ prop
+                                                    ^ kwd
+                                                     ^^ str
+                                                       ^^ kwd
+                                                         ^^^ var
+                                                            ^ kwd
+                                                             ^^ str
+                                                               ^^ kwd
+                                                                 ^^^ var
+                                                                    ^ kwd
+                                                                     ^^ str
+                                                                       ^^ kwd
+                                                                         ^^ var
+                                                                           ^ kwd
+                                                                            ^^ str
+|       else
+        ^^^^ kwd
+|         "unknown"
+          ^^^^^^^^^ str
+|       end
+        ^^^ kwd
+|     end
+      ^^^ kwd
+|   end
+    ^^^ kwd
+| end
+  ^^^ kwd
+|
+| task = Runner::Task.new(1_i64, "Build")
+  ^^^^ var
+       ^ oper
+         ^^^^^^ var
+               ^^ punct
+                 ^^^^ var
+                     ^ punct
+                      ^^^ func
+                         ^ punct
+                          ^^^^^ num
+                               ^ punct
+                                 ^^^^^^^ str
+                                        ^ punct
+| puts task.summary(prefix: "Job")
+  ^^^^ var
+       ^^^^ var
+           ^ punct
+            ^^^^^^^ func
+                   ^ punct
+                    ^^^^^^ prop
+                          ^ punct
+                            ^^^^^ str
+                                 ^ punct

@@ -1,0 +1,96 @@
+| --[[ Luau multiline comment ]]
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| export type Point = { x: number, y: number }
+  ^^^^^^ kwd
+         ^^^^ kwd
+              ^^^^^ type
+                    ^ oper
+                      ^ punct
+                        ^ var
+                         ^ punct
+                           ^^^^^^ type
+                                 ^ punct
+                                   ^ var
+                                    ^ punct
+                                      ^^^^^^ type
+                                             ^ punct
+| type Callback = (Point) -> string
+  ^^^^ kwd
+       ^^^^^^^^ type
+                ^ oper
+                  ^ punct
+                   ^^^^^ var
+                        ^ punct
+                          ^^ oper
+                             ^^^^^^ type
+|
+| -- Single line comment
+  ^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| local raw = [=[literal text]=]
+  ^^^^^ kwd
+        ^^^ var
+            ^ oper
+              ^^^^^^^^^^^^^^^^^^ str
+|
+| local function formatPoint(p: Point): string
+  ^^^^^ kwd
+        ^^^^^^^^ kwd
+                 ^^^^^^^^^^^ func
+                            ^ punct
+                             ^ var
+                              ^ punct
+                                ^^^^^ var
+                                     ^^ punct
+                                        ^^^^^^ type
+|   local label = `({p.x}, {p.y})`
+    ^^^^^ kwd
+          ^^^^^ var
+                ^ oper
+                  ^^ str
+                    ^ kwd
+                     ^ var
+                      ^ punct
+                       ^ prop
+                        ^ kwd
+                         ^^ str
+                           ^ kwd
+                            ^ var
+                             ^ punct
+                              ^ prop
+                               ^ kwd
+                                ^^ str
+|   return label
+    ^^^^^^ kwd
+           ^^^^^ var
+| end
+  ^^^ kwd
+|
+| local origin: Point = { x = 0, y = 0 }
+  ^^^^^ kwd
+        ^^^^^^ var
+              ^ punct
+                ^^^^^ var
+                      ^ oper
+                        ^ punct
+                          ^ var
+                            ^ oper
+                              ^ num
+                               ^ punct
+                                 ^ var
+                                   ^ oper
+                                     ^ num
+                                       ^ punct
+| local ok: boolean = true
+  ^^^^^ kwd
+        ^^ var
+          ^ punct
+            ^^^^^^^ type
+                    ^ oper
+                      ^^^^ const
+| print(formatPoint(origin))
+  ^^^^^ func
+       ^ punct
+        ^^^^^^^^^^^ func
+                   ^ punct
+                    ^^^^^^ var
+                          ^^ punct

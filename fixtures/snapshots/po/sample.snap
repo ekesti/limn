@@ -1,0 +1,108 @@
+| # Translation catalog for limn-cli
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| #. Extracted: header entry
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| #: src/main.py:1
+  ^^^^^^^^^^^^^^^^ cmnt
+| #, fuzzy
+  ^^^^^^^^ cmnt
+| msgid ""
+  ^^^^^ kwd
+        ^^ str
+| msgstr ""
+  ^^^^^^ kwd
+         ^^ str
+| "Project-Id-Version: limn 1.0\n"
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                               ^^ esc
+                                 ^ str
+| "Content-Type: text/plain; charset=UTF-8\n"
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                          ^^ esc
+                                            ^ str
+| "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                             ^^ esc
+                                               ^ str
+|
+| #. Greeting shown on startup
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| #: src/cli.py:42 src/cli.py:58
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| #, python-format
+  ^^^^^^^^^^^^^^^^ cmnt
+| msgctxt "menu"
+  ^^^^^^^ kwd
+          ^^^^^^ str
+| msgid "Open \"%(name)s\" (100%% ready)\n"
+  ^^^^^ kwd
+        ^^^^^^ str
+              ^^^^^^^^^^^^ esc
+                          ^^^^^ str
+                               ^^ esc
+                                 ^^^^^^^ str
+                                        ^^ esc
+                                          ^ str
+| msgstr "打开 \"%(name)s\"（100%% 就绪）\n"
+  ^^^^^^ kwd
+         ^^^^^^ str
+               ^^^^^^^^^^^^ esc
+                           ^^^^^ str
+                                ^^ esc
+                                  ^^^^^^^ str
+                                         ^^ esc
+                                           ^ str
+|
+| #: src/files.py:19
+  ^^^^^^^^^^^^^^^^^^ cmnt
+| #, c-format
+  ^^^^^^^^^^^ cmnt
+| #| msgid "Found %d file in {0}"
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| msgid "Found %d file in %s ({0})"
+  ^^^^^ kwd
+        ^^^^^^^ str
+               ^^ esc
+                 ^^^^^^^^^ str
+                          ^^ esc
+                            ^^ str
+                              ^^^ esc
+                                 ^^ str
+| msgid_plural "Found %d files in %s ({0})"
+  ^^^^^^^^^^^^ kwd
+               ^^^^^^^ str
+                      ^^ esc
+                        ^^^^^^^^^^ str
+                                  ^^ esc
+                                    ^^ str
+                                      ^^^ esc
+                                         ^^ str
+| msgstr[0] "在 %s（{0}）中找到 %d 个文件"
+  ^^^^^^ kwd
+        ^ punct
+         ^ num
+          ^ punct
+            ^^^^ str
+                ^^ esc
+                  ^^ str
+                    ^^^ esc
+                       ^^^^^^^^^ str
+                                ^^ esc
+                                  ^^^^^^^^ str
+| msgstr[1] "在 %s（{0}）中找到 %d 个文件"
+  ^^^^^^ kwd
+        ^ punct
+         ^ num
+          ^ punct
+            ^^^^ str
+                ^^ esc
+                  ^^ str
+                    ^^^ esc
+                       ^^^^^^^^^ str
+                                ^^ esc
+                                  ^^^^^^^^ str
+|
+| #~ msgid "Legacy \\path\\entry"
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| #~ msgstr "旧版 \\path\\entry"
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt

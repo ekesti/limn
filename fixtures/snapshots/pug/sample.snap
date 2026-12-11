@@ -1,0 +1,222 @@
+| //- Pug (Jade) template sample
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|   Multi-line unbuffered comment
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| doctype html
+  ^^^^^^^ kwd
+          ^^^^ type
+| extends layouts/base.pug
+  ^^^^^^^ kwd
+          ^^^^^^^^^^^^^^^^ str
+|
+| mixin badge(label, count = 0)
+  ^^^^^ kwd
+        ^^^^^ func
+             ^ punct
+              ^^^^^ var
+                   ^ punct
+                     ^^^^^ var
+                           ^ oper
+                             ^ num
+                              ^ punct
+|   span.badge(data-count=count, class={ active: count > 0 })= label
+    ^^^^ kwd
+        ^^^^^^ type
+              ^ punct
+               ^^^^^^^^^^ prop
+                         ^ oper
+                          ^^^^^ var
+                               ^ punct
+                                 ^^^^^ prop
+                                      ^ oper
+                                       ^ punct
+                                         ^^^^^^ var
+                                               ^ punct
+                                                 ^^^^^ var
+                                                       ^ oper
+                                                         ^ num
+                                                           ^^^ punct
+                                                               ^^^^^ var
+|
+| block content
+  ^^^^^ kwd
+        ^^^^^^^ func
+|   - const title = "Dashboard"
+    ^ punct
+      ^^^^^ kwd
+            ^^^^^ var
+                  ^ oper
+                    ^^^^^^^^^^^ str
+|   - const items = [{ id: 1, name: "Alpha" }, { id: 2, name: "Beta" }]
+    ^ punct
+      ^^^^^ kwd
+            ^^^^^ var
+                  ^ oper
+                    ^^ punct
+                       ^^ prop
+                         ^ punct
+                           ^ num
+                            ^ punct
+                              ^^^^ prop
+                                  ^ punct
+                                    ^^^^^^^ str
+                                            ^^ punct
+                                               ^ punct
+                                                 ^^ prop
+                                                   ^ punct
+                                                     ^ num
+                                                      ^ punct
+                                                        ^^^^ prop
+                                                            ^ punct
+                                                              ^^^^^^ str
+                                                                     ^^ punct
+|
+|   // Buffered HTML comment
+    ^^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|   #app.container.wide(data-theme="dark", aria-label=`View: ${title}`)
+    ^^^^^^^^^^^^^^^^^^^ type
+                       ^ punct
+                        ^^^^^^^^^^ prop
+                                  ^ oper
+                                   ^^^^^^ str
+                                         ^ punct
+                                           ^^^^^^^^^^ prop
+                                                     ^ oper
+                                                      ^^^^^^^ str
+                                                             ^^ kwd
+                                                               ^^^^^ var
+                                                                    ^ kwd
+                                                                     ^ str
+                                                                      ^ punct
+|     header.hero
+      ^^^^^^ kwd
+            ^^^^^ type
+|       h1= title
+        ^^ kwd
+          ^ punct
+            ^^^^^ var
+|       p Welcome back, #{user.name}! Raw: !{bannerHtml} and \#{literal}
+        ^ kwd
+                        ^^ kwd
+                          ^^^^ var
+                              ^ punct
+                               ^^^^ prop
+                                   ^ kwd
+                                           ^^ kwd
+                                             ^^^^^^^^^^ var
+                                                       ^ kwd
+                                                             ^^^ esc
+|       | Piped text with #[strong inline tag] and #{items.length} items.
+        ^ punct
+                          ^^ punct
+                            ^^^^^^ kwd
+                                             ^ punct
+                                                   ^^ kwd
+                                                     ^^^^^ var
+                                                          ^ punct
+                                                           ^^^^^^ prop
+                                                                 ^ kwd
+|
+|     if items.length > 0
+      ^^ kwd
+         ^^^^^ var
+              ^ punct
+               ^^^^^^ prop
+                      ^ oper
+                        ^ num
+|       ul.list
+        ^^ kwd
+          ^^^^^ type
+|         each item, idx in items
+          ^^^^ kwd
+               ^^^^ var
+                   ^ punct
+                     ^^^ var
+                         ^^ kwd
+                            ^^^^^ var
+|           li.row(data-id=item.id)&attributes({ role: "listitem" })
+            ^^ kwd
+              ^^^^ type
+                  ^ punct
+                   ^^^^^^^ prop
+                          ^ oper
+                           ^^^^ var
+                               ^ punct
+                                ^^ prop
+                                  ^ punct
+                                   ^^^^^^^^^^^ kwd
+                                              ^^ punct
+                                                 ^^^^ prop
+                                                     ^ punct
+                                                       ^^^^^^^^^^ str
+                                                                  ^^ punct
+|             a(href=`/items/${item.id}`): span= `${idx + 1}. ${item.name}`
+              ^ kwd
+               ^ punct
+                ^^^^ prop
+                    ^ oper
+                     ^^^^^^^^ str
+                             ^^ kwd
+                               ^^^^ var
+                                   ^ punct
+                                    ^^ prop
+                                      ^ kwd
+                                       ^ str
+                                        ^^ punct
+                                           ^^^^ kwd
+                                               ^ punct
+                                                 ^ str
+                                                  ^^ kwd
+                                                    ^^^ var
+                                                        ^ oper
+                                                          ^ num
+                                                           ^ kwd
+                                                            ^^ str
+                                                              ^^ kwd
+                                                                ^^^^ var
+                                                                    ^ punct
+                                                                     ^^^^ prop
+                                                                         ^ kwd
+                                                                          ^ str
+|             +badge("New", idx + 1)
+              ^ oper
+               ^^^^^ func
+                    ^ punct
+                     ^^^^^ str
+                          ^ punct
+                            ^^^ var
+                                ^ oper
+                                  ^ num
+                                   ^ punct
+|     else if loading
+      ^^^^ kwd
+           ^^ kwd
+              ^^^^^^^ var
+|       p.muted Loading...
+        ^ kwd
+         ^^^^^^ type
+|     else
+      ^^^^ kwd
+|       p.empty No items available.
+        ^ kwd
+         ^^^^^^ type
+|
+|     case status
+      ^^^^ kwd
+           ^^^^^^ var
+|       when "ok"
+        ^^^^ kwd
+             ^^^^ str
+|         p.ok Ready
+          ^ kwd
+           ^^^ type
+|       default
+        ^^^^^^^ kwd
+|         p.warn Pending
+          ^ kwd
+           ^^^^^ type
+|
+|     include:markdown-it notes.md
+      ^^^^^^^ kwd
+             ^^^^^^^^^^^^ section
+                          ^^^^^^^^ str

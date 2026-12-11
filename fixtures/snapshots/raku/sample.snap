@@ -1,0 +1,98 @@
+| =begin pod
+  ^^^^^^^^^^~ cmnt
+| Raku POD documentation block
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+| =end pod
+  ^^^^^^^^ cmnt
+|
+| # Line comment
+  ^^^^^^^^^^^^^^ cmnt
+| class Greeter {
+  ^^^^^ kwd
+        ^^^^^^^ type
+                ^ punct
+|     has Str $.name is required;
+      ^^^ kwd
+          ^^^ type
+              ^^^^^^ var
+                     ^^ kwd
+                        ^^^^^^^^ var
+                                ^ punct
+|     has Int $!count = 0;
+      ^^^ kwd
+          ^^^ type
+              ^^^^^^^ var
+                      ^ oper
+                        ^ num
+                         ^ punct
+|
+|     method greet(Str $prefix = 'Hello') {
+      ^^^^^^ kwd
+             ^^^^^ func
+                  ^ punct
+                   ^^^ type
+                       ^^^^^^^ var
+                               ^ oper
+                                 ^^^^^^^ str
+                                        ^ punct
+                                          ^ punct
+|         $!count++;
+          ^^^^^^^ var
+                 ^^ oper
+                   ^ punct
+|         say "$prefix, $.name! (#{$!count})";
+          ^^^ var
+              ^ str
+               ^^^^^^^ var
+                      ^^ str
+                        ^^^^^^ var
+                              ^^^^ str
+                                  ^ kwd
+                                   ^^^^^^^ var
+                                          ^ kwd
+                                           ^^ str
+                                             ^ punct
+|     }
+      ^ punct
+| }
+  ^ punct
+|
+| my @items = 1, 2, 3;
+  ^^ kwd
+     ^^^^^^ var
+            ^ oper
+              ^ num
+               ^ punct
+                 ^ num
+                  ^ punct
+                    ^ num
+                     ^ punct
+| my %meta = ok => True, empty => Nil;
+  ^^ kwd
+     ^^^^^ var
+           ^ oper
+             ^^ var
+                ^^ oper
+                   ^^^^ const
+                       ^ punct
+                         ^^^^^ var
+                               ^^ oper
+                                  ^^^ const
+                                     ^ punct
+| my $g = Greeter.new(name => 'Raku');
+  ^^ kwd
+     ^^ var
+        ^ oper
+          ^^^^^^^ var
+                 ^ punct
+                  ^^^ func
+                     ^ punct
+                      ^^^^ var
+                           ^^ oper
+                              ^^^^^^ str
+                                    ^^ punct
+| $g.greet;
+  ^^ var
+    ^ punct
+     ^^^^^ prop
+          ^ punct

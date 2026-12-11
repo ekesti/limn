@@ -1,0 +1,139 @@
+| #+TITLE: Limn Org-mode Guide
+  ^^^^^^^^ kwd
+           ^^^^^^^^^^^^^^^^^^^ str
+| #+AUTHOR: Jane Doe
+  ^^^^^^^^^ kwd
+            ^^^^^^^^ str
+| #+DATE: 2026-12-12
+  ^^^^^^^ kwd
+          ^^^^^^^^^^ str
+| #+OPTIONS: toc:2 num:t
+  ^^^^^^^^^^ kwd
+             ^^^^^^^^^^^ str
+| #+PROPERTY: header-args :eval never-export
+  ^^^^^^^^^^^ kwd
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+|
+| # Line comment about project setup
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|
+| * Overview
+  ^^^^^^^^^^ section
+| :PROPERTIES:
+  ^^^^^^^^^^^^ prop
+| :CUSTOM_ID: overview
+  ^^^^^^^^^^^ prop
+              ^^^^^^^^ str
+| :EFFORT: 2:00
+  ^^^^^^^^ prop
+           ^^^^ str
+| :END:
+  ^^^^^ prop
+|
+| Welcome to *Org-mode* with /italic/, ~inline_code~, and =verbatim text=.
+             ^^^^^^^^^^ kwd
+                             ^^^^^^^^ type
+                                       ^^^^^^^^^^^^^ str
+                                                          ^^^^^^^^^^^^^^^ str
+| See [[https://orgmode.org][Org Documentation]] and [[#overview]].
+      ^^ punct
+        ^^^^^^^^^^^^^^^^^^^ str
+                           ^^ punct
+                             ^^^^^^^^^^^^^^^^^ func
+                                              ^^ punct
+                                                     ^^ punct
+                                                       ^^^^^^^^^ str
+                                                                ^^ punct
+|
+| ** TODO [#A] Implement tokenizer
+  ^^^ section
+     ^^^^ kwd
+          ^^^^ const
+               ^^^^^^^^^^^^^^^^^^^ section
+| SCHEDULED: <2026-12-12 Sat 10:00 +1w>
+  ^^^^^^^^^^ kwd
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^ num
+| DEADLINE: <2026-12-19 Sat>
+  ^^^^^^^^^ kwd
+            ^^^^^^^^^^^^^^^^ num
+|
+| - [X] Parse headings and drawers
+  ^ oper
+    ^^^ const
+| - [ ] Add embedded code blocks [2026-12-12]
+  ^ oper
+    ^^^ const
+                                 ^^^^^^^^^^^^ num
+|
+| ** DONE Write embedded examples
+  ^^^ section
+     ^^^^ kwd
+          ^^^^^^^^^^^^^^^^^^^^^^^ section
+| CLOSED: [2026-12-11 Fri 18:30]
+  ^^^^^^^ kwd
+          ^^^^^^^^^^^^^^^^^^^^^^ num
+|
+| #+BEGIN_SRC python :results output
+  ^^^^^^^^^^^ kwd
+              ^^^^^^ type
+                     ^^^^^^^^^^^^^^^ prop
+| def greet(name: str) -> str:
+  ^^^ kwd
+      ^^^^^ func
+           ^ punct
+            ^^^^ var
+                ^ punct
+                  ^^^ type
+                     ^ punct
+                       ^^ oper
+                          ^^^ type
+                             ^ punct
+|     return f"Hello, {name}!"
+      ^^^^^^ kwd
+             ^^^^^^^^^ str
+                      ^ kwd
+                       ^^^^ var
+                           ^ kwd
+                            ^^ str
+|
+| print(greet("Org"))
+  ^^^^^ func
+       ^ punct
+        ^^^^^ func
+             ^ punct
+              ^^^^^ str
+                   ^^ punct
+| #+END_SRC
+  ^^^^^^^^^ kwd
+|
+| #+RESULTS:
+  ^^^^^^^^^^ kwd
+| : Hello, Org!
+|
+| #+BEGIN_SRC unknownlang
+  ^^^^^^^^^^^ kwd
+              ^^^^^^^^^^^ type
+| plain fallback block content
+| #+END_SRC
+  ^^^^^^^^^ kwd
+|
+| | Language | Extension | Status |
+  ^ punct
+             ^ punct
+                         ^ punct
+                                  ^ punct
+| |----------+-----------+--------|
+  ^ punct
+                                  ^ punct
+| | Org      | ~.org~    | Ready  |
+  ^ punct
+             ^ punct
+               ^^^^^^ str
+                         ^ punct
+                                  ^ punct
+| | BibTeX   | ~.bib~    | Ready  |
+  ^ punct
+             ^ punct
+               ^^^^^^ str
+                         ^ punct
+                                  ^ punct

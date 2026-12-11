@@ -1,0 +1,88 @@
+| * Fixed-format style comment line
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| IDENTIFICATION DIVISION.
+  ^^^^^^^^^^^^^^ kwd
+                 ^^^^^^^^ kwd
+                         ^ punct
+| PROGRAM-ID. HELLO-WORLD.
+  ^^^^^^^^^^ kwd
+            ^ punct
+              ^^^^^^^^^^^ var
+                         ^ punct
+|
+| DATA DIVISION.
+  ^^^^ kwd
+       ^^^^^^^^ kwd
+               ^ punct
+| WORKING-STORAGE SECTION.
+  ^^^^^^^^^^^^^^^ kwd
+                  ^^^^^^^ kwd
+                         ^ punct
+| 01 WS-COUNT    PIC 9(4) COMP-3 VALUE ZERO.
+  ^^ num
+     ^^^^^^^^ var
+                 ^^^ kwd
+                     ^ num
+                      ^ punct
+                       ^ num
+                        ^ punct
+                          ^^^^^^ type
+                                 ^^^^^ kwd
+                                       ^^^^ const
+                                           ^ punct
+| 01 WS-MESSAGE  PIC X(30) VALUE "Hello, COBOL!".
+  ^^ num
+     ^^^^^^^^^^ var
+                 ^^^ kwd
+                     ^ func
+                      ^ punct
+                       ^^ num
+                         ^ punct
+                           ^^^^^ kwd
+                                 ^^^^^^^^^^^^^^^ str
+                                                ^ punct
+|
+| PROCEDURE DIVISION.
+  ^^^^^^^^^ kwd
+            ^^^^^^^^ kwd
+                    ^ punct
+| *> Inline comment
+  ^^^^^^^^^^^^^^^^^ cmnt
+| MAIN-PARA.
+  ^^^^^^^^^ var
+           ^ punct
+|     PERFORM VARYING WS-COUNT FROM 1 BY 1 UNTIL WS-COUNT > 3
+      ^^^^^^^ kwd
+              ^^^^^^^ kwd
+                      ^^^^^^^^ var
+                               ^^^^ kwd
+                                    ^ num
+                                      ^^ kwd
+                                         ^ num
+                                           ^^^^^ kwd
+                                                 ^^^^^^^^ var
+                                                          ^ oper
+                                                            ^ num
+|         DISPLAY WS-MESSAGE
+          ^^^^^^^ kwd
+                  ^^^^^^^^^^ var
+|     END-PERFORM.
+      ^^^^^^^^^^^ kwd
+                 ^ punct
+|     IF WS-COUNT > 0
+      ^^ kwd
+         ^^^^^^^^ var
+                  ^ oper
+                    ^ num
+|         MOVE SPACES TO WS-MESSAGE
+          ^^^^ kwd
+               ^^^^^^ const
+                      ^^ kwd
+                         ^^^^^^^^^^ var
+|     END-IF.
+      ^^^^^^ kwd
+            ^ punct
+|     STOP RUN.
+      ^^^^ kwd
+           ^^^ kwd
+              ^ punct

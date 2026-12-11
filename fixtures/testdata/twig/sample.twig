@@ -1,0 +1,41 @@
+{# Twig base template with whitespace trimming #}
+{% extends "layouts/base.html.twig" %}
+{% from "macros/ui.twig" import badge as render_badge %}
+{% include "partials/banner.twig" ignore missing %}
+
+{% macro card(title, count = 0) -%}
+  <section class="card" data-count="{{ count }}">
+    <h2>{{ title | trim | upper }}</h2>
+  </section>
+{%- endmacro %}
+
+{% block content %}
+  {% set greeting = "Hello, #{user.name}!" %}
+  {% set ratio = (total // 2) + (bonus ** 2) %}
+  {% set cmp = a <=> b %}
+  {% set label = user.nick ?? user.name ?: 'Guest' %}
+
+  {% with { theme: user.theme ?? 'light' } %}
+    <ul class="list {{ theme }}" {% if disabled %}aria-disabled="true"{% endif %}>
+      {% for i in 1..5 %}
+        {% if i is not null and items[i] is defined %}
+          <li>
+            {{- greeting ~ ' #' ~ i | escape -}}
+          </li>
+        {% elseif fallback is not none %}
+          <li>{{ fallback }}</li>
+        {% else %}
+          <li>{{ render_badge('Empty', false) }}</li>
+        {% endif %}
+      {% endfor %}
+    </ul>
+  {% endwith %}
+
+  {% apply upper | escape %}
+    <p>{{ label }} — {{ { active: true, count: ratio } | json_encode }}</p>
+  {% endapply %}
+
+  {% verbatim %}
+    Literal {{ not_evaluated }} and {% if ignored %}{% endif %}
+  {% endverbatim %}
+{% endblock %}

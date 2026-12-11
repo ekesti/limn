@@ -1,0 +1,162 @@
+| // Azure Kusto Query Language (KQL) sample
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| let window = 1h;
+  ^^^ kwd
+      ^^^^^^ var
+             ^ oper
+               ^^ num
+                 ^ punct
+| let cutoff = ago(7d);
+  ^^^ kwd
+      ^^^^^^ var
+             ^ oper
+               ^^^ func
+                  ^ punct
+                   ^^ num
+                     ^^ punct
+| let ignored = dynamic(["healthz", "metrics"]);
+  ^^^ kwd
+      ^^^^^^^ var
+              ^ oper
+                ^^^^^^^ type
+                       ^^ punct
+                         ^^^^^^^^^ str
+                                  ^ punct
+                                    ^^^^^^^^^ str
+                                             ^^^ punct
+| let rawPattern = @"ERROR:\s+""timeout""";
+  ^^^ kwd
+      ^^^^^^^^^^ var
+                 ^ oper
+                   ^^^^^^^^^^^ str
+                              ^^ esc
+                                ^^^^^^^ str
+                                       ^^ esc
+                                         ^ str
+                                          ^ punct
+| let banner = """
+  ^^^ kwd
+      ^^^^^^ var
+             ^ oper
+               ^^^~ str
+| service latency summary
+  ^^^^^^^^^^^^^^^^^^^^^^^~ str
+| """;
+  ^^^ str
+     ^ punct
+| Requests
+  ^^^^^^^^ var
+| | where Timestamp > cutoff and Duration > 250ms
+  ^ oper
+    ^^^^^ kwd
+          ^^^^^^^^^ var
+                    ^ oper
+                      ^^^^^^ var
+                             ^^^ kwd
+                                 ^^^^^^^^ var
+                                          ^ oper
+                                            ^^^^^ num
+| | where Endpoint !in~ (ignored) and Message matches regex rawPattern
+  ^ oper
+    ^^^^^ kwd
+          ^^^^^^^^ var
+                   ^^^^ oper
+                        ^ punct
+                         ^^^^^^^ var
+                                ^ punct
+                                  ^^^ kwd
+                                      ^^^^^^^ var
+                                              ^^^^^^^ kwd
+                                                      ^^^^^ kwd
+                                                            ^^^^^^^^^^ var
+| | extend LatencySec = todouble(Duration) / 1000.0, IsError = StatusCode >= 500
+  ^ oper
+    ^^^^^^ kwd
+           ^^^^^^^^^^ var
+                      ^ oper
+                        ^^^^^^^^ func
+                                ^ punct
+                                 ^^^^^^^^ var
+                                         ^ punct
+                                           ^ oper
+                                             ^^^^^^ num
+                                                   ^ punct
+                                                     ^^^^^^^ var
+                                                             ^ oper
+                                                               ^^^^^^^^^^ var
+                                                                          ^^ oper
+                                                                             ^^^ num
+| | mv-expand Tag = Tags to typeof(string)
+  ^ oper
+    ^^^^^^^^^ kwd
+              ^^^ var
+                  ^ oper
+                    ^^^^ var
+                         ^^ kwd
+                            ^^^^^^ func
+                                  ^ punct
+                                   ^^^^^^ type
+                                         ^ punct
+| | summarize
+  ^ oper
+    ^^^^^^^^^ kwd
+|     Total = count(),
+      ^^^^^ var
+            ^ oper
+              ^^^^^ kwd
+                   ^^^ punct
+|     Errors = countif(IsError == true),
+      ^^^^^^ var
+             ^ oper
+               ^^^^^^^ func
+                      ^ punct
+                       ^^^^^^^ var
+                               ^^ oper
+                                  ^^^^ const
+                                      ^^ punct
+|     P95 = percentile(LatencySec, 95)
+      ^^^ var
+          ^ oper
+            ^^^^^^^^^^ func
+                      ^ punct
+                       ^^^^^^^^^^ var
+                                 ^ punct
+                                   ^^ num
+                                     ^ punct
+|     by Service, bin(Timestamp, 5m)
+      ^^ kwd
+         ^^^^^^^ var
+                ^ punct
+                  ^^^ func
+                     ^ punct
+                      ^^^^^^^^^ var
+                               ^ punct
+                                 ^^ num
+                                   ^ punct
+| | project-rename ServiceName = Service
+  ^ oper
+    ^^^^^^^^^^^^^^ kwd
+                   ^^^^^^^^^^^ var
+                               ^ oper
+                                 ^^^^^^^ var
+| | project-away Errors
+  ^ oper
+    ^^^^^^^^^^^^ kwd
+                 ^^^^^^ var
+| | top 20 by P95 desc
+  ^ oper
+    ^^^ kwd
+        ^^ num
+           ^^ kwd
+              ^^^ var
+                  ^^^^ kwd
+| | render timechart with (title = banner)
+  ^ oper
+    ^^^^^^ kwd
+           ^^^^^^^^^ var
+                     ^^^^ kwd
+                          ^ punct
+                           ^^^^^ var
+                                 ^ oper
+                                   ^^^^^^ var
+                                         ^ punct

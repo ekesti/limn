@@ -1,0 +1,25 @@
+# RDF Turtle knowledge graph sample
+@base <http://example.org/data/> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix ex: <http://example.org/vocab#> .
+PREFIX foaf: <http://xmlns.com/foaf/0.1/>
+
+<alice> a foaf:Person ;
+    foaf:name "Alice"@en, "爱丽丝"@zh-Hans ;
+    ex:age 30 ;
+    ex:score -1.5e2 ;
+    ex:active true ;
+    ex:verified false ;
+    ex:joined "2024-06-01"^^xsd:date ;
+    ex:bio """Multi-line
+description with \"quotes\".""" ;
+    ex:note '''Single-quoted multiline''' ;
+    ex:tags ( "rdf" "turtle" ) ;
+    ex:address [
+        ex:city 'Tokyo'@en-US ;
+        ex:zip 1000001
+    ] ;
+    ex:ref _:b0 .
+
+_:b0 ex:weight .75 .

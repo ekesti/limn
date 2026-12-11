@@ -1,0 +1,261 @@
+| // Parametric mounting bracket in OpenSCAD
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| include <MCAD/boxes.scad>
+  ^^^^^^^ kwd
+          ^^^^^^^^^^^^^^^^^ str
+| use <utils/chamfer.scad>
+  ^^^ kwd
+      ^^^^^^^^^^^^^^^^^^^^ str
+|
+| /* Global tessellation settings */
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| $fn = $preview ? 24 : 64;
+  ^^^ var
+      ^ oper
+        ^^^^^^^^ var
+                 ^ oper
+                   ^^ num
+                      ^ punct
+                        ^^ num
+                          ^ punct
+| $fa = 5;
+  ^^^ var
+      ^ oper
+        ^ num
+         ^ punct
+| $fs = 0.5;
+  ^^^ var
+      ^ oper
+        ^^^ num
+           ^ punct
+|
+| wall = 4.0;
+  ^^^^ var
+       ^ oper
+         ^^^ num
+            ^ punct
+| bolt_r = 2.6;
+  ^^^^^^ var
+         ^ oper
+           ^^^ num
+              ^ punct
+| show_guides = true;
+  ^^^^^^^^^^^ var
+              ^ oper
+                ^^^^ const
+                    ^ punct
+| label = "M5 \"Bracket\"\n";
+  ^^^^^ var
+        ^ oper
+          ^^^^ str
+              ^^ esc
+                ^^^^^^^ str
+                       ^^^^ esc
+                           ^ str
+                            ^ punct
+|
+| function hole_ring(count, radius) = [
+  ^^^^^^^^ kwd
+           ^^^^^^^^^ func
+                    ^ punct
+                     ^^^^^ var
+                          ^ punct
+                            ^^^^^^ var
+                                  ^ punct
+                                    ^ oper
+                                      ^ punct
+|     for (i = [0 : count - 1])
+      ^^^ kwd
+          ^ punct
+           ^ var
+             ^ oper
+               ^ punct
+                ^ num
+                  ^ punct
+                    ^^^^^ var
+                          ^ oper
+                            ^ num
+                             ^^ punct
+|         let (a = i * 360 / count)
+          ^^^ kwd
+              ^ punct
+               ^ var
+                 ^ oper
+                   ^ var
+                     ^ oper
+                       ^^^ num
+                           ^ oper
+                             ^^^^^ var
+                                  ^ punct
+|         [cos(a) * radius, sin(a) * radius]
+          ^ punct
+           ^^^ func
+              ^ punct
+               ^ var
+                ^ punct
+                  ^ oper
+                    ^^^^^^ var
+                          ^ punct
+                            ^^^ func
+                               ^ punct
+                                ^ var
+                                 ^ punct
+                                   ^ oper
+                                     ^^^^^^ var
+                                           ^ punct
+| ];
+  ^^ punct
+|
+| module flange(outer_r = 20, thickness = wall) {
+  ^^^^^^ kwd
+         ^^^^^^ func
+               ^ punct
+                ^^^^^^^ var
+                        ^ oper
+                          ^^ num
+                            ^ punct
+                              ^^^^^^^^^ var
+                                        ^ oper
+                                          ^^^^ var
+                                              ^ punct
+                                                ^ punct
+|     assert(outer_r > bolt_r, "outer_r must exceed bolt_r");
+      ^^^^^^ kwd
+            ^ punct
+             ^^^^^^^ var
+                     ^ oper
+                       ^^^^^^ var
+                             ^ punct
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                                           ^^ punct
+|     echo("Circumference:", 2 * PI * outer_r);
+      ^^^^ kwd
+          ^ punct
+           ^^^^^^^^^^^^^^^^ str
+                           ^ punct
+                             ^ num
+                               ^ oper
+                                 ^^ const
+                                    ^ oper
+                                      ^^^^^^^ var
+                                             ^^ punct
+|     difference() {
+      ^^^^^^^^^^ func
+                ^^ punct
+                   ^ punct
+|         cylinder(h = thickness, r = outer_r, center = false);
+          ^^^^^^^^ func
+                  ^ punct
+                   ^ var
+                     ^ oper
+                       ^^^^^^^^^ var
+                                ^ punct
+                                  ^ var
+                                    ^ oper
+                                      ^^^^^^^ var
+                                             ^ punct
+                                               ^^^^^^ var
+                                                      ^ oper
+                                                        ^^^^^ const
+                                                             ^^ punct
+|         for (pt = hole_ring(4, outer_r - 5)) {
+          ^^^ kwd
+              ^ punct
+               ^^ var
+                  ^ oper
+                    ^^^^^^^^^ func
+                             ^ punct
+                              ^ num
+                               ^ punct
+                                 ^^^^^^^ var
+                                         ^ oper
+                                           ^ num
+                                            ^^ punct
+                                               ^ punct
+|             translate([pt[0], pt[1], -0.5])
+              ^^^^^^^^^ func
+                       ^^ punct
+                         ^^ var
+                           ^ punct
+                            ^ num
+                             ^^ punct
+                                ^^ var
+                                  ^ punct
+                                   ^ num
+                                    ^^ punct
+                                       ^ oper
+                                        ^^^ num
+                                           ^^ punct
+|                 cylinder(h = thickness + 1, r = bolt_r);
+                  ^^^^^^^^ func
+                          ^ punct
+                           ^ var
+                             ^ oper
+                               ^^^^^^^^^ var
+                                         ^ oper
+                                           ^ num
+                                            ^ punct
+                                              ^ var
+                                                ^ oper
+                                                  ^^^^^^ var
+                                                        ^^ punct
+|         }
+          ^ punct
+|     }
+      ^ punct
+|     if ($children > 0) {
+      ^^ kwd
+         ^ punct
+          ^^^^^^^^^ var
+                    ^ oper
+                      ^ num
+                       ^ punct
+                         ^ punct
+|         translate([0, 0, thickness]) children();
+          ^^^^^^^^^ func
+                   ^^ punct
+                     ^ num
+                      ^ punct
+                        ^ num
+                         ^ punct
+                           ^^^^^^^^^ var
+                                    ^^ punct
+                                       ^^^^^^^^ func
+                                               ^^^ punct
+|     }
+      ^ punct
+| }
+  ^ punct
+|
+| flange(22) {
+  ^^^^^^ func
+        ^ punct
+         ^^ num
+           ^ punct
+             ^ punct
+|     if (show_guides != undef) {
+      ^^ kwd
+         ^ punct
+          ^^^^^^^^^^^ var
+                      ^^ oper
+                         ^^^^^ const
+                              ^ punct
+                                ^ punct
+|         #cube([6, 6, 8], center = true);
+          ^ oper
+           ^^^^ func
+               ^^ punct
+                 ^ num
+                  ^ punct
+                    ^ num
+                     ^ punct
+                       ^ num
+                        ^^ punct
+                           ^^^^^^ var
+                                  ^ oper
+                                    ^^^^ const
+                                        ^^ punct
+|     }
+      ^ punct
+| }
+  ^ punct

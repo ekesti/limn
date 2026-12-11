@@ -1,0 +1,102 @@
+| * Full-line ABAP comment
+  ^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| REPORT z_demo_report.
+  ^^^^^^ kwd
+         ^^^^^^^^^^^^^ var
+                      ^ punct
+|
+| CLASS lcl_greeter DEFINITION.
+  ^^^^^ kwd
+        ^^^^^^^^^^^ type
+                    ^^^^^^^^^^ kwd
+                              ^ punct
+|   PUBLIC SECTION.
+    ^^^^^^ kwd
+           ^^^^^^^ kwd
+                  ^ punct
+|     METHODS greet
+      ^^^^^^^ kwd
+              ^^^^^ var
+|       IMPORTING iv_name TYPE string
+        ^^^^^^^^^ kwd
+                  ^^^^^^^ var
+                          ^^^^ kwd
+                               ^^^^^^ type
+|       RETURNING VALUE(rv_msg) TYPE string.
+        ^^^^^^^^^ kwd
+                  ^^^^^ kwd
+                       ^ punct
+                        ^^^^^^ var
+                              ^ punct
+                                ^^^^ kwd
+                                     ^^^^^^ type
+                                           ^ punct
+| ENDCLASS.
+  ^^^^^^^^ kwd
+          ^ punct
+|
+| CLASS lcl_greeter IMPLEMENTATION.
+  ^^^^^ kwd
+        ^^^^^^^^^^^ type
+                    ^^^^^^^^^^^^^^ kwd
+                                  ^ punct
+|   METHOD greet.
+    ^^^^^^ kwd
+           ^^^^^ var
+                ^ punct
+|     " Inline comment
+      ^^^^^^^^^^^^^^^^ cmnt
+|     DATA lv_ok TYPE abap_bool VALUE abap_true.
+      ^^^^ kwd
+           ^^^^^ var
+                 ^^^^ kwd
+                      ^^^^^^^^^ type
+                                ^^^^^ kwd
+                                      ^^^^^^^^^ const
+                                               ^ punct
+|     IF lv_ok = abap_true.
+      ^^ kwd
+         ^^^^^ var
+               ^ oper
+                 ^^^^^^^^^ const
+                          ^ punct
+|       rv_msg = |Hello, { iv_name }!|.
+        ^^^^^^ var
+               ^ oper
+                 ^^^^^^^^ str
+                         ^ kwd
+                           ^^^^^^^ var
+                                   ^ kwd
+                                    ^^ str
+                                      ^ punct
+|     ENDIF.
+      ^^^^^ kwd
+           ^ punct
+|   ENDMETHOD.
+    ^^^^^^^^^ kwd
+             ^ punct
+| ENDCLASS.
+  ^^^^^^^^ kwd
+          ^ punct
+|
+| START-OF-SELECTION.
+  ^^^^^^^^^^^^^^^^^^ kwd
+                    ^ punct
+|   DATA(lo_greeter) = NEW lcl_greeter( ).
+    ^^^^ kwd
+        ^ punct
+         ^^^^^^^^^^ var
+                   ^ punct
+                     ^ oper
+                       ^^^ kwd
+                           ^^^^^^^^^^^ func
+                                      ^ punct
+                                        ^^ punct
+|   WRITE lo_greeter->greet( 'ABAP' ).
+    ^^^^^ kwd
+          ^^^^^^^^^^ var
+                    ^^ oper
+                      ^^^^^ func
+                           ^ punct
+                             ^^^^^^ str
+                                    ^^ punct

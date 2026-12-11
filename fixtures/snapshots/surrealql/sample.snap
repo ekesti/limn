@@ -1,0 +1,176 @@
+| -- SurrealQL schema and graph query sample
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| // Define namespace, database, and schemafull table
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| USE NS app DB prod;
+  ^^^ kwd
+      ^^ kwd
+         ^^^ var
+             ^^ kwd
+                ^^^^ var
+                    ^ punct
+|
+| /* User table definition */
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| DEFINE TABLE user SCHEMAFULL;
+  ^^^^^^ kwd
+         ^^^^^ kwd
+               ^^^^ kwd
+                    ^^^^^^^^^^ kwd
+                              ^ punct
+| DEFINE FIELD email ON user TYPE string ASSERT string::is::email($value);
+  ^^^^^^ kwd
+         ^^^^^ kwd
+               ^^^^^ var
+                     ^^ kwd
+                        ^^^^ kwd
+                             ^^^^ kwd
+                                  ^^^^^^ type
+                                         ^^^^^^ kwd
+                                                ^^^^^^ type
+                                                      ^^ oper
+                                                        ^^ kwd
+                                                          ^^ oper
+                                                            ^^^^^ func
+                                                                 ^ punct
+                                                                  ^^^^^^ var
+                                                                        ^^ punct
+| DEFINE FIELD bio ON user TYPE option<string>;
+  ^^^^^^ kwd
+         ^^^^^ kwd
+               ^^^ var
+                   ^^ kwd
+                      ^^^^ kwd
+                           ^^^^ kwd
+                                ^^^^^^ type
+                                      ^ oper
+                                       ^^^^^^ type
+                                             ^ oper
+                                              ^ punct
+| DEFINE FIELD created_at ON user TYPE datetime DEFAULT d"2026-12-12T00:00:00Z";
+  ^^^^^^ kwd
+         ^^^^^ kwd
+               ^^^^^^^^^^ var
+                          ^^ kwd
+                             ^^^^ kwd
+                                  ^^^^ kwd
+                                       ^^^^^^^^ type
+                                                ^^^^^^^ kwd
+                                                        ^^^^^^^^^^^^^^^^^^^^^^^ str
+                                                                               ^ punct
+| DEFINE FIELD token ON user TYPE uuid DEFAULT u"550e8400-e29b-41d4-a716-446655440000";
+  ^^^^^^ kwd
+         ^^^^^ kwd
+               ^^^^^ kwd
+                     ^^ kwd
+                        ^^^^ kwd
+                             ^^^^ kwd
+                                  ^^^^ type
+                                       ^^^^^^^ kwd
+                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                                                                      ^ punct
+|
+| # Create records and graph edges
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| LET $alice = r"user:alice";
+  ^^^ kwd
+      ^^^^^^ var
+             ^ oper
+               ^^^^^^^^^^^^^ str
+                            ^ punct
+| LET $ttl = 1h30m;
+  ^^^ kwd
+      ^^^^ var
+           ^ oper
+             ^^^^^ num
+                  ^ punct
+| CREATE user:alice CONTENT {
+  ^^^^^^ kwd
+         ^^^^ kwd
+             ^ punct
+              ^^^^^ var
+                    ^^^^^^^ kwd
+                            ^ punct
+|     email: "alice@example.com",
+      ^^^^^ var
+           ^ punct
+             ^^^^^^^^^^^^^^^^^^^ str
+                                ^ punct
+|     bio: s"Distributed systems engineer",
+      ^^^ var
+         ^ punct
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                          ^ punct
+|     active: true,
+      ^^^^^^ var
+            ^ punct
+              ^^^^ const
+                  ^ punct
+|     deleted: none,
+      ^^^^^^^ var
+             ^ punct
+               ^^^^ const
+                   ^ punct
+|     timeout: 30s
+      ^^^^^^^ kwd
+             ^ punct
+               ^^^ num
+| };
+  ^^ punct
+|
+| RELATE $alice->follows->user:bob SET since = time::now(), weight = 5;
+  ^^^^^^ kwd
+         ^^^^^^ var
+               ^^ oper
+                 ^^^^^^^ var
+                        ^^ oper
+                          ^^^^ kwd
+                              ^ punct
+                               ^^^ var
+                                   ^^^ kwd
+                                       ^^^^^ kwd
+                                             ^ oper
+                                               ^^^^ var
+                                                   ^^ oper
+                                                     ^^^ func
+                                                        ^^^ punct
+                                                            ^^^^^^ var
+                                                                   ^ oper
+                                                                     ^ num
+                                                                      ^ punct
+|
+| SELECT id, email, ->follows->user.email AS following
+  ^^^^^^ kwd
+         ^^ var
+           ^ punct
+             ^^^^^ var
+                  ^ punct
+                    ^^ oper
+                      ^^^^^^^ var
+                             ^^ oper
+                               ^^^^ kwd
+                                   ^ punct
+                                    ^^^^^ prop
+                                          ^^ kwd
+                                             ^^^^^^^^^ var
+| FROM user
+  ^^^^ kwd
+       ^^^^ kwd
+| WHERE active = true AND timeout <= 5m
+  ^^^^^ kwd
+        ^^^^^^ var
+               ^ oper
+                 ^^^^ const
+                      ^^^ kwd
+                          ^^^^^^^ kwd
+                                  ^^ oper
+                                     ^^ num
+| ORDER BY created_at DESC
+  ^^^^^ kwd
+        ^^ kwd
+           ^^^^^^^^^^ var
+                      ^^^^ kwd
+| LIMIT 20;
+  ^^^^^ kwd
+        ^^ num
+          ^ punct

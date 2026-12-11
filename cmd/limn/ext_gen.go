@@ -20,6 +20,10 @@ func langFromFilename(name string) string {
 		return "codeowners"
 	case "dockerfile":
 		return "docker"
+	case "commit_editmsg", "merge_msg", "squash_msg", "tag_editmsg":
+		return "git-commit"
+	case "git-rebase-todo":
+		return "git-rebase"
 	case ".gitattributes":
 		return "gitattributes"
 	case ".gitignore", ".dockerignore", ".npmignore", ".prettierignore", ".eslintignore", ".stylelintignore", ".containerignore", ".hgignore":
@@ -36,17 +40,27 @@ func langFromFilename(name string) string {
 		return "meson"
 	case "build", "build.bazel", "workspace", "workspace.bazel":
 		return "py"
+	case "ssh_config", "sshd_config":
+		return "ssh-config"
 	case ".vimrc", "_vimrc", "vimrc", ".gvimrc":
 		return "vim"
 	}
 	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(base)), ".")
 	switch ext {
+	case "abap":
+		return "abap"
 	case "adb", "ads", "ada":
 		return "ada"
+	case "ahk", "ah2":
+		return "ahk"
 	case "g4":
 		return "antlr"
 	case "htaccess":
 		return "apache"
+	case "trigger":
+		return "apex"
+	case "applescript", "scpt":
+		return "applescript"
 	case "ets":
 		return "arkts"
 	case "adoc", "asciidoc", "asc":
@@ -63,24 +77,48 @@ func langFromFilename(name string) string {
 		return "bash"
 	case "bat", "cmd":
 		return "bat"
+	case "beancount", "bean":
+		return "beancount"
+	case "bib":
+		return "bibtex"
+	case "bicep", "bicepparam":
+		return "bicep"
 	case "c", "h":
 		return "c"
+	case "c3", "c3i", "c3t":
+		return "c3"
 	case "caddy", "caddyfile":
 		return "caddy"
+	case "cairo":
+		return "cairo"
 	case "cj":
 		return "cangjie"
 	case "clj", "cljs", "cljc", "edn":
 		return "clojure"
 	case "cmake":
 		return "cmake"
+	case "cob", "cbl", "cpy":
+		return "cobol"
+	case "ql", "qll":
+		return "codeql"
+	case "coffee", "cson", "cake":
+		return "coffee"
 	case "cpp", "cc", "cxx", "hpp", "cu", "cuh", "ino", "hh", "hxx":
 		return "cpp"
+	case "cr":
+		return "crystal"
 	case "cs":
 		return "cs"
-	case "css", "wxss":
+	case "css", "wxss", "qss":
 		return "css"
+	case "csv":
+		return "csv"
 	case "cue":
 		return "cue"
+	case "cypher", "cql":
+		return "cypher"
+	case "d", "di":
+		return "d"
 	case "dart":
 		return "dart"
 	case "diff", "patch":
@@ -93,6 +131,8 @@ func langFromFilename(name string) string {
 		return "elixir"
 	case "elm":
 		return "elm"
+	case "erb", "rhtml":
+		return "erb"
 	case "erl", "hrl", "escript":
 		return "erlang"
 	case "fish":
@@ -103,6 +143,10 @@ func langFromFilename(name string) string {
 		return "fsharp"
 	case "gd":
 		return "gdscript"
+	case "gdshader", "gdshaderinc":
+		return "gdshader"
+	case "feature":
+		return "gherkin"
 	case "gitattributes":
 		return "gitattributes"
 	case "gitignore", "dockerignore", "npmignore", "hgignore":
@@ -111,16 +155,24 @@ func langFromFilename(name string) string {
 		return "gleam"
 	case "glsl", "vert", "frag":
 		return "glsl"
+	case "gn", "gni":
+		return "gn"
 	case "go":
 		return "go"
 	case "graphql", "gql":
 		return "graphql"
 	case "groovy", "gradle":
 		return "groovy"
+	case "hack", "hhi":
+		return "hack"
+	case "haml":
+		return "haml"
 	case "hbs", "handlebars", "mustache":
 		return "handlebars"
 	case "hs", "lhs":
 		return "haskell"
+	case "hx":
+		return "haxe"
 	case "hcl", "tf", "tfvars", "tofu":
 		return "hcl"
 	case "hlsl", "hlsli", "fx", "fxh":
@@ -129,7 +181,9 @@ func langFromFilename(name string) string {
 		return "html"
 	case "http":
 		return "http"
-	case "ini", "conf", "cfg", "properties", "service", "timer", "socket":
+	case "hurl":
+		return "hurl"
+	case "ini", "conf", "cfg", "properties", "service", "timer", "socket", "desktop", "reg":
 		return "ini"
 	case "jai":
 		return "jai"
@@ -143,6 +197,8 @@ func langFromFilename(name string) string {
 		return "js"
 	case "json", "jsonc", "json5":
 		return "json"
+	case "jsonnet", "libsonnet":
+		return "jsonnet"
 	case "jsx":
 		return "jsx"
 	case "jl":
@@ -153,6 +209,8 @@ func langFromFilename(name string) string {
 		return "kdl"
 	case "kt", "kts":
 		return "kt"
+	case "kql", "kusto":
+		return "kusto"
 	case "lean":
 		return "lean"
 	case "liquid":
@@ -165,6 +223,8 @@ func langFromFilename(name string) string {
 		return "log"
 	case "lua":
 		return "lua"
+	case "luau":
+		return "luau"
 	case "m":
 		return "matlab"
 	case "md", "markdown":
@@ -175,8 +235,12 @@ func langFromFilename(name string) string {
 		return "mermaid"
 	case "meson":
 		return "meson"
+	case "mojo":
+		return "mojo"
 	case "mbt", "mbti":
 		return "moonbit"
+	case "move":
+		return "move"
 	case "nginx":
 		return "nginx"
 	case "nim", "nims", "nimble":
@@ -195,12 +259,20 @@ func langFromFilename(name string) string {
 		return "ocaml"
 	case "odin":
 		return "odin"
+	case "scad":
+		return "openscad"
+	case "org":
+		return "org"
 	case "pas", "pp", "dpr", "inc":
 		return "pascal"
 	case "pl", "pm", "t":
 		return "perl"
 	case "php":
 		return "php"
+	case "pkl":
+		return "pkl"
+	case "po", "pot":
+		return "po"
 	case "ps1", "pwsh":
 		return "powershell"
 	case "prisma":
@@ -209,12 +281,26 @@ func langFromFilename(name string) string {
 		return "prolog"
 	case "proto":
 		return "proto"
+	case "pug", "jade":
+		return "pug"
+	case "epp":
+		return "puppet"
+	case "purs":
+		return "purescript"
 	case "py", "bzl", "bazel":
 		return "py"
+	case "qml":
+		return "qml"
 	case "r":
 		return "r"
+	case "raku", "rakumod", "rakutest", "p6", "pm6", "pl6":
+		return "raku"
+	case "razor", "cshtml":
+		return "razor"
 	case "rb":
 		return "rb"
+	case "ron":
+		return "ron"
 	case "rs":
 		return "rs"
 	case "rst", "rest":
@@ -227,12 +313,20 @@ func langFromFilename(name string) string {
 		return "scheme"
 	case "scss", "less":
 		return "scss"
+	case "shader":
+		return "shaderlab"
+	case "smithy":
+		return "smithy"
 	case "sol":
 		return "solidity"
 	case "rq", "sparql":
 		return "sparql"
 	case "sql":
 		return "sql"
+	case "styl", "stylus":
+		return "stylus"
+	case "surql":
+		return "surrealql"
 	case "svelte":
 		return "svelte"
 	case "svg":
@@ -241,6 +335,8 @@ func langFromFilename(name string) string {
 		return "swift"
 	case "tcl", "tk":
 		return "tcl"
+	case "templ":
+		return "templ"
 	case "tex", "latex":
 		return "tex"
 	case "thrift":
@@ -249,10 +345,20 @@ func langFromFilename(name string) string {
 		return "toml"
 	case "ts", "mts", "cts":
 		return "ts"
+	case "tsv":
+		return "tsv"
 	case "tsx":
 		return "tsx"
+	case "ttl":
+		return "turtle"
+	case "twig":
+		return "twig"
+	case "tsp":
+		return "typespec"
 	case "typ", "typst":
 		return "typst"
+	case "vsh":
+		return "v"
 	case "vala", "vapi":
 		return "vala"
 	case "vb", "vbs", "bas", "cls":
@@ -265,10 +371,18 @@ func langFromFilename(name string) string {
 		return "vim"
 	case "vue":
 		return "vue"
+	case "vy":
+		return "vyper"
 	case "wat", "wast":
 		return "wat"
 	case "wgsl":
 		return "wgsl"
+	case "wiki", "mediawiki":
+		return "wikitext"
+	case "wit":
+		return "wit"
+	case "wl", "wls":
+		return "wolfram"
 	case "wxml":
 		return "wxml"
 	case "xml", "xaml", "csproj", "xsl", "xslt":

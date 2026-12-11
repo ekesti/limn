@@ -1,0 +1,154 @@
+| % Bibliography sample for syntax highlighting
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| @string{acm = "Association for Computing Machinery"}
+  ^^^^^^^ kwd
+         ^ punct
+          ^^^ prop
+              ^ oper
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                                     ^ punct
+| @preamble{"\newcommand{\noopsort}[1]{}"}
+  ^^^^^^^^^ kwd
+           ^ punct
+            ^ str
+             ^^ esc
+               ^^^^^^^^^^ str
+                         ^^ esc
+                           ^^^^^^^^^^^^^^ str
+                                         ^ punct
+|
+| @article{knuth1984literate,
+  ^^^^^^^^ kwd
+          ^ punct
+           ^^^^^^^^^^^^^^^^^ section
+                            ^ punct
+|   author    = {Knuth, Donald E.},
+    ^^^^^^ prop
+              ^ oper
+                ^ punct
+                 ^^^^^^^^^^^^^^^^ str
+                                 ^^ punct
+|   title     = {Literate {Programming}},
+    ^^^^^ prop
+              ^ oper
+                ^ punct
+                 ^^^^^^^^^^^^^^^^^^^^^^ str
+                                       ^^ punct
+|   journal   = {The Computer Journal},
+    ^^^^^^^ prop
+              ^ oper
+                ^ punct
+                 ^^^^^^^^^^^^^^^^^^^^ str
+                                     ^^ punct
+|   year      = 1984,
+    ^^^^ prop
+              ^ oper
+                ^^^^ num
+                    ^ punct
+|   month     = may,
+    ^^^^^ prop
+              ^ oper
+                ^^^ const
+                   ^ punct
+|   volume    = 27,
+    ^^^^^^ prop
+              ^ oper
+                ^^ num
+                  ^ punct
+|   number    = 2,
+    ^^^^^^ prop
+              ^ oper
+                ^ num
+                 ^ punct
+|   pages     = {97--111},
+    ^^^^^ prop
+              ^ oper
+                ^ punct
+                 ^^^^^^^ str
+                        ^^ punct
+|   publisher = acm # " Press",
+    ^^^^^^^^^ prop
+              ^ oper
+                ^^^ var
+                    ^ oper
+                      ^^^^^^^^ str
+                              ^ punct
+|   doi       = "10.1093/comjnl/27.2.97"
+    ^^^ prop
+              ^ oper
+                ^^^^^^^^^^^^^^^^^^^^^^^^ str
+| }
+  ^ punct
+|
+| @inproceedings{lamport1994latex,
+  ^^^^^^^^^^^^^^ kwd
+                ^ punct
+                 ^^^^^^^^^^^^^^^^ section
+                                 ^ punct
+|   author    = "Lamport, Leslie",
+    ^^^^^^ prop
+              ^ oper
+                ^^^^^^^^^^^^^^^^^ str
+                                 ^ punct
+|   title     = {{LaTeX}: A {Document} Preparation System},
+    ^^^^^ prop
+              ^ oper
+                ^ punct
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                                         ^^ punct
+|   booktitle = {Proceedings of the {TeX} Users Group},
+    ^^^^^^^^^ prop
+              ^ oper
+                ^ punct
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                                     ^^ punct
+|   year      = 1994,
+    ^^^^ prop
+              ^ oper
+                ^^^^ num
+                    ^ punct
+|   pages     = {1--12}
+    ^^^^^ prop
+              ^ oper
+                ^ punct
+                 ^^^^^ str
+                      ^ punct
+| }
+  ^ punct
+|
+| @software{limn2026,
+  ^^^^^^^^^ kwd
+           ^ punct
+            ^^^^^^^^ section
+                    ^ punct
+|   author  = {Ekesti Contributors},
+    ^^^^^^ prop
+            ^ oper
+              ^ punct
+               ^^^^^^^^^^^^^^^^^^^ str
+                                  ^^ punct
+|   title   = {Limn: Fast Multi-Runtime Syntax Highlighter},
+    ^^^^^ prop
+            ^ oper
+              ^ punct
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                                          ^^ punct
+|   year    = 2026,
+    ^^^^ prop
+            ^ oper
+              ^^^^ num
+                  ^ punct
+|   url     = {https://example.org/limn}
+    ^^^ prop
+            ^ oper
+              ^ punct
+               ^^^^^^^^^^^^^^^^^^^^^^^^ str
+                                       ^ punct
+| }
+  ^ punct
+|
+| @comment{Ignored commentary about draft entries.}
+  ^^^^^^^^ kwd
+          ^ punct
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+                                                  ^ punct

@@ -1,0 +1,29 @@
+#![enable(implicit_some, unwrap_newtypes)]
+// Application settings in RON
+/* Outer /* nested */ comment */
+AppConfig(
+    name: "limn-server",
+    raw_pattern: r#"^(\d+)\s+"ok"$"#,
+    simple_raw: r"C:\Users\demo",
+    delimiter: '\n',
+    enabled: true,
+    debug: false,
+    port: 8080,
+    hex_mask: 0xFF_00,
+    bin_flags: 0b1010_0101,
+    oct_mode: 0o644,
+    ratio: 0.75,
+    mode: Release,
+    theme: Some(Dark),
+    proxy: None,
+    r#type: "http",
+    limits: (100, 200, 300),
+    headers: {
+        "X-Trace": "enabled",
+        "Accept": "application/json",
+    },
+    endpoints: [
+        Endpoint(host: "127.0.0.1", weight: 1.5),
+        Endpoint(host: "10.0.0.2", weight: 2.0),
+    ],
+)

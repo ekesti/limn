@@ -1,0 +1,273 @@
+| $version: "2.0"
+  ^^^^^^^^ kwd
+          ^ punct
+            ^^^^^ str
+|
+| namespace example.weather
+  ^^^^^^^^^ kwd
+            ^^^^^^^ var
+                   ^ punct
+                    ^^^^^^^ prop
+|
+| use aws.protocols#restJson1
+  ^^^ kwd
+      ^^^ var
+         ^ punct
+          ^^^^^^^^^ prop
+                    ^^^^^^^^^ var
+|
+| metadata suppressions = [
+  ^^^^^^^^ kwd
+           ^^^^^^^^^^^^ var
+                        ^ oper
+                          ^ punct
+|     {
+      ^ punct
+|         id: "HttpUriConflict",
+          ^^ prop
+            ^ punct
+              ^^^^^^^^^^^^^^^^^ str
+                               ^ punct
+|         namespace: "example.weather",
+          ^^^^^^^^^ kwd
+                   ^ punct
+                     ^^^^^^^^^^^^^^^^^ str
+                                      ^ punct
+|     },
+      ^^ punct
+| ]
+  ^ punct
+|
+| /// Weather forecast API service
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| @restJson1
+  ^^^^^^^^^^ kwd
+| @title("Weather Service")
+  ^^^^^^ kwd
+        ^ punct
+         ^^^^^^^^^^^^^^^^^ str
+                          ^ punct
+| service Weather {
+  ^^^^^^^ kwd
+          ^^^^^^^ type
+                  ^ punct
+|     version: "2026-01-01"
+      ^^^^^^^ prop
+             ^ punct
+               ^^^^^^^^^^^^ str
+|     resources: [City]
+      ^^^^^^^^^ prop
+               ^ punct
+                 ^ punct
+                  ^^^^ var
+                      ^ punct
+|     operations: [GetCurrentTime]
+      ^^^^^^^^^^ prop
+                ^ punct
+                  ^ punct
+                   ^^^^^^^^^^^^^^ var
+                                 ^ punct
+| }
+  ^ punct
+|
+| resource City {
+  ^^^^^^^^ kwd
+           ^^^^ type
+                ^ punct
+|     identifiers: {
+      ^^^^^^^^^^^ prop
+                 ^ punct
+                   ^ punct
+|         cityId: CityId
+          ^^^^^^ prop
+                ^ punct
+                  ^^^^^^ var
+|     }
+      ^ punct
+|     read: GetCity
+      ^^^^ prop
+          ^ punct
+            ^^^^^^^ var
+|     list: ListCities
+      ^^^^ kwd
+          ^ punct
+            ^^^^^^^^^^ var
+| }
+  ^ punct
+|
+| @readonly
+  ^^^^^^^^^ kwd
+| @http(method: "GET", uri: "/cities/{cityId}")
+  ^^^^^ kwd
+       ^ punct
+        ^^^^^^ prop
+              ^ punct
+                ^^^^^ str
+                     ^ punct
+                       ^^^ prop
+                          ^ punct
+                            ^^^^^^^^^^^^^^^^^^ str
+                                              ^ punct
+| operation GetCity {
+  ^^^^^^^^^ kwd
+            ^^^^^^^ type
+                    ^ punct
+|     input := for City {
+      ^^^^^ prop
+            ^ punct
+             ^ oper
+               ^^^ kwd
+                   ^^^^ type
+                        ^ punct
+|         @required
+          ^^^^^^^^^ kwd
+|         @httpLabel
+          ^^^^^^^^^^ kwd
+|         $cityId
+          ^^^^^^^ prop
+|     }
+      ^ punct
+|     output: GetCityOutput
+      ^^^^^^ prop
+            ^ punct
+              ^^^^^^^^^^^^^ var
+|     errors: [NoSuchResource]
+      ^^^^^^ prop
+            ^ punct
+              ^ punct
+               ^^^^^^^^^^^^^^ var
+                             ^ punct
+| }
+  ^ punct
+|
+| @mixin
+  ^^^^^^ kwd
+| structure Auditable {
+  ^^^^^^^^^ kwd
+            ^^^^^^^^^ type
+                      ^ punct
+|     createdAt: Timestamp
+      ^^^^^^^^^ prop
+               ^ punct
+                 ^^^^^^^^^ var
+| }
+  ^ punct
+|
+| structure GetCityOutput with [Auditable] {
+  ^^^^^^^^^ kwd
+            ^^^^^^^^^^^^^ type
+                          ^^^^ kwd
+                               ^ punct
+                                ^^^^^^^^^ var
+                                         ^ punct
+                                           ^ punct
+|     @required
+      ^^^^^^^^^ kwd
+|     name: String
+      ^^^^ prop
+          ^ punct
+            ^^^^^^ var
+|
+|     coordinates: CityCoordinates
+      ^^^^^^^^^^^ prop
+                 ^ punct
+                   ^^^^^^^^^^^^^^^ var
+|     active: Boolean = true
+      ^^^^^^ prop
+            ^ punct
+              ^^^^^^^ var
+                      ^ oper
+                        ^^^^ const
+|     notes: String = """
+      ^^^^^ prop
+           ^ punct
+             ^^^^^^ var
+                    ^ oper
+                      ^^^~ str
+|         Multiline default description
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^~ str
+|         for a city record.
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^~ str
+|         """
+  ^^^^^^^^^^^ str
+| }
+  ^ punct
+|
+| structure CityCoordinates {
+  ^^^^^^^^^ kwd
+            ^^^^^^^^^^^^^^^ type
+                            ^ punct
+|     latitude: Float
+      ^^^^^^^^ prop
+              ^ punct
+                ^^^^^ var
+|     longitude: Float
+      ^^^^^^^^^ prop
+               ^ punct
+                 ^^^^^ var
+| }
+  ^ punct
+|
+| @error("client")
+  ^^^^^^ kwd
+        ^ punct
+         ^^^^^^^^ str
+                 ^ punct
+| @httpError(404)
+  ^^^^^^^^^^ kwd
+            ^ punct
+             ^^^ num
+                ^ punct
+| structure NoSuchResource {
+  ^^^^^^^^^ kwd
+            ^^^^^^^^^^^^^^ type
+                           ^ punct
+|     message: String
+      ^^^^^^^ prop
+             ^ punct
+               ^^^^^^ var
+| }
+  ^ punct
+|
+| enum ForecastKind {
+  ^^^^ kwd
+       ^^^^^^^^^^^^ type
+                    ^ punct
+|     SUNNY = "sunny"
+      ^^^^^ var
+            ^ oper
+              ^^^^^^^ str
+|     RAINY = "rainy"
+      ^^^^^ var
+            ^ oper
+              ^^^^^^^ str
+| }
+  ^ punct
+|
+| intEnum Severity {
+  ^^^^^^^ kwd
+          ^^^^^^^^ type
+                   ^ punct
+|     LOW = 1
+      ^^^ var
+          ^ oper
+            ^ num
+|     HIGH = 2
+      ^^^^ var
+           ^ oper
+             ^ num
+| }
+  ^ punct
+|
+| string CityId
+  ^^^^^^ kwd
+         ^^^^^^ var
+| timestamp Timestamp
+  ^^^^^^^^^ kwd
+            ^^^^^^^^^ var
+| boolean Boolean
+  ^^^^^^^ kwd
+          ^^^^^^^ var
+| float Float
+  ^^^^^ kwd
+        ^^^^^ var

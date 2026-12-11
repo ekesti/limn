@@ -1,0 +1,229 @@
+| // Vault module in Move
+  ^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| module 0x1::vault {
+  ^^^^^^ kwd
+         ^^^ num
+            ^^ punct
+              ^^^^^ var
+                    ^ punct
+|     use std::signer;
+      ^^^ kwd
+          ^^^ var
+             ^^ punct
+               ^^^^^^ type
+                     ^ punct
+|     use std::vector;
+      ^^^ kwd
+          ^^^ var
+             ^^ punct
+               ^^^^^^ type
+                     ^ punct
+|     use std::option::Option;
+      ^^^ kwd
+          ^^^ var
+             ^^ punct
+               ^^^^^^ var
+                     ^^ punct
+                       ^^^^^^ type
+                             ^ punct
+|
+|     /* Resource holding a coin balance */
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|     struct Balance has key, store {
+      ^^^^^^ kwd
+             ^^^^^^^ type
+                     ^^^ kwd
+                         ^^^ kwd
+                            ^ punct
+                              ^^^^^ kwd
+                                    ^ punct
+|         value: u64,
+          ^^^^^ var
+               ^ punct
+                 ^^^ type
+                    ^ punct
+|         tag: vector<u8>,
+          ^^^ var
+             ^ punct
+               ^^^^^^ type
+                     ^ oper
+                      ^^ type
+                        ^ oper
+                         ^ punct
+|     }
+      ^ punct
+|
+|     const E_INSUFFICIENT: u64 = 1;
+      ^^^^^ kwd
+            ^^^^^^^^^^^^^^ var
+                          ^ punct
+                            ^^^ type
+                                ^ oper
+                                  ^ num
+                                   ^ punct
+|     const ADMIN: address = @0xCAFE;
+      ^^^^^ kwd
+            ^^^^^ var
+                 ^ punct
+                   ^^^^^^^ type
+                           ^ oper
+                             ^^^^^^^ num
+                                    ^ punct
+|
+|     public entry fun init(account: &signer) {
+      ^^^^^^ kwd
+             ^^^^^ kwd
+                   ^^^ kwd
+                       ^^^^ func
+                           ^ punct
+                            ^^^^^^^ var
+                                   ^ punct
+                                     ^ oper
+                                      ^^^^^^ type
+                                            ^ punct
+                                              ^ punct
+|         let addr: address = signer::address_of(account);
+          ^^^ kwd
+              ^^^^ var
+                  ^ punct
+                    ^^^^^^^ type
+                            ^ oper
+                              ^^^^^^ type
+                                    ^^ punct
+                                      ^^^^^^^^^^ func
+                                                ^ punct
+                                                 ^^^^^^^ var
+                                                        ^^ punct
+|         let raw = b"vault\x00";
+          ^^^ kwd
+              ^^^ var
+                  ^ oper
+                    ^^^^^^^ str
+                           ^^^^ esc
+                               ^ str
+                                ^ punct
+|         let hex = x"deadbeef";
+          ^^^ kwd
+              ^^^ var
+                  ^ oper
+                    ^^^^^^^^^^^ str
+                               ^ punct
+|         assert!(addr != @0x0, E_INSUFFICIENT);
+          ^^^^^^ var
+                ^ oper
+                 ^ punct
+                  ^^^^ var
+                       ^^ oper
+                          ^^^^ num
+                              ^ punct
+                                ^^^^^^^^^^^^^^ var
+                                              ^^ punct
+|         move_to(account, Balance { value: 0u64, tag: raw });
+          ^^^^^^^ func
+                 ^ punct
+                  ^^^^^^^ var
+                         ^ punct
+                           ^^^^^^^ var
+                                   ^ punct
+                                     ^^^^^ var
+                                          ^ punct
+                                            ^^^^ num
+                                                ^ punct
+                                                  ^^^ var
+                                                     ^ punct
+                                                       ^^^ var
+                                                           ^^^ punct
+|         let _ = hex;
+          ^^^ kwd
+              ^ var
+                ^ oper
+                  ^^^ var
+                     ^ punct
+|     }
+      ^ punct
+|
+|     public fun deposit(owner: address, amount: u64): bool acquires Balance {
+      ^^^^^^ kwd
+             ^^^ kwd
+                 ^^^^^^^ func
+                        ^ punct
+                         ^^^^^ var
+                              ^ punct
+                                ^^^^^^^ type
+                                       ^ punct
+                                         ^^^^^^ var
+                                               ^ punct
+                                                 ^^^ type
+                                                    ^^ punct
+                                                       ^^^^ type
+                                                            ^^^^^^^^ kwd
+                                                                     ^^^^^^^ var
+                                                                             ^ punct
+|         let mut bal = borrow_global_mut<Balance>(owner);
+          ^^^ kwd
+              ^^^ kwd
+                  ^^^ var
+                      ^ oper
+                        ^^^^^^^^^^^^^^^^^ func
+                                         ^ oper
+                                          ^^^^^^^ var
+                                                 ^ oper
+                                                  ^ punct
+                                                   ^^^^^ var
+                                                        ^^ punct
+|         if (amount == 0) {
+          ^^ kwd
+             ^ punct
+              ^^^^^^ var
+                     ^^ oper
+                        ^ num
+                         ^ punct
+                           ^ punct
+|             abort E_INSUFFICIENT
+              ^^^^^ kwd
+                    ^^^^^^^^^^^^^^ var
+|         };
+          ^^ punct
+|         bal.value = bal.value + amount;
+          ^^^ var
+             ^ punct
+              ^^^^^ prop
+                    ^ oper
+                      ^^^ var
+                         ^ punct
+                          ^^^^^ prop
+                                ^ oper
+                                  ^^^^^^ var
+                                        ^ punct
+|         true
+          ^^^^ const
+|     }
+      ^ punct
+|
+|     #[test(account = @0x1)]
+      ^^ punct
+        ^^^^ var
+            ^ punct
+             ^^^^^^^ var
+                     ^ oper
+                       ^^^^ num
+                           ^^ punct
+|     fun test_init(account: &signer) {
+      ^^^ kwd
+          ^^^^^^^^^ func
+                   ^ punct
+                    ^^^^^^^ var
+                           ^ punct
+                             ^ oper
+                              ^^^^^^ type
+                                    ^ punct
+                                      ^ punct
+|         init(account);
+          ^^^^ func
+              ^ punct
+               ^^^^^^^ var
+                      ^^ punct
+|     }
+      ^ punct
+| }
+  ^ punct

@@ -1,0 +1,235 @@
+| // Counter contract in Cairo
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| #[starknet::interface]
+  ^^ punct
+    ^^^^^^^^ var
+            ^^ punct
+              ^^^^^^^^^ var
+                       ^ punct
+| pub trait ICounter<TContractState> {
+  ^^^ kwd
+      ^^^^^ kwd
+            ^^^^^^^^ type
+                    ^ oper
+                     ^^^^^^^^^^^^^^ type
+                                   ^ oper
+                                     ^ punct
+|     fn increment(ref self: TContractState, delta: u128);
+      ^^ kwd
+         ^^^^^^^^^ func
+                  ^ punct
+                   ^^^ kwd
+                       ^^^^ kwd
+                           ^ punct
+                             ^^^^^^^^^^^^^^ type
+                                           ^ punct
+                                             ^^^^^ var
+                                                  ^ punct
+                                                    ^^^^ type
+                                                        ^^ punct
+|     fn get(self: @TContractState) -> u128;
+      ^^ kwd
+         ^^^ func
+            ^ punct
+             ^^^^ kwd
+                 ^ punct
+                   ^ oper
+                    ^^^^^^^^^^^^^^ type
+                                  ^ punct
+                                    ^^ oper
+                                       ^^^^ type
+                                           ^ punct
+| }
+  ^ punct
+|
+| #[starknet::contract]
+  ^^ punct
+    ^^^^^^^^ var
+            ^^ punct
+              ^^^^^^^^ var
+                      ^ punct
+| pub mod Counter {
+  ^^^ kwd
+      ^^^ kwd
+          ^^^^^^^ var
+                  ^ punct
+|     use starknet::ContractAddress;
+      ^^^ kwd
+          ^^^^^^^^ var
+                  ^^ punct
+                    ^^^^^^^^^^^^^^^ type
+                                   ^ punct
+|
+|     #[storage]
+      ^^ punct
+        ^^^^^^^ var
+               ^ punct
+|     struct Storage {
+      ^^^^^^ kwd
+             ^^^^^^^ type
+                     ^ punct
+|         value: u128,
+          ^^^^^ var
+               ^ punct
+                 ^^^^ type
+                     ^ punct
+|         owner: ContractAddress,
+          ^^^^^ var
+               ^ punct
+                 ^^^^^^^^^^^^^^^ type
+                                ^ punct
+|     }
+      ^ punct
+|
+|     #[derive(Drop, Copy)]
+      ^^ punct
+        ^^^^^^ var
+              ^ punct
+               ^^^^ var
+                   ^ punct
+                     ^^^^ var
+                         ^^ punct
+|     enum Status {
+      ^^^^ kwd
+           ^^^^^^ type
+                  ^ punct
+|         Active,
+          ^^^^^^ var
+                ^ punct
+|         Paused,
+          ^^^^^^ var
+                ^ punct
+|     }
+      ^ punct
+|
+|     pub const INITIAL: felt252 = 'COUNTER_V1';
+      ^^^ kwd
+          ^^^^^ kwd
+                ^^^^^^^ var
+                       ^ punct
+                         ^^^^^^^ type
+                                 ^ oper
+                                   ^^^^^^^^^^^^ str
+                                               ^ punct
+|
+|     #[abi(embed_v0)]
+      ^^ punct
+        ^^^ var
+           ^ punct
+            ^^^^^^^^ var
+                    ^^ punct
+|     impl CounterImpl of super::ICounter<ContractState> {
+      ^^^^ kwd
+           ^^^^^^^^^^^ type
+                       ^^ kwd
+                          ^^^^^ type
+                               ^^ punct
+                                 ^^^^^^^^ type
+                                         ^ oper
+                                          ^^^^^^^^^^^^^ type
+                                                       ^ oper
+                                                         ^ punct
+|         fn increment(ref self: ContractState, delta: u128) {
+          ^^ kwd
+             ^^^^^^^^^ func
+                      ^ punct
+                       ^^^ kwd
+                           ^^^^ kwd
+                               ^ punct
+                                 ^^^^^^^^^^^^^ type
+                                              ^ punct
+                                                ^^^^^ var
+                                                     ^ punct
+                                                       ^^^^ type
+                                                           ^ punct
+                                                             ^ punct
+|             let mut cur: u128 = self.value.read();
+              ^^^ kwd
+                  ^^^ kwd
+                      ^^^ var
+                         ^ punct
+                           ^^^^ type
+                                ^ oper
+                                  ^^^^ kwd
+                                      ^ punct
+                                       ^^^^^ prop
+                                            ^ punct
+                                             ^^^^ func
+                                                 ^^^ punct
+|             cur += delta + 1_u128;
+              ^^^ var
+                  ^^ oper
+                     ^^^^^ var
+                           ^ oper
+                             ^^^^^^ num
+                                   ^ punct
+|             self.value.write(cur);
+              ^^^^ kwd
+                  ^ punct
+                   ^^^^^ prop
+                        ^ punct
+                         ^^^^^ func
+                              ^ punct
+                               ^^^ var
+                                  ^^ punct
+|         }
+          ^ punct
+|
+|         fn get(self: @ContractState) -> u128 {
+          ^^ kwd
+             ^^^ func
+                ^ punct
+                 ^^^^ kwd
+                     ^ punct
+                       ^ oper
+                        ^^^^^^^^^^^^^ type
+                                     ^ punct
+                                       ^^ oper
+                                          ^^^^ type
+                                               ^ punct
+|             let label: ByteArray = "counter\n";
+              ^^^ kwd
+                  ^^^^^ var
+                       ^ punct
+                         ^^^^^^^^^ type
+                                   ^ oper
+                                     ^^^^^^^^ str
+                                             ^^ esc
+                                               ^ str
+                                                ^ punct
+|             let items = array![1_felt252, 2_felt252];
+              ^^^ kwd
+                  ^^^^^ var
+                        ^ oper
+                          ^^^^^^ func
+                                ^ punct
+                                 ^^^^^^^^^ num
+                                          ^ punct
+                                            ^^^^^^^^^ num
+                                                     ^^ punct
+|             let _ = (label, items, true, false);
+              ^^^ kwd
+                  ^ var
+                    ^ oper
+                      ^ punct
+                       ^^^^^ var
+                            ^ punct
+                              ^^^^^ var
+                                   ^ punct
+                                     ^^^^ const
+                                         ^ punct
+                                           ^^^^^ const
+                                                ^^ punct
+|             self.value.read()
+              ^^^^ kwd
+                  ^ punct
+                   ^^^^^ prop
+                        ^ punct
+                         ^^^^ func
+                             ^^ punct
+|         }
+          ^ punct
+|     }
+      ^ punct
+| }
+  ^ punct

@@ -1,0 +1,256 @@
+| // WebAssembly Interface Types definition
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| /* Outer /* nested */ comment */
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| package example:store@0.2.0;
+  ^^^^^^^ kwd
+          ^^^^^^^ var
+                 ^ punct
+                  ^^^^^ var
+                        ^^^ num
+                           ^ punct
+                            ^ num
+                             ^ punct
+|
+| @since(version = 0.2.0)
+  ^^^^^^ kwd
+        ^ punct
+         ^^^^^^^ var
+                 ^ oper
+                   ^^^ num
+                      ^ punct
+                       ^ num
+                        ^ punct
+| interface types {
+  ^^^^^^^^^ kwd
+            ^^^^^ type
+                  ^ punct
+|     record item {
+      ^^^^^^ kwd
+             ^^^^ type
+                  ^ punct
+|         id: u64,
+          ^^ prop
+            ^ punct
+              ^^^ type
+                 ^ punct
+|         name: string,
+          ^^^^ prop
+              ^ punct
+                ^^^^^^ type
+                      ^ punct
+|         price-cents: s64,
+          ^^^^^^^^^^^ prop
+                     ^ punct
+                       ^^^ type
+                          ^ punct
+|         in-stock: bool,
+          ^^^^^^^^ prop
+                  ^ punct
+                    ^^^^ type
+                        ^ punct
+|         %type: string,
+          ^^^^^ var
+               ^ punct
+                 ^^^^^^ type
+                       ^ punct
+|     }
+      ^ punct
+|
+|     variant store-error {
+      ^^^^^^^ kwd
+              ^^^^^^^^^^^ type
+                          ^ punct
+|         not-found(u64),
+          ^^^^^^^^^ func
+                   ^ punct
+                    ^^^ type
+                       ^^ punct
+|         invalid-input(string),
+          ^^^^^^^^^^^^^ func
+                       ^ punct
+                        ^^^^^^ type
+                              ^^ punct
+|         unavailable,
+          ^^^^^^^^^^^ var
+                     ^ punct
+|     }
+      ^ punct
+|
+|     enum currency {
+      ^^^^ kwd
+           ^^^^^^^^ type
+                    ^ punct
+|         usd,
+          ^^^ var
+             ^ punct
+|         eur,
+          ^^^ var
+             ^ punct
+|         jpy,
+          ^^^ var
+             ^ punct
+|     }
+      ^ punct
+|
+|     flags permissions {
+      ^^^^^ kwd
+            ^^^^^^^^^^^ type
+                        ^ punct
+|         read,
+          ^^^^ var
+              ^ punct
+|         write,
+          ^^^^^ var
+               ^ punct
+|         admin,
+          ^^^^^ var
+               ^ punct
+|     }
+      ^ punct
+|
+|     type item-list = list<item>;
+      ^^^^ kwd
+           ^^^^^^^^^ type
+                     ^ oper
+                       ^^^^ kwd
+                           ^ oper
+                            ^^^^ type
+                                ^ oper
+                                 ^ punct
+| }
+  ^ punct
+|
+| @unstable(feature = store-client)
+  ^^^^^^^^^ kwd
+           ^ punct
+            ^^^^^^^ var
+                    ^ oper
+                      ^^^^^^^^^^^^ var
+                                  ^ punct
+| interface client {
+  ^^^^^^^^^ kwd
+            ^^^^^^ type
+                   ^ punct
+|     use types.{item, store-error, item-list};
+      ^^^ kwd
+          ^^^^^ var
+               ^^ punct
+                 ^^^^ var
+                     ^ punct
+                       ^^^^^^^^^^^ var
+                                  ^ punct
+                                    ^^^^^^^^^ var
+                                             ^^ punct
+|
+|     resource session {
+      ^^^^^^^^ kwd
+               ^^^^^^^ type
+                       ^ punct
+|         constructor(token: string);
+          ^^^^^^^^^^^ kwd
+                     ^ punct
+                      ^^^^^ prop
+                           ^ punct
+                             ^^^^^^ type
+                                   ^^ punct
+|         get-item: func(id: u64) -> result<option<item>, store-error>;
+          ^^^^^^^^ prop
+                  ^ punct
+                    ^^^^ kwd
+                        ^ punct
+                         ^^ prop
+                           ^ punct
+                             ^^^ type
+                                ^ punct
+                                  ^^ oper
+                                     ^^^^^^ kwd
+                                           ^ oper
+                                            ^^^^^^ kwd
+                                                  ^ oper
+                                                   ^^^^ type
+                                                       ^ oper
+                                                        ^ punct
+                                                          ^^^^^^^^^^^ type
+                                                                     ^ oper
+                                                                      ^ punct
+|         list-items: func(limit: u32) -> result<item-list, store-error>;
+          ^^^^^^^^^^ prop
+                    ^ punct
+                      ^^^^ kwd
+                          ^ punct
+                           ^^^^^ prop
+                                ^ punct
+                                  ^^^ type
+                                     ^ punct
+                                       ^^ oper
+                                          ^^^^^^ kwd
+                                                ^ oper
+                                                 ^^^^^^^^^ type
+                                                          ^ punct
+                                                            ^^^^^^^^^^^ type
+                                                                       ^ oper
+                                                                        ^ punct
+|         close: static func(s: own<session>);
+          ^^^^^ prop
+               ^ punct
+                 ^^^^^^ kwd
+                        ^^^^ kwd
+                            ^ punct
+                             ^ prop
+                              ^ punct
+                                ^^^ kwd
+                                   ^ oper
+                                    ^^^^^^^ var
+                                           ^ oper
+                                            ^^ punct
+|     }
+      ^ punct
+|
+|     ping: func(handle: borrow<session>) -> tuple<bool, f64>;
+      ^^^^ prop
+          ^ punct
+            ^^^^ kwd
+                ^ punct
+                 ^^^^^^ prop
+                       ^ punct
+                         ^^^^^^ kwd
+                               ^ oper
+                                ^^^^^^^ var
+                                       ^ oper
+                                        ^ punct
+                                          ^^ oper
+                                             ^^^^^ kwd
+                                                  ^ oper
+                                                   ^^^^ type
+                                                       ^ punct
+                                                         ^^^ type
+                                                            ^ oper
+                                                             ^ punct
+| }
+  ^ punct
+|
+| world store-app {
+  ^^^^^ kwd
+        ^^^^^^^^^ type
+                  ^ punct
+|     import client;
+      ^^^^^^ kwd
+             ^^^^^^ var
+                   ^ punct
+|     export run: func() -> result<_, string>;
+      ^^^^^^ kwd
+             ^^^ prop
+                ^ punct
+                  ^^^^ kwd
+                      ^^ punct
+                         ^^ oper
+                            ^^^^^^ kwd
+                                  ^ oper
+                                   ^ type
+                                    ^ punct
+                                      ^^^^^^ type
+                                            ^ oper
+                                             ^ punct
+| }
+  ^ punct
