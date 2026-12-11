@@ -1,0 +1,42 @@
+@let greeting = 'Hello, ' + (user()?.name ?? 'Guest');
+
+@if (user(); as user) {
+  <section class="profile" [title]="user.name" [class.active]="isActive()">
+    <h2>{{ greeting }}</h2>
+    <p title="User: {{ user.name }}">{{ user.name }} ({{ user.role | uppercase }})</p>
+    <input [(ngModel)]="query" #searchInput placeholder="Filter {{ items().length }} items" />
+    <button (click)="save($event)" (keydown.enter)="submit()" [disabled]="saving()">Save</button>
+  </section>
+} @else if (loading()) {
+  <p>Loading profile...</p>
+} @else {
+  <p>none</p>
+}
+
+@for (item of items(); track item.id; let idx = $index, isFirst = $first) {
+  <li [attr.data-index]="idx" *ngIf="item.visible">
+    <span>{{ idx + 1 }}. {{ item.price | currency:'USD' }}</span>
+  </li>
+} @empty {
+  <p>No items found. Contact support@error.com or @default team.</p>
+}
+
+@switch (status()) {
+  <!-- } should not close switch -->
+  @case ('ready') {
+    <span class="ok">Ready</span>
+  }
+  @default {
+    <span class="idle">Pending</span>
+  }
+}
+
+@defer (on viewport(searchInput); when isReady(); prefetch on idle; hydrate on interaction) {
+  <heavy-chart [data]="chartData()" />
+} @placeholder (minimum 500ms) {
+  <div>Chart placeholder</div>
+} @loading (after 100ms; minimum 1s) {
+  <div>Loading chart...</div>
+} @error {
+  <div>Failed to load chart</div>
+}

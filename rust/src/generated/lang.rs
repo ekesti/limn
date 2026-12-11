@@ -26,7 +26,7 @@ pub use super::grammars::{awk, bash, bat, diff, docker, fish, http, just, log, m
 #[cfg(feature = "lang-systems")]
 pub use super::grammars::{ada, asl, asm, c, cpp, dts, fortran, glsl, go, hlsl, jai, llvm, nim, objc, objcpp, odin, pascal, rs, verilog, vhdl, wat, wgsl, zig};
 #[cfg(feature = "lang-web")]
-pub use super::grammars::{astro, css, handlebars, html, jinja, liquid, nunjucks, sass, scss, svelte, svg, vue, wxml, xml};
+pub use super::grammars::{angular, astro, css, handlebars, html, jinja, liquid, nunjucks, sass, scss, svelte, svg, vue, wxml, xml};
 
 static ALL_REG: OnceLock<Registry> = OnceLock::new();
 
@@ -36,7 +36,7 @@ static ALL_REG: OnceLock<Registry> = OnceLock::new();
 pub fn all() -> &'static Registry {
     ALL_REG.get_or_init(|| {
         #[allow(unused_mut)]
-        let mut grammars = Vec::with_capacity(123);
+        let mut grammars = Vec::with_capacity(124);
 
         #[cfg(feature = "lang-app")]
         {
@@ -173,6 +173,7 @@ pub fn all() -> &'static Registry {
         }
         #[cfg(feature = "lang-web")]
         {
+            grammars.push(angular().clone());
             grammars.push(astro().clone());
             grammars.push(css().clone());
             grammars.push(handlebars().clone());

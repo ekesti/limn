@@ -6,6 +6,7 @@ const engine = @import("../engine.zig");
 const grammars = @import("grammars.zig");
 
 pub const ada = grammars.ada;
+pub const angular = grammars.angular;
 pub const antlr = grammars.antlr;
 pub const apache = grammars.apache;
 pub const arkts = grammars.arkts;
@@ -129,8 +130,9 @@ pub const xml = grammars.xml;
 pub const yaml = grammars.yaml;
 pub const zig = grammars.zig;
 
-const all_grammars = [123]engine.Grammar{
+const all_grammars = [124]engine.Grammar{
     ada().*,
+    angular().*,
     antlr().*,
     apache().*,
     arkts().*,
@@ -265,6 +267,7 @@ pub fn all() *const engine.Registry {
 /// Sorted canonical names of all built-in languages.
 pub const names: []const [:0]const u8 = &.{
     "ada",
+    "angular",
     "antlr",
     "apache",
     "arkts",

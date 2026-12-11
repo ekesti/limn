@@ -1,0 +1,341 @@
+| @let greeting = 'Hello, ' + (user()?.name ?? 'Guest');
+  ^^^^ kwd
+       ^^^^^^^^ var
+                ^ oper
+                  ^^^^^^^^^ str
+                            ^ oper
+                              ^ punct
+                               ^^^^ func
+                                   ^^ punct
+                                     ^ oper
+                                      ^ punct
+                                       ^^^^ prop
+                                            ^^ oper
+                                               ^^^^^^^ str
+                                                      ^^ punct
+|
+| @if (user(); as user) {
+  ^^^ kwd
+      ^ punct
+       ^^^^ func
+           ^^^ punct
+               ^^ kwd
+                  ^^^^ var
+                      ^ punct
+                        ^ punct
+|   <section class="profile" [title]="user.name" [class.active]="isActive()">
+    ^ punct
+     ^^^^^^^ kwd
+             ^^^^^ prop
+                  ^ oper
+                   ^^^^^^^^^ str
+                             ^ punct
+                              ^^^^^ prop
+                                   ^ punct
+                                    ^ oper
+                                     ^^^^^^^^^^^ str
+                                                 ^ punct
+                                                  ^^^^^^^^^^^^ prop
+                                                              ^ punct
+                                                               ^ oper
+                                                                ^^^^^^^^^^^^ str
+                                                                            ^ punct
+|     <h2>{{ greeting }}</h2>
+      ^ punct
+       ^^ kwd
+         ^^^ punct
+             ^^^^^^^^ var
+                      ^^^^ punct
+                          ^^ kwd
+                            ^ punct
+|     <p title="User: {{ user.name }}">{{ user.name }} ({{ user.role | uppercase }})</p>
+      ^ punct
+       ^ kwd
+         ^^^^^ prop
+              ^ oper
+               ^^^^^^^ str
+                      ^^ punct
+                         ^^^^ var
+                             ^ punct
+                              ^^^^ prop
+                                   ^^ punct
+                                     ^ str
+                                      ^^^ punct
+                                          ^^^^ var
+                                              ^ punct
+                                               ^^^^ prop
+                                                    ^^ punct
+                                                        ^^ punct
+                                                           ^^^^ var
+                                                               ^ punct
+                                                                ^^^^ prop
+                                                                     ^ oper
+                                                                       ^^^^^^^^^ var
+                                                                                 ^^ punct
+                                                                                    ^^ punct
+                                                                                      ^ kwd
+                                                                                       ^ punct
+|     <input [(ngModel)]="query" #searchInput placeholder="Filter {{ items().length }} items" />
+      ^ punct
+       ^^^^^ kwd
+             ^^ punct
+               ^^^^^^^ prop
+                      ^^ punct
+                        ^ oper
+                         ^^^^^^^ str
+                                 ^^^^^^^^^^^^ kwd
+                                              ^^^^^^^^^^^ prop
+                                                         ^ oper
+                                                          ^^^^^^^^ str
+                                                                  ^^ punct
+                                                                     ^^^^^ func
+                                                                          ^^^ punct
+                                                                             ^^^^^^ prop
+                                                                                    ^^ punct
+                                                                                      ^^^^^^^ str
+                                                                                              ^^ punct
+|     <button (click)="save($event)" (keydown.enter)="submit()" [disabled]="saving()">Save</button>
+      ^ punct
+       ^^^^^^ kwd
+              ^ punct
+               ^^^^^ prop
+                    ^ punct
+                     ^ oper
+                      ^^^^^^^^^^^^^^ str
+                                     ^ punct
+                                      ^^^^^^^^^^^^^ prop
+                                                   ^ punct
+                                                    ^ oper
+                                                     ^^^^^^^^^^ str
+                                                                ^ punct
+                                                                 ^^^^^^^^ prop
+                                                                         ^ punct
+                                                                          ^ oper
+                                                                           ^^^^^^^^^^ str
+                                                                                     ^ punct
+                                                                                          ^^ punct
+                                                                                            ^^^^^^ kwd
+                                                                                                  ^ punct
+|   </section>
+    ^^ punct
+      ^^^^^^^ kwd
+             ^ punct
+| } @else if (loading()) {
+  ^ punct
+    ^^^^^ kwd
+          ^^ kwd
+             ^ punct
+              ^^^^^^^ func
+                     ^^^ punct
+                         ^ punct
+|   <p>Loading profile...</p>
+    ^ punct
+     ^ kwd
+      ^ punct
+                         ^^ punct
+                           ^ kwd
+                            ^ punct
+| } @else {
+  ^ punct
+    ^^^^^ kwd
+          ^ punct
+|   <p>none</p>
+    ^ punct
+     ^ kwd
+      ^ punct
+           ^^ punct
+             ^ kwd
+              ^ punct
+| }
+  ^ punct
+|
+| @for (item of items(); track item.id; let idx = $index, isFirst = $first) {
+  ^^^^ kwd
+       ^ punct
+        ^^^^ var
+             ^^ kwd
+                ^^^^^ func
+                     ^^^ punct
+                         ^^^^^ kwd
+                               ^^^^ var
+                                   ^ punct
+                                    ^^ prop
+                                      ^ punct
+                                        ^^^ kwd
+                                            ^^^ var
+                                                ^ oper
+                                                  ^^^^^^ var
+                                                        ^ punct
+                                                          ^^^^^^^ var
+                                                                  ^ oper
+                                                                    ^^^^^^ var
+                                                                          ^ punct
+                                                                            ^ punct
+|   <li [attr.data-index]="idx" *ngIf="item.visible">
+    ^ punct
+     ^^ kwd
+        ^ punct
+         ^^^^^^^^^^^^^^^ prop
+                        ^ punct
+                         ^ oper
+                          ^^^^^ str
+                                ^^^^^ kwd
+                                     ^ oper
+                                      ^^^^^^^^^^^^^^ str
+                                                    ^ punct
+|     <span>{{ idx + 1 }}. {{ item.price | currency:'USD' }}</span>
+      ^ punct
+       ^^^^ kwd
+           ^^^ punct
+               ^^^ var
+                   ^ oper
+                     ^ num
+                       ^^ punct
+                           ^^ punct
+                              ^^^^ var
+                                  ^ punct
+                                   ^^^^^ prop
+                                         ^ oper
+                                           ^^^^^^^^ var
+                                                   ^ punct
+                                                    ^^^^^ str
+                                                          ^^^^ punct
+                                                              ^^^^ kwd
+                                                                  ^ punct
+|   </li>
+    ^^ punct
+      ^^ kwd
+        ^ punct
+| } @empty {
+  ^ punct
+    ^^^^^^ kwd
+           ^ punct
+|   <p>No items found. Contact support@error.com or @default team.</p>
+    ^ punct
+     ^ kwd
+      ^ punct
+                                                                  ^^ punct
+                                                                    ^ kwd
+                                                                     ^ punct
+| }
+  ^ punct
+|
+| @switch (status()) {
+  ^^^^^^^ kwd
+          ^ punct
+           ^^^^^^ func
+                 ^^^ punct
+                     ^ punct
+|   <!-- } should not close switch -->
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|   @case ('ready') {
+    ^^^^^ kwd
+          ^ punct
+           ^^^^^^^ str
+                  ^ punct
+                    ^ punct
+|     <span class="ok">Ready</span>
+      ^ punct
+       ^^^^ kwd
+            ^^^^^ prop
+                 ^ oper
+                  ^^^^ str
+                      ^ punct
+                            ^^ punct
+                              ^^^^ kwd
+                                  ^ punct
+|   }
+    ^ punct
+|   @default {
+    ^^^^^^^^ kwd
+             ^ punct
+|     <span class="idle">Pending</span>
+      ^ punct
+       ^^^^ kwd
+            ^^^^^ prop
+                 ^ oper
+                  ^^^^^^ str
+                        ^ punct
+                                ^^ punct
+                                  ^^^^ kwd
+                                      ^ punct
+|   }
+    ^ punct
+| }
+  ^ punct
+|
+| @defer (on viewport(searchInput); when isReady(); prefetch on idle; hydrate on interaction) {
+  ^^^^^^ kwd
+         ^ punct
+          ^^ kwd
+             ^^^^^^^^ kwd
+                     ^ punct
+                      ^^^^^^^^^^^ var
+                                 ^^ punct
+                                    ^^^^ kwd
+                                         ^^^^^^^ func
+                                                ^^^ punct
+                                                    ^^^^^^^^ kwd
+                                                             ^^ kwd
+                                                                ^^^^ kwd
+                                                                    ^ punct
+                                                                      ^^^^^^^ kwd
+                                                                              ^^ kwd
+                                                                                 ^^^^^^^^^^^ kwd
+                                                                                            ^ punct
+                                                                                              ^ punct
+|   <heavy-chart [data]="chartData()" />
+    ^ punct
+     ^^^^^^^^^^^ kwd
+                 ^ punct
+                  ^^^^ prop
+                      ^ punct
+                       ^ oper
+                        ^^^^^^^^^^^^^ str
+                                      ^^ punct
+| } @placeholder (minimum 500ms) {
+  ^ punct
+    ^^^^^^^^^^^^ kwd
+                 ^ punct
+                  ^^^^^^^ kwd
+                          ^^^^^ num
+                               ^ punct
+                                 ^ punct
+|   <div>Chart placeholder</div>
+    ^ punct
+     ^^^ kwd
+        ^ punct
+                          ^^ punct
+                            ^^^ kwd
+                               ^ punct
+| } @loading (after 100ms; minimum 1s) {
+  ^ punct
+    ^^^^^^^^ kwd
+             ^ punct
+              ^^^^^ kwd
+                    ^^^^^ num
+                         ^ punct
+                           ^^^^^^^ kwd
+                                   ^^ num
+                                     ^ punct
+                                       ^ punct
+|   <div>Loading chart...</div>
+    ^ punct
+     ^^^ kwd
+        ^ punct
+                         ^^ punct
+                           ^^^ kwd
+                              ^ punct
+| } @error {
+  ^ punct
+    ^^^^^^ kwd
+           ^ punct
+|   <div>Failed to load chart</div>
+    ^ punct
+     ^^^ kwd
+        ^ punct
+                             ^^ punct
+                               ^^^ kwd
+                                  ^ punct
+| }
+  ^ punct

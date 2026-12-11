@@ -9,7 +9,7 @@
 | Functional and Logic | `lang-functional` | clojure, elixir, elm, erlang, fsharp, gleam, haskell, lean, lisp, moonbit, ocaml, prolog, scheme |
 | Scripting and Scientific | `lang-scripting` | gdscript, julia, lua, matlab, nix, perl, py, r, rb, tcl, vim |
 | JavaScript and TypeScript | `lang-js` | arkts, js, jsx, ts, tsx |
-| Web Markup and Styles | `lang-web` | astro, css, handlebars, html, jinja, liquid, nunjucks, sass, scss, svelte, svg, vue, wxml, xml |
+| Web Markup and Styles | `lang-web` | angular, astro, css, handlebars, html, jinja, liquid, nunjucks, sass, scss, svelte, svg, vue, wxml, xml |
 | Docs and Diagrams | `lang-docs` | asciidoc, md, mdx, mermaid, rst, tex, typst |
 | Data, Config, and Query | `lang-data` | antlr, apache, caddy, cmake, codeowners, cue, dotenv, gitattributes, gitignore, graphql, hcl, ini, jq, json, kdl, nginx, prisma, proto, sparql, sql, thrift, toml, yaml |
 | Shell, Build, and Formats | `lang-shell` | awk, bash, bat, diff, docker, fish, http, just, log, make, meson, nu, plain, powershell, regex |
@@ -19,6 +19,7 @@
 | Language | Aliases | Group |
 | --- | --- | --- |
 | `ada` | `adb`, `ads` | Systems and Hardware |
+| `angular` | `angular-html`, `ng-html`, `ng` | Web Markup and Styles |
 | `antlr` | `g4` | Data, Config, and Query |
 | `apache` | `htaccess`, `apacheconf`, `httpd` | Data, Config, and Query |
 | `arkts` | `ets` | JavaScript and TypeScript |

@@ -132,6 +132,7 @@ var languageSamples = map[string]string{
 	"vala":          "[GtkTemplate (ui = \"/org/example/window.ui\")]\npublic class AppWindow : Gtk.ApplicationWindow {\n    public async void greet (string name) {\n        var text = @\"Hello, $name ($(name.length))\";\n    }\n}\n",
 	"meson":         "project('demo', 'vala', version : '0.1.0')\nforeach name : ['app', 'cli']\n  message(f'building @name@')\nendforeach\n",
 	"asl":           "DefinitionBlock (\"\", \"SSDT\", 2, \"DEMO\", \"TEST\", 0x1) {\n  External (\\_SB.PCI0, DeviceObj)\n  Scope (\\_SB) { Method (INIT, 0, Serialized) { Return (Zero) } }\n}\n",
+	"angular":       "@let label = user()?.name ?? 'Guest';\n@if (user(); as u) {\n  <p [title]=\"u.name\" (click)=\"select(u)\">{{ u.name }}</p>\n} @else {\n  <p>none</p>\n}\n",
 }
 
 func assertValidPartition(t *testing.T, langName, src string, toks []limn.Token) {

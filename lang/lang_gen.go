@@ -23,6 +23,7 @@ func All() *limn.Registry {
 	allOnce.Do(func() {
 		allReg = limn.NewRegistry(
 			Ada(),
+			Angular(),
 			Antlr(),
 			Apache(),
 			Arkts(),

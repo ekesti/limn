@@ -8,6 +8,7 @@ import {
   blockComment,
   ident,
   lit,
+  type ModeRef,
   rule,
   string,
   type SyntaxLang,
@@ -20,6 +21,11 @@ import {
 const MARKUP_NAME_START = cs.alpha.union("_", cs.nonAscii);
 const TAG_CONT = cs.identCont.union("-:.");
 const ATTR_STOP = cs.allWs.union("=>/{<");
+
+export interface MarkupContext {
+  readonly rootRules: readonly SyntaxRule[];
+  readonly attrEq: ModeRef;
+}
 
 export interface MarkupExtension {
   readonly root?: readonly SyntaxRule[];
@@ -40,7 +46,7 @@ export interface MarkupLangOpts extends Omit<SyntaxLangMeta, "group"> {
   /** Directive attribute prefixes highlighted as `kwd`. */
   readonly directives?: readonly string[];
   /** Composable hooks for root, tag attributes, and attribute values. */
-  readonly extend?: (g: GrammarBuilder) => MarkupExtension;
+  readonly extend?: (g: GrammarBuilder, ctx: MarkupContext) => MarkupExtension;
 }
 
 function braceEmbedRule(lang: string, svelteBlocks: boolean, tr?: Trans): SyntaxRule {
@@ -159,10 +165,7 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
         ...et,
         mode: g.mode(`${et.tag}EmbedTag`),
       }));
-      const ext = extend?.(g);
-
-      root.rules(
-        ...(ext?.root ?? []),
+      const htmlRootRules: SyntaxRule[] = [
         rule(p.seq("&", p.span(cs.identCont.union("#"), { min: 1, max: 11 }), ";").emit("esc")),
         lit("<", "punct", {
           nextIn: MARKUP_NAME_START,
@@ -176,7 +179,10 @@ export function markupLang(opts: MarkupLangOpts): SyntaxLang {
         lit("<![CDATA[", "kwd", { trans: g.push(cdata) }),
         lit("<!", "section", { trans: g.push(decl) }),
         lit("<?", "section", { trans: g.push(pi) }),
-      );
+      ];
+      const ext = extend?.(g, { rootRules: htmlRootRules, attrEq });
+
+      root.rules(...(ext?.root ?? []), ...htmlRootRules);
 
       cdata.rules(lit("]]>", "kwd", { trans: g.pop() }));
       decl.defaultKind("section").rules(

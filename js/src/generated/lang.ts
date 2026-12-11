@@ -3,6 +3,7 @@
 import { Registry } from "../engine.js";
 import {
   ada,
+  angular,
   antlr,
   apache,
   arkts,
@@ -129,6 +130,7 @@ import {
 
 export {
   ada,
+  angular,
   antlr,
   apache,
   arkts,
@@ -260,6 +262,7 @@ export function all(): Registry {
   if (allReg === undefined) {
     allReg = new Registry([
       ada(),
+      angular(),
       antlr(),
       apache(),
       arkts(),
