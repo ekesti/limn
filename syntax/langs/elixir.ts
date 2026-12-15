@@ -15,6 +15,7 @@ export default codeLang({
     cont: cs.identCont.union("?!"),
     typeAfter: "defmodule defprotocol defimpl defstruct alias",
     funcAfter: "def defp defmacro defmacrop defguard defguardp",
+    camelType: true,
   },
   comments: { line: "#" },
   strings: [

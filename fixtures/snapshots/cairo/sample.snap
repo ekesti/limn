@@ -51,7 +51,7 @@
 | pub mod Counter {
   ^^^ kwd
       ^^^ kwd
-          ^^^^^^^ var
+          ^^^^^^^ type
                   ^ punct
 |     use starknet::ContractAddress;
       ^^^ kwd
@@ -85,19 +85,19 @@
       ^^ punct
         ^^^^^^ var
               ^ punct
-               ^^^^ var
+               ^^^^ type
                    ^ punct
-                     ^^^^ var
+                     ^^^^ type
                          ^^ punct
 |     enum Status {
       ^^^^ kwd
            ^^^^^^ type
                   ^ punct
 |         Active,
-          ^^^^^^ var
+          ^^^^^^ type
                 ^ punct
 |         Paused,
-          ^^^^^^ var
+          ^^^^^^ type
                 ^ punct
 |     }
       ^ punct

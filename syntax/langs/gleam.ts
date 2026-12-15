@@ -12,6 +12,7 @@ export default codeLang({
     types: "BitArray Bool Float Int List Option Result String UtfCodepoint",
     constants: "True False Ok Error Some None Nil",
     typeAfter: "type",
+    camelType: true,
   },
   comments: { line: "//" },
   strings: [{ quote: '"', multiline: true, escape: esc.backslash("uBrace") }],

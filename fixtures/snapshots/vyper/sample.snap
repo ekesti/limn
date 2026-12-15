@@ -167,7 +167,7 @@
                                ^^^^^ prop
 |     log Transfer(sender=zero_address, receiver=msg.sender, amount=msg.value)
       ^^^ kwd
-          ^^^^^^^^ func
+          ^^^^^^^^ type
                   ^ punct
                    ^^^^^^ var
                          ^ oper

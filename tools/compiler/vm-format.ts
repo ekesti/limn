@@ -31,6 +31,7 @@ export enum VMLitFlag {
 export enum VMWordFlag {
   RequireTableHit = 1 << 0,
   CallParen = 1 << 1,
+  CamelType = 1 << 2,
   HasFallback = 1 << 3,
   HasWordTrans = 1 << 4,
   HasKindTrans = 1 << 5,

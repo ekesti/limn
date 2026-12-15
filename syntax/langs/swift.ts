@@ -106,6 +106,7 @@ export default codeLang({
     varAfter: "let var",
     varTyped: true,
     rawIdent: BACKTICK_IDENT,
+    camelType: true,
     genericCall: "<>",
   },
   comments: { line: "//", block: ["/*", "*/"], nested: true },

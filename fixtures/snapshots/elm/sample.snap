@@ -2,7 +2,7 @@
   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
 | module Main exposing (greet)
   ^^^^^^ kwd
-         ^^^^ var
+         ^^^^ type
               ^^^^^^^^ kwd
                        ^ punct
                         ^^^^^ var
@@ -11,7 +11,7 @@
   ^^^^ kwd
        ^^^ type
            ^ oper
-             ^^^^^ var
+             ^^^^^ type
 | greet : String -> String
   ^^^^^ var
         ^ punct

@@ -13,7 +13,7 @@
                   ^^^^^ type
                         ^ punct
 |   Token(raw: String, line: Int)
-    ^^^^^ func
+    ^^^^^ type
          ^ punct
           ^^^ var
              ^ punct

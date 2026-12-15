@@ -12,9 +12,9 @@
                 ^^^ type
                     ^ punct
 |   Ctor1
-    ^^^^^ var
+    ^^^^^ type
 |   Ctor2
-    ^^^^^ var
+    ^^^^^ type
 | }
   ^ punct
 |

@@ -33,7 +33,7 @@
        ^^^^^ type
              ^ punct
 | 	Rgb(r: Int, g: Int, b: Int);
-  	^^^ func
+  	^^^ type
   	   ^ punct
   	    ^ var
   	     ^ punct
@@ -48,7 +48,7 @@
   	                       ^^^ type
   	                          ^^ punct
 | 	Named(name: String);
-  	^^^^^ func
+  	^^^^^ type
   	     ^ punct
   	      ^^^^ var
   	          ^ punct

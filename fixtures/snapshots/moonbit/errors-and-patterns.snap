@@ -3,12 +3,12 @@
            ^^^^^^^^^^ type
                       ^ punct
 |   InvalidChar(Char)
-    ^^^^^^^^^^^ func
+    ^^^^^^^^^^^ type
                ^ punct
                 ^^^^ type
                     ^ punct
 |   UnexpectedEof
-    ^^^^^^^^^^^^^ var
+    ^^^^^^^^^^^^^ type
 | }
   ^ punct
 |
@@ -41,7 +41,7 @@
         ^^^^^ kwd
               ^^^^^^^^^^ type
                         ^^ punct
-                          ^^^^^^^^^^^ func
+                          ^^^^^^^^^^^ type
                                      ^ punct
                                       ^ var
                                        ^ punct
@@ -53,7 +53,7 @@
     ^^^^^ kwd
           ^^^^^^^^^^ type
                     ^^ punct
-                      ^^^^^^^^^^^^^ var
+                      ^^^^^^^^^^^^^ type
 | }
   ^ punct
 |
@@ -79,7 +79,7 @@
 |     ParseError::InvalidChar(c) => {
       ^^^^^^^^^^ type
                 ^^ punct
-                  ^^^^^^^^^^^ func
+                  ^^^^^^^^^^^ type
                              ^ punct
                               ^ var
                                ^ punct
@@ -101,7 +101,7 @@
 |     ParseError::UnexpectedEof => -1
       ^^^^^^^^^^ type
                 ^^ punct
-                  ^^^^^^^^^^^^^ var
+                  ^^^^^^^^^^^^^ type
                                 ^^ oper
                                    ^ oper
                                     ^ num

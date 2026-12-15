@@ -40,6 +40,7 @@ export default codeLang({
     typePathSep: "::",
     typePrefixRules: [lit(["*", "!"], "oper")],
     varAfter: "var const local tlocal",
+    camelType: true,
   },
   comments: { line: "//", block: ["/*", "*/"], nested: true },
   strings: [

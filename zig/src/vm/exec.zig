@@ -140,7 +140,10 @@ pub inline fn execWord(
     if (!is_fast_ident and (flags & fmt.wf_require_table_hit) != 0) return null;
 
     var kind: TokenKind = .plain;
-    if ((phases & (1 << fmt.wc_on_fallback)) != 0 and couldHitCheck(src, end, &ws_end, r, cm)) {
+    if ((flags & fmt.wf_camel_type) != 0 and fmt.isCamelType(w)) {
+        kind = .type;
+    }
+    if (kind == .plain and (phases & (1 << fmt.wc_on_fallback)) != 0 and couldHitCheck(src, end, &ws_end, r, cm)) {
         if (matchWordChecks(src, w, end, &ws_end, cm.wordChecks(r.checks), fmt.wc_on_fallback, e.isResumed(), cm)) |ck| {
             end = ck.end;
             kind = ck.kind;

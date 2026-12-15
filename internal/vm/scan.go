@@ -334,7 +334,9 @@ func scanVMRange(src string, startPos int, cm *compiledVM, startMode, initMode u
 				}
 			}
 			kind := limn.Plain
-			if wRule.flags&wfCallParen != 0 {
+			if wRule.flags&wfCamelType != 0 && isCamelType(w) {
+				kind = limn.Type
+			} else if wRule.flags&wfCallParen != 0 {
 				if wsEnd < 0 {
 					wsEnd = skipHSpace(src, end)
 				}

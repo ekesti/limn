@@ -25,7 +25,7 @@ import {
   type Trans,
 } from "../rules.ts";
 import { skip } from "../skip.ts";
-import { words } from "../words.ts";
+import { type WordTable, words } from "../words.ts";
 
 const CODE_PUNCT = ["{", "}", "(", ")", "[", "]", ",", ";", ":"] as const;
 
@@ -180,6 +180,8 @@ export interface CodeLangInput extends SyntaxLangMeta {
     readonly start?: CharSet;
     readonly cont?: CharSet;
     readonly rawIdent?: Pattern;
+    /** Highlights UpperCamelCase fallback identifiers (`[A-Z]` with at least one `[a-z]`) as `"type"`. */
+    readonly camelType?: boolean;
     readonly genericCall?: "<>" | "[]";
     /** Generic type parameter/argument delimiters (defaults to `genericCall` when set). */
     readonly typeParams?: "<>" | "[]";
@@ -211,7 +213,10 @@ export interface CodeLangInput extends SyntaxLangMeta {
     readonly varTyped?: boolean;
     /** Modifiers skipped between `varAfter` and the variable name (e.g. `mut`). */
     readonly varModifiers?: string;
-    readonly checks?: readonly SyntaxWordCheck[];
+    /** Extra word checks on `rootIdent`; when given a function, receives `baseTable` (hard keywords/types/constants). */
+    readonly checks?:
+      | readonly SyntaxWordCheck[]
+      | ((baseTable: WordTable) => readonly SyntaxWordCheck[]);
     readonly callChecks?: readonly SyntaxWordCheck[];
   };
   readonly afterDot?: "member" | "noSpace" | false;
@@ -334,9 +339,13 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         spec.words.callChecks?.length || genericChecks?.length
           ? [...(spec.words.callChecks ?? []), ...(genericChecks ?? [])]
           : undefined;
+      const specChecks =
+        typeof spec.words.checks === "function"
+          ? spec.words.checks(baseTable)
+          : spec.words.checks;
       const rootChecks: readonly WordCheckInput[] | undefined =
-        softChecks?.length || spec.words.checks?.length || afterDotChecks?.length
-          ? [...(softChecks ?? []), ...(spec.words.checks ?? []), ...(afterDotChecks ?? [])]
+        softChecks?.length || specChecks?.length || afterDotChecks?.length
+          ? [...(softChecks ?? []), ...(specChecks ?? []), ...(afterDotChecks ?? [])]
           : undefined;
 
       const rawIdent = spec.words.rawIdent;
@@ -538,7 +547,10 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
             ...(opts.withGroups && typeGroupParen
               ? [lit("(", "punct", { trans: groupTrans(typeGroupParen) })]
               : []),
-            ...(opts.withGroups && typeParams && tpOpen && !typeBracketLen && !typeGroupBracket
+            ...(opts.withGroups &&
+            typeParams &&
+            tpOpen &&
+            (tpOpen !== "[" || (!typeBracketLen && !typeGroupBracket))
               ? [lit(tpOpen, tpKind, { trans: g.push(typeParams) })]
               : []),
             ...(spec.words.typePrefixRules ?? []),
@@ -607,6 +619,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
                 const: spec.words.constants,
               })
             : undefined,
+          camelType: spec.words.camelType,
           fallback: "var",
         }).onFallback("(", "type");
         if (varModifierWords.length > 0) varIdent = varIdent.onWords(varModifierWords, g.stay());
@@ -867,6 +880,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         cont: contSet,
         table: mainTable,
         callParen: true,
+        camelType: spec.words.camelType,
         checks: rootChecks,
         fallback: "var",
       });

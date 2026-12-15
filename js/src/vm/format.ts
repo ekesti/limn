@@ -67,6 +67,7 @@ export const LF_INLINE_BYTES = 1 << 3;
 
 export const WF_REQUIRE_TABLE_HIT = 1 << 0;
 export const WF_CALL_PAREN = 1 << 1;
+export const WF_CAMEL_TYPE = 1 << 2;
 export const WF_HAS_FALLBACK = 1 << 3;
 export const WF_HAS_WORD_TRANS = 1 << 4;
 export const WF_HAS_KIND_TRANS = 1 << 5;
@@ -318,6 +319,16 @@ export function skipCodePoint(src: string, pos: number): number {
     if (lo >= 0xdc00 && lo <= 0xdfff) return pos + 2;
   }
   return pos + 1;
+}
+
+export function isCamelType(src: string, pos: number, end: number): boolean {
+  const c0 = src.charCodeAt(pos);
+  if (c0 < 65 || c0 > 90) return false;
+  for (let i = pos + 1; i < end; i++) {
+    const c = src.charCodeAt(i);
+    if (c >= 97 && c <= 122) return true;
+  }
+  return false;
 }
 
 function asciiLower(c: number): number {

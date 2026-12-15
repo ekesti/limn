@@ -117,7 +117,10 @@ export function execWord(
   if (r.flags & F.WF_REQUIRE_TABLE_HIT) return false;
 
   let kind: TokenKind = TokenKind.Plain;
-  if (checkHit && (phases & 4) !== 0) {
+  if ((r.flags & F.WF_CAMEL_TYPE) !== 0 && F.isCamelType(src, pos, end)) {
+    kind = TokenKind.Type;
+  }
+  if (kind === TokenKind.Plain && checkHit && (phases & 4) !== 0) {
     const ck = matchWordChecks(src, pos, end, wsEnd, r.checks, F.WC_ON_FALLBACK, cm);
     if (ck >= 0) {
       end = wordCheckRes.end;

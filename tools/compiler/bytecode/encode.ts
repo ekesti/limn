@@ -190,6 +190,7 @@ function encodeRule(
       let sub = (checks.length & 3) << VMWordFlag.CheckCountShift;
       if (r.requireTableHit) sub |= VMWordFlag.RequireTableHit;
       if (r.callParenSpaces) sub |= VMWordFlag.CallParen;
+      if (r.camelType) sub |= VMWordFlag.CamelType;
       if (r.fallbackKind && r.fallbackKind !== "plain") {
         sub |= VMWordFlag.HasFallback;
       }

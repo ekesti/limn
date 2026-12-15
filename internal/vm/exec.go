@@ -125,7 +125,10 @@ func execWordEnd(src string, pos, end, wsEnd int, hasChecks bool, r *wordRule, c
 		return 0, vmTrans{}, false
 	}
 	kind := limn.Plain
-	if hasChecks && r.checkPhases&(1<<wcOnFallback) != 0 {
+	if r.flags&wfCamelType != 0 && isCamelType(w) {
+		kind = limn.Type
+	}
+	if kind == limn.Plain && hasChecks && r.checkPhases&(1<<wcOnFallback) != 0 {
 		if ck, newEnd, ok := matchWordChecks(src, w, end, wsEnd, checks, wcOnFallback, cm, ps); ok {
 			end, kind = newEnd, ck
 		}

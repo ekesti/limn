@@ -35,6 +35,7 @@ export default codeLang({
     varAfter: "var",
     start: cs.identStart.union("$"),
     cont: cs.identCont.union("$"),
+    camelType: true,
     checks: [javaDecl.check],
   },
   comments: { line: "//", block: ["/*", "*/"] },

@@ -44,6 +44,7 @@ export default codeLang({
     typeBinOps: ["|"],
     funcAfter: "def macro fun",
     paramTypes: "colon-return",
+    camelType: true,
     checks: [
       {
         when: "beforeTable",

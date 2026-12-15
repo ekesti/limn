@@ -77,10 +77,10 @@
            ^ oper
              ^^^^^^^^ func
                      ^ punct
-                      ^^^^^^ var
+                      ^^^^^^ type
                              ^ var
                               ^ punct
-                                ^^^^^^ var
+                                ^^^^^^ type
                                        ^ var
                                         ^ punct
                                           ^^^^^^^ var
@@ -106,7 +106,7 @@
   	         ^^^ num
   	            ^ punct
   	              ^^^^^^ kwd
-  	                     ^^^^^^^^^ var
+  	                     ^^^^^^^^^ type
   	                              ^ punct
   	                               ^^^^^^^^ prop
   	                                       ^ oper
@@ -174,7 +174,7 @@
   	^^^ kwd
   	    ^^^^^^^ kwd
   	           ^ punct
-  	            ^^^^ var
+  	            ^^^^ type
   	                ^ punct
   	                  ^^ oper
   	                     ^^ num

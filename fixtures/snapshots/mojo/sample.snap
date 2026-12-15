@@ -40,7 +40,7 @@
   ^^^^^^ kwd
          ^^^^^ type
               ^ punct
-               ^^^^^^^^^ var
+               ^^^^^^^^^ type
                         ^^ punct
 |     var x: Float64
       ^^^ kwd
@@ -157,7 +157,7 @@
                                    ^^ punct
 |         raise Error("overflow")
           ^^^^^ kwd
-                ^^^^^ func
+                ^^^^^ type
                      ^ punct
                       ^^^^^^^^^^ str
                                 ^ punct
@@ -179,7 +179,7 @@
       ^^^ kwd
           ^ var
             ^ oper
-              ^^^^^ func
+              ^^^^^ type
                    ^ punct
                     ^^^ num
                        ^ punct

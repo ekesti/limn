@@ -1,0 +1,296 @@
+| #[derive(Debug, Clone)]
+  ^^ punct
+    ^^^^^^ var
+          ^ punct
+           ^^^^^ type
+                ^ punct
+                  ^^^^^ type
+                       ^^ punct
+| pub enum Error<T> where T: Clone + Send {
+  ^^^ kwd
+      ^^^^ kwd
+           ^^^^^ type
+                ^ oper
+                 ^ type
+                  ^ oper
+                    ^^^^^ kwd
+                          ^ type
+                           ^ punct
+                             ^^^^^ type
+                                   ^ oper
+                                     ^^^^ type
+                                          ^ punct
+|     Worker(JoinError, T),
+      ^^^^^^ type
+            ^ punct
+             ^^^^^^^^^ type
+                      ^ punct
+                        ^ type
+                         ^^ punct
+|     InvalidPath = 1,
+      ^^^^^^^^^^^ type
+                  ^ oper
+                    ^ num
+                     ^ punct
+|     Named {
+      ^^^^^ type
+            ^ punct
+|         #[serde(default)]
+          ^^ punct
+            ^^^^^ var
+                 ^ punct
+                  ^^^^^^^ var
+                         ^^ punct
+|         a: u8,
+          ^ prop
+           ^ punct
+             ^^ type
+               ^ punct
+|         b: PathBuf,
+          ^ prop
+           ^ punct
+             ^^^^^^^ type
+                    ^ punct
+|         c: T,
+          ^ prop
+           ^ punct
+             ^ type
+              ^ punct
+|     },
+      ^^ punct
+| }
+  ^ punct
+|
+| struct Tuple<T>(#[attr] pub(crate) T, JoinError) where T: Debug;
+  ^^^^^^ kwd
+         ^^^^^ type
+              ^ oper
+               ^ type
+                ^ oper
+                 ^^^ punct
+                    ^^^^ var
+                        ^ punct
+                          ^^^ kwd
+                             ^ punct
+                              ^^^^^ kwd
+                                   ^ punct
+                                     ^ type
+                                      ^ punct
+                                        ^^^^^^^^^ type
+                                                 ^ punct
+                                                   ^^^^^ kwd
+                                                         ^ type
+                                                          ^ punct
+                                                            ^^^^^ type
+                                                                 ^ punct
+| struct Row<T> where T: Copy {
+  ^^^^^^ kwd
+         ^^^ type
+            ^ oper
+             ^ type
+              ^ oper
+                ^^^^^ kwd
+                      ^ type
+                       ^ punct
+                         ^^^^ type
+                              ^ punct
+|     pub(in crate::io) value: Foo<T>,
+      ^^^ kwd
+         ^ punct
+          ^^ kwd
+             ^^^^^ kwd
+                  ^^ punct
+                    ^^ var
+                      ^ punct
+                        ^^^^^ prop
+                             ^ punct
+                               ^^^ type
+                                  ^ oper
+                                   ^ type
+                                    ^ oper
+                                     ^ punct
+| }
+  ^ punct
+|
+| impl<T: Display> Display for Error<T>
+  ^^^^ kwd
+      ^ oper
+       ^ type
+        ^ punct
+          ^^^^^^^ type
+                 ^ oper
+                   ^^^^^^^ type
+                           ^^^ kwd
+                               ^^^^^ type
+                                    ^ oper
+                                     ^ type
+                                      ^ oper
+| where
+  ^^^^^ kwd
+|     T: Clone + Fn(U) -> V,
+      ^ type
+       ^ punct
+         ^^^^^ type
+               ^ oper
+                 ^^ type
+                   ^ punct
+                    ^ type
+                     ^ punct
+                       ^^ oper
+                          ^ type
+                           ^ punct
+|     [u8; N]: Sized,
+      ^ punct
+       ^^ type
+         ^ punct
+           ^ type
+            ^^ punct
+               ^^^^^ type
+                    ^ punct
+| {
+  ^ punct
+|     fn fmt(&self) {
+      ^^ kwd
+         ^^^ func
+            ^ punct
+             ^ oper
+              ^^^^ kwd
+                  ^ punct
+                    ^ punct
+|         let e = Error::Worker(err);
+          ^^^ kwd
+              ^ var
+                ^ oper
+                  ^^^^^ type
+                       ^^ punct
+                         ^^^^^^ type
+                               ^ punct
+                                ^^^ var
+                                   ^^ punct
+|         let p = Point(1, 2);
+          ^^^ kwd
+              ^ var
+                ^ oper
+                  ^^^^^ type
+                       ^ punct
+                        ^ num
+                         ^ punct
+                           ^ num
+                            ^^ punct
+|         let q = Point { x: 1, y: 2 };
+          ^^^ kwd
+              ^ var
+                ^ oper
+                  ^^^^^ type
+                        ^ punct
+                          ^ var
+                           ^ punct
+                             ^ num
+                              ^ punct
+                                ^ var
+                                 ^ punct
+                                   ^ num
+                                     ^^ punct
+|         let w = MyWrapper::<i32>(42);
+          ^^^ kwd
+              ^ var
+                ^ oper
+                  ^^^^^^^^^ type
+                           ^^ punct
+                             ^ oper
+                              ^^^ type
+                                 ^ oper
+                                  ^ punct
+                                   ^^ num
+                                     ^^ punct
+|         let n = parse::<i32>("42");
+          ^^^ kwd
+              ^ var
+                ^ oper
+                  ^^^^^ func
+                       ^^ punct
+                         ^ oper
+                          ^^^ type
+                             ^ oper
+                              ^ punct
+                               ^^^^ str
+                                   ^^ punct
+|         let Error::Worker(x) = e;
+          ^^^ kwd
+              ^^^^^ type
+                   ^^ punct
+                     ^^^^^^ type
+                           ^ punct
+                            ^ var
+                             ^ punct
+                               ^ oper
+                                 ^ var
+                                  ^ punct
+|         match e {
+          ^^^^^ kwd
+                ^ var
+                  ^ punct
+|             Error::Worker(x) => MyMacro!(x),
+              ^^^^^ type
+                   ^^ punct
+                     ^^^^^^ type
+                           ^ punct
+                            ^ var
+                             ^ punct
+                               ^^ oper
+                                  ^^^^^^^^ func
+                                          ^ punct
+                                           ^ var
+                                            ^^ punct
+|             Error::InvalidPath => println!("{}", MAX_SIZE),
+              ^^^^^ type
+                   ^^ punct
+                     ^^^^^^^^^^^ type
+                                 ^^ oper
+                                    ^^^^^^^^ func
+                                            ^ punct
+                                             ^^^^ str
+                                                 ^ punct
+                                                   ^^^^^^^^ var
+                                                           ^^ punct
+|             Error::Named { a, b } => FFI_CALL(a, b),
+              ^^^^^ type
+                   ^^ punct
+                     ^^^^^ type
+                           ^ punct
+                             ^ var
+                              ^ punct
+                                ^ var
+                                  ^ punct
+                                    ^^ oper
+                                       ^^^^^^^^ func
+                                               ^ punct
+                                                ^ var
+                                                 ^ punct
+                                                   ^ var
+                                                    ^^ punct
+|         }
+          ^ punct
+|         let s = Self(1);
+          ^^^ kwd
+              ^ var
+                ^ oper
+                  ^^^^ kwd
+                      ^ punct
+                       ^ num
+                        ^^ punct
+|     }
+      ^ punct
+| }
+  ^ punct
+|
+| impl !Send for MyType<T> {}
+  ^^^^ kwd
+       ^ oper
+        ^^^^ type
+             ^^^ kwd
+                 ^^^^^^ type
+                       ^ oper
+                        ^ type
+                         ^ oper
+                           ^^ punct

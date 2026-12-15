@@ -87,6 +87,7 @@ pub const lf_inline_bytes: u8 = 1 << 3;
 
 pub const wf_require_table_hit: u8 = 1 << 0;
 pub const wf_call_paren: u8 = 1 << 1;
+pub const wf_camel_type: u8 = 1 << 2;
 pub const wf_has_fallback: u8 = 1 << 3;
 pub const wf_has_word_trans: u8 = 1 << 4;
 pub const wf_has_kind_trans: u8 = 1 << 5;
@@ -402,6 +403,14 @@ pub fn lookupWordTrans(cm: *const CompiledVM, w: []const u8, span: Span, fold: b
         if (eq) return wt;
     }
     return null;
+}
+
+pub inline fn isCamelType(w: []const u8) bool {
+    if (w[0] < 'A' or w[0] > 'Z') return false;
+    for (w[1..]) |c| {
+        if (c >= 'a' and c <= 'z') return true;
+    }
+    return false;
 }
 
 pub inline fn isWordSpace(c: u8) bool {

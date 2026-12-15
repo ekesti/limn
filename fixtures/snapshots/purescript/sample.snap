@@ -2,12 +2,12 @@
   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
 | module Main where
   ^^^^^^ kwd
-         ^^^^ var
+         ^^^^ type
               ^^^^^ kwd
 |
 | import Prelude
   ^^^^^^ kwd
-         ^^^^^^^ var
+         ^^^^^^^ type
 | import Effect (Effect)
   ^^^^^^ kwd
          ^^^^^^ type
@@ -16,7 +16,7 @@
                        ^ punct
 | import Data.Maybe (Maybe(..))
   ^^^^^^ kwd
-         ^^^^ var
+         ^^^^ type
              ^ punct
               ^^^^^ func
                     ^ punct
@@ -29,7 +29,7 @@
   ^^^^^^^ kwd
           ^^^^^^ type
                  ^ oper
-                   ^^^^^^ var
+                   ^^^^^^ type
                           ^^^ type
 |
 | greet :: forall a. Show a => a -> String

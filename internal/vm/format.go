@@ -107,6 +107,7 @@ const (
 
 	wfRequireTableHit uint8 = 1 << 0
 	wfCallParen       uint8 = 1 << 1
+	wfCamelType       uint8 = 1 << 2
 	wfHasFallback     uint8 = 1 << 3
 	wfHasWordTrans    uint8 = 1 << 4
 	wfHasKindTrans    uint8 = 1 << 5
@@ -348,6 +349,18 @@ func lookupWordTrans(w string, list []vmWordTrans, fold bool) (vmWordTrans, bool
 		}
 	}
 	return vmWordTrans{}, false
+}
+
+func isCamelType(w string) bool {
+	if w[0] < 'A' || w[0] > 'Z' {
+		return false
+	}
+	for i := 1; i < len(w); i++ {
+		if w[i] >= 'a' && w[i] <= 'z' {
+			return true
+		}
+	}
+	return false
 }
 
 func isWordSpace(c byte) bool { return c == ' ' || c == '\t' || c == '\r' || c == '\n' }

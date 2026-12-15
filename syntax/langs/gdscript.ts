@@ -48,6 +48,7 @@ export default codeLang({
     varAfter: "var const",
     varTyped: true,
     typeAfterArrow: true,
+    camelType: true,
   },
   comments: { line: "#" },
   strings: [

@@ -2,14 +2,14 @@
   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
 | module Demo where
   ^^^^^^ kwd
-         ^^^^ var
+         ^^^^ type
               ^^^^^ kwd
 | data Box a = Box a deriving (Show)
   ^^^^ kwd
        ^^^ type
            ^ var
              ^ oper
-               ^^^ var
+               ^^^ type
                    ^ var
                      ^^^^^^^^ kwd
                               ^ punct

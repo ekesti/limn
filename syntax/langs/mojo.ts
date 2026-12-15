@@ -30,6 +30,7 @@ export default codeLang({
     typeAfterArrow: true,
     varAfter: "var let",
     varTyped: true,
+    camelType: true,
   },
   comments: { line: "#" },
   strings: [

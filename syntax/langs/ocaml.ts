@@ -14,6 +14,7 @@ export default codeLang({
     constants: "true false None Some Ok Error",
     cont: cs.identCont.union("'"),
     typeAfter: "type module exception class",
+    camelType: true,
   },
   strings: [{ quote: '"', multiline: true, escape: esc.backslash("hex2", "uBrace", "oct3") }],
   numberSuffix: p.char(cs.of("lLn")),

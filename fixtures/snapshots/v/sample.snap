@@ -31,7 +31,7 @@
      ^ punct
 | 	id   UserId
   	^^ var
-  	     ^^^^^^ var
+  	     ^^^^^^ type
 | 	name string
   	^^^^ var
   	     ^^^^^^ type
@@ -79,7 +79,7 @@
          ^ punct
           ^ var
             ^ oper
-             ^^^^ var
+             ^^^^ type
                  ^ punct
                    ^^^^^ func
                         ^^ punct
@@ -142,7 +142,7 @@
   	^^^ kwd
   	    ^ var
   	      ^^ oper
-  	         ^^^^ var
+  	         ^^^^ type
   	             ^ punct
 | 		id: 1
   		^^ var

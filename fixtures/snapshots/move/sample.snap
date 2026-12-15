@@ -123,7 +123,7 @@
                  ^ punct
                   ^^^^^^^ var
                          ^ punct
-                           ^^^^^^^ var
+                           ^^^^^^^ type
                                    ^ punct
                                      ^^^^^ var
                                           ^ punct
@@ -157,7 +157,7 @@
                                                     ^^ punct
                                                        ^^^^ type
                                                             ^^^^^^^^ kwd
-                                                                     ^^^^^^^ var
+                                                                     ^^^^^^^ type
                                                                              ^ punct
 |         let mut bal = borrow_global_mut<Balance>(owner);
           ^^^ kwd
@@ -166,7 +166,7 @@
                       ^ oper
                         ^^^^^^^^^^^^^^^^^ func
                                          ^ oper
-                                          ^^^^^^^ var
+                                          ^^^^^^^ type
                                                  ^ oper
                                                   ^ punct
                                                    ^^^^^ var

@@ -40,10 +40,12 @@ export default codeLang({
     varAfter: "let const",
     varModifiers: "mut ref",
     varTyped: true,
+    camelType: true,
     genericCall: "<>",
-    checks: [
+    checks: (baseTable) => [
       {
-        when: "onFallback",
+        when: "beforeTable",
+        skipTable: baseTable,
         match: p.seq("!", p.choice(p.atLimit(), p.look(p.char(cs.allWs.union("([{"))))),
         emit: "func",
         consume: true,

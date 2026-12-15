@@ -26,6 +26,7 @@ export default codeLang({
     varAfter: "val var",
     varTyped: true,
     rawIdent: BACKTICK_IDENT,
+    camelType: true,
     genericCall: "[]",
   },
   comments: { line: "//", block: ["/*", "*/"], nested: true },

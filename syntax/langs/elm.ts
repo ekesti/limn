@@ -15,6 +15,7 @@ export default codeLang({
     constants: "True False Nothing Just Ok Err LT EQ GT",
     cont: cs.identCont.union("'"),
     typeAfter: "type alias",
+    camelType: true,
   },
   comments: { line: "--", block: ["{-", "-}"], nested: true },
   strings: [strSpec('"').withTriple().escape(esc.backslash("uBrace"))],

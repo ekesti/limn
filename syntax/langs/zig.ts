@@ -36,6 +36,7 @@ export default codeLang({
     paramTypes: "colon-bare-return",
     varAfter: "const var",
     varTyped: true,
+    camelType: true,
     rawIdent: p.seq(
       '@"',
       p.repeat(p.choice(p.span(cs.not('"\\\n'), { min: 1 }), p.seq("\\", p.char(cs.not("\n"))))),

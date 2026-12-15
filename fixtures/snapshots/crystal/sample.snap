@@ -17,9 +17,9 @@
     ^^^^ kwd
          ^^^^^^ type
 |     Pending
-      ^^^^^^^ var
+      ^^^^^^^ type
 |     Done
-      ^^^^ var
+      ^^^^ type
 |   end
     ^^^ kwd
 |
@@ -55,7 +55,7 @@
 |     @id : TaskId
       ^^^ var
           ^ punct
-            ^^^^^^ var
+            ^^^^^^ type
 |     @title : String
       ^^^^^^ var
              ^ punct
@@ -63,7 +63,7 @@
 |     @status : Status
       ^^^^^^^ var
               ^ punct
-                ^^^^^^ var
+                ^^^^^^ type
 |
 |     def initialize(@id : TaskId, @title : String)
       ^^^ kwd
@@ -80,9 +80,9 @@
 |       @status = Status::Pending
         ^^^^^^^ var
                 ^ oper
-                  ^^^^^^ var
+                  ^^^^^^ type
                         ^^ punct
-                          ^^^^^^^ var
+                          ^^^^^^^ type
 |       @@count += 1
         ^^^^^^^ var
                 ^^ oper
@@ -126,7 +126,7 @@
                   ^ punct
                    ^^^^^ func
                         ^ punct
-                         ^^^^^^ var
+                         ^^^^^^ type
                                ^ punct
                                  ^^ oper
                                     ^ oper
@@ -181,9 +181,9 @@
 | task = Runner::Task.new(1_i64, "Build")
   ^^^^ var
        ^ oper
-         ^^^^^^ var
+         ^^^^^^ type
                ^^ punct
-                 ^^^^ var
+                 ^^^^ type
                      ^ punct
                       ^^^ func
                          ^ punct

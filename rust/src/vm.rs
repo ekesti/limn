@@ -105,6 +105,7 @@ const LF_INLINE_BYTES: u8 = 1 << 3;
 
 const WF_REQUIRE_TABLE_HIT: u8 = 1 << 0;
 const WF_CALL_PAREN: u8 = 1 << 1;
+const WF_CAMEL_TYPE: u8 = 1 << 2;
 const WF_HAS_FALLBACK: u8 = 1 << 3;
 const WF_HAS_WORD_TRANS: u8 = 1 << 4;
 const WF_HAS_KIND_TRANS: u8 = 1 << 5;
@@ -401,6 +402,11 @@ fn lookup_word_trans<'a>(w: &[u8], list: &'a [VMWordTrans], fold: bool) -> Optio
     } else {
         list.iter().find(|wt| wt.word == w)
     }
+}
+
+#[inline]
+fn is_camel_type(w: &[u8]) -> bool {
+    w[0].is_ascii_uppercase() && w[1..].iter().any(u8::is_ascii_lowercase)
 }
 
 #[inline]

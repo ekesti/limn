@@ -29,6 +29,7 @@ export default codeLang({
     varAfter: "var",
     start: cs.identStart.union("$"),
     cont: cs.identCont.union("$"),
+    camelType: true,
     genericCall: "<>",
     checks: [dartDecl.check],
   },

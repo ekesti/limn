@@ -74,6 +74,7 @@ export type RuleDef = RuleCommon &
         readonly contMask: RangeMask;
         readonly requireTableHit?: boolean;
         readonly callParenSpaces?: boolean;
+        readonly camelType?: boolean;
         readonly table?: number;
         readonly kindTrans?: KindTransDef;
         readonly wordTrans?: readonly WordTransDef[];

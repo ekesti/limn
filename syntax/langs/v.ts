@@ -34,6 +34,7 @@ export default codeLang({
     typePrefixRules: [lit(["&", "?", "!"], "oper")],
     funcAfter: "fn",
     varAfter: "const",
+    camelType: true,
     genericCall: "[]",
   },
   comments: { line: "//", block: ["/*", "*/"], nested: true },

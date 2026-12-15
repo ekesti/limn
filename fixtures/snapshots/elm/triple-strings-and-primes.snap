@@ -2,10 +2,10 @@
   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
 | module Demo exposing (Model, greet)
   ^^^^^^ kwd
-         ^^^^ var
+         ^^^^ type
               ^^^^^^^^ kwd
                        ^ punct
-                        ^^^^^ var
+                        ^^^^^ type
                              ^ punct
                                ^^^^^ var
                                     ^ punct
@@ -31,7 +31,7 @@
 | greet : Model -> String
   ^^^^^ var
         ^ punct
-          ^^^^^ var
+          ^^^^^ type
                 ^^ oper
                    ^^^^^^ type
 | greet model' =

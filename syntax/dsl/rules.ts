@@ -95,6 +95,7 @@ export type SyntaxRule = SyntaxRuleCommon &
         readonly table?: WordTable;
         readonly requireTableHit?: boolean;
         readonly callParen?: boolean;
+        readonly camelType?: boolean;
         readonly fallback?: TokenKey;
         readonly kindTrans?: SyntaxKindTrans;
         readonly wordTrans?: readonly SyntaxWordTrans[];
@@ -196,6 +197,7 @@ export interface IdentOpts extends SyntaxRuleCommon {
   readonly table?: WordTable;
   readonly requireTableHit?: boolean;
   readonly callParen?: boolean;
+  readonly camelType?: boolean;
   readonly fallback?: TokenKey;
   readonly kindTrans?: SyntaxKindTrans;
   readonly wordTrans?: readonly SyntaxWordTrans[];
@@ -244,6 +246,7 @@ interface IdentData {
   readonly table?: WordTable;
   readonly requireTableHit?: boolean;
   readonly callParen?: boolean;
+  readonly camelType?: boolean;
   readonly fallback?: TokenKey;
   readonly kindTrans?: SyntaxKindTrans;
   readonly wordTrans: readonly SyntaxWordTrans[];
@@ -292,6 +295,11 @@ export class IdentBuilder implements RuleLike {
   /** Highlights identifiers immediately followed by `(` as `"func"`. */
   callParen(enabled = true): IdentBuilder {
     return this.with({ callParen: enabled });
+  }
+
+  /** Highlights UpperCamelCase identifiers (`[A-Z]` with at least one `[a-z]`) as `"type"`. */
+  camelType(enabled = true): IdentBuilder {
+    return this.with({ camelType: enabled });
   }
 
   /** Sets the fallback token kind for unmatched identifiers. */
@@ -371,6 +379,7 @@ export class IdentBuilder implements RuleLike {
       table: this._d.table,
       requireTableHit: this._d.requireTableHit,
       callParen: this._d.callParen,
+      camelType: this._d.camelType,
       fallback: this._d.fallback,
       kindTrans: this._d.kindTrans,
       wordTrans: this._d.wordTrans.length > 0 ? this._d.wordTrans : undefined,
@@ -391,6 +400,7 @@ export function identRule(opts?: IdentOpts): IdentBuilder {
     table: opts?.table,
     requireTableHit: opts?.requireTableHit,
     callParen: opts?.callParen,
+    camelType: opts?.camelType,
     fallback: opts?.fallback,
     kindTrans: opts?.kindTrans,
     wordTrans: opts?.wordTrans ? [...opts.wordTrans] : [],

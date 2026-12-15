@@ -12,16 +12,16 @@
                 ^^^^ type
                      ^ punct
 |   Num(Int)
-    ^^^ func
+    ^^^ type
        ^ punct
         ^^^ type
            ^ punct
 |   Mul(Expr, Expr)
-    ^^^ func
+    ^^^ type
        ^ punct
-        ^^^^ var
+        ^^^^ type
             ^ punct
-              ^^^^ var
+              ^^^^ type
                   ^ punct
 | }
   ^ punct
@@ -105,12 +105,12 @@
            ^^^^^ type
                  ^ punct
 |   Ident(String)
-    ^^^^^ func
+    ^^^^^ type
          ^ punct
           ^^^^^^ type
                 ^ punct
 |   Number(Int64)
-    ^^^^^^ func
+    ^^^^^^ type
           ^ punct
            ^^^^^ type
                 ^ punct
@@ -142,14 +142,14 @@
           ^^^^ var
                ^ punct
 |     Num(n) => n
-      ^^^ func
+      ^^^ type
          ^ punct
           ^ var
            ^ punct
              ^^ oper
                 ^ var
 |     Mul(a, b) => eval(a) * eval(b)
-      ^^^ func
+      ^^^ type
          ^ punct
           ^ var
            ^ punct
@@ -368,7 +368,7 @@
                  ^^^ kwd
                      ^^^^ func
                          ^ punct
-                          ^^^ func
+                          ^^^ type
                              ^ punct
                               ^^ num
                                 ^^ punct

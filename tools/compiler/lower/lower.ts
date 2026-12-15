@@ -645,6 +645,7 @@ function lowerRule(ctx: LowerCtx, modeName: string, rule: SyntaxRule): RuleDef {
         table,
         requireTableHit: rule.requireTableHit,
         callParenSpaces: rule.callParen,
+        camelType: rule.camelType,
         fallbackKind: rule.fallback,
         kindTrans: loweredKindTrans
           ? { kind: rule.kindTrans!.kind, trans: loweredKindTrans }

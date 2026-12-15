@@ -37,6 +37,7 @@ export default codeLang({
     varAfter: "let const",
     varModifiers: "mut",
     varTyped: true,
+    camelType: true,
     genericCall: "<>",
   },
   comments: { line: "//", block: ["/*", "*/"] },

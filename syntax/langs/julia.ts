@@ -53,6 +53,7 @@ export default codeLang({
       "Any Bool Char Float16 Float32 Float64 Int Int8 Int16 Int32 Int64 Int128 UInt UInt8 UInt16 UInt32 UInt64 UInt128 BigInt BigFloat Complex Rational String SubString Symbol Regex Vector Matrix Array Dict Set Tuple NamedTuple Pair Nothing Missing Number Real Integer AbstractFloat AbstractString AbstractArray Union Type Function Module",
     constants: "true false nothing missing NaN Inf im pi",
     typeAfter: "struct module abstract primitive type",
+    camelType: true,
   },
   comments: { line: "#", block: ["#=", "=#"], nested: true },
   strings: [

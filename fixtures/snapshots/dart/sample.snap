@@ -23,7 +23,7 @@
                                                                             ^ str
                                                                              ^ punct
                                                                                ^^^^^^ kwd
-                                                                                      ^^^^ func
+                                                                                      ^^^^ type
                                                                                           ^ punct
                                                                                            ^ var
                                                                                             ^^ punct

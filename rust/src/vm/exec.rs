@@ -4,9 +4,9 @@ use super::{
     CF_BLOCK, CF_NESTED, CP_BEFORE_TABLE, CP_HAS_ADJ, CP_HAS_WS, CP_ON_FALLBACK, CP_ON_TABLE_HIT,
     CompiledVM, HDR_AT_LINE_START, HDR_PREV_INVERT, HDR_PREV_MASK, LF_CASE_INSENSITIVE,
     LF_REQUIRE_SPACE_AFTER, NF_DOT_LEADING, NO_MASK, NO_TABLE, RuleBody, TR_STAY, VMTrans,
-    WC_BEFORE_TABLE, WC_ON_FALLBACK, WC_ON_TABLE_HIT, WF_CALL_PAREN, WF_REQUIRE_TABLE_HIT,
-    WordRule, find_nl, has_bit, is_word_space, lookup_word_trans, match_prefix, skip_hspace,
-    wt_tag,
+    WC_BEFORE_TABLE, WC_ON_FALLBACK, WC_ON_TABLE_HIT, WF_CALL_PAREN, WF_CAMEL_TYPE,
+    WF_REQUIRE_TABLE_HIT, WordRule, find_nl, has_bit, is_camel_type, is_word_space,
+    lookup_word_trans, match_prefix, skip_hspace, wt_tag,
 };
 use crate::cursor::{find_bytes, is_digit, scan_nested_comment, scan_number};
 use crate::{Emitter, TokenKind};
@@ -170,7 +170,11 @@ pub(super) fn exec_word(
     }
 
     let mut kind = TokenKind::Plain;
-    if may_check
+    if r.flags & WF_CAMEL_TYPE != 0 && is_camel_type(w) {
+        kind = TokenKind::Type;
+    }
+    if kind == TokenKind::Plain
+        && may_check
         && r.check_phases & CP_ON_FALLBACK != 0
         && let Some((ck, new_end)) =
             match_word_checks(src_str, w, end, &mut ws_opt, r, WC_ON_FALLBACK, cm, ps)

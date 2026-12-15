@@ -234,6 +234,7 @@ export default codeLang({
     varAfter: "let var const",
     varTyped: true,
     rawIdent: BACKTICK_IDENT,
+    camelType: true,
     genericCall: "<>",
   },
   comments: { line: "//", block: ["/*", "*/"], nested: true },

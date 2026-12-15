@@ -45,6 +45,7 @@ export default codeLang({
     paramTypes: "colon-return",
     varAfter: "var final",
     varTyped: true,
+    camelType: true,
     genericCall: "<>",
   },
   comments: { line: "//", block: ["/*", "*/"] },

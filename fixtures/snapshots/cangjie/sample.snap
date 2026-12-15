@@ -239,11 +239,11 @@
                     ^ punct
 |     | Red | Green | Blue
       ^ oper
-        ^^^ var
+        ^^^ type
             ^ oper
-              ^^^^^ var
+              ^^^^^ type
                     ^ oper
-                      ^^^^ var
+                      ^^^^ type
 | }
   ^ punct
 |
@@ -330,7 +330,7 @@
       ^^^ kwd
           ^ var
             ^ oper
-              ^^^^^ func
+              ^^^^^ type
                    ^ punct
                     ^^^ num
                        ^ punct
@@ -361,7 +361,7 @@
                         ^^^^^ type
                              ^ oper
                                ^ oper
-                                 ^^^^ var
+                                 ^^^^ type
 |     let add: (Int64, Int64) -> Int64 = { a, b => a + b }
       ^^^ kwd
           ^^^ var
@@ -478,7 +478,7 @@
           ^ punct
 |         throw Exception("boom")
           ^^^^^ kwd
-                ^^^^^^^^^ func
+                ^^^^^^^^^ type
                          ^ punct
                           ^^^^^^ str
                                 ^ punct
@@ -608,7 +608,7 @@
                ^^^ kwd
                    ^^^ var
                        ^ oper
-                         ^^^^^^^^ func
+                         ^^^^^^^^ type
                                  ^ oper
                                   ^^^^^ type
                                        ^ oper

@@ -105,6 +105,7 @@ export default codeLang({
     funcAfter: "def",
     paramTypes: "colon",
     typeAfterArrow: true,
+    camelType: true,
   },
   comments: { line: "#" },
   strings: [

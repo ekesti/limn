@@ -17,6 +17,7 @@ export default codeLang({
     constants: "True False Nothing Just Left Right LT EQ GT otherwise",
     cont: cs.identCont.union("'"),
     typeAfter: "data newtype type class instance",
+    camelType: true,
   },
   comments: { block: ["{-", "-}"], nested: true },
   strings: [{ quote: '"', escape: esc.backslash("hex2", "oct3") }],

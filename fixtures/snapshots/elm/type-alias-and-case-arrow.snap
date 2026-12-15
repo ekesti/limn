@@ -16,6 +16,6 @@
              ^ var
                ^^ kwd
 |   Inc -> x'
-    ^^^ var
+    ^^^ type
         ^^ oper
            ^^ var
