@@ -6,7 +6,6 @@ import {
   codeLang,
   cs,
   esc,
-  ident,
   identRule,
   lineComment,
   lit,
@@ -26,8 +25,6 @@ const rsLifetime = sigilIdent("'", { table: words({ kwd: "static" }), emit: "typ
 const rsIdentPat = p.seq(p.char(cs.identStart), p.span(cs.identCont));
 const rsRawIdentPat = p.seq("r#", p.char(cs.identStart), p.span(cs.identCont));
 const rsFieldKeywords = words({ kwd: "pub crate super self in where" });
-const rsWhereKwd = words({ kwd: "where" });
-const rsForKwd = words({ kwd: "for" });
 const rsNumSuffix = p.choice(
   "usize",
   "isize",
@@ -44,57 +41,17 @@ export default codeLang({
   dotLeadingNumber: false,
   rules: (g, ctx) => {
     const rsAttr = bracketAttr(g, ctx, ["#[", "#!["]);
+    ctx.typeGroupParen!.rules(rsAttr);
     const rsStructTail = g.mode("rsStructTail");
     const rsStructBody = g.mode("rsStructBody");
     const rsEnumTail = g.mode("rsEnumTail");
     const rsEnumBody = g.mode("rsEnumBody");
-    const rsEnumDiscrim = g.mode("rsEnumDiscrim");
-    const rsTupleFields = g.mode("rsTupleFields");
-    const rsBracketType = g.mode("rsBracketType");
     const rsWhere = g.mode("rsWhere");
     const rsImplFor = g.mode("rsImplFor");
     const rsComments = [
       lineComment("//"),
       blockComment("/*", "*/", { nested: true }),
     ] as const;
-
-    rsTupleFields
-      .skipSpaces()
-      .onNewline(g.stay())
-      .onDefault(g.popReconsume())
-      .rules(
-        ...rsComments,
-        rsAttr,
-        lit(")", "punct", { trans: g.pop() }),
-        lit("(", "punct", { trans: g.push(rsTupleFields) }),
-        lit("<", "oper", { trans: g.push(ctx.typeParams!) }),
-        ...rsCharLits,
-        rsLifetime,
-        number({ suffix: rsNumSuffix }),
-        rule(rsRawIdentPat.emit("type")),
-        identRule({ table: ctx.table, fallback: "type" }).toRule(),
-        lit(["[", "]", ",", ";", ":"], "punct"),
-        lit(CODE_OPER, "oper"),
-      );
-
-    rsBracketType
-      .skipSpaces()
-      .onNewline(g.stay())
-      .onDefault(g.popReconsume())
-      .rules(
-        ...rsComments,
-        lit("]", "punct", { trans: g.pop() }),
-        lit("[", "punct", { trans: g.push(rsBracketType) }),
-        lit("(", "punct", { trans: g.push(rsTupleFields) }),
-        lit("<", "oper", { trans: g.push(ctx.typeParams!) }),
-        ...rsCharLits,
-        rsLifetime,
-        number({ suffix: rsNumSuffix }),
-        rule(rsRawIdentPat.emit("type")),
-        identRule({ table: ctx.table, fallback: "type" }).toRule(),
-        lit([",", ";", ":"], "punct"),
-        lit(CODE_OPER, "oper"),
-      );
 
     rsWhere
       .skipSpaces()
@@ -103,8 +60,8 @@ export default codeLang({
       .rules(
         ...rsComments,
         lit("<", "oper", { trans: g.push(ctx.typeParams!) }),
-        lit("(", "punct", { trans: g.push(rsTupleFields) }),
-        lit("[", "punct", { trans: g.push(rsBracketType) }),
+        lit("(", "punct", { trans: g.push(ctx.typeGroupParen!) }),
+        lit("[", "punct", { trans: g.push(ctx.typeGroupBracket!) }),
         lit("->", "oper"),
         lit([":", ","], "punct"),
         lit(["+", "&", "*", "?", "!", "~"], "oper"),
@@ -121,7 +78,7 @@ export default codeLang({
       .onDefault(g.popReconsume())
       .rules(
         ...rsComments,
-        ident({ table: rsForKwd, requireTableHit: true, trans: g.to(ctx.typeExpect!) }),
+        lit("for", "kwd", { nextIn: cs.allWs.union("&*([!"), trans: g.to(ctx.typeExpect!) }),
       );
 
     rsStructBody
@@ -150,24 +107,9 @@ export default codeLang({
         ...rsComments,
         lit("<", "oper", { trans: g.push(ctx.typeParams!) }),
         lit("{", "punct", { trans: g.to(rsStructBody) }),
-        lit("(", "punct", { trans: g.push(rsTupleFields) }),
-        ident({ table: rsWhereKwd, requireTableHit: true, trans: g.push(rsWhere) }),
+        lit("(", "punct", { trans: g.push(ctx.typeGroupParen!) }),
+        lit("where", "kwd", { requireSpaceAfter: true, trans: g.push(rsWhere) }),
         lit(";", "punct", { trans: g.pop() }),
-      );
-
-    rsEnumDiscrim
-      .skipSpaces()
-      .onNewline(g.stay())
-      .onDefault(g.popReconsume())
-      .rules(
-        ...rsComments,
-        lit(",", "punct", { trans: g.pop() }),
-        ...rsCharLits,
-        number({ suffix: rsNumSuffix }),
-        rule(rsRawIdentPat.emit("var")),
-        identRule({ table: ctx.table, camelType: true, callParen: true, fallback: "var" }).toRule(),
-        lit(["(", ")", "[", "]", ":"], "punct"),
-        lit(CODE_OPER, "oper"),
       );
 
     rsEnumBody
@@ -178,12 +120,14 @@ export default codeLang({
         ...rsComments,
         rsAttr,
         lit("}", "punct", { trans: g.pop() }),
-        lit(",", "punct"),
+        lit([",", "[", "]", ":"], "punct"),
         lit("{", "punct", { trans: g.push(rsStructBody) }),
-        lit("(", "punct", { trans: g.push(rsTupleFields) }),
-        lit("=", "oper", { trans: g.push(rsEnumDiscrim) }),
+        lit("(", "punct", { trans: g.push(ctx.typeGroupParen!) }),
+        ...rsCharLits,
+        number({ suffix: rsNumSuffix }),
         rule(rsRawIdentPat.emit("type")),
-        identRule({ table: ctx.table, fallback: "type" }).toRule(),
+        identRule({ table: ctx.table, camelType: true, callParen: true, fallback: "var" }).toRule(),
+        lit(CODE_OPER, "oper"),
       );
 
     rsEnumTail
@@ -194,7 +138,7 @@ export default codeLang({
         ...rsComments,
         lit("<", "oper", { trans: g.push(ctx.typeParams!) }),
         lit("{", "punct", { trans: g.to(rsEnumBody) }),
-        ident({ table: rsWhereKwd, requireTableHit: true, trans: g.push(rsWhere) }),
+        lit("where", "kwd", { requireSpaceAfter: true, trans: g.push(rsWhere) }),
         lit(";", "punct", { trans: g.pop() }),
       );
 
@@ -212,6 +156,11 @@ export default codeLang({
       rule(rsIdentPat.emit("type"), { trans: g.to(rsEnumTail) }),
     );
 
+    ctx.onWord("struct", g.push(rsStructHead));
+    ctx.onWord("enum", g.push(rsEnumHead));
+    ctx.onWord("impl", g.push(ctx.typeExpect!, { returnTo: rsImplFor }));
+    ctx.onWord("where", g.push(rsWhere));
+
     return [
       rsAttr,
       rule(
@@ -228,26 +177,6 @@ export default codeLang({
       rsLifetime,
       lit("'", "punct"),
       lit("@", "oper"),
-      // `struct Row { value: Foo }` / `struct Tuple(pub T);`
-      rule(p.seq(p.lit("struct").emit("kwd"), p.notLook(p.char(cs.identCont))), {
-        prevNot: cs.identCont,
-        trans: g.push(rsStructHead),
-      }),
-      // `enum Error { Worker(JoinError), InvalidPath, Named { a: u8 } }`
-      rule(p.seq(p.lit("enum").emit("kwd"), p.notLook(p.char(cs.identCont))), {
-        prevNot: cs.identCont,
-        trans: g.push(rsEnumHead),
-      }),
-      // `impl<T> Display for Error<T>`
-      rule(p.seq(p.lit("impl").emit("kwd"), p.notLook(p.char(cs.identCont))), {
-        prevNot: cs.identCont,
-        trans: g.push(ctx.typeExpect!, { returnTo: rsImplFor }),
-      }),
-      // `where T: Clone + Send`
-      rule(p.seq(p.lit("where").emit("kwd"), p.notLook(p.char(cs.identCont))), {
-        prevNot: cs.identCont,
-        trans: g.push(rsWhere),
-      }),
       // Keep `const fn` / `const unsafe` / `const extern` out of `varExpect`.
       rule(
         p.seq(

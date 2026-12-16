@@ -113,6 +113,9 @@ const (
 	wfHasKindTrans    uint8 = 1 << 5
 
 	wcBeforeTable, wcOnTableHit, wcOnFallback uint8 = 0, 1, 2
+	wcConsume                                 uint8 = 1 << 2
+	wcNoSpace                                 uint8 = 1 << 3
+	wcHasTrans                                uint8 = 1 << 4
 
 	nfDotLeading uint8 = 1 << 0
 	nfHasSuffix  uint8 = 1 << 1
@@ -217,6 +220,7 @@ type vmWordCheck struct {
 	kind                       limn.TokenKind
 	consume, noSpace           bool
 	patOff                     uint16
+	trans                      vmTrans
 }
 
 type ruleRef struct {

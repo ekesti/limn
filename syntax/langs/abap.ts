@@ -1,4 +1,4 @@
-import { codeLang, cs, esc, lineComment, lit, p, rule, strSpec } from "../dsl/index.ts";
+import { codeLang, cs, esc, lineComment, p, rule, strSpec } from "../dsl/index.ts";
 
 export default codeLang({
   name: "abap",
@@ -37,6 +37,5 @@ export default codeLang({
         p.look("->"),
       ),
     ),
-    lit(["->", "=>"], "oper"),
   ],
 });

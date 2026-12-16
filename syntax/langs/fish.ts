@@ -58,6 +58,14 @@ export default defineLang(
     });
 
     const cmdIdent = identRule({ cont: cs.hyphenIdent, table: fishCmdTable })
+      // Inline env override before a command: `FOO=bar git status`
+      .checks({
+        when: "beforeTable",
+        match: "=",
+        emit: "var",
+        noSpace: true,
+        trans: g.to(assign),
+      })
       .fallback("func")
       .onWords(FISH_CMD_INTRO, g.to(cmd))
       .onWord("for", g.to(argExpectIn))
@@ -140,15 +148,11 @@ export default defineLang(
       );
 
       if (isCmd) {
+        const fishCmdChar = cs.not(cs.allWs, ";|&<>()\"'#");
         rules.push(
-          // Inline env override before a command: `FOO=bar git status`
-          rule(
-            p.seq(p.char(cs.identStart), p.span(cs.identCont), p.look("=")).emit("var"),
-            { trans: g.to(assign) },
-          ),
           cmdIdent,
           rule(
-            p.span(cs.not(cs.allWs, ";|&<>()\"'#"), { min: 1 }).emit("func"),
+            p.seq(p.char(fishCmdChar.exclude(cs.identStart)), p.span(fishCmdChar)).emit("func"),
             { trans: g.to(arg) },
           ),
         );

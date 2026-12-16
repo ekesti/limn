@@ -11,6 +11,8 @@ import { blockComment, ident, identRule, lineComment, lit, number, rule, string,
 import { skip } from "../../../syntax/dsl/skip.ts";
 import { words } from "../../../syntax/dsl/words.ts";
 import { forEachRangeMaskByte, rangeMaskHas } from "../../../syntax/mask.ts";
+import { tokenize } from "../../../js/src/engine.ts";
+import { defineVMGrammar, oncePool } from "../../../js/src/vm/compile.ts";
 import { encodeAllLangs, encodeLang } from "../bytecode/encode.ts";
 import { escapeByteStr, escapeRustStr, escapeUtf8ByteStr } from "../emit/common.ts";
 import { generateGo } from "../emit/go.ts";
@@ -25,6 +27,8 @@ import {
   VMLitFlag,
   VMOp,
   VMQuotedEsc,
+  VMTransOp,
+  VMWordCheckFlag,
   VMWordCheckWhen,
 } from "../vm-format.ts";
 import { inferFirstMask, lintLangs, lowerLang } from "./index.ts";
@@ -834,5 +838,220 @@ describe("V2 bytecode and PatCode invariants", () => {
       }),
     );
     expect(() => encodeLang(ir)).toThrow(/exceeds 255/);
+  });
+
+  test("lowers, encodes, and executes WordCheck trans with zero overhead when omitted", () => {
+    const kwds = words({ kwd: "if call soft" });
+
+    // 1. Omitted trans and stay() emit identical check bytes (no WC_HAS_TRANS bit).
+    const plain = encodeLang(
+      lowerLang(
+        defineLang({ name: "wc-no-trans", group: "data" }, (g) => {
+          g.mode("root").rules(identRule({ table: kwds }).beforeTable('"', "str", { consume: true }));
+        }),
+      ),
+    );
+    const stay = encodeLang(
+      lowerLang(
+        defineLang({ name: "wc-stay-trans", group: "data" }, (g) => {
+          g.mode("root").rules(
+            identRule({ table: kwds }).beforeTable('"', "str", { consume: true, trans: trans.stay() }),
+          );
+        }),
+      ),
+    );
+    expect(stay.code).toEqual(plain.code);
+
+    // 2. Full check-trans grammar: beforeTable, onTableHit (hit + demote), onFallback, and reachability.
+    const ir = lowerLang(
+      defineLang({ name: "wc-trans-test", group: "data" }, (g) => {
+        const root = g.mode("root");
+        const strBody = g.mode("strBody");
+        const tagMode = g.mode("tagMode");
+        const genMode = g.mode("genMode");
+        const demoteMode = g.mode("demoteMode");
+
+        root.skipSpaces().rules(
+          identRule({ table: kwds })
+            .beforeTable('"', "str", { consume: true, trans: g.push(strBody) })
+            .onTableHit("!", "func", { noSpace: true, trans: g.push(tagMode) })
+            .onFallback("<", "type", { noSpace: true, trans: g.push(genMode) }),
+          lit("@", "punct", { trans: g.push(demoteMode) }),
+        );
+        strBody.defaultKind("str").rules(lit('"', "str", { trans: g.pop() }));
+        tagMode.skipSpaces().defaultKind("cmnt").rules(
+          lit("!", "oper"),
+          identRule({ fallback: "prop", trans: g.pop() }),
+        );
+        genMode.skipSpaces().rules(
+          lit(">", "oper", { trans: g.pop() }),
+          lit("<", "oper"),
+          identRule({ fallback: "type" }),
+        );
+        demoteMode.skipSpaces().rules(
+          identRule({ table: kwds, fallback: "var" })
+            .onTableHit("=", "plain", { noSpace: true, trans: g.push(tagMode) })
+            .onFallback("?", "num", { noSpace: true }),
+          lit("=", "oper", { trans: g.pop() }),
+        );
+      }),
+    );
+
+    // Modes reachable solely via word-check transitions pass structural linting.
+    expect(lintLangs([ir])).toEqual([]);
+    const enc = encodeLang(ir);
+
+    // Rule 0 (root ident) encodes WC_HAS_TRANS + Push for each of its 3 checks.
+    const rule0Off = 2;
+    expect(enc.code[rule0Off]).toBe(VMOp.Word);
+    const chk0Hdr = enc.code[rule0Off + 6]!;
+    expect(chk0Hdr & VMWordCheckFlag.HasTrans).not.toBe(0);
+    expect(chk0Hdr & VMWordCheckFlag.Consume).not.toBe(0);
+    expect(enc.code[rule0Off + 12]).toBe(VMTransOp.Push);
+    expect(enc.code[rule0Off + 13]).toBe(1); // strBody
+
+    // Execute through the JS VM runtime end-to-end.
+    const pool = oncePool(
+      enc.pool.strings,
+      enc.pool.masks,
+      Buffer.from(enc.pool.patCode).toString("base64"),
+    );
+    const rawTables = enc.tables.map((t) =>
+      t.groups.map(([k, ws]) => `${{ plain: 0, kwd: 1, type: 2, const: 3, num: 4, str: 5, esc: 6, cmnt: 7, func: 8, var: 9, prop: 10, oper: 11, punct: 12, section: 13, ins: 14, del: 15, err: 16 }[k]} ${ws}`).join("\n"),
+    );
+    const grammar = defineVMGrammar(
+      "wc-trans-test",
+      pool,
+      Buffer.from(enc.code).toString("base64"),
+      rawTables,
+    )();
+    const src = 'sql"hi" call!x foo<bar> @soft= if';
+    const got = tokenize(src, grammar, undefined).map((t) => [t.kind, src.slice(t.start, t.end)]);
+    expect(got).toEqual([
+      [5, 'sql"hi"'],
+      [0, " "],
+      [8, "call"],
+      [11, "!"],
+      [10, "x"],
+      [0, " "],
+      [2, "foo"],
+      [11, "<"],
+      [2, "bar"],
+      [11, ">"],
+      [0, " "],
+      [12, "@"],
+      [9, "soft"],
+      [11, "="],
+      [0, " "],
+      [1, "if"],
+    ]);
+  });
+
+  test("splits priority-safe mixed opLit rules and inlines exclusive 2-byte ASCII pat.lit", () => {
+    const safe = encodeLang(
+      lowerLang(
+        defineLang({ name: "lit-split-safe", group: "data" }, (g) => {
+          g.mode("root").rules(lit(["::", ":", ";"], "punct"));
+        }),
+      ),
+    );
+    expect(safe.code[0]).toBe(2); // split into multi + inline single
+    expect(safe.pool.strings).toEqual(["::"]);
+
+    const unsafe = encodeLang(
+      lowerLang(
+        defineLang({ name: "lit-split-unsafe", group: "data" }, (g) => {
+          g.mode("root").rules(
+            lit(["=", "=="], "oper", { nextIn: cs.ws }),
+            lit(["a", "Ab"], "kwd", { foldCase: true, nextIn: cs.ws }),
+          );
+        }),
+      ),
+    );
+    expect(unsafe.code[0]).toBe(2); // neither split (single precedes multi with same first byte)
+    expect(unsafe.pool.strings).toContain("=");
+    expect(unsafe.pool.strings).toContain("a");
+
+    const pat2 = lowerLang(
+      defineLang({ name: "pat2-inline", group: "data" }, (g) => {
+        g.mode("root").rules(
+          lit("==", "oper"),
+          rule(p.seq(p.lit("<>").emit("oper"), p.lit("==").emit("oper"))),
+        );
+      }),
+    );
+    const bundle = encodeAllLangs([pat2]);
+    const pool = bundle.pools[0]!;
+    // "<>" is exclusive to a single non-fold pat.lit -> emitted as 2x PatOp.Byte, not in pool.strings.
+    expect(pool.strings).not.toContain("<>");
+    expect(pool.strings).toContain("==");
+    expect(pool.patCode).toContain(PatOp.Byte);
+    expect(pool.patCode).toContain("<".charCodeAt(0));
+    expect(pool.patCode).toContain(">".charCodeAt(0));
+  });
+
+  test("emits derived baseLang aliases and tableOverrides consistently across all 4 targets", () => {
+    const baseTbl = words({ kwd: "class" });
+    const derivedTbl = baseTbl.add({ kwd: "struct" });
+    const base = lowerLang(
+      defineLang({ name: "base-lang", aliases: ["bl"], group: "data" }, (g) => {
+        const root = g.mode("root");
+        const typeHead = g.expectIdent("typeHead", { fallback: "type" });
+        root
+          .skipSpaces()
+          .rules(identRule({ table: baseTbl, fallback: "var" }).onWords(["class", "struct"], g.push(typeHead)));
+      }),
+    );
+    const derivedWithTbl = lowerLang({
+      name: "ext-lang",
+      aliases: ["el"],
+      group: "data",
+      baseLang: "base-lang",
+      tableOverrides: [{ replace: baseTbl, with: derivedTbl }],
+      modes: [],
+    });
+    const derivedNoAlias = lowerLang({
+      name: "sub-lang",
+      group: "data",
+      baseLang: "base-lang",
+      modes: [],
+    });
+
+    expect(lintLangs([base, derivedWithTbl, derivedNoAlias])).toEqual([]);
+
+    const badOverride = lowerLang({
+      name: "bad-ov",
+      group: "data",
+      baseLang: "base-lang",
+      tableOverrides: [{ replace: words({ kwd: "missing" }), with: derivedTbl }],
+      modes: [],
+    });
+    expect(lintLangs([base, badOverride]).some((i) => i.message.includes("tableOverride"))).toBe(true);
+
+    const bundle = encodeAllLangs([base, derivedWithTbl, derivedNoAlias]);
+    const input = {
+      bundle,
+      publicLangs: [base, derivedWithTbl, derivedNoAlias],
+      themes: [],
+      detect: { maxBytes: 64, langs: [], bias: [], shebangs: [], prefixes: [], feats: [], entries: [] },
+    };
+
+    const goGram = generateGo(input).find(([p]) => p === "lang/grammars_gen.go")![1];
+    expect(goGram).toContain("var tablesExtLang = []vm.WordTableSpec{");
+    expect(goGram).toContain('s.Aliases = []string{"el"}');
+    expect(goGram).toContain("s.Tables = tablesExtLang");
+    expect(goGram).toContain("s.Aliases = nil");
+
+    const rustGram = generateRust(input).find(([p]) => p === "rust/src/generated/grammars.rs")![1];
+    expect(rustGram).toContain('aliases: &["el"]');
+    expect(rustGram).toContain('"class struct"');
+
+    const tsGram = generateTS(input).find(([p]) => p === "js/src/generated/grammars.ts")![1];
+    expect(tsGram).toContain('"ext-lang",poolData,baseLangCode,"1 class struct","el"');
+    expect(tsGram).toContain('"sub-lang",poolData,baseLangCode,baseLangTables');
+
+    const zigGram = generateZig(input).find(([p]) => p === "zig/src/generated/grammars.zig")![1];
+    expect(zigGram).toContain('.aliases = &.{ "el" }');
+    expect(zigGram).toContain('.words = "class struct"');
   });
 });

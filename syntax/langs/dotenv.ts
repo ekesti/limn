@@ -9,10 +9,7 @@ import {
   sigilIdent,
   STRICT_NUM,
   string,
-  words,
 } from "../dsl/index.ts";
-
-const dotenvConsts = words({ const: "true false" });
 
 export default defineLang(
   {
@@ -72,7 +69,7 @@ export default defineLang(
         ),
         rule(
           p.seq(
-            p.span(cs.alpha, { min: 1 }).classify(dotenvConsts, "str"),
+            p.choice("true", "false").emit("const"),
             p.choice(
               p.seq(p.span(cs.ws), p.look("#")),
               p.seq(p.span(cs.ws), p.atEol()),

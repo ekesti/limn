@@ -3,7 +3,7 @@ import {
   type ThemeSpec,
   type TokenKey as ThemeTokenKey,
 } from "../../../themes/index.ts";
-import type { EncodedBundle } from "../bytecode/encode.ts";
+import type { CompressedWordTable, EncodedBundle } from "../bytecode/encode.ts";
 import type { DetectData } from "../detect.ts";
 import { type LangMeta, TOKEN_KIND_ID } from "../ir.ts";
 import {
@@ -262,8 +262,25 @@ function renderGoGrammars(bundle: EncodedBundle): string {
     lines.push("}");
   }
 
+  const formatGoTableLine = (tbl: CompressedWordTable, indent: string): string => {
+    const fold = tbl.foldCase ? "FoldCase: true, " : "";
+    const base = tbl.base > 0 ? `Base: ${tbl.base}, ` : "";
+    const grp = tbl.groups
+      .map(([k, w]) => `{Kind: ${TOKEN_KIND_ID[k]}, Words: ${JSON.stringify(w)}}`)
+      .join(", ");
+    return `${indent}{${fold}${base}Groups: []vm.WordGroupSpec{${grp}}},`;
+  };
+
   for (const enc of encodedLangs) {
-    if (enc.baseLang) continue;
+    if (enc.baseLang) {
+      if (enc.hasOwnTables) {
+        const id = `tables${pascalCase(enc.spec.name)}`;
+        lines.push("", `var ${id} = []vm.WordTableSpec{`);
+        for (const tbl of enc.tables) lines.push(formatGoTableLine(tbl, "\t"));
+        lines.push("}");
+      }
+      continue;
+    }
     const { spec, tables, poolId, code } = enc;
     const id = `spec${pascalCase(spec.name)}`;
     lines.push("", `var ${id} = vm.Spec{`);
@@ -284,17 +301,7 @@ function renderGoGrammars(bundle: EncodedBundle): string {
     if (tables.length) {
       pushAligned(pre);
       lines.push("	Tables: []vm.WordTableSpec{");
-      for (const tbl of tables) {
-        const fold = tbl.foldCase ? "FoldCase: true, " : "";
-        const base = tbl.base > 0 ? `Base: ${tbl.base}, ` : "";
-        const grp = tbl.groups
-          .map(
-            ([k, w]) =>
-              `{Kind: ${TOKEN_KIND_ID[k]}, Words: ${JSON.stringify(w)}}`,
-          )
-          .join(", ");
-        lines.push(`		{${fold}${base}Groups: []vm.WordGroupSpec{${grp}}},`);
-      }
+      for (const tbl of tables) lines.push(formatGoTableLine(tbl, "\t\t"));
       lines.push("	},");
       pushAligned(post);
     } else {
@@ -303,9 +310,12 @@ function renderGoGrammars(bundle: EncodedBundle): string {
     lines.push("}");
   }
 
-  for (const { spec, baseLang, startMode, embeds } of encodedLangs) {
+  for (const { spec, hasOwnTables, baseLang, startMode, embeds } of encodedLangs) {
     const p = pascalCase(spec.name);
     const srcSpec = baseLang ? `spec${pascalCase(baseLang)}` : `spec${p}`;
+    const aliasesExpr = spec.aliases?.length
+      ? `[]string{${spec.aliases.map((a) => JSON.stringify(a)).join(", ")}}`
+      : "nil";
     const body =
       baseLang || embeds.length
         ? [
@@ -313,7 +323,9 @@ function renderGoGrammars(bundle: EncodedBundle): string {
             ...(baseLang
               ? [
                   `		s.Name = ${JSON.stringify(spec.name)}`,
+                  `		s.Aliases = ${aliasesExpr}`,
                   ...(startMode ? [`		s.StartMode = ${startMode}`] : []),
+                  ...(hasOwnTables ? [`		s.Tables = tables${p}`] : []),
                 ]
               : []),
             ...(embeds.length

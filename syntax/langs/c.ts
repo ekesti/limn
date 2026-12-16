@@ -43,10 +43,8 @@ export default codeLang({
       .onDefault(g.popReconsume())
       .rules(
         ...cComments,
-        rule(p.seq(p.choice("struct", "union").emit("kwd"), p.notLook(p.char(cs.identCont))), {
-          trans: g.to(cStructHead),
-        }),
         identRule({ table: cTable, fallback: "type" })
+          .onWords(["struct", "union"], g.to(cStructHead))
           .onWords(
             ["const", "volatile", "unsigned", "signed", "short", "long", "enum", "restrict", "_Atomic"],
             g.stay(),
@@ -73,16 +71,11 @@ export default codeLang({
           .toRule(),
       );
 
+    ctx.onWord(["struct", "union"], g.push(cStructHead));
+    ctx.onWord("typedef", g.push(cTypedefHead));
+
     return [
       ...cPreproc(g, ctx),
-      rule(p.seq(p.choice("struct", "union").emit("kwd"), p.notLook(p.char(cs.identCont))), {
-        prevNot: cs.identCont,
-        trans: g.push(cStructHead),
-      }),
-      rule(p.seq(p.lit("typedef").emit("kwd"), p.notLook(p.char(cs.identCont))), {
-        prevNot: cs.identCont,
-        trans: g.push(cTypedefHead),
-      }),
       lit("->", "oper", { trans: g.push(ctx.afterDot!) }),
       sepNumber({ sep: "'", suffix: "uUlLfF" }),
     ];

@@ -16,6 +16,7 @@ const hasBit = fmt.hasBit;
 const WordCheckMatch = struct {
     kind: TokenKind,
     end: usize,
+    trans: fmt.VMTrans,
 };
 
 inline fn getWsEnd(src: []const u8, end: usize, ws_end_p: *usize) usize {
@@ -61,7 +62,7 @@ noinline fn matchWordChecks(
             continue;
         }
         if (pat.execPatMatchEnd(src, p, resumed, cm, chk.pat_off)) |pat_end| {
-            return .{ .kind = chk.kind, .end = if (chk.consume) pat_end else end };
+            return .{ .kind = chk.kind, .end = if (chk.consume) pat_end else end, .trans = chk.trans };
         }
     }
     return null;
@@ -107,6 +108,7 @@ pub inline fn execWord(
     if ((phases & (1 << fmt.wc_before_table)) != 0 and couldHitCheck(src, end, &ws_end, r, cm)) {
         if (matchWordChecks(src, w, end, &ws_end, cm.wordChecks(r.checks), fmt.wc_before_table, e.isResumed(), cm)) |ck| {
             end = ck.end;
+            if (ck.trans.op != fmt.tr_stay) tr = ck.trans;
             if (ck.kind != .plain) e.emitVM(pos, end, ck.kind);
             return .{ .end = end, .tr = tr };
         }
@@ -120,6 +122,7 @@ pub inline fn execWord(
                 if (matchWordChecks(src, w, end, &ws_end, cm.wordChecks(r.checks), fmt.wc_on_table_hit, e.isResumed(), cm)) |ck| {
                     end = ck.end;
                     if (ck.kind != .plain) {
+                        if (ck.trans.op != fmt.tr_stay) tr = ck.trans;
                         e.emitVM(pos, end, ck.kind);
                         return .{ .end = end, .tr = tr };
                     }
@@ -147,6 +150,7 @@ pub inline fn execWord(
         if (matchWordChecks(src, w, end, &ws_end, cm.wordChecks(r.checks), fmt.wc_on_fallback, e.isResumed(), cm)) |ck| {
             end = ck.end;
             kind = ck.kind;
+            if (ck.trans.op != fmt.tr_stay) tr = ck.trans;
         }
     }
     if (kind == .plain and (flags & fmt.wf_call_paren) != 0) {
@@ -281,5 +285,126 @@ pub fn execRule(
         },
 
         else => return null,
+    }
+}
+
+test "word check trans and demotion" {
+    const compile = @import("compile.zig");
+    const engine = @import("../engine.zig");
+
+    const pool = comptime compile.compilePoolComptime(.{
+        .masks = &.{ "az", "\"\"", "!!", "<<", "==", "??" },
+        .pat_code = &.{
+            fmt.pat_op_byte, '"', fmt.pat_op_ret,
+            fmt.pat_op_byte, '!', fmt.pat_op_ret,
+            fmt.pat_op_byte, '<', fmt.pat_op_ret,
+            fmt.pat_op_byte, '=', fmt.pat_op_ret,
+            fmt.pat_op_byte, '?', fmt.pat_op_ret,
+        },
+    });
+    const code = [_]u8{
+        10,                                                       5,
+        fmt.op_word,                                              0,
+        3 << 6,                                                   0,
+        0,                                                        0,
+        fmt.wc_before_table | fmt.wc_consume | fmt.wc_has_trans,  @backingInt(TokenKind.string),
+        fmt.no_table,                                             1,
+        0,                                                        0,
+        fmt.tr_push,                                              1,
+        fmt.wc_on_table_hit | fmt.wc_no_space | fmt.wc_has_trans, @backingInt(TokenKind.func),
+        fmt.no_table,                                             2,
+        3,                                                        0,
+        fmt.tr_push,                                              2,
+        fmt.wc_on_fallback | fmt.wc_no_space | fmt.wc_has_trans,  @backingInt(TokenKind.type),
+        fmt.no_table,                                             3,
+        6,                                                        0,
+        fmt.tr_push,                                              3,
+        fmt.op_lit,                                               fmt.hdr_trans,
+        fmt.tr_pop,                                               0,
+        @backingInt(TokenKind.string),                            fmt.lf_inline_bytes,
+        1,                                                        '"',
+        fmt.op_lit,                                               0,
+        @backingInt(TokenKind.operator),                          fmt.lf_inline_bytes,
+        1,                                                        '!',
+        fmt.op_lit,                                               fmt.hdr_trans,
+        fmt.tr_pop,                                               0,
+        @backingInt(TokenKind.operator),                          fmt.lf_inline_bytes,
+        1,                                                        '>',
+        fmt.op_lit,                                               0,
+        @backingInt(TokenKind.operator),                          fmt.lf_inline_bytes,
+        1,                                                        '<',
+        fmt.op_word,                                              fmt.hdr_trans,
+        fmt.tr_pop,                                               0,
+        fmt.wf_has_fallback,                                      0,
+        0,                                                        fmt.no_table,
+        @backingInt(TokenKind.property),                          fmt.op_word,
+        0,                                                        fmt.wf_has_fallback,
+        0,                                                        0,
+        fmt.no_table,                                             @backingInt(TokenKind.type),
+        fmt.op_lit,                                               fmt.hdr_trans,
+        fmt.tr_push,                                              4,
+        @backingInt(TokenKind.punctuation),                       fmt.lf_inline_bytes,
+        1,                                                        '@',
+        fmt.op_word,                                              0,
+        fmt.wf_has_fallback | (2 << 6),                           0,
+        0,                                                        0,
+        @backingInt(TokenKind.variable),                          fmt.wc_on_table_hit | fmt.wc_no_space | fmt.wc_has_trans,
+        @backingInt(TokenKind.plain),                             fmt.no_table,
+        4,                                                        9,
+        0,                                                        fmt.tr_push,
+        2,                                                        fmt.wc_on_fallback | fmt.wc_no_space,
+        @backingInt(TokenKind.number),                            fmt.no_table,
+        5,                                                        12,
+        0,                                                        fmt.op_lit,
+        fmt.hdr_trans,                                            fmt.tr_pop,
+        0,                                                        @backingInt(TokenKind.operator),
+        fmt.lf_inline_bytes,                                      1,
+        '=',                                                      fmt.mf_skip_spaces,
+        2,                                                        0,
+        7,                                                        fmt.mf_has_default_kind,
+        @backingInt(TokenKind.string),                            1,
+        1,                                                        fmt.mf_skip_spaces | fmt.mf_has_default_kind,
+        @backingInt(TokenKind.comment),                           2,
+        2,                                                        5,
+        fmt.mf_skip_spaces,                                       3,
+        3,                                                        4,
+        6,                                                        fmt.mf_skip_spaces,
+        2,                                                        8,
+        9,
+    };
+    const g = comptime compile.makeVMGrammar(.{
+        .name = "wc-trans-test",
+        .pool = &pool,
+        .tables = &.{.{ .groups = &.{.{ .kind = .keyword, .words = "if call soft" }} }},
+        .code = &code,
+    });
+
+    const src = "sql\"hi\" call!x foo<bar> @soft= if";
+    const toks = try engine.tokenize(std.testing.allocator, src, &g, null);
+    defer std.testing.allocator.free(toks);
+
+    const Want = struct { kind: TokenKind, text: []const u8 };
+    const want = [_]Want{
+        .{ .kind = .string, .text = "sql\"hi\"" },
+        .{ .kind = .plain, .text = " " },
+        .{ .kind = .func, .text = "call" },
+        .{ .kind = .operator, .text = "!" },
+        .{ .kind = .property, .text = "x" },
+        .{ .kind = .plain, .text = " " },
+        .{ .kind = .type, .text = "foo" },
+        .{ .kind = .operator, .text = "<" },
+        .{ .kind = .type, .text = "bar" },
+        .{ .kind = .operator, .text = ">" },
+        .{ .kind = .plain, .text = " " },
+        .{ .kind = .punctuation, .text = "@" },
+        .{ .kind = .variable, .text = "soft" },
+        .{ .kind = .operator, .text = "=" },
+        .{ .kind = .plain, .text = " " },
+        .{ .kind = .keyword, .text = "if" },
+    };
+    try std.testing.expectEqual(want.len, toks.len);
+    for (want, toks) |w, tok| {
+        try std.testing.expectEqual(w.kind, tok.kind);
+        try std.testing.expectEqualStrings(w.text, tok.text(src));
     }
 }

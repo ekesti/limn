@@ -56,7 +56,7 @@ fn match_word_checks(
     when: u8,
     cm: &CompiledVM,
     ps: &mut PatScratch,
-) -> Option<(TokenKind, usize)> {
+) -> Option<(TokenKind, usize, VMTrans)> {
     let src = src_str.as_bytes();
     let n = src.len();
     for chk in cm.word_checks(wr) {
@@ -78,7 +78,7 @@ fn match_word_checks(
             continue;
         }
         if let Some(pat_end) = run_pat::<false>(src_str, p, n, chk.pat_off, cm, None, None, ps, 0) {
-            return Some((chk.kind, if chk.consume { pat_end } else { end }));
+            return Some((chk.kind, if chk.consume { pat_end } else { end }, chk.trans));
         }
     }
     None
@@ -121,11 +121,14 @@ pub(super) fn exec_word(
 
     if may_check
         && r.check_phases & CP_BEFORE_TABLE != 0
-        && let Some((ck, new_end)) =
+        && let Some((ck, new_end, chk_tr)) =
             match_word_checks(src_str, w, end, &mut ws_opt, r, WC_BEFORE_TABLE, cm, ps)
     {
         if ck != TokenKind::Plain {
             e.emit_vm(pos, new_end, ck);
+        }
+        if chk_tr.op != TR_STAY {
+            tr = chk_tr;
         }
         return Some((new_end, tr));
     }
@@ -136,11 +139,14 @@ pub(super) fn exec_word(
         if k != TokenKind::Plain {
             if may_check
                 && r.check_phases & CP_ON_TABLE_HIT != 0
-                && let Some((ck, new_end)) =
+                && let Some((ck, new_end, chk_tr)) =
                     match_word_checks(src_str, w, end, &mut ws_opt, r, WC_ON_TABLE_HIT, cm, ps)
             {
                 if ck != TokenKind::Plain {
                     e.emit_vm(pos, new_end, ck);
+                    if chk_tr.op != TR_STAY {
+                        tr = chk_tr;
+                    }
                     return Some((new_end, tr));
                 }
                 end = new_end;
@@ -176,11 +182,14 @@ pub(super) fn exec_word(
     if kind == TokenKind::Plain
         && may_check
         && r.check_phases & CP_ON_FALLBACK != 0
-        && let Some((ck, new_end)) =
+        && let Some((ck, new_end, chk_tr)) =
             match_word_checks(src_str, w, end, &mut ws_opt, r, WC_ON_FALLBACK, cm, ps)
     {
         end = new_end;
         kind = ck;
+        if chk_tr.op != TR_STAY {
+            tr = chk_tr;
+        }
     }
     if kind == TokenKind::Plain && r.flags & WF_CALL_PAREN != 0 {
         let p = *ws_opt.get_or_insert_with(|| skip_hspace(src, end));
@@ -316,5 +325,226 @@ pub(super) fn exec_rule(
             run_pat::<true>(src_str, pos, n, *pat_off, cm, Some(e), outer, ps, 0)
                 .map(|end| (end, rule.trans))
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{
+        HDR_TRANS, LF_INLINE_BYTES, MF_HAS_DEFAULT_KIND, MF_SKIP_SPACES, NO_TABLE, OP_LIT, OP_WORD,
+        PAT_OP_BYTE, PAT_OP_RET, Pool, TR_POP, TR_PUSH, Table, VMSpec, WC_BEFORE_TABLE, WC_CONSUME,
+        WC_HAS_TRANS, WC_NO_SPACE, WC_ON_FALLBACK, WC_ON_TABLE_HIT, WF_HAS_FALLBACK,
+        build_vm_grammar,
+    };
+    use crate::{TokenKind, tokenize};
+
+    #[test]
+    fn word_check_trans_and_demotion() {
+        static POOL: Pool = Pool::new(
+            &[],
+            &[b"az", b"\"\"", b"!!", b"<<", b"==", b"??"],
+            &[
+                PAT_OP_BYTE,
+                b'"',
+                PAT_OP_RET,
+                PAT_OP_BYTE,
+                b'!',
+                PAT_OP_RET,
+                PAT_OP_BYTE,
+                b'<',
+                PAT_OP_RET,
+                PAT_OP_BYTE,
+                b'=',
+                PAT_OP_RET,
+                PAT_OP_BYTE,
+                b'?',
+                PAT_OP_RET,
+            ],
+        );
+        static TABLES: [Table; 1] = [Table {
+            fold_case: false,
+            base: 0,
+            groups: &[(TokenKind::Keyword as u8, "if call soft")],
+        }];
+        static CODE: &[u8] = &[
+            10,
+            5,
+            // Rule 0: root opWord (3 checks with trans)
+            OP_WORD,
+            0,
+            3 << 6,
+            0,
+            0,
+            0,
+            WC_BEFORE_TABLE | WC_CONSUME | WC_HAS_TRANS,
+            TokenKind::String as u8,
+            NO_TABLE,
+            1,
+            0,
+            0,
+            TR_PUSH,
+            1,
+            WC_ON_TABLE_HIT | WC_NO_SPACE | WC_HAS_TRANS,
+            TokenKind::Func as u8,
+            NO_TABLE,
+            2,
+            3,
+            0,
+            TR_PUSH,
+            2,
+            WC_ON_FALLBACK | WC_NO_SPACE | WC_HAS_TRANS,
+            TokenKind::Type as u8,
+            NO_TABLE,
+            3,
+            6,
+            0,
+            TR_PUSH,
+            3,
+            // Rule 1..7
+            OP_LIT,
+            HDR_TRANS,
+            TR_POP,
+            0,
+            TokenKind::String as u8,
+            LF_INLINE_BYTES,
+            1,
+            b'"',
+            OP_LIT,
+            0,
+            TokenKind::Operator as u8,
+            LF_INLINE_BYTES,
+            1,
+            b'!',
+            OP_LIT,
+            HDR_TRANS,
+            TR_POP,
+            0,
+            TokenKind::Operator as u8,
+            LF_INLINE_BYTES,
+            1,
+            b'>',
+            OP_LIT,
+            0,
+            TokenKind::Operator as u8,
+            LF_INLINE_BYTES,
+            1,
+            b'<',
+            OP_WORD,
+            HDR_TRANS,
+            TR_POP,
+            0,
+            WF_HAS_FALLBACK,
+            0,
+            0,
+            NO_TABLE,
+            TokenKind::Property as u8,
+            OP_WORD,
+            0,
+            WF_HAS_FALLBACK,
+            0,
+            0,
+            NO_TABLE,
+            TokenKind::Type as u8,
+            OP_LIT,
+            HDR_TRANS,
+            TR_PUSH,
+            4,
+            TokenKind::Punctuation as u8,
+            LF_INLINE_BYTES,
+            1,
+            b'@',
+            // Rule 8: demoteMode opWord (demotion with trans must not fire,
+            // followed by check without trans)
+            OP_WORD,
+            0,
+            WF_HAS_FALLBACK | (2 << 6),
+            0,
+            0,
+            0,
+            TokenKind::Variable as u8,
+            WC_ON_TABLE_HIT | WC_NO_SPACE | WC_HAS_TRANS,
+            TokenKind::Plain as u8,
+            NO_TABLE,
+            4,
+            9,
+            0,
+            TR_PUSH,
+            2,
+            WC_ON_FALLBACK | WC_NO_SPACE,
+            TokenKind::Number as u8,
+            NO_TABLE,
+            5,
+            12,
+            0,
+            // Rule 9
+            OP_LIT,
+            HDR_TRANS,
+            TR_POP,
+            0,
+            TokenKind::Operator as u8,
+            LF_INLINE_BYTES,
+            1,
+            b'=',
+            // Modes 0..4
+            MF_SKIP_SPACES,
+            2,
+            0,
+            7,
+            MF_HAS_DEFAULT_KIND,
+            TokenKind::String as u8,
+            1,
+            1,
+            MF_SKIP_SPACES | MF_HAS_DEFAULT_KIND,
+            TokenKind::Comment as u8,
+            2,
+            2,
+            5,
+            MF_SKIP_SPACES,
+            3,
+            3,
+            4,
+            6,
+            MF_SKIP_SPACES,
+            2,
+            8,
+            9,
+        ];
+        static SPEC: VMSpec = VMSpec {
+            name: "wc-trans-test",
+            aliases: &[],
+            start_mode: 0,
+            pool: &POOL,
+            tables: &TABLES,
+            embeds: &[],
+            code: CODE,
+        };
+
+        let g = build_vm_grammar(&SPEC);
+        let src = r#"sql"hi" call!x foo<bar> @soft= if"#;
+        let got: Vec<(TokenKind, &str)> = tokenize(src, Some(&g), None)
+            .into_iter()
+            .map(|t| (t.kind, t.text(src)))
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                (TokenKind::String, r#"sql"hi""#),
+                (TokenKind::Plain, " "),
+                (TokenKind::Func, "call"),
+                (TokenKind::Operator, "!"),
+                (TokenKind::Property, "x"),
+                (TokenKind::Plain, " "),
+                (TokenKind::Type, "foo"),
+                (TokenKind::Operator, "<"),
+                (TokenKind::Type, "bar"),
+                (TokenKind::Operator, ">"),
+                (TokenKind::Plain, " "),
+                (TokenKind::Punctuation, "@"),
+                (TokenKind::Variable, "soft"),
+                (TokenKind::Operator, "="),
+                (TokenKind::Plain, " "),
+                (TokenKind::Keyword, "if"),
+            ]
+        );
     }
 }

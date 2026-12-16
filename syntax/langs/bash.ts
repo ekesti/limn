@@ -49,8 +49,12 @@ const bashCmdTable = words({
   func: BASH_FUNC_LIST,
   const: BASH_CONSTS,
 });
-const bashInTable = words({ kwd: "in" });
 const BASH_OPER_CONT = cs.of("|&><=");
+const bashVarAssignLook = p.choice(
+  "=",
+  "+=",
+  p.seq("[", p.span(cs.not("]\n")), "]", p.choice("=", "+=")),
+);
 
 const bashQuoteSkip = skip()
   .quote('"', { multiline: true })
@@ -157,6 +161,23 @@ function buildBashSpec(opts: {
         );
 
       const cmdIdent = identRule({ cont: cs.hyphenIdent, table: bashCmdTable })
+        .checks(
+          {
+            when: "beforeTable",
+            match: bashVarAssignLook,
+            emit: "var",
+            noSpace: true,
+            trans: g.to(assign),
+          },
+          {
+            when: "beforeTable",
+            match: p.seq(p.char(cs.of("/.")), p.span(BASH_META_SPACE.invert())),
+            emit: "func",
+            consume: true,
+            noSpace: true,
+            trans: g.to(arg),
+          },
+        )
         .fallback("func")
         .onWords(BASH_CMD_INTRO, g.to(cmd))
         .onWord("function", g.to(funcName))
@@ -290,31 +311,10 @@ function buildBashSpec(opts: {
           ident({ start: cs.digit, cont: cs.digit.union("."), prevIn: cs.ws.union("=(&") }),
         );
 
-        const bashVarAssignLook = p.choice(
-          "=",
-          "+=",
-          p.seq("[", p.span(cs.not("]\n")), "]", p.choice("=", "+=")),
-        );
-
         if (isCmd) {
           rules.push(
             sigil(".", { stop: BASH_META_SPACE, emit: "func", trans: g.to(arg) }),
             sigil("/", { stop: BASH_META_SPACE, emit: "func", trans: g.to(arg) }),
-            rule(
-              p.seq(p.char(cs.identStart), p.span(cs.identCont), p.look(bashVarAssignLook)).emit("var"),
-              { trans: g.to(assign) },
-            ),
-            rule(
-              p
-                .seq(
-                  p.char(cs.identStart),
-                  p.span(cs.hyphenIdent),
-                  p.char(cs.of("/.")),
-                  p.span(BASH_META_SPACE.invert()),
-                )
-                .emit("func"),
-              { trans: g.to(arg) },
-            ),
             cmdIdent,
             lit(["@", "\\"], "plain"),
           );
@@ -327,12 +327,7 @@ function buildBashSpec(opts: {
           );
           if (mName === "argExpectIn") {
             rules.push(
-              ident({
-                cont: cs.hyphenIdent,
-                table: bashInTable,
-                requireTableHit: true,
-                trans: g.to(arg),
-              }),
+              lit("in", "kwd", { requireSpaceAfter: true, trans: g.to(arg) }),
             );
           }
           rules.push(

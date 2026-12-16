@@ -9,7 +9,7 @@ import {
   type ModeRef,
   rule,
   type SyntaxRule,
-  type SyntaxWordCheck,
+  type Trans,
   type WordCheckInput,
 } from "./rules.ts";
 import type { WordTable } from "./words.ts";
@@ -23,6 +23,8 @@ export interface CodeContext {
   readonly typeParams?: ModeRef;
   readonly typeExpect?: ModeRef;
   readonly typeListExpect?: ModeRef;
+  readonly typeGroupParen?: ModeBuilder;
+  readonly typeGroupBracket?: ModeBuilder;
   readonly fnParams?: ModeRef;
   readonly funcAfterName?: ModeRef;
   readonly start: CharSet;
@@ -35,6 +37,9 @@ export interface CodeContext {
       readonly beforePunct?: readonly SyntaxRule[];
     },
   ) => void;
+  readonly onWord: (word: string | readonly string[], tr: Trans) => void;
+  readonly addCheck: (...checks: readonly WordCheckInput[]) => void;
+  readonly nonTypeTable: () => WordTable;
 }
 
 export interface CPreprocOpts {
@@ -323,21 +328,29 @@ export function softDemoteCheck(chars: string, opts?: SoftDemoteOpts): WordCheck
 }
 
 /**
- * C-style `Type[<T>][?][[]] name` declaration highlighting for Java, C#, and Dart.
- * Returns a generic-type head rule (pushing `typeParams`) and an `onFallback` word check.
+ * C-style `Type[<T>][?][[]] name` declaration highlighting for Java, Dart, C#, and Vala.
+ * Registers word check(s) on `rootIdent` and pushes `typeParams` for generic type arguments.
  */
-export function cStyleDeclTypes(opts: {
-  readonly start?: CharSet;
-  readonly cont?: CharSet;
-  readonly nonDeclNext: readonly string[];
-  readonly genericNonDeclNext?: readonly string[];
-  readonly nullable?: boolean;
-  readonly arrays?: boolean;
-  readonly variadic?: boolean;
-}): {
-  readonly genericRule: (g: GrammarBuilder, ctx: CodeContext) => SyntaxRule;
-  readonly check: SyntaxWordCheck;
-} {
+export function cStyleDeclTypes(
+  g: GrammarBuilder,
+  ctx: CodeContext,
+  opts: {
+    readonly start?: CharSet;
+    readonly cont?: CharSet;
+    readonly nonDeclNext: readonly string[];
+    readonly genericNonDeclNext?: readonly string[];
+    readonly nullable?: boolean;
+    readonly arrays?: boolean;
+    readonly variadic?: boolean;
+    /**
+     * Placement strategy on `rootIdent`:
+     * - `"split"` (default): separate `beforeTable` `<...>` check + `onFallback` non-generic check (2 check slots, 0 extra tables).
+     * - `"beforeTable"`: single merged `beforeTable` check skipping keywords/constants (1 check slot; catches builtin & `camelType` generics).
+     * - `"onFallback"`: single merged `onFallback` check (1 check slot, 0 extra tables; when no `camelType` or generic builtin types).
+     */
+    readonly mode?: "split" | "beforeTable" | "onFallback";
+  },
+): void {
   const start = opts.start ?? cs.identStart;
   const cont = opts.cont ?? cs.identCont;
   const identPat = p.seq(p.char(start), p.span(cont));
@@ -360,23 +373,48 @@ export function cStyleDeclTypes(opts: {
     requireClose: true,
     stop: cs.of("\n;{}"),
   });
-  return {
-    genericRule: (g, ctx) =>
-      rule(
-        p.seq(
-          identPat.emit("type"),
-          p.lit("<").emit("oper"),
-          p.look(p.limit(128, p.seq(genericBalanced, genericNextIdent))),
-        ),
-        { prevNot: cont.union("."), trans: g.push(ctx.typeParams!) },
-      ),
-    check: {
-      when: "onFallback",
-      match: p.limit(128, nextIdent),
+  const genericPat = p.seq("<", genericBalanced, genericNextIdent);
+  const typeAngleOpen = g
+    .mode("typeAngleOpen")
+    .onNewline(g.pop())
+    .onDefault(g.popReconsume())
+    .rules(lit("<", "oper", { trans: g.to(ctx.typeParams!) }));
+
+  const mode = opts.mode ?? "split";
+  if (mode === "split") {
+    ctx.addCheck(
+      {
+        when: "beforeTable",
+        match: p.limit(128, genericPat),
+        emit: "type",
+        noSpace: true,
+        trans: g.push(typeAngleOpen),
+      },
+      {
+        when: "onFallback",
+        match: p.limit(128, nextIdent),
+        emit: "type",
+        noSpace: true,
+      },
+    );
+  } else if (mode === "beforeTable") {
+    ctx.addCheck({
+      when: "beforeTable",
+      skipTable: ctx.nonTypeTable(),
+      match: p.limit(128, p.choice(genericPat, nextIdent)),
       emit: "type",
       noSpace: true,
-    },
-  };
+      trans: g.push(typeAngleOpen),
+    });
+  } else {
+    ctx.addCheck({
+      when: "onFallback",
+      match: p.limit(128, p.choice(genericPat, nextIdent)),
+      emit: "type",
+      noSpace: true,
+      trans: g.push(typeAngleOpen),
+    });
+  }
 }
 
 /** Objective-C / Objective-C++ method signature rule (`- (Result *)run:(Arg *)arg;`). */

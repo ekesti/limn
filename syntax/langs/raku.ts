@@ -49,9 +49,6 @@ export default codeLang({
     ),
     rakuVar,
     rule(p.seq("$", p.choice(p.span(cs.digit, { min: 1 }), p.char(cs.of("_/!")))).emit("var")),
-    lit(
-      ["===", "=!=", "<=>", "<->", "^..^", "^..", "..^", "::=", ":=", "->", "=>", "!~~", "~~", "&&", "||", "//"],
-      "oper",
-    ),
+    lit(["^..^", "^..", "..^", "::=", ":="], "oper"),
   ],
 });

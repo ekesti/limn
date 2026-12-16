@@ -18,10 +18,6 @@ const csExprSkip = skip()
   .lineComment("//")
   .blockComment("/*", "*/");
 
-const RAZOR_CODE_DIRECTIVES = words({ kwd: "code functions" });
-const RAZOR_SECTION_WORD = words({ kwd: "section" });
-const RAZOR_USING_WORD = words({ kwd: "using" });
-const RAZOR_AWAIT_WORD = words({ kwd: "await" });
 const RAZOR_AFTER_BLOCK_WORDS = words({ kwd: "else catch finally while" });
 
 const RAZOR_LINE_DIRECTIVES = words({
@@ -80,9 +76,8 @@ export default markupLang({
 
     const codeBlockRule = rule(
       p.seq(
-        p.classifySpan((key) => p.seq("@", key(p.ident())), RAZOR_CODE_DIRECTIVES, "plain", {
-          requireHit: true,
-        }),
+        p.choice("@code", "@functions").emit("kwd"),
+        p.wordEnd(),
         p.span(cs.allWs),
         p.lit("{").emit("punct"),
         p.balanced("{", "}", {
@@ -108,9 +103,8 @@ export default markupLang({
 
     const sectionRule = rule(
       p.seq(
-        p.classifySpan((key) => p.seq("@", key(p.ident())), RAZOR_SECTION_WORD, "plain", {
-          requireHit: true,
-        }),
+        p.lit("@section").emit("kwd"),
+        p.wordEnd(),
         p.span(cs.ws, { min: 1 }),
         p.ident().emit("func"),
       ),
@@ -119,9 +113,8 @@ export default markupLang({
 
     const usingBlockRule = rule(
       p.seq(
-        p.classifySpan((key) => p.seq("@", key(p.ident())), RAZOR_USING_WORD, "plain", {
-          requireHit: true,
-        }),
+        p.lit("@using").emit("kwd"),
+        p.wordEnd(),
         p.look(p.limit(64, p.seq(p.span(cs.allWs), "("))),
       ),
       { prevNot: cs.identCont, trans: g.push(razorCtrlHead) },
@@ -139,9 +132,8 @@ export default markupLang({
 
     const awaitRule = rule(
       p.seq(
-        p.classifySpan((key) => p.seq("@", key(p.ident())), RAZOR_AWAIT_WORD, "plain", {
-          requireHit: true,
-        }),
+        p.lit("@await").emit("kwd"),
+        p.wordEnd(),
         p.span(cs.ws, { min: 1 }),
         p
           .seq(

@@ -372,9 +372,10 @@ fn compileVMCore(
                             const skip_t = rd.byte();
                             const guard_idx = rd.byte();
                             const pat_off = rd.u16le();
+                            const chk_trans = if ((chk_hdr & fmt.wc_has_trans) != 0) rd.trans() else VMTrans{};
                             const when = chk_hdr & 3;
-                            const consume = (chk_hdr & 4) != 0;
-                            const no_space = (chk_hdr & 8) != 0;
+                            const consume = (chk_hdr & fmt.wc_consume) != 0;
+                            const no_space = (chk_hdr & fmt.wc_no_space) != 0;
                             _ = word_checks.push(.{
                                 .when = when,
                                 .kind = kind,
@@ -383,6 +384,7 @@ fn compileVMCore(
                                 .skip_table = skip_t,
                                 .guard_mask = guard_idx,
                                 .pat_off = pat_off,
+                                .trans = chk_trans,
                             });
                             r.check_phases |= @as(u8, 1) << @intCast(when);
                             fmt.orMask(if (consume or no_space) &adj_mask else &ws_mask, pool.masks[guard_idx]);

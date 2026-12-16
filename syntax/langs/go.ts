@@ -287,22 +287,14 @@ export default codeLang({
       prefix: [lit(")", "punct", { trans: g.pop() }), lit("{", "punct", { trans: g.push(typeGroupBrace) })],
     });
 
-    const kwRule = (kw: string | readonly string[], target: Parameters<typeof g.push>[0]) =>
-      rule(
-        p.seq(
-          (typeof kw === "string" ? p.lit(kw) : p.choice(...kw)).emit("kwd"),
-          p.notLook(p.char(cs.identCont)),
-        ),
-        { prevNot: cs.identCont, trans: g.push(target) },
-      );
+    ctx.onWord("type", g.push(goTypeDecl));
+    ctx.onWord("func", g.push(goFuncHead));
+    ctx.onWord("struct", g.push(goStructHead));
+    ctx.onWord("interface", g.push(goIfaceHead));
+    ctx.onWord(["chan", "map"], g.push(goType));
+    ctx.onWord(["var", "const"], g.push(goVarDecl));
 
     return [
-      kwRule("type", goTypeDecl),
-      kwRule("func", goFuncHead),
-      kwRule("struct", goStructHead),
-      kwRule("interface", goIfaceHead),
-      kwRule(["chan", "map"], goType),
-      kwRule(["var", "const"], goVarDecl),
       lit(":=", "oper"),
       hexFloat({ sep: "_", suffix: "i" }),
     ];

@@ -10,8 +10,9 @@ use super::{
     NF_DOT_LEADING, NF_HAS_SUFFIX, NO_MASK, NO_RULE, OP_COMMENT, OP_LIT, OP_NUMBER, OP_PAT,
     OP_QUOTED, OP_WORD, QF_HAS_ESC_FLAGS, QF_HAS_PREFIX, QF_PREFIX_FOLD, QuotedRule, Rule,
     RuleBody, TR_POP_RECONSUME, TR_PUSH, TR_PUSH_RET, TR_SET_RECONSUME, TR_STAY, VMSpec, VMTrans,
-    VMWordCheck, VMWordTrans, WF_HAS_FALLBACK, WF_HAS_KIND_TRANS, WF_HAS_WORD_TRANS,
-    WF_REQUIRE_TABLE_HIT, WordRule, mask_is_empty, set_bit, union_mask, wt_tag,
+    VMWordCheck, VMWordTrans, WC_CONSUME, WC_HAS_TRANS, WC_NO_SPACE, WF_HAS_FALLBACK,
+    WF_HAS_KIND_TRANS, WF_HAS_WORD_TRANS, WF_REQUIRE_TABLE_HIT, WordRule, mask_is_empty, set_bit,
+    union_mask, wt_tag,
 };
 use crate::wordtable::{WordGroup, WordTable};
 use crate::{Grammar, TokenKind};
@@ -363,9 +364,11 @@ fn decode_rules(
                     (0u8, EMPTY_MASK, EMPTY_MASK);
                 for _ in 0..checks_len {
                     let ch = rd.byte();
-                    let (when, consume, no_space) = (ch & 3, ch & 4 != 0, ch & 8 != 0);
+                    let (when, consume, no_space) =
+                        (ch & 3, ch & WC_CONSUME != 0, ch & WC_NO_SPACE != 0);
                     let kind = TokenKind::from_u8(rd.byte());
                     let (skip_table, guard_mask, pat_off) = (rd.byte(), rd.byte(), rd.u16());
+                    let trans = rd.opt_trans(ch & WC_HAS_TRANS != 0);
                     check_phases |= 1 << when;
                     if consume || no_space {
                         check_phases |= CP_HAS_ADJ;
@@ -382,6 +385,7 @@ fn decode_rules(
                         skip_table,
                         guard_mask,
                         pat_off,
+                        trans,
                     });
                 }
                 let sub = words.len() as u8;

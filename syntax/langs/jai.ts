@@ -17,40 +17,42 @@ export default codeLang({
   group: "systems",
   extensions: ["jai"],
   afterDot: "noSpace",
-  rules: (g, ctx) => [
-    heredoc()
-      .open("#string", { kind: "kwd" })
-      .space(
-        p.seq(
-          p.repeat(p.seq(",", p.span(cs.identCont, { min: 1 }))).emit("kwd"),
-          p.span(cs.ws, { min: 1 }),
-        ),
-      )
-      .delim((cap) => cap(p.span(cs.identCont, { min: 1, max: 32 })))
-      .restOfLine(p.span(cs.not("\n")))
-      .strip("ws")
-      .allowTrail()
-      .toRule(),
-    sigilIdent("#", { emit: "kwd" }),
-    sigilIdent("$", { emit: "var" }),
-    // Procedure signature: `process :: (x: Item) -> Result`
-    rule(
-      p.seq(
-        p.seq(p.char(cs.identStart), p.span(cs.identCont)).emit("func"),
-        p.span(cs.ws),
-        p.lit("::").emit("oper"),
-        p.span(cs.ws),
-        p.lit("(").emit("punct"),
+  rules: (g, ctx) => {
+    const jaiProcHead = g.expect(
+      "jaiProcHead",
+      lit("::", "oper"),
+      lit("(", "punct", { trans: g.to(ctx.fnParams!) }),
+    );
+    ctx.addCheck({
+      when: "onFallback",
+      match: p.seq("::", p.span(cs.ws), "("),
+      emit: "func",
+      trans: g.push(jaiProcHead),
+    });
+    return [
+      heredoc()
+        .open("#string", { kind: "kwd" })
+        .space(
+          p.seq(
+            p.repeat(p.seq(",", p.span(cs.identCont, { min: 1 }))).emit("kwd"),
+            p.span(cs.ws, { min: 1 }),
+          ),
+        )
+        .delim((cap) => cap(p.span(cs.identCont, { min: 1, max: 32 })))
+        .restOfLine(p.span(cs.not("\n")))
+        .strip("ws")
+        .allowTrail()
+        .toRule(),
+      sigilIdent("#", { emit: "kwd" }),
+      sigilIdent("$", { emit: "var" }),
+      lit(["---", "::", ":="], "oper"),
+      // Jai hexadecimal float literals: 0h3f800000
+      rule(
+        p.seq("0", p.char(cs.of("hH")), p.span(cs.hex.union("_"), { min: 1 })).emit("num"),
+        { prevNot: cs.identCont },
       ),
-      { prevNot: cs.identCont, trans: g.push(ctx.fnParams!) },
-    ),
-    lit(["---", "::", ":="], "oper"),
-    // Jai hexadecimal float literals: 0h3f800000
-    rule(
-      p.seq("0", p.char(cs.of("hH")), p.span(cs.hex.union("_"), { min: 1 })).emit("num"),
-      { prevNot: cs.identCont },
-    ),
-  ],
+    ];
+  },
   words: {
     keywords:
       "if ifx then else case for while break continue remove return defer using cast xx struct union enum enum_flags inline no_inline push_context operator size_of type_of type_info initializer_of code_of is_constant context it it_index interface soa aos",
@@ -61,11 +63,6 @@ export default codeLang({
     typeAfterArrow: true,
     paramTypes: "colon",
     checks: [
-      {
-        when: "onFallback",
-        match: p.seq("::", p.span(cs.ws), "("),
-        emit: "func",
-      },
       {
         when: "onFallback",
         match: p.seq(

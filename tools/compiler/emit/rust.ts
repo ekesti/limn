@@ -1,5 +1,5 @@
 import { TOKEN_KEYS, type ThemeSpec } from "../../../themes/index.ts";
-import type { EncodedBundle } from "../bytecode/encode.ts";
+import type { CompressedWordTable, EncodedBundle } from "../bytecode/encode.ts";
 import type { DetectData } from "../detect.ts";
 import { LANG_GROUPS, type LangGroup, type LangMeta, TOKEN_KIND_ID } from "../ir.ts";
 import {
@@ -158,8 +158,25 @@ function renderRustGrammars(bundle: EncodedBundle): string {
     );
   }
 
+  const emitRustTables = (tables: readonly CompressedWordTable[]): void => {
+    if (tables.length) {
+      lines.push("    tables: &[");
+      for (const tbl of tables) {
+        const grp = tbl.groups
+          .map(([k, w]) => `(${TOKEN_KIND_ID[k]}, ${JSON.stringify(w)})`)
+          .join(", ");
+        lines.push(
+          `        vm::Table { fold_case: ${tbl.foldCase}, base: ${tbl.base}, groups: &[${grp}] },`,
+        );
+      }
+      lines.push("    ],");
+    } else {
+      lines.push("    tables: &[],");
+    }
+  };
+
   for (const enc of encodedLangs) {
-    const { spec, tables, poolId, featureGroups, baseLang, startMode, embeds, code } = enc;
+    const { spec, tables, hasOwnTables, poolId, featureGroups, baseLang, startMode, embeds, code } = enc;
     const cfg = rustCfgAttr(featureGroups);
     const id = `SPEC_${screamingSnake(spec.name)}`;
     const fnName = rustIdent(spec.name);
@@ -173,7 +190,13 @@ function renderRustGrammars(bundle: EncodedBundle): string {
         `    aliases: &[${(spec.aliases ?? []).map((a) => JSON.stringify(a)).join(", ")}],`,
         `    start_mode: ${startMode},`,
         `    pool: ${baseId}.pool,`,
-        `    tables: ${baseId}.tables,`,
+      );
+      if (hasOwnTables) {
+        emitRustTables(tables);
+      } else {
+        lines.push(`    tables: ${baseId}.tables,`);
+      }
+      lines.push(
         `    embeds: ${baseId}.embeds,`,
         `    code: ${baseId}.code,`,
         "};",
@@ -188,20 +211,7 @@ function renderRustGrammars(bundle: EncodedBundle): string {
         `    start_mode: ${startMode},`,
         `    pool: &POOL_${screamingSnake(poolId)},`,
       );
-      if (tables.length) {
-        lines.push("    tables: &[");
-        for (const tbl of tables) {
-          const grp = tbl.groups
-            .map(([k, w]) => `(${TOKEN_KIND_ID[k]}, ${JSON.stringify(w)})`)
-            .join(", ");
-          lines.push(
-            `        vm::Table { fold_case: ${tbl.foldCase}, base: ${tbl.base}, groups: &[${grp}] },`,
-          );
-        }
-        lines.push("    ],");
-      } else {
-        lines.push("    tables: &[],");
-      }
+      emitRustTables(tables);
       lines.push(
         `    embeds: &[${embeds.map((n) => rustIdent(n)).join(", ")}],`,
         ...rustByteLines(code, "    code: ", ","),

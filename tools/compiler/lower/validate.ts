@@ -1,6 +1,7 @@
 import { type RangeMask, rangeMaskHas } from "../../../syntax/mask.ts";
 import {
   collectDerivedEntryModes,
+  collectDerivedTableWords,
   collectPatBindings,
   forEachModePat,
   forEachModeTrans,
@@ -8,6 +9,7 @@ import {
   type LangSpec,
   type ModeDef,
   type PatNode,
+  resolveDerivedTables,
   type RuleDef,
   type TransSpec,
   walkPat,
@@ -62,6 +64,7 @@ function validateTransTargets(
 export function validateLangStructure(
   spec: LangSpec,
   extraEntryModes?: ReadonlySet<string>,
+  extraTableWords?: ReadonlyMap<number, ReadonlySet<string>>,
 ): GrammarLintIssue[] {
   const issues: GrammarLintIssue[] = [];
   if (spec.modes.length === 0) return issues;
@@ -133,6 +136,9 @@ export function validateLangStructure(
               for (const w of ws.split(/\s+/)) {
                 if (w) tableWords.add(tbl.foldCase ? w.toLowerCase() : w);
               }
+            }
+            for (const w of extraTableWords?.get(rule.table) ?? []) {
+              tableWords.add(w);
             }
             for (const wt of rule.wordTrans) {
               const key = tbl.foldCase ? wt.word.toLowerCase() : wt.word;
@@ -212,8 +218,9 @@ export function validateLangStructure(
 export function assertValidLangStructure(
   spec: LangSpec,
   extraEntryModes?: ReadonlySet<string>,
+  extraTableWords?: ReadonlyMap<number, ReadonlySet<string>>,
 ): void {
-  const issues = validateLangStructure(spec, extraEntryModes);
+  const issues = validateLangStructure(spec, extraEntryModes, extraTableWords);
   if (issues.length === 0) return;
   const first = issues[0]!;
   const loc = first.mode ? `${first.lang}.${first.mode}` : first.lang;
@@ -349,11 +356,30 @@ function lintChoiceNodes(
 export function lintLangs(specs: readonly LangSpec[]): GrammarLintIssue[] {
   const issues: GrammarLintIssue[] = [];
   const extraEntries = collectDerivedEntryModes(specs);
+  const extraTableWords = collectDerivedTableWords(specs);
+  const byName = new Map(specs.map((s) => [s.name, s]));
 
   for (const spec of specs) {
+    if (spec.baseLang && spec.tableOverrides?.length) {
+      const base = byName.get(spec.baseLang);
+      if (!base) {
+        issues.push({ lang: spec.name, message: `unknown baseLang ${spec.baseLang}` });
+      } else {
+        try {
+          resolveDerivedTables(spec, base);
+        } catch (err) {
+          issues.push({
+            lang: spec.name,
+            message: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+    }
     if (spec.modes.length === 0) continue;
 
-    issues.push(...validateLangStructure(spec, extraEntries.get(spec.name)));
+    issues.push(
+      ...validateLangStructure(spec, extraEntries.get(spec.name), extraTableWords.get(spec.name)),
+    );
 
     for (const mode of spec.modes) {
       const seenPrefixes: PrefixMatcher[] = [];

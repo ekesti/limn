@@ -210,12 +210,13 @@ function compileVM(
         for (let j = 0; j < nChecks; j++) {
           const chkHdr = rd.code[rd.p++]!;
           const when = chkHdr & 3;
-          const consume = (chkHdr & 4) !== 0;
-          const noSpace = (chkHdr & 8) !== 0;
+          const consume = (chkHdr & F.WC_CONSUME) !== 0;
+          const noSpace = (chkHdr & F.WC_NO_SPACE) !== 0;
           const kind = rd.code[rd.p++]! as TokenKind;
           const skipT = rd.code[rd.p++]!;
           const guard = masks[rd.code[rd.p++]!]!;
           const patOff = rd.code[rd.p++]! | (rd.code[rd.p++]! << 8);
+          const trans = chkHdr & F.WC_HAS_TRANS ? readTrans(rd) : F.STAY_TRANS;
           checkPhases |= 1 << when;
           if (consume || noSpace) {
             if (checkAdjMask === F.EMPTY_MASK) checkAdjMask = new Uint8Array(129);
@@ -224,7 +225,7 @@ function compileVM(
             if (checkWsMask === F.EMPTY_MASK) checkWsMask = new Uint8Array(129);
             unionMask(checkWsMask, guard);
           }
-          checks[j] = { when, kind, consume, noSpace, skipTable: skipT === 0xff ? -1 : skipT, guard, patOff };
+          checks[j] = { when, kind, consume, noSpace, skipTable: skipT === 0xff ? -1 : skipT, guard, patOff, trans };
         }
         ruleSubs[i] = words.length;
         words.push({

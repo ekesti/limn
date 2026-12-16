@@ -95,6 +95,9 @@ pub const wf_has_kind_trans: u8 = 1 << 5;
 pub const wc_before_table: u8 = 0;
 pub const wc_on_table_hit: u8 = 1;
 pub const wc_on_fallback: u8 = 2;
+pub const wc_consume: u8 = 1 << 2;
+pub const wc_no_space: u8 = 1 << 3;
+pub const wc_has_trans: u8 = 1 << 4;
 
 pub const nf_dot_leading: u8 = 1 << 0;
 pub const nf_has_suffix: u8 = 1 << 1;
@@ -226,6 +229,7 @@ pub const VMWordCheck = struct {
     skip_table: u8 = no_table,
     guard_mask: u8 = no_mask,
     pat_off: u16 = 0,
+    trans: VMTrans = .{},
 };
 
 pub const RuleRef = struct {

@@ -22,7 +22,6 @@ const batCmds = words({
   foldCase: true,
   kwd: batCmdWords,
 });
-const batOnOff = words({ foldCase: true, kwd: "on off" });
 const batIfKwds = words({
   foldCase: true,
   kwd: "not exist defined errorlevel equ neq lss leq gtr geq " + batCmdWords,
@@ -126,7 +125,8 @@ export default defineLang(
       rule(
         p.choice(
           p.seq(
-            wordRun.classify(batOnOff, "plain"),
+            p.choice(p.litFold("on"), p.litFold("off")).emit("kwd"),
+            p.wordEnd(),
             p.look(
               p.seq(p.span(cs.ws), p.choice(p.atLimit(), p.char(cs.nl.union("&|")))),
             ),

@@ -6,4 +6,5 @@ export default jsLang({
   extensions: ["ts", "mts", "cts"],
   typed: true,
   jsx: false,
+  extraClassIntro: ["struct"],
 });

@@ -42,7 +42,7 @@ export default codeLang({
       lit("<?hh", "section"),
       lit("<<", "punct", { nextIn: cs.identStart, trans: g.push(hackAttr) }),
       lit(["?->", "->"], "oper", { trans: g.push(afterArrow) }),
-      lit(["===", "!==", "<=>", "|>", "??", "::", "=>"], "oper"),
+      lit("::", "oper"),
     ];
   },
 });

@@ -343,10 +343,6 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         typeof spec.words.checks === "function"
           ? spec.words.checks(baseTable)
           : spec.words.checks;
-      const rootChecks: readonly WordCheckInput[] | undefined =
-        softChecks?.length || specChecks?.length || afterDotChecks?.length
-          ? [...(softChecks ?? []), ...(specChecks ?? []), ...(afterDotChecks ?? [])]
-          : undefined;
 
       const rawIdent = spec.words.rawIdent;
       const rawCallLook = genericPat
@@ -572,28 +568,6 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         });
       }
 
-      const typeAliasTail =
-        typeAliasWords.length > 0 && typeExpect
-          ? g.expect(
-              "typeAliasTail",
-              ...expectComments,
-              ...(typeParams && tpOpen ? [lit(tpOpen, tpKind, { trans: g.push(typeParams) })] : []),
-              lit("=", "oper", { trans: g.to(typeExpect) }),
-            )
-          : undefined;
-      const typeAliasExpect =
-        typeAliasWords.length > 0 && typeAliasTail
-          ? g.expect(
-              "typeAliasExpect",
-              ...expectComments,
-              ...(rawIdent ? [rule(rawIdent.emit("type"), { trans: g.to(typeAliasTail) })] : []),
-              identRule({ start: startSet, cont: contSet, table: mainTable, fallback: "type" })
-                .onWords(typeStayWords, g.stay())
-                .trans(g.to(typeAliasTail))
-                .toRule(),
-            )
-          : undefined;
-
       if (varColon && typeExpect) {
         varColon
           .skipSpaces()
@@ -702,28 +676,6 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
           : undefined;
 
       const funcMatchTrans = funcAfterName ? g.to(funcAfterName) : g.pop();
-      const funcExpect =
-        funcAfterWords.length > 0
-          ? g
-              .mode("funcExpect")
-              .skipSpaces()
-              .onNewline(g.pop())
-              .onDefault(g.popReconsume())
-              .rules(
-                ...expectComments,
-                ...(typeParams && tpOpen
-                  ? [lit(tpOpen, tpKind, { trans: g.push(typeParams) })]
-                  : []),
-                ...(rawIdent ? [rule(rawIdent.emit("func"), { trans: funcMatchTrans })] : []),
-                identRule({
-                  start: startSet,
-                  cont: contSet,
-                  fallback: "func",
-                })
-                  .trans(funcMatchTrans)
-                  .toRule(),
-              )
-          : undefined;
 
       const interpPairs = new Map<string, ReturnType<typeof interpExprPair>>();
       for (const s of stringSpecs) {
@@ -747,6 +699,10 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         prefix?: readonly SyntaxRule[];
         beforePunct?: readonly SyntaxRule[];
       }> = [];
+      const wordKey = (w: string) => (spec.words.foldCase ? w.toLowerCase() : w);
+      const customWordTrans = new Map<string, { readonly word: string; readonly trans: Trans }>();
+      const extraChecks: WordCheckInput[] = [];
+      let cachedNonTypeTable: WordTable | undefined;
       const ctx: CodeContext = {
         root,
         afterDot,
@@ -754,6 +710,8 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         typeParams,
         typeExpect,
         typeListExpect,
+        typeGroupParen,
+        typeGroupBracket,
         fnParams: fnParams?.outer,
         funcAfterName,
         start: startSet,
@@ -761,6 +719,22 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         table: mainTable,
         inheritRoot(mode, opts) {
           deferred.push({ mode, prefix: opts?.prefix, beforePunct: opts?.beforePunct });
+        },
+        onWord(word, tr) {
+          const list = typeof word === "string" ? [word] : word;
+          for (const w of list) customWordTrans.set(wordKey(w), { word: w, trans: tr });
+        },
+        addCheck(...checks) {
+          extraChecks.push(...checks);
+        },
+        nonTypeTable() {
+          return (cachedNonTypeTable ??= words({
+            foldCase: spec.words.foldCase,
+            kwd:
+              [spec.words.keywords, spec.words.softKeywords].filter(Boolean).join(" ") ||
+              undefined,
+            const: spec.words.constants,
+          }));
         },
       };
       if (fnParams) {
@@ -875,6 +849,68 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         afterDot ? lit(".", "punct", { trans: g.push(afterDot) }) : lit(".", "punct"),
       );
 
+      const filterCustom = (ws: readonly string[]) =>
+        ws.filter((w) => !customWordTrans.has(wordKey(w)));
+      const activeTypeAfter = filterCustom(typeAfterWords);
+      const activeTypeList = filterCustom(typeListWords);
+      const activeTypeAlias = filterCustom(typeAliasWords);
+      const activeFuncAfter = filterCustom(funcAfterWords);
+      const activeVarAfter = filterCustom(varAfterWords);
+
+      const typeAliasTail =
+        activeTypeAlias.length > 0 && typeExpect
+          ? g.expect(
+              "typeAliasTail",
+              ...expectComments,
+              ...(typeParams && tpOpen ? [lit(tpOpen, tpKind, { trans: g.push(typeParams) })] : []),
+              lit("=", "oper", { trans: g.to(typeExpect) }),
+            )
+          : undefined;
+      const typeAliasExpect =
+        activeTypeAlias.length > 0 && typeAliasTail
+          ? g.expect(
+              "typeAliasExpect",
+              ...expectComments,
+              ...(rawIdent ? [rule(rawIdent.emit("type"), { trans: g.to(typeAliasTail) })] : []),
+              identRule({ start: startSet, cont: contSet, table: mainTable, fallback: "type" })
+                .onWords(typeStayWords, g.stay())
+                .trans(g.to(typeAliasTail))
+                .toRule(),
+            )
+          : undefined;
+      const funcExpect =
+        activeFuncAfter.length > 0
+          ? g
+              .mode("funcExpect")
+              .skipSpaces()
+              .onNewline(g.pop())
+              .onDefault(g.popReconsume())
+              .rules(
+                ...expectComments,
+                ...(typeParams && tpOpen
+                  ? [lit(tpOpen, tpKind, { trans: g.push(typeParams) })]
+                  : []),
+                ...(rawIdent ? [rule(rawIdent.emit("func"), { trans: funcMatchTrans })] : []),
+                identRule({
+                  start: startSet,
+                  cont: contSet,
+                  fallback: "func",
+                })
+                  .trans(funcMatchTrans)
+                  .toRule(),
+              )
+          : undefined;
+
+      const rootChecks: readonly WordCheckInput[] | undefined =
+        softChecks?.length || specChecks?.length || extraChecks.length || afterDotChecks?.length
+          ? [
+              ...(softChecks ?? []),
+              ...(specChecks ?? []),
+              ...extraChecks,
+              ...(afterDotChecks ?? []),
+            ]
+          : undefined;
+
       let rootIdent = identRule({
         start: startSet,
         cont: contSet,
@@ -884,11 +920,14 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         checks: rootChecks,
         fallback: "var",
       });
-      if (typeExpect) rootIdent = rootIdent.onWords(typeAfterWords, g.push(typeExpect));
-      if (typeListExpect) rootIdent = rootIdent.onWords(typeListWords, g.push(typeListExpect));
-      if (typeAliasExpect) rootIdent = rootIdent.onWords(typeAliasWords, g.push(typeAliasExpect));
-      if (funcExpect) rootIdent = rootIdent.onWords(funcAfterWords, g.push(funcExpect));
-      if (varExpect) rootIdent = rootIdent.onWords(varAfterWords, g.push(varExpect));
+      if (typeExpect) rootIdent = rootIdent.onWords(activeTypeAfter, g.push(typeExpect));
+      if (typeListExpect) rootIdent = rootIdent.onWords(activeTypeList, g.push(typeListExpect));
+      if (typeAliasExpect) rootIdent = rootIdent.onWords(activeTypeAlias, g.push(typeAliasExpect));
+      if (funcExpect) rootIdent = rootIdent.onWords(activeFuncAfter, g.push(funcExpect));
+      if (varExpect) rootIdent = rootIdent.onWords(activeVarAfter, g.push(varExpect));
+      for (const { word, trans } of customWordTrans.values()) {
+        rootIdent = rootIdent.onWord(word, trans);
+      }
 
 
       tailRules.push(rootIdent.toRule(), number({ suffix: spec.numberSuffix }));

@@ -27,7 +27,7 @@ export default codeLang({
     sigilIdent("$", { table: c3CtKeywords, emit: "var" }),
     sigilIdent("@", { emit: "var" }),
     lit("::", "punct"),
-    lit(["??", "?:", "=>"], "oper"),
+    lit("?:", "oper"),
   ],
   words: {
     keywords:

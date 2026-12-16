@@ -43,6 +43,7 @@ export interface PoolBuilder {
 export function createPoolBuilder(
   id: string,
   featureGroups: readonly LangGroup[],
+  inlinePat2?: ReadonlySet<string>,
 ): PoolBuilder {
   const strings: string[] = [];
   const strMap = new Map<string, number>();
@@ -91,6 +92,7 @@ export function createPoolBuilder(
         embedIdx,
         modeIdx: resolveModeIdx,
         subPatOff: (sub) => patOff(sub, embedIdx, resolveModeIdx),
+        inlinePat2,
         buf: patCode,
       };
       off = compilePat(node, patCtx);

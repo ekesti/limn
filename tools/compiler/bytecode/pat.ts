@@ -12,6 +12,7 @@ export interface PatCompileCtx {
   readonly embedIdx: (name: string) => number;
   readonly modeIdx: (name: string) => number;
   readonly subPatOff: (node: PatNode) => number;
+  readonly inlinePat2?: ReadonlySet<string>;
   readonly buf: number[];
 }
 
@@ -274,6 +275,14 @@ function emitNode(node: PatNode, out: number[], env: EmitEnv): void {
     case "lit":
       if (!node.fold && node.s.length === 1 && node.s.charCodeAt(0) < 0x80) {
         out.push(PatOp.Byte, node.s.charCodeAt(0));
+      } else if (
+        !node.fold &&
+        node.s.length === 2 &&
+        node.s.charCodeAt(0) < 0x80 &&
+        node.s.charCodeAt(1) < 0x80 &&
+        ctx.inlinePat2?.has(node.s)
+      ) {
+        out.push(PatOp.Byte, node.s.charCodeAt(0), PatOp.Byte, node.s.charCodeAt(1));
       } else {
         out.push(node.fold ? PatOp.LitFold : PatOp.Lit, ctx.strIdx(node.s));
       }

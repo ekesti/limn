@@ -1,17 +1,19 @@
 import { codeLang, cs, cStyleDeclTypes, esc, interp, strSpec } from "../dsl/index.ts";
 
-const dartDecl = cStyleDeclTypes({
-  start: cs.identStart.union("$"),
-  cont: cs.identCont.union("$"),
-  nullable: true,
-  nonDeclNext: ["as", "is", "in", "on", "when"],
-});
-
 export default codeLang({
   name: "dart",
   group: "app",
   extensions: ["dart"],
-  rules: (g, ctx) => [dartDecl.genericRule(g, ctx)],
+  rules: (g, ctx) => {
+    cStyleDeclTypes(g, ctx, {
+      start: cs.identStart.union("$"),
+      cont: cs.identCont.union("$"),
+      nullable: true,
+      nonDeclNext: ["as", "is", "in", "on", "when"],
+      mode: "beforeTable",
+    });
+    return [];
+  },
   words: {
     keywords:
       "assert await break case catch class const continue default do else enum extends final finally for if import in is new rethrow return static super switch this throw try var void while with yield",
@@ -31,7 +33,6 @@ export default codeLang({
     cont: cs.identCont.union("$"),
     camelType: true,
     genericCall: "<>",
-    checks: [dartDecl.check],
   },
   comments: { line: "//", block: ["/*", "*/"], nested: true },
   strings: [

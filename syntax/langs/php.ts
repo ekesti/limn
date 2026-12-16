@@ -91,6 +91,8 @@ export default codeLang({
       rule(phpIdentPat.emit("func"), { trans: g.to(phpFnAfterName) }),
     );
 
+    ctx.onWord(["function", "fn"], g.push(phpFnHead));
+
     const phpDoc = heredoc("<<<").restOfLine(p.span(cs.ws)).strip("ws").allowTrail();
 
     return [
@@ -104,10 +106,6 @@ export default codeLang({
           .emit("cmnt"),
       ),
       lit(["<?php", "<?=", "?>"], "kwd"),
-      rule(p.seq(p.choice("function", "fn").emit("kwd"), p.notLook(p.char(cs.identCont))), {
-        prevNot: cs.identCont,
-        trans: g.push(phpFnHead),
-      }),
       lit(["?->", "->"], "oper", { trans: g.push(afterArrow) }),
       phpDoc.delim((cap) => p.seq("'", cap(phpHeredocDelim), "'")).toRule(),
       phpDoc

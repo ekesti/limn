@@ -1,5 +1,5 @@
 import { TOKEN_KEYS, type ThemeSpec } from "../../../themes/index.ts";
-import type { EncodedBundle } from "../bytecode/encode.ts";
+import type { CompressedWordTable, EncodedBundle } from "../bytecode/encode.ts";
 import type { DetectData } from "../detect.ts";
 import { type LangMeta, TOKEN_KIND_ID } from "../ir.ts";
 import {
@@ -147,8 +147,26 @@ function renderZigGrammars(bundle: EncodedBundle): string {
 
   const referencedBases = referencedBaseLangs(encodedLangs);
 
+  const emitZigTables = (tables: readonly CompressedWordTable[]): void => {
+    if (!tables.length) return;
+    lines.push("    .tables = &.{");
+    for (const tbl of tables) {
+      const base = tbl.base > 0 ? `.base = ${tbl.base}, ` : "";
+      const grp = tbl.groups
+        .map(
+          ([k, w]) =>
+            `.{ .kind = @enumFromInt(${TOKEN_KIND_ID[k]}), .words = ${JSON.stringify(w)} }`,
+        )
+        .join(", ");
+      lines.push(
+        `        .{ .fold_case = ${tbl.foldCase}, ${base}.groups = &.{ ${grp} } },`,
+      );
+    }
+    lines.push("    },");
+  };
+
   for (const enc of encodedLangs) {
-    const { spec, tables, poolId, baseLang, startMode, embeds, code } = enc;
+    const { spec, tables, hasOwnTables, poolId, baseLang, startMode, embeds, code } = enc;
     const zVar = snakeCase(spec.name);
     const zId = zigIdent(spec.name);
     if (baseLang) {
@@ -157,9 +175,18 @@ function renderZigGrammars(bundle: EncodedBundle): string {
         "",
         `const ${zVar}_grammar: engine.Grammar = vm.makeVMGrammar(.{`,
         `    .name = ${JSON.stringify(spec.name)},`,
+        ...(spec.aliases?.length
+          ? [`    .aliases = &.{ ${spec.aliases.map((a) => JSON.stringify(a)).join(", ")} },`]
+          : []),
         ...(startMode ? [`    .start_mode = ${startMode},`] : []),
         `    .pool = ${baseVar}_spec.pool,`,
-        `    .tables = ${baseVar}_spec.tables,`,
+      );
+      if (hasOwnTables) {
+        emitZigTables(tables);
+      } else {
+        lines.push(`    .tables = ${baseVar}_spec.tables,`);
+      }
+      lines.push(
         `    .embeds = ${baseVar}_spec.embeds,`,
         `    .code = ${baseVar}_spec.code,`,
         "});",
@@ -179,22 +206,7 @@ function renderZigGrammars(bundle: EncodedBundle): string {
           `    .aliases = &.{ ${spec.aliases.map((a) => JSON.stringify(a)).join(", ")} },`,
         );
       }
-      if (tables.length) {
-        lines.push("    .tables = &.{");
-        for (const tbl of tables) {
-          const base = tbl.base > 0 ? `.base = ${tbl.base}, ` : "";
-          const grp = tbl.groups
-            .map(
-              ([k, w]) =>
-                `.{ .kind = @enumFromInt(${TOKEN_KIND_ID[k]}), .words = ${JSON.stringify(w)} }`,
-            )
-            .join(", ");
-          lines.push(
-            `        .{ .fold_case = ${tbl.foldCase}, ${base}.groups = &.{ ${grp} } },`,
-          );
-        }
-        lines.push("    },");
-      }
+      emitZigTables(tables);
       if (embeds.length) {
         lines.push(
           `    .embeds = &.{ ${embeds.map((n) => zigIdent(n)).join(", ")} },`,

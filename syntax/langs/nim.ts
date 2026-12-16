@@ -8,6 +8,7 @@ import {
   esc,
   ident,
   interp,
+  lineComment,
   lit,
   number,
   p,
@@ -64,8 +65,55 @@ export default codeLang({
       rule(p.seq('"""', p.notLook('"')).emit("str"), { trans: g.pop() }),
     );
 
-    const identPat = p.seq(p.char(cs.identStart), p.span(cs.identCont));
-    const notFmtStr = p.notLook(p.seq("fmt", '"'));
+    const nimRawOpen = g
+      .mode("nimRawOpen")
+      .onNewline(g.pop())
+      .onDefault(g.popReconsume())
+      .rules(
+        lit('"""', "str", { trans: g.to(nimRawTriple) }),
+        lit('"', "str", { trans: g.to(nimRawStr) }),
+      );
+
+    // Generalized raw strings (`cstring"C:\"`, `re"\d+"`, `sql"""..."""`), excluding `fmt` (matched earlier)
+    ctx.addCheck(
+      {
+        when: "onFallback",
+        match: '"',
+        emit: "func",
+        noSpace: true,
+        trans: g.push(nimRawOpen),
+      },
+      {
+        when: "onTableHit",
+        match: '"',
+        emit: "type",
+        skipTable: ctx.nonTypeTable(),
+        noSpace: true,
+        trans: g.push(nimRawOpen),
+      },
+    );
+
+    const nimComments = [
+      blockComment("##[", "]##", { nested: true }),
+      blockComment("#[", "]#", { nested: true }),
+      lineComment("#"),
+    ] as const;
+    const nimFnStar = g
+      .mode("nimFnStar")
+      .skipSpaces()
+      .onNewline(g.pop())
+      .onDefault(g.toReconsume(ctx.funcAfterName!))
+      .rules(...nimComments, lit("*", "oper", { trans: g.to(ctx.funcAfterName!) }));
+    const nimFnHead = g.expect(
+      "nimFnHead",
+      ...nimComments,
+      rule(BACKTICK_IDENT.emit("func"), { trans: g.to(nimFnStar) }),
+      ident({ fallback: "func", trans: g.to(nimFnStar) }),
+    );
+    ctx.onWord(
+      ["proc", "func", "method", "iterator", "template", "macro", "converter"],
+      g.push(nimFnHead),
+    );
 
     return [
       // Nested doc block comments (`##[ ... ]##`) before `#` line comments
@@ -73,35 +121,8 @@ export default codeLang({
       // Pragmas (`{.inline, raises: [].}`)
       lit("{.", "punct", { trans: g.push(nimPragma) }),
       // Raw strings (`r"..."`, `R"..."`, `r"""..."""`, `R"""..."""`)
-      rule(p.seq(p.char(cs.of("rR")), '"""').emit("str"), {
-        prevNot: cs.identCont,
-        trans: g.push(nimRawTriple),
-      }),
-      rule(p.seq(p.char(cs.of("rR")), '"').emit("str"), {
-        prevNot: cs.identCont,
-        trans: g.push(nimRawStr),
-      }),
-      // Generalized raw strings (`cstring"C:\"`, `re"\d+"`, `sql"""..."""`), excluding `fmt`
-      rule(
-        p.seq(notFmtStr, identPat.classify(ctx.table, "func"), p.lit('"""').emit("str")),
-        { prevNot: cs.identCont, trans: g.push(nimRawTriple) },
-      ),
-      rule(
-        p.seq(notFmtStr, identPat.classify(ctx.table, "func"), p.lit('"').emit("str")),
-        { prevNot: cs.identCont, trans: g.push(nimRawStr) },
-      ),
-      // Exported routine declarations (`proc greet*[T](a: Item): Result`)
-      rule(
-        p.seq(
-          p
-            .choice("proc", "func", "method", "iterator", "template", "macro", "converter")
-            .emit("kwd"),
-          p.span(cs.ws, { min: 1 }),
-          p.choice(BACKTICK_IDENT, identPat).emit("func"),
-          p.lit("*").emit("oper"),
-        ),
-        { prevNot: cs.identCont, trans: g.push(ctx.funcAfterName!) },
-      ),
+      lit('r"""', "str", { foldCase: true, trans: g.push(nimRawTriple) }),
+      lit('r"', "str", { foldCase: true, trans: g.push(nimRawStr) }),
       charLiteral({ escape: nimEsc }),
       lit(["..<", "..^"], "oper"),
     ];

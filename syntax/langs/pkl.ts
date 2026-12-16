@@ -9,10 +9,7 @@ import {
   rule,
   sigilIdent,
   strSpec,
-  words,
 } from "../dsl/index.ts";
-
-const pklStarKwds = words({ kwd: "import read" });
 
 export default codeLang({
   name: "pkl",
@@ -35,15 +32,7 @@ export default codeLang({
 
     return [
       sigilIdent("@", { emit: "kwd" }),
-      rule(
-        p.classifySpan(
-          (key) => p.seq(key(p.ident(cs.lower, cs.lower)), p.char(cs.of("*?"))),
-          pklStarKwds,
-          "plain",
-          { requireHit: true },
-        ),
-        { prevNot: cs.identCont },
-      ),
+      lit(["import*", "import?", "read*", "read?"], "kwd"),
       rule(
         p
           .delimited({

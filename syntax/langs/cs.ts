@@ -3,30 +3,6 @@ import { codeLang, cPreproc, cs, cStyleDeclTypes, esc, identRule, interp, lit, p
 const csEsc = esc.backslash("hex2", "u4", "u8", "oct3");
 const csInterp = strSpec('"').interp(interp.format()).escLits("{{", "}}");
 const csIdentPat = p.seq(p.char(cs.identStart), p.span(cs.identCont));
-const csDecl = cStyleDeclTypes({
-  nullable: true,
-  arrays: true,
-  nonDeclNext: [
-    "as",
-    "is",
-    "into",
-    "in",
-    "and",
-    "orderby",
-    "or",
-    "not",
-    "when",
-    "where",
-    "from",
-    "select",
-    "group",
-    "join",
-    "equals",
-    "by",
-    "let",
-  ],
-  genericNonDeclNext: ["as", "is", "in", "when", "where"],
-});
 
 export default codeLang({
   name: "cs",
@@ -46,20 +22,38 @@ export default codeLang({
         .trans(g.to(csTypeColon))
         .toRule(),
     );
+    ctx.onWord(["class", "struct", "interface", "record"], g.push(csTypeDecl));
+    cStyleDeclTypes(g, ctx, {
+      nullable: true,
+      arrays: true,
+      nonDeclNext: [
+        "as",
+        "is",
+        "into",
+        "in",
+        "and",
+        "orderby",
+        "or",
+        "not",
+        "when",
+        "where",
+        "from",
+        "select",
+        "group",
+        "join",
+        "equals",
+        "by",
+        "let",
+      ],
+      genericNonDeclNext: ["as", "is", "in", "when", "where"],
+      mode: "beforeTable",
+    });
     return [
       ...cPreproc(g, ctx, {
         textDirectives: ["error", "warning", "region", "endregion"],
         textPragmas: [],
         lineContinuation: false,
       }),
-      rule(
-        p.seq(p.choice("class", "struct", "interface").emit("kwd"), p.notLook(p.char(cs.identCont))),
-        { prevNot: cs.identCont, trans: g.push(csTypeDecl) },
-      ),
-      rule(
-        p.seq(p.lit("record").emit("kwd"), p.look(p.seq(p.span(cs.ws, { min: 1 }), p.char(cs.identStart)))),
-        { prevNot: cs.identCont, trans: g.push(csTypeDecl) },
-      ),
       rule(
         p.seq(
           csIdentPat.emit("prop"),
@@ -75,7 +69,6 @@ export default codeLang({
         ),
         { prevNot: cs.identCont },
       ),
-      csDecl.genericRule(g, ctx),
       rule(
         p
           .delimited({
@@ -116,7 +109,6 @@ export default codeLang({
     varAfter: "var",
     rawIdent: p.seq("@", p.char(cs.identStart), p.span(cs.identCont)),
     genericCall: "<>",
-    checks: [csDecl.check],
   },
   comments: { line: "//", block: ["/*", "*/"] },
   strings: [

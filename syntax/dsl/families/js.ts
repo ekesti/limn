@@ -45,7 +45,6 @@ const TS_TYPES =
   "any bigint boolean never number object string symbol unknown void";
 const JS_CONSTS = "true false null undefined NaN Infinity";
 const CONST_ENUM_TABLE = words({ kwd: "enum" });
-const IMPORT_TYPE_TABLE = words({ kwd: "type" });
 
 const JS_COMMENTS_SPEC = {
   blockComment: ["/*", "*/"] as const,
@@ -106,33 +105,54 @@ const JS_CODE_MODES: readonly JSModeInfo[] = [
   { name: "tplVal", isExpr: false, exprState: "tplExpr", valState: "tplVal" },
 ];
 
-function optSet(cur: ModeRef, target: ModeRef): Trans | undefined {
-  return cur.name === target.name ? undefined : trans.to(target);
-}
-
 export interface JSLangOpts {
   readonly name: string;
   readonly aliases?: readonly string[];
   readonly extensions: readonly string[];
   readonly typed: boolean;
   readonly jsx: boolean;
+  readonly baseLang?: string;
   readonly extraKeywords?: string;
   readonly extraClassIntro?: readonly string[];
 }
 
 export function jsLang(opts: JSLangOpts): SyntaxLang {
-  const { name, aliases, extensions, typed, jsx, extraKeywords, extraClassIntro } = opts;
+  const { name, aliases, extensions, typed, jsx, baseLang, extraKeywords, extraClassIntro } = opts;
   const baseHardKwds = typed ? TS_HARD_KEYWORDS : JS_HARD_KEYWORDS + " void";
-  const hardKwds = extraKeywords ? `${baseHardKwds} ${extraKeywords}` : baseHardKwds;
   const softPrefixKwds = typed ? TS_SOFT_PREFIX_KEYWORDS : JS_SOFT_PREFIX_KEYWORDS;
   const softIdentKwds = typed ? TS_SOFT_IDENT_KEYWORDS : JS_SOFT_IDENT_KEYWORDS;
-  const hardTable = words({
-    kwd: hardKwds,
+  const baseHardTable = words({
+    kwd: baseHardKwds,
     type: typed ? TS_TYPES : undefined,
     const: JS_CONSTS,
   });
-  const hardAndPrefixTable = hardTable.add({ kwd: softPrefixKwds });
-  const mainTable = hardAndPrefixTable.add({ kwd: softIdentKwds });
+  const baseHardAndPrefixTable = baseHardTable.add({ kwd: softPrefixKwds });
+  const baseMainTable = baseHardAndPrefixTable.add({ kwd: softIdentKwds });
+
+  if (baseLang) {
+    const extra = extraKeywords ? { kwd: extraKeywords } : undefined;
+    return {
+      name,
+      aliases,
+      group: "js",
+      extensions,
+      baseLang,
+      tableOverrides: extra
+        ? [
+            { replace: baseHardTable, with: baseHardTable.add(extra) },
+            { replace: baseHardAndPrefixTable, with: baseHardAndPrefixTable.add(extra) },
+            { replace: baseMainTable, with: baseMainTable.add(extra) },
+          ]
+        : undefined,
+      modes: [],
+    };
+  }
+
+  const hardTable = extraKeywords ? baseHardTable.add({ kwd: extraKeywords }) : baseHardTable;
+  const hardAndPrefixTable = extraKeywords
+    ? baseHardAndPrefixTable.add({ kwd: extraKeywords })
+    : baseHardAndPrefixTable;
+  const mainTable = extraKeywords ? baseMainTable.add({ kwd: extraKeywords }) : baseMainTable;
   const jsSoftIdentDemote = softDemoteCheck("=:,;)]}.?+-*/^%&|!<>([\r\n", {
     ...JS_COMMENTS_SPEC,
     skipTable: hardAndPrefixTable,
@@ -251,7 +271,6 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
           ? [
               lit([",", "..."], "punct"),
               lit(":", "punct", { trans: g.push(tsTypeExpect!) }),
-              rule(p.seq(JS_IDENT_PAT.emit("var"), p.look(jsPropColonPat))),
             ]
           : [lit([",", ".", ":", ";"], "punct")]),
         lit(["=", "&", "|", "?", "+", "-"], "oper"),
@@ -260,7 +279,9 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
         ...(typed ? [lit("`", "str", { trans: g.push(template) })] : []),
         number({ suffix: "n" }),
         ...(containerOpts.paramColons ? [number({ dotLeading: true })] : []),
-        jsIdent.fallback(typed ? "type" : "plain"),
+        containerOpts.paramColons
+          ? jsIdent.beforeTable(jsPropColonPat, "var").fallback("type")
+          : jsIdent.fallback(typed ? "type" : "plain"),
       );
     };
 
@@ -515,14 +536,13 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
     );
 
     const importExportExpect = typed
-      ? g.expectIdent("importExportExpect", {
-          start: JS_START,
-          cont: JS_CONT,
-          table: IMPORT_TYPE_TABLE,
-          requireTableHit: true,
-          trans: g.to(typeName),
-          prefixRules: comments,
-        })
+      ? g.expect(
+          "importExportExpect",
+          ...comments,
+          rule(p.seq(p.lit("type").emit("kwd"), p.notLook(p.char(JS_CONT))), {
+            trans: g.to(typeName),
+          }),
+        )
       : undefined;
 
     const condHead = g.mode("condHead");
@@ -551,8 +571,8 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
       const cur = modeOf(mi.name);
       const exprTarget = modeOf(mi.exprState);
       const valTarget = modeOf(mi.valState);
-      const toExpr = optSet(cur, exprTarget);
-      const toVal = optSet(cur, valTarget);
+      const toExpr = trans.to(exprTarget);
+      const toVal = trans.to(valTarget);
       const isObjKey = mi.name === "objKey";
 
       const rules: SyntaxRule[] = [
@@ -709,7 +729,7 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
           .fallback("var")
           .onWord("switch", g.push(switchHead))
           .onWord("function", g.push(funcExpect, { returnTo: valTarget }));
-        if (mi.name === "objVal") {
+        if (mi.name === "objExpr" || mi.name === "objVal") {
           modeIdent = modeIdent.onWord("static", g.push(blockHead, { returnTo: modeOf("objKey") }));
         }
         if (importExportExpect) {

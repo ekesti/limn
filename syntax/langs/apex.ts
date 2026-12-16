@@ -1,4 +1,4 @@
-import { codeLang, cs, esc, lit, p, sigilIdent, strSpec } from "../dsl/index.ts";
+import { codeLang, cs, esc, p, sigilIdent, strSpec } from "../dsl/index.ts";
 
 export default codeLang({
   name: "apex",
@@ -20,8 +20,5 @@ export default codeLang({
   comments: { line: "//", block: ["/*", "*/"] },
   strings: [strSpec("'").escape(esc.backslash("u4"))],
   numberSuffix: p.char(cs.of("lLdD")),
-  rules: [
-    sigilIdent("@", { emit: "kwd" }),
-    lit(["===", "!==", "=>"], "oper"),
-  ],
+  rules: [sigilIdent("@", { emit: "kwd" })],
 });

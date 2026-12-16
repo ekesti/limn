@@ -113,6 +113,9 @@ const WF_HAS_KIND_TRANS: u8 = 1 << 5;
 const WC_BEFORE_TABLE: u8 = 0;
 const WC_ON_TABLE_HIT: u8 = 1;
 const WC_ON_FALLBACK: u8 = 2;
+const WC_CONSUME: u8 = 1 << 2;
+const WC_NO_SPACE: u8 = 1 << 3;
+const WC_HAS_TRANS: u8 = 1 << 4;
 
 const CP_BEFORE_TABLE: u8 = 1 << WC_BEFORE_TABLE;
 const CP_ON_TABLE_HIT: u8 = 1 << WC_ON_TABLE_HIT;
@@ -253,6 +256,7 @@ struct VMWordCheck {
     skip_table: u8,
     guard_mask: u8,
     pat_off: u16,
+    trans: VMTrans,
 }
 
 struct WordRule {

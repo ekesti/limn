@@ -62,6 +62,7 @@ export interface SyntaxWordCheck {
   readonly skipTable?: WordTable;
   readonly consume?: boolean;
   readonly noSpace?: boolean;
+  readonly trans?: Trans;
 }
 
 /** Lowers an `EscapeSpec` into the corresponding rule inside a string mode (if any). */
@@ -144,10 +145,16 @@ export interface SyntaxLangMeta extends LangMeta {
   readonly internal?: boolean;
 }
 
+export interface SyntaxTableOverride {
+  readonly replace: WordTable;
+  readonly with: WordTable;
+}
+
 /** High-level declarative language specification lowered to VM IR. */
 export interface SyntaxLang extends SyntaxLangMeta {
   readonly baseLang?: string;
   readonly entryMode?: string;
+  readonly tableOverrides?: readonly SyntaxTableOverride[];
   readonly modes: readonly SyntaxModeDef[];
 }
 
@@ -211,11 +218,13 @@ export interface WordCheckInput {
   readonly skipTable?: WordTable;
   readonly consume?: boolean;
   readonly noSpace?: boolean;
+  readonly trans?: Trans;
 }
 
 export interface WordCheckOpts {
   readonly consume?: boolean;
   readonly noSpace?: boolean;
+  readonly trans?: Trans;
 }
 
 export interface RuleLike {
@@ -237,6 +246,7 @@ function normalizeCheck(c: WordCheckInput): SyntaxWordCheck {
     skipTable: c.skipTable,
     consume: c.consume,
     noSpace: c.noSpace,
+    trans: c.trans,
   };
 }
 

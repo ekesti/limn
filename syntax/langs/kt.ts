@@ -1,4 +1,18 @@
-import { BACKTICK_IDENT, codeLang, cs, esc, interp, lit, p, rule, sigilIdent, strSpec } from "../dsl/index.ts";
+import {
+  BACKTICK_IDENT,
+  blockComment,
+  codeLang,
+  cs,
+  esc,
+  ident,
+  interp,
+  lineComment,
+  lit,
+  p,
+  rule,
+  sigilIdent,
+  strSpec,
+} from "../dsl/index.ts";
 
 const ktEsc = esc.backslash("u4");
 
@@ -31,18 +45,25 @@ export default codeLang({
       exprMode: ctx.interpExpr!,
       extraRules: ktInterp2Rules,
     });
-    return [
-      // Extension function declaration (`fun String.slugify(x: Arg): Ret`)
+    // Function & extension-function head (`fun slugify(...)`, `fun String.slugify(x: Arg): Ret`)
+    const ktFunHead = g.expect(
+      "ktFunHead",
+      lineComment("//"),
+      blockComment("/*", "*/", { nested: true }),
       rule(
         p.seq(
-          p.lit("fun").emit("kwd"),
-          p.span(cs.ws, { min: 1 }),
           p.seq(p.char(cs.upper), p.span(cs.identCont)).emit("type"),
           p.lit(".").emit("punct"),
-          p.seq(p.char(cs.identStart), p.span(cs.identCont)).emit("func"),
+          p.choice(BACKTICK_IDENT, p.seq(p.char(cs.identStart), p.span(cs.identCont))).emit("func"),
         ),
-        { prevNot: cs.identCont, trans: g.push(ctx.funcAfterName!) },
+        { trans: g.to(ctx.funcAfterName!) },
       ),
+      rule(BACKTICK_IDENT.emit("func"), { trans: g.to(ctx.funcAfterName!) }),
+      ident({ fallback: "func", trans: g.to(ctx.funcAfterName!) }),
+    );
+    ctx.onWord("fun", g.push(ktFunHead));
+
+    return [
       // Kotlin 2.1 multi-dollar string interpolation ($$"""...""", $$"...", $$$"""...""")
       rule(p.seq(p.span(cs.of("$"), { min: 4 }), '"""', p.until('"""', { consumeClose: true })).emit("str")),
       lit('$$$"""', "str", { trans: g.push(ktRaw3) }),

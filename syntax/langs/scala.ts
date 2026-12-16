@@ -53,23 +53,24 @@ export default codeLang({
       bareDollarIdent: true,
       escLits: ["$$"],
     });
+    const customStrOpen = g
+      .mode("customStrOpen")
+      .onNewline(g.pop())
+      .onDefault(g.popReconsume())
+      .rules(
+        lit('"""', "str", { trans: g.to(customTriple) }),
+        lit('"', "str", { trans: g.to(customDbl) }),
+      );
+    // Custom string interpolators (`sql"... ${user.id}"`, `json"""..."""`), leaving `s`/`f`/`raw` to `strings`
+    ctx.addCheck({
+      when: "beforeTable",
+      match: '"',
+      emit: "str",
+      noSpace: true,
+      trans: g.push(customStrOpen),
+    });
     return [
       rule(p.seq(p.atStart(), "#!", p.span(cs.not("\n"))).emit("cmnt")),
-      // Custom string interpolators (`sql"... ${user.id}"`, `json"""..."""`), leaving `s`/`f`/`raw` to `strings`
-      rule(
-        p.seq(
-          p.notLook(p.seq(p.choice("raw", "s", "f"), '"""')),
-          p.seq(p.char(cs.identStart), p.span(cs.identCont), '"""').emit("str"),
-        ),
-        { prevNot: cs.identCont, trans: g.push(customTriple) },
-      ),
-      rule(
-        p.seq(
-          p.notLook(p.seq(p.choice("raw", "s", "f"), '"')),
-          p.seq(p.char(cs.identStart), p.span(cs.identCont), '"').emit("str"),
-        ),
-        { prevNot: cs.identCont, trans: g.push(customDbl) },
-      ),
       // Single-character literal ('a', '\n') without swallowing Scala 3 quoted blocks '{ ... }
       charLiteral({ escape: scalaEsc }),
       lit("'", "punct"),

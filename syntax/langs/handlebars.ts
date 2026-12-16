@@ -22,10 +22,6 @@ const HBS_BLOCK_WORDS = words({
   kwd: "if unless each with else lookup log inline",
 });
 
-const HBS_RAW_WORDS = words({
-  kwd: "raw",
-});
-
 const hbsEsc = esc.backslash("hex2", "u4");
 
 export default markupLang({
@@ -129,10 +125,13 @@ export default markupLang({
       .onDefault(g.toReconsume(hbsRawBlockArgs))
       .rules(
         lit(["~}}}}", "}}}}"], "punct", { trans: g.to(hbsRawBlock) }),
+        rule(
+          p.seq(p.lit("raw").emit("kwd"), p.notLook(p.char(cs.identCont.union("/-")))),
+          { trans: g.to(hbsRawBlockArgs) },
+        ),
         identRule({
           start: cs.identStart,
           cont: cs.identCont.union("/-"),
-          table: HBS_RAW_WORDS,
           fallback: "func",
           trans: g.to(hbsRawBlockArgs),
         }).toRule(),
@@ -150,9 +149,10 @@ export default markupLang({
           p.span(cs.allWs),
           p.lit("/").emit("oper"),
           p.span(cs.allWs),
-          p
-            .seq(p.char(cs.identStart), p.span(cs.identCont.union("/-")))
-            .classify(HBS_RAW_WORDS, "func"),
+          p.choice(
+            p.seq(p.lit("raw").emit("kwd"), p.notLook(p.char(cs.identCont.union("/-")))),
+            p.seq(p.char(cs.identStart), p.span(cs.identCont.union("/-"))).emit("func"),
+          ),
           p.span(cs.allWs),
           p.choice("~}}}}", "}}}}").emit("punct"),
         ),

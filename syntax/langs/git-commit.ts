@@ -26,10 +26,6 @@ const gitStatusFirst = words({
   err: "both",
 });
 
-const gitBreakingFirst = words({
-  kwd: "BREAKING BREAKING-CHANGE",
-});
-
 const diffHeaderWord = words({
   section: "diff index new deleted old rename copy similarity Binary",
 });
@@ -126,16 +122,12 @@ export default defineLang(
       ...commentRules,
       rule(
         p.seq(
-          p.classifySpan(
-            (key) =>
-              p.seq(
-                key(p.ident(cs.upper, cs.upper.union("-"))),
-                p.opt(p.seq(" ", p.ident(cs.upper, cs.upper))),
-              ),
-            gitBreakingFirst,
-            "plain",
-            { requireHit: true },
-          ),
+          p
+            .seq(
+              p.choice("BREAKING-CHANGE", "BREAKING"),
+              p.opt(p.seq(" ", p.ident(cs.upper, cs.upper))),
+            )
+            .emit("kwd"),
           p.lit(":").emit("punct"),
         ),
         { atLineStart: true },

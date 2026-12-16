@@ -26,9 +26,6 @@ const GO_CONSTS = "true false nil iota";
 
 const templTable = words({ kwd: TEMPL_KEYWORDS, type: GO_TYPES, const: GO_CONSTS });
 const templCtrlWords = words({ kwd: "if for switch" });
-const templCaseWord = words({ kwd: "case" });
-const templDefaultWord = words({ kwd: "default" });
-const templElseWord = words({ kwd: "else" });
 const goEsc = esc.backslash("hex2", "u4", "u8", "oct3");
 
 const TAG_START = cs.alpha.union("_");
@@ -104,7 +101,8 @@ export default defineLang(
     const caseLine: SyntaxRule = rule(
       p.seq(
         p.span(cs.ws),
-        p.ident().classify(templCaseWord, "plain", { requireHit: true }),
+        p.lit("case").emit("kwd"),
+        p.wordEnd(),
         p.look(p.limit(160, p.seq(p.span(cs.not("\n:")), ":"))),
         p.until(":", { body: { embedLookup: "go" } }),
         p.lit(":").emit("punct"),
@@ -115,7 +113,8 @@ export default defineLang(
     const defaultLine: SyntaxRule = rule(
       p.seq(
         p.span(cs.ws),
-        p.ident().classify(templDefaultWord, "plain", { requireHit: true }),
+        p.lit("default").emit("kwd"),
+        p.wordEnd(),
         p.span(cs.ws),
         p.lit(":").emit("punct"),
       ),
@@ -238,7 +237,8 @@ export default defineLang(
       .rules(
         rule(
           p.seq(
-            p.ident().classify(templElseWord, "plain", { requireHit: true }),
+            p.lit("else").emit("kwd"),
+            p.wordEnd(),
             p.span(cs.ws, { min: 1 }),
             p.lit("if").emit("kwd"),
             p.wordEnd(),
@@ -250,7 +250,8 @@ export default defineLang(
         ),
         rule(
           p.seq(
-            p.ident().classify(templElseWord, "plain", { requireHit: true }),
+            p.lit("else").emit("kwd"),
+            p.wordEnd(),
             p.span(cs.allWs),
             p.lit("{").emit("punct"),
           ),

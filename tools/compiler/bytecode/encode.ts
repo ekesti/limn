@@ -1,14 +1,18 @@
 import {
   collectDerivedEntryModes,
+  collectDerivedTableWords,
   collectPatBindings,
   forEachModePat,
+  forEachRulePat,
   type LangGroup,
   type LangSpec,
   type PatNode,
+  resolveDerivedTables,
   type RuleDef,
   TOKEN_KIND_ID,
   type TokenKey,
   type TransSpec,
+  walkPat,
   type WordTableDef,
 } from "../ir.ts";
 import { assertValidLangStructure } from "../lower/validate.ts";
@@ -22,6 +26,7 @@ import {
   VMQuotedEsc,
   VMQuotedFlag,
   VMTransOp,
+  VMWordCheckFlag,
   VMWordFlag,
 } from "../vm-format.ts";
 import {
@@ -44,6 +49,7 @@ export interface CompressedWordTable {
 export interface EncodedLang {
   readonly spec: LangSpec;
   readonly tables: readonly CompressedWordTable[];
+  readonly hasOwnTables?: boolean;
   readonly poolId: string;
   readonly featureGroups: readonly LangGroup[];
   readonly baseLang?: string;
@@ -144,8 +150,125 @@ function compressWordTables(
   });
 }
 
+function isAsciiSingleByte(s: string): boolean {
+  return s.length === 1 && s.charCodeAt(0) < 0x80;
+}
+
 function isAllAsciiSingleByte(lits: readonly string[]): boolean {
-  return lits.length > 0 && lits.every((s) => s.length === 1 && s.charCodeAt(0) < 0x80);
+  return lits.length > 0 && lits.every(isAsciiSingleByte);
+}
+
+function sameFirstByte(a: number, b: number, fold: boolean): boolean {
+  if (a === b) return true;
+  if (!fold) return false;
+  const lo = a | 0x20;
+  return lo === (b | 0x20) && lo >= 97 && lo <= 122;
+}
+
+/**
+ * Splits a mixed `VMOp.Lit` rule into `[multiRule, singleRule]` when priority-safe
+ * (no 1-byte ASCII literal precedes a multi-byte literal sharing the same first byte),
+ * letting the single-byte half encode via `VMLitFlag.InlineBytes` with zero pool strings.
+ */
+function expandRule(r: RuleDef): readonly RuleDef[] {
+  if (r.op !== VMOp.Lit || r.lits.length < 2) return [r];
+  const singles: string[] = [];
+  const multis: string[] = [];
+  const fold = !!r.caseInsensitive;
+  for (const s of r.lits) {
+    if (isAsciiSingleByte(s)) {
+      singles.push(s);
+    } else {
+      const b0 = s.charCodeAt(0);
+      for (const prev of singles) {
+        if (sameFirstByte(prev.charCodeAt(0), b0, fold)) return [r];
+      }
+      multis.push(s);
+    }
+  }
+  if (singles.length === 0 || multis.length === 0) return [r];
+  return [
+    { ...r, lits: multis },
+    { ...r, lits: singles },
+  ];
+}
+
+/**
+ * Selects exclusive 2-byte ASCII non-fold `pat.lit` strings (not required by any
+ * other pool string user) to emit as `2x PatOp.Byte` instead of occupying a string-pool slot.
+ */
+function selectInlinePat2(langs: readonly LangSpec[]): ReadonlySet<string> | undefined {
+  const required = new Set<string>();
+  const pat2Counts = new Map<string, number>();
+
+  for (const lang of langs) {
+    for (const m of lang.modes) {
+      for (const rawRule of m.rules) {
+        for (const r of expandRule(rawRule)) {
+          if (r.op === VMOp.Lit) {
+            if (!isAllAsciiSingleByte(r.lits)) {
+              for (const s of r.lits) required.add(s);
+            }
+          } else if (r.op === VMOp.Word) {
+            for (const wt of r.wordTrans ?? []) required.add(wt.word);
+          } else if (r.op === VMOp.Quoted) {
+            if (r.prefix) required.add(r.prefix);
+          } else if (r.op === VMOp.Comment) {
+            if (r.block) {
+              if (r.open) required.add(r.open);
+              if (r.close) required.add(r.close);
+            } else {
+              for (const s of r.lits ?? []) required.add(s);
+            }
+          }
+          forEachRulePat(r, (root) => {
+            walkPat(root, (n) => {
+              if (n.p === "lit") {
+                if (!n.fold && isAsciiSingleByte(n.s)) return;
+                if (
+                  !n.fold &&
+                  n.s.length === 2 &&
+                  n.s.charCodeAt(0) < 0x80 &&
+                  n.s.charCodeAt(1) < 0x80
+                ) {
+                  pat2Counts.set(n.s, (pat2Counts.get(n.s) ?? 0) + 1);
+                } else {
+                  required.add(n.s);
+                }
+              } else if (n.p === "until") {
+                required.add(n.close);
+              } else if (n.p === "scanDelimClose" && !n.singleLine) {
+                required.add(n.pre);
+              } else if ((n.p === "embed" || n.p === "embedBody") && n.lookup) {
+                required.add(n.lookup);
+              }
+            });
+          });
+        }
+      }
+    }
+  }
+
+  const exclusive: Array<readonly [string, number]> = [];
+  for (const [s, cnt] of pat2Counts) {
+    if (!required.has(s)) exclusive.push([s, cnt]);
+  }
+  const inlined = new Set<string>();
+  const remaining: Array<readonly [string, number]> = [];
+  for (const entry of exclusive) {
+    if (entry[1] <= 2) inlined.add(entry[0]);
+    else remaining.push(entry);
+  }
+  if (required.size + remaining.length > 255) {
+    remaining.sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1));
+    let total = required.size + remaining.length;
+    for (const [s] of remaining) {
+      if (total <= 255) break;
+      inlined.add(s);
+      total--;
+    }
+  }
+  return inlined.size > 0 ? inlined : undefined;
 }
 
 function encodeRule(
@@ -222,8 +345,12 @@ function encodeRule(
       }
       for (const chk of checks) {
         const off = patOff(chk.node);
+        const hasTrans = chk.trans !== undefined && chk.trans.op !== "stay";
         const chkHdr =
-          (chk.when & 3) | (chk.consume ? 4 : 0) | (chk.noSpace ? 8 : 0);
+          (chk.when & 3) |
+          (chk.consume ? VMWordCheckFlag.Consume : 0) |
+          (chk.noSpace ? VMWordCheckFlag.NoSpace : 0) |
+          (hasTrans ? VMWordCheckFlag.HasTrans : 0);
         out.push(
           chkHdr,
           TOKEN_KIND_ID[chk.kind],
@@ -232,6 +359,7 @@ function encodeRule(
           off & 0xff,
           (off >>> 8) & 0xff,
         );
+        if (hasTrans) out.push(...encodeTrans(chk.trans, modeIdx));
       }
       break;
     }
@@ -307,8 +435,9 @@ function encodeLangIntoPool(
   pool: PoolBuilder,
   featureGroups: readonly LangGroup[],
   extraEntryModes?: ReadonlySet<string>,
+  extraTableWords?: ReadonlyMap<number, ReadonlySet<string>>,
 ): EncodedLang {
-  assertValidLangStructure(lang, extraEntryModes);
+  assertValidLangStructure(lang, extraEntryModes, extraTableWords);
 
   const modeIdx = new Map(lang.modes.map((m, i) => [m.name, i]));
   const rulePool: RuleDef[] = [];
@@ -317,15 +446,17 @@ function encodeLangIntoPool(
 
   for (const m of lang.modes) {
     const ids: number[] = [];
-    for (const r of m.rules) {
-      const key = JSON.stringify(r);
-      let id = ruleIdsByKey.get(key);
-      if (id === undefined) {
-        id = rulePool.length;
-        rulePool.push(r);
-        ruleIdsByKey.set(key, id);
+    for (const rawRule of m.rules) {
+      for (const r of expandRule(rawRule)) {
+        const key = JSON.stringify(r);
+        let id = ruleIdsByKey.get(key);
+        if (id === undefined) {
+          id = rulePool.length;
+          rulePool.push(r);
+          ruleIdsByKey.set(key, id);
+        }
+        ids.push(id);
       }
-      ids.push(id);
     }
     modeRuleIds.push(ids);
   }
@@ -459,6 +590,7 @@ export function encodeLang(
 
 export function encodeAllLangs(langs: readonly LangSpec[]): EncodedBundle {
   const derivedEntries = collectDerivedEntryModes(langs);
+  const derivedTableWords = collectDerivedTableWords(langs);
   const featureGroupsMap = computeFeatureGroups(langs);
 
   const poolBuilders = new Map<string, PoolBuilder>();
@@ -479,15 +611,21 @@ export function encodeAllLangs(langs: readonly LangSpec[]): EncodedBundle {
   const byName = new Map<string, EncodedLang>();
   const pools: EncodedPool[] = [];
   for (const [poolId, initialPool] of poolBuilders) {
-    const shards: PoolBuilder[] = [initialPool];
-    for (const lang of langsByPool.get(poolId)!) {
+    const poolLangs = langsByPool.get(poolId)!;
+    const inlinePat2 = selectInlinePat2(poolLangs);
+    const firstShard = inlinePat2
+      ? createPoolBuilder(poolId, initialPool.featureGroups, inlinePat2)
+      : initialPool;
+    const shards: PoolBuilder[] = [firstShard];
+    for (const lang of poolLangs) {
       const fg = featureGroupsMap.get(lang.name)!;
       const extra = derivedEntries.get(lang.name);
+      const extraWords = derivedTableWords.get(lang.name);
       let encoded: EncodedLang | undefined;
       for (const shard of shards) {
         const snap = shard.snapshot();
         try {
-          encoded = encodeLangIntoPool(lang, shard, fg, extra);
+          encoded = encodeLangIntoPool(lang, shard, fg, extra, extraWords);
           break;
         } catch (err) {
           shard.restore(snap);
@@ -498,9 +636,10 @@ export function encodeAllLangs(langs: readonly LangSpec[]): EncodedBundle {
         const nextShard = createPoolBuilder(
           `${poolId}-${shards.length + 1}`,
           initialPool.featureGroups,
+          inlinePat2,
         );
         shards.push(nextShard);
-        encoded = encodeLangIntoPool(lang, nextShard, fg, extra);
+        encoded = encodeLangIntoPool(lang, nextShard, fg, extra, extraWords);
       }
       byName.set(lang.name, encoded);
     }
@@ -527,9 +666,14 @@ export function encodeAllLangs(langs: readonly LangSpec[]): EncodedBundle {
         `${lang.name}: unknown entryMode ${lang.entryMode} in ${lang.baseLang}`,
       );
     }
+    const hasOwnTables = Boolean(lang.tableOverrides?.length);
+    const tables = hasOwnTables
+      ? compressWordTables(resolveDerivedTables(lang, base.spec))
+      : base.tables;
     unordered.push({
       spec: lang,
-      tables: base.tables,
+      tables,
+      hasOwnTables: hasOwnTables || undefined,
       poolId: base.poolId,
       featureGroups: featureGroupsMap.get(lang.name)!,
       baseLang: lang.baseLang,

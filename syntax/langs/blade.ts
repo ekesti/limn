@@ -135,24 +135,18 @@ export default markupLang({
   directives: [":", "wire:", "x-"],
   extend: (g) => {
     const verbatimMode = g.mode("bladeVerbatim");
-    const verbatimWord = words({ kwd: "verbatim" });
-    const endverbatimWord = words({ kwd: "endverbatim" });
-    const phpWord = words({ kwd: "php" });
 
     verbatimMode.defaultKind("plain").rules(
       rule(
-        p.classifySpan((key) => p.seq("@", key(p.ident())), endverbatimWord, "plain", {
-          requireHit: true,
-        }),
+        p.seq(p.lit("@endverbatim").emit("kwd"), p.wordEnd()),
         { prevNot: cs.identCont, trans: g.pop() },
       ),
     );
 
     const phpBlockRule = rule(
       p.seq(
-        p.classifySpan((key) => p.seq("@", key(p.ident())), phpWord, "plain", {
-          requireHit: true,
-        }),
+        p.lit("@php").emit("kwd"),
+        p.wordEnd(),
         p.notLook(p.seq(p.span(cs.ws), "(")),
         p.until("@endphp", { body: { embedLookup: "php" } }),
         p.opt(p.lit("@endphp").emit("kwd")),
@@ -161,9 +155,7 @@ export default markupLang({
     );
 
     const verbatimOpenRule = rule(
-      p.classifySpan((key) => p.seq("@", key(p.ident())), verbatimWord, "plain", {
-        requireHit: true,
-      }),
+      p.seq(p.lit("@verbatim").emit("kwd"), p.wordEnd()),
       { prevNot: cs.identCont, trans: g.push(verbatimMode) },
     );
 

@@ -161,6 +161,11 @@ export default codeLang({
         rule(identName().emit("type")),
       );
 
+    ctx.onWord("fn", g.push(mbtFnExpect));
+    ctx.onWord("impl", g.push(mbtImplExpect));
+    // Single-letter or ALL-CAPS type-qualified paths (`T::foo`, `URL::parse`); `camelType` covers UpperCamelCase.
+    ctx.addCheck({ when: "onFallback", match: "::", emit: "type", noSpace: true });
+
     return [
       mbtNumber,
       // Multi-line string lines (`#|` raw, `$|` interpolated)
@@ -223,16 +228,6 @@ export default codeLang({
         p.seq(p.lit("derive").emit("kwd"), p.look(p.seq(p.span(cs.ws), "("))),
         { prevNot: cs.identCont, trans: g.push(ctx.typeExpect!) },
       ),
-      // Function and method declarations (`fn eval`, `fn[T] Array::push`, `fn Point::length`)
-      rule(p.seq(p.lit("fn").emit("kwd"), p.notLook(p.char(cs.identCont))), {
-        prevNot: cs.identCont,
-        trans: g.push(mbtFnExpect),
-      }),
-      // Trait implementations (`impl Shape for Point`, `impl[T : Show] Show for Array[T]`)
-      rule(p.seq(p.lit("impl").emit("kwd"), p.notLook(p.char(cs.identCont))), {
-        prevNot: cs.identCont,
-        trans: g.push(mbtImplExpect),
-      }),
       // `impl Trait for Type with method(self) { ... }`
       rule(
         p.seq(
@@ -254,10 +249,6 @@ export default codeLang({
         ),
         { prevNot: cs.identCont },
       ),
-      // Type-qualified paths (`Point::{ ... }`, `ParseError::InvalidChar(c)`, `Array::push`)
-      rule(p.seq(upperIdent().emit("type"), p.lit("::").emit("punct")), {
-        prevNot: cs.identCont,
-      }),
       // Char and byte literals (`'a'`, `'\\u{30}'`, `b'a'`, `b'\\xff'`, `b'\\o101'`)
       charLiteral({ escape: mbtEsc }),
       rule(

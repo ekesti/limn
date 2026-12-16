@@ -14,12 +14,6 @@ import {
 
 const valaEsc = esc.backslash("hex2", "u4", "oct3");
 const valaIdentPat = p.seq(p.char(cs.identStart), p.span(cs.identCont));
-const valaDecl = cStyleDeclTypes({
-  nullable: true,
-  arrays: true,
-  nonDeclNext: ["as", "is", "in", "owned", "unowned", "weak"],
-  genericNonDeclNext: ["as", "is", "in"],
-});
 
 export default codeLang({
   name: "vala",
@@ -47,6 +41,15 @@ export default codeLang({
     ctx.inheritRoot(valaAttr.outer, { beforePunct: valaAttr.outerPrefix });
     ctx.inheritRoot(valaAttr.nested, { beforePunct: valaAttr.nestedPrefix });
 
+    ctx.onWord(["class", "struct", "interface"], g.push(valaTypeDecl));
+    cStyleDeclTypes(g, ctx, {
+      nullable: true,
+      arrays: true,
+      nonDeclNext: ["as", "is", "in", "owned", "unowned", "weak"],
+      genericNonDeclNext: ["as", "is", "in"],
+      mode: "onFallback",
+    });
+
     return [
       // Preprocessor directives (`#if`, `#elif`, `#else`, `#endif`)
       rule(
@@ -64,16 +67,7 @@ export default codeLang({
         ),
         { atLineStart: true, trans: g.push(valaAttr.outer) },
       ),
-      rule(
-        p.seq(
-          p.choice("class", "struct", "interface").emit("kwd"),
-          p.notLook(p.char(cs.identCont)),
-        ),
-        { prevNot: cs.identCont, trans: g.push(valaTypeDecl) },
-      ),
-      valaDecl.genericRule(g, ctx),
       charLiteral({ escape: valaEsc }),
-      lit(["=>", "??"], "oper"),
     ];
   },
   words: {
@@ -91,7 +85,6 @@ export default codeLang({
     varAfter: "var",
     rawIdent: p.seq("@", p.char(cs.identStart), p.span(cs.identCont)),
     genericCall: "<>",
-    checks: [valaDecl.check],
   },
   comments: { line: "//", block: ["/*", "*/"] },
   strings: [

@@ -9,7 +9,7 @@ export default codeLang({
   name: "luau",
   group: "scripting",
   extensions: ["luau"],
-  rules: (g) => {
+  rules: (g, ctx) => {
     const luauFnHead = g.mode("luauFnHead");
     const luauIdentPat = p.seq(p.char(cs.identStart), p.span(cs.identCont));
     luauFnHead
@@ -22,11 +22,8 @@ export default codeLang({
         rule(p.seq(luauIdentPat.emit("var"), p.look(p.seq(p.span(cs.ws), p.choice(".", ":"))))),
         rule(luauIdentPat.emit("func"), { trans: g.pop() }),
       );
+    ctx.onWord("function", g.push(luauFnHead));
     return [
-      rule(p.seq(p.lit("function").emit("kwd"), p.notLook(p.char(cs.identCont))), {
-        prevNot: cs.identCont,
-        trans: g.push(luauFnHead),
-      }),
       hexFloat(),
       lit("#", "oper"),
       rule(

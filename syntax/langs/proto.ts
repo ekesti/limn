@@ -8,7 +8,7 @@ export default codeLang({
   group: "data",
   extensions: ["proto"],
   afterDot: false,
-  rules: (g) => {
+  rules: (g, ctx) => {
     const rpcTypeParen = g
       .mode("rpcTypeParen")
       .skipSpaces()
@@ -19,29 +19,19 @@ export default codeLang({
         lit(".", "punct"),
         identRule({ table: protoRpcTable, fallback: "type" }).toRule(),
       );
-    const rpcAfterRet = g.expect("rpcAfterRet", lit("(", "punct", { trans: g.to(rpcTypeParen) }));
-    const rpcAfterReq = g.expect(
-      "rpcAfterReq",
-      rule(p.seq(p.lit("returns").emit("kwd"), p.notLook(p.char(cs.identCont))), {
-        trans: g.to(rpcAfterRet),
-      }),
-    );
-    const rpcAfterName = g.expect(
-      "rpcAfterName",
-      lit("(", "punct", { trans: g.push(rpcTypeParen, { returnTo: rpcAfterReq }) }),
+    const rpcParenExpect = g.expect(
+      "rpcParenExpect",
+      lit("(", "punct", { trans: g.to(rpcTypeParen) }),
     );
     const rpcHead = g.expect(
       "rpcHead",
       rule(p.seq(p.char(cs.identStart), p.span(cs.identCont)).emit("func"), {
-        trans: g.to(rpcAfterName),
+        trans: g.to(rpcParenExpect),
       }),
     );
-    return [
-      rule(p.seq(p.lit("rpc").emit("kwd"), p.notLook(p.char(cs.identCont))), {
-        prevNot: cs.identCont,
-        trans: g.push(rpcHead),
-      }),
-    ];
+    ctx.onWord("rpc", g.push(rpcHead));
+    ctx.onWord("returns", g.push(rpcParenExpect));
+    return [];
   },
   words: {
     keywords:

@@ -632,6 +632,7 @@ function lowerRule(ctx: LowerCtx, modeName: string, rule: SyntaxRule): RuleDef {
           node,
           consume: c.consume,
           noSpace: c.noSpace,
+          trans: lowerTrans(ctx, c.trans),
         };
       });
       const loweredKindTrans = rule.kindTrans
@@ -757,6 +758,10 @@ export function lowerLang(lang: SyntaxLang): LangSpec {
     internal: lang.internal,
     baseLang: lang.baseLang,
     entryMode: lang.entryMode,
+    tableOverrides: lang.tableOverrides?.map((ov) => ({
+      replace: { foldCase: ov.replace.foldCase, groups: ov.replace.groups },
+      with: { foldCase: ov.with.foldCase, groups: ov.with.groups },
+    })),
     tables: ctx.tables,
     modes,
   };

@@ -39,6 +39,7 @@ export interface WordCheckDef {
   readonly node: PatNode;
   readonly consume?: boolean;
   readonly noSpace?: boolean;
+  readonly trans?: TransSpec;
 }
 
 export interface WordTableDef {
@@ -121,11 +122,17 @@ export interface ModeDef {
   readonly rules: readonly RuleDef[];
 }
 
+export interface TableOverrideDef {
+  readonly replace: WordTableDef;
+  readonly with: WordTableDef;
+}
+
 export interface LangSpec extends LangMeta {
   readonly aliases?: readonly string[];
   readonly internal?: boolean;
   readonly baseLang?: string;
   readonly entryMode?: string;
+  readonly tableOverrides?: readonly TableOverrideDef[];
   readonly tables: readonly WordTableDef[];
   readonly modes: readonly ModeDef[];
 }
@@ -320,6 +327,9 @@ export function forEachModeTrans(
       for (const wt of rule.wordTrans ?? []) {
         if (wt.trans) visit(wt.trans);
       }
+      for (const chk of rule.checks ?? []) {
+        if (chk.trans) visit(chk.trans);
+      }
     }
   }
 }
@@ -347,6 +357,76 @@ export function collectDerivedEntryModes(
         out.set(lang.baseLang, set);
       }
       set.add(lang.entryMode);
+    }
+  }
+  return out;
+}
+
+export function wordTableKey(tbl: WordTableDef): string {
+  return JSON.stringify([!!tbl.foldCase, tbl.groups]);
+}
+
+/** Applies `tableOverrides` onto `base.tables`, returning the resolved tables for a derived lang. */
+export function resolveDerivedTables(
+  lang: LangSpec,
+  base: LangSpec,
+): WordTableDef[] {
+  const out = [...base.tables];
+  if (!lang.tableOverrides?.length) return out;
+  const idxByKey = new Map<string, number>();
+  for (let i = 0; i < base.tables.length; i++) {
+    idxByKey.set(wordTableKey(base.tables[i]!), i);
+  }
+  for (const ov of lang.tableOverrides) {
+    const idx = idxByKey.get(wordTableKey(ov.replace));
+    if (idx === undefined) {
+      throw new Error(
+        `${lang.name}: tableOverride does not match any table in baseLang ${base.name}`,
+      );
+    }
+    if (!!ov.with.foldCase !== !!base.tables[idx]!.foldCase) {
+      throw new Error(
+        `${lang.name}: tableOverride foldCase mismatch for baseLang ${base.name} table #${idx}`,
+      );
+    }
+    out[idx] = ov.with;
+  }
+  return out;
+}
+
+/** Collects extra table words introduced by `baseLang` derived grammars with `tableOverrides`. */
+export function collectDerivedTableWords(
+  langs: readonly LangSpec[],
+): Map<string, Map<number, Set<string>>> {
+  const byName = new Map(langs.map((l) => [l.name, l]));
+  const out = new Map<string, Map<number, Set<string>>>();
+  for (const lang of langs) {
+    if (!lang.baseLang || !lang.tableOverrides?.length) continue;
+    const base = byName.get(lang.baseLang);
+    if (!base) continue;
+    const idxByKey = new Map<string, number>();
+    for (let i = 0; i < base.tables.length; i++) {
+      idxByKey.set(wordTableKey(base.tables[i]!), i);
+    }
+    let perTable = out.get(base.name);
+    if (!perTable) {
+      perTable = new Map();
+      out.set(base.name, perTable);
+    }
+    for (const ov of lang.tableOverrides) {
+      const idx = idxByKey.get(wordTableKey(ov.replace));
+      if (idx === undefined) continue;
+      let words = perTable.get(idx);
+      if (!words) {
+        words = new Set();
+        perTable.set(idx, words);
+      }
+      const fold = !!ov.with.foldCase;
+      for (const [, ws] of ov.with.groups) {
+        for (const w of ws.split(/\s+/)) {
+          if (w) words.add(fold ? w.toLowerCase() : w);
+        }
+      }
     }
   }
   return out;

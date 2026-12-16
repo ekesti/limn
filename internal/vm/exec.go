@@ -44,7 +44,7 @@ func canHitWordCheck(src string, end int, wsEnd *int, r *wordRule) bool {
 	return false
 }
 
-func matchWordChecks(src, w string, end, wsEnd int, checks []vmWordCheck, when uint8, cm *compiledVM, ps **patScratch) (limn.TokenKind, int, bool) {
+func matchWordChecks(src, w string, end, wsEnd int, checks []vmWordCheck, when uint8, cm *compiledVM, ps **patScratch) (limn.TokenKind, int, vmTrans, bool) {
 	for i := range checks {
 		chk := &checks[i]
 		if chk.when != when {
@@ -68,12 +68,12 @@ func matchWordChecks(src, w string, end, wsEnd int, checks []vmWordCheck, when u
 		}
 		if patEnd, ok := runPat(src, p, len(src), chk.patOff, cm, nil, nil, *ps, 0); ok {
 			if chk.consume {
-				return chk.kind, patEnd, true
+				return chk.kind, patEnd, chk.trans, true
 			}
-			return chk.kind, end, true
+			return chk.kind, end, chk.trans, true
 		}
 	}
-	return limn.Plain, end, false
+	return limn.Plain, end, vmTrans{}, false
 }
 
 func resolveWordTrans(w string, k limn.TokenKind, r *wordRule) vmTrans {
@@ -95,9 +95,12 @@ func execWordEnd(src string, pos, end, wsEnd int, hasChecks bool, r *wordRule, c
 	if hasChecks {
 		checks = cm.wordChecks[r.checkStart : int(r.checkStart)+int(r.checkLen)]
 		if r.checkPhases&(1<<wcBeforeTable) != 0 {
-			if ck, newEnd, ok := matchWordChecks(src, w, end, wsEnd, checks, wcBeforeTable, cm, ps); ok {
+			if ck, newEnd, chkTr, ok := matchWordChecks(src, w, end, wsEnd, checks, wcBeforeTable, cm, ps); ok {
 				if ck != limn.Plain {
 					e.EmitVM(pos, newEnd, ck)
+				}
+				if chkTr.op != trStay {
+					return newEnd, chkTr, true
 				}
 				return newEnd, r.trans, true
 			}
@@ -107,9 +110,12 @@ func execWordEnd(src string, pos, end, wsEnd int, hasChecks bool, r *wordRule, c
 	if r.tableIdx != noTable {
 		if k := cm.tables[r.tableIdx].lookup(w); k != limn.Plain {
 			if hasChecks && r.checkPhases&(1<<wcOnTableHit) != 0 {
-				if ck, newEnd, ok := matchWordChecks(src, w, end, wsEnd, checks, wcOnTableHit, cm, ps); ok {
+				if ck, newEnd, chkTr, ok := matchWordChecks(src, w, end, wsEnd, checks, wcOnTableHit, cm, ps); ok {
 					if ck != limn.Plain {
 						e.EmitVM(pos, newEnd, ck)
+						if chkTr.op != trStay {
+							return newEnd, chkTr, true
+						}
 						return newEnd, r.trans, true
 					}
 					demoted = true
@@ -124,13 +130,16 @@ func execWordEnd(src string, pos, end, wsEnd int, hasChecks bool, r *wordRule, c
 	if r.flags&wfRequireTableHit != 0 {
 		return 0, vmTrans{}, false
 	}
-	kind := limn.Plain
+	kind, tr := limn.Plain, r.trans
 	if r.flags&wfCamelType != 0 && isCamelType(w) {
 		kind = limn.Type
 	}
 	if kind == limn.Plain && hasChecks && r.checkPhases&(1<<wcOnFallback) != 0 {
-		if ck, newEnd, ok := matchWordChecks(src, w, end, wsEnd, checks, wcOnFallback, cm, ps); ok {
+		if ck, newEnd, chkTr, ok := matchWordChecks(src, w, end, wsEnd, checks, wcOnFallback, cm, ps); ok {
 			end, kind = newEnd, ck
+			if chkTr.op != trStay {
+				tr = chkTr
+			}
 		}
 	}
 	if kind == limn.Plain && r.flags&wfCallParen != 0 {
@@ -147,7 +156,7 @@ func execWordEnd(src string, pos, end, wsEnd int, hasChecks bool, r *wordRule, c
 	if kind != limn.Plain {
 		e.EmitVM(pos, end, kind)
 	}
-	return end, r.trans, true
+	return end, tr, true
 }
 
 func execRule(src string, pos int, lineStart bool, rIdx, outerMode uint8, outerStack []byte, cm *compiledVM, e *limn.Emitter, ps **patScratch) (int, vmTrans, bool) {

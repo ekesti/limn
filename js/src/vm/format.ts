@@ -75,6 +75,9 @@ export const WF_HAS_KIND_TRANS = 1 << 5;
 export const WC_BEFORE_TABLE = 0;
 export const WC_ON_TABLE_HIT = 1;
 export const WC_ON_FALLBACK = 2;
+export const WC_CONSUME = 1 << 2;
+export const WC_NO_SPACE = 1 << 3;
+export const WC_HAS_TRANS = 1 << 4;
 
 export const NF_DOT_LEADING = 1 << 0;
 export const NF_HAS_SUFFIX = 1 << 1;
@@ -161,6 +164,7 @@ export interface VMWordCheck {
   readonly skipTable: number;
   readonly guard: Uint8Array;
   readonly patOff: number;
+  readonly trans: VMTrans;
 }
 
 export interface LitRule {

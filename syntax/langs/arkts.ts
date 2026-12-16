@@ -6,6 +6,6 @@ export default jsLang({
   extensions: ["ets"],
   typed: true,
   jsx: false,
+  baseLang: "ts",
   extraKeywords: "struct",
-  extraClassIntro: ["struct"],
 });

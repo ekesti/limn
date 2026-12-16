@@ -45,6 +45,12 @@ export enum VMWordCheckWhen {
   OnFallback = 2,
 }
 
+export enum VMWordCheckFlag {
+  Consume = 1 << 2,
+  NoSpace = 1 << 3,
+  HasTrans = 1 << 4,
+}
+
 export enum VMNumFlag {
   DotLeading = 1 << 0,
   HasSuffix = 1 << 1,

@@ -16,12 +16,6 @@ const hurlMethods = words({
   kwd: "GET POST PUT PATCH DELETE HEAD OPTIONS CONNECT TRACE",
 });
 
-const hurlHttpProto = words({
-  kwd: "HTTP",
-});
-
-const hurlAssertsSec = words({ section: "Asserts" });
-const hurlCapturesSec = words({ section: "Captures" });
 const hurlKvSec = words({
   section:
     "Query QueryStringParams Form FormParams Multipart MultipartFormData Cookies Options BasicAuth",
@@ -101,24 +95,29 @@ export default defineLang(
         { atLineStart: true, trans: g.to(target) },
       );
 
+    const litSectionHeader = (name: string, target: typeof kvSection) =>
+      rule(
+        p.seq(
+          p.lit("[").emit("punct"),
+          p.lit(name).emit("section"),
+          p.lit("]").emit("punct"),
+          p.span(cs.ws),
+          p.look(p.choice(p.atEol(), "#")),
+        ),
+        { atLineStart: true, trans: g.to(target) },
+      );
+
     const sectionSwitchRules = [
       rule(hurlFence, { atLineStart: true, trans: g.to(root) }),
-      sectionHeader(hurlAssertsSec, asserts),
-      sectionHeader(hurlCapturesSec, captures),
+      litSectionHeader("Asserts", asserts),
+      litSectionHeader("Captures", captures),
       sectionHeader(hurlKvSec, kvSection),
       // HTTP response line: `HTTP 200`, `HTTP/1.1 200`, `HTTP/2 *`
       rule(
         p.seq(
-          p.classifySpan(
-            (key) =>
-              p.seq(
-                key(p.ident(cs.upper, cs.upper)),
-                p.opt(p.seq("/", p.span(cs.digit.union("."), { min: 1 }))),
-              ),
-            hurlHttpProto,
-            "plain",
-            { requireHit: true },
-          ),
+          p
+            .seq("HTTP", p.opt(p.seq("/", p.span(cs.digit.union("."), { min: 1 }))))
+            .emit("kwd"),
           p.span(cs.ws, { min: 1 }),
           p.choice(
             p.span(cs.digit, { min: 1 }).emit("num"),

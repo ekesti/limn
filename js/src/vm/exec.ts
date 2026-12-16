@@ -5,7 +5,7 @@ import * as F from "./format.js";
 import { execPatMatchEnd, runPat } from "./pat.js";
 import { execQuoted } from "./quoted.js";
 
-export const wordCheckRes = { end: 0 };
+export const wordCheckRes: { end: number; tr: F.VMTrans } = { end: 0, tr: F.STAY_TRANS };
 
 /** Cold helper: evaluates word lookahead checks matching `when`, returning matched TokenKind or -1. */
 export function matchWordChecks(
@@ -29,6 +29,7 @@ export function matchWordChecks(
     const patEnd = execPatMatchEnd(src, p, cm, chk.patOff);
     if (patEnd >= 0) {
       wordCheckRes.end = chk.consume ? patEnd : end;
+      wordCheckRes.tr = chk.trans;
       return chk.kind;
     }
   }
@@ -71,6 +72,7 @@ export function execWord(
     const ck = matchWordChecks(src, pos, end, wsEnd, r.checks, F.WC_BEFORE_TABLE, cm);
     if (ck >= 0) {
       end = wordCheckRes.end;
+      if (wordCheckRes.tr.op !== F.TR_STAY) tr = wordCheckRes.tr;
       if (ck !== TokenKind.Plain) e.emitVM(pos, end, ck as TokenKind);
       F.execRes.end = end;
       F.execRes.tr = tr;
@@ -87,6 +89,7 @@ export function execWord(
         if (ck >= 0) {
           end = wordCheckRes.end;
           if (ck !== TokenKind.Plain) {
+            if (wordCheckRes.tr.op !== F.TR_STAY) tr = wordCheckRes.tr;
             e.emitVM(pos, end, ck as TokenKind);
             F.execRes.end = end;
             F.execRes.tr = tr;
@@ -125,6 +128,7 @@ export function execWord(
     if (ck >= 0) {
       end = wordCheckRes.end;
       kind = ck as TokenKind;
+      if (wordCheckRes.tr.op !== F.TR_STAY) tr = wordCheckRes.tr;
     }
   }
   if (kind === TokenKind.Plain && (r.flags & F.WF_CALL_PAREN) !== 0) {

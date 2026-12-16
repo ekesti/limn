@@ -1,9 +1,11 @@
 import {
+  blockComment,
   charLiteral,
   codeLang,
   cs,
   esc,
   ident,
+  lineComment,
   lit,
   number,
   p,
@@ -48,6 +50,15 @@ export default codeLang({
         lit(["=", "!", "|", "&"], "oper"),
       );
 
+    const odinProcHead = g.expect(
+      "odinProcHead",
+      lineComment("//"),
+      blockComment("/*", "*/", { nested: true }),
+      string('"', { escape: odinEsc }),
+      lit("(", "punct", { trans: g.to(ctx.fnParams!) }),
+    );
+    ctx.onWord("proc", g.push(odinProcHead));
+
     return [
       // Directives (`#partial`, `#packed`, `#align`, `#force_inline`, `#soa`, `#caller_location`)
       sigilIdent("#", { emit: "kwd" }),
@@ -59,40 +70,6 @@ export default codeLang({
       // Polymorphic parameters (`$T`, `$$N`)
       rule(p.seq("$$", p.char(cs.identStart), p.span(cs.identCont)).emit("var")),
       sigilIdent("$", { emit: "var" }),
-      // Procedure declarations (`name :: proc(...) -> Ret`, `name :: proc "c" (...)`)
-      rule(
-        p.seq(
-          p.seq(p.char(cs.identStart), p.span(cs.identCont)).emit("func"),
-          p.span(cs.ws),
-          p.lit("::").emit("oper"),
-          p.span(cs.ws),
-          p.lit("proc").emit("kwd"),
-          p.opt(
-            p.seq(
-              p.span(cs.ws, { min: 1 }),
-              p.seq('"', p.span(cs.not('"\n')), '"').emit("str"),
-            ),
-          ),
-          p.span(cs.ws),
-          p.lit("(").emit("punct"),
-        ),
-        { prevNot: cs.identCont, trans: g.push(ctx.fnParams!) },
-      ),
-      // Anonymous procedures (`proc(x: Item) -> Ret`)
-      rule(
-        p.seq(
-          p.lit("proc").emit("kwd"),
-          p.opt(
-            p.seq(
-              p.span(cs.ws, { min: 1 }),
-              p.seq('"', p.span(cs.not('"\n')), '"').emit("str"),
-            ),
-          ),
-          p.span(cs.ws),
-          p.lit("(").emit("punct"),
-        ),
-        { prevNot: cs.identCont, trans: g.push(ctx.fnParams!) },
-      ),
       charLiteral({ escape: odinEsc }),
       // Exact hexadecimal floats (`0h3f80_0000`) and decimal/dozenal prefixed ints (`0d42`, `0z1a`)
       rule(
@@ -119,6 +96,18 @@ export default codeLang({
     typePrefixRules: [lit(["^"], "oper"), sigilIdent("$", { emit: "var" })],
     paramTypes: "colon",
     checks: [
+      {
+        when: "onFallback",
+        match: p.seq(
+          "::",
+          p.span(cs.ws),
+          "proc",
+          p.opt(p.seq(p.span(cs.ws, { min: 1 }), '"', p.span(cs.not('"\n')), '"')),
+          p.span(cs.ws),
+          "(",
+        ),
+        emit: "func",
+      },
       {
         when: "onFallback",
         match: p.seq(

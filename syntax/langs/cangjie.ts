@@ -1,11 +1,13 @@
 import {
   BACKTICK_IDENT,
+  blockComment,
   type CharSet,
   charLiteral,
   codeLang,
   cs,
   esc,
   interp,
+  lineComment,
   lit,
   p,
   rule,
@@ -87,12 +89,41 @@ export default codeLang({
   dotLeadingNumber: false,
   rules: (g, ctx) => {
     const identPat = () => p.seq(p.char(cs.identStart), p.span(cs.identCont));
+    const cjComments = [lineComment("//"), blockComment("/*", "*/", { nested: true })] as const;
     const propColon = g.expect(
       "propColon",
+      ...cjComments,
       rule(p.seq(p.lit(":").emit("punct"), p.notLook(p.char(cs.of(":=")))), {
         trans: g.to(ctx.typeExpect!),
       }),
     );
+    const propHead = g.expectIdent("propHead", {
+      prefixRules: cjComments,
+      fallback: "prop",
+      trans: g.to(propColon),
+    });
+    const caseHead = g.expect(
+      "caseHead",
+      ...cjComments,
+      // Typed match patterns (`case e: Exception =>`)
+      rule(
+        p.seq(
+          identPat().emit("var"),
+          p.span(cs.ws),
+          p.lit(":").emit("punct"),
+          p.notLook(p.char(cs.of(":="))),
+        ),
+        { trans: g.to(ctx.typeExpect!) },
+      ),
+      // Pattern constructors (`case Point(x, y) =>`, `case Color.Red =>`)
+      rule(
+        p.seq(identPat().emit("type"), p.look(p.choice(p.seq(p.span(cs.ws), "("), "."))),
+        { trans: g.pop() },
+      ),
+    );
+    ctx.onWord(["init", "catch"], g.push(ctx.funcAfterName!));
+    ctx.onWord("prop", g.push(propHead));
+    ctx.onWord("case", g.push(caseHead));
 
     return [
       cjNumber,
@@ -133,25 +164,6 @@ export default codeLang({
       // Quote interpolation (`$(expr)`) and dollar identifiers (`$name`, `$2`)
       lit("$(", "kwd"),
       sigil("$", { start: cs.identCont, cont: cs.identCont, emit: "var" }),
-      // Constructor and catch parameter lists (`init(name: String)`, `catch (e: Exception)`)
-      rule(
-        p.seq(
-          p.choice("init", "catch").emit("kwd"),
-          p.notLook(p.char(cs.identCont)),
-          p.look(p.seq(p.span(cs.ws), "(")),
-        ),
-        { prevNot: cs.identCont, trans: g.push(ctx.funcAfterName!) },
-      ),
-      // Property declarations (`prop area: Float64 { get() {...} set(v) {...} }`)
-      rule(
-        p.seq(
-          p.lit("prop").emit("kwd"),
-          p.notLook(p.char(cs.identCont)),
-          p.span(cs.ws, { min: 1 }),
-          identPat().emit("prop"),
-        ),
-        { prevNot: cs.identCont, trans: g.push(propColon) },
-      ),
       // Property accessors (`get() { ... }`, `set(v) { ... }`) without turning calls like `open(f)` into keywords
       rule(
         p.seq(
@@ -161,58 +173,7 @@ export default codeLang({
         ),
         { prevNot: cs.identCont },
       ),
-      // Typed match patterns (`case e: Exception =>`)
-      rule(
-        p.seq(
-          p.lit("case").emit("kwd"),
-          p.notLook(p.char(cs.identCont)),
-          p.span(cs.ws, { min: 1 }),
-          identPat().emit("var"),
-          p.span(cs.ws),
-          p.lit(":").emit("punct"),
-          p.notLook(p.char(cs.of(":="))),
-        ),
-        { prevNot: cs.identCont, trans: g.push(ctx.typeExpect!) },
-      ),
-      // Pattern constructors (`case Point(x, y) =>`, `case Color.Red =>`)
-      rule(
-        p.seq(
-          p.lit("case").emit("kwd"),
-          p.notLook(p.char(cs.identCont)),
-          p.span(cs.ws, { min: 1 }),
-          identPat().emit("type"),
-          p.look(p.choice(p.seq(p.span(cs.ws), "("), ".")),
-        ),
-        { prevNot: cs.identCont },
-      ),
-      lit(
-        [
-          "**=",
-          "&&=",
-          "||=",
-          "<<=",
-          ">>=",
-          "|=",
-          "&=",
-          "^=",
-          "+=",
-          "-=",
-          "*=",
-          "/=",
-          "%=",
-          "**",
-          "|>",
-          "~>",
-          "++",
-          "--",
-          "??",
-          "<:",
-          "<-",
-          "=>",
-          "..=",
-        ],
-        "oper",
-      ),
+      lit(["<:", "..="], "oper"),
       rule(p.seq(p.lit("..").emit("oper"), p.notLook("."))),
     ];
   },

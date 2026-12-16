@@ -4,7 +4,7 @@ export default codeLang({
   name: "lua",
   group: "scripting",
   extensions: ["lua"],
-  rules: (g) => {
+  rules: (g, ctx) => {
     const luaFnHead = g.mode("luaFnHead");
     const luaIdentPat = p.seq(p.char(cs.identStart), p.span(cs.identCont));
     luaFnHead
@@ -17,11 +17,8 @@ export default codeLang({
         rule(p.seq(luaIdentPat.emit("var"), p.look(p.seq(p.span(cs.ws), p.choice(".", ":"))))),
         rule(luaIdentPat.emit("func"), { trans: g.pop() }),
       );
+    ctx.onWord("function", g.push(luaFnHead));
     return [
-      rule(p.seq(p.lit("function").emit("kwd"), p.notLook(p.char(cs.identCont))), {
-        prevNot: cs.identCont,
-        trans: g.push(luaFnHead),
-      }),
       hexFloat(),
       lit("#", "oper"),
       rule(

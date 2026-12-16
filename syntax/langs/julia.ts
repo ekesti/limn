@@ -24,21 +24,6 @@ export default codeLang({
         .emit("num"),
       { prevNot: cs.identCont },
     ),
-    // Mutating function/ident names ending with `!` (not `!=`), e.g. `push!(xs, 1)`
-    rule(
-      p.seq(
-        p.seq(p.char(cs.identStart), p.span(cs.identCont), "!").emit("func"),
-        p.look(p.seq(p.span(cs.ws), "(")),
-      ),
-      { prevNot: cs.identCont },
-    ),
-    rule(
-      p.seq(
-        p.seq(p.char(cs.identStart), p.span(cs.identCont), "!").emit("var"),
-        p.notLook("="),
-      ),
-      { prevNot: cs.identCont },
-    ),
     // Character literal ('a', '\n') without swallowing matrix transpose A'
     charLiteral({ prevNot: cs.identCont.union(")]}"), escape: esc.backslash("hex2", "u4", "u8", "oct3") }),
     lit(["<:", ">:"], "oper"),
@@ -54,6 +39,23 @@ export default codeLang({
     constants: "true false nothing missing NaN Inf im pi",
     typeAfter: "struct module abstract primitive type",
     camelType: true,
+    // Mutating function/ident names ending with `!` (not `!=`), e.g. `push!(xs, 1)`
+    checks: [
+      {
+        when: "beforeTable",
+        match: p.seq("!", p.look(p.seq(p.span(cs.ws), "("))),
+        emit: "func",
+        consume: true,
+        noSpace: true,
+      },
+      {
+        when: "beforeTable",
+        match: p.seq("!", p.notLook("=")),
+        emit: "var",
+        consume: true,
+        noSpace: true,
+      },
+    ],
   },
   comments: { line: "#", block: ["#=", "=#"], nested: true },
   strings: [

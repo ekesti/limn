@@ -20,16 +20,8 @@ const PUG_JS_EXPR_KWDS = words({
   kwd: "if unless case when while each for",
 });
 
-const PUG_PLAIN_KWDS = words({
-  kwd: "else default",
-});
-
 const PUG_BLOCK_KWDS = words({
   kwd: "block append prepend",
-});
-
-const PUG_PATH_KWDS = words({
-  kwd: "extends include",
 });
 
 const jsSkip = skip()
@@ -38,12 +30,6 @@ const jsSkip = skip()
   .quote("`", { multiline: true })
   .lineComment("//")
   .blockComment("/*", "*/");
-
-const PUG_DOCTYPE_WORD = words({ kwd: "doctype" });
-const PUG_ELSE_WORD = words({ kwd: "else" });
-const PUG_BLOCK_WORD = words({ kwd: "block" });
-const PUG_MIXIN_WORD = words({ kwd: "mixin" });
-const PUG_ATTRS_WORD = words({ kwd: "attributes" });
 
 const pugInterpRules: readonly SyntaxRule[] = [
   rule(p.seq("\\", p.char(cs.of("#!")), "{").emit("esc")),
@@ -191,9 +177,8 @@ export default defineLang(
         // `&attributes(obj)`
         rule(
           p.seq(
-            p.classifySpan((key) => p.seq("&", key(p.ident())), PUG_ATTRS_WORD, "plain", {
-              requireHit: true,
-            }),
+            p.lit("&attributes").emit("kwd"),
+            p.wordEnd(),
             p.lit("(").emit("punct"),
             p.balanced("(", ")", { skip: jsSkip, body: { embedLookup: "js" }, closeKind: "punct" }),
           ),
@@ -221,7 +206,8 @@ export default defineLang(
       // `doctype html`
       rule(
         p.seq(
-          p.ident().classify(PUG_DOCTYPE_WORD, "plain", { requireHit: true }),
+          p.lit("doctype").emit("kwd"),
+          p.wordEnd(),
           p.opt(p.seq(p.span(cs.ws, { min: 1 }), p.span(cs.not("\n")).emit("type"))),
         ),
         { atLineStart: true },
@@ -229,7 +215,8 @@ export default defineLang(
       // `else if cond`
       rule(
         p.seq(
-          p.ident().classify(PUG_ELSE_WORD, "plain", { requireHit: true }),
+          p.lit("else").emit("kwd"),
+          p.wordEnd(),
           p.span(cs.ws, { min: 1 }),
           p.lit("if").emit("kwd"),
           p.wordEnd(),
@@ -248,7 +235,7 @@ export default defineLang(
       ),
       // Standalone control keywords: `else`, `default`
       rule(
-        p.seq(p.ident().classify(PUG_PLAIN_KWDS, "plain", { requireHit: true }), p.wordEnd()),
+        p.seq(p.choice("else", "default").emit("kwd"), p.wordEnd()),
         { atLineStart: true },
       ),
       // `block`, `append`, `prepend`
@@ -261,7 +248,8 @@ export default defineLang(
               p.span(cs.ws, { min: 1 }),
               p.opt(
                 p.seq(
-                  p.ident().classify(PUG_BLOCK_WORD, "plain", { requireHit: true }),
+                  p.lit("block").emit("kwd"),
+                  p.wordEnd(),
                   p.span(cs.ws, { min: 1 }),
                 ),
               ),
@@ -274,7 +262,8 @@ export default defineLang(
       // `extends layout.pug`, `include:markdown-it article.md`
       rule(
         p.seq(
-          p.ident().classify(PUG_PATH_KWDS, "plain", { requireHit: true }),
+          p.choice("extends", "include").emit("kwd"),
+          p.wordEnd(),
           p.opt(p.seq(":", p.char(PUG_TAG_START), p.span(PUG_TAG_CONT)).emit("section")),
           p.span(cs.ws, { min: 1 }),
           p.span(cs.not("\n")).emit("str"),
@@ -284,7 +273,8 @@ export default defineLang(
       // `mixin card(title, count=0)`
       rule(
         p.seq(
-          p.ident().classify(PUG_MIXIN_WORD, "plain", { requireHit: true }),
+          p.lit("mixin").emit("kwd"),
+          p.wordEnd(),
           p.span(cs.ws, { min: 1 }),
           p.ident(PUG_TAG_START, PUG_TAG_CONT).emit("func"),
           p.opt(

@@ -370,8 +370,11 @@ func BuildGrammar(spec Spec) *limn.Grammar {
 				ch := rd.u8()
 				chk := vmWordCheck{
 					when: ch & 3, kind: limn.TokenKind(rd.u8()),
-					consume: ch&4 != 0, noSpace: ch&8 != 0,
+					consume: ch&wcConsume != 0, noSpace: ch&wcNoSpace != 0,
 					skipTable: rd.u8(), guardMask: rd.u8(), patOff: rd.u16(),
+				}
+				if ch&wcHasTrans != 0 {
+					chk.trans = rd.trans()
 				}
 				cm.wordChecks = append(cm.wordChecks, chk)
 				r.checkPhases |= 1 << chk.when
