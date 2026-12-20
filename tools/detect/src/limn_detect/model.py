@@ -159,7 +159,6 @@ def build_vocab(
 
     feat_idx = {k: i for i, k in enumerate(kept)}
     n_f = len(kept)
-    class_counts = np.bincount(y, minlength=num_langs).astype(np.float64) + 1.0
     rows_i: list[int] = []
     cols_i: list[int] = []
     for si, fs in enumerate(feat_sets):
@@ -174,35 +173,134 @@ def build_vocab(
         (np.ones(len(rows_i), dtype=np.float32), (rows_i, cols_i)),
         shape=(n_f, num_langs),
     ).toarray()
-    p_c_given_f = mat / (mat.sum(axis=1, keepdims=True) + 1e-6)
-    p_f_given_c = mat / class_counts[None, :]
-    dom_cls = mat.argmax(axis=1)
-    specificity = (p_c_given_f * np.sqrt(p_f_given_c)).max(axis=1)
+    cls_n = np.maximum(np.bincount(y, minlength=num_langs).astype(np.float32), 1.0)
+    p_f_given_c = mat / cls_n[None, :]
+    dom_cls = p_f_given_c.argmax(axis=1)
+
+    struct_mask = np.array([k.startswith(("F:", "S:", "LP:")) for k in kept], dtype=bool)
+    if repos is None:
+        elig_mask = np.ones(n_f, dtype=bool)
+    else:
+        elig_mask = struct_mask.copy()
+        for i, k in enumerate(kept):
+            if not struct_mask[i]:
+                lrc = int(lang_repo_cnt[dom_cls[i]])
+                req = 3 if lrc >= 8 else min(2, max(1, lrc))
+                if repo_counts.get(k, 0) >= req:
+                    elig_mask[i] = True
+
+    # Compute class-balanced mutual information I(F; C), information gain ratio I(F; C)/H(F),
+    # and per-class specificity in chunks. Weighting MI by (I/H)^2 with an I/H floor admits
+    # concentrated multi-language keywords (LW:package, W:String, W:self, LW:use, W:None, ...)
+    # while rejecting high-entropy prose stopwords (W:the, W:a, W:of, W:without, ...) that
+    # otherwise flood Stage 2's sparse nnz budget at the expense of syntax symbols.
+    mi = np.zeros(n_f, dtype=np.float32)
+    igr = np.zeros(n_f, dtype=np.float32)
+    spec_mat = np.zeros((n_f, num_langs), dtype=np.float32)
+    eps = np.float32(1e-12)
+    inv_log2 = np.float32(1.0 / math.log(2.0))
+    for st in range(0, n_f, 32768):
+        en = min(n_f, st + 32768)
+        pf = p_f_given_c[st:en]
+        pf1 = np.clip(pf.mean(axis=1, keepdims=True), eps, np.float32(1.0) - eps)
+        pf0 = np.float32(1.0) - pf1
+        pf0_c = np.float32(1.0) - pf
+        t1 = np.where(pf > 0.0, pf * np.log(np.maximum(pf, eps) / pf1), 0.0)
+        t0 = np.where(pf0_c > 0.0, pf0_c * np.log(np.maximum(pf0_c, eps) / pf0), 0.0)
+        mi_chunk = (t1 + t0).mean(axis=1) * inv_log2
+        hf_chunk = (-(pf1 * np.log(pf1) + pf0 * np.log(pf0)).ravel()) * inv_log2
+        mi[st:en] = mi_chunk
+        igr[st:en] = mi_chunk / np.maximum(hf_chunk, np.float32(1e-6))
+        p_c_bal = pf / (pf.sum(axis=1, keepdims=True) + np.float32(1e-6))
+        spec_mat[st:en] = p_c_bal * np.sqrt(pf)
+    mi_conc = mi * (igr * igr)
+
+    pair_boost = np.zeros(n_f, dtype=np.float32)
     if langs is not None:
         lang_to_id = {l: i for i, l in enumerate(langs)}
         sibling_pairs = (("ts", "js"), ("ts", "arkts"), ("tsx", "jsx"), ("cpp", "c"), ("scss", "css"))
-        pair_boost = np.zeros(n_f, dtype=np.float64)
         for a, b in sibling_pairs:
             ia, ib = lang_to_id.get(a), lang_to_id.get(b)
             if ia is not None and ib is not None:
-                diff = np.abs(p_f_given_c[:, ia] - p_f_given_c[:, ib])
-                pair_boost = np.maximum(pair_boost, diff)
-        specificity = specificity + 0.5 * pair_boost
+                pair_boost = np.maximum(pair_boost, np.abs(p_f_given_c[:, ia] - p_f_given_c[:, ib]))
 
-    scored: list[tuple[float, str]] = []
-    for i, k in enumerate(kept):
-        if k.startswith(("F:", "S:", "LP:")):
-            scored.append((float(specificity[i]) + 10.0, k))
-        elif repos is None:
-            scored.append((float(specificity[i]), k))
+    # Reject diffuse low-concentration words (e.g. English stopwords W:the/W:a/W:of/W:in/W:is/W:and
+    # with I/H <= 0.092) across all lexical passes so they cannot sneak in via sibling pairs or
+    # prose-class round-robin and steal sparse nnz budget from syntax symbols.
+    elig_mask &= struct_mask | (igr >= 0.095)
+
+    selected_mask = np.zeros(n_f, dtype=bool)
+    # 1. Always keep structural features.
+    selected_mask |= struct_mask
+    n_sel = int(selected_mask.sum())
+
+    # 2. Reserve ~20% of remaining budget for concentrated multi-language features (I/H >= 0.125).
+    rem = max(0, max_vocab - n_sel)
+    mi_quota = min(12000, int(round(rem * 0.20)))
+    cand_mi = np.flatnonzero(elig_mask & ~selected_mask & (igr >= 0.125))
+    if mi_quota > 0 and cand_mi.size > 0:
+        if cand_mi.size > mi_quota:
+            top_local = np.argpartition(-mi_conc[cand_mi], mi_quota)[:mi_quota]
+            selected_mask[cand_mi[top_local]] = True
         else:
-            lrc = int(lang_repo_cnt[dom_cls[i]])
-            req = 3 if lrc >= 8 else min(2, max(1, lrc))
-            if repo_counts.get(k, 0) >= req:
-                scored.append((float(specificity[i]), k))
+            selected_mask[cand_mi] = True
+    n_sel = int(selected_mask.sum())
 
-    scored.sort(key=lambda item: -item[0])
-    return sorted(k for _, k in scored[:max_vocab]), repo_counts
+    # 3. Guarantee sibling-pair discriminators (e.g. ts/js, cpp/c, scss/css).
+    pair_quota = min(500, max(0, max_vocab - n_sel))
+    cand_pair = np.flatnonzero(elig_mask & ~selected_mask & (pair_boost > 0.08))
+    if pair_quota > 0 and cand_pair.size > 0:
+        if cand_pair.size > pair_quota:
+            top_local = np.argpartition(-pair_boost[cand_pair], pair_quota)[:pair_quota]
+            selected_mask[cand_pair[top_local]] = True
+        else:
+            selected_mask[cand_pair] = True
+    n_sel = int(selected_mask.sum())
+
+    # 4. Fill remaining slots round-robin across every language by per-class specificity.
+    rem = max(0, max_vocab - n_sel)
+    if rem > 0 and num_langs > 0:
+        per_lang_cap = max(64, (rem // num_langs) + 64)
+        elig_non_sel = np.flatnonzero(elig_mask & ~selected_mask)
+        if elig_non_sel.size <= rem:
+            selected_mask[elig_non_sel] = True
+        else:
+            per_lang_lists: list[np.ndarray] = []
+            for c in range(num_langs):
+                col = spec_mat[elig_non_sel, c]
+                nz_local = np.flatnonzero(col >= 0.04)
+                if nz_local.size == 0:
+                    per_lang_lists.append(np.empty(0, dtype=np.int32))
+                    continue
+                k = min(per_lang_cap, nz_local.size)
+                if nz_local.size > k:
+                    top_k = nz_local[np.argpartition(-col[nz_local], k)[:k]]
+                else:
+                    top_k = nz_local
+                top_k = top_k[np.argsort(-col[top_k])]
+                per_lang_lists.append(elig_non_sel[top_k])
+
+            cursors = [0] * num_langs
+            while n_sel < max_vocab:
+                progressed = False
+                for c in range(num_langs):
+                    lst = per_lang_lists[c]
+                    cur = cursors[c]
+                    while cur < len(lst) and selected_mask[lst[cur]]:
+                        cur += 1
+                    if cur < len(lst):
+                        selected_mask[lst[cur]] = True
+                        cursors[c] = cur + 1
+                        n_sel += 1
+                        progressed = True
+                        if n_sel >= max_vocab:
+                            break
+                    else:
+                        cursors[c] = cur
+                if not progressed:
+                    break
+
+    return sorted(kept[i] for i in np.flatnonzero(selected_mask)), repo_counts
 
 
 def vectorize(feat_sets: list[set[str]], vocab_map: dict[str, int]) -> sparse.csr_matrix:
@@ -596,9 +694,7 @@ def _apply_popularity_prior(
     W_out = Wq.copy()
     b_out = bq16.astype(np.int64)
     for i, lang in enumerate(langs):
-        if lang == "plain":
-            continue
-        if lang in core:
+        if lang in core or lang == "plain":
             b_out[i] += c_bias
             if few_lines_idx >= 0:
                 W_out[few_lines_idx, i] = np.clip(int(W_out[few_lines_idx, i]) + c_fl, -127, 127)
@@ -630,10 +726,13 @@ def _calibrate_plain_bias(
         return bq16, m, 0
 
     plain_id = langs.index("plain")
+    def _plain_obj(m: dict[str, Any]) -> float:
+        return 0.45 * m["macro_f1"] + 0.35 * m["equiv"] + 0.20 * m["exact_acc"] + 0.15 * min(m["plain_acc"], 0.988)
+
     best_delta = 0
     best_bq = bq16.copy()
     best_m = evaluate_arrays(predict_quantized_l2(X_va_bin, Wq, bq16), y_va, equiv_va, regimes_va, langs, fast_va)
-    best_obj = 0.45 * best_m["macro_f1"] + 0.35 * best_m["equiv"] + 0.20 * best_m["exact_acc"]
+    best_obj = _plain_obj(best_m)
 
     for delta in range(0, 801, 25):
         cand = bq16.copy()
@@ -641,7 +740,7 @@ def _calibrate_plain_bias(
         m = evaluate_arrays(predict_quantized_l2(X_va_bin, Wq, cand), y_va, equiv_va, regimes_va, langs, fast_va)
         if m["false_plain_rate"] > 0.008:
             continue
-        obj = 0.45 * m["macro_f1"] + 0.35 * m["equiv"] + 0.20 * m["exact_acc"] + (0.008 if m["plain_acc"] >= 0.988 else 0.0)
+        obj = _plain_obj(m)
         if obj > best_obj:
             best_obj, best_delta, best_bq, best_m = obj, delta, cand, m
     return best_bq, best_m, best_delta
@@ -705,7 +804,8 @@ def train_tiers(
     t0 = time.time()
     tr_dicts, va_dicts = _load_or_extract_features(train_rows, val_rows, workers)
     repos_tr = [r["repo"] for r in train_rows]
-    vocab, _ = build_vocab(tr_dicts, y_tr, num_langs, langs=langs, repos=repos_tr, min_df=5, max_vocab=45000)
+    vocab_budget = max(45000, int(round(300 * num_langs)))
+    vocab, _ = build_vocab(tr_dicts, y_tr, num_langs, langs=langs, repos=repos_tr, min_df=5, max_vocab=vocab_budget)
     vmap = {k: i for i, k in enumerate(vocab)}
     lang_root_cnt, global_rc, cls_rc = _compute_root_repo_stats(tr_dicts, y_tr, repos_tr, vmap, num_langs)
     pos_mult_all, neg_mult_all = _entry_repo_mults(vocab, global_rc, cls_rc, lang_root_cnt)

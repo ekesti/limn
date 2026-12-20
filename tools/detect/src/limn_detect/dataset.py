@@ -29,6 +29,13 @@ _BLADE_SLICE_RE = re.compile(
 _RAZOR_SLICE_RE = re.compile(
     r"@\*|@(?:page|model|using|inject|inherits|implements|layout|namespace|section|code|functions|if|else|for|foreach|while|switch|try|await|bind|on[a-z]+|ref|key)\b|@\{|@\("
 )
+_MD_SLICE_RE = re.compile(
+    r"(?:^|\n)[ \t]*(?:#{1,6}[ \t]+\S|```|~~~|>[ \t]+\S|[-*+][ \t]+\S|\[[^\]]+\]:[ \t]+\S)"
+    r"|`[^`\n]+`"
+    r"|!?\[[^\]\n]+\]\([^)\n]+\)"
+    r"|\*\*[^*\n]+\*\*"
+    r"|~~[^~\n]+~~"
+)
 
 
 def load_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -72,7 +79,17 @@ def _starts_inside_embed(lines: list[str], start: int, lang: str) -> bool:
         in_fence = False
         fence_ch = ""
         fence_len = 0
-        for ln in lines[:start]:
+        fm_delim: str | None = None
+        for idx, ln in enumerate(lines[:start]):
+            if lang in ("md", "mdx"):
+                st = ln.strip()
+                if idx == 0 and st in ("---", "+++"):
+                    fm_delim = st
+                    continue
+                if fm_delim is not None:
+                    if st == fm_delim:
+                        fm_delim = None
+                    continue
             s = ln.lstrip(" \t")
             if not s:
                 continue
@@ -90,7 +107,7 @@ def _starts_inside_embed(lines: list[str], start: int, lang: str) -> bool:
                             fence_len = run
                     elif ch == fence_ch and run >= fence_len and rest.strip() == "":
                         in_fence = False
-        return in_fence
+        return in_fence or fm_delim is not None
     if lang == "asciidoc":
         in_delim: str | None = None
         for ln in lines[:start]:
@@ -164,6 +181,8 @@ def _valid_slice_for_lang(chunk: str, lang: str) -> bool:
         return "{{" in chunk or "{%" in chunk or "{#" in chunk
     if lang == "handlebars":
         return "{{" in chunk
+    if lang == "md":
+        return bool(_MD_SLICE_RE.search(chunk))
     if lang == "mdx":
         return "<" in chunk or "import " in chunk or "export " in chunk
     if lang == "codeowners":
