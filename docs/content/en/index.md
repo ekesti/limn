@@ -12,7 +12,7 @@ lead = "One shared grammar spec compiled into zero-dependency bytecode runtimes 
 install = "go get ekesti.dev/limn"
 actions = [
   { label = "Read the docs", to = "/overview" },
-  { label = "Live playground", to = "https://ekesti.github.io/limn/" },
+  { label = "Live playground", to = "https://limn.ekesti.dev/playground" },
 ]
 +++
 
@@ -146,7 +146,7 @@ items = [
   { icon = "languages", title = "Languages and Themes", text = "All 183 built-in languages, aliases, Cargo feature groups, and 25 themes.", to = "/reference/languages" },
   { icon = "gauge", title = "Benchmarks", text = "Tokenization up to 1 GB/s, HTML throughput comparisons, and bundle sizes.", to = "/benchmarks" },
   { icon = "cpu", title = "Bytecode VM", text = "Compiler pipeline, V2 bytecode format, 28-op PatOp micro-VM, and offline detection.", to = "/reference/vm" },
-  { icon = "sparkles", title = "Live Playground", text = "Try all 183 languages, 25 themes, and auto-detection in your browser.", to = "https://ekesti.github.io/limn/" },
+  { icon = "sparkles", title = "Live Playground", text = "Try all 183 languages, 25 themes, and auto-detection in your browser.", to = "https://limn.ekesti.dev/playground" },
 ]
 +++
 ::

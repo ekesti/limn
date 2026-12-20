@@ -6,7 +6,7 @@ description = "Fast, zero-dependency, synchronous lexical syntax highlighter acr
 
 # limn Overview
 
-`limn` is a fast, zero-dependency, synchronous lexical syntax highlighter :badge[Zero dependencies]{variant="accent"} :badge[183 languages]{variant="info"} :badge[25 themes]{variant="success"}. Try it live in the [online playground](https://ekesti.github.io/limn/).
+`limn` is a fast, zero-dependency, synchronous lexical syntax highlighter :badge[Zero dependencies]{variant="accent"} :badge[183 languages]{variant="info"} :badge[25 themes]{variant="success"}. Try it live in the [online playground](https://limn.ekesti.dev/playground).
 
 One shared grammar spec compiles into native bytecode VMs for Go, Rust, JS/TS, Zig, and C99, producing identical tokens across every target at 48 to 330 MB/s end-to-end HTML throughput (140.7 KB gzipped JS for all 183 languages and 25 themes).
 

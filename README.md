@@ -3,13 +3,13 @@
 ### limn
 
 [![Docs](https://img.shields.io/badge/docs-limn.ekesti.dev-5da994)](https://limn.ekesti.dev)
-[![Playground](https://img.shields.io/badge/playground-live-5da994)](https://ekesti.github.io/limn/)
+[![Playground](https://img.shields.io/badge/playground-live-5da994)](https://limn.ekesti.dev/playground)
 [![CI](https://github.com/ekesti/limn/actions/workflows/ci.yml/badge.svg)](https://github.com/ekesti/limn/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/ekesti.dev/limn.svg)](https://pkg.go.dev/ekesti.dev/limn)
 [![crates.io](https://img.shields.io/crates/v/limn-hl.svg)](https://crates.io/crates/limn-hl)
 [![npm](https://img.shields.io/npm/v/limn-hl.svg)](https://www.npmjs.com/package/limn-hl)
 
-A fast, zero-dependency, synchronous lexical syntax highlighter. Read the docs at [limn.ekesti.dev](https://limn.ekesti.dev) or try it in the [online playground](https://ekesti.github.io/limn/).
+A fast, zero-dependency, synchronous lexical syntax highlighter. Read the docs at [limn.ekesti.dev](https://limn.ekesti.dev) or try it in the [online playground](https://limn.ekesti.dev/playground).
 
 - **Unified.** One shared grammar spec compiled into native runtimes for Go, Rust, JS/TS, and Zig (plus a prebuilt C99 ABI library), producing identical tokens across targets.
 - **Compact.** Zero runtime dependencies, bytecode-driven grammars, selective imports, and 48-330 MB/s end-to-end HTML throughput.

@@ -5,14 +5,26 @@ import homepage from "./index.html";
 const WEB_DIR = import.meta.dir;
 const DIST_DIR = join(WEB_DIR, "dist");
 
+function parseFlag(name: string): string | undefined {
+  const idx = Bun.argv.indexOf(name);
+  if (idx !== -1 && idx + 1 < Bun.argv.length) {
+    return Bun.argv[idx + 1];
+  }
+  const prefix = `${name}=`;
+  const found = Bun.argv.find((a) => a.startsWith(prefix));
+  return found ? found.slice(prefix.length) : undefined;
+}
+
 async function buildStatic(): Promise<void> {
-  rmSync(DIST_DIR, { recursive: true, force: true });
+  const outdir = parseFlag("--outdir") ?? DIST_DIR;
+  const publicPath = parseFlag("--public-path") ?? "./";
+  rmSync(outdir, { recursive: true, force: true });
   const res = await Bun.build({
     entrypoints: [join(WEB_DIR, "index.html")],
-    outdir: DIST_DIR,
+    outdir,
     target: "browser",
     minify: true,
-    publicPath: "./",
+    publicPath,
   });
   if (!res.success) {
     const msgs = res.logs.map((l) => l.message).join("\n");
@@ -21,7 +33,7 @@ async function buildStatic(): Promise<void> {
   const summary = res.outputs
     .map((o) => `${basename(o.path)} ${(o.size / 1024).toFixed(1)} KB`)
     .join(", ");
-  console.log(`Built web/dist/ (${summary})`);
+  console.log(`Built ${outdir} (${summary})`);
 }
 
 if (Bun.argv.includes("--build")) {
