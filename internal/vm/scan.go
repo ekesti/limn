@@ -3,7 +3,7 @@ package vm
 import (
 	"strings"
 
-	"github.com/ekesti/limn"
+	"ekesti.dev/limn"
 )
 
 func applyTrans(mode uint8, stack *[64]uint8, sp *int, tr vmTrans) uint8 {

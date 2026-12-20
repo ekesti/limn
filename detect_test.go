@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ekesti/limn"
-	"github.com/ekesti/limn/lang"
+	"ekesti.dev/limn"
+	"ekesti.dev/limn/lang"
 )
 
 func TestDetect(t *testing.T) {

@@ -10,7 +10,7 @@ package lang
 import (
 	"sync"
 
-	"github.com/ekesti/limn"
+	"ekesti.dev/limn"
 )
 
 var (

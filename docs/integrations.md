@@ -9,7 +9,7 @@ Core `limn` packages stay zero-dependency. Official framework adapters live unde
 | JS / TS | `@limn-hl/rehype` | [`integrations/js/rehype`](../integrations/js/rehype) | unified, MDX, Next.js, Astro, react-markdown, Fumadocs |
 | JS / TS | `@limn-hl/markdown-it` | [`integrations/js/markdown-it`](../integrations/js/markdown-it) | markdown-it, VitePress, Slidev |
 | JS / TS | `@limn-hl/marked` | [`integrations/js/marked`](../integrations/js/marked) | marked, streaming chat UIs |
-| Go | `github.com/ekesti/limn/integrations/go/goldmarklimn` | [`integrations/go/goldmarklimn`](../integrations/go/goldmarklimn) | goldmark |
+| Go | `ekesti.dev/limn/integrations/go/goldmarklimn` | [`integrations/go/goldmarklimn`](../integrations/go/goldmarklimn) | goldmark |
 | Rust | `limn-ratatui` | [`integrations/rust/limn-ratatui`](../integrations/rust/limn-ratatui) | Ratatui TUI apps |
 | Rust | `limn-pulldown-cmark` | [`integrations/rust/limn-pulldown-cmark`](../integrations/rust/limn-pulldown-cmark) | pulldown-cmark |
 
@@ -192,9 +192,9 @@ import (
 	"bytes"
 	"fmt"
 
-	goldmarklimn "github.com/ekesti/limn/integrations/go/goldmarklimn"
-	"github.com/ekesti/limn/render"
-	"github.com/ekesti/limn/theme"
+	goldmarklimn "ekesti.dev/limn/integrations/go/goldmarklimn"
+	"ekesti.dev/limn/render"
+	"ekesti.dev/limn/theme"
 	"github.com/yuin/goldmark"
 )
 

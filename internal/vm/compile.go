@@ -4,7 +4,7 @@ import (
 	"math/bits"
 	"slices"
 
-	"github.com/ekesti/limn"
+	"ekesti.dev/limn"
 )
 
 type byteReader struct {

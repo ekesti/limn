@@ -64,8 +64,8 @@ export class Highlighter {
 
 import (
 \t"fmt"
-\t"github.com/ekesti/limn"
-\t"github.com/ekesti/limn/lang"
+\t"ekesti.dev/limn"
+\t"ekesti.dev/limn/lang"
 )
 
 type Number interface{ ~int | ~float64 }

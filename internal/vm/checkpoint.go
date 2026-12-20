@@ -1,6 +1,6 @@
 package vm
 
-import "github.com/ekesti/limn"
+import "ekesti.dev/limn"
 
 const (
 	closeKindUntil     uint8 = 1

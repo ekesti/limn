@@ -5,7 +5,7 @@ package theme
 import (
 	"strings"
 
-	"github.com/ekesti/limn"
+	"ekesti.dev/limn"
 )
 
 // Dark: Built-in dark theme.

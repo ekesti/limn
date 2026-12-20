@@ -4,7 +4,7 @@
 
 [![Playground](https://img.shields.io/badge/playground-live-5da994)](https://ekesti.github.io/limn/)
 [![CI](https://github.com/ekesti/limn/actions/workflows/ci.yml/badge.svg)](https://github.com/ekesti/limn/actions/workflows/ci.yml)
-[![Go Reference](https://pkg.go.dev/badge/github.com/ekesti/limn.svg)](https://pkg.go.dev/github.com/ekesti/limn)
+[![Go Reference](https://pkg.go.dev/badge/ekesti.dev/limn.svg)](https://pkg.go.dev/ekesti.dev/limn)
 [![crates.io](https://img.shields.io/crates/v/limn-hl.svg)](https://crates.io/crates/limn-hl)
 [![npm](https://img.shields.io/npm/v/limn-hl.svg)](https://www.npmjs.com/package/limn-hl)
 
@@ -30,12 +30,12 @@ Syntax highlighters usually make you give up at least one of **speed**, **size**
 
 | Target | Install | Integrations |
 | --- | --- | --- |
-| Go | `go get github.com/ekesti/limn` | [`goldmarklimn`](https://github.com/ekesti/limn/tree/main/integrations/go/goldmarklimn) |
+| Go | `go get ekesti.dev/limn` | [`goldmarklimn`](https://github.com/ekesti/limn/tree/main/integrations/go/goldmarklimn) |
 | Rust | `cargo add limn-hl` | [`limn-ratatui`](https://crates.io/crates/limn-ratatui), [`limn-pulldown-cmark`](https://crates.io/crates/limn-pulldown-cmark) |
 | JS / TS | `npm install limn-hl` | [`@limn-hl/rehype`](https://www.npmjs.com/package/@limn-hl/rehype), [`@limn-hl/markdown-it`](https://www.npmjs.com/package/@limn-hl/markdown-it), [`@limn-hl/marked`](https://www.npmjs.com/package/@limn-hl/marked) |
 | Zig | `zig fetch --save git+https://github.com/ekesti/limn` | - |
 | C99 | [GitHub Releases](https://github.com/ekesti/limn/releases) (`liblimn` + `limn.h`) | - |
-| CLI | `go install github.com/ekesti/limn/cmd/limn@latest` | - |
+| CLI | `go install ekesti.dev/limn/cmd/limn@latest` | - |
 
 **JavaScript / TypeScript:**
 

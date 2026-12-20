@@ -3,8 +3,8 @@
 package lang
 
 import (
-	"github.com/ekesti/limn"
-	"github.com/ekesti/limn/internal/vm"
+	"ekesti.dev/limn"
+	"ekesti.dev/limn/internal/vm"
 )
 
 var (

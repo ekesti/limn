@@ -5,7 +5,7 @@
 // any themes a binary does not reference.
 package theme
 
-import "github.com/ekesti/limn"
+import "ekesti.dev/limn"
 
 // ColorScheme indicates whether a Theme targets light or dark backgrounds.
 type ColorScheme string

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/ekesti/limn"
-	"github.com/ekesti/limn/theme"
+	"ekesti.dev/limn"
+	"ekesti.dev/limn/theme"
 )
 
 // HTMLWrapper selects the outer element emitted by HTMLRenderer.

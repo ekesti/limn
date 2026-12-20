@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ekesti/limn"
-	"github.com/ekesti/limn/lang"
+	"ekesti.dev/limn"
+	"ekesti.dev/limn/lang"
 )
 
 func byteKinds(t *testing.T, length int, toks []limn.Token) []limn.TokenKind {

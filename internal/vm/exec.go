@@ -3,7 +3,7 @@ package vm
 import (
 	"strings"
 
-	"github.com/ekesti/limn"
+	"ekesti.dev/limn"
 )
 
 func checkRuleHdr(src string, pos int, lineStart, resumed bool, hdr, prevMask uint8, cm *compiledVM) bool {

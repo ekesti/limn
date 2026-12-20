@@ -4,9 +4,9 @@ package goldmarklimn
 import (
 	"strings"
 
-	"github.com/ekesti/limn"
-	"github.com/ekesti/limn/lang"
-	"github.com/ekesti/limn/render"
+	"ekesti.dev/limn"
+	"ekesti.dev/limn/lang"
+	"ekesti.dev/limn/render"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/renderer"

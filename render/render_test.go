@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ekesti/limn"
-	"github.com/ekesti/limn/lang"
-	"github.com/ekesti/limn/render"
-	"github.com/ekesti/limn/theme"
+	"ekesti.dev/limn"
+	"ekesti.dev/limn/lang"
+	"ekesti.dev/limn/render"
+	"ekesti.dev/limn/theme"
 )
 
 func TestHTMLRendering(t *testing.T) {

@@ -3,7 +3,7 @@ package vm
 import (
 	"strings"
 
-	"github.com/ekesti/limn"
+	"ekesti.dev/limn"
 )
 
 type wordSlot struct {

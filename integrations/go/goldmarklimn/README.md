@@ -5,7 +5,7 @@
 ## Install
 
 ```sh
-go get github.com/ekesti/limn/integrations/go/goldmarklimn
+go get ekesti.dev/limn/integrations/go/goldmarklimn
 ```
 
 ## Usage
@@ -17,9 +17,9 @@ import (
 	"bytes"
 	"fmt"
 
-	goldmarklimn "github.com/ekesti/limn/integrations/go/goldmarklimn"
-	"github.com/ekesti/limn/render"
-	"github.com/ekesti/limn/theme"
+	goldmarklimn "ekesti.dev/limn/integrations/go/goldmarklimn"
+	"ekesti.dev/limn/render"
+	"ekesti.dev/limn/theme"
 	"github.com/yuin/goldmark"
 )
 

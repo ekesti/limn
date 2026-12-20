@@ -4,7 +4,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/ekesti/limn"
+	"ekesti.dev/limn"
 )
 
 const actKindEmbed limn.TokenKind = 0x80

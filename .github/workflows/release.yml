@@ -251,5 +251,5 @@ jobs:
           subtag="integrations/go/goldmarklimn/${GITHUB_REF_NAME}"
           git tag -f "$subtag" "${GITHUB_SHA}"
           git push origin "refs/tags/${subtag}"
-          curl -fsSL "https://proxy.golang.org/github.com/ekesti/limn/@v/${GITHUB_REF_NAME}.info" >/dev/null || true
-          curl -fsSL "https://proxy.golang.org/github.com/ekesti/limn/integrations/go/goldmarklimn/@v/${GITHUB_REF_NAME}.info" >/dev/null || true
+          curl -fsSL "https://proxy.golang.org/ekesti.dev/limn/@v/${GITHUB_REF_NAME}.info" >/dev/null || true
+          curl -fsSL "https://proxy.golang.org/ekesti.dev/limn/integrations/go/goldmarklimn/@v/${GITHUB_REF_NAME}.info" >/dev/null || true

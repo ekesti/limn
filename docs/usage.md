@@ -7,7 +7,7 @@ Complete usage examples across all runtimes, HTML styling options, custom gramma
 ### Go
 
 ```sh
-go get github.com/ekesti/limn
+go get ekesti.dev/limn
 ```
 
 ```go
@@ -16,10 +16,10 @@ package main
 import (
 	"fmt"
 
-	"github.com/ekesti/limn"
-	"github.com/ekesti/limn/lang"
-	"github.com/ekesti/limn/render"
-	"github.com/ekesti/limn/theme"
+	"ekesti.dev/limn"
+	"ekesti.dev/limn/lang"
+	"ekesti.dev/limn/render"
+	"ekesti.dev/limn/theme"
 )
 
 func main() {
@@ -176,7 +176,7 @@ int main(void) {
 Install with Go or download prebuilt binaries from [GitHub Releases](https://github.com/ekesti/limn/releases):
 
 ```sh
-go install github.com/ekesti/limn/cmd/limn@latest
+go install ekesti.dev/limn/cmd/limn@latest
 ```
 
 ```sh

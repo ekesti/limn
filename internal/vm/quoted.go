@@ -3,7 +3,7 @@ package vm
 import (
 	"strings"
 
-	"github.com/ekesti/limn"
+	"ekesti.dev/limn"
 )
 
 func execQuoted(src string, pos int, r *quotedRule, e *limn.Emitter) (int, vmTrans, bool) {

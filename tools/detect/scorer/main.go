@@ -11,8 +11,8 @@ import (
 	"runtime"
 	"sync"
 
-	"github.com/ekesti/limn"
-	"github.com/ekesti/limn/lang"
+	"ekesti.dev/limn"
+	"ekesti.dev/limn/lang"
 )
 
 type sample struct {

@@ -26,7 +26,7 @@ async function collectSlots(): Promise<Slot[]> {
     { path: "build.zig.zon", re: /^(\s*\.version = ")([^"]+)(")/m },
     {
       path: "integrations/go/goldmarklimn/go.mod",
-      re: /^(\s*github\.com\/ekesti\/limn v)(\S+)()/m,
+      re: /^(\s*ekesti\.dev\/limn v)(\S+)()/m,
     },
   ];
 }

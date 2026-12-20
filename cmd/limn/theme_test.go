@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/ekesti/limn"
-	"github.com/ekesti/limn/theme"
+	"ekesti.dev/limn"
+	"ekesti.dev/limn/theme"
 )
 
 func TestResolveThemeJSON(t *testing.T) {

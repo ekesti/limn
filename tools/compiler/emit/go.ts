@@ -109,7 +109,7 @@ function renderGoThemes(themes: readonly ThemeSpec[]): string {
     "import (",
     '	"strings"',
     "",
-    '	"github.com/ekesti/limn"',
+    '	"ekesti.dev/limn"',
     ")",
   ];
 
@@ -193,8 +193,8 @@ function renderGoGrammars(bundle: EncodedBundle): string {
     "package lang",
     "",
     "import (",
-    '	"github.com/ekesti/limn"',
-    '	"github.com/ekesti/limn/internal/vm"',
+    '	"ekesti.dev/limn"',
+    '	"ekesti.dev/limn/internal/vm"',
     ")",
   ];
 
@@ -377,7 +377,7 @@ function renderGoRegistry(publicLangs: readonly LangMeta[]): string {
     "import (",
     '	"sync"',
     "",
-    '	"github.com/ekesti/limn"',
+    '	"ekesti.dev/limn"',
     ")",
     "",
     "var (",

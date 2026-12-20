@@ -6,11 +6,11 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/ekesti/limn"
-	goldmarklimn "github.com/ekesti/limn/integrations/go/goldmarklimn"
-	"github.com/ekesti/limn/lang"
-	"github.com/ekesti/limn/render"
-	"github.com/ekesti/limn/theme"
+	"ekesti.dev/limn"
+	goldmarklimn "ekesti.dev/limn/integrations/go/goldmarklimn"
+	"ekesti.dev/limn/lang"
+	"ekesti.dev/limn/render"
+	"ekesti.dev/limn/theme"
 	"github.com/yuin/goldmark"
 )
 

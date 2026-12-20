@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ekesti/limn"
-	"github.com/ekesti/limn/theme"
+	"ekesti.dev/limn"
+	"ekesti.dev/limn/theme"
 )
 
 func TestAllThemes(t *testing.T) {

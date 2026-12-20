@@ -5,7 +5,7 @@ import (
 	"testing"
 	"unsafe"
 
-	"github.com/ekesti/limn"
+	"ekesti.dev/limn"
 )
 
 func TestTokenSize(t *testing.T) {

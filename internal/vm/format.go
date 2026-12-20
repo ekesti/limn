@@ -3,7 +3,7 @@ package vm
 import (
 	"sync"
 
-	"github.com/ekesti/limn"
+	"ekesti.dev/limn"
 )
 
 // OnceGrammar lazily initializes and caches a compiled Grammar without package init().

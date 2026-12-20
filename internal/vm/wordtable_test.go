@@ -3,7 +3,7 @@ package vm
 import (
 	"testing"
 
-	"github.com/ekesti/limn"
+	"ekesti.dev/limn"
 )
 
 func TestWordTable(t *testing.T) {
