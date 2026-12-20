@@ -5,9 +5,9 @@ import {
   type Token,
   TokenKind,
   tokenize,
-} from "../js/src/index.ts";
-import { HtmlRenderer } from "../js/src/render/index.ts";
-import type { Theme } from "../js/src/theme.ts";
+} from "$limn-js/index.ts";
+import { HtmlRenderer } from "$limn-js/render/index.ts";
+import type { Theme } from "$limn-js/theme.ts";
 import { escapeAttr, escapeHtml, escapeVisible, getEl } from "./dom.ts";
 
 const MAX_INSPECT_TOKENS = 400;
@@ -37,19 +37,19 @@ export interface InspectorController {
   readonly clearHoveredRow: () => void;
 }
 
-export function createInspector(cb: InspectorCallbacks): InspectorController {
-  const inspectBtn = getEl<HTMLButtonElement>("inspect-btn");
-  const inspectorPanel = getEl<HTMLElement>("inspector-panel");
-  const tabTokens = getEl<HTMLButtonElement>("tab-tokens");
-  const tabHtml = getEl<HTMLButtonElement>("tab-html");
-  const panelTokens = getEl<HTMLDivElement>("panel-tokens");
-  const panelHtml = getEl<HTMLDivElement>("panel-html");
-  const optPlainWrap = getEl<HTMLLabelElement>("opt-plain-wrap");
-  const optClassesWrap = getEl<HTMLLabelElement>("opt-classes-wrap");
-  const showPlainCheck = getEl<HTMLInputElement>("show-plain-check");
-  const htmlClassesCheck = getEl<HTMLInputElement>("html-classes-check");
-  const tokenList = getEl<HTMLDivElement>("token-list");
-  const htmlPreview = getEl<HTMLPreElement>("html-preview");
+export function createInspector(root: HTMLElement, cb: InspectorCallbacks): InspectorController {
+  const inspectBtn = getEl<HTMLButtonElement>(root, "inspect-btn");
+  const inspectorPanel = getEl<HTMLElement>(root, "inspector-panel");
+  const tabTokens = getEl<HTMLButtonElement>(root, "tab-tokens");
+  const tabHtml = getEl<HTMLButtonElement>(root, "tab-html");
+  const panelTokens = getEl<HTMLDivElement>(root, "panel-tokens");
+  const panelHtml = getEl<HTMLDivElement>(root, "panel-html");
+  const optPlainWrap = getEl<HTMLLabelElement>(root, "opt-plain-wrap");
+  const optClassesWrap = getEl<HTMLLabelElement>(root, "opt-classes-wrap");
+  const showPlainCheck = getEl<HTMLInputElement>(root, "show-plain-check");
+  const htmlClassesCheck = getEl<HTMLInputElement>(root, "html-classes-check");
+  const tokenList = getEl<HTMLDivElement>(root, "token-list");
+  const htmlPreview = getEl<HTMLPreElement>(root, "html-preview");
 
   let activeTab: "tokens" | "html" = "tokens";
   let hoveredTokenRow: HTMLElement | null = null;

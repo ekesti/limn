@@ -28,7 +28,7 @@ to = "/benchmarks"
 label = "Benchmarks"
 
 [[nav]]
-to = "https://limn.ekesti.dev/playground"
+to = "/playground"
 label = "Playground"
 
 [repo]
@@ -49,7 +49,7 @@ links = [
   { label = "Overview", to = "/overview" },
   { label = "Usage", to = "/guides/usage" },
   { label = "Integrations", to = "/guides/integrations" },
-  { label = "Playground", to = "https://limn.ekesti.dev/playground" },
+  { label = "Playground", to = "/playground" },
 ]
 
 [[footer.groups]]

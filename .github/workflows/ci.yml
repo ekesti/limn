@@ -38,10 +38,11 @@ jobs:
       - name: Check token snapshots
         run: bun tools/snap.ts --check
 
-      - name: Typecheck and build web playground
+      - name: Check and build docs and playground
         run: |
-          bunx tsc -p web/tsconfig.json --noEmit
-          bun web/serve.ts --build
+          bun install --frozen-lockfile --cwd docs
+          bun run --cwd docs check
+          bun run --cwd docs build
 
   go:
     name: Go

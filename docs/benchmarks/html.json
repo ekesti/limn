@@ -1,0 +1,120 @@
+{
+  "about": "End-to-end HTML highlighting throughput (MB/s, higher is better) across four ~3-4 KB source files in bench/corpus.",
+  "run": {
+    "scenario": "End-to-end HTML highlighting",
+    "host": {
+      "cpu": "AMD Ryzen 7 PRO 8840HS",
+      "os": "Linux 7.3.6 (x86_64)"
+    },
+    "effort": {
+      "warmup_iters": 8,
+      "min_ms": 500
+    },
+    "framework_versions": {
+      "limn-rust": {
+        "source": "rustc 1.102.0-nightly (--release)",
+        "version": "limn-hl"
+      },
+      "limn-go": {
+        "source": "go1.27.3",
+        "version": "ekesti.dev/limn"
+      },
+      "limn-js": {
+        "source": "Node.js v24.22.2",
+        "version": "limn-hl"
+      },
+      "prism": {
+        "source": "Node.js v24.22.2 (CSS classes)",
+        "version": "1.30.0"
+      },
+      "hljs": {
+        "source": "Node.js v24.22.2 (CSS classes)",
+        "version": "11.12.0"
+      },
+      "syntect": {
+        "source": "Rust (onig, inline styles)",
+        "version": "5.3.0"
+      },
+      "chroma": {
+        "source": "Go (inline styles)",
+        "version": "v2.27.0"
+      },
+      "shiki": {
+        "source": "Node.js v24.22.2 (TextMate WASM)",
+        "version": "4.6.0"
+      }
+    }
+  },
+  "frameworks": [
+    "limn-rust",
+    "limn-go",
+    "limn-js",
+    "prism",
+    "hljs",
+    "syntect",
+    "chroma",
+    "shiki"
+  ],
+  "labels": {
+    "limn-rust": "limn (Rust)",
+    "limn-go": "limn (Go)",
+    "limn-js": "limn (Node)",
+    "prism": "Prism",
+    "hljs": "hljs",
+    "syntect": "syntect",
+    "chroma": "Chroma",
+    "shiki": "Shiki"
+  },
+  "metrics": [
+    {
+      "id": "go",
+      "label": "sample.go",
+      "short": "sample.go",
+      "unit": "MB/s",
+      "better": "higher",
+      "group": "End-to-End HTML",
+      "note": "3,343 B Go source"
+    },
+    {
+      "id": "js",
+      "label": "sample.js",
+      "short": "sample.js",
+      "unit": "MB/s",
+      "better": "higher",
+      "group": "End-to-End HTML",
+      "note": "3,637 B JavaScript source"
+    },
+    {
+      "id": "rs",
+      "label": "sample.rs",
+      "short": "sample.rs",
+      "unit": "MB/s",
+      "better": "higher",
+      "group": "End-to-End HTML",
+      "note": "3,788 B Rust source"
+    },
+    {
+      "id": "json",
+      "label": "sample.json",
+      "short": "sample.json",
+      "unit": "MB/s",
+      "better": "higher",
+      "group": "End-to-End HTML",
+      "note": "2,965 B JSON document"
+    }
+  ],
+  "sizes": {
+    "corpus": {
+      "rows": 4,
+      "label": "4 corpus files (~3-4 KB each)",
+      "short": "corpus (~3-4 KB)",
+      "tab": "Corpus",
+      "values": {
+        "go": [282.16, 195.81, 87.28, 16.81, 15.08, 2.54, 1.02, 0.68],
+        "js": [192.72, 140.61, 48.08, 6.08, 3.4, 1.02, 1.2, 0.49],
+        "rs": [242.79, 182.04, 70.28, 10.97, 10.39, 2.05, 0.95, 0.72],
+        "json": [331.27, 223.23, 91.01, 16.96, 4.19, 5.0, 2.99, 1.56]
+      }
+    }
+  }
+}

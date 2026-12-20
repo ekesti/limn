@@ -27,10 +27,10 @@ fmt:
 # Run linters and format checks across all implementations
 lint:
     tsc --noEmit
-    tsc -p web/tsconfig.json --noEmit
     bun run build
     bun run typecheck
-    bun web/serve.ts --build
+    bun run --cwd docs check
+    bun run --cwd docs build
     go vet ./...
     golangci-lint run ./...
     cd integrations/go/goldmarklimn && go vet ./... && golangci-lint run ./...
@@ -93,13 +93,13 @@ bench-compare:
 # Run full repository verification
 check: gen-check snap-check lint test
 
-# Start the interactive browser playground locally
-web:
-    bun web/serve.ts
+# Start the docs site and interactive playground locally
+docs:
+    bun run --cwd docs dev
 
-# Build static playground assets into web/dist/
-web-build:
-    bun web/serve.ts --build
+# Build the static docs site and playground into docs/build/
+docs-build:
+    bun run --cwd docs build
 
 # Verify manifest versions match (and optionally match a tag or version)
 release-check version="":

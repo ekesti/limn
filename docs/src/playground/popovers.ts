@@ -1,4 +1,4 @@
-import type { Theme } from "../js/src/theme.ts";
+import type { Theme } from "$limn-js/theme.ts";
 import { escapeHtml, getEl, SWATCH_KINDS, themeSwatchColors } from "./dom.ts";
 
 export interface LangEntry {
@@ -23,6 +23,7 @@ export interface PopoversController {
   readonly updateLangTrigger: (isAuto: boolean, resolvedLang: string) => void;
   readonly updateThemeTrigger: (theme: Theme) => void;
   readonly reposition: () => void;
+  readonly destroy: () => void;
 }
 
 function matchLangEntry(
@@ -89,23 +90,23 @@ function wirePopoverArrows(
   });
 }
 
-export function createPopovers(cb: PopoverCallbacks): PopoversController {
-  const langTrigger = getEl<HTMLButtonElement>("lang-trigger");
-  const autoDot = getEl<HTMLSpanElement>("auto-dot");
-  const langTriggerLabel = getEl<HTMLSpanElement>("lang-trigger-label");
-  const langTriggerSep = getEl<HTMLSpanElement>("lang-trigger-sep");
-  const langTriggerChip = getEl<HTMLSpanElement>("lang-trigger-chip");
-  const langPopover = getEl<HTMLDivElement>("lang-popover");
-  const langSearch = getEl<HTMLInputElement>("lang-search");
-  const langQuick = getEl<HTMLDivElement>("lang-quick");
-  const langGrid = getEl<HTMLDivElement>("lang-grid");
+export function createPopovers(root: HTMLElement, cb: PopoverCallbacks): PopoversController {
+  const langTrigger = getEl<HTMLButtonElement>(root, "lang-trigger");
+  const autoDot = getEl<HTMLSpanElement>(root, "auto-dot");
+  const langTriggerLabel = getEl<HTMLSpanElement>(root, "lang-trigger-label");
+  const langTriggerSep = getEl<HTMLSpanElement>(root, "lang-trigger-sep");
+  const langTriggerChip = getEl<HTMLSpanElement>(root, "lang-trigger-chip");
+  const langPopover = getEl<HTMLDivElement>(root, "lang-popover");
+  const langSearch = getEl<HTMLInputElement>(root, "lang-search");
+  const langQuick = getEl<HTMLDivElement>(root, "lang-quick");
+  const langGrid = getEl<HTMLDivElement>(root, "lang-grid");
 
-  const themeTrigger = getEl<HTMLButtonElement>("theme-trigger");
-  const themeTriggerDots = getEl<HTMLSpanElement>("theme-trigger-dots");
-  const themeTriggerLabel = getEl<HTMLSpanElement>("theme-trigger-label");
-  const themePopover = getEl<HTMLDivElement>("theme-popover");
-  const themeSearch = getEl<HTMLInputElement>("theme-search");
-  const themeList = getEl<HTMLDivElement>("theme-list");
+  const themeTrigger = getEl<HTMLButtonElement>(root, "theme-trigger");
+  const themeTriggerDots = getEl<HTMLSpanElement>(root, "theme-trigger-dots");
+  const themeTriggerLabel = getEl<HTMLSpanElement>(root, "theme-trigger-label");
+  const themePopover = getEl<HTMLDivElement>(root, "theme-popover");
+  const themeSearch = getEl<HTMLInputElement>(root, "theme-search");
+  const themeList = getEl<HTMLDivElement>(root, "theme-list");
 
   langSearch.placeholder = `Search ${cb.totalLangCount} languages...`;
   themeSearch.placeholder = `Search ${cb.themes.length} themes...`;
@@ -329,14 +330,17 @@ export function createPopovers(cb: PopoverCallbacks): PopoversController {
     }
   });
 
-  document.addEventListener("click", () => close(true));
-  document.addEventListener("keydown", (e) => {
+  const onDocClick = () => close(true);
+  const onDocKeydown = (e: KeyboardEvent) => {
     if (e.key === "Escape" && (!langPopover.hidden || !themePopover.hidden)) {
       const wasLang = !langPopover.hidden;
       close(true);
       (wasLang ? langTrigger : themeTrigger).focus();
     }
-  });
+  };
+
+  document.addEventListener("click", onDocClick);
+  document.addEventListener("keydown", onDocKeydown);
 
   return {
     close,
@@ -365,6 +369,10 @@ export function createPopovers(cb: PopoverCallbacks): PopoversController {
     reposition() {
       if (!langPopover.hidden) clampPopover(langPopover, langTrigger);
       if (!themePopover.hidden) clampPopover(themePopover, themeTrigger);
+    },
+    destroy() {
+      document.removeEventListener("click", onDocClick);
+      document.removeEventListener("keydown", onDocKeydown);
     },
   };
 }

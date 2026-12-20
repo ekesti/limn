@@ -1,5 +1,5 @@
-import { TokenKind } from "../js/src/index.ts";
-import type { Theme } from "../js/src/theme.ts";
+import { TokenKind } from "$limn-js/index.ts";
+import type { Theme } from "$limn-js/theme.ts";
 
 export const SWATCH_KINDS: readonly TokenKind[] = [
   TokenKind.Keyword,
@@ -17,10 +17,10 @@ export const LEGEND_KINDS: readonly TokenKind[] = [
   TokenKind.Comment,
 ];
 
-export function getEl<T extends HTMLElement>(id: string): T {
-  const el = document.getElementById(id);
+export function getEl<T extends HTMLElement>(root: ParentNode, id: string): T {
+  const el = root.querySelector<T>(`#${CSS.escape(id)}`);
   if (!el) throw new Error(`Missing element #${id}`);
-  return el as T;
+  return el;
 }
 
 export function escapeHtml(s: string): string {

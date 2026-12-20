@@ -1,0 +1,67 @@
+{
+  "about": "limn raw tokenization throughput (MB/s, higher is better) across Zig, Rust, Go, and Node.js runtimes.",
+  "frameworks": [
+    "zig",
+    "rust",
+    "go",
+    "js"
+  ],
+  "labels": {
+    "zig": "Zig",
+    "rust": "Rust",
+    "go": "Go",
+    "js": "JS / TS"
+  },
+  "metrics": [
+    {
+      "id": "go",
+      "label": "sample.go",
+      "short": "sample.go",
+      "unit": "MB/s",
+      "better": "higher",
+      "group": "Tokenization Throughput",
+      "note": "3,343 B Go source"
+    },
+    {
+      "id": "js",
+      "label": "sample.js",
+      "short": "sample.js",
+      "unit": "MB/s",
+      "better": "higher",
+      "group": "Tokenization Throughput",
+      "note": "3,637 B JavaScript source"
+    },
+    {
+      "id": "rs",
+      "label": "sample.rs",
+      "short": "sample.rs",
+      "unit": "MB/s",
+      "better": "higher",
+      "group": "Tokenization Throughput",
+      "note": "3,788 B Rust source"
+    },
+    {
+      "id": "json",
+      "label": "sample.json",
+      "short": "sample.json",
+      "unit": "MB/s",
+      "better": "higher",
+      "group": "Tokenization Throughput",
+      "note": "2,965 B JSON document"
+    }
+  ],
+  "sizes": {
+    "corpus": {
+      "rows": 4,
+      "label": "4 corpus files (~3-4 KB each)",
+      "short": "corpus (~3-4 KB)",
+      "tab": "Corpus",
+      "values": {
+        "go": [744.44, 705.09, 593.02, 155.66],
+        "js": [366.19, 367.08, 291.42, 66.94],
+        "rs": [591.54, 606.28, 488.65, 111.19],
+        "json": [1042.47, 931.8, 739.34, 158.43]
+      }
+    }
+  }
+}

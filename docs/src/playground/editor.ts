@@ -1,5 +1,5 @@
-import { KIND_COUNT, kindName, type Token, TokenKind } from "../js/src/index.ts";
-import type { Theme } from "../js/src/theme.ts";
+import { KIND_COUNT, kindName, type Token, TokenKind } from "$limn-js/index.ts";
+import type { Theme } from "$limn-js/theme.ts";
 import { escapeHtml, getEl } from "./dom.ts";
 
 const OVERSCAN = 30;
@@ -70,18 +70,19 @@ export interface EditorController {
   readonly isEditorHoverActive: () => boolean;
   readonly focus: () => void;
   readonly markReady: () => void;
+  readonly destroy: () => void;
 }
 
-export function createEditor(cb: EditorCallbacks): EditorController {
-  const gutterSizer = getEl<HTMLDivElement>("gutter-sizer");
-  const gutterContent = getEl<HTMLDivElement>("gutter-content");
-  const editorStage = getEl<HTMLDivElement>("editor-stage");
-  const activeLineEl = getEl<HTMLDivElement>("active-line");
-  const tokenSpotLayer = getEl<HTMLDivElement>("token-spot-layer");
-  const tokenTooltip = getEl<HTMLDivElement>("token-tooltip");
-  const highlightContent = getEl<HTMLDivElement>("highlight-content");
-  const codeInput = getEl<HTMLTextAreaElement>("code-input");
-  const statusCursor = getEl<HTMLSpanElement>("status-cursor");
+export function createEditor(root: HTMLElement, cb: EditorCallbacks): EditorController {
+  const gutterSizer = getEl<HTMLDivElement>(root, "gutter-sizer");
+  const gutterContent = getEl<HTMLDivElement>(root, "gutter-content");
+  const editorStage = getEl<HTMLDivElement>(root, "editor-stage");
+  const activeLineEl = getEl<HTMLDivElement>(root, "active-line");
+  const tokenSpotLayer = getEl<HTMLDivElement>(root, "token-spot-layer");
+  const tokenTooltip = getEl<HTMLDivElement>(root, "token-tooltip");
+  const highlightContent = getEl<HTMLDivElement>(root, "highlight-content");
+  const codeInput = getEl<HTMLTextAreaElement>(root, "code-input");
+  const statusCursor = getEl<HTMLSpanElement>(root, "status-cursor");
 
   let currentSrc = "";
   let currentTokens: readonly Token[] = [];
@@ -456,15 +457,17 @@ export function createEditor(cb: EditorCallbacks): EditorController {
   const resizeObserver = new ResizeObserver(() => refreshMetrics());
   resizeObserver.observe(editorStage);
 
+  const onSelectionChange = () => {
+    if (document.activeElement === codeInput) updateCursor(true);
+  };
+
   codeInput.addEventListener("input", () => cb.onInput());
   codeInput.addEventListener("scroll", syncScroll, { passive: true });
   codeInput.addEventListener("mousedown", () => queueMicrotask(() => updateCursor(true)));
   codeInput.addEventListener("keyup", () => updateCursor(true));
   codeInput.addEventListener("click", () => updateCursor(true));
   codeInput.addEventListener("select", () => updateCursor(true));
-  document.addEventListener("selectionchange", () => {
-    if (document.activeElement === codeInput) updateCursor(true);
-  });
+  document.addEventListener("selectionchange", onSelectionChange);
 
   codeInput.addEventListener("mousemove", (e) => {
     if (!cb.isInspecting() || e.buttons !== 0) {
@@ -585,5 +588,9 @@ export function createEditor(cb: EditorCallbacks): EditorController {
     isEditorHoverActive: () => hoveredEditorTokIdx !== -1,
     focus: () => codeInput.focus(),
     markReady: () => editorStage.classList.add("is-ready"),
+    destroy() {
+      resizeObserver.disconnect();
+      document.removeEventListener("selectionchange", onSelectionChange);
+    },
   };
 }
