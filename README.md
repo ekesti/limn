@@ -11,8 +11,6 @@
 
 A fast, zero-dependency, synchronous lexical syntax highlighter compiled from one shared grammar spec into native runtimes for Go, Rust, JS/TS, Zig, and C99.
 
-[Documentation](https://limn.ekesti.dev) · [Playground](https://limn.ekesti.dev/playground) · [Benchmarks](https://limn.ekesti.dev/benchmarks) · [Contributing](CONTRIBUTING.md)
-
 - **Unified:** bit-identical tokens across all five targets, running at 48 to 330 MB/s end-to-end HTML throughput.
 - **Self-contained:** 183 built-in languages, 25 themes, offline language detection, HTML and 24-bit ANSI renderers, zero-copy streaming, and line-checkpoint incremental scanning.
 - **Compact:** selective imports (`21.5 KB` gz single-language JS, `140.7 KB` gz for all 183 languages and 25 themes).
@@ -39,6 +37,12 @@ import { tokyoNight } from "limn-hl/theme";
 
 const html = new HtmlRenderer({ theme: tokyoNight }).highlight(all(), src, detect(src));
 ```
+
+#### Links
+
+- [Documentation](https://limn.ekesti.dev)
+- [Playground](https://limn.ekesti.dev/playground)
+- [Benchmarks](https://limn.ekesti.dev/benchmarks)
 
 ### License
 
