@@ -1,3 +1,8 @@
++++
+title = "Languages and Themes"
+description = "All 183 built-in languages, canonical names, aliases, Cargo feature groups, and 25 built-in themes in limn."
++++
+
 # Languages and Themes
 
 ## Supported Languages

@@ -26,4 +26,4 @@ let text = renderer.highlight(lang::all(), src, "rs");
 
 Spans without `'\t'` (or with `tab_width: 0`) borrow directly from `src`. Use `highlight_owned` for `Text<'static>`, or `render` when you already have `Vec<Token>`. Disable default features (`default-features = false`) to pick a custom subset of languages from `limn-hl`.
 
-See [`docs/integrations.md`](https://github.com/ekesti/limn/blob/main/docs/integrations.md) for more details.
+See [Framework Integrations](https://limn.ekesti.dev/guides/integrations) for more details.

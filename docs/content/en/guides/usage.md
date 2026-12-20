@@ -1,6 +1,11 @@
++++
+title = "Usage"
+description = "Complete limn usage examples across Go, Rust, JS/TS, Zig, C, and CLI, plus incremental scanning, themes, custom grammars, and size tuning."
++++
+
 # Usage and API Guide
 
-Complete usage examples across all runtimes, HTML styling options, custom grammars and themes, bundle/binary size tuning, and CLI flags. See [`languages.md`](languages.md) for all supported languages and 25 themes, and [`integrations.md`](integrations.md) for Markdown and TUI framework adapters.
+Complete usage examples across all runtimes, HTML styling options, custom grammars and themes, bundle/binary size tuning, and CLI flags. See [Languages and Themes](/reference/languages) for all supported languages and 25 themes, and [Framework Integrations](/guides/integrations) for Markdown and TUI framework adapters.
 
 ## Runtimes
 
@@ -363,47 +368,54 @@ ${cssVarRules()}
 Every runtime lets you build a theme from scratch or override individual token colors and font styles (`bold`, `italic`, `underline`) on top of a built-in theme:
 
 - **JS / TS**: `defineTheme(...)` and `extendTheme(base, overrides)` accept semantic token keys (`kwd`, `str`, `cmnt`, etc.) mapped to a color string or `{ color, bold, italic, underline }`:
-  ```ts
-  import { extendTheme, tokyoNight } from "limn-hl/theme";
 
-  const custom = extendTheme(tokyoNight, {
-    name: "my-tokyo",
-    tokens: {
-      kwd: { color: "#ff00aa", bold: true },
-      cmnt: { color: "#777777", italic: false },
-    },
-  });
-  ```
+```ts
+import { extendTheme, tokyoNight } from "limn-hl/theme";
+
+const custom = extendTheme(tokyoNight, {
+  name: "my-tokyo",
+  tokens: {
+    kwd: { color: "#ff00aa", bold: true },
+    cmnt: { color: "#777777", italic: false },
+  },
+});
+```
+
 - **Go**: `theme.Theme` is a plain value struct with `With`, `WithTokens`, and `WithStyle` helpers:
-  ```go
-  custom := theme.TokyoNight.
-  	With(limn.Keyword, "#ff00aa").
-  	WithStyle(limn.Keyword, theme.StyleBold).
-  	WithStyle(limn.Comment, 0)
-  ```
+
+```go
+custom := theme.TokyoNight.
+	With(limn.Keyword, "#ff00aa").
+	WithStyle(limn.Keyword, theme.StyleBold).
+	WithStyle(limn.Comment, 0)
+```
+
 - **Rust**: `Color::new` accepts `'static` literals at compile time and `Color::owned` accepts runtime `String` values (e.g. from JSON/TOML); `FontStyle` supports `BOLD | ITALIC | UNDERLINE`:
-  ```rust
-  let custom = theme::TOKYO_NIGHT
-      .clone()
-      .with_name("my-tokyo")
-      .with_token(TokenKind::Keyword, theme::Color::owned(user_hex))
-      .with_style(TokenKind::Keyword, theme::FontStyle::BOLD)
-      .with_style(TokenKind::Comment, theme::FontStyle::NONE);
-  ```
+
+```rust
+let custom = theme::TOKYO_NIGHT
+    .clone()
+    .with_name("my-tokyo")
+    .with_token(TokenKind::Keyword, theme::Color::owned(user_hex))
+    .with_style(TokenKind::Keyword, theme::FontStyle::BOLD)
+    .with_style(TokenKind::Comment, theme::FontStyle::NONE);
+```
+
 - **Zig**: `const custom = limn.theme.tokyo_night.withToken(.keyword, "#ff00aa").withStyle(.keyword, .{ .bold = true }).withStyle(.comment, .{});`
 - **C**: pass a `limn_custom_theme` (with `tokens` and `styles` bitmasks `LIMN_STYLE_BOLD | LIMN_STYLE_ITALIC | LIMN_STYLE_UNDERLINE`) via `limn_html_options.custom_theme` or `limn_render_ansi_custom`.
 - **CLI**: pass a JSON file to `-theme` (with optional `"extends"` to inherit from any built-in theme):
-  ```json
-  {
-    "name": "my-tokyo",
-    "extends": "tokyo-night",
-    "bg": "#101018",
-    "tokens": {
-      "kwd": { "color": "#ff00aa", "bold": true },
-      "cmnt": { "color": "#777777", "italic": false }
-    }
+
+```json
+{
+  "name": "my-tokyo",
+  "extends": "tokyo-night",
+  "bg": "#101018",
+  "tokens": {
+    "kwd": { "color": "#ff00aa", "bold": true },
+    "cmnt": { "color": "#777777", "italic": false }
   }
-  ```
+}
+```
 
 Token CSS class suffixes (`--limn-*` / `.limn-*`):
 
@@ -545,12 +557,12 @@ reg.scan_from(
 - **Normalize the default state to empty bytes**: passing `&[]` / `nil` / `new Uint8Array(0)` / `&.{}` produces `Checkpoint::initial()`, so a scanner that returns to its default state converges cleanly with `==` / `equals` / `eql`.
 - **Keep checkpoint state compact**: states of 6 bytes or fewer stay inline with zero heap allocation in Rust and Go. Zig's `Checkpoint` is a zero-allocator value type supporting up to `engine.max_cp_stack` (16) bytes; longer states are skipped.
 - **Check `wants_checkpoints()` before serializing**: if your scanner builds a non-trivial byte buffer for checkpoint state, guard serialization with `wants_checkpoints()` so ordinary `tokenize` / `each_token` calls pay no overhead.
-- **Public languages belong upstream**: if the language is public and broadly useful, consider adding it in `syntax/langs/` instead so all five runtimes and offline detection get it automatically (see [`CONTRIBUTING.md`](../CONTRIBUTING.md)).
+- **Public languages belong upstream**: if the language is public and broadly useful, consider adding it in `syntax/langs/` instead so all five runtimes and offline detection get it automatically (see [`CONTRIBUTING.md`](https://github.com/ekesti/limn/blob/main/CONTRIBUTING.md)).
 
 ## Shrinking Bundle and Binary Size
 
-- **JS / TS**: import only the languages and themes you need instead of `all()`, and skip `limn-hl/detect` if you always know the language. A single-language (`ts`) + HTML + theme bundle is `17.4 KB` gzipped vs `115.7 KB` gzipped for all 85 languages + 25 themes + detector (see [`benchmarks.md`](benchmarks.md)).
-- **Rust**: disable default features and enable only the `lang-*` groups from [`languages.md`](languages.md) plus `render`, `themes`, or `detect`:
+- **JS / TS**: import only the languages and themes you need instead of `all()`, and skip `limn-hl/detect` if you always know the language. A single-language (`ts`) + HTML + theme bundle is `21.5 KB` gzipped vs `236.3 KB` gzipped for all 183 languages + 25 themes + detector (see [Benchmarks](/benchmarks)).
+- **Rust**: disable default features and enable only the `lang-*` groups from [Languages and Themes](/reference/languages) plus `render`, `themes`, or `detect`:
 
 ```toml
 [dependencies]

@@ -2,17 +2,18 @@
 
 ### limn
 
+[![Docs](https://img.shields.io/badge/docs-limn.ekesti.dev-5da994)](https://limn.ekesti.dev)
 [![Playground](https://img.shields.io/badge/playground-live-5da994)](https://ekesti.github.io/limn/)
 [![CI](https://github.com/ekesti/limn/actions/workflows/ci.yml/badge.svg)](https://github.com/ekesti/limn/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/ekesti.dev/limn.svg)](https://pkg.go.dev/ekesti.dev/limn)
 [![crates.io](https://img.shields.io/crates/v/limn-hl.svg)](https://crates.io/crates/limn-hl)
 [![npm](https://img.shields.io/npm/v/limn-hl.svg)](https://www.npmjs.com/package/limn-hl)
 
-A fast, zero-dependency, synchronous lexical syntax highlighter. Try it in the [online playground](https://ekesti.github.io/limn/).
+A fast, zero-dependency, synchronous lexical syntax highlighter. Read the docs at [limn.ekesti.dev](https://limn.ekesti.dev) or try it in the [online playground](https://ekesti.github.io/limn/).
 
 - **Unified.** One shared grammar spec compiled into native runtimes for Go, Rust, JS/TS, and Zig (plus a prebuilt C99 ABI library), producing identical tokens across targets.
 - **Compact.** Zero runtime dependencies, bytecode-driven grammars, selective imports, and 48-330 MB/s end-to-end HTML throughput.
-- **Self-contained.** Ships with [183 languages and 25 themes](https://github.com/ekesti/limn/blob/main/docs/languages.md), offline language detection, HTML and 24-bit ANSI renderers, zero-copy token streaming, resumable incremental scanning, and [framework integrations](https://github.com/ekesti/limn/blob/main/docs/integrations.md).
+- **Self-contained.** Ships with [183 languages and 25 themes](https://limn.ekesti.dev/reference/languages), offline language detection, HTML and 24-bit ANSI renderers, zero-copy token streaming, resumable incremental scanning, and [framework integrations](https://limn.ekesti.dev/guides/integrations).
 
 > [!NOTE]
 > `limn` is a lexical highlighter. It does not build an AST or resolve symbols across scopes; use Tree-sitter or Shiki when you need semantic highlighting or VS Code TextMate scope parity.
@@ -68,25 +69,27 @@ let renderer = limn::render::HtmlRenderer::new(limn::render::HtmlOptions {
 let html = renderer.highlight(reg, src, limn::detect(src));
 ```
 
-See [`docs/usage.md`](https://github.com/ekesti/limn/blob/main/docs/usage.md) for full examples (including Zig, C, CLI, ANSI output, CSS variables, token streaming, and bundle/binary size tuning) and [`docs/integrations.md`](https://github.com/ekesti/limn/blob/main/docs/integrations.md) for Markdown, Ratatui, React, and Vue usage.
+See the [Usage Guide](https://limn.ekesti.dev/guides/usage) for full examples (including Zig, C, CLI, ANSI output, CSS variables, token streaming, and bundle/binary size tuning) and [Framework Integrations](https://limn.ekesti.dev/guides/integrations) for Markdown, Ratatui, React, and Vue usage.
 
 #### Documentation
 
-**Using `limn`**
-- [`docs/usage.md`](https://github.com/ekesti/limn/blob/main/docs/usage.md): Full per-runtime examples (Go, Rust, JS/TS, Zig, C, CLI), API reference, HTML/CSS styling, and size tuning.
-- [`docs/integrations.md`](https://github.com/ekesti/limn/blob/main/docs/integrations.md): Official adapters (`@limn-hl/rehype`, `@limn-hl/markdown-it`, `@limn-hl/marked`, `goldmarklimn`, `limn-ratatui`, `limn-pulldown-cmark`) and React/Vue recipes.
-- [`docs/languages.md`](https://github.com/ekesti/limn/blob/main/docs/languages.md): Supported 183 languages, aliases, Cargo feature groups, and 25 built-in themes.
-- [`docs/benchmarks.md`](https://github.com/ekesti/limn/blob/main/docs/benchmarks.md): Tokenization throughput, HTML comparison, bundle/binary sizes, and reproduction steps.
+Full documentation lives at [limn.ekesti.dev](https://limn.ekesti.dev):
 
-**Internals & Contributing**
-- [`docs/vm.md`](https://github.com/ekesti/limn/blob/main/docs/vm.md): Compiler pipeline, bytecode VM instruction set, dispatch tables, and offline detector architecture.
+**Using `limn`**
+- [Usage](https://limn.ekesti.dev/guides/usage): Full per-runtime examples (Go, Rust, JS/TS, Zig, C, CLI), API reference, HTML/CSS styling, and size tuning.
+- [Framework Integrations](https://limn.ekesti.dev/guides/integrations): Official adapters (`@limn-hl/rehype`, `@limn-hl/markdown-it`, `@limn-hl/marked`, `goldmarklimn`, `limn-ratatui`, `limn-pulldown-cmark`) and React/Vue recipes.
+- [Languages and Themes](https://limn.ekesti.dev/reference/languages): Supported 183 languages, aliases, Cargo feature groups, and 25 built-in themes.
+- [Benchmarks](https://limn.ekesti.dev/benchmarks): Tokenization throughput, HTML comparison, bundle/binary sizes, and reproduction steps.
+
+**Internals and Contributing**
+- [Bytecode VM Architecture](https://limn.ekesti.dev/reference/vm): Compiler pipeline, bytecode VM instruction set, dispatch tables, and offline detector architecture.
 - [`CONTRIBUTING.md`](https://github.com/ekesti/limn/blob/main/CONTRIBUTING.md): Adding languages and themes, running cross-runtime verification, retraining the detector, and releasing.
 - [`AI_POLICY.md`](https://github.com/ekesti/limn/blob/main/AI_POLICY.md): Guidelines for AI-assisted issues, PRs, grammar fixes, and VM changes.
 - [`tools/detect/README.md`](https://github.com/ekesti/limn/blob/main/tools/detect/README.md): Offline detector training toolchain and Go highlight-equivalence scorer.
 
 #### Size & Performance
 
-Packaged footprint across targets (exact configs and reproduction in [`docs/benchmarks.md`](https://github.com/ekesti/limn/blob/main/docs/benchmarks.md)):
+Packaged footprint across targets (exact configs and reproduction in [Benchmarks](https://limn.ekesti.dev/benchmarks)):
 
 | Target | Single language (`ts`) + HTML + 1 theme | All 183 languages + 25 themes + render (+ detect) |
 | --- | ---: | ---: |
@@ -95,7 +98,7 @@ Packaged footprint across targets (exact configs and reproduction in [`docs/benc
 | Rust (LTO + `opt-level = "z"`, stripped delta) | **+139 KB** | **+602 KB** (w/ detect) |
 | Zig / C99 (`liblimn.so`, stripped, all 183 + detect) | - | **1.14 MB** (`ReleaseSmall`) · **1.21 MB** (`ReleaseFast`) |
 
-End-to-end HTML highlighting throughput on ~3-4 KB source files (higher is better; tokenization numbers up to 1 GB/s, bundle/binary sizes, and reproduction steps in [`docs/benchmarks.md`](https://github.com/ekesti/limn/blob/main/docs/benchmarks.md)):
+End-to-end HTML highlighting throughput on ~3-4 KB source files (higher is better; tokenization numbers up to 1 GB/s, bundle/binary sizes, and reproduction steps in [Benchmarks](https://limn.ekesti.dev/benchmarks)):
 
 | Ecosystem | Library | `sample.go` | `sample.js` | `sample.rs` | `sample.json` | vs. limn |
 | --- | --- | ---: | ---: | ---: | ---: | --- |

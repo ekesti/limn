@@ -1,3 +1,8 @@
++++
+title = "Bytecode VM Architecture"
+description = "Compiler pipeline, declarative DSL, V2 bytecode wire format, 28-opcode PatOp micro-VM, incremental checkpoints, and offline detection."
++++
+
 # Limn Bytecode VM Architecture
 
 Limn compiles declarative specs for all built-in languages (plus 2 internal sub-grammars for shell argument and Makefile recipe contexts) and all language-detection rules into compact bytecodes executed by a uniform, allocation-free scanner VM across Go, Rust, TypeScript, and Zig. There are no handwritten language parsers in any target runtime.
@@ -6,10 +11,10 @@ Limn compiles declarative specs for all built-in languages (plus 2 internal sub-
 
 Dependencies flow strictly downward from the declarative Frontend DSL, through static analysis and lowering, into Backend VM IR, group-shared flat pools, declarative V2 bytecode encoding, and the 4 target runtimes:
 
-```
+```text
 syntax/                     Declarative Frontend DSL (TypeScript)
   langs/                    Flat per-language files (<lang>.ts, auto-discovered)
-  dsl/                      Declarative authoring primitives & language-family templates
+  dsl/                      Declarative authoring primitives and language-family templates
     builder.ts              defineLang / ModeRef / Trans builder
     charset.ts              256-byte CharSet algebra (cs.*)
     constructs.ts           Shared multi-mode constructs (cPreproc, bracketAttr, softDemoteCheck, ...)
@@ -60,7 +65,44 @@ Each VM runtime is split into 6 focused modules mirroring each other across all 
 
 ## Frontend Declarative DSL and Lowering
 
-Grammar authors write declarative specs using `defineLang` without managing trigger byte masks, character-class bitfields, integer table indices, raw mode strings, or manual mark slots:
+Grammar authors write declarative specs in `syntax/langs/<lang>.ts` using `defineLang` without managing trigger byte masks, character-class bitfields, integer table indices, raw mode strings, or manual mark slots. For example, here is a shortened excerpt of `syntax/langs/json.ts`:
+
+```ts
+import {
+  blockComment, cs, defineLang, esc, ident, identRule,
+  lineComment, lit, number, string, words,
+} from "../dsl/index.ts";
+
+const jsonConsts = words({ const: "true false null Infinity NaN" });
+
+export default defineLang(
+  { name: "json", aliases: ["jsonc", "json5", "jsonl"], group: "data" },
+  (g) => {
+    const val = g.mode("val");
+    const objKey = g.mode("objKey");
+    const objVal = g.mode("objVal");
+
+    val.skipSpaces().rules(
+      lineComment("//"),
+      blockComment("/*", "*/"),
+      string('"', { escape: esc.backslash("hex2", "u4") }),
+      number(),
+      lit("{", "punct", { trans: g.push(objKey) }),
+      lit("[", "punct", { trans: g.push(val) }),
+      lit(["}", "]"], "punct", { trans: g.pop(val) }),
+      identRule({ cont: cs.hyphenIdent, table: jsonConsts }).onFallback(":", "prop"),
+    );
+
+    objKey.skipSpaces().rules(
+      string('"', { escape: esc.backslash("hex2", "u4"), emit: "prop", trans: g.to(objVal) }),
+      lit(["}", "]"], "punct", { trans: g.pop(val) }),
+      ident({ cont: cs.hyphenIdent, fallback: "prop", trans: g.to(objVal) }),
+    );
+  },
+);
+```
+
+Key DSL primitives:
 
 - **`CharSet` (`cs`)**: Immutable 256-byte set algebra (`cs.identStart`, `cs.identCont`, `cs.hyphenIdent`, `cs.of(...)`, `cs.not(...)`, `.union()`, `.exclude()`, `.invert()`) compiled to canonical sorted inclusive byte-range masks (`RangeMask`).
 - **`WordTable` (`words`)**: Named keyword/type/constant tables passed by reference to `ident()`, `.classify()`, and `p.classifySpan()`, collected and deduplicated during lowering.
@@ -82,7 +124,7 @@ The wire format is declarative: it encodes flat rules and per-mode rule-ID lists
 
 Every rule header supports `AtLineStart`, a unified `PrevMask` (with optional `PrevInvert`), and an optional mode transition (`Trans`).
 
-| Op | Purpose | Wire payload & notes |
+| Op | Purpose | Wire payload and notes |
 | --- | --- | --- |
 | `Lit` (`0`) | Fixed literal match | `emit`, `flags` (`CaseInsensitive`, `RequireSpaceAfter`, `HasNextMask`, `InlineBytes`), `cnt`, literal entries, `nextMask?`. When `InlineBytes` is set (all single ASCII bytes), entries are raw byte values sliced directly from `code` instead of string-pool indices. |
 | `Word` (`1`) | Identifier, key, or bareword scan | `flags`, `startMask`, `contMask`, `tableIdx`, optional `fallback`, `wordTrans` (bloom-filtered by `(first, last, len)` tag), `kindTrans`, and up to 3 `checks` (`BeforeTable`, `OnTableHit`, `OnFallback`, optional `consume`/`noSpace`) with auto-inferred 1-byte guard masks. |
@@ -98,7 +140,7 @@ Structured constructs (fenced code blocks, inline code spans, HTML `<script>`/`<
 - **Matching**: `Ret` (`0`), `Byte` (`1`, inline ASCII 1-byte literal), `Lit` (`2`), `LitFold` (`3`), `Class` (`4`), `Span0` (`5`, `min=0` unbounded), `Span1` (`6`, `min=1` unbounded), `SpanRange` (`7`, bounded `min`/`max`), `AnyUtf8` (`8`), `Assert` (`9`: `0=atLimit`, `1=atEol`, `2=atByte0`, `3=spaceOrEof`), `StdNum` (`26`), `ScanEscape` (`27`).
 - **Control flow**: `Choice8`/`Choice16` (`10`/`11`) and `Commit8`/`Commit16` (`12`/`13`) using signed relative offsets from `pc_after_op`; inline `Look` (`14`: `hdr(neg | is16)`, `len`, followed immediately by `subpat..., Ret`, eliminating a separate `Jump` opcode).
 - **Marks, emission, and embeds**: `Mark` (`15`), `EmitCur` (`16`, emits `marks[slotA]..cur` with `trimRight` packed in bit 7 of `kind`), `EmitSpan` (`17`, emits `marks[slotA]..marks[slotB]`), `EmitTable` (`18`), `Embed` (`19`: target modes `0=direct`, `1=lookup`, `2=captureSlice`, `3=selfMode`, plus compiler-set `Tracked` bit and 5-bit `closeKind`).
-- **Structured scanners & bounds**: `Balanced` (`20`), `Until` (`21`), `ScanDelimClose` (`22`, multiline or single-line dynamic delimiters), `ScanLineClose` (`23`, unified heredoc and fence-repeat closer via `FenceRepeat` flag + `maxLead`), `ScanIndentBlock` (`24`), `SetLimit` (`25`, O(1) byte bound snapped back to a UTF-8 character boundary).
+- **Structured scanners and bounds**: `Balanced` (`20`), `Until` (`21`), `ScanDelimClose` (`22`, multiline or single-line dynamic delimiters), `ScanLineClose` (`23`, unified heredoc and fence-repeat closer via `FenceRepeat` flag + `maxLead`), `ScanIndentBlock` (`24`), `SetLimit` (`25`, O(1) byte bound snapped back to a UTF-8 character boundary).
 
 `runPat` uses fixed `[16]` `u32` mark slots, compact `u32` backtrack frames, and deferred action buffers (stably sorted by span start on `Ret`) with zero heap allocations. Rust and Zig specialize `runPat` via a compile-time `EMIT: bool` flag so lookaheads, word checks, number suffixes, and `Balanced` skips strip action buffering and embed logic, and outline cold scanner ops so the hot interpreter loop stays small in L1i. Single-op inline `Look` bodies (`Class`/`Byte` + `Ret`) and `Choice` followed by `Byte`/`Lit` short-circuit without recursion or backtrack frame pushes.
 
@@ -124,9 +166,9 @@ The local dispatch table uses 11 action classes:
 2. **`DefaultRun` (`2`) / `Newline` (`3`)**: Consume unmatched runs as `defaultKind` or apply newline transitions. Modes whose `DefaultRun` set has `<= 3` stop bytes (such as HTML text, template strings, block comments, and Markdown) store those stop bytes directly and jump via SWAR/SIMD `findByte1/2/3`.
 3. **`PopReconsume` (`4`)**: Pop or switch one-shot lookahead modes (`afterDot`, `typeExpect`, `ppInclude`, `lineStart`) on mismatch without consuming the byte.
 4. **`Ident` (`5`)**: Unified fast-ident path on `m.fastIdentIdx`. During init, each `WordRule` precomputes phase presence bits and combined guard masks (`checkAdjMask` / `checkWsMask`) so one bit-test skips `matchWordChecks` on common terminators (` `, `;`, `,`, `)`, `.`, `\n`), and a single horizontal-whitespace scan is shared between `checks` and `CallParen`.
-5. **`EmitSingleBase` (`6..22`, 17 kinds) & `EmitTransBase` (`23..38`, 16 slots)**: Unconditional single-byte token coalescing and single-byte literals with mode transitions.
+5. **`EmitSingleBase` (`6..22`, 17 kinds) and `EmitTransBase` (`23..38`, 16 slots)**: Unconditional single-byte token coalescing and single-byte literals with mode transitions.
 6. **`GuardBase` (`39..54`, 16 slots)**: Unified guard slot into `guardPool`, handling second-byte literal guards (`.`, `/`, `=`, `+`, `<`), prefixed-string ident guards (Rust `b`/`c`/`r`, Python `f`/`r`/`b`/`u`, C++ `R`), and `atLineStart`-only prefix guards before `Ident` (so Python hits `Ident` on non-line-start identifiers). Falls back to `Chain` if a mode exceeds 16 guards.
-7. **`DirectBase` (`55..223`) & `ChainBase` (`224..255`)**: Direct single-rule dispatch or deduplicated candidate chain evaluated via `execRule`.
+7. **`DirectBase` (`55..223`) and `ChainBase` (`224..255`)**: Direct single-rule dispatch or deduplicated candidate chain evaluated via `execRule`.
 
 ### Core Primitives (`cursor`, `WordTable`, and `Emitter`)
 
@@ -147,5 +189,3 @@ Incremental scanning (`scan_from` / `ScanFrom` / `scanFrom`) hooks directly into
 ## Unified Language Detection
 
 `tools/compiler/detect.ts` loads `tools/detect/model.json` (trained offline via `tools/detect/`, `41kb` tier: `56.1 KB` static `.rodata` in native targets, `47.0 KB` gzipped in JS; `96.7%` highlight-equivalence / `88.6%` exact accuracy on repo-disjoint tests) along with shebang and unambiguous header fast paths across all built-in languages. `tools/compiler/` hashes feature keys with FNV-1a (`u32`, verified collision-free at compile time), sorts them ascending, and emits static `u32`/`u16`/`u8` + packed `int8` tables (`detect_gen.go`, `rust/src/generated/detect.rs`, Base64-encoded `js/src/generated/detect.ts`, and `zig/src/generated/detect.zig`). All four runtimes share the same single-pass `<= 4 KB` scanner and pure-integer L2 scoring formula (`Detect` and `DetectIn`) with zero heap allocations in Go, Rust, and Zig.
-
-For step-by-step instructions on adding languages, adding themes, running cross-runtime verification, or releasing, see [`CONTRIBUTING.md`](../CONTRIBUTING.md).

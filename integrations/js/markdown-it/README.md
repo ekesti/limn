@@ -26,4 +26,4 @@ const md = new MarkdownIt().use(markdownItLimn, {
 const html = md.render(markdown);
 ```
 
-Pass a custom `new Registry([...])` instead of `all()` and omit `detect` to tree-shake unused languages and the detector. See [`docs/integrations.md`](https://github.com/ekesti/limn/blob/main/docs/integrations.md) for all options.
+Pass a custom `new Registry([...])` instead of `all()` and omit `detect` to tree-shake unused languages and the detector. See [Framework Integrations](https://limn.ekesti.dev/guides/integrations) for all options.

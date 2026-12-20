@@ -42,4 +42,4 @@ func main() {
 }
 ```
 
-See [`docs/integrations.md`](https://github.com/ekesti/limn/blob/main/docs/integrations.md) for custom registries, CSS-class output, and priority options.
+See [Framework Integrations](https://limn.ekesti.dev/guides/integrations) for custom registries, CSS-class output, and priority options.

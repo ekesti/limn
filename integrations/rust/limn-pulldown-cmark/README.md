@@ -27,4 +27,4 @@ let hl = Highlighter::new(
 let html = hl.render_html("```rs\nfn main() {}\n```\n");
 ```
 
-To use custom `pulldown_cmark::Parser` flags or inspect events, wrap any `Event` iterator with `hl.events(parser)`. See [`docs/integrations.md`](https://github.com/ekesti/limn/blob/main/docs/integrations.md) for more details.
+To use custom `pulldown_cmark::Parser` flags or inspect events, wrap any `Event` iterator with `hl.events(parser)`. See [Framework Integrations](https://limn.ekesti.dev/guides/integrations) for more details.

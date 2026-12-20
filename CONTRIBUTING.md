@@ -20,7 +20,7 @@ just web          # launch local interactive playground
 
 ## Adding a Language
 
-1. **Write the grammar spec**: add `syntax/langs/<lang>.ts` exporting a default `SyntaxLang` built with `defineLang` or a family helper from `syntax/dsl/` (see [`docs/vm.md`](docs/vm.md) for DSL primitives and VM architecture). Files under `syntax/langs/` are auto-discovered.
+1. **Write the grammar spec**: add `syntax/langs/<lang>.ts` exporting a default `SyntaxLang` built with `defineLang` or a family helper from `syntax/dsl/` (see [`docs/content/en/reference/vm.md`](docs/content/en/reference/vm.md) for DSL primitives and VM architecture). Files under `syntax/langs/` are auto-discovered.
 2. **Train language detection**: pull the pinned raw corpus snapshot once, then add corpus entries and retrain `tools/detect/model.json` via `tools/detect`:
    ```sh
    uv run --project tools/detect limn-detect pull-corpus
@@ -35,7 +35,7 @@ just web          # launch local interactive playground
 
 1. Add the palette definition to [`themes/index.ts`](themes/index.ts).
 2. Run `just gen` to regenerate theme tables across Go, Rust, JS/TS, and Zig.
-3. Update [`docs/languages.md`](docs/languages.md) and run `just check`.
+3. Update [`docs/content/en/reference/languages.md`](docs/content/en/reference/languages.md) and run `just check`.
 
 ## Cross-Runtime Verification
 

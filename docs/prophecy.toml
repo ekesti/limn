@@ -1,0 +1,73 @@
+prophecy = 1
+
+[site]
+id = "limn-docs"
+origin = "https://limn.ekesti.dev"
+title = "limn"
+description = "Fast, zero-dependency, synchronous lexical syntax highlighter across Go, Rust, JS/TS, Zig, and C99."
+preset = "docs"
+
+[i18n]
+default = "en"
+locales = ["en"]
+
+[[nav]]
+to = "/overview"
+label = "Overview"
+
+[[nav]]
+to = "/guides/usage"
+label = "Guides"
+
+[[nav]]
+to = "/reference/languages"
+label = "Languages"
+
+[[nav]]
+to = "/benchmarks"
+label = "Benchmarks"
+
+[[nav]]
+to = "https://ekesti.github.io/limn/"
+label = "Playground"
+
+[repo]
+url = "https://github.com/ekesti/limn"
+branch = "main"
+dir = "docs"
+
+[theme]
+accent = "#5da994"
+scheme = "auto"
+
+[footer]
+note = "Copyright © 2026 Ekesti Labs · MIT"
+
+[[footer.groups]]
+title = "Start"
+links = [
+  { label = "Overview", to = "/overview" },
+  { label = "Usage", to = "/guides/usage" },
+  { label = "Integrations", to = "/guides/integrations" },
+  { label = "Playground", to = "https://ekesti.github.io/limn/" },
+]
+
+[[footer.groups]]
+title = "Reference"
+links = [
+  { label = "Languages and Themes", to = "/reference/languages" },
+  { label = "Bytecode VM", to = "/reference/vm" },
+  { label = "Benchmarks", to = "/benchmarks" },
+]
+
+[[footer.groups]]
+title = "Links"
+links = [
+  { label = "GitHub", to = "https://github.com/ekesti/limn" },
+  { label = "Go Reference", to = "https://pkg.go.dev/ekesti.dev/limn" },
+  { label = "crates.io", to = "https://crates.io/crates/limn-hl" },
+  { label = "npm", to = "https://www.npmjs.com/package/limn-hl" },
+]
+
+[build]
+adapter = "vercel"

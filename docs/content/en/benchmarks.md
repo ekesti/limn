@@ -1,6 +1,12 @@
++++
+title = "Benchmarks"
+nav_title = "Benchmarks"
+description = "Tokenization throughput, end-to-end HTML comparison, and bundle/binary sizes across Go, Rust, JS/TS, Zig, and C99."
++++
+
 # Benchmarks and Sizes
 
-Measured on AMD Ryzen 7 PRO 8840HS (Linux `7.3.6` x86_64) across four ~3-4 KB source files in [`bench/corpus`](../bench/corpus):
+Measured on AMD Ryzen 7 PRO 8840HS (Linux `7.3.6` x86_64) across four ~3-4 KB source files in [`bench/corpus`](https://github.com/ekesti/limn/tree/main/bench/corpus):
 
 - `sample.go` (3,343 B)
 - `sample.js` (3,637 B)
@@ -38,9 +44,9 @@ JavaScript browser bundles measured with `bun build --minify --target browser` a
 | Target / Configuration | Minified / Native | Gzipped |
 | --- | ---: | ---: |
 | JS: single language (`ts`) + HTML renderer + 1 theme | 55.7 KB | 21.5 KB |
-| JS: all 183 languages + HTML & ANSI renderers + 25 themes | 348.8 KB | 140.7 KB |
+| JS: all 183 languages + HTML and ANSI renderers + 25 themes | 348.8 KB | 140.7 KB |
 | JS: offline detector (`limn-hl/detect`) | 140.7 KB | 95.2 KB |
-| JS: full bundle (all 183 languages + 25 themes + HTML & ANSI renderers + detect) | 489.2 KB | 236.3 KB |
+| JS: full bundle (all 183 languages + 25 themes + HTML and ANSI renderers + detect) | 489.2 KB | 236.3 KB |
 | Go: single language (`lang.TS()`) + HTML renderer + 1 theme (`-s -w` delta) | +188 KB | - |
 | Go: all 183 languages + 25 themes + HTML renderer + detect (`-s -w` delta) | +604 KB | - |
 | Rust: single language (`lang::ts()`) + HTML renderer + 1 theme (LTO, `opt-level = "z"`, stripped delta) | +139 KB | - |
@@ -54,7 +60,7 @@ JavaScript browser bundles measured with `bun build --minify --target browser` a
 
 All grammars, themes, and highlighters are initialized once before warmup (`8` iterations) and timed over at least `500 ms` per case (`bench/go`, `bench/rust`, `bench/js`, `bench/zig`). `limn`, Chroma, syntect, and Shiki emit inline styles without line numbers; Prism and highlight.js emit CSS class spans.
 
-`limn` executes a lexical bytecode scanner VM ([`vm.md`](vm.md)), whereas TextMate engines such as `syntect` and `Shiki` evaluate full TextMate grammars at higher startup and runtime cost.
+`limn` executes a lexical bytecode scanner VM ([Bytecode VM Architecture](/reference/vm)), whereas TextMate engines such as `syntect` and `Shiki` evaluate full TextMate grammars at higher startup and runtime cost.
 
 To reproduce:
 

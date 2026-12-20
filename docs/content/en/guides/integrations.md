@@ -1,17 +1,22 @@
++++
+title = "Framework Integrations"
+description = "Official limn adapters for rehype, markdown-it, marked, goldmark, Ratatui, pulldown-cmark, and React/Vue recipes."
++++
+
 # Framework Integrations
 
-Core `limn` packages stay zero-dependency. Official framework adapters live under [`integrations/`](../integrations) as separate packages and modules so you only pull in the frameworks you use.
+Core `limn` packages stay zero-dependency. Official framework adapters live under [`integrations/`](https://github.com/ekesti/limn/tree/main/integrations) as separate packages and modules so you only pull in the frameworks you use.
 
 ## Overview
 
 | Ecosystem | Package / Module | Directory | Target Frameworks |
 | --- | --- | --- | --- |
-| JS / TS | `@limn-hl/rehype` | [`integrations/js/rehype`](../integrations/js/rehype) | unified, MDX, Next.js, Astro, react-markdown, Fumadocs |
-| JS / TS | `@limn-hl/markdown-it` | [`integrations/js/markdown-it`](../integrations/js/markdown-it) | markdown-it, VitePress, Slidev |
-| JS / TS | `@limn-hl/marked` | [`integrations/js/marked`](../integrations/js/marked) | marked, streaming chat UIs |
-| Go | `ekesti.dev/limn/integrations/go/goldmarklimn` | [`integrations/go/goldmarklimn`](../integrations/go/goldmarklimn) | goldmark |
-| Rust | `limn-ratatui` | [`integrations/rust/limn-ratatui`](../integrations/rust/limn-ratatui) | Ratatui TUI apps |
-| Rust | `limn-pulldown-cmark` | [`integrations/rust/limn-pulldown-cmark`](../integrations/rust/limn-pulldown-cmark) | pulldown-cmark |
+| JS / TS | `@limn-hl/rehype` | [`integrations/js/rehype`](https://github.com/ekesti/limn/tree/main/integrations/js/rehype) | unified, MDX, Next.js, Astro, react-markdown, Fumadocs |
+| JS / TS | `@limn-hl/markdown-it` | [`integrations/js/markdown-it`](https://github.com/ekesti/limn/tree/main/integrations/js/markdown-it) | markdown-it, VitePress, Slidev |
+| JS / TS | `@limn-hl/marked` | [`integrations/js/marked`](https://github.com/ekesti/limn/tree/main/integrations/js/marked) | marked, streaming chat UIs |
+| Go | `ekesti.dev/limn/integrations/go/goldmarklimn` | [`integrations/go/goldmarklimn`](https://github.com/ekesti/limn/tree/main/integrations/go/goldmarklimn) | goldmark |
+| Rust | `limn-ratatui` | [`integrations/rust/limn-ratatui`](https://github.com/ekesti/limn/tree/main/integrations/rust/limn-ratatui) | Ratatui TUI apps |
+| Rust | `limn-pulldown-cmark` | [`integrations/rust/limn-pulldown-cmark`](https://github.com/ekesti/limn/tree/main/integrations/rust/limn-pulldown-cmark) | pulldown-cmark |
 
 ## JavaScript / TypeScript
 
@@ -183,7 +188,7 @@ const spans = computed(() => {
 
 ### `goldmarklimn`
 
-Separate Go module under [`integrations/go/goldmarklimn`](../integrations/go/goldmarklimn) that registers a concurrent-safe `goldmark` fenced code block renderer.
+Separate Go module under [`integrations/go/goldmarklimn`](https://github.com/ekesti/limn/tree/main/integrations/go/goldmarklimn) that registers a concurrent-safe `goldmark` fenced code block renderer.
 
 ```go
 package main

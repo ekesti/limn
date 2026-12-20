@@ -29,4 +29,4 @@ const marked = new Marked(
 const html = marked.parse(markdown, { async: false });
 ```
 
-Use `all()` from `limn-hl/lang` to enable all 85 built-in languages. See [`docs/integrations.md`](https://github.com/ekesti/limn/blob/main/docs/integrations.md) for all options.
+Use `all()` from `limn-hl/lang` to enable all 85 built-in languages. See [Framework Integrations](https://limn.ekesti.dev/guides/integrations) for all options.
