@@ -1,14 +1,14 @@
-# limn-ratatui
+## limn-ratatui
 
 [`ratatui`](https://crates.io/crates/ratatui) (`ratatui-core`) adapter for [`limn-hl`](https://github.com/ekesti/limn). Streams tokens into `Text`, `Line`, and `Span` values.
 
-## Install
+### Install
 
 ```sh
 cargo add limn-ratatui
 ```
 
-## Usage
+### Usage
 
 ```rust
 use limn_ratatui::limn::{lang, theme};

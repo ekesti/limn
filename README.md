@@ -1,6 +1,6 @@
 ![header](https://raw.githubusercontent.com/ekesti/limn/main/assets/og.png)
 
-### limn
+## limn
 
 [![Docs](https://img.shields.io/badge/docs-limn.ekesti.dev-5da994)](https://limn.ekesti.dev)
 [![Playground](https://img.shields.io/badge/playground-live-5da994)](https://limn.ekesti.dev/playground)
@@ -18,7 +18,7 @@ A fast, zero-dependency, synchronous lexical syntax highlighter compiled from on
 > [!NOTE]
 > `limn` is a lexical highlighter. It does not build an AST or resolve symbols across scopes; use Tree-sitter or Shiki when you need semantic highlighting or VS Code TextMate scope parity.
 
-#### Quick Start
+### Quick Start
 
 | Target | Install |
 | --- | --- |
@@ -38,7 +38,7 @@ import { tokyoNight } from "limn-hl/theme";
 const html = new HtmlRenderer({ theme: tokyoNight }).highlight(all(), src, detect(src));
 ```
 
-#### Links
+### Links
 
 - [Documentation](https://limn.ekesti.dev)
 - [Playground](https://limn.ekesti.dev/playground)
@@ -46,4 +46,6 @@ const html = new HtmlRenderer({ theme: tokyoNight }).highlight(all(), src, detec
 
 ### License
 
-[MIT](LICENSE). Made by [Ray](https://github.com/so1ve) & [Ekesti Labs](https://github.com/ekesti) with ♥️
+Copyright © 2026 [Ray](https://github.com/so1ve) ([Ekesti Labs](https://github.com/ekesti))
+
+`limn` is licensed under the [MIT License](LICENSE).

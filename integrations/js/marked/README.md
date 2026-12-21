@@ -1,14 +1,14 @@
-# @limn-hl/marked
+## @limn-hl/marked
 
 `marked` (v13+) extension for [`limn-hl`](https://github.com/ekesti/limn).
 
-## Install
+### Install
 
 ```sh
 npm install limn-hl @limn-hl/marked
 ```
 
-## Usage
+### Usage
 
 ```ts
 import markedLimn from "@limn-hl/marked";

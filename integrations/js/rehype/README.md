@@ -1,14 +1,14 @@
-# @limn-hl/rehype
+## @limn-hl/rehype
 
 Rehype plugin for [`limn-hl`](https://github.com/ekesti/limn). Builds HAST `<span>` nodes directly from `eachToken` with zero HTML re-parsing.
 
-## Install
+### Install
 
 ```sh
 npm install limn-hl @limn-hl/rehype
 ```
 
-## Usage
+### Usage
 
 ```ts
 import rehypeLimn from "@limn-hl/rehype";

@@ -1,14 +1,14 @@
-# @limn-hl/markdown-it
+## @limn-hl/markdown-it
 
 `markdown-it` plugin for [`limn-hl`](https://github.com/ekesti/limn). Hooks `md.options.highlight` without double `<pre>` wrapping.
 
-## Install
+### Install
 
 ```sh
 npm install limn-hl @limn-hl/markdown-it
 ```
 
-## Usage
+### Usage
 
 ```ts
 import markdownItLimn from "@limn-hl/markdown-it";

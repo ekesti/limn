@@ -1,14 +1,14 @@
-# goldmarklimn
+## goldmarklimn
 
 [`goldmark`](https://github.com/yuin/goldmark) fenced code block renderer for [`limn`](https://github.com/ekesti/limn).
 
-## Install
+### Install
 
 ```sh
 go get ekesti.dev/limn/integrations/go/goldmarklimn
 ```
 
-## Usage
+### Usage
 
 ```go
 package main

@@ -1,14 +1,14 @@
-# limn-pulldown-cmark
+## limn-pulldown-cmark
 
 [`pulldown-cmark`](https://crates.io/crates/pulldown-cmark) event adapter for [`limn-hl`](https://github.com/ekesti/limn). Replaces fenced code blocks with highlighted HTML while passing all other events through unchanged.
 
-## Install
+### Install
 
 ```sh
 cargo add limn-pulldown-cmark
 ```
 
-## Usage
+### Usage
 
 ```rust
 use limn_pulldown_cmark::Highlighter;
