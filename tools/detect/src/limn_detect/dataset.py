@@ -36,6 +36,23 @@ _MD_SLICE_RE = re.compile(
     r"|\*\*[^*\n]+\*\*"
     r"|~~[^~\n]+~~"
 )
+# Filter out C++ and Objective-C `.h` headers misclassified under `c` in The Stack.
+_C_NON_C_RE = re.compile(
+    r"(?:^|\n)[ \t]*(?:template[ \t]*<|namespace[ \t]+[A-Za-z_{]|using[ \t]+namespace\b|(?:public|private|protected)[ \t]*:)"
+    r"|\b(?:std::|typename\b|constexpr\b|virtual\b|noexcept\b|decltype\b|nullptr\b|(?:static|reinterpret|dynamic|const)_cast\s*<)"
+    r"|(?:^|\n)[ \t]*class[ \t]+[A-Za-z_]\w*(?:[ \t]+final)?[ \t]*[:{;]"
+    r"|#include[ \t]*<(?:iostream|vector|string|memory|map|algorithm|unordered_map|unordered_set|functional|optional|variant|sstream|fstream|thread|mutex|atomic|tuple|array|set|queue|stack|deque|list|utility|type_traits|chrono|exception|stdexcept|iterator|numeric|limits|bitset|regex|filesystem|span|string_view)>"
+    r"|(?:^|\n)[ \t]*(?:[\w*&<> \t]+)?[A-Za-z_]\w*::[A-Za-z_~]\w*[ \t]*\("
+    r"|@(?:interface|implementation|protocol|property|synthesize|dynamic|end|selector|class|optional|required|autoreleasepool)\b"
+    r"|(?:^|\n)[ \t]*#import[ \t]+[<\"']"
+)
+
+
+def valid_raw_for_lang(text: str, lang: str) -> bool:
+    """Rejects strongly mislabeled raw corpus files (e.g. C++/ObjC `.h` headers in `c`)."""
+    if lang == "c":
+        return not _C_NON_C_RE.search(text)
+    return True
 
 
 def load_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -385,6 +402,8 @@ def build_splits(
                 r = json.loads(line)
                 lang = r["lang"]
                 if lang not in by_lang_repo:
+                    continue
+                if not valid_raw_for_lang(r["text"], lang):
                     continue
                 h = _norm_hash(r["text"])
                 if h in seen_global:

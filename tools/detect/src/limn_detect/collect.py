@@ -25,6 +25,7 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
+from .dataset import valid_raw_for_lang
 from .paths import RAW_DIR
 
 SKIP_DIRS = frozenset((".git", "node_modules", "vendor", "dist", "build", "target", ".venv"))
@@ -163,7 +164,7 @@ def collect_from_stack_smol_xl(
             if len(rows) >= target:
                 break
             t = clean_source_text(str(txt))
-            if not t:
+            if not t or not valid_raw_for_lang(t, lang):
                 continue
             repo_id = f"hf:{rp}" if rp else f"hf:unknown_{len(rows)}_{i}"
             if repo_cnt[repo_id] >= max_per_repo:
@@ -228,7 +229,7 @@ def collect_from_hf_dataset(
                 or ""
             )
             t = clean_source_text(str(txt))
-            if not t:
+            if not t or not valid_raw_for_lang(t, lang):
                 continue
             rp = (
                 row.get("repo_name")
