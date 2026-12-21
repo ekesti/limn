@@ -47,7 +47,7 @@ export default codeLang({
     typeAfterArrow: true,
     genericCall: "<>",
   },
-  comments: { line: "//", block: ["/*", "*/"] },
+  comments: { line: "//", block: ["/*", "*/"], doc: "doc-doxygen" },
   strings: [
     strSpec('"', "'").prefix(["u8", "u", "U", "L"]).escape(cppEsc),
     strSpec('"', "'").escape(cppEsc),

@@ -1,7 +1,7 @@
 import type { TokenKey } from "../../schema.ts";
 import { defineLang, type GrammarBuilder, type ModeBuilder } from "../builder.ts";
 import { type CharSet, cs } from "../charset.ts";
-import { type CodeContext, softDemoteCheck } from "../constructs.ts";
+import { type CodeContext, docCommentRule, softDemoteCheck } from "../constructs.ts";
 import { esc, type EscapeSpec } from "../escape.ts";
 import { interpExprKey, interpExprPair, type InterpSpec } from "../interp.ts";
 import { sigilIdent } from "../helpers.ts";
@@ -226,6 +226,7 @@ export interface CodeLangInput extends SyntaxLangMeta {
     readonly line?: string | readonly string[];
     readonly block?: readonly [string, string];
     readonly nested?: boolean;
+    readonly doc?: "doc-comment" | "doc-javadoc" | "doc-phpdoc" | "doc-doxygen";
   };
   readonly strings?: readonly CodeStringEntry[];
   readonly numberSuffix?: PatInput;
@@ -386,7 +387,11 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
               checks: afterDotChecks,
             })
           : undefined;
+      const docComment = spec.comments?.doc
+        ? docCommentRule(g, spec.comments.doc)
+        : undefined;
       const expectComments: SyntaxRule[] = [
+        ...(docComment ? [docComment] : []),
         ...(spec.comments?.block
           ? [
               blockComment(spec.comments.block[0], spec.comments.block[1], {
@@ -714,6 +719,7 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
         typeGroupBracket,
         fnParams: fnParams?.outer,
         funcAfterName,
+        docComment,
         start: startSet,
         cont: contSet,
         table: mainTable,
@@ -765,6 +771,10 @@ export function codeLang(spec: CodeLangInput): SyntaxLang {
             }),
           );
         }
+      }
+
+      if (docComment) {
+        headRules.push(docComment);
       }
 
       if (spec.comments?.block) {

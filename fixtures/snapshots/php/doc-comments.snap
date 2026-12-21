@@ -1,0 +1,143 @@
+| <?php
+  ^^^^^ kwd
+| /**
+  ^^^~ cmnt
+|  * @param string $name
+  ^^^ cmnt
+     ^^^^^^ kwd
+           ^ cmnt
+            ^^^^^^ type
+                  ^ cmnt
+                   ^^^^^ var
+                        ~ cmnt
+|  * @param ?Foo|null $opt
+  ^^^ cmnt
+     ^^^^^^ kwd
+           ^ cmnt
+            ^ oper
+             ^^^ type
+                ^ oper
+                 ^^^^ type
+                     ^ cmnt
+                      ^^^^ var
+                          ~ cmnt
+|  * @param array<string, int> $map
+  ^^^ cmnt
+     ^^^^^^ kwd
+           ^ cmnt
+            ^^^^^ type
+                 ^ oper
+                  ^^^^^^ type
+                        ^ punct
+                         ^ cmnt
+                          ^^^ type
+                             ^ oper
+                              ^ cmnt
+                               ^^^^ var
+                                   ~ cmnt
+|  * @param array{id: int, name?: string} $shape
+  ^^^ cmnt
+     ^^^^^^ kwd
+           ^ cmnt
+            ^^^^^ type
+                 ^ punct
+                  ^^ prop
+                    ^ punct
+                     ^ cmnt
+                      ^^^ type
+                         ^ punct
+                          ^ cmnt
+                           ^^^^ prop
+                               ^ oper
+                                ^ punct
+                                 ^ cmnt
+                                  ^^^^^^ type
+                                        ^ punct
+                                         ^ cmnt
+                                          ^^^^^^ var
+                                                ~ cmnt
+|  * @param \App\Models\User[] &$users
+  ^^^ cmnt
+     ^^^^^^ kwd
+           ^ cmnt
+            ^ punct
+             ^^^ type
+                ^ punct
+                 ^^^^^^ type
+                       ^ punct
+                        ^^^^ type
+                            ^^ punct
+                              ^ cmnt
+                               ^ oper
+                                ^^^^^^ var
+                                      ~ cmnt
+|  * @param (Foo&Bar)|null ...$rest
+  ^^^ cmnt
+     ^^^^^^ kwd
+           ^ cmnt
+            ^ punct
+             ^^^ type
+                ^ oper
+                 ^^^ type
+                    ^ punct
+                     ^ oper
+                      ^^^^ type
+                          ^ cmnt
+                           ^^^ punct
+                              ^^^^^ var
+                                   ~ cmnt
+|  * @param callable(int): bool $cb
+  ^^^ cmnt
+     ^^^^^^ kwd
+           ^ cmnt
+            ^^^^^^^^ type
+                    ^ punct
+                     ^^^ type
+                        ^^ punct
+                          ^ cmnt
+                           ^^^^ type
+                               ^ cmnt
+                                ^^^ var
+                                   ~ cmnt
+|  * @return string Description here
+  ^^^ cmnt
+     ^^^^^^^ kwd
+            ^ cmnt
+             ^^^^^^ type
+                   ^^^^^^^^^^^^^^^^^~ cmnt
+|  * @throws \InvalidArgumentException When invalid
+  ^^^ cmnt
+     ^^^^^^^ kwd
+            ^ cmnt
+             ^ punct
+              ^^^^^^^^^^^^^^^^^^^^^^^^ type
+                                      ^^^^^^^^^^^^^~ cmnt
+|  */
+  ^^^ cmnt
+| function handle($name, $opt, $map, $shape, &$users, ...$rest) {
+  ^^^^^^^^ kwd
+           ^^^^^^ func
+                 ^ punct
+                  ^^^^^ var
+                       ^ punct
+                         ^^^^ var
+                             ^ punct
+                               ^^^^ var
+                                   ^ punct
+                                     ^^^^^^ var
+                                           ^ punct
+                                             ^ oper
+                                              ^^^^^^ var
+                                                    ^ punct
+                                                      ^^^ punct
+                                                         ^^^^^ var
+                                                              ^ punct
+                                                                ^ punct
+|     /* @param string $ignored */
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|     return $name;
+      ^^^^^^ kwd
+             ^^^^^ var
+                  ^ punct
+| }
+  ^ punct

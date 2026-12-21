@@ -1,0 +1,54 @@
+| /**
+  ^^^~ cmnt
+|  * Maps items in order.
+  ^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|  *
+  ^^~ cmnt
+|  * @tparam A element type
+  ^^^ cmnt
+     ^^^^^^^ kwd
+            ^ cmnt
+             ^ type
+              ^^^^^^^^^^^^^~ cmnt
+|  * @param xs input sequence
+  ^^^ cmnt
+     ^^^^^^ kwd
+           ^ cmnt
+            ^^ var
+              ^^^^^^^^^^^^^^^~ cmnt
+|  * @throws IllegalArgumentException if empty
+  ^^^ cmnt
+     ^^^^^^^ kwd
+            ^ cmnt
+             ^^^^^^^^^^^^^^^^^^^^^^^^ type
+                                     ^^^^^^^^^~ cmnt
+|  * @return mapped sequence
+  ^^^ cmnt
+     ^^^^^^^ kwd
+            ^^^^^^^^^^^^^^^^~ cmnt
+|  */
+  ^^^ cmnt
+| def mapAll[A](xs: Seq[A]): Seq[A] = {
+  ^^^ kwd
+      ^^^^^^ func
+            ^ punct
+             ^ type
+              ^^ punct
+                ^^ var
+                  ^ punct
+                    ^^^ type
+                       ^ punct
+                        ^ type
+                         ^^^ punct
+                             ^^^ type
+                                ^ punct
+                                 ^ type
+                                  ^ punct
+                                    ^ oper
+                                      ^ punct
+|   /* @param ignored plain block comment */
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|   xs
+    ^^ var
+| }
+  ^ punct

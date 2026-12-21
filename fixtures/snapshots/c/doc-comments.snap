@@ -1,0 +1,78 @@
+| /**
+  ^^^~ cmnt
+|  * @brief Adds two integers.
+  ^^^ cmnt
+     ^^^^^^ kwd
+           ^^^^^^^^^^^^^^^^^^^~ cmnt
+|  * \param a first
+  ^^^ cmnt
+     ^^^^^^ kwd
+           ^ cmnt
+            ^ var
+             ^^^^^^~ cmnt
+|  * \param[in,out] b second
+  ^^^ cmnt
+     ^^^^^^ kwd
+           ^ punct
+            ^^ kwd
+              ^ punct
+               ^^^ kwd
+                  ^ punct
+                   ^ cmnt
+                    ^ var
+                     ^^^^^^^~ cmnt
+|  * \retval EINVAL on overflow
+  ^^^ cmnt
+     ^^^^^^^ kwd
+            ^ cmnt
+             ^^^^^^ var
+                   ^^^^^^^^^^^^~ cmnt
+|  * Escapes \t \0 \x1f stay comment while \c NULL and \n are commands.
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+                                           ^^ kwd
+                                             ^^^^^^^^^^ cmnt
+                                                       ^^ kwd
+                                                         ^^^^^^^^^^^^^^~ cmnt
+|  */
+  ^^^ cmnt
+| int add(int a, int *b) {
+  ^^^ type
+      ^^^ func
+         ^ punct
+          ^^^ type
+              ^ var
+               ^ punct
+                 ^^^ type
+                     ^ oper
+                      ^ var
+                       ^ punct
+                         ^ punct
+|     /* \param ignored plain block comment */
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|     return a + *b;
+      ^^^^^^ kwd
+             ^ var
+               ^ oper
+                 ^ oper
+                  ^ var
+                   ^ punct
+| }
+  ^ punct
+|
+| struct Counter {
+  ^^^^^^ kwd
+         ^^^^^^^ type
+                 ^ punct
+|     /** @brief current value */
+      ^^^^ cmnt
+          ^^^^^^ kwd
+                ^^^^^^^^^^^^^^^^^ cmnt
+|     int count; /**< \brief trailing doc */
+      ^^^ type
+          ^^^^^ prop
+               ^ punct
+                 ^^^^^ cmnt
+                      ^^^^^^ kwd
+                            ^^^^^^^^^^^^^^^^ cmnt
+| };
+  ^^ punct

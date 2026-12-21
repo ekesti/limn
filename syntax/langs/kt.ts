@@ -49,6 +49,7 @@ export default codeLang({
     const ktFunHead = g.expect(
       "ktFunHead",
       lineComment("//"),
+      ...(ctx.docComment ? [ctx.docComment] : []),
       blockComment("/*", "*/", { nested: true }),
       rule(
         p.seq(
@@ -92,7 +93,7 @@ export default codeLang({
     camelType: true,
     genericCall: "<>",
   },
-  comments: { line: "//", block: ["/*", "*/"], nested: true },
+  comments: { line: "//", block: ["/*", "*/"], nested: true, doc: "doc-javadoc" },
   strings: [
     strSpec('"').triple().interp(interp.dollar()),
     strSpec('"').escape(esc.backslash("u4")).interp(interp.dollar()),

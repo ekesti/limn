@@ -27,6 +27,7 @@ export interface CodeContext {
   readonly typeGroupBracket?: ModeBuilder;
   readonly fnParams?: ModeRef;
   readonly funcAfterName?: ModeRef;
+  readonly docComment?: SyntaxRule;
   readonly start: CharSet;
   readonly cont: CharSet;
   readonly table: WordTable;
@@ -159,6 +160,22 @@ export function bracketAttr(
   ctx.inheritRoot(attrPair.outer, { beforePunct: attrPair.outerPrefix });
   ctx.inheritRoot(attrPair.nested, { beforePunct: attrPair.nestedPrefix });
   return lit(openers, "punct", { trans: g.push(attrHead) });
+}
+
+/** Doc-comment rule (`/** ... *\/`, excluding `/**\/` and `/*** ...`) embedding a doc-comment dialect. */
+export function docCommentRule(g: GrammarBuilder, target: string): SyntaxRule {
+  const docClose = g
+    .mode("docClose")
+    .onDefault(g.popReconsume())
+    .rules(lit("*/", "cmnt", { trans: g.pop() }));
+  return rule(
+    p.seq(
+      p.seq("/", "*", "*").emit("cmnt"),
+      p.notLook(p.char(cs.of("/*"))),
+      p.until("*/", { body: { embed: target, fallback: "cmnt" } }),
+    ),
+    { trans: g.push(docClose) },
+  );
 }
 
 /** Block comment whose open and close delimiters only match when alone on a line (e.g. MATLAB `%{` / `%}`). */

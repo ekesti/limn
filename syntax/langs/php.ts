@@ -124,7 +124,7 @@ export default codeLang({
     typeBinOps: ["|", "&"],
     typePrefixRules: [lit("?", "oper"), lit("\\", "punct")],
   },
-  comments: { block: ["/*", "*/"] },
+  comments: { block: ["/*", "*/"], doc: "doc-phpdoc" },
   strings: [
     {
       quote: '"',

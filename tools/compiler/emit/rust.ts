@@ -175,6 +175,19 @@ function renderRustGrammars(bundle: EncodedBundle): string {
     }
   };
 
+  const internalFnGroups = new Map<string, Set<LangGroup>>();
+  for (const enc of encodedLangs) {
+    if (enc.baseLang) continue;
+    for (const target of enc.embeds) {
+      let set = internalFnGroups.get(target);
+      if (!set) {
+        set = new Set();
+        internalFnGroups.set(target, set);
+      }
+      for (const g of enc.featureGroups) set.add(g);
+    }
+  }
+
   for (const enc of encodedLangs) {
     const { spec, tables, hasOwnTables, poolId, featureGroups, baseLang, startMode, embeds, code } = enc;
     const cfg = rustCfgAttr(featureGroups);
@@ -218,25 +231,30 @@ function renderRustGrammars(bundle: EncodedBundle): string {
         "};",
       );
     }
-    lines.push(
-      "",
-      cfg,
-      ...(spec.internal
-        ? [
-            `fn ${fnName}() -> &'static Grammar {`,
-            "    static GRAM: OnceLock<Grammar> = OnceLock::new();",
-            `    GRAM.get_or_init(|| vm::build_vm_grammar(&${id}))`,
-            "}",
-          ]
-        : [
-            `/// Returns the ${spec.name} grammar.`,
-            "#[must_use]",
-            `pub fn ${fnName}() -> &'static Grammar {`,
-            "    static GRAM: OnceLock<Grammar> = OnceLock::new();",
-            `    GRAM.get_or_init(|| vm::build_vm_grammar(&${id}))`,
-            "}",
-          ]),
-    );
+    if (spec.internal) {
+      const callerGroups = internalFnGroups.get(spec.name);
+      if (callerGroups && callerGroups.size > 0) {
+        lines.push(
+          "",
+          rustCfgAttr([...callerGroups].sort()),
+          `fn ${fnName}() -> &'static Grammar {`,
+          "    static GRAM: OnceLock<Grammar> = OnceLock::new();",
+          `    GRAM.get_or_init(|| vm::build_vm_grammar(&${id}))`,
+          "}",
+        );
+      }
+    } else {
+      lines.push(
+        "",
+        cfg,
+        `/// Returns the ${spec.name} grammar.`,
+        "#[must_use]",
+        `pub fn ${fnName}() -> &'static Grammar {`,
+        "    static GRAM: OnceLock<Grammar> = OnceLock::new();",
+        `    GRAM.get_or_init(|| vm::build_vm_grammar(&${id}))`,
+        "}",
+      );
+    }
   }
 
   return lines.join("\n") + "\n";

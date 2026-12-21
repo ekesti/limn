@@ -38,7 +38,7 @@ export default codeLang({
     cont: cs.identCont.union("$"),
     camelType: true,
   },
-  comments: { line: "//", block: ["/*", "*/"] },
+  comments: { line: "//", block: ["/*", "*/"], doc: "doc-javadoc" },
   strings: [
     strSpec('"').withTriple().escape(javaEsc),
     strSpec("'").escape(javaEsc),

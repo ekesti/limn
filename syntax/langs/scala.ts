@@ -29,7 +29,7 @@ export default codeLang({
     camelType: true,
     genericCall: "[]",
   },
-  comments: { line: "//", block: ["/*", "*/"], nested: true },
+  comments: { line: "//", block: ["/*", "*/"], nested: true, doc: "doc-javadoc" },
   strings: [
     scalaInterp.prefix(["s", "f"]).escape(scalaEsc),
     scalaInterp.prefix("raw"),

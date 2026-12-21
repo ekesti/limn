@@ -1,4 +1,18 @@
-import { codeLang, cPreproc, cs, esc, identRule, lit, p, rule, sepNumber, strSpec, words } from "../dsl/index.ts";
+import {
+  blockComment,
+  codeLang,
+  cPreproc,
+  cs,
+  esc,
+  identRule,
+  lineComment,
+  lit,
+  p,
+  rule,
+  sepNumber,
+  strSpec,
+  words,
+} from "../dsl/index.ts";
 
 const cEsc = esc.backslash("hex2", "u4", "u8", "oct3");
 const C_KEYWORDS =
@@ -16,8 +30,9 @@ export default codeLang({
   extensions: ["c", "h"],
   rules: (g, ctx) => {
     const cComments = [
-      rule(p.seq("//", p.span(cs.not("\n"))).emit("cmnt")),
-      rule(p.seq("/*", p.until("*/", { consumeClose: true })).emit("cmnt")),
+      lineComment("//"),
+      ...(ctx.docComment ? [ctx.docComment] : []),
+      blockComment("/*", "*/"),
     ] as const;
     const cStructBody = g.mode("cStructBody");
     const cStructBrace = g
@@ -86,7 +101,7 @@ export default codeLang({
     constants: C_CONSTS,
     typeAfter: "enum",
   },
-  comments: { line: "//", block: ["/*", "*/"] },
+  comments: { line: "//", block: ["/*", "*/"], doc: "doc-doxygen" },
   strings: [
     strSpec('"', "'").prefix(["u8", "u", "U", "L"]).escape(cEsc),
     strSpec('"', "'").escape(cEsc),

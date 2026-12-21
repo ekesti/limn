@@ -1,0 +1,84 @@
+| /**
+  ^^^~ cmnt
+|  * Formats a user entry.
+  ^^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|  *
+  ^^~ cmnt
+|  * @param <T> payload type
+  ^^^ cmnt
+     ^^^^^^ kwd
+           ^ cmnt
+            ^ oper
+             ^ type
+              ^ oper
+               ^^^^^^^^^^^^^~ cmnt
+|  * @param name the name {@link Foo} and {@link Foo#bar baz}
+  ^^^ cmnt
+     ^^^^^^ kwd
+           ^ cmnt
+            ^^^^ var
+                ^^^^^^^^^^ cmnt
+                          ^ punct
+                           ^^^^^ kwd
+                                ^ cmnt
+                                 ^^^ type
+                                    ^ punct
+                                     ^^^^^ cmnt
+                                          ^ punct
+                                           ^^^^^ kwd
+                                                ^ cmnt
+                                                 ^^^ type
+                                                    ^ punct
+                                                     ^^^ var
+                                                        ^^^^ cmnt
+                                                            ^ punct
+                                                             ~ cmnt
+|  * @throws java.io.IOException if writing fails
+  ^^^ cmnt
+     ^^^^^^^ kwd
+            ^ cmnt
+             ^^^^^^^^^^^^^^^^^^^ type
+                                ^^^^^^^^^^^^^^^^^~ cmnt
+|  * @return {@code null} when missing, see {@inheritDoc}
+  ^^^ cmnt
+     ^^^^^^^ kwd
+            ^ cmnt
+             ^ punct
+              ^^^^^ kwd
+                   ^^^^^ cmnt
+                        ^ punct
+                         ^^^^^^^^^^^^^^^^^^^ cmnt
+                                            ^ punct
+                                             ^^^^^^^^^^^ kwd
+                                                        ^ punct
+                                                         ~ cmnt
+|  */
+  ^^^ cmnt
+| public final class Formatter<T> {
+  ^^^^^^ kwd
+         ^^^^^ kwd
+               ^^^^^ kwd
+                     ^^^^^^^^^ type
+                              ^ oper
+                               ^ type
+                                ^ oper
+                                  ^ punct
+|     /* @param ignored plain block comment */
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|     public String format(String name) {
+      ^^^^^^ kwd
+             ^^^^^^ type
+                    ^^^^^^ func
+                          ^ punct
+                           ^^^^^^ type
+                                  ^^^^ var
+                                      ^ punct
+                                        ^ punct
+|         return name;
+          ^^^^^^ kwd
+                 ^^^^ var
+                     ^ punct
+|     }
+      ^ punct
+| }
+  ^ punct

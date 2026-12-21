@@ -1,0 +1,191 @@
+| /**
+  ^^^~ cmnt
+|  * @param {import('../shared/types.js').User} user
+  ^^^ cmnt
+     ^^^^^^ kwd
+           ^ cmnt
+            ^ punct
+             ^^^^^^ kwd
+                   ^ punct
+                    ^^^^^^^^^^^^^^^^^^^^ str
+                                        ^^ punct
+                                          ^^^^ type
+                                              ^ punct
+                                               ^ cmnt
+                                                ^^^^ var
+                                                    ~ cmnt
+|  * @returns {Promise<string>}
+  ^^^ cmnt
+     ^^^^^^^^ kwd
+             ^ cmnt
+              ^ punct
+               ^^^^^^^ type
+                      ^ oper
+                       ^^^^^^ type
+                             ^ oper
+                              ^ punct
+                               ~ cmnt
+|  */
+  ^^^ cmnt
+| function f(user) {
+  ^^^^^^^^ kwd
+           ^ func
+            ^ punct
+             ^^^^ var
+                 ^ punct
+                   ^ punct
+|   return Promise.resolve(user.name);
+    ^^^^^^ kwd
+           ^^^^^^^ var
+                  ^ punct
+                   ^^^^^^^ func
+                          ^ punct
+                           ^^^^ var
+                               ^ punct
+                                ^^^^ prop
+                                    ^^ punct
+| }
+  ^ punct
+|
+| /**
+  ^^^~ cmnt
+|  * @typedef {{ readonly id: number, host?: string }} Config
+  ^^^ cmnt
+     ^^^^^^^^ kwd
+             ^ cmnt
+              ^^ punct
+                ^ cmnt
+                 ^^^^^^^^ kwd
+                         ^ cmnt
+                          ^^ prop
+                            ^ punct
+                             ^ cmnt
+                              ^^^^^^ type
+                                    ^ punct
+                                     ^ cmnt
+                                      ^^^^ prop
+                                          ^ oper
+                                           ^ punct
+                                            ^ cmnt
+                                             ^^^^^^ type
+                                                   ^ cmnt
+                                                    ^^ punct
+                                                      ^ cmnt
+                                                       ^^^^^^ var
+                                                             ~ cmnt
+|  * @property {boolean} [debug=false] Enable debug logging
+  ^^^ cmnt
+     ^^^^^^^^^ kwd
+              ^ cmnt
+               ^ punct
+                ^^^^^^^ type
+                       ^ punct
+                        ^ cmnt
+                         ^ punct
+                          ^^^^^ var
+                               ^ oper
+                                ^^^^^ cmnt
+                                     ^ punct
+                                      ^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|  * @param {string | number} [opts.name="a"] - User name
+  ^^^ cmnt
+     ^^^^^^ kwd
+           ^ cmnt
+            ^ punct
+             ^^^^^^ type
+                   ^ cmnt
+                    ^ oper
+                     ^ cmnt
+                      ^^^^^^ type
+                            ^ punct
+                             ^ cmnt
+                              ^ punct
+                               ^^^^^^^^^ var
+                                        ^ oper
+                                         ^^^ cmnt
+                                            ^ punct
+                                             ^^^^^^^^^^^^~ cmnt
+|  * @param {(x: number) => void} cb
+  ^^^ cmnt
+     ^^^^^^ kwd
+           ^ cmnt
+            ^^ punct
+              ^ prop
+               ^ punct
+                ^ cmnt
+                 ^^^^^^ type
+                       ^ punct
+                        ^ cmnt
+                         ^^ oper
+                           ^ cmnt
+                            ^^^^ type
+                                ^ punct
+                                 ^ cmnt
+                                  ^^ var
+                                    ~ cmnt
+|  * @param {...string} args
+  ^^^ cmnt
+     ^^^^^^ kwd
+           ^ cmnt
+            ^^^^ punct
+                ^^^^^^ type
+                      ^ punct
+                       ^ cmnt
+                        ^^^^ var
+                            ~ cmnt
+|  * @throws {Error} on failure
+  ^^^ cmnt
+     ^^^^^^^ kwd
+            ^ cmnt
+             ^ punct
+              ^^^^^ type
+                   ^ punct
+                    ^^^^^^^^^^^~ cmnt
+|  * @see user@example.com or {@link Config#host label} and {@link https://example.com site}
+  ^^^ cmnt
+     ^^^^ kwd
+         ^^^^^^^^^^^^^^^^^^^^^ cmnt
+                              ^ punct
+                               ^^^^^ kwd
+                                    ^ cmnt
+                                     ^^^^^^ type
+                                           ^ punct
+                                            ^^^^ var
+                                                ^^^^^^ cmnt
+                                                      ^ punct
+                                                       ^^^^^ cmnt
+                                                            ^ punct
+                                                             ^^^^^ kwd
+                                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+                                                                                           ^ punct
+                                                                                            ~ cmnt
+|  */
+  ^^^ cmnt
+| const run = (opts, cb, ...args) => cb(args.length);
+  ^^^^^ kwd
+        ^^^ func
+            ^ oper
+              ^ punct
+               ^^^^ var
+                   ^ punct
+                     ^^ var
+                       ^ punct
+                         ^^^ punct
+                            ^^^^ var
+                                ^ punct
+                                  ^^ kwd
+                                     ^^ func
+                                       ^ punct
+                                        ^^^^ var
+                                            ^ punct
+                                             ^^^^^^ prop
+                                                   ^^ punct
+|
+| /* @param {string} plainBlock */
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| /**/
+  ^^^^ cmnt
+| /*** @param {string} banner ***/
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| /** Plain doc comment without tags. */
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt

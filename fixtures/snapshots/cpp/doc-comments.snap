@@ -1,0 +1,72 @@
+| /**
+  ^^^~ cmnt
+|  * @brief Copies a buffer.
+  ^^^ cmnt
+     ^^^^^^ kwd
+           ^^^^^^^^^^^^^^^^^~ cmnt
+|  * @tparam T element type
+  ^^^ cmnt
+     ^^^^^^^ kwd
+            ^ cmnt
+             ^ type
+              ^^^^^^^^^^^^^~ cmnt
+|  * \param [in, out] buf target buffer
+  ^^^ cmnt
+     ^^^^^^ kwd
+           ^ cmnt
+            ^ punct
+             ^^ kwd
+               ^ punct
+                ^ cmnt
+                 ^^^ kwd
+                    ^ punct
+                     ^ cmnt
+                      ^^^ var
+                         ^^^^^^^^^^^^^^~ cmnt
+|  * \p buf must not be null.
+  ^^^ cmnt
+     ^^ kwd
+       ^ cmnt
+        ^^^ var
+           ^^^^^^^^^^^^^^^^^^~ cmnt
+|  * \throws std::runtime_error on failure
+  ^^^ cmnt
+     ^^^^^^^ kwd
+            ^ cmnt
+             ^^^^^^^^^^^^^^^^^^ type
+                               ^^^^^^^^^^^~ cmnt
+|  * @return bytes written
+  ^^^ cmnt
+     ^^^^^^^ kwd
+            ^^^^^^^^^^^^^^~ cmnt
+|  */
+  ^^^ cmnt
+| template <typename T>
+  ^^^^^^^^ kwd
+           ^ oper
+            ^^^^^^^^ kwd
+                     ^ type
+                      ^ oper
+| int copy_buf(T *buf) {
+  ^^^ type
+      ^^^^^^^^ func
+              ^ punct
+               ^ var
+                 ^ oper
+                  ^^^ var
+                     ^ punct
+                       ^ punct
+|     /* \param ignored plain block comment */
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|     return buf != nullptr ? 1 : 0;
+      ^^^^^^ kwd
+             ^^^ var
+                 ^^ oper
+                    ^^^^^^^ const
+                            ^ oper
+                              ^ num
+                                ^ punct
+                                  ^ num
+                                   ^ punct
+| }
+  ^ punct

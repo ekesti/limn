@@ -1,0 +1,65 @@
+| /**
+  ^^^~ cmnt
+|  * Looks up a cached item.
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|  *
+  ^^~ cmnt
+|  * @param[name] key to look up
+  ^^^ cmnt
+     ^^^^^^ kwd
+           ^ punct
+            ^^^^ var
+                ^ punct
+                 ^^^^^^^^^^^^^^^~ cmnt
+|  * @property[size] entry count
+  ^^^ cmnt
+     ^^^^^^^^^ kwd
+              ^ punct
+               ^^^^ var
+                   ^ punct
+                    ^^^^^^^^^^^^~ cmnt
+|  * @throws[IllegalStateException] when closed
+  ^^^ cmnt
+     ^^^^^^^ kwd
+            ^ punct
+             ^^^^^^^^^^^^^^^^^^^^^ type
+                                  ^ punct
+                                   ^^^^^^^^^^^^~ cmnt
+|  * @see {@link Cache}
+  ^^^ cmnt
+     ^^^^ kwd
+         ^ cmnt
+          ^ punct
+           ^^^^^ kwd
+                ^ cmnt
+                 ^^^^^ type
+                      ^ punct
+                       ~ cmnt
+|  */
+  ^^^ cmnt
+| class Cache(val size: Int) {
+  ^^^^^ kwd
+        ^^^^^ type
+             ^ punct
+              ^^^ kwd
+                  ^^^^ var
+                      ^ punct
+                        ^^^ type
+                           ^ punct
+                             ^ punct
+|     /* @param ignored plain block comment */
+      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|     fun get(name: String): String? = name
+      ^^^ kwd
+          ^^^ func
+             ^ punct
+              ^^^^ var
+                  ^ punct
+                    ^^^^^^ type
+                          ^^ punct
+                             ^^^^^^ type
+                                   ^ oper
+                                     ^ oper
+                                       ^^^^ var
+| }
+  ^ punct

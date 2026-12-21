@@ -1,0 +1,96 @@
+| /**
+  ^^^~ cmnt
+|  * Token bucket helper.
+  ^^^^^^^^^^^^^^^^^^^^^^^~ cmnt
+|  * @param {{
+  ^^^ cmnt
+     ^^^^^^ kwd
+           ^ cmnt
+            ^^ punct
+              ~ cmnt
+|  *   capacity?: number,
+  ^^^^^ cmnt
+       ^^^^^^^^ prop
+               ^ oper
+                ^ punct
+                 ^ cmnt
+                  ^^^^^^ type
+                        ^ punct
+                         ~ cmnt
+|  *   now?: () => number
+  ^^^^^ cmnt
+       ^^^ prop
+          ^ oper
+           ^ punct
+            ^ cmnt
+             ^^ punct
+               ^ cmnt
+                ^^ oper
+                  ^ cmnt
+                   ^^^^^^ type
+                         ~ cmnt
+|  * }} [opts]
+  ^^^ cmnt
+     ^^ punct
+       ^ cmnt
+        ^ punct
+         ^^^^ var
+             ^ punct
+              ~ cmnt
+|  * @param name bare parameter name
+  ^^^ cmnt
+     ^^^^^^ kwd
+           ^ cmnt
+            ^^^^ var
+                ^^^^^^^^^^^^^^^^^^^^~ cmnt
+|  * @returns {Promise<boolean>}
+  ^^^ cmnt
+     ^^^^^^^^ kwd
+             ^ cmnt
+              ^ punct
+               ^^^^^^^ type
+                      ^ oper
+                       ^^^^^^^ type
+                              ^ oper
+                               ^ punct
+                                ~ cmnt
+|  */
+  ^^^ cmnt
+| export async function check(opts: { capacity?: number }, name: string): Promise<boolean> {
+  ^^^^^^ kwd
+         ^^^^^ kwd
+               ^^^^^^^^ kwd
+                        ^^^^^ func
+                             ^ punct
+                              ^^^^ var
+                                  ^ punct
+                                    ^ punct
+                                      ^^^^^^^^ prop
+                                              ^ oper
+                                               ^ punct
+                                                 ^^^^^^ type
+                                                        ^^ punct
+                                                           ^^^^ var
+                                                               ^ punct
+                                                                 ^^^^^^ type
+                                                                       ^^ punct
+                                                                          ^^^^^^^ type
+                                                                                 ^ oper
+                                                                                  ^^^^^^^ type
+                                                                                         ^ oper
+                                                                                           ^ punct
+|   return Boolean(opts.capacity && name);
+    ^^^^^^ kwd
+           ^^^^^^^ func
+                  ^ punct
+                   ^^^^ var
+                       ^ punct
+                        ^^^^^^^^ prop
+                                 ^^ oper
+                                    ^^^^ var
+                                        ^^ punct
+| }
+  ^ punct
+|
+| /* @param {string} notADocComment */
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt

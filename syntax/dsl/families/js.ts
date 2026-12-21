@@ -1,6 +1,6 @@
 import { defineLang } from "../builder.ts";
 import { cs } from "../charset.ts";
-import { softDemoteCheck } from "../constructs.ts";
+import { docCommentRule, softDemoteCheck } from "../constructs.ts";
 import { esc } from "../escape.ts";
 import { regexLiteral, sigilIdent } from "../helpers.ts";
 import { p } from "../pattern.ts";
@@ -168,7 +168,11 @@ export function jsLang(opts: JSLangOpts): SyntaxLang {
     for (const mi of JS_CODE_MODES) codeModes.set(mi.name, g.mode(mi.name));
     const modeOf = (n: JSModeName) => codeModes.get(n)!;
 
-    const comments: SyntaxRule[] = [lineComment("//"), blockComment("/*", "*/")];
+    const comments: SyntaxRule[] = [
+      lineComment("//"),
+      docCommentRule(g, "doc-comment"),
+      blockComment("/*", "*/"),
+    ];
     const afterIdentPat = typed ? tsAfterIdentPat : jsAfterIdentPat;
 
     const afterDot = g.afterDot({
