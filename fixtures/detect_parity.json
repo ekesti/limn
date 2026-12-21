@@ -6,15 +6,15 @@
     "top": [
       {
         "lang": "go",
-        "score": 388
+        "score": 389
       },
       {
         "lang": "templ",
-        "score": 375
+        "score": 380
       },
       {
         "lang": "odin",
-        "score": 211
+        "score": 208
       }
     ]
   },
@@ -25,7 +25,7 @@
     "top": [
       {
         "lang": "json",
-        "score": 211
+        "score": 216
       },
       {
         "lang": "sql",
@@ -33,7 +33,7 @@
       },
       {
         "lang": "liquid",
-        "score": 95
+        "score": 91
       }
     ]
   },
@@ -44,15 +44,15 @@
     "top": [
       {
         "lang": "json",
-        "score": 162
+        "score": 167
       },
       {
         "lang": "hurl",
-        "score": 116
+        "score": 115
       },
       {
         "lang": "jsonnet",
-        "score": 105
+        "score": 103
       }
     ]
   },
@@ -63,15 +63,15 @@
     "top": [
       {
         "lang": "md",
-        "score": 212
+        "score": 208
       },
       {
         "lang": "haml",
-        "score": 154
+        "score": 159
       },
       {
-        "lang": "mdx",
-        "score": 149
+        "lang": "coffee",
+        "score": 109
       }
     ]
   },
@@ -82,15 +82,15 @@
     "top": [
       {
         "lang": "diff",
-        "score": 609
+        "score": 624
       },
       {
         "lang": "plain",
-        "score": 199
+        "score": 183
       },
       {
         "lang": "fortran",
-        "score": 175
+        "score": 177
       }
     ]
   },
@@ -101,15 +101,15 @@
     "top": [
       {
         "lang": "toml",
-        "score": 289
+        "score": 296
       },
       {
         "lang": "ini",
-        "score": 194
+        "score": 196
       },
       {
         "lang": "groovy",
-        "score": 87
+        "score": 92
       }
     ]
   },
@@ -120,15 +120,15 @@
     "top": [
       {
         "lang": "log",
-        "score": 318
-      },
-      {
-        "lang": "csv",
-        "score": 124
+        "score": 332
       },
       {
         "lang": "tsv",
-        "score": 126
+        "score": 134
+      },
+      {
+        "lang": "csv",
+        "score": 125
       }
     ]
   },
@@ -139,15 +139,15 @@
     "top": [
       {
         "lang": "tsx",
-        "score": 441
+        "score": 448
       },
       {
         "lang": "ts",
-        "score": 363
+        "score": 367
       },
       {
         "lang": "jsx",
-        "score": 350
+        "score": 376
       }
     ]
   },
@@ -158,15 +158,15 @@
     "top": [
       {
         "lang": "plain",
-        "score": 94
+        "score": 93
       },
       {
         "lang": "md",
-        "score": 73
+        "score": 60
       },
       {
         "lang": "asciidoc",
-        "score": 83
+        "score": 87
       }
     ]
   },
@@ -177,15 +177,15 @@
     "top": [
       {
         "lang": "c",
-        "score": 195
+        "score": 230
       },
       {
         "lang": "cpp",
-        "score": 161
+        "score": 167
       },
       {
-        "lang": "objc",
-        "score": 130
+        "lang": "hlsl",
+        "score": 135
       }
     ]
   },
@@ -196,22 +196,22 @@
     "top": [
       {
         "lang": "sql",
-        "score": 264
+        "score": 271
       },
       {
         "lang": "sparql",
-        "score": 119
+        "score": 120
       },
       {
         "lang": "surrealql",
-        "score": 128
+        "score": 125
       }
     ]
   },
   {
     "name": "rust-sigils",
     "src": "#[derive(Debug)]\npub fn run_all() -> Result<(), String> {\n    let items = vec![1, 2, 3];\n    println!(\"{:?}\", items);\n    Ok(())\n}\n",
-    "hits": 45,
+    "hits": 44,
     "top": [
       {
         "lang": "rs",
@@ -219,11 +219,11 @@
       },
       {
         "lang": "cairo",
-        "score": 417
+        "score": 437
       },
       {
         "lang": "gleam",
-        "score": 332
+        "score": 357
       }
     ]
   },
@@ -234,15 +234,15 @@
     "top": [
       {
         "lang": "wgsl",
-        "score": 226
+        "score": 227
       },
       {
         "lang": "rs",
-        "score": 121
+        "score": 122
       },
       {
         "lang": "move",
-        "score": 134
+        "score": 131
       }
     ]
   },
@@ -253,15 +253,15 @@
     "top": [
       {
         "lang": "cpp",
-        "score": 94
+        "score": 97
       },
       {
         "lang": "c",
-        "score": 93
+        "score": 84
       },
       {
-        "lang": "java",
-        "score": 73
+        "lang": "tsx",
+        "score": 64
       }
     ]
   }
