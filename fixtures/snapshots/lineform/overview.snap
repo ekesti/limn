@@ -1,0 +1,401 @@
+| // Lineform syntax showcase
+  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+| @title "Request Pipeline"
+  ^^^^^^ kwd
+         ^^^^^^^^^^^^^^^^^^ str
+| @caption '2.5D schematic with presets'
+  ^^^^^^^^ kwd
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ str
+| @variant technical
+  ^^^^^^^^ kwd
+           ^^^^^^^^^ const
+| @theme tokyo-night
+  ^^^^^^ kwd
+         ^^^^^^^^^^^ const
+| @accent cyan
+  ^^^^^^^ kwd
+          ^^^^ const
+| @projection iso
+  ^^^^^^^^^^^ kwd
+              ^^^ const
+| @canvas [40, 24]
+  ^^^^^^^ kwd
+          ^ punct
+           ^^ num
+             ^ punct
+               ^^ num
+                 ^ punct
+| @origin [-2, 1.5]
+  ^^^^^^^ kwd
+          ^ punct
+           ^ oper
+            ^ num
+             ^ punct
+               ^^^ num
+                  ^ punct
+| @seed 42
+  ^^^^^ kwd
+        ^^ num
+| @port_labels true
+  ^^^^^^^^^^^^ kwd
+               ^^^^ const
+|
+| @style svc { color=blue fill=hatch }
+  ^^^^^^ kwd
+         ^^^ var
+             ^ punct
+               ^^^^^ prop
+                    ^ oper
+                     ^^^^ const
+                          ^^^^ prop
+                              ^ oper
+                               ^^^^^ const
+                                     ^ punct
+| @style critical { badge="HOT" accent }
+  ^^^^^^ kwd
+         ^^^^^^^^ var
+                  ^ punct
+                    ^^^^^ prop
+                         ^ oper
+                          ^^^^^ str
+                                ^^^^^^ prop
+                                       ^ punct
+| @layer net "Network" visible
+  ^^^^^^ kwd
+         ^^^ var
+             ^^^^^^^^^ str
+                       ^^^^^^^ prop
+| @step s1 "Ingress" focus=[edge-gw, core.api]
+  ^^^^^ kwd
+        ^^ var
+           ^^^^^^^^^ str
+                     ^^^^^ prop
+                          ^ oper
+                           ^ punct
+                            ^^^^^^^ var
+                                   ^ punct
+                                     ^^^^ var
+                                         ^ punct
+                                          ^^^ prop
+                                             ^ punct
+|
+| row "Services" gap=2.2 align=center wrap {
+  ^^^ kwd
+      ^^^^^^^^^^ str
+                 ^^^ prop
+                    ^ oper
+                     ^^^ num
+                         ^^^^^ prop
+                              ^ oper
+                               ^^^^^^ const
+                                      ^^^^ prop
+                                           ^ punct
+|   edge-gw: box "Edge Gateway\nHTTP/3" use=[svc, critical] ports=[
+    ^^^^^^^ var
+           ^ punct
+             ^^^ type
+                 ^^^^^^^^^^^^^ str
+                              ^^ esc
+                                ^^^^^^^ str
+                                        ^^^ prop
+                                           ^ oper
+                                            ^ punct
+                                             ^^^ var
+                                                ^ punct
+                                                  ^^^^^^^^ var
+                                                          ^ punct
+                                                            ^^^^^ prop
+                                                                 ^ oper
+                                                                  ^ punct
+|     { id="http", side=w, label="443", along=0.5 },
+      ^ punct
+        ^^ prop
+          ^ oper
+           ^^^^^^ str
+                 ^ punct
+                   ^^^^ prop
+                       ^ oper
+                        ^ const
+                         ^ punct
+                           ^^^^^ prop
+                                ^ oper
+                                 ^^^^^ str
+                                      ^ punct
+                                        ^^^^^ prop
+                                             ^ oper
+                                              ^^^ num
+                                                  ^^ punct
+|     out,
+      ^^^ var
+         ^ punct
+|   ]
+    ^ punct
+|   core: group "Core" border=dashed {
+    ^^^^ var
+        ^ punct
+          ^^^^^ kwd
+                ^^^^^^ str
+                       ^^^^^^ prop
+                             ^ oper
+                              ^^^^^^ const
+                                     ^ punct
+|     api: box "Core API" sub='gRPC' right_of=edge-gw anchor_align=start
+      ^^^ var
+         ^ punct
+           ^^^ type
+               ^^^^^^^^^^ str
+                          ^^^ prop
+                             ^ oper
+                              ^^^^^^ str
+                                     ^^^^^^^^ prop
+                                             ^ oper
+                                              ^^^^^^^ var
+                                                      ^^^^^^^^^^^^ prop
+                                                                  ^ oper
+                                                                   ^^^^^ const
+|     db: store "Ledger" fill=grid color=green
+      ^^ var
+        ^ punct
+          ^^^^^ type
+                ^^^^^^^^ str
+                         ^^^^ prop
+                             ^ oper
+                              ^^^^ const
+                                   ^^^^^ prop
+                                        ^ oper
+                                         ^^^^^ const
+|     api#e:0.5 -> db#w "write" style=signal curve=smooth arrow=end
+      ^^^ var
+         ^ punct
+          ^ prop
+           ^ punct
+            ^^^ num
+                ^^ oper
+                   ^^ var
+                     ^ punct
+                      ^ prop
+                        ^^^^^^^ str
+                                ^^^^^ prop
+                                     ^ oper
+                                      ^^^^^^ const
+                                             ^^^^^ prop
+                                                  ^ oper
+                                                   ^^^^^^ const
+                                                          ^^^^^ prop
+                                                               ^ oper
+                                                                ^^^ const
+|   }
+    ^ punct
+|   // Keyword-named nodes remain valid IDs before `:`
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cmnt
+|   grid: chip "Shard" label="S0"
+    ^^^^ var
+        ^ punct
+          ^^^^ type
+               ^^^^^^^ str
+                       ^^^^^ prop
+                            ^ oper
+                             ^^^^ str
+|   label: start
+    ^^^^^ var
+         ^ punct
+           ^^^^^ type
+|   end
+    ^^^ type
+| }
+  ^ punct
+|
+| [edge-gw.out, grid] --> core.api "forward"
+  ^ punct
+   ^^^^^^^ var
+          ^ punct
+           ^^^ prop
+              ^ punct
+                ^^^^ var
+                    ^ punct
+                      ^^^ oper
+                          ^^^^ var
+                              ^ punct
+                               ^^^ prop
+                                   ^^^^^^^^^ str
+| grid#e -> label#w
+  ^^^^ var
+      ^ punct
+       ^ prop
+         ^^ oper
+            ^^^^^ var
+                 ^ punct
+                  ^ prop
+| dim edge-gw .. core.db "12ms" offset=-1
+  ^^^ kwd
+      ^^^^^^^ var
+              ^^ oper
+                 ^^^^ var
+                     ^ punct
+                      ^^ prop
+                         ^^^^^^ str
+                                ^^^^^^ prop
+                                      ^^ oper
+                                        ^ num
+| note core.db "Primary" side=se
+  ^^^^ kwd
+       ^^^^ var
+           ^ punct
+            ^^ prop
+               ^^^^^^^^^ str
+                         ^^^^ prop
+                             ^ oper
+                              ^^ const
+| mark target edge-gw
+  ^^^^ kwd
+       ^^^^^^ const
+              ^^^^^^^ var
+|
+| user: record "User" color=blue {
+  ^^^^ var
+      ^ punct
+        ^^^^^^ type
+               ^^^^^^ str
+                      ^^^^^ prop
+                           ^ oper
+                            ^^^^ const
+                                 ^ punct
+|   id: "u64" badge="PK" color=yellow
+    ^^ prop
+      ^ punct
+        ^^^^^ str
+              ^^^^^ prop
+                   ^ oper
+                    ^^^^ str
+                         ^^^^^ prop
+                              ^ oper
+                               ^^^^^^ const
+|   name: "string"
+    ^^^^ prop
+        ^ punct
+          ^^^^^^^^ str
+|   email
+    ^^^^^ prop
+| }
+  ^ punct
+|
+| pkt: packet "TCP" {
+  ^^^ var
+     ^ punct
+       ^^^^^^ type
+              ^^^^^ str
+                    ^ punct
+|   src_port: 16 color=cyan
+    ^^^^^^^^ prop
+            ^ punct
+              ^^ num
+                 ^^^^^ prop
+                      ^ oper
+                       ^^^^ const
+|   dst_port: 16
+    ^^^^^^^^ prop
+            ^ punct
+              ^^ num
+| }
+  ^ punct
+|
+| lanes "Timeline" ticks=true {
+  ^^^^^ kwd
+        ^^^^^^^^^^ str
+                   ^^^^^ prop
+                        ^ oper
+                         ^^^^ const
+                              ^ punct
+|   phase "Init" from=0 to=4
+    ^^^^^ kwd
+          ^^^^^^ str
+                 ^^^^ prop
+                     ^ oper
+                      ^ num
+                        ^^ prop
+                          ^ oper
+                           ^ num
+|   req: lane "Request" {
+    ^^^ var
+       ^ punct
+         ^^^^ kwd
+              ^^^^^^^^^ str
+                        ^ punct
+|     bar "Parse" from=0 to=2
+      ^^^ type
+          ^^^^^^^ str
+                  ^^^^ prop
+                      ^ oper
+                       ^ num
+                         ^^ prop
+                           ^ oper
+                            ^ num
+|     region from=1 to=4 lanes=[req]
+      ^^^^^^ type
+             ^^^^ prop
+                 ^ oper
+                  ^ num
+                    ^^ prop
+                      ^ oper
+                       ^ num
+                         ^^^^^ prop
+                              ^ oper
+                               ^ punct
+                                ^^^ var
+                                   ^ punct
+|   }
+    ^ punct
+| }
+  ^ punct
+|
+| sequence "Auth" {
+  ^^^^^^^^ kwd
+           ^^^^^^ str
+                  ^ punct
+|   alt "valid" {
+    ^^^ kwd
+        ^^^^^^^ str
+                ^ punct
+|     edge-gw -> core.api "200 OK"
+      ^^^^^^^ var
+              ^^ oper
+                 ^^^^ var
+                     ^ punct
+                      ^^^ prop
+                          ^^^^^^^^ str
+|   } else "denied" {
+    ^ punct
+      ^^^^ kwd
+           ^^^^^^^^ str
+                    ^ punct
+|     edge-gw <-- core.api "401"
+      ^^^^^^^ var
+              ^^^ oper
+                  ^^^^ var
+                      ^ punct
+                       ^^^ prop
+                           ^^^^^ str
+|   }
+    ^ punct
+|   loop "retry" {
+    ^^^^ kwd
+         ^^^^^^^ str
+                 ^ punct
+|     opt "cached" {
+      ^^^ kwd
+          ^^^^^^^^ str
+                   ^ punct
+|       core.api <-> core.db
+        ^^^^ var
+            ^ punct
+             ^^^ prop
+                 ^^^ oper
+                     ^^^^ var
+                         ^ punct
+                          ^^ prop
+|     }
+      ^ punct
+|   }
+    ^ punct
+| }
+  ^ punct

@@ -1,6 +1,6 @@
 +++
 title = "Languages and Themes"
-description = "All 183 built-in languages, canonical names, aliases, Cargo feature groups, and 25 built-in themes in limn."
+description = "All 184 built-in languages, canonical names, aliases, Cargo feature groups, and 25 built-in themes in limn."
 +++
 
 # Languages and Themes
@@ -15,7 +15,7 @@ description = "All 183 built-in languages, canonical names, aliases, Cargo featu
 | Scripting and Scientific | `lang-scripting` | ahk, applescript, gdscript, julia, lua, luau, matlab, mojo, nix, perl, py, r, raku, rb, tcl, vim, wolfram |
 | JavaScript and TypeScript | `lang-js` | arkts, coffee, js, jsx, ts, tsx |
 | Web Markup and Styles | `lang-web` | angular, astro, blade, css, erb, haml, handlebars, html, jinja, liquid, nunjucks, pug, razor, sass, scss, stylus, svelte, svg, templ, twig, vue, wxml, xml |
-| Docs and Diagrams | `lang-docs` | asciidoc, bibtex, gherkin, md, mdx, mermaid, org, rst, tex, typst, wikitext |
+| Docs and Diagrams | `lang-docs` | asciidoc, bibtex, gherkin, lineform, md, mdx, mermaid, org, rst, tex, typst, wikitext |
 | Data, Config, and Query | `lang-data` | antlr, apache, beancount, bicep, caddy, cmake, codeowners, codeql, csv, cue, cypher, dotenv, git-commit, git-rebase, gitattributes, gitignore, graphql, hcl, ini, jq, json, jsonnet, kdl, kusto, nginx, pkl, po, prisma, proto, puppet, ron, smithy, sparql, sql, ssh-config, surrealql, thrift, toml, tsv, turtle, typespec, wit, yaml |
 | Shell, Build, and Formats | `lang-shell` | awk, bash, bat, diff, docker, fish, gn, http, hurl, just, log, make, meson, nu, plain, powershell, regex |
 
@@ -113,6 +113,7 @@ description = "All 183 built-in languages, canonical names, aliases, Cargo featu
 | `kt` | `kotlin`, `kts` | Application and Managed |
 | `kusto` | `kql` | Data, Config, and Query |
 | `lean` | `lean4` | Functional and Logic |
+| `lineform` | `lf` | Docs and Diagrams |
 | `liquid` | - | Web Markup and Styles |
 | `lisp` | `common-lisp`, `cl`, `el`, `elisp` | Functional and Logic |
 | `llvm` | `ll`, `llvm-ir` | Systems and Hardware |

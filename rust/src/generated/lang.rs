@@ -14,7 +14,7 @@ pub use super::grammars::{abap, apex, cairo, cangjie, cobol, crystal, cs, dart, 
 #[cfg(feature = "lang-data")]
 pub use super::grammars::{antlr, apache, beancount, bicep, caddy, cmake, codeowners, codeql, csv, cue, cypher, dotenv, git_commit, git_rebase, gitattributes, gitignore, graphql, hcl, ini, jq, json, jsonnet, kdl, kusto, nginx, pkl, po, prisma, proto, puppet, ron, smithy, sparql, sql, ssh_config, surrealql, thrift, toml, tsv, turtle, typespec, wit, yaml};
 #[cfg(feature = "lang-docs")]
-pub use super::grammars::{asciidoc, bibtex, gherkin, md, mdx, mermaid, org, rst, tex, typst, wikitext};
+pub use super::grammars::{asciidoc, bibtex, gherkin, lineform, md, mdx, mermaid, org, rst, tex, typst, wikitext};
 #[cfg(feature = "lang-functional")]
 pub use super::grammars::{clojure, coq, elixir, elm, erlang, fsharp, gleam, haskell, lean, lisp, moonbit, ocaml, prolog, purescript, scheme};
 #[cfg(feature = "lang-js")]
@@ -36,7 +36,7 @@ static ALL_REG: OnceLock<Registry> = OnceLock::new();
 pub fn all() -> &'static Registry {
     ALL_REG.get_or_init(|| {
         #[allow(unused_mut)]
-        let mut grammars = Vec::with_capacity(183);
+        let mut grammars = Vec::with_capacity(184);
 
         #[cfg(feature = "lang-app")]
         {
@@ -114,6 +114,7 @@ pub fn all() -> &'static Registry {
             grammars.push(asciidoc().clone());
             grammars.push(bibtex().clone());
             grammars.push(gherkin().clone());
+            grammars.push(lineform().clone());
             grammars.push(md().clone());
             grammars.push(mdx().clone());
             grammars.push(mermaid().clone());

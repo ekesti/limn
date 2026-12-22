@@ -1,0 +1,70 @@
+// Lineform syntax showcase
+@title "Request Pipeline"
+@caption '2.5D schematic with presets'
+@variant technical
+@theme tokyo-night
+@accent cyan
+@projection iso
+@canvas [40, 24]
+@origin [-2, 1.5]
+@seed 42
+@port_labels true
+
+@style svc { color=blue fill=hatch }
+@style critical { badge="HOT" accent }
+@layer net "Network" visible
+@step s1 "Ingress" focus=[edge-gw, core.api]
+
+row "Services" gap=2.2 align=center wrap {
+  edge-gw: box "Edge Gateway\nHTTP/3" use=[svc, critical] ports=[
+    { id="http", side=w, label="443", along=0.5 },
+    out,
+  ]
+  core: group "Core" border=dashed {
+    api: box "Core API" sub='gRPC' right_of=edge-gw anchor_align=start
+    db: store "Ledger" fill=grid color=green
+    api#e:0.5 -> db#w "write" style=signal curve=smooth arrow=end
+  }
+  // Keyword-named nodes remain valid IDs before `:`
+  grid: chip "Shard" label="S0"
+  label: start
+  end
+}
+
+[edge-gw.out, grid] --> core.api "forward"
+grid#e -> label#w
+dim edge-gw .. core.db "12ms" offset=-1
+note core.db "Primary" side=se
+mark target edge-gw
+
+user: record "User" color=blue {
+  id: "u64" badge="PK" color=yellow
+  name: "string"
+  email
+}
+
+pkt: packet "TCP" {
+  src_port: 16 color=cyan
+  dst_port: 16
+}
+
+lanes "Timeline" ticks=true {
+  phase "Init" from=0 to=4
+  req: lane "Request" {
+    bar "Parse" from=0 to=2
+    region from=1 to=4 lanes=[req]
+  }
+}
+
+sequence "Auth" {
+  alt "valid" {
+    edge-gw -> core.api "200 OK"
+  } else "denied" {
+    edge-gw <-- core.api "401"
+  }
+  loop "retry" {
+    opt "cached" {
+      core.api <-> core.db
+    }
+  }
+}

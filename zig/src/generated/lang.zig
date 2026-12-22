@@ -95,6 +95,7 @@ pub const kdl = grammars.kdl;
 pub const kt = grammars.kt;
 pub const kusto = grammars.kusto;
 pub const lean = grammars.lean;
+pub const lineform = grammars.lineform;
 pub const liquid = grammars.liquid;
 pub const lisp = grammars.lisp;
 pub const llvm = grammars.llvm;
@@ -189,7 +190,7 @@ pub const xml = grammars.xml;
 pub const yaml = grammars.yaml;
 pub const zig = grammars.zig;
 
-const all_grammars = [183]engine.Grammar{
+const all_grammars = [184]engine.Grammar{
     abap().*,
     ada().*,
     ahk().*,
@@ -280,6 +281,7 @@ const all_grammars = [183]engine.Grammar{
     kt().*,
     kusto().*,
     lean().*,
+    lineform().*,
     liquid().*,
     lisp().*,
     llvm().*,
@@ -474,6 +476,7 @@ pub const names: []const [:0]const u8 = &.{
     "kt",
     "kusto",
     "lean",
+    "lineform",
     "liquid",
     "lisp",
     "llvm",

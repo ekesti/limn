@@ -80,6 +80,7 @@ var languageSamples = map[string]string{
 	"haskell":       "-- fib\nmodule Main where\nfib :: Int -> Int\nfib 0 = 1\nfib n = n * fib (n - 1)\n",
 	"julia":         "# stats\nfunction norm(x::Vector{Float64})\n    return sqrt(sum(x .^ 2))\nend\n",
 	"lean":          "-- proof\ntheorem add_zero (n : Nat) : n + 0 = n := by\n  simp\n",
+	"lineform":      "// diagram\n@title \"Flow\"\n@variant technical\nrow gap=2 {\n  api: box \"API\" color=cyan accent\n  db: store \"DB\"\n}\napi#e -> db#w \"query\"\n",
 	"lisp":          "; fact\n(defun fact (n)\n  (if (<= n 1) 1 (* n (fact (- n 1)))))\n",
 	"matlab":        "% vec\nfunction y = scale(x)\n  y = x' * 2.5;\nend\n",
 	"ocaml":         "(* sum *)\nlet rec sum = function\n  | [] -> 0\n  | x :: xs -> x + sum xs\n",

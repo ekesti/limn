@@ -112,6 +112,7 @@ func All() *limn.Registry {
 			KT(),
 			Kusto(),
 			Lean(),
+			Lineform(),
 			Liquid(),
 			Lisp(),
 			LLVM(),

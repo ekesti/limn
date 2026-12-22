@@ -213,6 +213,8 @@ func langFromFilename(name string) string {
 		return "kusto"
 	case "lean":
 		return "lean"
+	case "lf", "lineform":
+		return "lineform"
 	case "liquid":
 		return "liquid"
 	case "lisp", "lsp", "cl", "el":
