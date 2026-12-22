@@ -8,7 +8,7 @@ layout = "landing"
 ::::hero
 +++
 title = "Fast, synchronous\nsyntax highlighting"
-lead = "One shared grammar spec compiled into zero-dependency bytecode runtimes for Go, Rust, JS/TS, Zig, and C99. Identical tokens, 183 languages, 25 themes, and 48 to 330 MB/s HTML output."
+lead = "One shared grammar spec compiled into zero-dependency bytecode runtimes for Go, Rust, JS/TS, Zig, and C99. Identical tokens, 184 languages, 25 themes, and 48 to 330 MB/s HTML output."
 install = "go get ekesti.dev/limn"
 actions = [
   { label = "Read the docs", to = "/overview" },
@@ -27,7 +27,7 @@ parts = [
   { id = "vm", at = [0, 0], size = [8, 8], z = 3, label = "5 native runtimes", accent = true },
   { id = "bc", at = [0, 0], size = [8, 8], z = 6, label = "V2 bytecode + pools", fill = "hatch" },
   { id = "comp", at = [0, 0], size = [8, 8], z = 9, label = "Compiler, FIRST", fill = "grid" },
-  { id = "dsl", at = [0, 0], size = [8, 8], z = 12, label = "183 grammar specs" },
+  { id = "dsl", at = [0, 0], size = [8, 8], z = 12, label = "184 grammar specs" },
 ]
 wires = [
   { from = "dsl", to = "comp", at = [4, 4], style = "signal" },
@@ -102,7 +102,7 @@ lead = "There are no handwritten language parsers in any runtime. A single TypeS
 label = "Shared grammar specs, themes, and the offline detector model compile into Go, Rust, JS/TS, Zig, and C99 libraries that produce identical tokens."
 grid = [56, 17]
 parts = [
-  { id = "lang", at = [0.5, 1.5], size = [10, 3.2], label = "syntax/langs/*", note = "183 languages" },
+  { id = "lang", at = [0.5, 1.5], size = [10, 3.2], label = "syntax/langs/*", note = "184 languages" },
   { id = "theme", at = [0.5, 6.5], size = [10, 3.2], label = "themes/index.ts", note = "25 themes" },
   { id = "det", at = [0.5, 11.5], size = [10, 3.2], label = "detect model", note = "FNV-1a L2 tables" },
   { id = "comp", at = [15, 5.2], size = [11.5, 6], label = "limn compiler", note = "lower + V2 bytecode", fill = "solid" },
@@ -143,10 +143,10 @@ title = "Start reading"
 items = [
   { icon = "rocket", title = "Usage", text = "Examples for Go, Rust, JS/TS, Zig, C, and CLI, checkpoints, themes, and custom grammars.", to = "/guides/usage" },
   { icon = "puzzle", title = "Integrations", text = "Adapters for rehype, markdown-it, marked, goldmark, Ratatui, pulldown-cmark, React, and Vue.", to = "/guides/integrations" },
-  { icon = "languages", title = "Languages and Themes", text = "All 183 built-in languages, aliases, Cargo feature groups, and 25 themes.", to = "/reference/languages" },
+  { icon = "languages", title = "Languages and Themes", text = "All 184 built-in languages, aliases, Cargo feature groups, and 25 themes.", to = "/reference/languages" },
   { icon = "gauge", title = "Benchmarks", text = "Tokenization up to 1 GB/s, HTML throughput comparisons, and bundle sizes.", to = "/benchmarks" },
   { icon = "cpu", title = "Bytecode VM", text = "Compiler pipeline, V2 bytecode format, 28-op PatOp micro-VM, and offline detection.", to = "/reference/vm" },
-  { icon = "sparkles", title = "Live Playground", text = "Try all 183 languages, 25 themes, and auto-detection in your browser.", to = "/playground" },
+  { icon = "sparkles", title = "Live Playground", text = "Try all 184 languages, 25 themes, and auto-detection in your browser.", to = "/playground" },
 ]
 +++
 ::

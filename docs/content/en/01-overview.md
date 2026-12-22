@@ -6,7 +6,7 @@ description = "Fast, zero-dependency, synchronous lexical syntax highlighter acr
 
 # limn Overview
 
-`limn` is a fast, zero-dependency, synchronous lexical syntax highlighter :badge[Zero dependencies]{variant="accent"} :badge[183 languages]{variant="info"} :badge[25 themes]{variant="success"}. Try it live in the [online playground](/playground).
+`limn` is a fast, zero-dependency, synchronous lexical syntax highlighter :badge[Zero dependencies]{variant="accent"} :badge[184 languages]{variant="info"} :badge[25 themes]{variant="success"}. Try it live in the [online playground](/playground).
 
 One shared grammar spec compiles into native bytecode VMs for Go, Rust, JS/TS, Zig, and C99, producing identical tokens across every target at 48 to 330 MB/s end-to-end HTML throughput (140.7 KB gzipped JS for all 183 languages and 25 themes).
 
@@ -74,7 +74,7 @@ title = "Lexical scope"
 ::
 ::card{title="Framework Integrations" href="/guides/integrations" badge="Adapters" description="Official adapters for rehype, markdown-it, marked, goldmark, Ratatui, pulldown-cmark, plus React and Vue recipes."}
 ::
-::card{title="Languages and Themes" href="/reference/languages" badge="Catalog" description="All 183 languages, canonical names, aliases, Cargo feature groups, and 25 built-in themes."}
+::card{title="Languages and Themes" href="/reference/languages" badge="Catalog" description="All 184 languages, canonical names, aliases, Cargo feature groups, and 25 built-in themes."}
 ::
 ::card{title="Benchmarks" href="/benchmarks" badge="Perf" description="Tokenization throughput up to 1 GB/s, HTML comparison vs Chroma/syntect/Prism/highlight.js/Shiki, and bundle sizes."}
 ::
