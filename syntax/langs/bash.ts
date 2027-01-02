@@ -56,12 +56,13 @@ const bashVarAssignLook = p.choice(
   p.seq("[", p.span(cs.not("]\n")), "]", p.choice("=", "+=")),
 );
 
-const bashQuoteSkip = skip()
+const bashParamSkip = skip()
+  .pat(p.repeat(p.seq("\\", p.anyUtf8()), 1))
+  .pat(p.seq("$", skip().quote("'", { multiline: true })))
   .quote('"', { multiline: true })
   .quote("'", { multiline: true, raw: true })
   .quote("`", { multiline: true });
-const bashSkip = bashQuoteSkip
-  .pat(p.seq("\\", p.anyUtf8()))
+const bashSkip = bashParamSkip
   .pat(p.seq(p.char(cs.allWs.union(";")), "#", p.span(cs.not("\n"))));
 
 function bashDollarRules(
@@ -86,7 +87,7 @@ function bashDollarRules(
     const returnTo = tr && "mode" in tr ? tr.mode : undefined;
     rules.push(
       balancedRule("${", "}", "var", {
-        skip: bashQuoteSkip,
+        skip: bashParamSkip,
         trans: tr,
       }),
       lit("$((", "kwd", { trans: trans.push("arith", { returnTo }) }),

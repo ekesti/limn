@@ -1,0 +1,25 @@
+| s=${s//\"/\\\"}
+  ^ var
+   ^ oper
+    ^^^^^^^^^^^^^ var
+| if true; then
+  ^^ kwd
+     ^^^^ const
+         ^ punct
+           ^^^^ kwd
+|   printf '"%s"' "${s//\"/x}"
+    ^^^^^^ func
+           ^^^^^^ str
+                  ^ str
+                   ^^^^^^^^^^ var
+                             ^ str
+| else
+  ^^^^ kwd
+|   echo ${s//\'/x} ${s//\`/x} ${s//\}/x} ${s:-$'it\'s'}
+    ^^^^ func
+         ^^^^^^^^^^ var
+                    ^^^^^^^^^^ var
+                               ^^^^^^^^^^ var
+                                          ^^^^^^^^^^^^^^ var
+| fi
+  ^^ kwd
